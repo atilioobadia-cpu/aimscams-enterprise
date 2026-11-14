@@ -15,9 +15,9 @@ An initial operator command and bootstrap record now exist and are restricted
 to development. `backend.integration` is configured to exercise PostgreSQL
 authorization using a temporary synthetic login in a disposable GitHub Actions
 database, alongside unauthorized access, rollback, concurrency and migration
-checks. A CI-only pseudo-terminal probe has been added for the interactive
-command and narrower synthetic operator grants; it requires a successful CI
-run before it can be considered verified. The test does not cover an
+checks. The CI-only pseudo-terminal probe for the interactive command and
+narrower synthetic operator grants passed in GitHub Actions run 43606160263.
+The test does not cover an
 operating-system process interruption, a real operator login, or production
 permissions.
 The `aimscams_bootstrap_operator` no-login role exists on the isolated enterprise
@@ -54,12 +54,13 @@ only explicitly approved administrative permissions; customer and financial
 access is not implicit. Do not expose a full application session before
 mandatory MFA has been enrolled and verified.
 
-Use distinct, short-lived, server-side pre-authentication challenges for
-password-verified enrollment and MFA verification. They are not application
-sessions and may call only their intended authentication endpoints. Successful
-enrollment requires proof of a TOTP from the newly enrolled authenticator.
-Only then issue a new, fully authenticated session. Existing users must present
-a valid TOTP or unused recovery code before receiving such a session.
+The user has selected email-delivered one-time codes for staff sign-in,
+superseding the earlier authenticator-app enrollment direction. After password
+verification, issue a short-lived server-side pre-authentication challenge,
+not an application session. Deliver an expiring, single-use verification code
+to the registered email. Only issue a fully authenticated session after the
+code is verified. Protect the email channel and make its dependency on mailbox
+security explicit; email is not phishing-resistant.
 
 Do not map the framework's complete default Identity API: its public registration,
 MFA management and authentication routes are not automatically compatible with
@@ -70,7 +71,8 @@ application identity without the same MFA assurance.
 
 An alternative is a separate external identity provider. It adds deployment and
 provider dependencies and conflicts with the decision to defer SSO, so it is not
-the initial approach. Do not implement password or MFA cryptography from scratch.
+the initial approach. Use established framework cryptography and a reviewed
+email provider; do not invent cryptographic primitives.
 
 ## Database design
 
@@ -86,10 +88,11 @@ all of it:
   either an authorized branch belonging to that institution or an explicitly
   institution-wide scope. Apply foreign keys and database constraints. Exact
   permission-combination policy remains subject to approval.
-- Authenticator credentials: per-user encrypted TOTP secret and enrollment
-  status. Protect encryption keys outside the database, persist and restrict
-  the key ring across restarts and instances, and define backup and rotation
-  before deployment. A pending secret cannot authorize a normal session.
+- Email verification codes: cryptographically random, short-lived, single-use
+  and bound to the account and intended challenge. Store a keyed verifier
+  separately from the delivery payload; protect the key outside the database.
+  Limit guessing, atomically consume a valid code and invalidate it when a new
+  code replaces it. Protect any delivery payload until sent and never log codes.
 - Recovery codes: independent cryptographically random, high-entropy codes,
   shown once. Store only individual, salted secure hashes, never plaintext or
   reversible ciphertext. Redeem and mark used atomically; concurrent requests
@@ -123,51 +126,49 @@ application. Use a separate migration owner and least-privilege runtime role.
 - Audit security and access changes without logging passwords, MFA secrets,
   session tokens or recovery codes.
 - Keep incomplete access features inaccessible rather than providing an MFA
-  bypass. Define key protection, session revocation, enrollment and recovery
+  bypass. Define key protection, session revocation, email verification and recovery
   before enabling them.
 - Use the framework password hasher and configurable password policy. Protect
   cookies with HttpOnly, Secure and appropriate SameSite settings, HTTPS and
   explicit CSRF protection. Rotate session identifiers after authentication.
-- Apply account and source rate limits to password, TOTP, recovery, enrollment
+- Apply account and source rate limits to password, email-code, recovery
   and reset attempts, including distributed enforcement across instances.
   Account lockout must not allow MFA bypass and must be observable and recoverable.
-- Audit login attempts, enrollment success and failure, MFA verification
+- Audit login attempts, email verification success and failure, MFA verification
   failure, recovery-code use, and administrative resets. Avoid logging secrets,
   reset codes, complete request bodies or sensitive identity-verification details.
 
-## Recovery and administrative reset
+## Password recovery
 
-1. A user with an approved, scoped MFA-reset permission, a current full MFA
-   session and recent step-up authentication verifies the affected user's
-   identity through the organization's approved process. Self-reset through
-   this administrative path is not allowed.
-2. The administrator submits the affected user, a nonempty reason and a
-   reference to the verification performed. The server checks authorization,
-   institution scope and input; a UI assertion alone is insufficient.
-3. In one transaction, revoke the authenticator credential, all outstanding
-   recovery codes, pre-authentication challenges and active sessions; increment
-   the account security version; require fresh enrollment; record the mandatory
-   audit event; and enqueue a notification. On failure, roll back the reset.
-4. Deliver the notification through the approved channel, without credentials.
-   Until enrolled again, the user can access only the restricted enrollment
-   flow after password verification. Do not issue a full session.
+Ordinary staff request a reset, verify a single-use email code, and enter and
+confirm a new password. Return a generic response whether or not the account
+exists. Rate-limit requests and verification; expire and atomically consume
+codes. Resetting the password revokes sessions and is audited.
+
+For an administrator, a different authorized administrator or designated
+Management officer verifies identity through an existing trusted channel before
+the email reset code is sent. For the sole administrator, an authorized server
+operator initiates recovery after Management verifies the request. Require an
+audit record of the verification and approval, revoke existing sessions, and
+send a separate notification without secrets. The administrator signs in again
+with password and email verification code.
 
 An unused recovery code may instead satisfy the second factor once, and must be
 atomically consumed and audited. Recovery codes do not authorize administrative
-reset or silently enroll a new device.
+reset or silently change the registered email.
 
-Identity-verification procedures, notification channel and exact administrator
-permission are operational choices still requiring approval; do not simulate
-them in production or silently bypass them.
+Administrator-assisted MFA reset is distinct from password recovery and remains
+disabled. An actual email delivery service, its credentials, production key
+management and detailed verification evidence process are not configured.
 
 ## Delivery slices
 
-1. Document the approved MFA enrollment and recovery approach and identify
+1. Document the approved email MFA and recovery approach and identify
    remaining operational decisions.
 2. Add isolated identity persistence, migrations and one-time administrator
    provisioning, with abuse and concurrent-provisioning tests.
 3. Connect password and mandatory MFA sign-in to the UI, with protected sessions,
-   logout, enrollment and recovery, then verify the complete flow in a browser.
+   logout, email verification and recovery, then verify the complete flow in a browser.
 4. Add authorized and audited user, role and branch-grant management. Enforce
    branch and institution boundaries on the server.
 5. Test denied access, cross-institution and cross-branch requests, revocation,
@@ -176,10 +177,10 @@ them in production or silently bypass them.
 
 ## Decisions needed before enabling sign-in
 
-TOTP enrollment, single-use hashed recovery codes and administrator-assisted
-reset are approved in principle. The identity-verification process, notification
-channel, permission-combination semantics and exact management permissions
-remain open. These are not implemented policies.
+Email-code MFA and the administrator password-recovery workflow are approved
+in principle. The email service, detailed verification evidence process,
+permission-combination semantics and exact management permissions remain open.
+These are not implemented policies.
 
 ## Verification plan
 
@@ -189,15 +190,14 @@ requests; concurrent recovery-code consumption and initial administrator
 provisioning; rollback when audit or outbox writes fail; reset revocation of
 existing sessions and codes; throttling; and denial of every protected route
 without full MFA. Verify no alternate endpoint grants a password-only session.
-Browser tests must exercise real sign-in, enrollment, recovery and rejection
+Browser tests must exercise real sign-in, email verification, recovery and rejection
 against the isolated backend and capture the actual UI. Test key persistence and
 the native Ubuntu deployment path before claiming readiness.
 
 ## Documentation reference
 
 Microsoft's [Identity API documentation](https://learn.microsoft.com/aspnet/core/security/authentication/identity-api-authorization)
-describes authenticator-app two-factor setup. Its standard endpoints do not by
-themselves establish this project's mandatory-enrollment, provisioning and
+does not by itself establish this project's email-code, provisioning and
 authorization policies.
 
 ## Bootstrap verification and operations
