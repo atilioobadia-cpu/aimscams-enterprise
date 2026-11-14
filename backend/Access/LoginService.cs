@@ -2,6 +2,9 @@ using Aimscams.Enterprise.Api.Messaging;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
+// Resolve IEmailSender to our custom interface, not ASP.NET Identity's generic one
+using IEmailSender = Aimscams.Enterprise.Api.Messaging.IEmailSender;
+
 namespace Aimscams.Enterprise.Api.Access;
 
 public sealed class LoginService(
