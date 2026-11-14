@@ -46,7 +46,11 @@ builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>();
 builder.Services.AddScoped<FirstAdministrator>();
-builder.Services.AddTransient<SmtpEmailSender>();
+builder.Services.AddScoped<EmailChallengeVerifier>();
+builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<OtpVerificationService>();
+builder.Services.AddSingleton(new EmailChallengeKey(new byte[32]));
+builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
@@ -98,6 +102,21 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+app.MapPost("/api/auth/login", async (LoginRequest request, LoginService login, CancellationToken cancellationToken) =>
+{
+    var result = await login.StartAsync(request.Email, request.Password, cancellationToken);
+    return result.Accepted
+        ? Results.Ok(new { challengeId = result.ChallengeId })
+        : Results.Unauthorized();
+}).AllowAnonymous();
+
+app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerificationService verification, CancellationToken cancellationToken) =>
+{
+    var result = await verification.VerifyAsync(request.ChallengeId, request.Code, cancellationToken);
+    return result.Accepted
+        ? Results.Ok(new { userId = result.UserId, purpose = result.Purpose })
+        : Results.Unauthorized();
+}).AllowAnonymous();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
@@ -130,5 +149,8 @@ static string ReadPassword()
 static bool HasMfaAssurance(ClaimsPrincipal user) =>
     user.Identity is ClaimsIdentity { IsAuthenticated: true } identity &&
     identity.HasClaim("amr", "mfa");
+
+public sealed record LoginRequest(string Email, string Password);
+public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);
 
 public partial class Program;
