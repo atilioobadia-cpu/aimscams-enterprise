@@ -4,10 +4,17 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using System.Data.Common;
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+    Environment.GetEnvironmentVariable("CI") != "true")
+{
+    throw new InvalidOperationException(
+        "This destructive integration test is authorized only in disposable GitHub Actions databases.");
+}
 
 var admin = Environment.GetEnvironmentVariable("CAMS_TEST_ADMIN")
     ?? throw new InvalidOperationException("CAMS_TEST_ADMIN is required.");
@@ -30,6 +37,7 @@ if (adminConnection.Port != restrictedConnection.Port)
 
 var schema = "bootstrap_check_" + Guid.NewGuid().ToString("N");
 var operatorRole = "bootstrap_test_" + Guid.NewGuid().ToString("N");
+var operatorPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 await using (var connection = new NpgsqlConnection(admin))
 {
     await connection.OpenAsync();
@@ -38,16 +46,12 @@ await using (var connection = new NpgsqlConnection(admin))
     await command.ExecuteNonQueryAsync();
 }
 
-ServiceProvider CreateServices(NpgsqlConnectionStringBuilder connection, bool assumeOperatorRole = false)
+ServiceProvider CreateServices(NpgsqlConnectionStringBuilder connection)
 {
     var scopedConnection = new NpgsqlConnectionStringBuilder(connection.ConnectionString) { SearchPath = schema };
     var services = new ServiceCollection();
     services.AddLogging();
-    services.AddDbContext<EnterpriseDbContext>(options =>
-    {
-        options.UseNpgsql(scopedConnection.ConnectionString);
-        if (assumeOperatorRole) options.AddInterceptors(new OperatorRoleInterceptor(operatorRole));
-    });
+    services.AddDbContext<EnterpriseDbContext>(options => options.UseNpgsql(scopedConnection.ConnectionString));
     services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
         .AddEntityFrameworkStores<EnterpriseDbContext>();
     services.AddScoped<FirstAdministrator>();
@@ -56,7 +60,12 @@ ServiceProvider CreateServices(NpgsqlConnectionStringBuilder connection, bool as
 
 await using var privileged = CreateServices(adminConnection);
 await using var unprivileged = CreateServices(restrictedConnection);
-await using var authorizedOperator = CreateServices(adminConnection, assumeOperatorRole: true);
+var operatorConnection = new NpgsqlConnectionStringBuilder(adminConnection.ConnectionString)
+{
+    Username = operatorRole,
+    Password = operatorPassword
+};
+await using var authorizedOperator = CreateServices(operatorConnection);
 async Task Provision(ServiceProvider services, string email, string password)
 {
     await using var scope = services.CreateAsyncScope();
@@ -73,13 +82,86 @@ await using (var connection = new NpgsqlConnection(admin))
     await connection.OpenAsync();
     await using var command = connection.CreateCommand();
     command.CommandText = $"""
-        CREATE ROLE "{operatorRole}" NOLOGIN;
+        CREATE ROLE "{operatorRole}" LOGIN PASSWORD '{operatorPassword}';
         GRANT aimscams_bootstrap_operator TO "{operatorRole}";
+        GRANT CONNECT ON DATABASE aimscams_enterprise_test TO "{operatorRole}";
         GRANT USAGE ON SCHEMA "{schema}" TO "{operatorRole}";
-        GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "{schema}" TO "{operatorRole}";
+        GRANT SELECT, INSERT ON "{schema}"."AspNetUsers", "{schema}"."AspNetRoles",
+            "{schema}"."AspNetUserRoles", "{schema}"."BootstrapRecords" TO "{operatorRole}";
+        GRANT UPDATE ON "{schema}"."AspNetUsers" TO "{operatorRole}";
         """;
     await command.ExecuteNonQueryAsync();
 }
+
+var interactiveSchema = "bootstrap_interactive_" + Guid.NewGuid().ToString("N");
+await using (var connection = new NpgsqlConnection(admin))
+{
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = $"CREATE SCHEMA \"{interactiveSchema}\"";
+    await command.ExecuteNonQueryAsync();
+}
+var interactiveAdminConnection = new NpgsqlConnectionStringBuilder(admin) { SearchPath = interactiveSchema };
+var interactiveOptions = new DbContextOptionsBuilder<EnterpriseDbContext>()
+    .UseNpgsql(interactiveAdminConnection.ConnectionString).Options;
+await using (var db = new EnterpriseDbContext(interactiveOptions))
+{
+    await db.Database.MigrateAsync();
+}
+await using (var connection = new NpgsqlConnection(admin))
+{
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = $"""
+        GRANT USAGE ON SCHEMA "{interactiveSchema}" TO "{operatorRole}";
+        GRANT SELECT, INSERT ON "{interactiveSchema}"."AspNetUsers", "{interactiveSchema}"."AspNetRoles",
+            "{interactiveSchema}"."AspNetUserRoles", "{interactiveSchema}"."BootstrapRecords" TO "{operatorRole}";
+        GRANT UPDATE ON "{interactiveSchema}"."AspNetUsers" TO "{operatorRole}";
+        """;
+    await command.ExecuteNonQueryAsync();
+}
+var interactiveConnection = new NpgsqlConnectionStringBuilder(operatorConnection.ConnectionString)
+{
+    SearchPath = interactiveSchema
+};
+var probe = new ProcessStartInfo("python3")
+{
+    RedirectStandardOutput = true,
+    RedirectStandardError = true,
+    UseShellExecute = false
+};
+probe.ArgumentList.Add(Path.GetFullPath("backend.integration/interactive_probe.py"));
+probe.ArgumentList.Add(Path.GetFullPath("backend/bin/Release/net10.0/Aimscams.Enterprise.Api.dll"));
+probe.Environment.Remove("CAMS_TEST_ADMIN");
+probe.Environment.Remove("CAMS_TEST_RESTRICTED");
+probe.Environment["ConnectionStrings__Enterprise"] = interactiveConnection.ConnectionString;
+probe.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+probe.Environment["DOTNET_ENVIRONMENT"] = "Development";
+using (var process = Process.Start(probe) ?? throw new InvalidOperationException("Could not start interactive probe."))
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    try
+    {
+        await process.WaitForExitAsync(timeout.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        process.Kill(entireProcessTree: true);
+        throw new TimeoutException("Interactive provisioning probe timed out.");
+    }
+    if (process.ExitCode != 0) throw new InvalidOperationException("Interactive provisioning probe failed.");
+}
+await using (var db = new EnterpriseDbContext(interactiveOptions))
+{
+    var user = await db.Users.SingleAsync();
+    var audit = await db.BootstrapRecords.SingleAsync();
+    if (user.NormalizedUserName != "INTERACTIVE@EXAMPLE.INVALID" ||
+        audit.AdministratorId != user.Id || audit.DatabaseOperator != operatorRole || user.TwoFactorEnabled)
+    {
+        throw new InvalidOperationException("Interactive provisioning persisted an unexpected user or audit record.");
+    }
+}
+Console.WriteLine("Interactive synthetic administrator provisioned with the dedicated operator login.");
 
 try
 {
@@ -240,6 +322,28 @@ await using (var scope = privileged.CreateAsyncScope())
         throw new Exception("Incorrect password or role.");
     Console.WriteLine("Concurrent provision created one user and one bootstrap record.");
 
+    var key = RandomNumberGenerator.GetBytes(32);
+    var (challenge, code) = EmailChallenge.Create(users[0].Id, "sign-in", key, DateTimeOffset.UtcNow);
+    db.EmailChallenges.Add(challenge);
+    await db.SaveChangesAsync();
+
+    await using var competingScope = privileged.CreateAsyncScope();
+    var competingDb = competingScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+    var competingChallenge = await competingDb.EmailChallenges.SingleAsync(item => item.Id == challenge.Id);
+    if (!challenge.TryConsume(code, key, DateTimeOffset.UtcNow) ||
+        !competingChallenge.TryConsume(code, key, DateTimeOffset.UtcNow))
+        throw new Exception("Challenge code was not accepted.");
+    await db.SaveChangesAsync();
+    try
+    {
+        await competingDb.SaveChangesAsync();
+        throw new Exception("Concurrent challenge consumption was accepted twice.");
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        Console.WriteLine("Concurrent email challenge consumption rejected.");
+    }
+
     var migrator = db.GetService<IMigrator>();
     await migrator.MigrateAsync("20261114131310_InitialStaffIdentity");
     await migrator.MigrateAsync();
@@ -252,6 +356,9 @@ await using (var connection = new NpgsqlConnection(admin))
     command.CommandText = $"""
         REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA "{schema}" FROM "{operatorRole}";
         REVOKE USAGE ON SCHEMA "{schema}" FROM "{operatorRole}";
+        REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA "{interactiveSchema}" FROM "{operatorRole}";
+        REVOKE USAGE ON SCHEMA "{interactiveSchema}" FROM "{operatorRole}";
+        REVOKE CONNECT ON DATABASE aimscams_enterprise_test FROM "{operatorRole}";
         REVOKE aimscams_bootstrap_operator FROM "{operatorRole}";
         DROP ROLE "{operatorRole}";
         """;
@@ -270,17 +377,4 @@ static bool HasDatabaseInterruption(Exception error)
         }
     }
     return false;
-}
-
-sealed class OperatorRoleInterceptor(string role) : DbConnectionInterceptor
-{
-    public override async Task ConnectionOpenedAsync(
-        DbConnection connection,
-        ConnectionEndEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"SET ROLE \"{role}\"";
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
 }

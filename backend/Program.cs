@@ -1,10 +1,12 @@
 using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Messaging;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 if (args.Contains("--provision-first-administrator") && args.Length != 1)
 {
@@ -30,15 +32,25 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         };
     });
 builder.Services.AddAuthorization(options =>
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+{
+    var authenticatedWithMfa = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .Build());
+        .RequireAssertion(context => HasMfaAssurance(context.User))
+        .Build();
+    options.DefaultPolicy = authenticatedWithMfa;
+    options.FallbackPolicy = authenticatedWithMfa;
+});
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
 builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>();
 builder.Services.AddScoped<FirstAdministrator>();
+builder.Services.AddScoped<EmailChallengeVerifier>();
+builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<OtpVerificationService>();
+builder.Services.AddSingleton(new EmailChallengeKey(new byte[32]));
+builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
@@ -79,6 +91,32 @@ if (args.Length == 1 && args[0] == "--provision-first-administrator")
 }
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var isAnonymousEndpoint = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+    if (!isAnonymousEndpoint && context.User.Identities.Any(identity => identity.IsAuthenticated) &&
+        !HasMfaAssurance(context.User))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
+app.MapPost("/api/auth/login", async (LoginRequest request, LoginService login, CancellationToken cancellationToken) =>
+{
+    var result = await login.StartAsync(request.Email, request.Password, cancellationToken);
+    return result.Accepted
+        ? Results.Ok(new { challengeId = result.ChallengeId })
+        : Results.Unauthorized();
+}).AllowAnonymous();
+
+app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerificationService verification, CancellationToken cancellationToken) =>
+{
+    var result = await verification.VerifyAsync(request.ChallengeId, request.Code, cancellationToken);
+    return result.Accepted
+        ? Results.Ok(new { userId = result.UserId, purpose = result.Purpose })
+        : Results.Unauthorized();
+}).AllowAnonymous();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
@@ -107,5 +145,12 @@ static string ReadPassword()
         }
     }
 }
+
+static bool HasMfaAssurance(ClaimsPrincipal user) =>
+    user.Identity is ClaimsIdentity { IsAuthenticated: true } identity &&
+    identity.HasClaim("amr", "mfa");
+
+public sealed record LoginRequest(string Email, string Password);
+public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);
 
 public partial class Program;

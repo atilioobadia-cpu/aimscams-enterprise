@@ -18,10 +18,15 @@ The user confirmed that all staff accounts must use multi-factor authentication.
 The original system's temporary MFA bypass must not be carried into enterprise.
 The first administrator will be provisioned through a one-time command run by
 an authorized server operator, without a default password or public
-registration. Development uses synthetic accounts. The user approved mandatory
-authenticator-app enrollment, single-use hashed recovery codes and an audited
-administrator-assisted MFA reset. The verification procedure and notification
-channel remain to be defined; see `staff-access-implementation.md`.
+registration. Development uses synthetic accounts. The user's later decision
+supersedes the earlier authenticator-app direction: staff sign in with email
+and password, then receive a one-time verification code by email. Ordinary
+users reset a forgotten password with a verified email code and a new confirmed
+password. Administrator password recovery requires independent identity
+verification, an email reset code, session revocation, audit and notification;
+the sole administrator requires an authorized operator and Management review.
+Administrator-assisted MFA reset remains a separate disabled feature; see
+`staff-access-implementation.md`.
 
 ## Original source role inventory
 
