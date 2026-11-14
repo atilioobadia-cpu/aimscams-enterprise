@@ -1,5 +1,6 @@
 using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Messaging;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -45,6 +46,7 @@ builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>();
 builder.Services.AddScoped<FirstAdministrator>();
+builder.Services.AddTransient<SmtpEmailSender>();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 

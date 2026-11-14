@@ -40,6 +40,13 @@ cookie or verifies MFA. Future sign-in must issue the claim only after successfu
 MFA; anonymous endpoints, any custom authentication scheme and scoped permissions
 still require security review and integration tests.
 
+The backend registers an SMTP sender configured for the supplied Namecheap
+hosting server and requires STARTTLS and authentication. The password is not
+stored in the repository; configure `Email:Password` through the deployment's
+secret mechanism. No endpoint calls the sender yet, and actual delivery has not
+been verified. Local tests cover configuration rejection and refusal to
+authenticate to a server that does not support STARTTLS.
+
 ## Authentication architecture
 
 Use ASP.NET Core Identity with PostgreSQL-backed persistence and server-managed
