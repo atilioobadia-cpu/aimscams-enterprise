@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './staff-access.css';
+import logo from './assets/mfsl_logo.png';
 
 const API_BASE = '';
 
@@ -99,7 +100,7 @@ export default function StaffAccess() {
         <main className="access-main">
           <div className="access-shell">
             <div className="access-banner">
-              <a className="access-brand" href="/">AIMSCAMS</a>
+              <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
               <h1 id="access-title">Loading</h1>
             </div>
             <section className="access-card" aria-labelledby="access-title">
@@ -117,7 +118,7 @@ export default function StaffAccess() {
         <main className="access-main">
           <div className="access-shell">
             <div className="access-banner">
-              <a className="access-brand" href="/">AIMSCAMS</a>
+              <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
               <h1 id="access-title">Dashboard</h1>
             </div>
             <section className="access-card" aria-labelledby="access-title">
@@ -136,7 +137,7 @@ export default function StaffAccess() {
         <main className="access-main">
           <div className="access-shell">
             <div className="access-banner">
-              <a className="access-brand" href="/">AIMSCAMS</a>
+              <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
               <h1 id="access-title">Verify code</h1>
             </div>
             <section className="access-card" aria-labelledby="access-title">
@@ -173,7 +174,7 @@ export default function StaffAccess() {
       <main className="access-main">
         <div className="access-shell">
           <div className="access-banner">
-            <a className="access-brand" href="/">AIMSCAMS</a>
+            <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
             <h1 id="access-title">Login</h1>
           </div>
           <section className="access-card" aria-labelledby="access-title">

@@ -1,5 +1,6 @@
 import StaffAccess from './StaffAccess';
 import ClientsPreview from './ClientsPreview';
+import logo from './assets/mfsl_logo.png';
 
 export default function App() {
   if (window.location.pathname === '/clients') {
@@ -12,7 +13,7 @@ export default function App() {
   return (
     <div className="page">
       <header className="site-header">
-        <span className="brand">AIMSCAMS Enterprise</span>
+        <img src={logo} alt="MFSL" className="brand-logo" />
         <span className="environment">Development</span>
       </header>
 

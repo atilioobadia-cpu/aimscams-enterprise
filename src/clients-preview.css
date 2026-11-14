@@ -14,8 +14,8 @@
   background: #04a9f5;
   color: #10242d;
 }
-.workspace-brand { color: inherit; font-weight: 800; text-decoration: none; letter-spacing: .02em; }
-.workspace-brand span { font-weight: 500; }
+.workspace-brand { display: inline-flex; align-items: center; text-decoration: none; }
+.workspace-logo { height: 2rem; width: auto; }
 .workspace-environment { font-size: 12px; font-weight: 700; }
 .workspace-layout { display: flex; min-height: calc(100vh - 56px); }
 .workspace-sidebar { width: 220px; flex: none; padding: 22px 0; background: #252325; border-right: 1px solid #514e51; }

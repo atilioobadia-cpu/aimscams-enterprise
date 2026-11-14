@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import './clients-preview.css';
+import logo from './assets/mfsl_logo.png';
 
 type View = 'Clients' | 'Groups' | 'Documents';
 
@@ -17,7 +18,7 @@ export default function ClientsPreview() {
   return (
     <div className="workspace">
       <header className="workspace-header">
-        <a href="/" className="workspace-brand">AIMSCAMS <span>Enterprise</span></a>
+        <a href="/" className="workspace-brand"><img src={logo} alt="MFSL" className="workspace-logo" /></a>
         <span className="workspace-environment">Development preview</span>
       </header>
       <div className="workspace-layout">
