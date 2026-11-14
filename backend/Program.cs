@@ -50,6 +50,7 @@ builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
+builder.Services.AddScoped<ClientService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(new EmailChallengeKey(new byte[32]));
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
@@ -138,6 +139,24 @@ app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, Ca
 app.MapGet("/api/auth/me", (ClaimsPrincipal user) =>
 {
     return Results.Ok(new { userId = user.FindFirstValue(ClaimTypes.NameIdentifier), authenticated = user.Identity?.IsAuthenticated ?? false });
+}).RequireAuthorization();
+
+app.MapGet("/api/clients", async (Guid institutionId, ClientService clients, CancellationToken cancellationToken) =>
+{
+    var list = await clients.ListAsync(institutionId, null, null, cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapGet("/api/clients/{id:guid}", async (Guid institutionId, Guid id, ClientService clients, CancellationToken cancellationToken) =>
+{
+    var client = await clients.GetByIdAsync(institutionId, id, cancellationToken);
+    return client is null ? Results.NotFound() : Results.Ok(client);
+}).RequireAuthorization();
+
+app.MapPost("/api/clients", async (Client client, ClientService clients, CancellationToken cancellationToken) =>
+{
+    var created = await clients.CreateAsync(client, cancellationToken);
+    return Results.Created($"/api/clients/{created.Id}", created);
 }).RequireAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
