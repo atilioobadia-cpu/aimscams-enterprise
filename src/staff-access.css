@@ -98,6 +98,12 @@
   font: inherit;
 }
 .access-field input::placeholder { color: #d2cfd2; opacity: 1; }
+.access-field input:focus,
+.access-field input:focus-visible {
+  outline: none;
+  border-color: var(--access-cyan);
+  box-shadow: 0 0 0 1px var(--access-cyan);
+}
 .access-recovery { margin: 12px 0 0; text-align: right; color: var(--access-text); font-weight: 500; }
 .access-card button {
   width: 100%;
