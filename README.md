@@ -1,0 +1,92 @@
+# AIMSCAMS Enterprise
+
+Independent enterprise implementation of AIMSCAMS. This repository is separate
+from the original application and its audit sandbox.
+
+## Project status
+
+The project has a React frontend foundation and an ASP.NET Core backend foundation,
+but no business application, deployment or production
+configuration. Separate empty development and test databases have been created.
+The existing audit remains in progress; original behavior is not automatically
+an approved business rule.
+
+## Technology
+
+- Frontend: React, TypeScript and Vite.
+- Backend: ASP.NET Core, C# and Entity Framework Core.
+- Database: PostgreSQL, separate from the original and audit databases.
+- Deployment: native Ubuntu, with a WSL rehearsal; no Docker for enterprise.
+
+The development tool versions, dependency checks, database isolation and
+Ubuntu activation instructions are recorded in
+[toolchain-check.md](toolchain-check.md).
+
+## Run the frontend
+
+From the project directory, install the pinned dependencies with `npm ci` and
+start the development server with `npm run dev`. Open the local URL printed by
+Vite. The page is a foundation screen, not a business application.
+
+- `npm run typecheck` checks the frontend TypeScript.
+- `npm run build` checks TypeScript and creates a production build in `dist/`.
+- `npm run preview` serves that build locally; it is not a production server.
+- `npm test` runs the Playwright desktop and mobile Chromium smoke tests.
+
+Playwright requires its matching Chromium browser. Install it with
+`npx playwright install chromium --no-shell`. On this Windows machine, the
+browser cache is `F:\DevCache\ms-playwright`; if it is not already configured,
+set `$env:PLAYWRIGHT_BROWSERS_PATH='F:\DevCache\ms-playwright'` in PowerShell
+before installing the browser or running the tests. Use a separate dependency
+installation on Linux rather than sharing Windows `node_modules`.
+
+## Run the backend
+
+Use .NET SDK 10.0.404, selected by `global.json`. In a new PowerShell terminal,
+run the following from the project directory:
+
+```powershell
+dotnet restore backend.tests/Aimscams.Enterprise.Api.Tests.csproj --locked-mode
+dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --no-restore
+dotnet run --project backend/Aimscams.Enterprise.Api.csproj --launch-profile http
+```
+
+If the current terminal cannot find `dotnet`, open a new terminal or use
+`C:\Users\atili\.dotnet\dotnet.exe` on the configured development machine.
+The HTTP launch profile listens locally on port 5042.
+`/health/live` checks that the application responds. `/health/ready` also
+checks the configured PostgreSQL connection through EF Core. Without a
+connection, readiness returns HTTP 503. These endpoints do not establish that
+the application or database schema is ready for production.
+
+Configure the `ConnectionStrings:Enterprise` setting outside source control,
+for example with the `ConnectionStrings__Enterprise` environment variable.
+Use the isolated enterprise development database and its restricted runtime
+role, not the original database or a migration owner. Do not commit credentials
+or enter them in shell history. The test suite's failure cases do not require a
+database. No schema or migrations are created automatically.
+The health endpoints are unauthenticated; restrict access at deployment. The
+foundation does not yet implement authentication or business APIs.
+
+## Safety boundaries
+
+- Never write to the original application's repository or database as part of
+  enterprise development. Do not copy real customer data into development.
+- Preserve monetary values in integer minor units until the monetary model and
+  rounding rules are explicitly reconciled.
+- Do not treat unverified audit findings or existing defects as desired behavior.
+- Confirm financial and regulatory business rules before implementing them.
+- Production deployment and data cutover require explicit approval.
+
+The audit documents currently live outside this repository under
+`C:\Users\atili\AIMSCAMS-*.md`. Do not add credentials or sensitive audit
+material to this repository.
+
+## Quality checks
+
+The project rules and the exact required commands are in
+[CONSTRAINTS.md](CONSTRAINTS.md). `npm run lint` runs Biome on the frontend
+and its tests. `npm test` includes desktop and mobile accessibility smoke
+checks. The GitHub Actions workflow runs frontend and backend checks without
+deploying or using local databases. It has not run on GitHub until the
+repository is created and the workflow is pushed.

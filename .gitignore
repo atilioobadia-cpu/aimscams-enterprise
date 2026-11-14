@@ -1,0 +1,33 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+appsettings.*.local.json
+secrets.json
+*.dump
+*.backup
+
+# JavaScript and TypeScript outputs
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# .NET outputs and local tooling
+**/bin/
+**/obj/
+TestResults/
+*.user
+*.suo
+
+# Local IDE and operating-system files
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

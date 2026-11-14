@@ -1,0 +1,36 @@
+export default function App() {
+  return (
+    <div className="page">
+      <header className="site-header">
+        <span className="brand">AIMSCAMS Enterprise</span>
+        <span className="environment">Development</span>
+      </header>
+
+      <main className="content">
+        <div className="heading-block">
+          <p className="eyebrow">Independent project</p>
+          <h1>Frontend foundation</h1>
+          <p className="introduction">
+            The frontend is ready for the next stage of development.
+          </p>
+        </div>
+
+        <section className="notice" aria-labelledby="status-heading">
+          <span className="status-mark" aria-hidden="true" />
+          <div>
+            <h2 id="status-heading">A clear starting point</h2>
+            <p>
+              No customer or financial data is shown here. Business features will
+              be added after their requirements and controls are confirmed.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <span>AIMSCAMS Enterprise</span>
+        <span>Frontend setup</span>
+      </footer>
+    </div>
+  );
+}
