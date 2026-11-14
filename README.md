@@ -21,6 +21,10 @@ an approved business rule.
 The development tool versions, dependency checks, database isolation and
 Ubuntu activation instructions are recorded in
 [toolchain-check.md](toolchain-check.md).
+The proposed institution-specific regulatory profile design and source review
+are in [regulatory-profile-design.md](regulatory-profile-design.md).
+The approved UI visual reference and layout direction are recorded in
+[ui-direction.md](ui-direction.md).
 
 ## Run the frontend
 
