@@ -92,5 +92,5 @@ The project rules and the exact required commands are in
 [CONSTRAINTS.md](CONSTRAINTS.md). `npm run lint` runs Biome on the frontend
 and its tests. `npm test` includes desktop and mobile accessibility smoke
 checks. The GitHub Actions workflow runs frontend and backend checks without
-deploying or using local databases. It has not run on GitHub until the
-repository is created and the workflow is pushed.
+deploying or using local databases. Check the actual GitHub Actions run for
+the branch before reporting its result.
