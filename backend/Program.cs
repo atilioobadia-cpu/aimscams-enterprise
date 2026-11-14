@@ -30,9 +30,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         };
     });
 builder.Services.AddAuthorization(options =>
-    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+{
+    var authenticatedWithMfa = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .Build());
+        .RequireClaim("amr", "mfa")
+        .Build();
+    options.DefaultPolicy = authenticatedWithMfa;
+    options.FallbackPolicy = authenticatedWithMfa;
+});
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
 builder.Services.AddIdentityCore<StaffUser>()
@@ -79,6 +84,17 @@ if (args.Length == 1 && args[0] == "--provision-first-administrator")
 }
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var isAnonymousEndpoint = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+    if (!isAnonymousEndpoint && context.User.Identity?.IsAuthenticated == true &&
+        !context.User.HasClaim("amr", "mfa"))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    await next();
+});
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

@@ -28,12 +28,14 @@ The initial migration's rollback drops the Identity tables and destroys their
 contents; do not run it against any database containing data without explicit
 authorization and a verified recovery plan.
 
-The backend now configures cookie authentication and a fallback policy that
-rejects unauthenticated requests to unannotated endpoints. Only health checks
-are explicitly anonymous. No application endpoint issues a cookie. This is not
-MFA enforcement: named or explicit policies and anonymous endpoints can override
-the fallback, and every future authentication and authorization path must be
-reviewed and tested for mandatory MFA and scoped permissions.
+The backend configures cookie authentication and default and fallback policies
+requiring an authenticated principal with an `amr=mfa` claim. A post-authorization
+boundary also rejects authenticated principals without that claim for non-anonymous
+endpoints, including endpoints using explicit policies or alternative schemes.
+Only health checks are explicitly anonymous. No application endpoint issues a
+cookie or verifies MFA. Future sign-in must issue the claim only after successful
+MFA; anonymous endpoints, any custom authentication scheme and scoped permissions
+still require security review and integration tests.
 
 ## Authentication architecture
 
