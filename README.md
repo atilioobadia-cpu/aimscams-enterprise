@@ -21,6 +21,10 @@ an approved business rule.
 The development tool versions, dependency checks, database isolation and
 Ubuntu activation instructions are recorded in
 [toolchain-check.md](toolchain-check.md).
+The proposed institution-specific regulatory profile design and source review
+are in [regulatory-profile-design.md](regulatory-profile-design.md).
+The approved UI visual reference and layout direction are recorded in
+[ui-direction.md](ui-direction.md).
 
 ## Run the frontend
 
@@ -88,5 +92,5 @@ The project rules and the exact required commands are in
 [CONSTRAINTS.md](CONSTRAINTS.md). `npm run lint` runs Biome on the frontend
 and its tests. `npm test` includes desktop and mobile accessibility smoke
 checks. The GitHub Actions workflow runs frontend and backend checks without
-deploying or using local databases. It has not run on GitHub until the
-repository is created and the workflow is pushed.
+deploying or using local databases. Check the actual GitHub Actions run for
+the branch before reporting its result.

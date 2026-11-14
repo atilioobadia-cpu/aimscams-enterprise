@@ -135,6 +135,16 @@ host drive.
 
 ## Later steps
 
+- Reporting tools are not yet installed or selected. The original web
+  manifest does not list Wijmo. The requested Wijmo option requires a licence
+  review: [MESCIUS licensing](https://developer.mescius.com/wijmo/licensing)
+  distinguishes developer, hostname, commercial and SaaS licences. Its
+  [PDF viewer documentation](https://developer.mescius.com/wijmo/docs/Topics/Viewer/PDF-Viewer)
+  describes a server-side PDF service, while the
+  [report viewer documentation](https://developer.mescius.com/wijmo/docs/Topics/Viewer/Report-Viewer)
+  describes separate report services. Confirm the exact products, licensing,
+  .NET 10 compatibility and native Ubuntu support before selecting or
+  deploying them. No licence or reporting service has been configured.
 - Build the business frontend and backend after their requirements and controls
   are confirmed; the current files are foundations only.
 - Grant and test only the table and sequence permissions the runtime roles need

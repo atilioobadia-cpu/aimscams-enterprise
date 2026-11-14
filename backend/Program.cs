@@ -1,19 +1,111 @@
 using Aimscams.Enterprise.Api;
+using Aimscams.Enterprise.Api.Access;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
+if (args.Contains("--provision-first-administrator") && args.Length != 1)
+{
+    throw new ArgumentException("The provisioning command does not accept additional arguments.");
+}
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build());
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
+builder.Services.AddIdentityCore<StaffUser>()
+    .AddRoles<IdentityRole<Guid>>()
+    .AddEntityFrameworkStores<EnterpriseDbContext>();
+builder.Services.AddScoped<FirstAdministrator>();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
 var app = builder.Build();
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+if (args.Length == 1 && args[0] == "--provision-first-administrator")
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("Provisioning is restricted to development pending security verification.");
+    }
+    if (Console.IsInputRedirected || Console.IsOutputRedirected)
+    {
+        throw new InvalidOperationException("Provisioning requires an interactive terminal.");
+    }
+
+    Console.Write("Institution ID: ");
+    if (!Guid.TryParse(Console.ReadLine(), out var institutionId) || institutionId == Guid.Empty)
+    {
+        throw new ArgumentException("A valid institution ID is required.");
+    }
+    Console.Write("Administrator email: ");
+    var email = Console.ReadLine() ?? "";
+    Console.Write("Password: ");
+    var password = ReadPassword();
+    Console.Write("\nConfirm password: ");
+    var confirmation = ReadPassword();
+    Console.WriteLine();
+    if (password != confirmation)
+    {
+        throw new InvalidOperationException("Passwords do not match.");
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<FirstAdministrator>()
+        .CreateAsync(institutionId, email, password);
+    Console.WriteLine("Initial administrator provisioned. MFA enrollment is required before sign-in.");
+    return;
+}
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
+    .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("ready")
-});
+}).AllowAnonymous();
 app.Run();
+
+static string ReadPassword()
+{
+    var value = new System.Text.StringBuilder();
+    while (true)
+    {
+        var key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter)
+        {
+            return value.ToString();
+        }
+        if (key.Key == ConsoleKey.Backspace && value.Length > 0)
+        {
+            value.Length--;
+        }
+        else if (!char.IsControl(key.KeyChar) && value.Length < 1024)
+        {
+            value.Append(key.KeyChar);
+        }
+    }
+}
 
 public partial class Program;
