@@ -1,4 +1,10 @@
+import StaffAccessPreview from './StaffAccessPreview';
+
 export default function App() {
+  if (window.location.pathname === '/access') {
+    return <StaffAccessPreview />;
+  }
+
   return (
     <div className="page">
       <header className="site-header">
@@ -25,6 +31,7 @@ export default function App() {
             </p>
           </div>
         </section>
+        <p><a href="/access">Preview staff sign in</a></p>
       </main>
 
       <footer className="site-footer">
