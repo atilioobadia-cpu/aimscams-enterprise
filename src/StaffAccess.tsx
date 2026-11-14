@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './staff-access.css';
 
 const API_BASE = '';
@@ -12,6 +12,23 @@ export default function StaffAccess() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [userId, setUserId] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' })
+      .then((res) => {
+        if (res.ok) return res.json();
+        return null;
+      })
+      .then((data) => {
+        if (data?.authenticated) {
+          setUserId(data.userId);
+          setStep('dashboard');
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingSession(false));
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -74,6 +91,24 @@ export default function StaffAccess() {
     setCode('');
     setChallengeId('');
     setUserId('');
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="access-page">
+        <main className="access-main">
+          <div className="access-shell">
+            <div className="access-banner">
+              <a className="access-brand" href="/">AIMSCAMS</a>
+              <h1 id="access-title">Loading</h1>
+            </div>
+            <section className="access-card" aria-labelledby="access-title">
+              <p>Checking session...</p>
+            </section>
+          </div>
+        </main>
+      </div>
+    );
   }
 
   if (step === 'dashboard') {
