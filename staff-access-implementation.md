@@ -29,7 +29,8 @@ contents; do not run it against any database containing data without explicit
 authorization and a verified recovery plan.
 
 The backend configures cookie authentication and default and fallback policies
-requiring an authenticated principal with an `amr=mfa` claim. A post-authorization
+requiring an authenticated primary identity with an `amr=mfa` claim on that
+same identity. A post-authorization
 boundary also rejects authenticated principals without that claim for non-anonymous
 endpoints, including endpoints using explicit policies or alternative schemes.
 Only health checks are explicitly anonymous. No application endpoint issues a

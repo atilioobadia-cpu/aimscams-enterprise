@@ -48,6 +48,22 @@ public class AuthorizationBoundaryTests
     }
 
     [Theory]
+    [InlineData("/test-protected", "split")]
+    [InlineData("/test-custom-policy", "split")]
+    [InlineData("/test-protected", "split-authenticated")]
+    [InlineData("/test-custom-policy", "split-authenticated")]
+    public async Task Mfa_claim_on_another_identity_is_not_accepted(string route, string testIdentity)
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Identity", testIdentity);
+
+        var response = await client.GetAsync(route);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("/test-protected")]
     [InlineData("/test-authorized")]
     [InlineData("/test-custom-policy")]
@@ -94,11 +110,16 @@ public class AuthorizationBoundaryTests
             app.Use(async (context, nextMiddleware) =>
             {
                 var value = context.Request.Headers["X-Test-Identity"].ToString();
-                if (value is "password" or "mfa")
+                if (value is "password" or "mfa" or "split" or "split-authenticated")
                 {
                     var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "synthetic") };
                     if (value == "mfa") claims.Add(new Claim("amr", "mfa"));
                     context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+                    if (value is "split" or "split-authenticated")
+                    {
+                        var authenticationType = value == "split-authenticated" ? "other-user" : null;
+                        context.User.AddIdentity(new ClaimsIdentity([new Claim("amr", "mfa")], authenticationType));
+                    }
                 }
                 await nextMiddleware();
             });

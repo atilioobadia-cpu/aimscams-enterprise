@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 if (args.Contains("--provision-first-administrator") && args.Length != 1)
 {
@@ -33,7 +34,7 @@ builder.Services.AddAuthorization(options =>
 {
     var authenticatedWithMfa = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .RequireClaim("amr", "mfa")
+        .RequireAssertion(context => HasMfaAssurance(context.User))
         .Build();
     options.DefaultPolicy = authenticatedWithMfa;
     options.FallbackPolicy = authenticatedWithMfa;
@@ -87,8 +88,8 @@ app.UseAuthorization();
 app.Use(async (context, next) =>
 {
     var isAnonymousEndpoint = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
-    if (!isAnonymousEndpoint && context.User.Identity?.IsAuthenticated == true &&
-        !context.User.HasClaim("amr", "mfa"))
+    if (!isAnonymousEndpoint && context.User.Identities.Any(identity => identity.IsAuthenticated) &&
+        !HasMfaAssurance(context.User))
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;
@@ -123,5 +124,9 @@ static string ReadPassword()
         }
     }
 }
+
+static bool HasMfaAssurance(ClaimsPrincipal user) =>
+    user.Identity is ClaimsIdentity { IsAuthenticated: true } identity &&
+    identity.HasClaim("amr", "mfa");
 
 public partial class Program;
