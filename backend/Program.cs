@@ -49,6 +49,8 @@ builder.Services.AddScoped<FirstAdministrator>();
 builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
+builder.Services.AddScoped<AuthenticationSessionService>();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(new EmailChallengeKey(new byte[32]));
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHealthChecks()
@@ -110,13 +112,34 @@ app.MapPost("/api/auth/login", async (LoginRequest request, LoginService login, 
         : Results.Unauthorized();
 }).AllowAnonymous();
 
-app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerificationService verification, CancellationToken cancellationToken) =>
+app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerificationService verification, UserManager<StaffUser> users, AuthenticationSessionService sessions, CancellationToken cancellationToken) =>
 {
     var result = await verification.VerifyAsync(request.ChallengeId, request.Code, cancellationToken);
-    return result.Accepted
-        ? Results.Ok(new { userId = result.UserId, purpose = result.Purpose })
-        : Results.Unauthorized();
+    if (!result.Accepted)
+    {
+        return Results.Unauthorized();
+    }
+
+    var user = await users.FindByIdAsync(result.UserId.ToString());
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    await sessions.IssueAsync(user, cancellationToken);
+    return Results.Ok(new { userId = user.Id, purpose = result.Purpose });
 }).AllowAnonymous();
+
+app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, CancellationToken cancellationToken) =>
+{
+    await sessions.LogoutAsync(cancellationToken);
+    return Results.Ok();
+}).RequireAuthorization();
+app.MapGet("/api/auth/me", (ClaimsPrincipal user) =>
+{
+    return Results.Ok(new { userId = user.FindFirstValue(ClaimTypes.NameIdentifier), authenticated = user.Identity?.IsAuthenticated ?? false });
+}).RequireAuthorization();
+
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

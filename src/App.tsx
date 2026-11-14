@@ -1,14 +1,19 @@
-import StaffAccessPreview from './StaffAccessPreview';
+import StaffAccess from './StaffAccess';
+import ClientsPreview from './ClientsPreview';
+import logo from './assets/mfsl_logo.png';
 
 export default function App() {
+  if (window.location.pathname === '/clients') {
+    return <ClientsPreview />;
+  }
   if (window.location.pathname === '/access') {
-    return <StaffAccessPreview />;
+    return <StaffAccess />;
   }
 
   return (
     <div className="page">
       <header className="site-header">
-        <span className="brand">AIMSCAMS Enterprise</span>
+        <img src={logo} alt="MFSL" className="brand-logo" />
         <span className="environment">Development</span>
       </header>
 
@@ -32,6 +37,7 @@ export default function App() {
           </div>
         </section>
         <p><a href="/access">Preview staff sign in</a></p>
+        <p><a href="/clients">Preview client management</a></p>
       </main>
 
       <footer className="site-footer">
