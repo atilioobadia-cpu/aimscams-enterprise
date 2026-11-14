@@ -33,15 +33,16 @@
   height: 190px;
   border-radius: 2px;
   background: var(--access-cyan);
-  padding: 24px 20px 0;
+  padding: 16px 24px;
   color: #142a34;
   text-align: center;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 16px;
 }
 .access-banner--centered {
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
 }
 
@@ -55,7 +56,7 @@
   width: auto;
 }
 .access-logo--large {
-  height: 6rem;
+  height: 8rem;
   width: auto;
 }
 
