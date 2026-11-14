@@ -9,10 +9,20 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     : IdentityDbContext<StaffUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<BootstrapRecord> BootstrapRecords => Set<BootstrapRecord>();
+    public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<EmailChallenge>(entity =>
+        {
+            entity.HasKey(challenge => challenge.Id);
+            entity.Property(challenge => challenge.Purpose).HasMaxLength(32).IsRequired();
+            entity.Property(challenge => challenge.Verifier).IsRequired();
+            entity.Property(challenge => challenge.Version).IsConcurrencyToken();
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(challenge => challenge.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<StaffUser>(entity =>
         {
             entity.Property(user => user.NormalizedUserName).IsRequired();

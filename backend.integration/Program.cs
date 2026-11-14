@@ -322,6 +322,28 @@ await using (var scope = privileged.CreateAsyncScope())
         throw new Exception("Incorrect password or role.");
     Console.WriteLine("Concurrent provision created one user and one bootstrap record.");
 
+    var key = RandomNumberGenerator.GetBytes(32);
+    var (challenge, code) = EmailChallenge.Create(users[0].Id, "sign-in", key, DateTimeOffset.UtcNow);
+    db.EmailChallenges.Add(challenge);
+    await db.SaveChangesAsync();
+
+    await using var competingScope = privileged.CreateAsyncScope();
+    var competingDb = competingScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+    var competingChallenge = await competingDb.EmailChallenges.SingleAsync(item => item.Id == challenge.Id);
+    if (!challenge.TryConsume(code, key, DateTimeOffset.UtcNow) ||
+        !competingChallenge.TryConsume(code, key, DateTimeOffset.UtcNow))
+        throw new Exception("Challenge code was not accepted.");
+    await db.SaveChangesAsync();
+    try
+    {
+        await competingDb.SaveChangesAsync();
+        throw new Exception("Concurrent challenge consumption was accepted twice.");
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        Console.WriteLine("Concurrent email challenge consumption rejected.");
+    }
+
     var migrator = db.GetService<IMigrator>();
     await migrator.MigrateAsync("20261114131310_InitialStaffIdentity");
     await migrator.MigrateAsync();

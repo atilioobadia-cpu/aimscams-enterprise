@@ -47,6 +47,16 @@ secret mechanism. No endpoint calls the sender yet, and actual delivery has not
 been verified. Local tests cover configuration rejection and refusal to
 authenticate to a server that does not support STARTTLS.
 
+An email challenge model and migration now exist. The model creates random
+six-digit codes and stores an HMAC verifier, with ten-minute expiry, five
+attempts, single-use state and an optimistic concurrency token. The caller must
+persist every attempt and treat a concurrency conflict as a failure. The key
+must be generated securely and stored outside the database. These components
+are not connected to an endpoint or SMTP; per-account issuance limits, session
+revocation, cleanup and audit are still required. The migration's rollback
+deletes all challenge records. PostgreSQL integration coverage is configured
+for the disposable CI database; it has not yet been verified in this change.
+
 ## Authentication architecture
 
 Use ASP.NET Core Identity with PostgreSQL-backed persistence and server-managed
