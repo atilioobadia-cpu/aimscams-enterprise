@@ -1,8 +1,12 @@
-import StaffAccessPreview from './StaffAccessPreview';
+import StaffAccess from './StaffAccess';
+import ClientsPreview from './ClientsPreview';
 
 export default function App() {
+  if (window.location.pathname === '/clients') {
+    return <ClientsPreview />;
+  }
   if (window.location.pathname === '/access') {
-    return <StaffAccessPreview />;
+    return <StaffAccess />;
   }
 
   return (
@@ -32,6 +36,7 @@ export default function App() {
           </div>
         </section>
         <p><a href="/access">Preview staff sign in</a></p>
+        <p><a href="/clients">Preview client management</a></p>
       </main>
 
       <footer className="site-footer">
