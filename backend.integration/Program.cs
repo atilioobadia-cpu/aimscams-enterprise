@@ -4,10 +4,16 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using System.Data.Common;
+using System.Security.Cryptography;
+
+if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+    Environment.GetEnvironmentVariable("CI") != "true")
+{
+    throw new InvalidOperationException(
+        "This destructive integration test is authorized only in disposable GitHub Actions databases.");
+}
 
 var admin = Environment.GetEnvironmentVariable("CAMS_TEST_ADMIN")
     ?? throw new InvalidOperationException("CAMS_TEST_ADMIN is required.");
@@ -30,6 +36,7 @@ if (adminConnection.Port != restrictedConnection.Port)
 
 var schema = "bootstrap_check_" + Guid.NewGuid().ToString("N");
 var operatorRole = "bootstrap_test_" + Guid.NewGuid().ToString("N");
+var operatorPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 await using (var connection = new NpgsqlConnection(admin))
 {
     await connection.OpenAsync();
@@ -38,16 +45,12 @@ await using (var connection = new NpgsqlConnection(admin))
     await command.ExecuteNonQueryAsync();
 }
 
-ServiceProvider CreateServices(NpgsqlConnectionStringBuilder connection, bool assumeOperatorRole = false)
+ServiceProvider CreateServices(NpgsqlConnectionStringBuilder connection)
 {
     var scopedConnection = new NpgsqlConnectionStringBuilder(connection.ConnectionString) { SearchPath = schema };
     var services = new ServiceCollection();
     services.AddLogging();
-    services.AddDbContext<EnterpriseDbContext>(options =>
-    {
-        options.UseNpgsql(scopedConnection.ConnectionString);
-        if (assumeOperatorRole) options.AddInterceptors(new OperatorRoleInterceptor(operatorRole));
-    });
+    services.AddDbContext<EnterpriseDbContext>(options => options.UseNpgsql(scopedConnection.ConnectionString));
     services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
         .AddEntityFrameworkStores<EnterpriseDbContext>();
     services.AddScoped<FirstAdministrator>();
@@ -56,7 +59,12 @@ ServiceProvider CreateServices(NpgsqlConnectionStringBuilder connection, bool as
 
 await using var privileged = CreateServices(adminConnection);
 await using var unprivileged = CreateServices(restrictedConnection);
-await using var authorizedOperator = CreateServices(adminConnection, assumeOperatorRole: true);
+var operatorConnection = new NpgsqlConnectionStringBuilder(adminConnection.ConnectionString)
+{
+    Username = operatorRole,
+    Password = operatorPassword
+};
+await using var authorizedOperator = CreateServices(operatorConnection);
 async Task Provision(ServiceProvider services, string email, string password)
 {
     await using var scope = services.CreateAsyncScope();
@@ -73,8 +81,9 @@ await using (var connection = new NpgsqlConnection(admin))
     await connection.OpenAsync();
     await using var command = connection.CreateCommand();
     command.CommandText = $"""
-        CREATE ROLE "{operatorRole}" NOLOGIN;
+        CREATE ROLE "{operatorRole}" LOGIN PASSWORD '{operatorPassword}';
         GRANT aimscams_bootstrap_operator TO "{operatorRole}";
+        GRANT CONNECT ON DATABASE aimscams_enterprise_test TO "{operatorRole}";
         GRANT USAGE ON SCHEMA "{schema}" TO "{operatorRole}";
         GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "{schema}" TO "{operatorRole}";
         """;
@@ -252,6 +261,7 @@ await using (var connection = new NpgsqlConnection(admin))
     command.CommandText = $"""
         REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA "{schema}" FROM "{operatorRole}";
         REVOKE USAGE ON SCHEMA "{schema}" FROM "{operatorRole}";
+        REVOKE CONNECT ON DATABASE aimscams_enterprise_test FROM "{operatorRole}";
         REVOKE aimscams_bootstrap_operator FROM "{operatorRole}";
         DROP ROLE "{operatorRole}";
         """;
@@ -270,17 +280,4 @@ static bool HasDatabaseInterruption(Exception error)
         }
     }
     return false;
-}
-
-sealed class OperatorRoleInterceptor(string role) : DbConnectionInterceptor
-{
-    public override async Task ConnectionOpenedAsync(
-        DbConnection connection,
-        ConnectionEndEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText = $"SET ROLE \"{role}\"";
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
 }

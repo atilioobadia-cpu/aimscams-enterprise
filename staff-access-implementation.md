@@ -12,12 +12,13 @@ or access control is ready for use with real data.
 The Identity model includes a nonempty institution identifier, a disabled flag,
 framework lockout fields, role assignments and a unique normalized username.
 An initial operator command and bootstrap record now exist and are restricted
-to development. `backend.integration` exercises PostgreSQL authorization with a
-synthetic non-login operator role, rejected unauthorized access, weak-password
-and forced-audit-failure rollback, database-connection interruption, concurrent
-provisioning, audit persistence and the bootstrap migration down and up. It does
-not test an actual terminal session, operating-system process interruption, a
-real operator login, or production permissions.
+to development. `backend.integration` is configured to exercise PostgreSQL
+authorization using a temporary synthetic login in a disposable GitHub Actions
+database, alongside unauthorized access, rollback, concurrency and migration
+checks. The synthetic-login change requires a successful CI run before it can
+be considered verified. The test does not cover an actual terminal session,
+operating-system process interruption, a real operator login, or production
+permissions.
 The `aimscams_bootstrap_operator` no-login role exists on the isolated enterprise
 cluster, but no real operator has been granted membership. The command must not
 be used with real data or considered production-ready.
@@ -209,14 +210,10 @@ configured yet; evaluate and approve those grants before any production use.
 The command requires an interactive terminal to avoid passing the password in
 arguments, and the password must never be entered into shell history.
 
-To run the PostgreSQL integration executable, set `CAMS_TEST_ADMIN` and
-`CAMS_TEST_RESTRICTED` outside source control to local connections targeting
-`aimscams_enterprise_test`, then run
-`dotnet run --project backend.integration/BootstrapIntegration.csproj`. The
-first connection needs privileges to create a synthetic schema and no-login
-test role; the second must not belong to the bootstrap role. The executable
-creates a uniquely named synthetic schema and retains it for inspection.
-It removes its synthetic role after a successful run; an interrupted or failed
-run may leave a no-login role for a database administrator to review.
-The command checks the database name and loopback host, but operators must
-independently confirm the server is the isolated test instance.
+The destructive PostgreSQL integration executable is restricted to GitHub
+Actions and expects `CAMS_TEST_ADMIN` and `CAMS_TEST_RESTRICTED` connections to
+the disposable `aimscams_enterprise_test` service. It creates a synthetic login
+and schema and performs rollback and role cleanup. The environment check
+prevents accidental local execution; it is not a substitute for isolating the
+CI database or protecting its credentials. Do not override it to target the
+retained local databases.
