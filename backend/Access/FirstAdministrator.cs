@@ -1,0 +1,82 @@
+using System.Data;
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Aimscams.Enterprise.Api.Access;
+
+public sealed class FirstAdministrator(
+    EnterpriseDbContext db,
+    UserManager<StaffUser> users,
+    RoleManager<IdentityRole<Guid>> roles)
+{
+    public async Task CreateAsync(Guid institutionId, string email, string password)
+    {
+        if (institutionId == Guid.Empty || string.IsNullOrWhiteSpace(email) ||
+            email.Length > 256 || !new EmailAddressAttribute().IsValid(email.Trim()) ||
+            string.IsNullOrEmpty(password))
+        {
+            throw new ArgumentException("Institution, email and password are required.");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        var connection = db.Database.GetDbConnection();
+        await using var permission = connection.CreateCommand();
+        permission.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+        permission.CommandText = """
+            SELECT current_user, COALESCE(
+                (SELECT pg_has_role(current_user, oid, 'MEMBER')
+                 FROM pg_roles WHERE rolname = 'aimscams_bootstrap_operator'), false)
+            """;
+        await using var reader = await permission.ExecuteReaderAsync();
+        if (!await reader.ReadAsync() || !reader.GetBoolean(1))
+        {
+            throw new UnauthorizedAccessException("Database operator is not authorized for bootstrap.");
+        }
+        var operatorName = reader.GetString(0);
+        await reader.DisposeAsync();
+
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(794314867211)");
+        if (await db.BootstrapRecords.AnyAsync() || await db.Users.AnyAsync())
+        {
+            throw new InvalidOperationException("The initial administrator can only be provisioned in an empty user store.");
+        }
+
+        const string roleName = "Admin";
+        if (await roles.RoleExistsAsync(roleName))
+        {
+            throw new InvalidOperationException("The administrator role already exists.");
+        }
+        EnsureSuccess(await roles.CreateAsync(new IdentityRole<Guid>(roleName)));
+
+        var administrator = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            UserName = email.Trim(),
+            Email = email.Trim(),
+            LockoutEnabled = true
+        };
+        EnsureSuccess(await users.CreateAsync(administrator, password));
+        EnsureSuccess(await users.AddToRoleAsync(administrator, roleName));
+        db.BootstrapRecords.Add(new BootstrapRecord
+        {
+            Id = 1,
+            AdministratorId = administrator.Id,
+            DatabaseOperator = operatorName,
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+    }
+
+    private static void EnsureSuccess(IdentityResult result)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                string.Join(" ", result.Errors.Select(error => error.Description)));
+        }
+    }
+}
