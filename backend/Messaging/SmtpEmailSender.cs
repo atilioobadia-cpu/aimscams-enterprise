@@ -5,7 +5,7 @@ using MimeKit;
 
 namespace Aimscams.Enterprise.Api.Messaging;
 
-public sealed class SmtpEmailSender(IConfiguration configuration)
+public sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSender
 {
     public async Task SendAsync(
         string recipient, string subject, string body, CancellationToken cancellationToken)
