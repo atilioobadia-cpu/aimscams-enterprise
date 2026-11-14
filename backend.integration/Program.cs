@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using System.Diagnostics;
 using System.Security.Cryptography;
 
 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
@@ -85,10 +86,82 @@ await using (var connection = new NpgsqlConnection(admin))
         GRANT aimscams_bootstrap_operator TO "{operatorRole}";
         GRANT CONNECT ON DATABASE aimscams_enterprise_test TO "{operatorRole}";
         GRANT USAGE ON SCHEMA "{schema}" TO "{operatorRole}";
-        GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA "{schema}" TO "{operatorRole}";
+        GRANT SELECT, INSERT ON "{schema}"."AspNetUsers", "{schema}"."AspNetRoles",
+            "{schema}"."AspNetUserRoles", "{schema}"."BootstrapRecords" TO "{operatorRole}";
+        GRANT UPDATE ON "{schema}"."AspNetUsers" TO "{operatorRole}";
         """;
     await command.ExecuteNonQueryAsync();
 }
+
+var interactiveSchema = "bootstrap_interactive_" + Guid.NewGuid().ToString("N");
+await using (var connection = new NpgsqlConnection(admin))
+{
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = $"CREATE SCHEMA \"{interactiveSchema}\"";
+    await command.ExecuteNonQueryAsync();
+}
+var interactiveAdminConnection = new NpgsqlConnectionStringBuilder(admin) { SearchPath = interactiveSchema };
+var interactiveOptions = new DbContextOptionsBuilder<EnterpriseDbContext>()
+    .UseNpgsql(interactiveAdminConnection.ConnectionString).Options;
+await using (var db = new EnterpriseDbContext(interactiveOptions))
+{
+    await db.Database.MigrateAsync();
+}
+await using (var connection = new NpgsqlConnection(admin))
+{
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = $"""
+        GRANT USAGE ON SCHEMA "{interactiveSchema}" TO "{operatorRole}";
+        GRANT SELECT, INSERT ON "{interactiveSchema}"."AspNetUsers", "{interactiveSchema}"."AspNetRoles",
+            "{interactiveSchema}"."AspNetUserRoles", "{interactiveSchema}"."BootstrapRecords" TO "{operatorRole}";
+        GRANT UPDATE ON "{interactiveSchema}"."AspNetUsers" TO "{operatorRole}";
+        """;
+    await command.ExecuteNonQueryAsync();
+}
+var interactiveConnection = new NpgsqlConnectionStringBuilder(operatorConnection.ConnectionString)
+{
+    SearchPath = interactiveSchema
+};
+var probe = new ProcessStartInfo("python3")
+{
+    RedirectStandardOutput = true,
+    RedirectStandardError = true,
+    UseShellExecute = false
+};
+probe.ArgumentList.Add(Path.GetFullPath("backend.integration/interactive_probe.py"));
+probe.ArgumentList.Add(Path.GetFullPath("backend/bin/Release/net10.0/Aimscams.Enterprise.Api.dll"));
+probe.Environment.Remove("CAMS_TEST_ADMIN");
+probe.Environment.Remove("CAMS_TEST_RESTRICTED");
+probe.Environment["ConnectionStrings__Enterprise"] = interactiveConnection.ConnectionString;
+probe.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
+probe.Environment["DOTNET_ENVIRONMENT"] = "Development";
+using (var process = Process.Start(probe) ?? throw new InvalidOperationException("Could not start interactive probe."))
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    try
+    {
+        await process.WaitForExitAsync(timeout.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        process.Kill(entireProcessTree: true);
+        throw new TimeoutException("Interactive provisioning probe timed out.");
+    }
+    if (process.ExitCode != 0) throw new InvalidOperationException("Interactive provisioning probe failed.");
+}
+await using (var db = new EnterpriseDbContext(interactiveOptions))
+{
+    var user = await db.Users.SingleAsync();
+    var audit = await db.BootstrapRecords.SingleAsync();
+    if (user.NormalizedUserName != "INTERACTIVE@EXAMPLE.INVALID" ||
+        audit.AdministratorId != user.Id || audit.DatabaseOperator != operatorRole || user.TwoFactorEnabled)
+    {
+        throw new InvalidOperationException("Interactive provisioning persisted an unexpected user or audit record.");
+    }
+}
+Console.WriteLine("Interactive synthetic administrator provisioned with the dedicated operator login.");
 
 try
 {
@@ -261,6 +334,8 @@ await using (var connection = new NpgsqlConnection(admin))
     command.CommandText = $"""
         REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA "{schema}" FROM "{operatorRole}";
         REVOKE USAGE ON SCHEMA "{schema}" FROM "{operatorRole}";
+        REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA "{interactiveSchema}" FROM "{operatorRole}";
+        REVOKE USAGE ON SCHEMA "{interactiveSchema}" FROM "{operatorRole}";
         REVOKE CONNECT ON DATABASE aimscams_enterprise_test FROM "{operatorRole}";
         REVOKE aimscams_bootstrap_operator FROM "{operatorRole}";
         DROP ROLE "{operatorRole}";

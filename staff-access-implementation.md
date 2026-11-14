@@ -15,8 +15,9 @@ An initial operator command and bootstrap record now exist and are restricted
 to development. `backend.integration` is configured to exercise PostgreSQL
 authorization using a temporary synthetic login in a disposable GitHub Actions
 database, alongside unauthorized access, rollback, concurrency and migration
-checks. The synthetic-login change requires a successful CI run before it can
-be considered verified. The test does not cover an actual terminal session,
+checks. A CI-only pseudo-terminal probe has been added for the interactive
+command and narrower synthetic operator grants; it requires a successful CI
+run before it can be considered verified. The test does not cover an
 operating-system process interruption, a real operator login, or production
 permissions.
 The `aimscams_bootstrap_operator` no-login role exists on the isolated enterprise
