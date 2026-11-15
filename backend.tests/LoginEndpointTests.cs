@@ -11,6 +11,42 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class LoginEndpointTests
 {
     [Fact]
+    public async Task Repeated_incorrect_passwords_lock_the_account()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("lockout-test-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>();
+        services.AddTransient<IEmailSender, CapturedSender>();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "lockout@example.invalid",
+            Email = "lockout@example.invalid",
+            EmailConfirmed = true,
+            LockoutEnabled = true
+        };
+        Assert.True((await users.CreateAsync(user, "Synthetic-Aa1!long")).Succeeded);
+        var login = new LoginService(users, scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>(),
+            scope.ServiceProvider.GetRequiredService<IEmailSender>(), new EmailChallengeKey(new byte[32]));
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            Assert.False((await login.StartAsync(user.Email, "wrong password", CancellationToken.None)).Accepted);
+        }
+
+        Assert.True(await users.IsLockedOutAsync(user));
+        Assert.False((await login.StartAsync(user.Email, "Synthetic-Aa1!long", CancellationToken.None)).Accepted);
+    }
+
+    [Fact]
     public async Task Valid_credentials_create_a_challenge_and_send_an_otp()
     {
         var services = new ServiceCollection();
@@ -38,6 +74,7 @@ public class LoginEndpointTests
             NormalizedEmail = "SYNTHETIC@EXAMPLE.INVALID",
             Email = "synthetic@example.invalid",
             EmailConfirmed = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
             LockoutEnabled = true
         };
         var hasher = new PasswordHasher<StaffUser>();
@@ -45,9 +82,12 @@ public class LoginEndpointTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
+        Assert.False((await login.StartAsync("synthetic@example.invalid", "wrong password", CancellationToken.None)).Accepted);
+        Assert.Equal(1, await users.GetAccessFailedCountAsync(user));
         var result = await login.StartAsync("synthetic@example.invalid", "Synthetic-Aa1!long", CancellationToken.None);
 
         Assert.True(result.Accepted);
+        Assert.Equal(0, await users.GetAccessFailedCountAsync(user));
         Assert.NotEqual(Guid.Empty, result.ChallengeId);
         Assert.NotNull(mailer.Message);
         Assert.Contains("sign-in code", mailer.Message!.Value.Subject);
@@ -55,6 +95,10 @@ public class LoginEndpointTests
         Assert.Equal(user.Id, challenge.UserId);
         Assert.Equal("sign-in", challenge.Purpose);
         Assert.False(challenge.Consumed);
+
+        Assert.True((await users.SetLockoutEnabledAsync(user, false)).Succeeded);
+        Assert.False((await login.StartAsync("synthetic@example.invalid", "Synthetic-Aa1!long", CancellationToken.None)).Accepted);
+        Assert.Single(await db.EmailChallenges.ToListAsync());
     }
 
     private sealed class CapturedSender : IEmailSender
