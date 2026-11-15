@@ -5,7 +5,7 @@
 The user approved partial and multiple disbursements; interest on actual
 disbursed outstanding principal; a one-time management fee of 5% of the
 approved amount deducted from the first disbursement; a 3.5% monthly nominal
-interest reference; daily accrual aggregated monthly; Actual/365 day-count;
+interest reference; daily accrual aggregated monthly;
 and repayment allocation in the order penalties, fees, principal, interest.
 These approvals do not by themselves approve the additional recommendations or
 resolve the calculation details and worked examples listed below.
@@ -19,12 +19,18 @@ Savings interest and regulatory rules are not ready and remain inactive.
 Audit records are to be retained indefinitely; automatic deletion must not be
 enabled.
 
-The user explicitly chose to use 3.5% per month rather than convert it to a
-42% annual rate. How daily accrual applies that monthly rate, and how that
-interacts with Actual/365, must be clarified before calculation is enabled.
-The first-disbursement minimum relative to the fee also requires clarification
-because the user's wording could mean either permitting or prohibiting an
-amount below 5% of the approved loan.
+The user approved the calendar-month daily accrual method, superseding the
+previously approved Actual/365 basis and the 42% annual-rate proposal. For each
+day, calculate interest on outstanding disbursed principal at 3.5% divided by
+the actual number of days in that calendar month. Aggregate daily interest
+monthly and round the monthly total, subject to the final rounding policy.
+For example, unchanged principal of TZS 1,000,000 for a full calendar month
+accrues TZS 35,000 before final rounding. The treatment of the disbursement
+day, same-day repayments and rounding ties remains to be confirmed before
+enabling posting or schedules.
+The user confirmed that the first gross disbursement must be at least the
+management fee, equal to 5% of the approved loan amount. Reject a smaller
+first disbursement rather than requiring a separate fee shortfall payment.
 
 ## User-confirmed inputs
 
@@ -151,8 +157,8 @@ items; the other details remain unresolved:
 - Do not allow total gross disbursements to exceed the approved amount. Record
   each disbursement's date, amount, transaction reference and audit trail.
 
-The Actual/365 basis is approved, but the user prefers to use 3.5% per month
-without conversion to 42% annual. The daily calculation must be clarified.
+The calendar-month daily method above supersedes the proposed Actual/365 and
+42% annual method. Transaction-day ordering and rounding still require approval.
 Confirm the treatment when the
 first disbursement is smaller than the proposed fee, transaction-day ordering,
 reversals, and a worked multi-disbursement example before implementation.
@@ -162,8 +168,8 @@ reversals, and a worked multi-disbursement example before implementation.
 The user supplied these recommendations; formal Management and Finance approval
 remains outstanding:
 
-- Interpret 3.5% monthly nominal as 42% nominal annual and use daily reducing
-  balance on actual outstanding disbursed principal with Actual/365 Fixed.
+- Earlier recommendation, superseded: interpret 3.5% monthly nominal as 42%
+  nominal annual and use Actual/365 Fixed.
 - Charge 5% of the total approved amount once, deducted from the first
   disbursement. If that disbursement is smaller than the fee, require the
   borrower to pay the shortfall separately and prevent disbursement until the
