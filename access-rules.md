@@ -84,6 +84,12 @@ implementation.
 
 ## Implementation status
 
+The client list, detail and creation endpoints are temporarily denied to all
+users by the `ClientAccessPending` policy. Authentication alone and a
+caller-supplied institution ID are not authorization. Replace this temporary
+denial only after persisted action grants and institution/branch scope checks
+are enforced and tested at each endpoint. Client access is not yet implemented.
+
 `backend/Access/BranchAccess.cs` contains an isolated grant-scope matcher with
 unit tests. A permission and its scope must come from the same grant; the matcher
 does not combine a permission from one grant with the branch of another.

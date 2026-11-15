@@ -39,6 +39,9 @@ builder.Services.AddAuthorization(options =>
         .Build();
     options.DefaultPolicy = authenticatedWithMfa;
     options.FallbackPolicy = authenticatedWithMfa;
+    options.AddPolicy("ClientAccessPending", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(_ => false));
 });
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
@@ -145,19 +148,19 @@ app.MapGet("/api/clients", async (Guid institutionId, ClientService clients, Can
 {
     var list = await clients.ListAsync(institutionId, null, null, cancellationToken);
     return Results.Ok(list);
-}).RequireAuthorization();
+}).RequireAuthorization("ClientAccessPending");
 
 app.MapGet("/api/clients/{id:guid}", async (Guid institutionId, Guid id, ClientService clients, CancellationToken cancellationToken) =>
 {
     var client = await clients.GetByIdAsync(institutionId, id, cancellationToken);
     return client is null ? Results.NotFound() : Results.Ok(client);
-}).RequireAuthorization();
+}).RequireAuthorization("ClientAccessPending");
 
 app.MapPost("/api/clients", async (Client client, ClientService clients, CancellationToken cancellationToken) =>
 {
     var created = await clients.CreateAsync(client, cancellationToken);
     return Results.Created($"/api/clients/{created.Id}", created);
-}).RequireAuthorization();
+}).RequireAuthorization("ClientAccessPending");
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
