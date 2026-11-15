@@ -69,8 +69,20 @@ Use the isolated enterprise development database and its restricted runtime
 role, not the original database or a migration owner. Do not commit credentials
 or enter them in shell history. The test suite's failure cases do not require a
 database. No schema or migrations are created automatically.
-The health endpoints are unauthenticated; restrict access at deployment. The
-foundation does not yet implement authentication or business APIs.
+The health endpoints are unauthenticated; restrict access at deployment.
+Authentication endpoints exist but are not yet production-ready. Client APIs
+deny all access until scoped authorization is implemented.
+
+The email OTP verifier requires `EmailChallenge:VerifierKey` (environment
+variable `EmailChallenge__VerifierKey`): a base64-encoded, cryptographically
+random secret of at least 32 bytes. Generate it using a secure random number
+generator and supply it through a secret manager, never in source control or
+shell history. Use the same secret across application instances; changing it
+invalidates outstanding OTP challenges. A missing, invalid or all-zero key
+prevents the OTP service from resolving. Key validation cannot guarantee that
+the supplied secret was generated with sufficient entropy.
+
+See [COPYRIGHT.md](COPYRIGHT.md) for the project copyright notice.
 
 ## Safety boundaries
 

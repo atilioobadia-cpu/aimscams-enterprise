@@ -55,7 +55,24 @@ builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton(new EmailChallengeKey(new byte[32]));
+builder.Services.AddSingleton(serviceProvider =>
+{
+    var encodedKey = serviceProvider.GetRequiredService<IConfiguration>()["EmailChallenge:VerifierKey"];
+    byte[] key;
+    try
+    {
+        key = Convert.FromBase64String(encodedKey ?? "");
+    }
+    catch (FormatException)
+    {
+        throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
+    }
+    if (key.Length < 32 || key.All(value => value == 0))
+    {
+        throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
+    }
+    return new EmailChallengeKey(key);
+});
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
