@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test';
+
+test('shows a collapsible navigation and honest dashboard views', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  await expect(page.getByText('Overview data is unavailable')).toBeVisible();
+  const expand = page.getByRole('button', { name: 'Expand navigation' });
+  if (await expand.isVisible()) await expand.click();
+  await page.getByRole('button', { name: 'Collapse navigation' }).click();
+  await expect(page.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'Expand navigation' }).click();
+  await page.getByRole('button', { name: 'Members', exact: true }).click();
+  await expect(page.getByText('Members data is unavailable')).toBeVisible();
+  await page.getByRole('button', { name: 'Loans', exact: true }).click();
+  await expect(page.getByText('Loans data is unavailable')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('dashboard-preview.png'), fullPage: true });
+});
