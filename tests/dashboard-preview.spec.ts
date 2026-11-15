@@ -9,6 +9,7 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   await expect(page.getByText('Overview data is unavailable')).toBeVisible();
+  await expect(page.getByText('Outstanding loan principal', { exact: true })).toBeVisible();
   const expand = page.getByRole('button', { name: 'Expand navigation' });
   if (await expand.isVisible()) await expand.click();
   await page.getByRole('button', { name: 'Collapse navigation' }).click();
@@ -22,8 +23,11 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await expect(page.getByText('Applications', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Members', exact: true }).click();
   await expect(page.getByText('Members data is unavailable')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Branch', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Loans', exact: true }).click();
   await expect(page.getByText('Loans data is unavailable')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan product insights' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-preview.png'), fullPage: true });

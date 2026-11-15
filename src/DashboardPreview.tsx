@@ -55,6 +55,21 @@ const navigation: NavigationItem[] = [
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
 
+const dashboardContent: Record<View, { metrics: string[]; panels: string[] }> = {
+  Overview: {
+    metrics: ['Total members', 'Outstanding loan principal', 'Principal in arrears', 'Clients in arrears'],
+    panels: ['Funds', 'Savings, shares and loans', 'Portfolio at risk'],
+  },
+  Members: {
+    metrics: ['Active members', 'New members this month', 'Growth rate', 'Churn rate', 'Active youth members', 'Inactive over 90 days', 'Average savings', 'With active loans'],
+    panels: ['Members growth (cumulative)', 'New vs recurring members', 'Registered users over time', 'Churned users over time', 'Churned members by gender'],
+  },
+  Loans: {
+    metrics: ['Loans disbursed', 'Amount disbursed', 'Total defaults'],
+    panels: ['Disbursements by product', 'Loan application stages', 'Loans transactions amount', 'Loan product insights', 'Loan portfolio at risk summary', 'Loan loss ratios', 'Loan guarantor exposure'],
+  },
+};
+
 export default function DashboardPreview() {
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const [view, setView] = useState<View>('Overview');
@@ -150,10 +165,30 @@ export default function DashboardPreview() {
                 <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)}>{item}</button>
               ))}
             </div>
-            <div className="shell-empty">
-              <div className="shell-empty-icon" aria-hidden="true">▥</div>
-              <h3>{view} data is unavailable</h3>
-              <p>This preview does not display live figures. Dashboard data will be available when secure, authorized reporting is connected.</p>
+            <div className="dashboard-content">
+              <div className="dashboard-notice">
+                <strong>{view} data is unavailable</strong>
+                <p>This preview does not display live figures. Secure, authorized reporting is not connected yet.</p>
+              </div>
+              {view !== 'Overview' && (
+                <div className="dashboard-filters">
+                  {['Branch', 'Gender', 'Age', 'Client type', 'Product', 'Date'].map((filter) => (
+                    <button type="button" key={filter} disabled title="Reporting is not connected">{filter} <ChevronDown size={14} aria-hidden="true" /></button>
+                  ))}
+                </div>
+              )}
+              <div className="dashboard-metrics">
+                {dashboardContent[view].metrics.map((label) => (
+                  <div className="dashboard-metric" key={label}><span>{label}</span><strong>Unavailable</strong></div>
+                ))}
+              </div>
+              <div className="dashboard-panels">
+                {dashboardContent[view].panels.map((title) => (
+                  <section className="dashboard-data-panel" key={title}>
+                    <h3>{title}</h3><p>Data unavailable</p>
+                  </section>
+                ))}
+              </div>
             </div>
           </section>
         </main>
