@@ -1,5 +1,24 @@
 # Financial rules and open questions
 
+## Latest user approvals
+
+The user approved partial and multiple disbursements; interest on actual
+disbursed outstanding principal; a one-time management fee of 5% of the
+approved amount deducted from the first disbursement; a 3.5% monthly nominal
+interest reference; daily accrual aggregated monthly; Actual/365 day-count;
+and repayment allocation in the order penalties, fees, principal, interest.
+These approvals do not by themselves approve the additional recommendations or
+resolve the calculation details and worked examples listed below.
+
+The user approved loan approval by a loan officer, manager or director without
+an amount limit, prohibited self-approval, and said multiple independent
+approvals are not needed. The mapping of "manager" and "director" to the
+existing role catalogue and authorized branch scopes remains to be clarified.
+This does not automatically override the separately recorded reversal rules.
+Savings interest and regulatory rules are not ready and remain inactive.
+Audit records are to be retained indefinitely; automatic deletion must not be
+enabled.
+
 ## User-confirmed inputs
 
 On 2026-11-14, the user confirmed:
@@ -102,10 +121,11 @@ Partial reversals have not been confirmed. Define reversal dates, ledger entries
 restoration of loan, savings and schedule balances, and closed-period treatment
 before implementation.
 
-## Proposal awaiting management and finance approval
+## Earlier proposal and outstanding details
 
 The supplied CAMS management confirmation document proposes the following
-details. They are not approved merely because they appear in the proposal:
+details. The latest user approvals above apply only to the expressly approved
+items; the other details remain unresolved:
 
 - Calculate the 5% management fee once on the total approved loan amount and
   deduct it from the first disbursement. Charge no further management fee on
@@ -124,9 +144,9 @@ details. They are not approved merely because they appear in the proposal:
 - Do not allow total gross disbursements to exceed the approved amount. Record
   each disbursement's date, amount, transaction reference and audit trail.
 
-Approval is also needed for the day-count basis and how the confirmed 3.5%
-monthly nominal rate is converted to the annual rate in the proposed formula.
-Do not assume a conversion or day-count rule. Confirm the treatment when the
+The Actual/365 basis is now approved, but the conversion of the 3.5% monthly
+nominal rate to an annual rate for the formula remains to be confirmed.
+Confirm the treatment when the
 first disbursement is smaller than the proposed fee, transaction-day ordering,
 reversals, and a worked multi-disbursement example before implementation.
 

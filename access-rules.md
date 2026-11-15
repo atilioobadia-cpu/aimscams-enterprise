@@ -4,8 +4,10 @@
 
 The user confirmed role-based permissions with branch restrictions. Access
 requires both the action permission and an authorized branch scope.
-Institution-wide access must be granted explicitly. Administrators do not
-automatically receive customer or financial data access. Apply the checks to
+Institution-wide access must be granted explicitly. The user has superseded the
+earlier administrator restriction: administrators should have customer and
+financial data access. The exact administrator actions and scope of that access
+still need to be specified; do not assume an institution-wide grant. Apply the checks to
 details, searches, reports and exports, not only to the interface. Deny access
 when permission or scope cannot be established. Authorize and audit changes to
 roles, branch assignments and elevated access.
@@ -44,7 +46,8 @@ was not queried for this inventory.
 
 The original defaults grant broad view permissions to many roles and all
 catalogue permissions to admin. Do not copy those defaults into enterprise:
-the confirmed baseline requires explicit, scoped access.
+the confirmed baseline requires scoped access; administrator customer and
+financial access was subsequently approved as described above.
 
 The original permissions audit records a reproduced cross-branch transaction
 detail access problem and a dashboard aggregate scope problem. These are risks,
@@ -59,17 +62,17 @@ approval.
 
 | Role | Approved responsibility and scope |
 | --- | --- |
-| Admin | Manage users, roles and configuration. Customer and financial data access requires separate permission. |
+| Admin | Manage users, roles and configuration; customer and financial data access is approved, with exact actions and scope to be specified. |
 | Managing director | Institution-wide oversight and loan approvals within assigned authority. |
 | Director | Institution-wide oversight and approvals explicitly assigned by policy. |
 | Board member | Board-level reports and approvals explicitly assigned by policy. |
 | Board member representative | Delegated board access and approvals within an explicit delegation. |
 | CEO | Institution-wide oversight and approvals within assigned authority. |
 | General manager | Cross-branch operations, reports and approvals within assigned authority. |
-| Branch manager | Assigned-branch operations, staff oversight and approvals within the assigned limit. |
+| Branch manager | Assigned-branch operations and staff oversight; loan approval role mapping remains to be confirmed. |
 | Credit committee | Review credit assessments and make recorded credit decisions within assigned authority. |
 | Credit officer | Verify applications and prepare credit assessments for assigned branches. |
-| Loan officer | Create and manage assigned-branch applications, documentation and collections. |
+| Loan officer | Create and manage assigned-branch applications, documentation and collections; the user has approved loan approval without an amount limit, subject to assigned scope and no self-approval. |
 | Client manager | Manage assigned client relationships and permitted client information. |
 | Accountant | Journals, reconciliation and financial reporting within assigned scope. |
 | Auditor | Read-only access to explicitly assigned records, reports and audit history. |
@@ -79,8 +82,8 @@ approval.
 
 Viewing does not imply edit, export, approval or disbursement authority. Users
 may hold multiple roles; their effective permissions and scope must be visible
-and auditable. Confirm detailed permission-combination semantics before
-implementation.
+and auditable. The user approved combining permissions from multiple roles as a
+union, with each permission limited to the scope granted with it.
 
 ## Implementation status
 
