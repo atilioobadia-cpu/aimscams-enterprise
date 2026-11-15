@@ -6,8 +6,9 @@ The user confirmed role-based permissions with branch restrictions. Access
 requires both the action permission and an authorized branch scope.
 Institution-wide access must be granted explicitly. The user has superseded the
 earlier administrator restriction: administrators should have customer and
-financial data access. The exact administrator actions and scope of that access
-still need to be specified; do not assume an institution-wide grant. Apply the checks to
+financial data access, including view, create, edit, approve, reverse and
+export. This remains subject to granted scope and the applicable approval
+rules; do not assume an institution-wide grant. Apply the checks to
 details, searches, reports and exports, not only to the interface. Deny access
 when permission or scope cannot be established. Authorize and audit changes to
 roles, branch assignments and elevated access.
@@ -62,7 +63,7 @@ approval.
 
 | Role | Approved responsibility and scope |
 | --- | --- |
-| Admin | Manage users, roles and configuration; customer and financial data access is approved, with exact actions and scope to be specified. |
+| Admin | Manage users, roles and configuration; client and financial actions are approved within granted scope and applicable approval rules. |
 | Managing director | Institution-wide oversight and loan approvals within assigned authority. |
 | Director | Institution-wide oversight and approvals explicitly assigned by policy. |
 | Board member | Board-level reports and approvals explicitly assigned by policy. |

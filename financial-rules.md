@@ -10,14 +10,21 @@ and repayment allocation in the order penalties, fees, principal, interest.
 These approvals do not by themselves approve the additional recommendations or
 resolve the calculation details and worked examples listed below.
 
-The user approved loan approval by a loan officer, manager or director without
-an amount limit, prohibited self-approval, and said multiple independent
-approvals are not needed. The mapping of "manager" and "director" to the
-existing role catalogue and authorized branch scopes remains to be clarified.
+The user approved loan approval by loan officers, branch managers, general
+managers, directors and managing directors without an amount limit, limited to
+their assigned branches. Self-approval is prohibited and multiple independent
+approvals are not needed.
 This does not automatically override the separately recorded reversal rules.
 Savings interest and regulatory rules are not ready and remain inactive.
 Audit records are to be retained indefinitely; automatic deletion must not be
 enabled.
+
+The user explicitly chose to use 3.5% per month rather than convert it to a
+42% annual rate. How daily accrual applies that monthly rate, and how that
+interacts with Actual/365, must be clarified before calculation is enabled.
+The first-disbursement minimum relative to the fee also requires clarification
+because the user's wording could mean either permitting or prohibiting an
+amount below 5% of the approved loan.
 
 ## User-confirmed inputs
 
@@ -95,7 +102,7 @@ The user confirmed:
 - Track approved, disbursed and undisbursed balances separately. Every
   disbursement requires proper authorization and an audit trail.
 
-The specific verification steps, approving roles, disbursement conditions,
+The specific verification steps, disbursement conditions,
 handling of the one-time fee across partial disbursements, and accounting entries
 remain to be confirmed. The approved restructuring and rescheduling rules must
 govern any recalculation of the original schedule.
@@ -144,8 +151,8 @@ items; the other details remain unresolved:
 - Do not allow total gross disbursements to exceed the approved amount. Record
   each disbursement's date, amount, transaction reference and audit trail.
 
-The Actual/365 basis is now approved, but the conversion of the 3.5% monthly
-nominal rate to an annual rate for the formula remains to be confirmed.
+The Actual/365 basis is approved, but the user prefers to use 3.5% per month
+without conversion to 42% annual. The daily calculation must be clarified.
 Confirm the treatment when the
 first disbursement is smaller than the proposed fee, transaction-day ordering,
 reversals, and a worked multi-disbursement example before implementation.
