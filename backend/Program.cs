@@ -39,6 +39,9 @@ builder.Services.AddAuthorization(options =>
         .Build();
     options.DefaultPolicy = authenticatedWithMfa;
     options.FallbackPolicy = authenticatedWithMfa;
+    options.AddPolicy("ClientAccessPending", policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(_ => false));
 });
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
@@ -50,8 +53,26 @@ builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
+builder.Services.AddScoped<ClientService>();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton(new EmailChallengeKey(new byte[32]));
+builder.Services.AddSingleton(serviceProvider =>
+{
+    var encodedKey = serviceProvider.GetRequiredService<IConfiguration>()["EmailChallenge:VerifierKey"];
+    byte[] key;
+    try
+    {
+        key = Convert.FromBase64String(encodedKey ?? "");
+    }
+    catch (FormatException)
+    {
+        throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
+    }
+    if (key.Length < 32 || key.All(value => value == 0))
+    {
+        throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
+    }
+    return new EmailChallengeKey(key);
+});
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
@@ -139,6 +160,24 @@ app.MapGet("/api/auth/me", (ClaimsPrincipal user) =>
 {
     return Results.Ok(new { userId = user.FindFirstValue(ClaimTypes.NameIdentifier), authenticated = user.Identity?.IsAuthenticated ?? false });
 }).RequireAuthorization();
+
+app.MapGet("/api/clients", async (Guid institutionId, ClientService clients, CancellationToken cancellationToken) =>
+{
+    var list = await clients.ListAsync(institutionId, null, null, cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization("ClientAccessPending");
+
+app.MapGet("/api/clients/{id:guid}", async (Guid institutionId, Guid id, ClientService clients, CancellationToken cancellationToken) =>
+{
+    var client = await clients.GetByIdAsync(institutionId, id, cancellationToken);
+    return client is null ? Results.NotFound() : Results.Ok(client);
+}).RequireAuthorization("ClientAccessPending");
+
+app.MapPost("/api/clients", async (Client client, ClientService clients, CancellationToken cancellationToken) =>
+{
+    var created = await clients.CreateAsync(client, cancellationToken);
+    return Results.Created($"/api/clients/{created.Id}", created);
+}).RequireAuthorization("ClientAccessPending");
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();

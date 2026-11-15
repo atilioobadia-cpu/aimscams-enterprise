@@ -19,8 +19,18 @@ public sealed class LoginService(
         if (user is null ||
             user.IsDisabled ||
             !user.EmailConfirmed ||
-            await users.IsLockedOutAsync(user) ||
-            !await users.CheckPasswordAsync(user, password))
+            !user.LockoutEnabled ||
+            await users.IsLockedOutAsync(user))
+        {
+            return LoginResult.Rejected;
+        }
+
+        if (!await users.CheckPasswordAsync(user, password))
+        {
+            await users.AccessFailedAsync(user);
+            return LoginResult.Rejected;
+        }
+        if (!(await users.ResetAccessFailedCountAsync(user)).Succeeded)
         {
             return LoginResult.Rejected;
         }

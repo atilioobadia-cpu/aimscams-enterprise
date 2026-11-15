@@ -36,6 +36,13 @@
   padding: 24px 20px 0;
   color: #142a34;
   text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.access-banner--centered {
+  justify-content: center;
+  align-items: center;
 }
 
 .access-brand {
@@ -47,14 +54,12 @@
   height: 2rem;
   width: auto;
 }
-
-.access-brand::after {
-  content: "";
-  width: 48px;
-  height: 2px;
-  margin-top: 10px;
-  background: rgb(20 42 52 / 65%);
+.access-logo--large {
+  height: 27rem;
+  width: auto;
 }
+
+/* horizontal divider removed */
 
 .access-banner h1 {
   margin: 16px 0 0;

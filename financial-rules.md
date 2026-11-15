@@ -1,5 +1,37 @@
 # Financial rules and open questions
 
+## Latest user approvals
+
+The user approved partial and multiple disbursements; interest on actual
+disbursed outstanding principal; a one-time management fee of 5% of the
+approved amount deducted from the first disbursement; a 3.5% monthly nominal
+interest reference; daily accrual aggregated monthly;
+and repayment allocation in the order penalties, fees, principal, interest.
+These approvals do not by themselves approve the additional recommendations or
+resolve the calculation details and worked examples listed below.
+
+The user approved loan approval by loan officers, branch managers, general
+managers, directors and managing directors without an amount limit, limited to
+their assigned branches. Self-approval is prohibited and multiple independent
+approvals are not needed.
+This does not automatically override the separately recorded reversal rules.
+Savings interest and regulatory rules are not ready and remain inactive.
+Audit records are to be retained indefinitely; automatic deletion must not be
+enabled.
+
+The user approved the calendar-month daily accrual method, superseding the
+previously approved Actual/365 basis and the 42% annual-rate proposal. For each
+day, calculate interest on outstanding disbursed principal at 3.5% divided by
+the actual number of days in that calendar month. Aggregate daily interest
+monthly and round the monthly total, subject to the final rounding policy.
+For example, unchanged principal of TZS 1,000,000 for a full calendar month
+accrues TZS 35,000 before final rounding. The treatment of the disbursement
+day, same-day repayments and rounding ties remains to be confirmed before
+enabling posting or schedules.
+The user confirmed that the first gross disbursement must be at least the
+management fee, equal to 5% of the approved loan amount. Reject a smaller
+first disbursement rather than requiring a separate fee shortfall payment.
+
 ## User-confirmed inputs
 
 On 2026-11-14, the user confirmed:
@@ -76,7 +108,7 @@ The user confirmed:
 - Track approved, disbursed and undisbursed balances separately. Every
   disbursement requires proper authorization and an audit trail.
 
-The specific verification steps, approving roles, disbursement conditions,
+The specific verification steps, disbursement conditions,
 handling of the one-time fee across partial disbursements, and accounting entries
 remain to be confirmed. The approved restructuring and rescheduling rules must
 govern any recalculation of the original schedule.
@@ -102,10 +134,11 @@ Partial reversals have not been confirmed. Define reversal dates, ledger entries
 restoration of loan, savings and schedule balances, and closed-period treatment
 before implementation.
 
-## Proposal awaiting management and finance approval
+## Earlier proposal and outstanding details
 
 The supplied CAMS management confirmation document proposes the following
-details. They are not approved merely because they appear in the proposal:
+details. The latest user approvals above apply only to the expressly approved
+items; the other details remain unresolved:
 
 - Calculate the 5% management fee once on the total approved loan amount and
   deduct it from the first disbursement. Charge no further management fee on
@@ -124,9 +157,9 @@ details. They are not approved merely because they appear in the proposal:
 - Do not allow total gross disbursements to exceed the approved amount. Record
   each disbursement's date, amount, transaction reference and audit trail.
 
-Approval is also needed for the day-count basis and how the confirmed 3.5%
-monthly nominal rate is converted to the annual rate in the proposed formula.
-Do not assume a conversion or day-count rule. Confirm the treatment when the
+The calendar-month daily method above supersedes the proposed Actual/365 and
+42% annual method. Transaction-day ordering and rounding still require approval.
+Confirm the treatment when the
 first disbursement is smaller than the proposed fee, transaction-day ordering,
 reversals, and a worked multi-disbursement example before implementation.
 
@@ -135,8 +168,8 @@ reversals, and a worked multi-disbursement example before implementation.
 The user supplied these recommendations; formal Management and Finance approval
 remains outstanding:
 
-- Interpret 3.5% monthly nominal as 42% nominal annual and use daily reducing
-  balance on actual outstanding disbursed principal with Actual/365 Fixed.
+- Earlier recommendation, superseded: interpret 3.5% monthly nominal as 42%
+  nominal annual and use Actual/365 Fixed.
 - Charge 5% of the total approved amount once, deducted from the first
   disbursement. If that disbursement is smaller than the fee, require the
   borrower to pay the shortfall separately and prevent disbursement until the

@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Auditing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +11,33 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
 {
     public DbSet<BootstrapRecord> BootstrapRecords => Set<BootstrapRecord>();
     public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<Client> Clients => Set<Client>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<Client>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.ClientType).HasMaxLength(16).IsRequired();
+            entity.Property(c => c.ReferenceNo).HasMaxLength(64).IsRequired();
+            entity.Property(c => c.FullName).HasMaxLength(256).IsRequired();
+            entity.Property(c => c.Status).HasMaxLength(16).IsRequired();
+            entity.Property(c => c.KycStatus).HasMaxLength(16).IsRequired();
+            entity.HasIndex(c => new { c.InstitutionId, c.ReferenceNo }).IsUnique();
+            entity.HasIndex(c => new { c.InstitutionId, c.Status });
+            entity.HasIndex(c => new { c.InstitutionId, c.ClientType });
+        });
+        builder.Entity<AuditEvent>(entity =>
+        {
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.DatabaseOperator).HasMaxLength(128).IsRequired();
+            entity.Property(entry => entry.Action).HasMaxLength(64).IsRequired();
+            entity.Property(entry => entry.Outcome).HasMaxLength(32).IsRequired();
+            entity.HasIndex(entry => new { entry.InstitutionId, entry.OccurredAt });
+        });
         builder.Entity<EmailChallenge>(entity =>
         {
             entity.HasKey(challenge => challenge.Id);

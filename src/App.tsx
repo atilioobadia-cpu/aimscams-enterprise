@@ -1,8 +1,12 @@
 import StaffAccess from './StaffAccess';
 import ClientsPreview from './ClientsPreview';
+import DashboardPreview from './DashboardPreview';
 import logo from './assets/mfsl_logo.png';
 
 export default function App() {
+  if (window.location.pathname === '/dashboard') {
+    return <DashboardPreview />;
+  }
   if (window.location.pathname === '/clients') {
     return <ClientsPreview />;
   }
@@ -37,6 +41,7 @@ export default function App() {
           </div>
         </section>
         <p><a href="/access">Preview staff sign in</a></p>
+        <p><a href="/dashboard">Preview application shell</a></p>
         <p><a href="/clients">Preview client management</a></p>
       </main>
 

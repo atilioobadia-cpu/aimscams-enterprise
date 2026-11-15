@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -77,6 +78,43 @@ public class AuthorizationBoundaryTests
         var response = await client.GetAsync(route);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("list")]
+    [InlineData("detail")]
+    [InlineData("create")]
+    public async Task Client_endpoints_deny_mfa_user_without_persisted_scoped_grants(string operation)
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Identity", "mfa");
+        var institution = Guid.NewGuid();
+        var response = operation switch
+        {
+            "list" => await client.GetAsync($"/api/clients?institutionId={institution}"),
+            "detail" => await client.GetAsync($"/api/clients/{Guid.NewGuid()}?institutionId={institution}"),
+            "create" => await client.PostAsJsonAsync("/api/clients", new
+            {
+                InstitutionId = institution,
+                FullName = "Synthetic client",
+                ReferenceNo = "synthetic"
+            }),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        };
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Client_list_rejects_anonymous_user()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.GetAsync($"/api/clients?institutionId={Guid.NewGuid()}");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     private static WebApplicationFactory<Program> CreateTestApp() =>

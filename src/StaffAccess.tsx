@@ -173,11 +173,11 @@ export default function StaffAccess() {
     <div className="access-page">
       <main className="access-main">
         <div className="access-shell">
-          <div className="access-banner">
-            <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
-            <h1 id="access-title">Login</h1>
+          <div className="access-banner access-banner--centered">
+            <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo access-logo--large" /></a>
           </div>
           <section className="access-card" aria-labelledby="access-title">
+            <h1 id="access-title" className="visually-hidden">Login</h1>
             <form onSubmit={handleLogin}>
               <div className="access-field">
                 <label className="visually-hidden" htmlFor="username">Email</label>
