@@ -1,21 +1,56 @@
 import { useState } from 'react';
+import {
+  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, ChevronDown, ChevronLeft,
+  ChevronRight, ChevronUp, CircleCheck, CreditCard, FileText, Grid2X2, Home, Landmark,
+  Library, Mail, MessageCircle, Package, PiggyBank, Receipt, RefreshCw, ScrollText,
+  Settings, Shield, Upload, UserCog, UsersRound, Wrench,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import logo from './assets/mfsl_logo.png';
 import './dashboard-preview.css';
 
-const navigation = [
-  ['Dashboard', '▦'],
-  ['Client', '♙'],
-  ['Accounts', '▣'],
-  ['Transactions', '⇄'],
-  ['Accounting', '▤'],
-  ['Requests', '✉'],
-  ['Messages', '◌'],
-  ['Campaigns', '◈'],
-  ['Reports', '▥'],
-  ['Import', '⇧'],
-  ['Business account', '▱'],
-  ['Settings', '⚙'],
-] as const;
+type NavigationItem = {
+  label: string;
+  icon: LucideIcon;
+  href?: string;
+  children?: { label: string; icon: LucideIcon }[];
+};
+
+const navigation: NavigationItem[] = [
+  { label: 'Dashboard', icon: Home, href: '/dashboard' },
+  { label: 'Client', icon: UsersRound, href: '/clients' },
+  { label: 'Accounts', icon: Briefcase, children: [
+    { label: 'Applications', icon: FileText }, { label: 'Loans', icon: Landmark }, { label: 'Savings', icon: PiggyBank },
+  ] },
+  { label: 'Transactions', icon: Banknote, children: [
+    { label: 'Teller', icon: CreditCard }, { label: 'Online', icon: RefreshCw }, { label: 'All', icon: Receipt },
+  ] },
+  { label: 'Accounting', icon: FileText, children: [
+    { label: 'Chart of accounts', icon: Library }, { label: 'Entries', icon: FileText },
+    { label: 'Ledger entries', icon: ScrollText }, { label: 'Asset types', icon: Box },
+    { label: 'Fixed asset', icon: Building2 }, { label: 'Reports', icon: BarChart3 },
+  ] },
+  { label: 'Requests', icon: Mail },
+  { label: 'Messages', icon: MessageCircle },
+  { label: 'Campaigns', icon: Grid2X2, children: [
+    { label: 'Run campaign', icon: RefreshCw }, { label: 'Active campaigns', icon: CircleCheck },
+  ] },
+  { label: 'Reports', icon: BarChart3, children: [
+    { label: 'Loan', icon: BarChart3 }, { label: 'Savings', icon: PiggyBank },
+    { label: 'Transactions', icon: Banknote }, { label: 'Client', icon: UsersRound },
+    { label: 'MSP', icon: Shield }, { label: 'Statement', icon: FileText },
+  ] },
+  { label: 'Import', icon: Upload, children: [
+    { label: 'Member', icon: FileText }, { label: 'Account', icon: Receipt }, { label: 'Transaction', icon: ScrollText },
+  ] },
+  { label: 'Business account', icon: Briefcase },
+  { label: 'Settings', icon: Settings, children: [
+    { label: 'General', icon: Settings }, { label: 'Accounting', icon: BookOpen },
+    { label: 'Branches', icon: Building2 }, { label: 'Products', icon: Package },
+    { label: 'Policies', icon: Shield }, { label: 'Auto debit', icon: RefreshCw },
+    { label: 'Users', icon: UserCog }, { label: 'Roles', icon: ScrollText }, { label: 'Services', icon: Wrench },
+  ] },
+];
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
@@ -23,6 +58,12 @@ type View = (typeof views)[number];
 export default function DashboardPreview() {
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const [view, setView] = useState<View>('Overview');
+  const [expanded, setExpanded] = useState<string[]>([]);
+
+  function toggleGroup(label: string) {
+    if (collapsed) setCollapsed(false);
+    setExpanded((current) => current.includes(label) ? current.filter((item) => item !== label) : [...current, label]);
+  }
 
   return (
     <div className="shell-preview">
@@ -32,7 +73,19 @@ export default function DashboardPreview() {
           <strong>AIMSCAMS Enterprise</strong>
           <span>Application shell preview</span>
         </div>
-        <a href="/access">Staff sign in</a>
+        <div className="shell-header-controls">
+          <span className="shell-language">
+            <svg width="30" height="20" viewBox="0 0 30 20" role="img" aria-label="Tanzania">
+              <rect width="30" height="20" fill="#00a3dd" />
+              <path d="M0 0H30L0 20Z" fill="#1eb53a" />
+              <path d="M-2 21.33L32 -1.33" stroke="#fcd116" strokeWidth="8" />
+              <path d="M-2 21.33L32 -1.33" stroke="#000" strokeWidth="5.4" />
+            </svg>
+            English
+          </span>
+          <span className="shell-branch"><Building2 size={16} aria-hidden="true" /><span>Branch<br /><small>Not connected</small></span></span>
+          <a href="/access"><span className="shell-avatar"><UserCog size={17} aria-hidden="true" /></span> Staff sign in</a>
+        </div>
       </header>
       <div className="shell-layout">
         <aside className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
@@ -45,19 +98,44 @@ export default function DashboardPreview() {
               aria-controls="shell-navigation"
               onClick={() => setCollapsed((previous) => !previous)}
             >
-              {collapsed ? '›' : '‹'}
+              {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             </button>
           </div>
           <nav id="shell-navigation" aria-label="Main navigation">
-            {navigation.map(([label, icon], index) => (
-              <div key={label} className={`shell-nav-item${index === 0 ? ' is-active' : ''}`} title={index === 0 ? label : `${label} — not available`}>
-                <span className="shell-nav-icon" aria-hidden="true">{icon}</span>
-                {!collapsed && <span>{label}</span>}
-                {!collapsed && index !== 0 && <span className="shell-nav-status">Not available</span>}
-                {collapsed && <span className="shell-sr-only">{label}{index !== 0 ? ' — not available' : ''}</span>}
+            {navigation.map(({ label, icon: Icon, href, children }) => (
+              <div key={label}>
+                {children ? (
+                  <button className="shell-nav-item shell-nav-button" type="button" aria-label={label}
+                    aria-expanded={expanded.includes(label)} onClick={() => toggleGroup(label)} title={label}>
+                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                    {!collapsed && <><span>{label}</span>{expanded.includes(label) ? <ChevronUp className="shell-chevron" size={14} /> : <ChevronDown className="shell-chevron" size={14} />}</>}
+                  </button>
+                ) : href ? (
+                  <a className={`shell-nav-item${label === 'Dashboard' ? ' is-active' : ''}`} href={href} aria-label={label === 'Client' ? 'Client preview' : label} title={label}>
+                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                    {!collapsed && <span>{label}</span>}
+                  </a>
+                ) : (
+                  <div className="shell-nav-item is-unavailable" title={`${label} — not available`}>
+                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                    {!collapsed && <span>{label}</span>}
+                    <span className="shell-sr-only">{collapsed ? `${label} — not available` : ' — not available'}</span>
+                  </div>
+                )}
+                {!collapsed && children && expanded.includes(label) && (
+                  <ul className="shell-submenu">
+                    {children.map(({ label: child, icon: ChildIcon }) => (
+                      <li key={child} className="shell-subitem" title="Not available">
+                        <ChildIcon size={15} strokeWidth={1.8} aria-hidden="true" />
+                        <span>{child}</span><span className="shell-subitem-status">Unavailable</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             ))}
           </nav>
+          <div className="shell-sidebar-footer">{collapsed ? 'A' : 'AIMSCAMS Enterprise'}</div>
         </aside>
         <main className="shell-main">
           <div className="shell-breadcrumb">Home <span>›</span> Dashboard</div>
