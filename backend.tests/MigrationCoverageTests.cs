@@ -18,6 +18,7 @@ public class MigrationCoverageTests
 
         Assert.Contains("CREATE TABLE \"AuditEvents\"", script);
         Assert.Contains("CREATE TABLE \"Clients\"", script);
+        Assert.Contains("CREATE TABLE \"RoleAccessGrants\"", script);
         Assert.True(script.IndexOf("CREATE TABLE \"AuditEvents\"", StringComparison.Ordinal)
             < script.IndexOf("CREATE TABLE \"Clients\"", StringComparison.Ordinal));
     }

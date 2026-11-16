@@ -94,11 +94,13 @@ caller-supplied institution ID are not authorization. Replace this temporary
 denial only after persisted action grants and institution/branch scope checks
 are enforced and tested at each endpoint. Client access is not yet implemented.
 
-`backend/Access/BranchAccess.cs` contains an isolated grant-scope matcher with
-unit tests. A permission and its scope must come from the same grant; the matcher
-does not combine a permission from one grant with the branch of another.
-The matcher is not connected to authenticated users, persisted grants or API
-endpoints. It does not enforce access in the running application.
+`backend/Access/BranchAccess.cs` contains a grant-scope matcher with unit tests.
+`RoleAccessGrant` and `RoleGrantReader` provide a persisted role-grant model and
+read grants for a user's institution, unioning assigned roles without combining
+the permission of one grant with the scope of another. The migration and reader
+have not yet been verified end-to-end against PostgreSQL and authenticated API
+requests. No grant management or audit workflow exists. This foundation is not
+connected to API authorization and does not enable access to client data.
 
 Local authentication, MFA enrollment and recovery, administrator provisioning,
 users, roles, branch assignment, audit history and request-level enforcement

@@ -54,6 +54,7 @@ builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
 {
