@@ -21,14 +21,14 @@ export default function StaffAccess() {
   const [userId, setUserId] = useState('');
   const [checkingSession, setCheckingSession] = useState(true);
   const [countdown, setCountdown] = useState(0);
+  const [otpSeconds, setOtpSeconds] = useState(0);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.authenticated) {
-          setUserId(data.userId);
-          setStep('dashboard');
+          window.location.href = '/dashboard';
         }
       })
       .catch(() => {})
@@ -42,6 +42,14 @@ export default function StaffAccess() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [countdown]);
+
+  useEffect(() => {
+    if (otpSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpSeconds((value) => (value > 0 ? value - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpSeconds]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -75,6 +83,7 @@ export default function StaffAccess() {
       }
       setChallengeId(data.challengeId);
       setCode('');
+      setOtpSeconds(180);
       setStep('otp');
     } catch {
       setError('Unable to connect to the server.');
@@ -105,7 +114,7 @@ export default function StaffAccess() {
         return;
       }
       setUserId(data.userId);
-      setStep('dashboard');
+      window.location.href = '/dashboard';
     } catch {
       setError('Unable to connect to the server.');
     } finally {
@@ -138,7 +147,8 @@ export default function StaffAccess() {
         return;
       }
       setChallengeId(data.challengeId);
-      setInfo('A new code has been sent.');
+      setOtpSeconds(180);
+      setInfo('A new OTP has been sent.');
     } catch {
       setError('Unable to connect to the server.');
     } finally {
@@ -166,13 +176,15 @@ export default function StaffAccess() {
         setError('Email delivery is not available. Please contact support.');
         return;
       }
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError('Unable to start password recovery.');
         return;
       }
-      setInfo('If the account exists, a recovery code has been sent.');
-      setChallengeId('');
+      setChallengeId(data?.challengeId ?? '');
+      setInfo('If the account exists, an OTP has been sent.');
       setCode('');
+      setOtpSeconds(180);
       setStep('reset-verify');
     } catch {
       setError('Unable to connect to the server.');
@@ -233,7 +245,7 @@ export default function StaffAccess() {
         return;
       }
       if (!res.ok) {
-        setError('Unable to reset the password.');
+        setError(data?.message ?? 'The reset code has expired or was already used. Please request a new one.');
         return;
       }
       setInfo('Password updated. Please sign in with your new password.');
@@ -311,12 +323,17 @@ export default function StaffAccess() {
           {error && <p role="alert" className="access-error">{error}</p>}
           {info && <p role="status" className="access-info">{info}</p>}
           {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
+          <p className="access-countdown">
+            {otpSeconds > 0 ? `OTP expires in ${otpSeconds}s` : 'OTP expired'}
+          </p>
           <button type="submit" disabled={loading || code.length !== 6}>
             {loading ? 'Verifying...' : 'Verify'}
           </button>
-          <button type="button" onClick={handleResend} disabled={loading}>
-            Resend code
-          </button>
+          {otpSeconds <= 0 && (
+            <button type="button" onClick={handleResend} disabled={loading}>
+              {loading ? 'Sending...' : 'Resend OTP'}
+            </button>
+          )}
         </form>
       );
     }
@@ -331,7 +348,7 @@ export default function StaffAccess() {
           {error && <p role="alert" className="access-error">{error}</p>}
           {info && <p role="status" className="access-info">{info}</p>}
           <button type="submit" disabled={loading || !email}>
-            {loading ? 'Sending...' : 'Send recovery code'}
+            {loading ? 'Sending...' : 'Send OTP'}
           </button>
           <button type="button" onClick={() => setStep('login')} disabled={loading}>Back to sign in</button>
         </form>
@@ -346,16 +363,19 @@ export default function StaffAccess() {
               placeholder="Enter 6-digit code" autoComplete="one-time-code" value={code}
               onChange={(e) => setCode(e.target.value)} disabled={loading} />
           </div>
-          <div className="access-field">
-            <label className="visually-hidden" htmlFor="challenge">Challenge</label>
-            <input id="challenge" name="challenge" type="text" placeholder="Challenge id"
-              value={challengeId} onChange={(e) => setChallengeId(e.target.value)} disabled={loading} />
-          </div>
           {error && <p role="alert" className="access-error">{error}</p>}
+          <p className="access-countdown">
+            {otpSeconds > 0 ? `OTP expires in ${otpSeconds}s` : 'OTP expired'}
+          </p>
           {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
           <button type="submit" disabled={loading || code.length !== 6}>
             {loading ? 'Verifying...' : 'Verify code'}
           </button>
+          {otpSeconds <= 0 && (
+            <button type="button" onClick={handleResend} disabled={loading}>
+              {loading ? 'Sending...' : 'Resend OTP'}
+            </button>
+          )}
         </form>
       );
     }

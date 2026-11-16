@@ -50,7 +50,8 @@ builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
 builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<EnterpriseDbContext>();
+    .AddEntityFrameworkStores<EnterpriseDbContext>()
+    .AddDefaultTokenProviders();
 builder.Services.AddScoped<FirstAdministrator>();
 builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
@@ -466,7 +467,7 @@ app.MapPost("/api/auth/password-reset/start", async (PasswordResetStartRequest r
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
-    return Results.Ok(new { accepted = true });
+    return Results.Ok(new { accepted = true, challengeId = result.ChallengeId });
 }).AllowAnonymous();
 
 app.MapPost("/api/auth/password-reset/verify", async (PasswordResetVerifyRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
@@ -499,7 +500,7 @@ app.MapPost("/api/auth/password-reset/complete", async (PasswordResetCompleteReq
 
     if (!result.Accepted)
     {
-        return Results.Unauthorized();
+        return Results.BadRequest(new { message = result.Error ?? "Unable to reset the password." });
     }
 
     return Results.Ok(new { passwordReset = true });

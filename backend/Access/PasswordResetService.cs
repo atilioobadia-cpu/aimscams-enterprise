@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
 
-public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed)
+public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed, Guid ChallengeId = default)
 {
-    public static PasswordResetStartResult Accepted { get; } = new(false, false);
-    public static PasswordResetStartResult Throttled { get; } = new(true, false);
-    public static PasswordResetStartResult Undeliverable { get; } = new(false, true);
+    public static PasswordResetStartResult Accepted(Guid challengeId) => new(false, false, challengeId);
+    public static PasswordResetStartResult Throttled { get; } = new(true, false, Guid.NewGuid());
+    public static PasswordResetStartResult Undeliverable { get; } = new(false, true, Guid.NewGuid());
 }
 
 public sealed record PasswordResetVerificationResult(
@@ -18,7 +18,7 @@ public sealed record PasswordResetVerificationResult(
     int RetryAfterSeconds = 0);
 
 public sealed record PasswordResetCompletionResult(
-    bool Accepted, DateTimeOffset? LockedUntil = null, int RetryAfterSeconds = 0);
+    bool Accepted, string? Error = null, DateTimeOffset? LockedUntil = null, int RetryAfterSeconds = 0);
 
 /// <summary>
 /// Registered-email OTP driven password recovery. The reset token is single-use and
@@ -38,13 +38,15 @@ public sealed class PasswordResetService(
         var user = await users.FindByEmailAsync((email ?? "").Trim());
         if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
         {
-            return PasswordResetStartResult.Accepted;
+            // Return an opaque challenge identifier so the response shape does not
+            // reveal whether the account exists.
+            return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 
         var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
         if (lockout.IsLocked)
         {
-            return PasswordResetStartResult.Accepted;
+            return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 
         var issued = await issuer.IssueAsync(user, "password-reset", now, cancellationToken);
@@ -53,9 +55,12 @@ public sealed class PasswordResetService(
             return PasswordResetStartResult.Throttled;
         }
 
-        return issued.DeliveryFailed
-            ? PasswordResetStartResult.Undeliverable
-            : PasswordResetStartResult.Accepted;
+        if (issued.DeliveryFailed || issued.Challenge is null)
+        {
+            return PasswordResetStartResult.Undeliverable;
+        }
+
+        return PasswordResetStartResult.Accepted(issued.Challenge.Id);
     }
 
     public async Task<PasswordResetVerificationResult> VerifyAsync(
@@ -139,7 +144,7 @@ public sealed class PasswordResetService(
         {
             await db.SaveChangesAsync(cancellationToken);
             return new PasswordResetCompletionResult(
-                false, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
+                false, null, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
         }
 
         var identityToken = await users.GeneratePasswordResetTokenAsync(user);
@@ -147,15 +152,19 @@ public sealed class PasswordResetService(
         if (!result.Succeeded)
         {
             await db.SaveChangesAsync(cancellationToken);
-            return new PasswordResetCompletionResult(false);
+            return new PasswordResetCompletionResult(
+                false, string.Join(" ", result.Errors.Select(error => error.Description)));
         }
 
         await users.UpdateSecurityStampAsync(user);
         await security.ClearFailureCountersAsync(user.Id, now, cancellationToken);
-        await db.StaffSessions
+        var activeSessions = await db.StaffSessions
             .Where(item => item.UserId == user.Id && !item.Revoked)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.Revoked, true), cancellationToken);
+            .ToListAsync(cancellationToken);
+        foreach (var session in activeSessions)
+        {
+            session.Revoke();
+        }
         await db.SaveChangesAsync(cancellationToken);
 
         return new PasswordResetCompletionResult(true);
