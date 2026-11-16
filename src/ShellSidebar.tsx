@@ -95,11 +95,11 @@ export default function ShellSidebar({ collapsed, onToggle }: ShellSidebarProps)
                     title={label}
                     onClick={() => toggleGroup(label)}
                   >
-                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <Icon className="shell-nav-icon" size={15} strokeWidth={1.8} aria-hidden="true" />
                     {!collapsed && (
                       <>
                         <span>{label}</span>
-                        {isExpanded ? <ChevronUp className="shell-chevron" size={14} /> : <ChevronDown className="shell-chevron" size={14} />}
+                        {isExpanded ? <ChevronUp className="shell-chevron" size={13} /> : <ChevronDown className="shell-chevron" size={13} />}
                       </>
                     )}
                     {collapsed && <span className="shell-sr-only">{label}</span>}
@@ -111,13 +111,13 @@ export default function ShellSidebar({ collapsed, onToggle }: ShellSidebarProps)
                     title={label}
                     aria-current={label === 'Dashboard' ? 'page' : undefined}
                   >
-                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <Icon className="shell-nav-icon" size={15} strokeWidth={1.8} aria-hidden="true" />
                     {!collapsed && <span>{label}</span>}
                     {collapsed && <span className="shell-sr-only">{label}</span>}
                   </a>
                 ) : (
                   <div className="shell-nav-item is-unavailable" title={`${label} — not available`}>
-                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <Icon className="shell-nav-icon" size={15} strokeWidth={1.8} aria-hidden="true" />
                     {!collapsed && <span>{label}</span>}
                     {collapsed && <span className="shell-sr-only">{label} — not available</span>}
                   </div>
