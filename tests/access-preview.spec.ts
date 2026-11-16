@@ -20,5 +20,5 @@ test('a restored session can open the dashboard', async ({ page }, testInfo) => 
   await page.screenshot({ path: testInfo.outputPath('signed-in-access.png') });
   await page.getByRole('link', { name: 'Open dashboard' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText('No member data.')).toBeVisible();
+  await expect(page.getByText('Reporting is not connected', { exact: false })).toBeVisible();
 });
