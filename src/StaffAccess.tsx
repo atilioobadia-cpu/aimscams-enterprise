@@ -123,6 +123,7 @@ export default function StaffAccess() {
             </div>
             <section className="access-card" aria-labelledby="access-title">
               <p>Welcome, {userId}</p>
+              <a className="access-dashboard-link" href="/dashboard">Open dashboard</a>
               <button type="button" onClick={handleLogout}>Log out</button>
             </section>
           </div>
