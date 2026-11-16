@@ -139,8 +139,6 @@
   font: inherit;
   font-size: var(--font-size-small);
   font-weight: 700;
-  letter-spacing: var(--letter-spacing-button);
-  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
 }

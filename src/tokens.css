@@ -40,7 +40,6 @@
   --font-size-small: 12px;
   --font-size-micro: 10px;
   --font-size-title: 16px;
-  --letter-spacing-button: 0.5px;
 
   /* Control and structure sizes */
   --control-height: 32px;
@@ -51,10 +50,10 @@
   --appbar-height: 48px;
   --panel-title-height: 38px;
 
-  --sidebar-width: 220px;
+  --sidebar-width: 200px;
   --sidebar-width-collapsed: 56px;
   --nav-item-height: 40px;
-  --nav-icon-size: 20px;
+  --nav-icon-size: 16px;
   --nav-bubble-size: 32px;
   --nav-bubble-bottom: 120px;
 

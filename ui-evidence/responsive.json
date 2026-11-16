@@ -32,8 +32,8 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "fixed"
           },
@@ -76,8 +76,8 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "fixed"
           },
@@ -120,8 +120,8 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "fixed"
           },
@@ -169,14 +169,14 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "relative"
           },
           "main": {
-            "x": 220,
-            "width": 1146,
+            "x": 200,
+            "width": 1166,
             "right": 1366,
             "height": 852
           },
@@ -213,14 +213,14 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "relative"
           },
           "main": {
-            "x": 220,
-            "width": 1146,
+            "x": 200,
+            "width": 1166,
             "right": 1366,
             "height": 852
           },
@@ -257,14 +257,14 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "relative"
           },
           "main": {
-            "x": 220,
-            "width": 1146,
+            "x": 200,
+            "width": 1166,
             "right": 1366,
             "height": 852
           },
@@ -306,14 +306,14 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "relative"
           },
           "main": {
-            "x": 220,
-            "width": 1700,
+            "x": 200,
+            "width": 1720,
             "right": 1920,
             "height": 852
           },
@@ -350,14 +350,14 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "relative"
           },
           "main": {
-            "x": 220,
-            "width": 1700,
+            "x": 200,
+            "width": 1720,
             "right": 1920,
             "height": 852
           },
@@ -394,14 +394,14 @@
           "overflows": false,
           "sidebar": {
             "x": 0,
-            "width": 220,
-            "right": 220,
+            "width": 200,
+            "right": 200,
             "height": 852,
             "position": "relative"
           },
           "main": {
-            "x": 220,
-            "width": 1700,
+            "x": 200,
+            "width": 1720,
             "right": 1920,
             "height": 852
           },
@@ -418,8 +418,8 @@
     "inputHeight": 32,
     "inputBackground": "rgb(43, 43, 43)",
     "buttonHeight": 32,
-    "buttonTextTransform": "uppercase",
-    "buttonLetterSpacing": "0.5px",
+    "buttonTextTransform": "none",
+    "buttonLetterSpacing": "normal",
     "cardBackground": "rgb(43, 43, 43)",
     "documentScrollWidth": 1920,
     "innerWidth": 1920,
@@ -428,7 +428,7 @@
   "overlay": {
     "expandedSidebarPosition": "fixed",
     "expandedSidebarLeft": 0,
-    "expandedSidebarWidth": 220,
+    "expandedSidebarWidth": 200,
     "mainLeft": 0,
     "mainRight": 320,
     "mainOverlappedBySidebar": true,
