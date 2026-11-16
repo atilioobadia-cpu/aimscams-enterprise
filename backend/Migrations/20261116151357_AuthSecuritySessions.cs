@@ -1,4 +1,6 @@
 ﻿using System;
+using Aimscams.Enterprise.Api;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -6,6 +8,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Aimscams.Enterprise.Api.Migrations
 {
     /// <inheritdoc />
+    [DbContext(typeof(EnterpriseDbContext))]
+    [Migration("20261116151357_AuthSecuritySessions")]
     public partial class AuthSecuritySessions : Migration
     {
         /// <inheritdoc />
