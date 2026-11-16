@@ -28,8 +28,7 @@ export default function StaffAccess() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.authenticated) {
-          setUserId(data.userId);
-          setStep('dashboard');
+          window.location.href = '/dashboard';
         }
       })
       .catch(() => {})
@@ -115,7 +114,7 @@ export default function StaffAccess() {
         return;
       }
       setUserId(data.userId);
-      setStep('dashboard');
+      window.location.href = '/dashboard';
     } catch {
       setError('Unable to connect to the server.');
     } finally {
