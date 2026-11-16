@@ -309,23 +309,78 @@ app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMember
     });
 }).RequireAuthorization();
 
-app.MapGet("/api/clients", async (Guid institutionId, ClientService clients, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients", async (HttpContext context, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var list = await clients.ListAsync(institutionId, null, null, cancellationToken);
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var access = await grants.GetGrantsAsync(userId, "clients.view", cancellationToken);
+    if (access.Count == 0)
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var list = await clients.ListAsync(user.InstitutionId, null, null, cancellationToken);
     return Results.Ok(list);
-}).RequireAuthorization("ClientAccessPending");
+}).RequireAuthorization();
 
-app.MapGet("/api/clients/{id:guid}", async (Guid institutionId, Guid id, ClientService clients, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients/{id:guid}", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var client = await clients.GetByIdAsync(institutionId, id, cancellationToken);
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var access = await grants.GetGrantsAsync(userId, "clients.view", cancellationToken);
+    if (access.Count == 0)
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var client = await clients.GetByIdAsync(user.InstitutionId, id, cancellationToken);
     return client is null ? Results.NotFound() : Results.Ok(client);
-}).RequireAuthorization("ClientAccessPending");
+}).RequireAuthorization();
 
-app.MapPost("/api/clients", async (Client client, ClientService clients, CancellationToken cancellationToken) =>
+app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var access = await grants.GetGrantsAsync(userId, "clients.view", cancellationToken);
+    if (access.Count == 0)
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    client.InstitutionId = user.InstitutionId;
     var created = await clients.CreateAsync(client, cancellationToken);
     return Results.Created($"/api/clients/{created.Id}", created);
-}).RequireAuthorization("ClientAccessPending");
+}).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>
 {
