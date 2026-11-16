@@ -61,6 +61,7 @@ builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddHttpContextAccessor();
@@ -302,7 +303,8 @@ app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMember
     return totals is null ? Results.Forbid() : Results.Ok(new
     {
         totalMembers = totals.TotalMembers.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        activeMembers = totals.ActiveMembers.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        activeMembers = totals.ActiveMembers.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        newMembersThisMonth = totals.NewMembersThisMonth.ToString(System.Globalization.CultureInfo.InvariantCulture)
     });
 }).RequireAuthorization();
 
@@ -323,6 +325,24 @@ app.MapPost("/api/clients", async (Client client, ClientService clients, Cancell
     var created = await clients.CreateAsync(client, cancellationToken);
     return Results.Created($"/api/clients/{created.Id}", created);
 }).RequireAuthorization("ClientAccessPending");
+
+app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>
+{
+    var list = await loans.ListAsync(institutionId, clientId, status, cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapGet("/api/loans/{id:guid}", async (Guid institutionId, Guid id, LoanService loans, CancellationToken cancellationToken) =>
+{
+    var loan = await loans.GetByIdAsync(institutionId, id, cancellationToken);
+    return loan is null ? Results.NotFound() : Results.Ok(loan);
+}).RequireAuthorization();
+
+app.MapPost("/api/loans", async (Loan loan, LoanService loans, CancellationToken cancellationToken) =>
+{
+    var created = await loans.CreateAsync(loan, cancellationToken);
+    return Results.Created($"/api/loans/{created.Id}", created);
+}).RequireAuthorization();
 
 app.MapPost("/api/auth/otp/resend", async (ResendOtpRequest request, EnterpriseDbContext db, UserManager<StaffUser> users, EmailChallengeIssuer issuer, TimeProvider clock, CancellationToken cancellationToken) =>
 {
