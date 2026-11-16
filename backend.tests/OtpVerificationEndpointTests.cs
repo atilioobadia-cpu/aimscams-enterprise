@@ -11,6 +11,43 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class OtpVerificationEndpointTests
 {
     [Fact]
+    public async Task Password_reset_challenge_cannot_authenticate_a_sign_in()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("otp-purpose-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "synthetic@example.invalid",
+            NormalizedUserName = "SYNTHETIC@EXAMPLE.INVALID",
+            Email = "synthetic@example.invalid",
+            EmailConfirmed = true,
+            LockoutEnabled = true
+        };
+        db.Users.Add(user);
+        var key = new EmailChallengeKey(new byte[32]);
+        var (challenge, code) = EmailChallenge.Create(user.Id, "password-reset", key.Value, DateTimeOffset.UtcNow);
+        db.EmailChallenges.Add(challenge);
+        await db.SaveChangesAsync();
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key);
+
+        var result = await service.VerifyAsync(challenge.Id, code, CancellationToken.None);
+
+        Assert.False(result.Accepted);
+        Assert.False(challenge.Consumed);
+    }
+
+    [Fact]
     public async Task Correct_otp_is_accepted_once()
     {
         var services = new ServiceCollection();
