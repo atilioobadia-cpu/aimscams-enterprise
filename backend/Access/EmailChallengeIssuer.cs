@@ -74,7 +74,8 @@ public sealed class EmailChallengeIssuer
         catch (Exception error) when (error is not OperationCanceledException)
         {
             this.logger.LogWarning(
-                "OTP delivery failed for user {UserId} purpose {Purpose}.", user.Id, purpose);
+                "OTP delivery failed for user {UserId} purpose {Purpose}: {ErrorType}: {ErrorMessage}",
+                user.Id, purpose, error.GetType().Name, error.Message);
             this.db.EmailChallenges.Remove(challenge);
             await this.db.SaveChangesAsync(cancellationToken);
             return ChallengeIssueResult.Undeliverable;
