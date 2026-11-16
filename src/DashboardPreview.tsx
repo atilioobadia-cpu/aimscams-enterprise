@@ -6,7 +6,7 @@ const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
 type MemberSummary =
   | { kind: 'loading' }
-  | { kind: 'ready'; total: string; active: string }
+  | { kind: 'ready'; total: string; active: string; newMembers: string }
   | { kind: 'error'; message: string };
 
 function parseMemberSummary(value: unknown): MemberSummary {
@@ -14,12 +14,13 @@ function parseMemberSummary(value: unknown): MemberSummary {
     return { kind: 'error', message: 'Member data could not be read.' };
   }
   const { totalMembers, activeMembers } = value;
-  if (typeof totalMembers !== 'string' || typeof activeMembers !== 'string' ||
-      !/^(0|[1-9]\d*)$/.test(totalMembers) || !/^(0|[1-9]\d*)$/.test(activeMembers) ||
+  const newMembersThisMonth = 'newMembersThisMonth' in value ? (value as { newMembersThisMonth: unknown }).newMembersThisMonth : '0';
+  if (typeof totalMembers !== 'string' || typeof activeMembers !== 'string' || typeof newMembersThisMonth !== 'string' ||
+      !/^(0|[1-9]\d*)$/.test(totalMembers) || !/^(0|[1-9]\d*)$/.test(activeMembers) || !/^(0|[1-9]\d*)$/.test(newMembersThisMonth) ||
       BigInt(activeMembers) > BigInt(totalMembers)) {
     return { kind: 'error', message: 'Member data could not be read.' };
   }
-  return { kind: 'ready', total: totalMembers, active: activeMembers };
+  return { kind: 'ready', total: totalMembers, active: activeMembers, newMembers: newMembersThisMonth };
 }
 
 const dashboardContent: Record<View, { metrics: string[]; panels: string[] }> = {
@@ -110,7 +111,7 @@ export default function DashboardPreview() {
             {dashboardContent[view].metrics.map((label) => (
               <div className="dashboard-metric" key={label}>
                 <span>{label}</span>
-                <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members') ? (label === 'Total members' ? members.total : members.active) : 'Unavailable'}</strong>
+                <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members' || label === 'New members this month') ? (label === 'Total members' ? members.total : label === 'Active members' ? members.active : members.newMembers) : 'Unavailable'}</strong>
               </div>
             ))}
           </div>
