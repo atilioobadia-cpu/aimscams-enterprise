@@ -34,15 +34,20 @@ public class LoginEndpointTests
             LockoutEnabled = true
         };
         Assert.True((await users.CreateAsync(user, "Synthetic-Aa1!long")).Succeeded);
-        var login = new LoginService(users, scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>(),
-            scope.ServiceProvider.GetRequiredService<IEmailSender>(), new EmailChallengeKey(new byte[32]));
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var mailer = scope.ServiceProvider.GetRequiredService<IEmailSender>();
+        var key = new EmailChallengeKey(new byte[32]);
+        var security = new AccountSecurityService(db);
+        var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
+        var login = new LoginService(users, security, issuer);
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
             Assert.False((await login.StartAsync(user.Email, "wrong password", CancellationToken.None)).Accepted);
         }
 
-        Assert.True(await users.IsLockedOutAsync(user));
+        var securityState = await security.ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None);
+        Assert.True(securityState.IsLocked);
         Assert.False((await login.StartAsync(user.Email, "Synthetic-Aa1!long", CancellationToken.None)).Accepted);
     }
 
@@ -63,7 +68,9 @@ public class LoginEndpointTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
         var mailer = (CapturedSender)scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var key = new EmailChallengeKey(new byte[32]);
-        var login = new LoginService(users, db, mailer, key);
+        var security = new AccountSecurityService(db);
+        var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
+        var login = new LoginService(users, security, issuer);
 
         var user = new StaffUser
         {
@@ -83,11 +90,11 @@ public class LoginEndpointTests
         await db.SaveChangesAsync();
 
         Assert.False((await login.StartAsync("synthetic@example.invalid", "wrong password", CancellationToken.None)).Accepted);
-        Assert.Equal(1, await users.GetAccessFailedCountAsync(user));
+        Assert.Equal(1, (await security.ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).PasswordFailures);
         var result = await login.StartAsync("synthetic@example.invalid", "Synthetic-Aa1!long", CancellationToken.None);
 
         Assert.True(result.Accepted);
-        Assert.Equal(0, await users.GetAccessFailedCountAsync(user));
+        Assert.Equal(0, (await security.ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).PasswordFailures);
         Assert.NotEqual(Guid.Empty, result.ChallengeId);
         Assert.NotNull(mailer.Message);
         Assert.Contains("sign-in code", mailer.Message!.Value.Subject);

@@ -2,6 +2,7 @@ using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Messaging;
 using Aimscams.Enterprise.Api.Reporting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -44,6 +45,7 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .RequireAssertion(_ => false));
 });
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
 builder.Services.AddIdentityCore<StaffUser>()
@@ -54,6 +56,9 @@ builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
+builder.Services.AddScoped<AccountSecurityService>();
+builder.Services.AddScoped<PasswordResetService>();
+builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -81,6 +86,13 @@ builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
 var app = builder.Build();
+if (args.Length == 1 && args[0] == "--migrate")
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().Database.MigrateAsync();
+    Console.WriteLine("Enterprise database migrations applied.");
+    return;
+}
 if (args.Length == 1 && args[0] == "--provision-first-administrator")
 {
     if (!app.Environment.IsDevelopment())
@@ -116,6 +128,96 @@ if (args.Length == 1 && args[0] == "--provision-first-administrator")
     return;
 }
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated != true)
+    {
+        await next();
+        return;
+    }
+
+    var path = context.Request.Path.Value ?? "";
+    var allowedWhenLocked = path.StartsWith("/api/auth/session", StringComparison.Ordinal) ||
+        path == "/api/auth/logout" || path == "/api/auth/me";
+    var allowedWhenReauth = allowedWhenLocked ||
+        path.StartsWith("/api/auth/password-reset", StringComparison.Ordinal);
+
+    var sidText = context.User.FindFirst("sid")?.Value;
+    if (string.IsNullOrWhiteSpace(sidText))
+    {
+        // Identities without a server-side session (for example test identities)
+        // are not subject to idle tracking.
+        await next();
+        return;
+    }
+
+    if (!Guid.TryParse(sidText, out var sessionId) || sessionId == Guid.Empty)
+    {
+        await SignOutAndRejectAsync(context, "session-expired");
+        return;
+    }
+
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    try
+    {
+        var session = await db.StaffSessions.FindAsync([sessionId], context.RequestAborted);
+        if (session is null || session.Revoked)
+        {
+            await SignOutAndRejectAsync(context, "session-expired");
+            return;
+        }
+
+        var clock = context.RequestServices.GetRequiredService<TimeProvider>();
+        var now = clock.GetUtcNow();
+        var state = session.Evaluate(now);
+        if (state == SessionState.Expired)
+        {
+            session.Revoke();
+            await db.SaveChangesAsync(context.RequestAborted);
+            await SignOutAndRejectAsync(context, "session-expired");
+            return;
+        }
+
+        if (state == SessionState.Locked && !allowedWhenLocked)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(
+                new { code = "locked", message = "Session locked." }, context.RequestAborted);
+            return;
+        }
+
+        if (state == SessionState.ReauthenticationRequired && !allowedWhenReauth)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(
+                new { code = "reauth-required", message = "Reauthentication required." }, context.RequestAborted);
+            return;
+        }
+
+        if (state == SessionState.Active &&
+            !path.StartsWith("/api/auth/session", StringComparison.Ordinal) &&
+            now - session.LastSeenAt >= TimeSpan.FromSeconds(20))
+        {
+            session.Touch(now);
+            try
+            {
+                await db.SaveChangesAsync(context.RequestAborted);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                db.Entry(session).State = EntityState.Detached;
+            }
+        }
+
+        await next();
+    }
+    catch
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(
+            new { code = "database-unavailable" }, context.RequestAborted);
+    }
+});
 app.UseAuthorization();
 app.Use(async (context, next) =>
 {
@@ -131,14 +233,28 @@ app.Use(async (context, next) =>
 app.MapPost("/api/auth/login", async (LoginRequest request, LoginService login, CancellationToken cancellationToken) =>
 {
     var result = await login.StartAsync(request.Email, request.Password, cancellationToken);
-    return result.Accepted
-        ? Results.Ok(new { challengeId = result.ChallengeId })
-        : Results.Unauthorized();
+    return result.Status switch
+    {
+        LoginStatus.Accepted => Results.Ok(new { challengeId = result.ChallengeId }),
+        LoginStatus.LockedOut => Results.Json(
+            new { code = "locked", message = "Account locked.", lockedUntil = result.LockedUntil, retryAfterSeconds = result.RetryAfterSeconds },
+            statusCode: StatusCodes.Status423Locked),
+        LoginStatus.Throttled => Results.StatusCode(StatusCodes.Status429TooManyRequests),
+        LoginStatus.DeliveryFailed => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
+        _ => Results.Unauthorized()
+    };
 }).AllowAnonymous();
 
 app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerificationService verification, UserManager<StaffUser> users, AuthenticationSessionService sessions, CancellationToken cancellationToken) =>
 {
     var result = await verification.VerifyAsync(request.ChallengeId, request.Code, cancellationToken);
+    if (result.Status == OtpStatus.LockedOut)
+    {
+        return Results.Json(
+            new { code = "locked", message = "Account locked.", lockedUntil = result.LockedUntil, retryAfterSeconds = result.RetryAfterSeconds },
+            statusCode: StatusCodes.Status423Locked);
+    }
+
     if (!result.Accepted)
     {
         return Results.Unauthorized();
@@ -207,6 +323,199 @@ app.MapPost("/api/clients", async (Client client, ClientService clients, Cancell
     return Results.Created($"/api/clients/{created.Id}", created);
 }).RequireAuthorization("ClientAccessPending");
 
+app.MapPost("/api/auth/otp/resend", async (ResendOtpRequest request, EnterpriseDbContext db, UserManager<StaffUser> users, EmailChallengeIssuer issuer, TimeProvider clock, CancellationToken cancellationToken) =>
+{
+    var original = await db.EmailChallenges.FindAsync([request.ChallengeId], cancellationToken);
+    if (original is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var user = await users.FindByIdAsync(original.UserId.ToString());
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var issued = await issuer.IssueAsync(user, original.Purpose, clock.GetUtcNow(), cancellationToken);
+    if (issued.RateLimited)
+    {
+        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+    }
+
+    if (issued.DeliveryFailed || issued.Challenge is null)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    return Results.Ok(new { challengeId = issued.Challenge.Id });
+}).AllowAnonymous();
+
+app.MapPost("/api/auth/session/unlock", async (UnlockSessionRequest request, AuthenticationSessionService sessions, AccountSecurityService security, UserManager<StaffUser> users, TimeProvider clock, CancellationToken cancellationToken) =>
+{
+    var session = await sessions.CurrentAsync(cancellationToken);
+    if (session is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var now = clock.GetUtcNow();
+    if (session.Evaluate(now) != SessionState.Locked)
+    {
+        return Results.BadRequest(new { code = "not-locked", message = "Session is not locked." });
+    }
+
+    var user = await users.FindByIdAsync(session.UserId.ToString());
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (!await users.CheckPasswordAsync(user, request.Password ?? ""))
+    {
+        await security.RegisterFailureAsync(user.Id, AuthFactor.Password, now, cancellationToken);
+        var remaining = await sessions.RegisterFailedUnlockAsync(session, cancellationToken);
+        if (!remaining)
+        {
+            await sessions.LogoutAsync(cancellationToken);
+            return Results.Json(
+                new { code = "session-invalidated", message = "Session invalidated." },
+                statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        return Results.Json(
+            new { code = "invalid-password", message = "Incorrect password." },
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    await security.RegisterSuccessAsync(user.Id, AuthFactor.Password, now, cancellationToken);
+    await sessions.UnlockAsync(session, now, cancellationToken);
+    return Results.Ok(new { unlocked = true });
+}).RequireAuthorization();
+
+app.MapPost("/api/auth/session/reauth", async (ReauthStartRequest request, AuthenticationSessionService sessions, AccountSecurityService security, UserManager<StaffUser> users, EmailChallengeIssuer issuer, TimeProvider clock, CancellationToken cancellationToken) =>
+{
+    var session = await sessions.CurrentAsync(cancellationToken);
+    if (session is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var now = clock.GetUtcNow();
+    var state = session.Evaluate(now);
+    if (state is not (SessionState.Locked or SessionState.ReauthenticationRequired))
+    {
+        return Results.BadRequest(new { code = "not-required", message = "Reauthentication is not required." });
+    }
+
+    var user = await users.FindByIdAsync(session.UserId.ToString());
+    if (user is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
+    if (lockout.IsLocked)
+    {
+        return Results.Json(
+            new { code = "locked", message = "Account locked.", lockedUntil = lockout.LockedUntil, retryAfterSeconds = lockout.RetryAfterSeconds(now) },
+            statusCode: StatusCodes.Status423Locked);
+    }
+
+    if (!await users.CheckPasswordAsync(user, request.Password ?? ""))
+    {
+        var failure = await security.RegisterFailureAsync(user.Id, AuthFactor.Password, now, cancellationToken);
+        if (failure.IsLocked)
+        {
+            return Results.Json(
+                new { code = "locked", message = "Account locked.", lockedUntil = failure.LockedUntil, retryAfterSeconds = failure.RetryAfterSeconds(now) },
+                statusCode: StatusCodes.Status423Locked);
+        }
+
+        return Results.Json(
+            new { code = "invalid-password", message = "Incorrect password." },
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    await security.RegisterSuccessAsync(user.Id, AuthFactor.Password, now, cancellationToken);
+
+    var issued = await issuer.IssueAsync(user, "sign-in", now, cancellationToken);
+    if (issued.RateLimited)
+    {
+        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+    }
+
+    if (issued.DeliveryFailed || issued.Challenge is null)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    return Results.Ok(new { challengeId = issued.Challenge.Id });
+}).RequireAuthorization();
+
+app.MapPost("/api/auth/password-reset/start", async (PasswordResetStartRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
+{
+    var result = await service.StartAsync(request.Email, cancellationToken);
+    if (result.RateLimited)
+    {
+        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+    }
+
+    if (result.DeliveryFailed)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    return Results.Ok(new { accepted = true });
+}).AllowAnonymous();
+
+app.MapPost("/api/auth/password-reset/verify", async (PasswordResetVerifyRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
+{
+    var result = await service.VerifyAsync(request.ChallengeId, request.Code, cancellationToken);
+    if (result.LockedUntil is not null && !result.Accepted)
+    {
+        return Results.Json(
+            new { code = "locked", message = "Account locked.", lockedUntil = result.LockedUntil, retryAfterSeconds = result.RetryAfterSeconds },
+            statusCode: StatusCodes.Status423Locked);
+    }
+
+    if (!result.Accepted || result.Token is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(new { resetToken = result.Token });
+}).AllowAnonymous();
+
+app.MapPost("/api/auth/password-reset/complete", async (PasswordResetCompleteRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
+{
+    var result = await service.CompleteAsync(request.ResetToken, request.NewPassword, cancellationToken);
+    if (result.LockedUntil is not null)
+    {
+        return Results.Json(
+            new { code = "locked", message = "Account locked.", lockedUntil = result.LockedUntil, retryAfterSeconds = result.RetryAfterSeconds },
+            statusCode: StatusCodes.Status423Locked);
+    }
+
+    if (!result.Accepted)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(new { passwordReset = true });
+}).AllowAnonymous();
+
+app.MapGet("/api/auth/session", async (AuthenticationSessionService sessions, CancellationToken cancellationToken) =>
+{
+    var snapshot = await sessions.SnapshotAsync(cancellationToken);
+    if (snapshot is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(snapshot);
+}).RequireAuthorization();
+
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
@@ -214,6 +523,13 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     Predicate = check => check.Tags.Contains("ready")
 }).AllowAnonymous();
 app.Run();
+
+static async Task SignOutAndRejectAsync(HttpContext context, string code)
+{
+    await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+    await context.Response.WriteAsJsonAsync(new { code, message = "Session expired." }, context.RequestAborted);
+}
 
 static string ReadPassword()
 {
@@ -242,5 +558,11 @@ static bool HasMfaAssurance(ClaimsPrincipal user) =>
 
 public sealed record LoginRequest(string Email, string Password);
 public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);
+public sealed record UnlockSessionRequest(string Password);
+public sealed record ReauthStartRequest(string Password);
+public sealed record ResendOtpRequest(Guid ChallengeId);
+public sealed record PasswordResetStartRequest(string Email);
+public sealed record PasswordResetVerifyRequest(Guid ChallengeId, string Code);
+public sealed record PasswordResetCompleteRequest(string ResetToken, string NewPassword);
 
 public partial class Program;

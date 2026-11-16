@@ -1,18 +1,23 @@
 # Authentication execution checklist
 
-- Repository and existing changes: in progress. Existing uncommitted work is preserved.
-- Enterprise database connection and readiness: blocked. The isolated server is running,
-  but the backend was started without runtime credentials and readiness returned 503.
-- Persistent independent counters and escalating lockout: not started.
-- Email OTP and password recovery: in progress. Sign-in rejects reset-purpose codes;
-  expired and already exhausted sign-in challenges no longer increment account
-  failures on sequential retries. Concurrency remains unverified. The complete
-  recovery and resend flows remain unimplemented.
-- Server-enforced inactivity and reauthentication: not started.
-- Authentication frontend: not started for the requested workflows.
-- Backend and security tests: in progress. The current Release test suite passed
-  64 tests using the existing working tree; these do not establish PostgreSQL integration.
-- Database integration and restart tests: blocked by authenticated connection setup.
-- Browser workflow tests: not started for the requested end-to-end flows.
-- SMTP delivery verification: not performed.
-- Final security review and release readiness: not started.
+- Repository and existing changes: preserved. New work committed in slices.
+- Enterprise database connection and readiness: verified. `/health/ready` returns 200
+  against `aimscams_enterprise_dev` on `127.0.0.1:55440` using `enterprise_dev_app`.
+- Migrations: applied through `20261116151357_AuthSecuritySessions`. Schema verified.
+- Persistent independent counters and escalating lockout: implemented with
+  `AccountSecurityState` and `AccountSecurityService`; 5-minute initial lockout,
+  6/9/12/15-minute and +3-minute escalation persisted in PostgreSQL.
+- Email OTP and password recovery: implemented. Sign-in, resend, password-reset
+  start/verify/complete endpoints added. OTP purpose separation retained.
+- Server-enforced inactivity and reauthentication: implemented with `StaffSession`,
+  idle middleware, 3-minute lock, 10-minute reauthentication, one-attempt unlock.
+- Authentication frontend: login, OTP, forgot password, reset verification and
+  new password screens connected to backend endpoints.
+- Backend and security tests: 64 tests pass in Release configuration.
+- Frontend tests: 36 Playwright tests pass; lint and build pass.
+- SMTP delivery: blocked. `Email:Password` is not configured locally, so OTP email
+  delivery returns 503. Exact action: provide the SMTP password for
+  `donotreply@mfsl.co.tz` via `Email__Password` (outside source control).
+- Database automatic startup: scheduled task `AIMSCAMS Enterprise PostgreSQL` exists;
+  machine-boot availability not verified.
+- Browser end-to-end OTP verification: blocked by SMTP configuration.

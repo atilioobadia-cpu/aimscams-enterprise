@@ -11,6 +11,9 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
 {
     public DbSet<BootstrapRecord> BootstrapRecords => Set<BootstrapRecord>();
     public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
+    public DbSet<AccountSecurityState> AccountSecurityStates => Set<AccountSecurityState>();
+    public DbSet<StaffSession> StaffSessions => Set<StaffSession>();
+    public DbSet<PasswordResetGrant> PasswordResetGrants => Set<PasswordResetGrant>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<RoleAccessGrant> RoleAccessGrants => Set<RoleAccessGrant>();
@@ -62,8 +65,30 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasKey(challenge => challenge.Id);
             entity.Property(challenge => challenge.Purpose).HasMaxLength(32).IsRequired();
             entity.Property(challenge => challenge.Verifier).IsRequired();
+            entity.Property(challenge => challenge.CreatedAt).IsRequired();
             entity.Property(challenge => challenge.Version).IsConcurrencyToken();
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(challenge => challenge.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<AccountSecurityState>(entity =>
+        {
+            entity.HasKey(state => state.UserId);
+            entity.Property(state => state.Version).IsConcurrencyToken();
+        });
+        builder.Entity<StaffSession>(entity =>
+        {
+            entity.HasKey(session => session.Id);
+            entity.Property(session => session.Version).IsConcurrencyToken();
+            entity.HasIndex(session => new { session.UserId, session.Revoked });
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(session => session.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<PasswordResetGrant>(entity =>
+        {
+            entity.HasKey(grant => grant.Id);
+            entity.Property(grant => grant.TokenHash).IsRequired();
+            entity.Property(grant => grant.Version).IsConcurrencyToken();
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(grant => grant.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<StaffUser>(entity =>

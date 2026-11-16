@@ -44,10 +44,10 @@ public class OtpVerificationEndpointTests
         }
         db.EmailChallenges.Add(challenge);
         await db.SaveChangesAsync();
-        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key);
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key, new AccountSecurityService(db));
 
         Assert.False((await service.VerifyAsync(challenge.Id, code, CancellationToken.None)).Accepted);
-        Assert.Equal(0, await users.GetAccessFailedCountAsync(user));
+        Assert.Equal(0, (await new AccountSecurityService(db).ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).OtpFailures);
     }
 
     [Fact]
@@ -80,10 +80,10 @@ public class OtpVerificationEndpointTests
         var (challenge, code) = EmailChallenge.Create(user.Id, "sign-in", key.Value, DateTimeOffset.UtcNow.AddHours(-1));
         db.EmailChallenges.Add(challenge);
         await db.SaveChangesAsync();
-        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key);
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key, new AccountSecurityService(db));
 
         Assert.False((await service.VerifyAsync(challenge.Id, code, CancellationToken.None)).Accepted);
-        Assert.Equal(0, await users.GetAccessFailedCountAsync(user));
+        Assert.Equal(0, (await new AccountSecurityService(db).ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).OtpFailures);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class OtpVerificationEndpointTests
         var (challenge, code) = EmailChallenge.Create(user.Id, "password-reset", key.Value, DateTimeOffset.UtcNow);
         db.EmailChallenges.Add(challenge);
         await db.SaveChangesAsync();
-        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key);
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key, new AccountSecurityService(db));
 
         var result = await service.VerifyAsync(challenge.Id, code, CancellationToken.None);
 
@@ -140,9 +140,11 @@ public class OtpVerificationEndpointTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
         var mailer = (CapturedSender)scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var key = new EmailChallengeKey(new byte[32]);
-        var login = new LoginService(users, db, mailer, key);
+        var security = new AccountSecurityService(db);
+        var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
+        var login = new LoginService(users, security, issuer);
         var verifier = new EmailChallengeVerifier(db);
-        var otpService = new OtpVerificationService(users, db, verifier, key);
+        var otpService = new OtpVerificationService(users, db, verifier, key, new AccountSecurityService(db));
 
         var user = new StaffUser
         {

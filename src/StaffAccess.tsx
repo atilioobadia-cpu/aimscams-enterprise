@@ -4,23 +4,27 @@ import logo from './assets/mfsl_logo.png';
 
 const API_BASE = '';
 
+type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password' | 'dashboard';
+
 export default function StaffAccess() {
-  const [step, setStep] = useState<'login' | 'otp' | 'dashboard'>('login');
+  const [step, setStep] = useState<Step>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [code, setCode] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [userId, setUserId] = useState('');
   const [checkingSession, setCheckingSession] = useState(true);
+  const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' })
-      .then((res) => {
-        if (res.ok) return res.json();
-        return null;
-      })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.authenticated) {
           setUserId(data.userId);
@@ -31,9 +35,18 @@ export default function StaffAccess() {
       .finally(() => setCheckingSession(false));
   }, []);
 
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCountdown((value) => (value > 0 ? value - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [countdown]);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setInfo('');
     setLoading(true);
     try {
       const res = await fetch(`${API_BASE}/api/auth/login`, {
@@ -42,12 +55,26 @@ export default function StaffAccess() {
         credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 423) {
+        setError(data?.message ?? 'Account locked.');
+        setCountdown(data?.retryAfterSeconds ?? 0);
+        return;
+      }
+      if (res.status === 429) {
+        setError('Too many requests. Please wait and try again.');
+        return;
+      }
+      if (res.status === 503) {
+        setError('Email delivery is not available. Please contact support.');
+        return;
+      }
       if (!res.ok) {
         setError('Invalid email or password.');
         return;
       }
-      const data = await res.json();
       setChallengeId(data.challengeId);
+      setCode('');
       setStep('otp');
     } catch {
       setError('Unable to connect to the server.');
@@ -67,11 +94,16 @@ export default function StaffAccess() {
         credentials: 'include',
         body: JSON.stringify({ challengeId, code }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 423) {
+        setError(data?.message ?? 'Account locked.');
+        setCountdown(data?.retryAfterSeconds ?? 0);
+        return;
+      }
       if (!res.ok) {
         setError('Invalid or expired code.');
         return;
       }
-      const data = await res.json();
       setUserId(data.userId);
       setStep('dashboard');
     } catch {
@@ -81,11 +113,145 @@ export default function StaffAccess() {
     }
   }
 
+  async function handleResend() {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/otp/resend`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ challengeId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        setError('Please wait before requesting another code.');
+        return;
+      }
+      if (res.status === 503) {
+        setError('Email delivery is not available. Please contact support.');
+        return;
+      }
+      if (!res.ok) {
+        setError('Unable to resend the code.');
+        return;
+      }
+      setChallengeId(data.challengeId);
+      setInfo('A new code has been sent.');
+    } catch {
+      setError('Unable to connect to the server.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotStart(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/password-reset/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email }),
+      });
+      if (res.status === 429) {
+        setError('Too many requests. Please wait and try again.');
+        return;
+      }
+      if (res.status === 503) {
+        setError('Email delivery is not available. Please contact support.');
+        return;
+      }
+      if (!res.ok) {
+        setError('Unable to start password recovery.');
+        return;
+      }
+      setInfo('If the account exists, a recovery code has been sent.');
+      setChallengeId('');
+      setCode('');
+      setStep('reset-verify');
+    } catch {
+      setError('Unable to connect to the server.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetVerify(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/password-reset/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ challengeId, code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 423) {
+        setError(data?.message ?? 'Account locked.');
+        setCountdown(data?.retryAfterSeconds ?? 0);
+        return;
+      }
+      if (!res.ok || !data?.resetToken) {
+        setError('Invalid or expired code.');
+        return;
+      }
+      setResetToken(data.resetToken);
+      setStep('reset-password');
+    } catch {
+      setError('Unable to connect to the server.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetComplete(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/password-reset/complete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ resetToken, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 423) {
+        setError(data?.message ?? 'Account locked.');
+        setCountdown(data?.retryAfterSeconds ?? 0);
+        return;
+      }
+      if (!res.ok) {
+        setError('Unable to reset the password.');
+        return;
+      }
+      setInfo('Password updated. Please sign in with your new password.');
+      setStep('login');
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setResetToken('');
+      setCode('');
+    } catch {
+      setError('Unable to connect to the server.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleLogout() {
-    await fetch(`${API_BASE}/api/auth/logout`, {
-      method: 'POST',
-      credentials: 'include',
-    });
+    await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', credentials: 'include' });
     setStep('login');
     setEmail('');
     setPassword('');
@@ -132,43 +298,118 @@ export default function StaffAccess() {
     );
   }
 
-  if (step === 'otp') {
-    return (
-      <div className="access-page">
-        <main className="access-main">
-          <div className="access-shell">
-            <div className="access-banner">
-              <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
-              <h1 id="access-title">Verify code</h1>
-            </div>
-            <section className="access-card" aria-labelledby="access-title">
-              <form onSubmit={handleVerifyOtp}>
-                <div className="access-field">
-                  <label className="visually-hidden" htmlFor="code">Verification code</label>
-                  <input
-                    id="code"
-                    name="code"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="Enter 6-digit code"
-                    autoComplete="one-time-code"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-                {error && <p role="alert" className="access-error">{error}</p>}
-                <button type="submit" disabled={loading || code.length !== 6}>
-                  {loading ? 'Verifying...' : 'Verify'}
-                </button>
-              </form>
-            </section>
+  const renderForm = () => {
+    if (step === 'otp') {
+      return (
+        <form onSubmit={handleVerifyOtp}>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="code">Verification code</label>
+            <input id="code" name="code" type="text" inputMode="numeric" maxLength={6}
+              placeholder="Enter 6-digit code" autoComplete="one-time-code" value={code}
+              onChange={(e) => setCode(e.target.value)} disabled={loading} />
           </div>
-        </main>
-      </div>
+          {error && <p role="alert" className="access-error">{error}</p>}
+          {info && <p role="status" className="access-info">{info}</p>}
+          {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
+          <button type="submit" disabled={loading || code.length !== 6}>
+            {loading ? 'Verifying...' : 'Verify'}
+          </button>
+          <button type="button" onClick={handleResend} disabled={loading}>
+            Resend code
+          </button>
+        </form>
+      );
+    }
+    if (step === 'forgot') {
+      return (
+        <form onSubmit={handleForgotStart}>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="email">Email</label>
+            <input id="email" name="email" type="email" placeholder="Email" autoComplete="username"
+              value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
+          </div>
+          {error && <p role="alert" className="access-error">{error}</p>}
+          {info && <p role="status" className="access-info">{info}</p>}
+          <button type="submit" disabled={loading || !email}>
+            {loading ? 'Sending...' : 'Send recovery code'}
+          </button>
+          <button type="button" onClick={() => setStep('login')} disabled={loading}>Back to sign in</button>
+        </form>
+      );
+    }
+    if (step === 'reset-verify') {
+      return (
+        <form onSubmit={handleResetVerify}>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="code">Recovery code</label>
+            <input id="code" name="code" type="text" inputMode="numeric" maxLength={6}
+              placeholder="Enter 6-digit code" autoComplete="one-time-code" value={code}
+              onChange={(e) => setCode(e.target.value)} disabled={loading} />
+          </div>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="challenge">Challenge</label>
+            <input id="challenge" name="challenge" type="text" placeholder="Challenge id"
+              value={challengeId} onChange={(e) => setChallengeId(e.target.value)} disabled={loading} />
+          </div>
+          {error && <p role="alert" className="access-error">{error}</p>}
+          {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
+          <button type="submit" disabled={loading || code.length !== 6}>
+            {loading ? 'Verifying...' : 'Verify code'}
+          </button>
+        </form>
+      );
+    }
+    if (step === 'reset-password') {
+      return (
+        <form onSubmit={handleResetComplete}>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="newPassword">New password</label>
+            <input id="newPassword" name="newPassword" type="password" placeholder="New password"
+              autoComplete="new-password" value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
+          </div>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="confirmPassword">Confirm password</label>
+            <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Confirm password"
+              autoComplete="new-password" value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
+          </div>
+          {error && <p role="alert" className="access-error">{error}</p>}
+          {info && <p role="status" className="access-info">{info}</p>}
+          <button type="submit" disabled={loading || !newPassword || !confirmPassword}>
+            {loading ? 'Saving...' : 'Reset password'}
+          </button>
+        </form>
+      );
+    }
+    return (
+      <form onSubmit={handleLogin}>
+        <div className="access-field">
+          <label className="visually-hidden" htmlFor="username">Email</label>
+          <input id="username" name="username" type="email" placeholder="Email"
+            autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
+            disabled={loading} />
+        </div>
+        <div className="access-field">
+          <label className="visually-hidden" htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" placeholder="Password"
+            autoComplete="current-password" value={password}
+            onChange={(e) => setPassword(e.target.value)} disabled={loading} />
+        </div>
+        {error && <p role="alert" className="access-error">{error}</p>}
+        {info && <p role="status" className="access-info">{info}</p>}
+        {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
+        <button type="submit" disabled={loading || !email || !password}>
+          {loading ? 'Signing in...' : 'Sign in'}
+        </button>
+        <p className="access-recovery">
+          <button type="button" className="access-link" onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
+            Forgot password
+          </button>
+        </p>
+      </form>
     );
-  }
+  };
 
   return (
     <div className="access-page">
@@ -178,39 +419,8 @@ export default function StaffAccess() {
             <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo access-logo--large" /></a>
           </div>
           <section className="access-card" aria-labelledby="access-title">
-            <h1 id="access-title" className="visually-hidden">Login</h1>
-            <form onSubmit={handleLogin}>
-              <div className="access-field">
-                <label className="visually-hidden" htmlFor="username">Email</label>
-                <input
-                  id="username"
-                  name="username"
-                  type="email"
-                  placeholder="Email"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={loading}
-                />
-              </div>
-              <div className="access-field">
-                <label className="visually-hidden" htmlFor="password">Password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  placeholder="Password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={loading}
-                />
-              </div>
-              {error && <p role="alert" className="access-error">{error}</p>}
-              <button type="submit" disabled={loading || !email || !password}>
-                {loading ? 'Signing in...' : 'Sign in'}
-              </button>
-            </form>
+            <h1 id="access-title">Login</h1>
+            {renderForm()}
           </section>
         </div>
       </main>
