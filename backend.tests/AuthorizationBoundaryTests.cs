@@ -37,6 +37,7 @@ public class AuthorizationBoundaryTests
     [InlineData("/test-authorized")]
     [InlineData("/test-custom-policy")]
     [InlineData("/test-alternative-scheme")]
+    [InlineData("/api/dashboard/members")]
     public async Task Password_only_identity_is_forbidden(string route)
     {
         await using var app = CreateTestApp();
@@ -115,6 +116,18 @@ public class AuthorizationBoundaryTests
         var response = await client.GetAsync($"/api/clients?institutionId={Guid.NewGuid()}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Dashboard_rejects_mfa_identity_without_valid_user_id()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Identity", "mfa");
+
+        var response = await client.GetAsync("/api/dashboard/members");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     private static WebApplicationFactory<Program> CreateTestApp() =>

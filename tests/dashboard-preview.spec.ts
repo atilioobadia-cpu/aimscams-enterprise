@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test('shows a collapsible navigation and honest dashboard views', async ({ page }, testInfo) => {
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '0', activeMembers: '0' },
+  }));
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -8,7 +11,8 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   });
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-  await expect(page.getByText('Overview data is unavailable')).toBeVisible();
+  await expect(page.getByText('Some overview data is unavailable')).toBeVisible();
+  await expect(page.getByText('No member data.')).toBeVisible();
   await expect(page.getByText('Outstanding loan principal', { exact: true })).toBeVisible();
   const expand = page.getByRole('button', { name: 'Expand navigation' });
   if (await expand.isVisible()) await expand.click();
@@ -22,7 +26,7 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await accounts.click();
   await expect(page.getByText('Applications', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Members', exact: true }).click();
-  await expect(page.getByText('Members data is unavailable')).toBeVisible();
+  await expect(page.getByText('Some members data is unavailable')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Branch', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Loans', exact: true }).click();
@@ -31,6 +35,34 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-preview.png'), fullPage: true });
+});
+
+test('shows returned member figures rather than an empty state', async ({ page }, testInfo) => {
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '3', activeMembers: '2' },
+  }));
+  await page.goto('/dashboard');
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' })).toContainText('3');
+  await page.getByRole('button', { name: 'Members', exact: true }).click();
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Active members' })).toContainText('2');
+  await expect(page.getByText('No member data.')).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath('member-summary.png'), fullPage: true });
+});
+
+test('rejects invalid member data instead of showing zero', async ({ page }) => {
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '1', activeMembers: '2' },
+  }));
+  await page.goto('/dashboard');
+  await expect(page.getByText('Member data could not be read.')).toBeVisible();
+  await expect(page.getByText('No member data.')).toBeHidden();
+});
+
+test('shows denied access rather than no data', async ({ page }) => {
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({ status: 403 }));
+  await page.goto('/dashboard');
+  await expect(page.getByText('You do not have access to member data.')).toBeVisible();
+  await expect(page.getByText('No member data.')).toBeHidden();
 });
 
 test('shows the original navigation groups and their unavailable destinations', async ({ page }, testInfo) => {

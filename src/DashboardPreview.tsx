@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, ChevronDown, ChevronLeft,
   ChevronRight, ChevronUp, CircleCheck, CreditCard, FileText, Grid2X2, Home, Landmark,
@@ -54,6 +54,23 @@ const navigation: NavigationItem[] = [
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
+type MemberSummary =
+  | { kind: 'loading' }
+  | { kind: 'ready'; total: string; active: string }
+  | { kind: 'error'; message: string };
+
+function parseMemberSummary(value: unknown): MemberSummary {
+  if (typeof value !== 'object' || value === null || !('totalMembers' in value) || !('activeMembers' in value)) {
+    return { kind: 'error', message: 'Member data could not be read.' };
+  }
+  const { totalMembers, activeMembers } = value;
+  if (typeof totalMembers !== 'string' || typeof activeMembers !== 'string' ||
+      !/^(0|[1-9]\d*)$/.test(totalMembers) || !/^(0|[1-9]\d*)$/.test(activeMembers) ||
+      BigInt(activeMembers) > BigInt(totalMembers)) {
+    return { kind: 'error', message: 'Member data could not be read.' };
+  }
+  return { kind: 'ready', total: totalMembers, active: activeMembers };
+}
 
 const dashboardContent: Record<View, { metrics: string[]; panels: string[] }> = {
   Overview: {
@@ -74,6 +91,27 @@ export default function DashboardPreview() {
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const [view, setView] = useState<View>('Overview');
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [members, setMembers] = useState<MemberSummary>({ kind: 'loading' });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadMembers() {
+      try {
+        const response = await fetch('/api/dashboard/members', { credentials: 'include', signal: controller.signal });
+        if (!response.ok) {
+          setMembers({ kind: 'error', message: response.status === 401 ? 'Sign in to view member data.' :
+            response.status === 403 ? 'You do not have access to member data.' : 'Member data could not be loaded.' });
+          return;
+        }
+        const result: unknown = await response.json();
+        setMembers(parseMemberSummary(result));
+      } catch {
+        if (!controller.signal.aborted) setMembers({ kind: 'error', message: 'Member data could not be loaded.' });
+      }
+    }
+    void loadMembers();
+    return () => controller.abort();
+  }, []);
 
   function toggleGroup(label: string) {
     if (collapsed) setCollapsed(false);
@@ -167,8 +205,10 @@ export default function DashboardPreview() {
             </div>
             <div className="dashboard-content">
               <div className="dashboard-notice">
-                <strong>{view} data is unavailable</strong>
-                <p>This preview does not display live figures. Secure, authorized reporting is not connected yet.</p>
+                <strong>{view !== 'Loans' && members.kind === 'ready' ? `Some ${view.toLowerCase()} data is unavailable` : `${view} data is unavailable`}</strong>
+                <p>Some dashboard reporting is not connected yet.</p>
+                {view !== 'Loans' && members.kind === 'error' && <p role="status">{members.message}</p>}
+                {view !== 'Loans' && members.kind === 'ready' && members.total === '0' && <p role="status">No member data.</p>}
               </div>
               {view !== 'Overview' && (
                 <div className="dashboard-filters">
@@ -179,7 +219,11 @@ export default function DashboardPreview() {
               )}
               <div className="dashboard-metrics">
                 {dashboardContent[view].metrics.map((label) => (
-                  <div className="dashboard-metric" key={label}><span>{label}</span><strong>Unavailable</strong></div>
+                  <div className="dashboard-metric" key={label}>
+                    <span>{label}</span>
+                    <strong>{members.kind === 'ready' && label === 'Total members' ? (members.total === '0' ? 'No data' : members.total) :
+                      members.kind === 'ready' && label === 'Active members' ? (members.total === '0' ? 'No data' : members.active) : 'Unavailable'}</strong>
+                  </div>
                 ))}
               </div>
               <div className="dashboard-panels">

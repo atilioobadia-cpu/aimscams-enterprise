@@ -98,9 +98,11 @@ are enforced and tested at each endpoint. Client access is not yet implemented.
 `RoleAccessGrant` and `RoleGrantReader` provide a persisted role-grant model and
 read grants for a user's institution, unioning assigned roles without combining
 the permission of one grant with the scope of another. The migration and reader
-have not yet been verified end-to-end against PostgreSQL and authenticated API
-requests. No grant management or audit workflow exists. This foundation is not
-connected to API authorization and does not enable access to client data.
+is used by the member dashboard query to scope totals to granted branches.
+Tests cover synthetic identities and data with an in-memory database; the
+query has not yet been verified end-to-end against PostgreSQL and a real
+authenticated session. No grant management or audit workflow exists. Client
+record APIs remain denied pending their own authorization and testing.
 
 Local authentication, MFA enrollment and recovery, administrator provisioning,
 users, roles, branch assignment, audit history and request-level enforcement
