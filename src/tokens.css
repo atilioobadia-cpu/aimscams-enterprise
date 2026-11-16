@@ -1,0 +1,137 @@
+/* AIMSCAMS Enterprise design tokens — Ext JS Kitchen Sink (Material, dark). */
+
+:root {
+  color-scheme: dark;
+
+  /* Palette */
+  --color-app-bg: #1e1e1e;
+  --color-grid-line: #232323;
+  --color-surface: #2b2b2b;
+  --color-surface-2: #303030;
+  --color-surface-3: #333333;
+  --color-surface-4: #3a3a3a;
+  --color-group: #424242;
+  --color-sidebar: #2b2b2b;
+  --color-subnav: #262626;
+  --color-hover: #3a3a3a;
+  --color-border: #3f3f3f;
+  --color-border-strong: #555555;
+  --color-input: #2b2b2b;
+
+  --color-text: #f5f5f5;
+  --color-text-muted: #bdbdbd;
+  --color-text-dim: #a3a3a3;
+
+  --color-blue: #03a9f4;
+  --color-blue-panel: #0277bd;
+  --color-blue-strong: #039be5;
+  --color-appbar: #03a9f4;
+  --color-ink-on-blue: #06202b;
+  --color-focus: #ffffff;
+
+  --color-badge-bg: #4a4a4a;
+  --color-success: #81c784;
+  --color-warning: #ffb74d;
+  --color-danger: #ef9a9a;
+
+  /* Typography */
+  --font-family: Roboto, "Segoe UI", Arial, sans-serif;
+  --font-size-base: 13px;
+  --font-size-small: 12px;
+  --font-size-micro: 10px;
+  --font-size-title: 16px;
+
+  /* Control and structure sizes */
+  --control-height: 32px;
+  --button-height: 30px;
+  --grid-row-height: 32px;
+  --grid-header-height: 38px;
+  --tab-height: 40px;
+  --appbar-height: 48px;
+  --panel-title-height: 38px;
+
+  --sidebar-width: 200px;
+  --sidebar-width-collapsed: 56px;
+  --nav-item-height: 40px;
+  --nav-icon-size: 16px;
+  --nav-bubble-size: 32px;
+  --nav-bubble-bottom: 120px;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  /* Radius and elevation */
+  --radius: 2px;
+  --shadow-floating: 0 2px 8px rgb(0 0 0 / 55%);
+  --shadow-menu: 0 4px 14px rgb(0 0 0 / 65%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  background: var(--color-app-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-blue);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+}
+
+* {
+  scrollbar-color: var(--color-border-strong) var(--color-app-bg);
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #232323;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border: 2px solid #232323;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6a6a6a;
+}

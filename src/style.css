@@ -1,121 +1,58 @@
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: CanvasText;
-  background: Canvas;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+/* Public foundation page — shell structure with the shared dark tokens. */
+
+.home-body {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
 }
 
-* {
-  box-sizing: border-box;
-}
-
-body {
+.home-intro {
   margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
 }
 
-.page {
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
+.home-notice {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-blue);
+  background: var(--color-surface-2);
 }
 
-.site-header,
-.site-footer {
+.home-notice strong {
+  display: block;
+  font-size: var(--font-size-base);
+  font-weight: 500;
+}
+
+.home-notice p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.home-links {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-links a {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem clamp(1.25rem, 5vw, 4rem);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-blue);
+  font-size: var(--font-size-small);
+  text-decoration: none;
 }
 
-.site-header {
-  border-bottom: 1px solid color-mix(in srgb, CanvasText 16%, Canvas);
-}
-
-.brand-logo {
-  height: 2rem;
-  width: auto;
-}
-
-.environment,
-.eyebrow,
-.site-footer {
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.environment {
-  padding: 0.35rem 0.65rem;
-  border: 1px solid color-mix(in srgb, CanvasText 26%, Canvas);
-  border-radius: 0.3rem;
-}
-
-.content {
-  width: min(100%, 60rem);
-  margin: auto;
-  padding: clamp(3rem, 10vw, 7rem) clamp(1.25rem, 5vw, 4rem);
-}
-
-.heading-block {
-  max-width: 42rem;
-}
-
-.eyebrow {
-  margin: 0 0 1rem;
-}
-
-h1 {
-  margin: 0;
-  font-size: clamp(2.25rem, 6vw, 4.25rem);
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-}
-
-.introduction {
-  max-width: 34rem;
-  margin: 1.25rem 0 0;
-  font-size: clamp(1rem, 2vw, 1.2rem);
-  line-height: 1.6;
-}
-
-.notice {
-  display: flex;
-  max-width: 42rem;
-  gap: 1rem;
-  margin-top: 3rem;
-  padding: 1.5rem;
-  border: 1px solid color-mix(in srgb, CanvasText 18%, Canvas);
-  border-radius: 0.4rem;
-}
-
-.status-mark {
-  width: 0.5rem;
-  height: 0.5rem;
-  flex: none;
-  margin-top: 0.4rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.notice h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.notice p {
-  margin: 0.5rem 0 0;
-  line-height: 1.6;
-}
-
-.site-footer {
-  border-top: 1px solid color-mix(in srgb, CanvasText 16%, Canvas);
-}
-
-@media (max-width: 24rem) {
-  .site-header,
-  .site-footer {
-    flex-wrap: wrap;
-  }
+.home-links a:hover {
+  background: var(--color-surface-4);
+  color: var(--color-text);
 }

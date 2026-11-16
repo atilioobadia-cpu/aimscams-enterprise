@@ -1,0 +1,1186 @@
+{
+  "base": "http://localhost:5173",
+  "expanded": {
+    "header": {
+      "rect": {
+        "width": 1920,
+        "height": 48
+      },
+      "background": "rgb(3, 169, 244)",
+      "color": "rgb(6, 32, 43)"
+    },
+    "sidebar": {
+      "rect": {
+        "x": 0,
+        "width": 200,
+        "right": 200,
+        "height": 1649.5
+      },
+      "background": "rgb(43, 43, 43)"
+    },
+    "navList": {
+      "paddingLeft": "0px",
+      "paddingTop": "0px",
+      "marginTop": "0px"
+    },
+    "firstItem": {
+      "x": 0,
+      "width": 199,
+      "height": 40,
+      "paddingLeft": "12px",
+      "gapFromSidebarLeft": 0,
+      "gapFromSidebarTop": 0
+    },
+    "bubble": {
+      "width": 32,
+      "height": 32,
+      "centerX": 200,
+      "centerDelta": 0,
+      "bottomFromViewport": 120,
+      "borderRadius": "50%",
+      "position": "fixed",
+      "zIndex": "60"
+    },
+    "panel": {
+      "titleHeight": 38,
+      "titleBackground": "rgb(2, 119, 189)",
+      "titleColor": "rgb(255, 255, 255)",
+      "titleFontSize": "16px",
+      "titleFontWeight": "700"
+    },
+    "tabs": {
+      "height": 40,
+      "textTransform": "none",
+      "fontSize": "13px"
+    },
+    "metric": {
+      "height": 77.69,
+      "valueFontSize": "22px"
+    },
+    "tokens": {
+      "navIconSize": "16px",
+      "controlHeight": "32px",
+      "gridRowHeight": "32px",
+      "gridHeaderHeight": "38px",
+      "tabHeight": "40px",
+      "buttonHeight": "30px"
+    },
+    "colors": {
+      "pageBackground": "rgb(30, 30, 30)",
+      "sidebarBackground": "rgb(43, 43, 43)",
+      "surface": "rgb(43, 43, 43)",
+      "navText": "rgb(189, 189, 189)",
+      "mutedText": "rgb(189, 189, 189)",
+      "activeBackground": "rgb(3, 169, 244)",
+      "activeColor": "rgb(6, 32, 43)",
+      "body": "rgb(245, 245, 245)"
+    },
+    "font": {
+      "bodyFamily": "Roboto, \"Segoe UI\", Arial, sans-serif",
+      "robotoLoaded": false
+    },
+    "icons": [
+      {
+        "label": "Dashboard",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 19
+        }
+      },
+      {
+        "label": "Client",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Accounts",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Applications",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Loans",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 20
+        }
+      },
+      {
+        "label": "Savings",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 17
+        }
+      },
+      {
+        "label": "Transactions",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 12
+        }
+      },
+      {
+        "label": "Teller",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 14
+        }
+      },
+      {
+        "label": "Online",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "All",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20.01
+        }
+      },
+      {
+        "label": "Accounting",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Chart of accounts",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 16
+        }
+      },
+      {
+        "label": "Entries",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Ledger entries",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Asset types",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 20
+        }
+      },
+      {
+        "label": "Fixed asset",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Reports",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Requests",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 16
+        }
+      },
+      {
+        "label": "Messages",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 20
+        }
+      },
+      {
+        "label": "Campaigns",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Run campaign",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Active campaigns",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 20
+        }
+      },
+      {
+        "label": "Reports",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Loan",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Savings",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 17
+        }
+      },
+      {
+        "label": "Transactions",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 12
+        }
+      },
+      {
+        "label": "Client",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "MSP",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Statement",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Import",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Member",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Account",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20.01
+        }
+      },
+      {
+        "label": "Transaction",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Business account",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Settings",
+        "level": "parent",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 17.91,
+          "height": 19.96
+        }
+      },
+      {
+        "label": "General",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 17.91,
+          "height": 19.96
+        }
+      },
+      {
+        "label": "Accounting",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Branches",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Products",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 20
+        }
+      },
+      {
+        "label": "Policies",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 16,
+          "height": 20
+        }
+      },
+      {
+        "label": "Auto debit",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 18,
+          "height": 18
+        }
+      },
+      {
+        "label": "Users",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 19.7,
+          "height": 18
+        }
+      },
+      {
+        "label": "Roles",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 18
+        }
+      },
+      {
+        "label": "Services",
+        "level": "child",
+        "svg": true,
+        "renderedWidth": 16,
+        "renderedHeight": 16,
+        "attrWidth": "24",
+        "attrHeight": "24",
+        "viewBox": "0 0 24 24",
+        "strokeWidth": "2",
+        "bbox": {
+          "width": 20,
+          "height": 20
+        }
+      }
+    ],
+    "badges": [
+      {
+        "label": "Applications",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Loans",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Savings",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Teller",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Online",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "All",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Chart of accounts",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Entries",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Ledger entries",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Asset types",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Fixed asset",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Reports",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Run campaign",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Active campaigns",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Loan",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Savings",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Transactions",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Client",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "MSP",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Statement",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Member",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Account",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Transaction",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "General",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Accounting",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Branches",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Products",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Policies",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Auto debit",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Users",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Roles",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      },
+      {
+        "label": "Services",
+        "badgeRight": 187,
+        "sidebarRightGap": 13,
+        "rowHeight": 34,
+        "badgeWhiteSpace": "nowrap",
+        "labelWhiteSpace": "nowrap",
+        "labelOverflow": "ellipsis"
+      }
+    ],
+    "badgesMinGap": 13,
+    "documentScrollWidth": 1920,
+    "windowWidth": 1920
+  },
+  "collapsed": {
+    "width": 56,
+    "right": 56,
+    "bubbleCenter": 56,
+    "bubbleDelta": 0,
+    "iconCenter": 27.5,
+    "itemCenter": 27.5,
+    "labelDisplay": null,
+    "submenuCount": 0,
+    "navTitle": "Dashboard",
+    "scrollWidth": 1920,
+    "windowWidth": 1920,
+    "bubbleLabel": "Expand navigation"
+  },
+  "keyboard": {
+    "width": 200,
+    "activeElement": "Collapse navigation",
+    "expanded": "true"
+  },
+  "menu": {
+    "width": 280,
+    "background": "rgb(43, 43, 43)",
+    "shadow": "rgba(0, 0, 0, 0.65) 0px 4px 14px 0px",
+    "itemHeight": 40,
+    "itemFontSize": "13px"
+  },
+  "routes": [
+    {
+      "path": "/",
+      "width": 200,
+      "right": 200,
+      "active": null,
+      "labels": [
+        "Dashboard",
+        "Client",
+        "Accounts",
+        "Transactions",
+        "Accounting",
+        "Requests",
+        "Messages",
+        "Campaigns",
+        "Reports",
+        "Import",
+        "Business account",
+        "Settings"
+      ],
+      "iconCount": 12,
+      "bubbleCenter": 200,
+      "bubbleDelta": 0
+    },
+    {
+      "path": "/dashboard",
+      "width": 200,
+      "right": 200,
+      "active": "Dashboard",
+      "labels": [
+        "Dashboard",
+        "Client",
+        "Accounts",
+        "Transactions",
+        "Accounting",
+        "Requests",
+        "Messages",
+        "Campaigns",
+        "Reports",
+        "Import",
+        "Business account",
+        "Settings"
+      ],
+      "iconCount": 12,
+      "bubbleCenter": 200,
+      "bubbleDelta": 0
+    },
+    {
+      "path": "/clients",
+      "width": 200,
+      "right": 200,
+      "active": "Client",
+      "labels": [
+        "Dashboard",
+        "Client",
+        "Accounts",
+        "Transactions",
+        "Accounting",
+        "Requests",
+        "Messages",
+        "Campaigns",
+        "Reports",
+        "Import",
+        "Business account",
+        "Settings"
+      ],
+      "iconCount": 12,
+      "bubbleCenter": 200,
+      "bubbleDelta": 0
+    }
+  ],
+  "grid": {
+    "gridHeaderHeight": 38,
+    "gridHeaderBackground": "rgb(51, 51, 51)",
+    "gridHeaderFontSize": "13px",
+    "inputHeight": 32,
+    "inputBackground": "rgb(43, 43, 43)",
+    "inputBorder": "rgb(85, 85, 85)",
+    "primaryHeight": 30,
+    "primaryTextTransform": "none",
+    "primaryLetterSpacing": "normal",
+    "primaryBackground": "rgb(3, 169, 244)",
+    "secondaryHeight": 30,
+    "tabHeight": 40,
+    "panelTitleHeight": 38,
+    "declaredRowHeight": "32px",
+    "emptyRowHeight": 96.14,
+    "documentScrollWidth": 1920,
+    "windowWidth": 1920
+  },
+  "shots": [
+    {
+      "width": 1920,
+      "overflow": {
+        "scrollWidth": 1920,
+        "innerWidth": 1920
+      }
+    },
+    {
+      "width": 1366,
+      "overflow": {
+        "scrollWidth": 1366,
+        "innerWidth": 1366
+      }
+    },
+    {
+      "width": 1024,
+      "overflow": {
+        "scrollWidth": 1024,
+        "innerWidth": 1024
+      }
+    }
+  ],
+  "contrastChecks": {
+    "bodyOnPage": 15.29,
+    "mutedOnSurface": 7.54,
+    "navOnSidebar": 7.54,
+    "activeOnBlue": 6.39,
+    "headerInkOnBlue": 6.39,
+    "panelTitleOnBlue": 4.8,
+    "gridHeaderOnSurface": 11.59
+  }
+}

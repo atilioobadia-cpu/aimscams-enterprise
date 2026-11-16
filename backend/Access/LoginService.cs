@@ -1,52 +1,75 @@
-using Aimscams.Enterprise.Api.Messaging;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-
-// Resolve IEmailSender to our custom interface, not ASP.NET Identity's generic one
-using IEmailSender = Aimscams.Enterprise.Api.Messaging.IEmailSender;
 
 namespace Aimscams.Enterprise.Api.Access;
 
+public enum LoginStatus
+{
+    Accepted,
+    Rejected,
+    LockedOut,
+    Throttled,
+    DeliveryFailed
+}
+
+public sealed record LoginResult(
+    LoginStatus Status,
+    Guid ChallengeId = default,
+    DateTimeOffset? LockedUntil = null,
+    int RetryAfterSeconds = 0)
+{
+    public bool Accepted => Status == LoginStatus.Accepted;
+    public static LoginResult Rejected { get; } = new(LoginStatus.Rejected);
+
+    public static LoginResult Locked(LockoutOutcome outcome, DateTimeOffset now) =>
+        new(LoginStatus.LockedOut, default, outcome.LockedUntil, outcome.RetryAfterSeconds(now));
+}
+
 public sealed class LoginService(
     UserManager<StaffUser> users,
-    EnterpriseDbContext db,
-    IEmailSender mailer,
-    EmailChallengeKey key)
+    AccountSecurityService security,
+    EmailChallengeIssuer issuer)
 {
-    public async Task<LoginResult> StartAsync(string email, string password, CancellationToken cancellationToken)
+    public async Task<LoginResult> StartAsync(
+        string email, string password, CancellationToken cancellationToken)
     {
-        var user = await users.FindByEmailAsync(email);
+        var now = DateTimeOffset.UtcNow;
+        var user = await users.FindByEmailAsync((email ?? "").Trim());
         if (user is null ||
             user.IsDisabled ||
             !user.EmailConfirmed ||
-            !user.LockoutEnabled ||
-            await users.IsLockedOutAsync(user))
+            !user.LockoutEnabled)
         {
             return LoginResult.Rejected;
         }
 
-        if (!await users.CheckPasswordAsync(user, password))
+        var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
+        if (lockout.IsLocked)
         {
-            await users.AccessFailedAsync(user);
-            return LoginResult.Rejected;
-        }
-        if (!(await users.ResetAccessFailedCountAsync(user)).Succeeded)
-        {
-            return LoginResult.Rejected;
+            return LoginResult.Locked(lockout, now);
         }
 
-        var (challenge, code) = EmailChallenge.Create(user.Id, "sign-in", key.Value, DateTimeOffset.UtcNow);
-        db.EmailChallenges.Add(challenge);
-        await db.SaveChangesAsync(cancellationToken);
-        await mailer.SendAsync(user.Email!, "CAMS sign-in code", $"Your CAMS sign-in code is {code}. It expires in five minutes.", cancellationToken);
+        if (!await users.CheckPasswordAsync(user, password ?? ""))
+        {
+            lockout = await security.RegisterFailureAsync(
+                user.Id, AuthFactor.Password, now, cancellationToken);
+            return lockout.IsLocked ? LoginResult.Locked(lockout, now) : LoginResult.Rejected;
+        }
 
-        return new LoginResult(challenge.Id, true);
+        await security.RegisterSuccessAsync(user.Id, AuthFactor.Password, now, cancellationToken);
+
+        var issued = await issuer.IssueAsync(user, "sign-in", now, cancellationToken);
+        if (issued.RateLimited)
+        {
+            return new LoginResult(LoginStatus.Throttled);
+        }
+
+        if (issued.DeliveryFailed || issued.Challenge is null)
+        {
+            return new LoginResult(LoginStatus.DeliveryFailed);
+        }
+
+        return new LoginResult(LoginStatus.Accepted, issued.Challenge.Id);
     }
-}
-
-public sealed record LoginResult(Guid ChallengeId, bool Accepted)
-{
-    public static LoginResult Rejected { get; } = new(Guid.Empty, false);
 }
 
 public sealed class EmailChallengeKey(byte[] value)

@@ -1,0 +1,163 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aimscams.Enterprise.Api.Access;
+
+public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed)
+{
+    public static PasswordResetStartResult Accepted { get; } = new(false, false);
+    public static PasswordResetStartResult Throttled { get; } = new(true, false);
+    public static PasswordResetStartResult Undeliverable { get; } = new(false, true);
+}
+
+public sealed record PasswordResetVerificationResult(
+    bool Accepted,
+    Guid? GrantId = null,
+    string? Token = null,
+    DateTimeOffset? LockedUntil = null,
+    int RetryAfterSeconds = 0);
+
+public sealed record PasswordResetCompletionResult(
+    bool Accepted, DateTimeOffset? LockedUntil = null, int RetryAfterSeconds = 0);
+
+/// <summary>
+/// Registered-email OTP driven password recovery. The reset token is single-use and
+/// invalidates itself as soon as the password is replaced.
+/// </summary>
+public sealed class PasswordResetService(
+    UserManager<StaffUser> users,
+    EnterpriseDbContext db,
+    AccountSecurityService security,
+    EmailChallengeIssuer issuer,
+    TimeProvider clock)
+{
+    public async Task<PasswordResetStartResult> StartAsync(
+        string email, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var user = await users.FindByEmailAsync((email ?? "").Trim());
+        if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
+        {
+            return PasswordResetStartResult.Accepted;
+        }
+
+        var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
+        if (lockout.IsLocked)
+        {
+            return PasswordResetStartResult.Accepted;
+        }
+
+        var issued = await issuer.IssueAsync(user, "password-reset", now, cancellationToken);
+        if (issued.RateLimited)
+        {
+            return PasswordResetStartResult.Throttled;
+        }
+
+        return issued.DeliveryFailed
+            ? PasswordResetStartResult.Undeliverable
+            : PasswordResetStartResult.Accepted;
+    }
+
+    public async Task<PasswordResetVerificationResult> VerifyAsync(
+        Guid challengeId, string code, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var challenge = await db.EmailChallenges.FindAsync([challengeId], cancellationToken);
+        if (challenge is null || challenge.Consumed ||
+            challenge.Purpose != "password-reset" || challenge.Attempts >= 5)
+        {
+            return new PasswordResetVerificationResult(false);
+        }
+
+        var user = await users.FindByIdAsync(challenge.UserId.ToString());
+        if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
+        {
+            return new PasswordResetVerificationResult(false);
+        }
+
+        var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
+        if (lockout.IsLocked)
+        {
+            return new PasswordResetVerificationResult(
+                false, null, null, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
+        }
+
+        if (now >= challenge.ExpiresAt)
+        {
+            return new PasswordResetVerificationResult(false);
+        }
+
+        var verifier = new EmailChallengeVerifier(db);
+        var accepted = await verifier.VerifyAsync(
+            challengeId, challenge.UserId, "password-reset", code,
+            issuer.Key.Value, now, cancellationToken);
+        if (!accepted)
+        {
+            var failure = await security.RegisterFailureAsync(
+                user.Id, AuthFactor.Otp, now, cancellationToken);
+            return failure.IsLocked
+                ? new PasswordResetVerificationResult(
+                    false, null, null, failure.LockedUntil, failure.RetryAfterSeconds(now))
+                : new PasswordResetVerificationResult(false);
+        }
+
+        await security.RegisterSuccessAsync(user.Id, AuthFactor.Otp, now, cancellationToken);
+
+        var (grant, token) = PasswordResetGrant.Create(user.Id, now);
+        db.PasswordResetGrants.Add(grant);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new PasswordResetVerificationResult(true, grant.Id, token);
+    }
+
+    public async Task<PasswordResetCompletionResult> CompleteAsync(
+        string token, string newPassword, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var grantId = PasswordResetGrant.ReadGrantId(token);
+        if (grantId is null)
+        {
+            return new PasswordResetCompletionResult(false);
+        }
+
+        var grant = await db.PasswordResetGrants
+            .SingleOrDefaultAsync(item => item.Id == grantId.Value, cancellationToken);
+        if (grant is null || !grant.TryConsume(token, now))
+        {
+            return new PasswordResetCompletionResult(false);
+        }
+
+        var user = await users.FindByIdAsync(grant.UserId.ToString());
+        if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return new PasswordResetCompletionResult(false);
+        }
+
+        var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
+        if (lockout.IsLocked)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return new PasswordResetCompletionResult(
+                false, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
+        }
+
+        var identityToken = await users.GeneratePasswordResetTokenAsync(user);
+        var result = await users.ResetPasswordAsync(user, identityToken, newPassword);
+        if (!result.Succeeded)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return new PasswordResetCompletionResult(false);
+        }
+
+        await users.UpdateSecurityStampAsync(user);
+        await security.ClearFailureCountersAsync(user.Id, now, cancellationToken);
+        await db.StaffSessions
+            .Where(item => item.UserId == user.Id && !item.Revoked)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(item => item.Revoked, true), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new PasswordResetCompletionResult(true);
+    }
+}

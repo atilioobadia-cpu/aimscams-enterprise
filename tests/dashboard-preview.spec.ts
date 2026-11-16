@@ -17,7 +17,7 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await expect(page.getByText('Branch', { exact: true })).toBeVisible();
   await expect(page.locator('.shell-logo')).toHaveCSS('border-top-color', 'rgb(17, 17, 17)');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-  await expect(page.getByText('Some overview data is unavailable')).toBeVisible();
+  await expect(page.getByText('Reporting is not connected')).toBeVisible();
   await expect(page.getByText('No member data.')).toBeVisible();
   await expect(page.getByText('Outstanding loan principal', { exact: true })).toBeVisible();
   const expand = page.getByRole('button', { name: 'Expand navigation' });
@@ -29,10 +29,16 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await accounts.click();
   await expect(accounts).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Applications', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
   await accounts.click();
   await expect(page.getByText('Applications', { exact: true })).toBeHidden();
+  // Below 600px the expanded navigation overlays the content, so close the rail
+  // before using the dashboard tabs that sit underneath it.
+  if ((page.viewportSize()?.width ?? 0) <= 600) {
+    await page.getByRole('button', { name: 'Collapse navigation' }).click();
+  }
   await page.getByRole('button', { name: 'Members', exact: true }).click();
-  await expect(page.getByText('Some members data is unavailable')).toBeVisible();
+  await expect(page.getByText('Reporting is not connected')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Branch', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Loans', exact: true }).click();
@@ -94,6 +100,19 @@ test('shows returned member figures rather than an empty state', async ({ page }
   await expect(page.locator('.dashboard-metric').filter({ hasText: 'Active members' })).toContainText('2');
   await expect(page.getByText('No member data.')).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('member-summary.png'), fullPage: true });
+});
+
+test('shows zero member totals when the report succeeds with an empty scope', async ({ page }, testInfo) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '0', activeMembers: '0' },
+  }));
+  await page.goto('/dashboard');
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('0');
+  await page.getByRole('button', { name: 'Members', exact: true }).click();
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Active members' }).locator('strong')).toHaveText('0');
+  await expect(page.getByText('No member data.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('empty-member-summary.png'), fullPage: true });
 });
 
 test('rejects invalid member data instead of showing zero', async ({ page }) => {

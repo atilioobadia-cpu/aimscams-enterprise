@@ -22,6 +22,36 @@ namespace Aimscams.Enterprise.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.AccountSecurityState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EscalationLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastFailureAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OtpFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PasswordFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AccountSecurityStates");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.BootstrapRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -142,6 +172,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<bool>("Consumed")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -166,6 +199,36 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("EmailChallenges");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Consumed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PasswordResetGrants");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
@@ -205,6 +268,44 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                             t.HasCheckConstraint("CK_RoleAccessGrant_Scope", "(\"InstitutionWide\" AND \"BranchId\" IS NULL) OR (NOT \"InstitutionWide\" AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
                         });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReauthenticatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Revoked")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("UnlockAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Revoked");
+
+                    b.ToTable("StaffSessions");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUser", b =>
@@ -467,12 +568,30 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffSession", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

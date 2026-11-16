@@ -1,0 +1,188 @@
+﻿===== ROUND 3 =====
+--- build ---
+
+> build
+> tsc --noEmit && vite build
+
+[36mvite v8.3.8 [32mbuilding client environment for production...[36m[39m
+transforming...
+Γ£ô 2096 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                       0.69 kB Γöé gzip:  0.38 kB
+dist/assets/mfsl_logo-BX0tq3hA.png   22.42 kB
+dist/assets/index-D2ZWk4E-.css       23.56 kB Γöé gzip:  4.39 kB
+dist/assets/index-BGyUmweQ.js       253.26 kB Γöé gzip: 78.54 kB
+
+[32mΓ£ô built in 1.00s[39m
+--- lint ---
+
+> lint
+> biome lint src tests vite.config.ts playwright.config.ts --error-on-warnings
+
+Checked 23 files in 32ms. No fixes applied.
+--- test ---
+
+> test
+> playwright test
+
+
+Running 34 tests using 4 workers
+
+[WebServer] 1:29:35 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:35 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:35 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:35 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô   3 [desktop] ΓÇ║ tests\access-preview.spec.ts:3:1 ΓÇ║ opens the staff access page with a functional login form (3.6s)
+[WebServer] 1:29:36 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:36 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô   2 [desktop] ΓÇ║ tests\clients-preview.spec.ts:3:1 ΓÇ║ client workspace switches between client, group and document views (4.1s)
+  Γ£ô   4 [desktop] ΓÇ║ tests\accessibility.spec.ts:4:1 ΓÇ║ foundation has no serious or critical automated accessibility violations (6.6s)
+  Γ£ô   1 [desktop] ΓÇ║ tests\access-preview.spec.ts:11:1 ΓÇ║ a restored session can open the dashboard (6.9s)
+  Γ£ô   5 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:4:1 ΓÇ║ shows a collapsible navigation and honest dashboard views (3.7s)
+[WebServer] 1:29:41 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:41 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:41 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô   7 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:79:1 ΓÇ║ successful profile logout returns to sign in (2.7s)
+  Γ£ô   6 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:52:1 ΓÇ║ signed-in header shows profile and handles failed logout (5.3s)
+  Γ£ô   9 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:105:1 ΓÇ║ rejects invalid member data instead of showing zero (3.0s)
+  Γ£ô   8 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:93:1 ΓÇ║ shows returned member figures rather than an empty state (3.8s)
+[WebServer] 1:29:44 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:44 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:44 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:44 PM [vite] http proxy error: /api/dashboard/members
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:44 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:44 PM [vite] http proxy error: /api/dashboard/members
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  10 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:114:1 ΓÇ║ shows denied access rather than no data (3.5s)
+  Γ£ô  11 [desktop] ΓÇ║ tests\dashboard-preview.spec.ts:121:1 ΓÇ║ shows the original navigation groups and their unavailable destinations (3.2s)
+  Γ£ô  12 [desktop] ΓÇ║ tests\foundation.spec.ts:3:1 ΓÇ║ shows the frontend foundation without implying business features exist (3.0s)
+  Γ£ô  13 [desktop] ΓÇ║ tests\shell-layout.spec.ts:146:3 ΓÇ║ keeps the shell fixed to the viewport on / (4.0s)
+  Γ£ô  15 [desktop] ΓÇ║ tests\shell-layout.spec.ts:146:3 ΓÇ║ keeps the shell fixed to the viewport on /clients (3.4s)
+  Γ£ô  14 [desktop] ΓÇ║ tests\shell-layout.spec.ts:146:3 ΓÇ║ keeps the shell fixed to the viewport on /dashboard (3.6s)
+  Γ£ô  16 [desktop] ΓÇ║ tests\shell-layout.spec.ts:191:1 ΓÇ║ scrolls the navigation list without a visible scrollbar (3.6s)
+  Γ£ô  17 [desktop] ΓÇ║ tests\shell-layout.spec.ts:236:1 ΓÇ║ keeps chevrons inside the sidebar and clear of the collapse bubble (3.4s)
+[WebServer] 1:29:54 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:54 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:54 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:54 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  18 [mobile] ΓÇ║ tests\access-preview.spec.ts:3:1 ΓÇ║ opens the staff access page with a functional login form (3.8s)
+[WebServer] 1:29:56 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:29:56 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  20 [mobile] ΓÇ║ tests\accessibility.spec.ts:4:1 ΓÇ║ foundation has no serious or critical automated accessibility violations (5.3s)
+  Γ£ô  21 [mobile] ΓÇ║ tests\clients-preview.spec.ts:3:1 ΓÇ║ client workspace switches between client, group and document views (3.5s)
+  Γ£ô  19 [mobile] ΓÇ║ tests\access-preview.spec.ts:11:1 ΓÇ║ a restored session can open the dashboard (7.1s)
+  Γ£ô  22 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:4:1 ΓÇ║ shows a collapsible navigation and honest dashboard views (4.7s)
+[WebServer] 1:30:01 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:30:01 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  24 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:79:1 ΓÇ║ successful profile logout returns to sign in (2.7s)
+  Γ£ô  25 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:93:1 ΓÇ║ shows returned member figures rather than an empty state (2.7s)
+[WebServer] 1:30:02 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  23 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:52:1 ΓÇ║ signed-in header shows profile and handles failed logout (6.2s)
+[WebServer] 1:30:03 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:30:03 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  26 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:105:1 ΓÇ║ rejects invalid member data instead of showing zero (3.1s)
+[WebServer] 1:30:04 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:30:04 PM [vite] http proxy error: /api/dashboard/members
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:30:04 PM [vite] http proxy error: /api/auth/me
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+[WebServer] 1:30:04 PM [vite] http proxy error: /api/dashboard/members
+[WebServer] AggregateError [ECONNREFUSED]: 
+[WebServer]     at internalConnectMultiple (node:net:1492:18)
+[WebServer]     at afterConnectMultiple (node:net:2161:7)
+  Γ£ô  27 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:114:1 ΓÇ║ shows denied access rather than no data (2.9s)
+  Γ£ô  28 [mobile] ΓÇ║ tests\dashboard-preview.spec.ts:121:1 ΓÇ║ shows the original navigation groups and their unavailable destinations (3.6s)
+  Γ£ô  29 [mobile] ΓÇ║ tests\foundation.spec.ts:3:1 ΓÇ║ shows the frontend foundation without implying business features exist (2.9s)
+  Γ£ô  30 [mobile] ΓÇ║ tests\shell-layout.spec.ts:146:3 ΓÇ║ keeps the shell fixed to the viewport on / (3.7s)
+  Γ£ô  31 [mobile] ΓÇ║ tests\shell-layout.spec.ts:146:3 ΓÇ║ keeps the shell fixed to the viewport on /dashboard (3.5s)
+  Γ£ô  32 [mobile] ΓÇ║ tests\shell-layout.spec.ts:146:3 ΓÇ║ keeps the shell fixed to the viewport on /clients (3.3s)
+  Γ£ô  33 [mobile] ΓÇ║ tests\shell-layout.spec.ts:191:1 ΓÇ║ scrolls the navigation list without a visible scrollbar (3.6s)
+  Γ£ô  34 [mobile] ΓÇ║ tests\shell-layout.spec.ts:236:1 ΓÇ║ keeps chevrons inside the sidebar and clear of the collapse bubble (3.3s)
+
+  34 passed (52.7s)
+ROUND 3 exit codes: build=0 lint=0 test=0

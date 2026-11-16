@@ -12,6 +12,7 @@ public sealed class EmailChallenge
     public Guid UserId { get; private set; }
     public string Purpose { get; private set; } = "";
     public byte[] Verifier { get; private set; } = [];
+    public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public int Attempts { get; private set; }
     public bool Consumed { get; private set; }
@@ -29,7 +30,8 @@ public sealed class EmailChallenge
             Id = Guid.NewGuid(),
             UserId = userId,
             Purpose = purpose,
-            ExpiresAt = now.AddMinutes(10),
+            CreatedAt = now,
+            ExpiresAt = now.AddMinutes(5),
             Version = Guid.NewGuid()
         };
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);

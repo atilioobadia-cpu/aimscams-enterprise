@@ -11,6 +11,119 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class OtpVerificationEndpointTests
 {
     [Fact]
+    public async Task Exhausted_challenge_does_not_increment_account_failures_again()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("otp-exhausted-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "synthetic@example.invalid",
+            NormalizedUserName = "SYNTHETIC@EXAMPLE.INVALID",
+            Email = "synthetic@example.invalid",
+            EmailConfirmed = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true
+        };
+        db.Users.Add(user);
+        var key = new EmailChallengeKey(new byte[32]);
+        var (challenge, code) = EmailChallenge.Create(user.Id, "sign-in", key.Value, DateTimeOffset.UtcNow);
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            Assert.False(challenge.TryConsume("invalid", key.Value, DateTimeOffset.UtcNow));
+        }
+        db.EmailChallenges.Add(challenge);
+        await db.SaveChangesAsync();
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key, new AccountSecurityService(db));
+
+        Assert.False((await service.VerifyAsync(challenge.Id, code, CancellationToken.None)).Accepted);
+        Assert.Equal(0, (await new AccountSecurityService(db).ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).OtpFailures);
+    }
+
+    [Fact]
+    public async Task Expired_challenge_does_not_increment_account_failures()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("otp-expired-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "synthetic@example.invalid",
+            NormalizedUserName = "SYNTHETIC@EXAMPLE.INVALID",
+            Email = "synthetic@example.invalid",
+            EmailConfirmed = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true
+        };
+        db.Users.Add(user);
+        var key = new EmailChallengeKey(new byte[32]);
+        var (challenge, code) = EmailChallenge.Create(user.Id, "sign-in", key.Value, DateTimeOffset.UtcNow.AddHours(-1));
+        db.EmailChallenges.Add(challenge);
+        await db.SaveChangesAsync();
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key, new AccountSecurityService(db));
+
+        Assert.False((await service.VerifyAsync(challenge.Id, code, CancellationToken.None)).Accepted);
+        Assert.Equal(0, (await new AccountSecurityService(db).ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).OtpFailures);
+    }
+
+    [Fact]
+    public async Task Password_reset_challenge_cannot_authenticate_a_sign_in()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("otp-purpose-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "synthetic@example.invalid",
+            NormalizedUserName = "SYNTHETIC@EXAMPLE.INVALID",
+            Email = "synthetic@example.invalid",
+            EmailConfirmed = true,
+            LockoutEnabled = true
+        };
+        db.Users.Add(user);
+        var key = new EmailChallengeKey(new byte[32]);
+        var (challenge, code) = EmailChallenge.Create(user.Id, "password-reset", key.Value, DateTimeOffset.UtcNow);
+        db.EmailChallenges.Add(challenge);
+        await db.SaveChangesAsync();
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key, new AccountSecurityService(db));
+
+        var result = await service.VerifyAsync(challenge.Id, code, CancellationToken.None);
+
+        Assert.False(result.Accepted);
+        Assert.False(challenge.Consumed);
+    }
+
+    [Fact]
     public async Task Correct_otp_is_accepted_once()
     {
         var services = new ServiceCollection();
@@ -27,9 +140,11 @@ public class OtpVerificationEndpointTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
         var mailer = (CapturedSender)scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var key = new EmailChallengeKey(new byte[32]);
-        var login = new LoginService(users, db, mailer, key);
+        var security = new AccountSecurityService(db);
+        var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
+        var login = new LoginService(users, security, issuer);
         var verifier = new EmailChallengeVerifier(db);
-        var otpService = new OtpVerificationService(users, db, verifier, key);
+        var otpService = new OtpVerificationService(users, db, verifier, key, new AccountSecurityService(db));
 
         var user = new StaffUser
         {

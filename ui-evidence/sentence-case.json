@@ -1,0 +1,177 @@
+{
+  "base": "http://localhost:5173",
+  "navIcons": {
+    "count": 44,
+    "widths": [
+      16
+    ],
+    "heights": [
+      16
+    ],
+    "strokeWidths": [
+      "2"
+    ],
+    "viewBoxes": [
+      "0 0 24 24"
+    ],
+    "rowsMissingSvg": [],
+    "token": "16px"
+  },
+  "sidebarExpanded": {
+    "width": 200,
+    "right": 200,
+    "bubbleCentreOffsetFromSidebarRight": 0,
+    "bubbleBottomFromViewport": 120,
+    "bubbleSize": 32,
+    "tokenWidth": "200px",
+    "tokenCollapsedWidth": "56px"
+  },
+  "sidebarCollapsed": {
+    "width": 56,
+    "right": 56,
+    "bubbleCentreOffsetFromSidebarRight": 0,
+    "bubbleBottomFromViewport": 120,
+    "bubbleSize": 32,
+    "tokenWidth": "200px",
+    "tokenCollapsedWidth": "56px"
+  },
+  "clientsSidebar": {
+    "width": 200,
+    "right": 200,
+    "bubbleCentreOffsetFromSidebarRight": 0,
+    "bubbleBottomFromViewport": 120,
+    "bubbleSize": 32,
+    "tokenWidth": "200px",
+    "tokenCollapsedWidth": "56px"
+  },
+  "hover": {
+    "parentBefore": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(189, 189, 189)",
+      "text": "Accounts"
+    },
+    "parentHovered": {
+      "background": "rgb(3, 169, 244)",
+      "color": "rgb(6, 32, 43)",
+      "text": "Accounts"
+    },
+    "subitemHovered": {
+      "background": "rgb(3, 169, 244)",
+      "color": "rgb(6, 32, 43)",
+      "text": "ApplicationsUnavailable"
+    },
+    "neutralHoverToken": "#3a3a3a",
+    "accentBlue": "#03a9f4"
+  },
+  "casing": {
+    "breadcrumb": {
+      "text": "Home>Dashboard",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "breadcrumbCurrent": {
+      "text": "Dashboard",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "eyebrow": {
+      "text": "Workspace",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "stateBadge": {
+      "text": "Not connected",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "tab": {
+      "text": "Overview",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "primaryButton": null,
+    "panelAction": {
+      "text": "Refresh",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "panelTitle": {
+      "text": "Dashboard",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "metricLabel": {
+      "text": "Total members",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "subitemStatus": {
+      "text": "Unavailable",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "sidebarFooter": {
+      "text": "AIMSCAMS Enterprise",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "navLabel": {
+      "text": "Dashboard",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    }
+  },
+  "breadcrumbHover": {
+    "before": {
+      "text": "Home",
+      "color": "rgb(3, 169, 244)",
+      "decoration": "none"
+    },
+    "after": {
+      "text": "Home",
+      "color": "rgb(3, 155, 229)",
+      "decoration": "none"
+    }
+  },
+  "clients": {
+    "breadcrumb": {
+      "text": "Home>Clients and groups",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "tab": {
+      "text": "Clients",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "primaryButton": {
+      "text": "Add client",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "secondaryButton": {
+      "text": "Filters",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "panelMeta": {
+      "text": "Records",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    },
+    "gridHeader": {
+      "text": "Member ID",
+      "textTransform": "none",
+      "letterSpacing": "normal"
+    }
+  },
+  "access": {
+    "heading": "Login",
+    "button": {
+      "text": "Sign in",
+      "textTransform": "none",
+      "letterSpacing": "normal",
+      "height": 32
+    }
+  }
+}
