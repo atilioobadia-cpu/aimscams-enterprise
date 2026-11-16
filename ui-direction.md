@@ -35,5 +35,10 @@ The screenshot does not require switching to Ext JS.
 
 This document records the requested direction; it does not mean the existing
 screens have already been restyled or visually matched. The sign-in screen is
-still a disabled preview. Verify future UI changes in a browser against the
-relevant old-system screen and the screenshot's color reference.
+an incomplete implementation, not production-ready. The dashboard header shows
+a profile menu when the session endpoint confirms a user; logout and session
+restoration have been exercised in browser tests with simulated responses, not
+a verified real email-OTP session. Branch selection, language switching,
+profile phone and groups are not connected. Verify future UI changes in a
+browser against the relevant old-system screen and the screenshot's color
+reference.

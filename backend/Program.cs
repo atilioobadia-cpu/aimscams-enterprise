@@ -1,6 +1,7 @@
 using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Messaging;
+using Aimscams.Enterprise.Api.Reporting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -54,6 +55,8 @@ builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<OtpVerificationService>();
 builder.Services.AddScoped<AuthenticationSessionService>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<RoleGrantReader>();
+builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
 {
@@ -156,9 +159,34 @@ app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, Ca
     await sessions.LogoutAsync(cancellationToken);
     return Results.Ok();
 }).RequireAuthorization();
-app.MapGet("/api/auth/me", (ClaimsPrincipal user) =>
+app.MapGet("/api/auth/me", (HttpContext context) =>
 {
-    return Results.Ok(new { userId = user.FindFirstValue(ClaimTypes.NameIdentifier), authenticated = user.Identity?.IsAuthenticated ?? false });
+    context.Response.Headers.CacheControl = "no-store";
+    var identity = context.User.Identity as ClaimsIdentity;
+    return Results.Ok(new
+    {
+        userId = identity?.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+        authenticated = identity?.IsAuthenticated ?? false,
+        name = identity?.FindFirst(ClaimTypes.Name)?.Value,
+        email = identity?.FindFirst(ClaimTypes.Email)?.Value
+    });
+}).RequireAuthorization();
+
+app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMembers dashboard, CancellationToken cancellationToken) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var user = context.User;
+    if (user.Identity is not ClaimsIdentity { IsAuthenticated: true } identity ||
+        !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+    var totals = await dashboard.ReadAsync(userId, cancellationToken);
+    return totals is null ? Results.Forbid() : Results.Ok(new
+    {
+        totalMembers = totals.TotalMembers.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        activeMembers = totals.ActiveMembers.ToString(System.Globalization.CultureInfo.InvariantCulture)
+    });
 }).RequireAuthorization();
 
 app.MapGet("/api/clients", async (Guid institutionId, ClientService clients, CancellationToken cancellationToken) =>

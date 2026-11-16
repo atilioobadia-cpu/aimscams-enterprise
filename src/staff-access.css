@@ -121,6 +121,17 @@
   font: inherit;
   font-weight: 600;
 }
+.access-dashboard-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  background: var(--access-cyan);
+  color: #142a34;
+  text-decoration: none;
+  font-weight: 600;
+}
+.access-dashboard-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .access-notice {
   position: absolute;
   top: 100%;

@@ -168,6 +168,45 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("EmailChallenges");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("InstitutionWide")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Permission")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("InstitutionId", "RoleId", "Permission");
+
+                    b.ToTable("RoleAccessGrants", t =>
+                        {
+                            t.HasCheckConstraint("CK_RoleAccessGrant_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_RoleAccessGrant_Permission", "length(trim(\"Permission\")) > 0");
+
+                            t.HasCheckConstraint("CK_RoleAccessGrant_Scope", "(\"InstitutionWide\" AND \"BranchId\" IS NULL) OR (NOT \"InstitutionWide\" AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+                        });
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -425,6 +464,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

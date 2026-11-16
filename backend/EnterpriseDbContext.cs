@@ -13,10 +13,29 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<RoleAccessGrant> RoleAccessGrants => Set<RoleAccessGrant>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<RoleAccessGrant>(entity =>
+        {
+            entity.HasKey(grant => grant.Id);
+            entity.Property(grant => grant.Permission).HasMaxLength(128).IsRequired();
+            entity.HasIndex(grant => new { grant.InstitutionId, grant.RoleId, grant.Permission });
+            entity.HasOne<IdentityRole<Guid>>().WithMany().HasForeignKey(grant => grant.RoleId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_RoleAccessGrant_Institution",
+                    "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+                table.HasCheckConstraint("CK_RoleAccessGrant_Scope",
+                    "(\"InstitutionWide\" AND \"BranchId\" IS NULL) OR (NOT \"InstitutionWide\" AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
+                table.HasCheckConstraint("CK_RoleAccessGrant_Permission",
+                    "length(trim(\"Permission\")) > 0");
+            });
+        });
 
         builder.Entity<Client>(entity =>
         {

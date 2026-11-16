@@ -55,9 +55,11 @@ jobs:
           dotnet-version: 10.0.404
       - run: dotnet restore backend.tests/Aimscams.Enterprise.Api.Tests.csproj --locked-mode
       - run: dotnet restore backend.integration/BootstrapIntegration.csproj --locked-mode
+      - run: dotnet restore backend.reporting.integration/ReportingIntegration.csproj --locked-mode
       - run: dotnet format whitespace backend/Aimscams.Enterprise.Api.csproj --verify-no-changes --no-restore
       - run: dotnet format whitespace backend.tests/Aimscams.Enterprise.Api.Tests.csproj --verify-no-changes --no-restore
       - run: dotnet format whitespace backend.integration/BootstrapIntegration.csproj --verify-no-changes --no-restore
+      - run: dotnet format whitespace backend.reporting.integration/ReportingIntegration.csproj --verify-no-changes --no-restore
       - run: dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --configuration Release --no-restore
       - name: Configure synthetic PostgreSQL roles
         env:
@@ -71,3 +73,7 @@ jobs:
           CAMS_TEST_ADMIN: Host=127.0.0.1;Port=5432;Database=aimscams_enterprise_test;Username=postgres;Password=synthetic-ci-password
           CAMS_TEST_RESTRICTED: Host=127.0.0.1;Port=5432;Database=aimscams_enterprise_test;Username=synthetic_restricted;Password=synthetic-restricted-password
         run: dotnet run --project backend.integration/BootstrapIntegration.csproj --configuration Release --no-restore
+      - name: Verify reporting against PostgreSQL
+        env:
+          CAMS_TEST_ADMIN: Host=127.0.0.1;Port=5432;Database=aimscams_enterprise_test;Username=postgres;Password=synthetic-ci-password
+        run: dotnet run --project backend.reporting.integration/ReportingIntegration.csproj --configuration Release --no-restore
