@@ -24,7 +24,12 @@ public sealed class OtpVerificationService(
             return OtpVerificationResult.Rejected;
         }
 
-        var accepted = await verifier.VerifyAsync(challengeId, challenge.UserId, challenge.Purpose, code, key.Value, DateTimeOffset.UtcNow, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        if (now >= challenge.ExpiresAt)
+        {
+            return OtpVerificationResult.Rejected;
+        }
+        var accepted = await verifier.VerifyAsync(challengeId, challenge.UserId, challenge.Purpose, code, key.Value, now, cancellationToken);
 
         if (accepted)
         {
