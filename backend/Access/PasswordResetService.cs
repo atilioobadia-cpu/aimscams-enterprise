@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
 
-public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed)
+public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed, Guid ChallengeId = default)
 {
-    public static PasswordResetStartResult Accepted { get; } = new(false, false);
-    public static PasswordResetStartResult Throttled { get; } = new(true, false);
-    public static PasswordResetStartResult Undeliverable { get; } = new(false, true);
+    public static PasswordResetStartResult Accepted(Guid challengeId) => new(false, false, challengeId);
+    public static PasswordResetStartResult Throttled { get; } = new(true, false, Guid.NewGuid());
+    public static PasswordResetStartResult Undeliverable { get; } = new(false, true, Guid.NewGuid());
 }
 
 public sealed record PasswordResetVerificationResult(
@@ -38,13 +38,15 @@ public sealed class PasswordResetService(
         var user = await users.FindByEmailAsync((email ?? "").Trim());
         if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
         {
-            return PasswordResetStartResult.Accepted;
+            // Return an opaque challenge identifier so the response shape does not
+            // reveal whether the account exists.
+            return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 
         var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
         if (lockout.IsLocked)
         {
-            return PasswordResetStartResult.Accepted;
+            return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 
         var issued = await issuer.IssueAsync(user, "password-reset", now, cancellationToken);
@@ -53,9 +55,12 @@ public sealed class PasswordResetService(
             return PasswordResetStartResult.Throttled;
         }
 
-        return issued.DeliveryFailed
-            ? PasswordResetStartResult.Undeliverable
-            : PasswordResetStartResult.Accepted;
+        if (issued.DeliveryFailed || issued.Challenge is null)
+        {
+            return PasswordResetStartResult.Undeliverable;
+        }
+
+        return PasswordResetStartResult.Accepted(issued.Challenge.Id);
     }
 
     public async Task<PasswordResetVerificationResult> VerifyAsync(

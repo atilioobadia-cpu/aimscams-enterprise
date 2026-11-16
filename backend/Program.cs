@@ -466,7 +466,7 @@ app.MapPost("/api/auth/password-reset/start", async (PasswordResetStartRequest r
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
-    return Results.Ok(new { accepted = true });
+    return Results.Ok(new { accepted = true, challengeId = result.ChallengeId });
 }).AllowAnonymous();
 
 app.MapPost("/api/auth/password-reset/verify", async (PasswordResetVerifyRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
