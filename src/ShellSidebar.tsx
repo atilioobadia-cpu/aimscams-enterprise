@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, ChevronDown, ChevronLeft,
   ChevronRight, ChevronUp, CircleCheck, CreditCard, FileText, Grid2X2, Home, Landmark,
@@ -69,6 +69,7 @@ type ShellSidebarProps = {
 export default function ShellSidebar({ collapsed, currentPath, onToggle }: ShellSidebarProps) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const asideRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const [edge, setEdge] = useState(0);
 
   // Track the sidebar's actual right edge so the floating collapse bubble stays
@@ -87,6 +88,23 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
     };
   }, []);
 
+  // Keep the current route visible when the nav list is taller than the sidebar.
+  useEffect(() => {
+    if (collapsed) return;
+    const nav = navRef.current;
+    // Resolve the row from the route so the effect re-runs on navigation and
+    // both dependencies are real reads.
+    const active = currentPath
+      ? nav?.querySelector<HTMLElement>(`.shell-nav-item[href="${CSS.escape(currentPath)}"]`)
+      : null;
+    if (!nav || !active) return;
+    const navBox = nav.getBoundingClientRect();
+    const box = active.getBoundingClientRect();
+    if (box.top < navBox.top || box.bottom > navBox.bottom) {
+      nav.scrollTop += box.top - navBox.top - 8;
+    }
+  }, [collapsed, currentPath]);
+
   function toggleGroup(label: string) {
     if (collapsed) onToggle();
     setExpanded((current) => current.includes(label)
@@ -96,7 +114,7 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
 
   return (
     <aside ref={asideRef} className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
-      <nav id="shell-navigation" aria-label="Main navigation">
+      <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
         <ul>
           {navigation.map(({ label, icon, href, children }) => {
             const hasChildren = Boolean(children);

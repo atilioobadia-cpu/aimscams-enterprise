@@ -32,6 +32,11 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
   await accounts.click();
   await expect(page.getByText('Applications', { exact: true })).toBeHidden();
+  // Below 600px the expanded navigation overlays the content, so close the rail
+  // before using the dashboard tabs that sit underneath it.
+  if ((page.viewportSize()?.width ?? 0) <= 600) {
+    await page.getByRole('button', { name: 'Collapse navigation' }).click();
+  }
   await page.getByRole('button', { name: 'Members', exact: true }).click();
   await expect(page.getByText('Reporting is not connected')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();

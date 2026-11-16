@@ -4,6 +4,7 @@
 .shell-header {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--space-3);
   min-height: var(--appbar-height);
   padding: var(--space-1) var(--space-4);
@@ -206,8 +207,13 @@
 }
 
 /* ---------- Layout ---------- */
+/* The shell owns the viewport. Only .shell-main scrolls, so the header,
+   sidebar, sidebar footer and collapse bubble never move with the content. */
 .shell-preview {
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
   background-color: var(--color-app-bg);
   background-image:
     linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
@@ -218,9 +224,11 @@
 }
 
 .shell-layout {
+  position: relative;
   display: flex;
   align-items: stretch;
-  min-height: calc(100vh - var(--appbar-height));
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* ---------- Sidebar ---------- */
@@ -231,6 +239,7 @@
   flex: 0 0 var(--sidebar-width);
   display: flex;
   flex-direction: column;
+  min-height: 0;
   background: var(--color-sidebar);
   border-right: 1px solid var(--color-border);
   transition: width 0.15s ease, flex-basis 0.15s ease;
@@ -241,10 +250,23 @@
   flex-basis: var(--sidebar-width-collapsed);
 }
 
+/* The nav is the sidebar's own scroll area: it shrinks to the free space
+   between the header and the pinned footer. Its scrollbar is hidden because
+   the sidebar is only 200px wide; wheel, touch and keyboard scrolling remain. */
 .shell-sidebar nav {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-padding-block: var(--space-2);
+}
+
+.shell-sidebar nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Reset browser list defaults. Missing padding/margin reset here previously
@@ -262,7 +284,7 @@
   gap: var(--space-2);
   width: 100%;
   min-height: var(--nav-item-height);
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4) 0 var(--space-3);
   border: 0;
   border-left: 3px solid transparent;
   background: transparent;
@@ -362,7 +384,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 34px;
-  padding: 0 var(--space-3) 0 calc(var(--space-3) + var(--space-4));
+  padding: 0 var(--space-4) 0 calc(var(--space-3) + var(--space-4));
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
@@ -456,10 +478,15 @@
 }
 
 /* ---------- Main content ---------- */
+/* The only scrolling region. Padding keeps every right-aligned control clear of
+   the viewport scrollbar and the window edge. */
 .shell-main {
   min-width: 0;
+  min-height: 0;
   flex: 1 1 auto;
-  padding: 0 var(--space-4) var(--space-6);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 var(--space-6) var(--space-6);
 }
 
 .shell-breadcrumb {
@@ -884,12 +911,12 @@ input[type="checkbox"] {
 
   /* Below 600px the navigation rail stays in flow while collapsed, but an
      expanded sidebar overlays the content instead of squeezing it into the
-     remaining few pixels and forcing horizontal page overflow. */
+     remaining few pixels and forcing horizontal page overflow. It is anchored
+     to the layout box, not the viewport, so it starts right below the header
+     even when the header wraps to more than one row. */
   .shell-sidebar:not(.is-collapsed) {
-    position: fixed;
-    top: var(--appbar-height);
-    bottom: 0;
-    left: 0;
+    position: absolute;
+    inset: 0 auto 0 0;
     z-index: 50;
     box-shadow: var(--shadow-floating);
   }
@@ -914,10 +941,6 @@ input[type="checkbox"] {
 
   .shell-branch small {
     font-size: 9px;
-  }
-
-  .shell-main {
-    padding: 0 var(--space-2) var(--space-4);
   }
 
   .shell-heading {
