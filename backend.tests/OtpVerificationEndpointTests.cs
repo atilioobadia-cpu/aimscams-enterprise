@@ -11,6 +11,46 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class OtpVerificationEndpointTests
 {
     [Fact]
+    public async Task Exhausted_challenge_does_not_increment_account_failures_again()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("otp-exhausted-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "synthetic@example.invalid",
+            NormalizedUserName = "SYNTHETIC@EXAMPLE.INVALID",
+            Email = "synthetic@example.invalid",
+            EmailConfirmed = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true
+        };
+        db.Users.Add(user);
+        var key = new EmailChallengeKey(new byte[32]);
+        var (challenge, code) = EmailChallenge.Create(user.Id, "sign-in", key.Value, DateTimeOffset.UtcNow);
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            Assert.False(challenge.TryConsume("invalid", key.Value, DateTimeOffset.UtcNow));
+        }
+        db.EmailChallenges.Add(challenge);
+        await db.SaveChangesAsync();
+        var service = new OtpVerificationService(users, db, new EmailChallengeVerifier(db), key);
+
+        Assert.False((await service.VerifyAsync(challenge.Id, code, CancellationToken.None)).Accepted);
+        Assert.Equal(0, await users.GetAccessFailedCountAsync(user));
+    }
+
+    [Fact]
     public async Task Expired_challenge_does_not_increment_account_failures()
     {
         var services = new ServiceCollection();

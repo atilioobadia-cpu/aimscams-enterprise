@@ -5,12 +5,13 @@
   but the backend was started without runtime credentials and readiness returned 503.
 - Persistent independent counters and escalating lockout: not started.
 - Email OTP and password recovery: in progress. Sign-in rejects reset-purpose codes;
-  expired sign-in challenges no longer increment account failures. The complete
+  expired and already exhausted sign-in challenges no longer increment account
+  failures on sequential retries. Concurrency remains unverified. The complete
   recovery and resend flows remain unimplemented.
 - Server-enforced inactivity and reauthentication: not started.
 - Authentication frontend: not started for the requested workflows.
 - Backend and security tests: in progress. The current Release test suite passed
-  63 tests using the existing working tree; these do not establish PostgreSQL integration.
+  64 tests using the existing working tree; these do not establish PostgreSQL integration.
 - Database integration and restart tests: blocked by authenticated connection setup.
 - Browser workflow tests: not started for the requested end-to-end flows.
 - SMTP delivery verification: not performed.

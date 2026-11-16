@@ -13,7 +13,7 @@ public sealed class OtpVerificationService(
     public async Task<OtpVerificationResult> VerifyAsync(Guid challengeId, string code, CancellationToken cancellationToken)
     {
         var challenge = await db.EmailChallenges.FindAsync([challengeId], cancellationToken);
-        if (challenge is null || challenge.Consumed || challenge.Purpose != "sign-in")
+        if (challenge is null || challenge.Consumed || challenge.Purpose != "sign-in" || challenge.Attempts >= 5)
         {
             return OtpVerificationResult.Rejected;
         }
