@@ -47,7 +47,8 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise"))
+        .ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
 builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>()
