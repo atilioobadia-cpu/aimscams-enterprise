@@ -1,56 +1,12 @@
 import { useEffect, useState } from 'react';
-import {
-  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, ChevronDown, ChevronLeft,
-  ChevronRight, ChevronUp, CircleCheck, CreditCard, FileText, Grid2X2, Home, Landmark,
-  Library, Mail, MessageCircle, Package, PiggyBank, Receipt, RefreshCw, ScrollText,
-  Settings, Shield, Upload, UserCog, UsersRound, Wrench,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import ShellHeader from './ShellHeader';
+import ShellSidebar from './ShellSidebar';
 import './dashboard-preview.css';
 
-type NavigationItem = {
-  label: string;
-  icon: LucideIcon;
-  href?: string;
-  children?: { label: string; icon: LucideIcon }[];
-};
+// Navigation now lives in ShellSidebar.
 
-const navigation: NavigationItem[] = [
-  { label: 'Dashboard', icon: Home, href: '/dashboard' },
-  { label: 'Client', icon: UsersRound, href: '/clients' },
-  { label: 'Accounts', icon: Briefcase, children: [
-    { label: 'Applications', icon: FileText }, { label: 'Loans', icon: Landmark }, { label: 'Savings', icon: PiggyBank },
-  ] },
-  { label: 'Transactions', icon: Banknote, children: [
-    { label: 'Teller', icon: CreditCard }, { label: 'Online', icon: RefreshCw }, { label: 'All', icon: Receipt },
-  ] },
-  { label: 'Accounting', icon: FileText, children: [
-    { label: 'Chart of accounts', icon: Library }, { label: 'Entries', icon: FileText },
-    { label: 'Ledger entries', icon: ScrollText }, { label: 'Asset types', icon: Box },
-    { label: 'Fixed asset', icon: Building2 }, { label: 'Reports', icon: BarChart3 },
-  ] },
-  { label: 'Requests', icon: Mail },
-  { label: 'Messages', icon: MessageCircle },
-  { label: 'Campaigns', icon: Grid2X2, children: [
-    { label: 'Run campaign', icon: RefreshCw }, { label: 'Active campaigns', icon: CircleCheck },
-  ] },
-  { label: 'Reports', icon: BarChart3, children: [
-    { label: 'Loan', icon: BarChart3 }, { label: 'Savings', icon: PiggyBank },
-    { label: 'Transactions', icon: Banknote }, { label: 'Client', icon: UsersRound },
-    { label: 'MSP', icon: Shield }, { label: 'Statement', icon: FileText },
-  ] },
-  { label: 'Import', icon: Upload, children: [
-    { label: 'Member', icon: FileText }, { label: 'Account', icon: Receipt }, { label: 'Transaction', icon: ScrollText },
-  ] },
-  { label: 'Business account', icon: Briefcase },
-  { label: 'Settings', icon: Settings, children: [
-    { label: 'General', icon: Settings }, { label: 'Accounting', icon: BookOpen },
-    { label: 'Branches', icon: Building2 }, { label: 'Products', icon: Package },
-    { label: 'Policies', icon: Shield }, { label: 'Auto debit', icon: RefreshCw },
-    { label: 'Users', icon: UserCog }, { label: 'Roles', icon: ScrollText }, { label: 'Services', icon: Wrench },
-  ] },
-];
+// Navigation now lives in ShellSidebar.
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
@@ -88,9 +44,8 @@ const dashboardContent: Record<View, { metrics: string[]; panels: string[] }> = 
 };
 
 export default function DashboardPreview() {
-  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const [view, setView] = useState<View>('Overview');
-  const [expanded, setExpanded] = useState<string[]>([]);
   const [members, setMembers] = useState<MemberSummary>({ kind: 'loading' });
 
   useEffect(() => {
@@ -113,66 +68,15 @@ export default function DashboardPreview() {
     return () => controller.abort();
   }, []);
 
-  function toggleGroup(label: string) {
-    if (collapsed) setCollapsed(false);
-    setExpanded((current) => current.includes(label) ? current.filter((item) => item !== label) : [...current, label]);
-  }
+  // Navigation expansion is now owned by ShellSidebar.
 
   return (
     <div className="shell-preview">
       <ShellHeader />
       <div className="shell-layout">
-        <aside className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
-          <div className="shell-sidebar-title">
-            {!collapsed && <span>Navigation</span>}
-            <button
-              type="button"
-              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-              aria-expanded={!collapsed}
-              aria-controls="shell-navigation"
-              onClick={() => setCollapsed((previous) => !previous)}
-            >
-              {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-            </button>
-          </div>
-          <nav id="shell-navigation" aria-label="Main navigation">
-            {navigation.map(({ label, icon: Icon, href, children }) => (
-              <div key={label}>
-                {children ? (
-                  <button className="shell-nav-item shell-nav-button" type="button" aria-label={label}
-                    aria-expanded={expanded.includes(label)} onClick={() => toggleGroup(label)} title={label}>
-                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && <><span>{label}</span>{expanded.includes(label) ? <ChevronUp className="shell-chevron" size={14} /> : <ChevronDown className="shell-chevron" size={14} />}</>}
-                  </button>
-                ) : href ? (
-                  <a className={`shell-nav-item${label === 'Dashboard' ? ' is-active' : ''}`} href={href} aria-label={label === 'Client' ? 'Client preview' : label} title={label}>
-                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && <span>{label}</span>}
-                  </a>
-                ) : (
-                  <div className="shell-nav-item is-unavailable" title={`${label} — not available`}>
-                    <Icon className="shell-nav-icon" size={16} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && <span>{label}</span>}
-                    <span className="shell-sr-only">{collapsed ? `${label} — not available` : ' — not available'}</span>
-                  </div>
-                )}
-                {!collapsed && children && expanded.includes(label) && (
-                  <ul className="shell-submenu">
-                    {children.map(({ label: child, icon: ChildIcon }) => (
-                      <li key={child} className="shell-subitem" title="Not available">
-                        <ChildIcon size={15} strokeWidth={1.8} aria-hidden="true" />
-                        <span>{child}</span><span className="shell-subitem-status">Unavailable</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </nav>
-          <div className="shell-sidebar-footer">{collapsed ? 'A' : 'AIMSCAMS Enterprise'}</div>
-        </aside>
+        <ShellSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} />
         <main className="shell-main">
-          <div className="shell-breadcrumb">Home <span>›</span> Dashboard</div>
+          <div className="shell-breadcrumb"><a href="/">Home</a> <span>›</span> Dashboard</div>
           <div className="shell-heading">
             <div><p>Workspace preview</p><h1>Dashboard</h1></div>
             <span>Not connected</span>
@@ -186,12 +90,13 @@ export default function DashboardPreview() {
             </div>
             <div className="dashboard-content">
               <div className="dashboard-notice">
-                <strong>{view !== 'Loans' && members.kind === 'ready' ? `Some ${view.toLowerCase()} data is unavailable` : `${view} data is unavailable`}</strong>
+                <strong>{members.kind === 'error' ? 'Reporting is not connected' : `${view} reporting is incomplete`}</strong>
+                <p>{view} data is unavailable.</p>
                 <p>Some dashboard reporting is not connected yet.</p>
                 {view !== 'Loans' && members.kind === 'error' && <p role="status">{members.message}</p>}
                 {view !== 'Loans' && members.kind === 'ready' && members.total === '0' && <p role="status">No member data.</p>}
               </div>
-              {view !== 'Overview' && (
+              {view !== 'Overview' && members.kind !== 'error' && (
                 <div className="dashboard-filters">
                   {['Branch', 'Gender', 'Age', 'Client type', 'Product', 'Date'].map((filter) => (
                     <button type="button" key={filter} disabled title="Reporting is not connected">{filter} <ChevronDown size={14} aria-hidden="true" /></button>
@@ -202,8 +107,7 @@ export default function DashboardPreview() {
                 {dashboardContent[view].metrics.map((label) => (
                   <div className="dashboard-metric" key={label}>
                     <span>{label}</span>
-                    <strong>{members.kind === 'ready' && label === 'Total members' ? (members.total === '0' ? 'No data' : members.total) :
-                      members.kind === 'ready' && label === 'Active members' ? (members.total === '0' ? 'No data' : members.active) : 'Unavailable'}</strong>
+                    <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members') ? (members.total === '0' ? 'No data' : label === 'Total members' ? members.total : members.active) : 'Unavailable'}</strong>
                   </div>
                 ))}
               </div>

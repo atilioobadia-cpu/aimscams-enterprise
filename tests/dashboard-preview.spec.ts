@@ -17,7 +17,7 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await expect(page.getByText('Branch', { exact: true })).toBeVisible();
   await expect(page.locator('.shell-logo')).toHaveCSS('border-top-color', 'rgb(17, 17, 17)');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-  await expect(page.getByText('Some overview data is unavailable')).toBeVisible();
+  await expect(page.getByText('Reporting is not connected')).toBeVisible();
   await expect(page.getByText('No member data.')).toBeVisible();
   await expect(page.getByText('Outstanding loan principal', { exact: true })).toBeVisible();
   const expand = page.getByRole('button', { name: 'Expand navigation' });
@@ -29,10 +29,11 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await accounts.click();
   await expect(accounts).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Applications', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
   await accounts.click();
   await expect(page.getByText('Applications', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Members', exact: true }).click();
-  await expect(page.getByText('Some members data is unavailable')).toBeVisible();
+  await expect(page.getByText('Reporting is not connected')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Branch', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Loans', exact: true }).click();

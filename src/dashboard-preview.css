@@ -33,7 +33,9 @@
 .shell-nav-item { min-height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px; color: #d7d4d7; font-size: 13px; border-bottom: 1px solid #454245; }
 .shell-nav-item:link, .shell-nav-item:visited { color: #f5f5f5; text-decoration: none; }
 .shell-nav-button { width: 100%; text-align: left; border: 0; border-bottom: 1px solid #454245; background: transparent; font-family: inherit; cursor: pointer; }
-.shell-nav-button:hover, .shell-nav-item[href]:hover { background: #504b50; }
+.shell-nav-button:hover, .shell-nav-item[href]:hover, .shell-nav-item:hover { background: #504b50; }
+.shell-nav-button:focus-visible, .shell-nav-item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.shell-nav-item.is-active:hover { background: #04a9f5; }
 .shell-chevron { margin-left: auto; flex: none; }
 .shell-nav-item.is-unavailable, .shell-subitem { color: #c9c5c9; }
 .shell-submenu { list-style: none; margin: 0; padding: 3px 0 5px 20px; background: #333033; }
