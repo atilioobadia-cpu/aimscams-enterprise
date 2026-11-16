@@ -499,7 +499,7 @@ app.MapPost("/api/auth/password-reset/complete", async (PasswordResetCompleteReq
 
     if (!result.Accepted)
     {
-        return Results.Unauthorized();
+        return Results.BadRequest(new { message = result.Error ?? "Unable to reset the password." });
     }
 
     return Results.Ok(new { passwordReset = true });

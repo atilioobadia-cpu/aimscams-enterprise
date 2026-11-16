@@ -246,7 +246,7 @@ export default function StaffAccess() {
         return;
       }
       if (!res.ok) {
-        setError('Unable to reset the password.');
+        setError(data?.message ?? 'Unable to reset the password.');
         return;
       }
       setInfo('Password updated. Please sign in with your new password.');

@@ -18,7 +18,7 @@ public sealed record PasswordResetVerificationResult(
     int RetryAfterSeconds = 0);
 
 public sealed record PasswordResetCompletionResult(
-    bool Accepted, DateTimeOffset? LockedUntil = null, int RetryAfterSeconds = 0);
+    bool Accepted, string? Error = null, DateTimeOffset? LockedUntil = null, int RetryAfterSeconds = 0);
 
 /// <summary>
 /// Registered-email OTP driven password recovery. The reset token is single-use and
@@ -144,7 +144,7 @@ public sealed class PasswordResetService(
         {
             await db.SaveChangesAsync(cancellationToken);
             return new PasswordResetCompletionResult(
-                false, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
+                false, null, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
         }
 
         var identityToken = await users.GeneratePasswordResetTokenAsync(user);
@@ -152,7 +152,8 @@ public sealed class PasswordResetService(
         if (!result.Succeeded)
         {
             await db.SaveChangesAsync(cancellationToken);
-            return new PasswordResetCompletionResult(false);
+            return new PasswordResetCompletionResult(
+                false, string.Join(" ", result.Errors.Select(error => error.Description)));
         }
 
         await users.UpdateSecurityStampAsync(user);

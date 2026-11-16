@@ -62,10 +62,10 @@ public sealed class EmailChallengeIssuer
 
         var (subject, body) = purpose == "password-reset"
             ? ("CAMS password reset code",
-               $"Your CAMS password reset code is {code}. It expires in five minutes. " +
+               $"Your CAMS password reset code is:\n\n    {code}\n\nIt expires in three minutes.\n\n" +
                "If you did not request a reset, ignore this message.")
             : ("CAMS sign-in code",
-               $"Your CAMS sign-in code is {code}. It expires in five minutes.");
+               $"Your CAMS sign-in code is:\n\n    {code}\n\nIt expires in three minutes.");
 
         try
         {
