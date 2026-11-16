@@ -1,12 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import ShellHeader from './ShellHeader';
-import ShellSidebar from './ShellSidebar';
-import './dashboard-preview.css';
-
-// Navigation now lives in ShellSidebar.
-
-// Navigation now lives in ShellSidebar.
+import ShellLayout from './ShellLayout';
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
@@ -44,84 +38,91 @@ const dashboardContent: Record<View, { metrics: string[]; panels: string[] }> = 
 };
 
 export default function DashboardPreview() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const [view, setView] = useState<View>('Overview');
   const [members, setMembers] = useState<MemberSummary>({ kind: 'loading' });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadMembers() {
-      try {
-        const response = await fetch('/api/dashboard/members', { credentials: 'include', signal: controller.signal });
-        if (!response.ok) {
-          setMembers({ kind: 'error', message: response.status === 401 ? 'Sign in to view member data.' :
-            response.status === 403 ? 'You do not have access to member data.' : 'Member data could not be loaded.' });
-          return;
-        }
-        const result: unknown = await response.json();
-        setMembers(parseMemberSummary(result));
-      } catch {
-        if (!controller.signal.aborted) setMembers({ kind: 'error', message: 'Member data could not be loaded.' });
+  const loadMembers = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch('/api/dashboard/members', { credentials: 'include', signal });
+      if (signal?.aborted) return;
+      if (!response.ok) {
+        setMembers({ kind: 'error', message: response.status === 401 ? 'Sign in to view member data.' :
+          response.status === 403 ? 'You do not have access to member data.' : 'Member data could not be loaded.' });
+        return;
       }
+      const result: unknown = await response.json();
+      if (!signal?.aborted) setMembers(parseMemberSummary(result));
+    } catch {
+      if (!signal?.aborted) setMembers({ kind: 'error', message: 'Member data could not be loaded.' });
     }
-    void loadMembers();
-    return () => controller.abort();
   }, []);
 
-  // Navigation expansion is now owned by ShellSidebar.
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadMembers(controller.signal);
+    return () => controller.abort();
+  }, [loadMembers]);
 
   return (
-    <div className="shell-preview">
-      <ShellHeader />
-      <div className="shell-layout">
-        <ShellSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((current) => !current)} />
-        <main className="shell-main">
-          <div className="shell-breadcrumb"><a href="/">Home</a> <span>›</span> Dashboard</div>
-          <div className="shell-heading">
-            <div><p>Workspace preview</p><h1>Dashboard</h1></div>
-            <span>Not connected</span>
+    <ShellLayout currentPath="/dashboard">
+      <nav className="shell-breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">&gt;</span>
+        <span className="shell-breadcrumb-current">Dashboard</span>
+      </nav>
+      <div className="shell-heading">
+        <div>
+          <p>Workspace</p>
+          <h1>Dashboard</h1>
+        </div>
+        <span>Not connected</span>
+      </div>
+      <section className="shell-panel" aria-labelledby="dashboard-title">
+        <div className="shell-panel-header">
+          <h2 id="dashboard-title">Dashboard</h2>
+          <div className="panel-actions">
+            <button type="button" className="panel-action" onClick={() => void loadMembers()}>
+              Refresh
+            </button>
           </div>
-          <section className="shell-panel" aria-labelledby="dashboard-title">
-            <div className="shell-panel-header"><h2 id="dashboard-title">Dashboard</h2></div>
-            <div className="shell-tabs">
-              {views.map((item) => (
-                <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)}>{item}</button>
+        </div>
+        <div className="shell-tabs">
+          {views.map((item) => (
+            <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)}>{item}</button>
+          ))}
+        </div>
+        <div className="dashboard-content">
+          <div className="dashboard-notice">
+            <strong>Reporting is not connected</strong>
+            <p>Only member totals are connected. Charts, filters and other metrics are not available yet.</p>
+            {view === 'Loans' && <p>Loans data is unavailable.</p>}
+            {view !== 'Loans' && members.kind === 'error' && <p role="status">{members.message}</p>}
+            {view !== 'Loans' && members.kind === 'ready' && members.total === '0' && <p role="status">No member data.</p>}
+          </div>
+          {view !== 'Overview' && (
+            <div className="dashboard-filters">
+              {['Branch', 'Gender', 'Age', 'Client type', 'Product', 'Date'].map((filter) => (
+                <button type="button" key={filter} disabled title="Reporting is not connected">{filter} <ChevronDown size={14} aria-hidden="true" /></button>
               ))}
             </div>
-            <div className="dashboard-content">
-              <div className="dashboard-notice">
-                <strong>{members.kind === 'error' ? 'Reporting is not connected' : `${view} reporting is incomplete`}</strong>
-                <p>{view} data is unavailable.</p>
-                <p>Some dashboard reporting is not connected yet.</p>
-                {view !== 'Loans' && members.kind === 'error' && <p role="status">{members.message}</p>}
-                {view !== 'Loans' && members.kind === 'ready' && members.total === '0' && <p role="status">No member data.</p>}
+          )}
+          <div className="dashboard-metrics">
+            {dashboardContent[view].metrics.map((label) => (
+              <div className="dashboard-metric" key={label}>
+                <span>{label}</span>
+                <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members') ? (members.total === '0' ? 'No data' : label === 'Total members' ? members.total : members.active) : 'Unavailable'}</strong>
               </div>
-              {view !== 'Overview' && members.kind !== 'error' && (
-                <div className="dashboard-filters">
-                  {['Branch', 'Gender', 'Age', 'Client type', 'Product', 'Date'].map((filter) => (
-                    <button type="button" key={filter} disabled title="Reporting is not connected">{filter} <ChevronDown size={14} aria-hidden="true" /></button>
-                  ))}
-                </div>
-              )}
-              <div className="dashboard-metrics">
-                {dashboardContent[view].metrics.map((label) => (
-                  <div className="dashboard-metric" key={label}>
-                    <span>{label}</span>
-                    <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members') ? (members.total === '0' ? 'No data' : label === 'Total members' ? members.total : members.active) : 'Unavailable'}</strong>
-                  </div>
-                ))}
-              </div>
-              <div className="dashboard-panels">
-                {dashboardContent[view].panels.map((title) => (
-                  <section className="dashboard-data-panel" key={title}>
-                    <h3>{title}</h3><p>Data unavailable</p>
-                  </section>
-                ))}
-              </div>
-            </div>
-          </section>
-        </main>
-      </div>
-    </div>
+            ))}
+          </div>
+          <div className="dashboard-panels">
+            {dashboardContent[view].panels.map((title) => (
+              <section className="dashboard-data-panel" key={title}>
+                <h3>{title}</h3><p>Data unavailable</p>
+              </section>
+            ))}
+          </div>
+        </div>
+      </section>
+    </ShellLayout>
   );
 }

@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('shows the frontend foundation without implying business features exist', async ({ page }, testInfo) => {
+  // The shared shell now renders on "/" and its header probes the session.
+  // The Playwright web server has no .NET backend, so answer the probe locally;
+  // otherwise the Vite proxy's 502 is recorded as a console error.
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {

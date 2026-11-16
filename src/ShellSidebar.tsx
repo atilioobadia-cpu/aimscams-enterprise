@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, ChevronDown, ChevronLeft,
   ChevronRight, ChevronUp, CircleCheck, CreditCard, FileText, Grid2X2, Home, Landmark,
@@ -50,13 +50,42 @@ const navigation: NavigationItem[] = [
   ] },
 ];
 
+// One icon wrapper for every navigation level. Keeps a single icon set, viewBox,
+// stroke width and rendered size; no per-level overrides.
+function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="nav-icon" aria-hidden="true">
+      <Icon strokeWidth={2} />
+    </span>
+  );
+}
+
 type ShellSidebarProps = {
   collapsed: boolean;
+  currentPath: string;
   onToggle: () => void;
 };
 
-export default function ShellSidebar({ collapsed, onToggle }: ShellSidebarProps) {
+export default function ShellSidebar({ collapsed, currentPath, onToggle }: ShellSidebarProps) {
   const [expanded, setExpanded] = useState<string[]>([]);
+  const asideRef = useRef<HTMLElement>(null);
+  const [edge, setEdge] = useState(0);
+
+  // Track the sidebar's actual right edge so the floating collapse bubble stays
+  // centred on it when the sidebar animates, collapses or the viewport resizes.
+  useLayoutEffect(() => {
+    const element = asideRef.current;
+    if (!element) return;
+    const update = () => setEdge(element.getBoundingClientRect().right);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    window.addEventListener('resize', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
 
   function toggleGroup(label: string) {
     if (collapsed) onToggle();
@@ -66,24 +95,13 @@ export default function ShellSidebar({ collapsed, onToggle }: ShellSidebarProps)
   }
 
   return (
-    <aside className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
-      <div className="shell-sidebar-title">
-        {!collapsed && <span>Navigation</span>}
-        <button
-          type="button"
-          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-          aria-expanded={!collapsed}
-          aria-controls="shell-navigation"
-          onClick={onToggle}
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-        </button>
-      </div>
+    <aside ref={asideRef} className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
       <nav id="shell-navigation" aria-label="Main navigation">
         <ul>
-          {navigation.map(({ label, icon: Icon, href, children }) => {
+          {navigation.map(({ label, icon, href, children }) => {
             const hasChildren = Boolean(children);
             const isExpanded = expanded.includes(label);
+            const isActive = Boolean(href) && href === currentPath;
             return (
               <li key={label}>
                 {hasChildren ? (
@@ -95,39 +113,37 @@ export default function ShellSidebar({ collapsed, onToggle }: ShellSidebarProps)
                     title={label}
                     onClick={() => toggleGroup(label)}
                   >
-                    <Icon className="shell-nav-icon" size={15} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && (
-                      <>
-                        <span>{label}</span>
-                        {isExpanded ? <ChevronUp className="shell-chevron" size={13} /> : <ChevronDown className="shell-chevron" size={13} />}
-                      </>
-                    )}
+                    <NavIcon icon={icon} />
+                    {!collapsed && <span className="shell-nav-label">{label}</span>}
+                    {!collapsed && (isExpanded
+                      ? <ChevronUp className="shell-chevron" size={14} aria-hidden="true" />
+                      : <ChevronDown className="shell-chevron" size={14} aria-hidden="true" />)}
                     {collapsed && <span className="shell-sr-only">{label}</span>}
                   </button>
                 ) : href ? (
                   <a
-                    className={`shell-nav-item${label === 'Dashboard' ? ' is-active' : ''}`}
+                    className={`shell-nav-item${isActive ? ' is-active' : ''}`}
                     href={href}
                     title={label}
-                    aria-current={label === 'Dashboard' ? 'page' : undefined}
+                    aria-current={isActive ? 'page' : undefined}
                   >
-                    <Icon className="shell-nav-icon" size={15} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && <span>{label}</span>}
+                    <NavIcon icon={icon} />
+                    {!collapsed && <span className="shell-nav-label">{label}</span>}
                     {collapsed && <span className="shell-sr-only">{label}</span>}
                   </a>
                 ) : (
                   <div className="shell-nav-item is-unavailable" title={`${label} — not available`}>
-                    <Icon className="shell-nav-icon" size={15} strokeWidth={1.8} aria-hidden="true" />
-                    {!collapsed && <span>{label}</span>}
+                    <NavIcon icon={icon} />
+                    {!collapsed && <span className="shell-nav-label">{label}</span>}
                     {collapsed && <span className="shell-sr-only">{label} — not available</span>}
                   </div>
                 )}
                 {!collapsed && children && isExpanded && (
                   <ul className="shell-submenu">
-                    {children.map(({ label: child, icon: ChildIcon }) => (
-                      <li key={child} className="shell-subitem" title="Not available">
-                        <ChildIcon size={15} strokeWidth={1.8} aria-hidden="true" />
-                        <span>{child}</span>
+                    {children.map(({ label: child, icon: childIcon }) => (
+                      <li key={child} className="shell-subitem" title={`${child} — not available`}>
+                        <NavIcon icon={childIcon} />
+                        <span className="shell-subitem-label">{child}</span>
                         <span className="shell-subitem-status">Unavailable</span>
                       </li>
                     ))}
@@ -139,6 +155,20 @@ export default function ShellSidebar({ collapsed, onToggle }: ShellSidebarProps)
         </ul>
       </nav>
       <div className="shell-sidebar-footer">{collapsed ? 'A' : 'AIMSCAMS Enterprise'}</div>
+      <button
+        type="button"
+        className="sidebar-collapse"
+        style={{ left: `${edge}px` }}
+        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        aria-expanded={!collapsed}
+        aria-controls="shell-navigation"
+        title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        onClick={onToggle}
+      >
+        {collapsed
+          ? <ChevronRight size={16} aria-hidden="true" />
+          : <ChevronLeft size={16} aria-hidden="true" />}
+      </button>
     </aside>
   );
 }

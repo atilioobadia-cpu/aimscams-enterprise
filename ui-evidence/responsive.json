@@ -1,0 +1,438 @@
+{
+  "viewports": [
+    {
+      "width": 320,
+      "states": {
+        "/:collapsed": {
+          "path": "/",
+          "innerWidth": 320,
+          "documentScrollWidth": 320,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 264,
+            "right": 320,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Frontend foundation",
+          "headingVisible": true
+        },
+        "/:expanded": {
+          "path": "/",
+          "innerWidth": 320,
+          "documentScrollWidth": 320,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "fixed"
+          },
+          "main": {
+            "x": 0,
+            "width": 320,
+            "right": 320,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Frontend foundation",
+          "headingVisible": true
+        },
+        "/dashboard:collapsed": {
+          "path": "/dashboard",
+          "innerWidth": 320,
+          "documentScrollWidth": 320,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 1315.48,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 264,
+            "right": 320,
+            "height": 1315.48
+          },
+          "hasSidebar": true,
+          "h1": "Dashboard",
+          "headingVisible": true
+        },
+        "/dashboard:expanded": {
+          "path": "/dashboard",
+          "innerWidth": 320,
+          "documentScrollWidth": 320,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "fixed"
+          },
+          "main": {
+            "x": 0,
+            "width": 320,
+            "right": 320,
+            "height": 1295.98
+          },
+          "hasSidebar": true,
+          "h1": "Dashboard",
+          "headingVisible": true
+        },
+        "/clients:collapsed": {
+          "path": "/clients",
+          "innerWidth": 320,
+          "documentScrollWidth": 320,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 264,
+            "right": 320,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Clients",
+          "headingVisible": true
+        },
+        "/clients:expanded": {
+          "path": "/clients",
+          "innerWidth": 320,
+          "documentScrollWidth": 320,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "fixed"
+          },
+          "main": {
+            "x": 0,
+            "width": 320,
+            "right": 320,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Clients",
+          "headingVisible": true
+        }
+      }
+    },
+    {
+      "width": 1366,
+      "states": {
+        "/:collapsed": {
+          "path": "/",
+          "innerWidth": 1366,
+          "documentScrollWidth": 1366,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 1310,
+            "right": 1366,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Frontend foundation",
+          "headingVisible": true
+        },
+        "/:expanded": {
+          "path": "/",
+          "innerWidth": 1366,
+          "documentScrollWidth": 1366,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 220,
+            "width": 1146,
+            "right": 1366,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Frontend foundation",
+          "headingVisible": true
+        },
+        "/dashboard:collapsed": {
+          "path": "/dashboard",
+          "innerWidth": 1366,
+          "documentScrollWidth": 1366,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 1310,
+            "right": 1366,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Dashboard",
+          "headingVisible": true
+        },
+        "/dashboard:expanded": {
+          "path": "/dashboard",
+          "innerWidth": 1366,
+          "documentScrollWidth": 1366,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 220,
+            "width": 1146,
+            "right": 1366,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Dashboard",
+          "headingVisible": true
+        },
+        "/clients:collapsed": {
+          "path": "/clients",
+          "innerWidth": 1366,
+          "documentScrollWidth": 1366,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 1310,
+            "right": 1366,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Clients",
+          "headingVisible": true
+        },
+        "/clients:expanded": {
+          "path": "/clients",
+          "innerWidth": 1366,
+          "documentScrollWidth": 1366,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 220,
+            "width": 1146,
+            "right": 1366,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Clients",
+          "headingVisible": true
+        }
+      }
+    },
+    {
+      "width": 1920,
+      "states": {
+        "/:collapsed": {
+          "path": "/",
+          "innerWidth": 1920,
+          "documentScrollWidth": 1920,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 1864,
+            "right": 1920,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Frontend foundation",
+          "headingVisible": true
+        },
+        "/:expanded": {
+          "path": "/",
+          "innerWidth": 1920,
+          "documentScrollWidth": 1920,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 220,
+            "width": 1700,
+            "right": 1920,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Frontend foundation",
+          "headingVisible": true
+        },
+        "/dashboard:collapsed": {
+          "path": "/dashboard",
+          "innerWidth": 1920,
+          "documentScrollWidth": 1920,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 1864,
+            "right": 1920,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Dashboard",
+          "headingVisible": true
+        },
+        "/dashboard:expanded": {
+          "path": "/dashboard",
+          "innerWidth": 1920,
+          "documentScrollWidth": 1920,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 220,
+            "width": 1700,
+            "right": 1920,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Dashboard",
+          "headingVisible": true
+        },
+        "/clients:collapsed": {
+          "path": "/clients",
+          "innerWidth": 1920,
+          "documentScrollWidth": 1920,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 56,
+            "right": 56,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 56,
+            "width": 1864,
+            "right": 1920,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Clients",
+          "headingVisible": true
+        },
+        "/clients:expanded": {
+          "path": "/clients",
+          "innerWidth": 1920,
+          "documentScrollWidth": 1920,
+          "overflows": false,
+          "sidebar": {
+            "x": 0,
+            "width": 220,
+            "right": 220,
+            "height": 852,
+            "position": "relative"
+          },
+          "main": {
+            "x": 220,
+            "width": 1700,
+            "right": 1920,
+            "height": 852
+          },
+          "hasSidebar": true,
+          "h1": "Clients",
+          "headingVisible": true
+        }
+      }
+    }
+  ],
+  "access": {
+    "hasSidebar": false,
+    "heading": "Login",
+    "inputHeight": 32,
+    "inputBackground": "rgb(43, 43, 43)",
+    "buttonHeight": 32,
+    "buttonTextTransform": "uppercase",
+    "buttonLetterSpacing": "0.5px",
+    "cardBackground": "rgb(43, 43, 43)",
+    "documentScrollWidth": 1920,
+    "innerWidth": 1920,
+    "fontFamily": "Roboto, \"Segoe UI\", Arial, sans-serif"
+  },
+  "overlay": {
+    "expandedSidebarPosition": "fixed",
+    "expandedSidebarLeft": 0,
+    "expandedSidebarWidth": 220,
+    "mainLeft": 0,
+    "mainRight": 320,
+    "mainOverlappedBySidebar": true,
+    "documentScrollWidth": 320,
+    "innerWidth": 320
+  }
+}
