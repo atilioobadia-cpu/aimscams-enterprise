@@ -1,9 +1,27 @@
+import { useEffect, useState } from 'react';
 import StaffAccess from './StaffAccess';
 import ClientsPreview from './ClientsPreview';
 import DashboardPreview from './DashboardPreview';
 import ShellLayout from './ShellLayout';
 
 export default function App() {
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setAuthenticated(Boolean(data?.authenticated)))
+      .catch(() => setAuthenticated(false));
+  }, []);
+
+  if (authenticated === null) {
+    return null;
+  }
+
+  if (!authenticated) {
+    return <StaffAccess />;
+  }
+
   if (window.location.pathname === '/dashboard') {
     return <DashboardPreview />;
   }
