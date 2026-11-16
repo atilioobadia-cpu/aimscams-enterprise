@@ -158,10 +158,13 @@ public sealed class PasswordResetService(
 
         await users.UpdateSecurityStampAsync(user);
         await security.ClearFailureCountersAsync(user.Id, now, cancellationToken);
-        await db.StaffSessions
+        var activeSessions = await db.StaffSessions
             .Where(item => item.UserId == user.Id && !item.Revoked)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.Revoked, true), cancellationToken);
+            .ToListAsync(cancellationToken);
+        foreach (var session in activeSessions)
+        {
+            session.Revoke();
+        }
         await db.SaveChangesAsync(cancellationToken);
 
         return new PasswordResetCompletionResult(true);

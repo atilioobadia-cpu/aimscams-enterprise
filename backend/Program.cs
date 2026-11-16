@@ -50,7 +50,8 @@ builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
 builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<EnterpriseDbContext>();
+    .AddEntityFrameworkStores<EnterpriseDbContext>()
+    .AddDefaultTokenProviders();
 builder.Services.AddScoped<FirstAdministrator>();
 builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
