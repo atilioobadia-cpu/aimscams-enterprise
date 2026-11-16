@@ -102,6 +102,19 @@ test('shows returned member figures rather than an empty state', async ({ page }
   await page.screenshot({ path: testInfo.outputPath('member-summary.png'), fullPage: true });
 });
 
+test('shows zero member totals when the report succeeds with an empty scope', async ({ page }, testInfo) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '0', activeMembers: '0' },
+  }));
+  await page.goto('/dashboard');
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('0');
+  await page.getByRole('button', { name: 'Members', exact: true }).click();
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Active members' }).locator('strong')).toHaveText('0');
+  await expect(page.getByText('No member data.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('empty-member-summary.png'), fullPage: true });
+});
+
 test('rejects invalid member data instead of showing zero', async ({ page }) => {
   await page.route('**/api/dashboard/members', (route) => route.fulfill({
     json: { totalMembers: '1', activeMembers: '2' },

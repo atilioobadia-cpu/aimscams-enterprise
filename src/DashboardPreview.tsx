@@ -110,7 +110,7 @@ export default function DashboardPreview() {
             {dashboardContent[view].metrics.map((label) => (
               <div className="dashboard-metric" key={label}>
                 <span>{label}</span>
-                <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members') ? (members.total === '0' ? 'No data' : label === 'Total members' ? members.total : members.active) : 'Unavailable'}</strong>
+                <strong>{members.kind === 'ready' && (label === 'Total members' || label === 'Active members') ? (label === 'Total members' ? members.total : members.active) : 'Unavailable'}</strong>
               </div>
             ))}
           </div>
