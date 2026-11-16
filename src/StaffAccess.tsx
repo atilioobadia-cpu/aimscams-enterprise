@@ -246,7 +246,7 @@ export default function StaffAccess() {
         return;
       }
       if (!res.ok) {
-        setError(data?.message ?? 'Unable to reset the password.');
+        setError(data?.message ?? 'The reset code has expired or was already used. Please request a new one.');
         return;
       }
       setInfo('Password updated. Please sign in with your new password.');
