@@ -6,7 +6,7 @@ import {
   Settings, Shield, Upload, UserCog, UsersRound, Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import logo from './assets/mfsl_logo.png';
+import ShellHeader from './ShellHeader';
 import './dashboard-preview.css';
 
 type NavigationItem = {
@@ -120,26 +120,7 @@ export default function DashboardPreview() {
 
   return (
     <div className="shell-preview">
-      <header className="shell-header">
-        <img src={logo} alt="MFSL" />
-        <div className="shell-brand">
-          <strong>AIMSCAMS Enterprise</strong>
-          <span>Application shell preview</span>
-        </div>
-        <div className="shell-header-controls">
-          <span className="shell-language">
-            <svg width="30" height="20" viewBox="0 0 30 20" role="img" aria-label="Tanzania">
-              <rect width="30" height="20" fill="#00a3dd" />
-              <path d="M0 0H30L0 20Z" fill="#1eb53a" />
-              <path d="M-2 21.33L32 -1.33" stroke="#fcd116" strokeWidth="8" />
-              <path d="M-2 21.33L32 -1.33" stroke="#000" strokeWidth="5.4" />
-            </svg>
-            English
-          </span>
-          <span className="shell-branch"><Building2 size={16} aria-hidden="true" /><span>Branch<br /><small>Not connected</small></span></span>
-          <a href="/access"><span className="shell-avatar"><UserCog size={17} aria-hidden="true" /></span> Staff sign in</a>
-        </div>
-      </header>
+      <ShellHeader />
       <div className="shell-layout">
         <aside className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
           <div className="shell-sidebar-title">

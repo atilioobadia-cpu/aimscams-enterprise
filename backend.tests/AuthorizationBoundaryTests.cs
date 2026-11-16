@@ -130,6 +130,27 @@ public class AuthorizationBoundaryTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Session_identity_is_returned_without_cache()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Identity", "mfa");
+
+        var response = await client.GetAsync("/api/auth/me");
+        var body = await response.Content.ReadFromJsonAsync<SessionResponse>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.NotNull(body);
+        Assert.True(body.Authenticated);
+        Assert.Equal("synthetic", body.UserId);
+        Assert.Equal("Synthetic staff", body.Name);
+        Assert.Equal("staff@example.invalid", body.Email);
+    }
+
+    private sealed record SessionResponse(string UserId, bool Authenticated, string? Name, string? Email);
+
     private static WebApplicationFactory<Program> CreateTestApp() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
@@ -163,7 +184,12 @@ public class AuthorizationBoundaryTests
                 var value = context.Request.Headers["X-Test-Identity"].ToString();
                 if (value is "password" or "mfa" or "split" or "split-authenticated")
                 {
-                    var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "synthetic") };
+                    var claims = new List<Claim>
+                    {
+                        new(ClaimTypes.NameIdentifier, "synthetic"),
+                        new(ClaimTypes.Name, "Synthetic staff"),
+                        new(ClaimTypes.Email, "staff@example.invalid")
+                    };
                     if (value == "mfa") claims.Add(new Claim("amr", "mfa"));
                     context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
                     if (value is "split" or "split-authenticated")

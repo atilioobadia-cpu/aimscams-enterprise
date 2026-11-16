@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 test('shows a collapsible navigation and honest dashboard views', async ({ page }, testInfo) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
   await page.route('**/api/dashboard/members', (route) => route.fulfill({
     json: { totalMembers: '0', activeMembers: '0' },
   }));
@@ -10,6 +12,10 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/dashboard');
+  await expect(page.getByRole('img', { name: 'MFSL' })).toBeVisible();
+  await expect(page.getByText('English', { exact: true })).toBeVisible();
+  await expect(page.getByText('Branch', { exact: true })).toBeVisible();
+  await expect(page.locator('.shell-logo')).toHaveCSS('border-top-color', 'rgb(17, 17, 17)');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   await expect(page.getByText('Some overview data is unavailable')).toBeVisible();
   await expect(page.getByText('No member data.')).toBeVisible();
@@ -35,6 +41,47 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-preview.png'), fullPage: true });
+});
+
+test('signed-in header shows profile and handles failed logout', async ({ page }, testInfo) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    json: { authenticated: true, userId: 'synthetic', name: 'Synthetic staff', email: 'staff@example.invalid' },
+  }));
+  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 500 }));
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '0', activeMembers: '0' },
+  }));
+  await page.goto('/dashboard');
+  const profile = page.getByLabel('Account menu for Synthetic staff');
+  await expect(profile).toBeVisible();
+  await profile.click();
+  await expect(page.getByRole('link', { name: 'staff@example.invalid' })).toBeVisible();
+  await expect(page.getByText('My groups (not connected)')).toBeVisible();
+  const accessibility = await new AxeBuilder({ page }).include('.shell-header')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(accessibility.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('profile-menu.png') });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeHidden();
+  await expect(profile).toBeFocused();
+  await profile.click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Could not sign out. Try again.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('successful profile logout returns to sign in', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    json: { authenticated: true, userId: 'synthetic', name: 'Synthetic staff' },
+  }));
+  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 200 }));
+  await page.route('**/api/dashboard/members', (route) => route.fulfill({
+    json: { totalMembers: '0', activeMembers: '0' },
+  }));
+  await page.goto('/dashboard');
+  await page.getByLabel('Account menu for Synthetic staff').click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page).toHaveURL(/\/access$/);
 });
 
 test('shows returned member figures rather than an empty state', async ({ page }, testInfo) => {

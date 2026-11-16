@@ -159,9 +159,17 @@ app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, Ca
     await sessions.LogoutAsync(cancellationToken);
     return Results.Ok();
 }).RequireAuthorization();
-app.MapGet("/api/auth/me", (ClaimsPrincipal user) =>
+app.MapGet("/api/auth/me", (HttpContext context) =>
 {
-    return Results.Ok(new { userId = user.FindFirstValue(ClaimTypes.NameIdentifier), authenticated = user.Identity?.IsAuthenticated ?? false });
+    context.Response.Headers.CacheControl = "no-store";
+    var identity = context.User.Identity as ClaimsIdentity;
+    return Results.Ok(new
+    {
+        userId = identity?.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+        authenticated = identity?.IsAuthenticated ?? false,
+        name = identity?.FindFirst(ClaimTypes.Name)?.Value,
+        email = identity?.FindFirst(ClaimTypes.Email)?.Value
+    });
 }).RequireAuthorization();
 
 app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMembers dashboard, CancellationToken cancellationToken) =>

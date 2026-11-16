@@ -1,6 +1,7 @@
 .shell-preview { min-height: 100vh; background: #2b292b; color: #f5f5f5; font-family: Arial, sans-serif; }
-.shell-header { height: 68px; display: flex; align-items: center; gap: 14px; padding: 8px 18px; background: #04a9f5; color: #10212b; }
-.shell-header img { width: 100px; height: 50px; object-fit: cover; }
+.shell-header { min-height: 68px; display: flex; align-items: center; gap: 14px; padding: 8px 18px; background: #04a9f5; color: #10212b; }
+.shell-logo { display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; flex: none; overflow: hidden; border: 1px solid #111; border-radius: 50%; background: #333033; }
+.shell-logo img { width: 100px; height: 100px; flex: none; object-fit: contain; }
 .shell-brand { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .shell-brand strong { font-size: 15px; }
 .shell-brand span { font-size: 12px; }
@@ -11,6 +12,19 @@
 .shell-branch { font-size: 12px; font-weight: bold; white-space: nowrap; }
 .shell-branch small { font-size: 10px; font-weight: normal; }
 .shell-avatar { display: flex; justify-content: center; align-items: center; width: 34px; height: 34px; color: white; background: #1c4f93; border-radius: 50%; }
+.shell-session-state { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.shell-profile { position: relative; }
+.shell-profile summary { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 12px; font-weight: 600; list-style: none; }
+.shell-profile summary::-webkit-details-marker { display: none; }
+.shell-profile summary:focus-visible { outline: 2px solid #10212b; outline-offset: 3px; }
+.shell-profile-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-profile-menu { position: absolute; z-index: 10; top: calc(100% + 10px); right: 0; width: min(280px, calc(100vw - 16px)); padding: 5px; background: #383639; color: #f5f5f5; border: 1px solid #161516; box-shadow: 0 4px 12px #0008; }
+.shell-profile-menu a, .shell-profile-menu button, .shell-profile-unavailable { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px; padding: 8px; border: 0; background: transparent; color: #f5f5f5; font: inherit; font-size: 12px; font-weight: normal; text-align: left; overflow-wrap: anywhere; }
+.shell-profile-menu a { text-decoration: none; }
+.shell-profile-menu button { cursor: pointer; }
+.shell-profile-menu button:hover, .shell-profile-menu a:hover { background: #555055; }
+.shell-profile-unavailable { color: #d0cdd0; }
+.shell-profile-menu p { color: #ffd3d3; padding: 0 8px; font-size: 12px; }
 .shell-layout { display: flex; min-height: calc(100vh - 68px); }
 .shell-sidebar { width: 220px; flex: 0 0 220px; display: flex; flex-direction: column; background: #3b383b; border-right: 1px solid #555055; transition: width .15s, flex-basis .15s; }
 .shell-sidebar.is-collapsed { width: 56px; flex-basis: 56px; }
@@ -61,13 +75,18 @@
 .dashboard-data-panel p { margin: 0; padding: 48px 12px; text-align: center; color: #d0cdd0; font-size: 12px; }
 .shell-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 600px) {
-  .shell-header { padding: 8px; gap: 8px; }
-  .shell-header img { width: 70px; height: 40px; }
+  .shell-header { padding: 8px; gap: 8px; flex-wrap: wrap; }
+  .shell-logo { width: 42px; height: 42px; }
+  .shell-logo img { width: 90px; height: 90px; }
   .shell-brand strong { font-size: 12px; }
   .shell-brand span, .shell-header a { font-size: 11px; }
-  .shell-header-controls { gap: 8px; }
-  .shell-language, .shell-branch { display: none; }
+  .shell-header-controls { width: 100%; justify-content: space-between; gap: 8px; }
   .shell-header-controls a { white-space: nowrap; }
+  .shell-profile-menu a { white-space: normal; }
+  .shell-language svg { width: 24px; height: 16px; }
+  .shell-avatar { width: 30px; height: 30px; }
+  .shell-profile-name { max-width: 48px; }
+  .shell-branch small { font-size: 9px; }
   .shell-sidebar { width: 150px; flex-basis: 150px; }
   .shell-nav-status { display: none; }
   .shell-subitem-status { font-size: 9px; }
