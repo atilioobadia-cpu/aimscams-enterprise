@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import ShellLayout from './ShellLayout';
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
@@ -65,7 +64,7 @@ export default function DashboardPreview() {
   }, [loadMembers]);
 
   return (
-    <ShellLayout currentPath="/dashboard">
+    <>
       <nav className="shell-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a>
         <span aria-hidden="true">&gt;</span>
@@ -124,6 +123,6 @@ export default function DashboardPreview() {
           </div>
         </div>
       </section>
-    </ShellLayout>
+    </>
   );
 }

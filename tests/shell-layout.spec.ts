@@ -18,6 +18,24 @@ async function openShell(page: Page, route: string) {
   if ((await expand.count()) > 0) await expand.click();
 }
 
+test('navigation keeps the shell mounted and supports browser history', async ({ page }) => {
+  await openShell(page, '/dashboard');
+  await page.getByRole('button', { name: 'Accounts', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Accounts', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  let documentRequests = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentRequests += 1;
+  });
+  await page.getByRole('link', { name: 'Client', exact: true }).click();
+  await expect(page).toHaveURL(/\/clients$/);
+  await expect(page.getByRole('heading', { name: 'Clients', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accounts', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  expect(documentRequests).toBe(0);
+});
+
 async function expandGroups(page: Page) {
   for (let i = 0; i < 40; i += 1) {
     const button = page.locator('.shell-nav-button[aria-expanded="false"]').first();

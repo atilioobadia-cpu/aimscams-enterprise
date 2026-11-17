@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import ShellLayout from './ShellLayout';
 import './clients-preview.css';
 
 type Client = {
@@ -44,7 +43,7 @@ export default function ClientsPreview() {
   }, []);
 
   return (
-    <ShellLayout currentPath="/clients">
+    <>
       <nav className="shell-breadcrumb" aria-label="Breadcrumb">
         <a href="/">Home</a>
         <span aria-hidden="true">&gt;</span>
@@ -82,6 +81,6 @@ export default function ClientsPreview() {
           </div>
         )}
       </section>
-    </ShellLayout>
+    </>
   );
 }
