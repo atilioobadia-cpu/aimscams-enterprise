@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { mockSignedIn, mockSignedOut } from './helpers/session';
 
 test('opens the staff access page with a functional login form', async ({ page }) => {
+  await mockSignedOut(page);
   await page.goto('/access');
   await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
   await expect(page.getByLabel('Email')).toBeEnabled();
@@ -9,12 +11,7 @@ test('opens the staff access page with a functional login form', async ({ page }
 });
 
 test('a restored session redirects directly to the dashboard', async ({ page }, testInfo) => {
-  await page.route('**/api/auth/me', (route) => route.fulfill({
-    json: { authenticated: true, userId: 'synthetic-user' },
-  }));
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
-  }));
+  await mockSignedIn(page);
 
   await page.goto('/access');
   await expect(page).toHaveURL(/\/dashboard$/);

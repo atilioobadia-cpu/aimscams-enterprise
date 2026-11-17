@@ -1,0 +1,126 @@
+import {
+  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, CircleCheck, CreditCard,
+  FileText, Grid2X2, Home, Landmark, Library, Mail, MessageCircle, Package, PiggyBank,
+  Receipt, RefreshCw, ScrollText, Settings, Shield, Upload, UserCog, UsersRound, Wrench,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { findRoute, type AppRoute } from './routes';
+
+export type NavTarget = {
+  label: string;
+  path: string;
+  icon: LucideIcon;
+};
+
+export type NavGroup = {
+  label: string;
+  icon: LucideIcon;
+  children: NavTarget[];
+};
+
+export type NavItem = NavTarget | NavGroup;
+
+export function isNavGroup(item: NavItem): item is NavGroup {
+  return 'children' in item;
+}
+
+function target(path: string, fallback: string, icon: LucideIcon): NavTarget {
+  return { path, label: findRoute(path)?.label ?? fallback, icon };
+}
+
+/**
+ * Sidebar structure copied from the live Wakandi navigation. Ordering and
+ * labels match the source; icons are the Enterprise icon set.
+ */
+export const navigation: readonly NavItem[] = [
+  target('/dashboard', 'Dashboard', Home),
+  target('/clients', 'Client', UsersRound),
+  {
+    label: 'Accounts',
+    icon: Briefcase,
+    children: [
+      target('/account/loan-application', 'Applications', FileText),
+      target('/account/loan', 'Loans', Landmark),
+      target('/account/saving', 'Savings', PiggyBank),
+    ],
+  },
+  {
+    label: 'Transactions',
+    icon: Banknote,
+    children: [
+      target('/transaction/teller-transaction', 'Teller', CreditCard),
+      target('/transaction/online-transaction', 'Online', RefreshCw),
+      target('/transaction/all-transaction', 'All', Receipt),
+    ],
+  },
+  {
+    label: 'Accounting',
+    icon: FileText,
+    children: [
+      target('/accounting/chart-of-accounts', 'Chart of accounts', Library),
+      target('/accounting/entries', 'Entries', FileText),
+      target('/accounting/ledger-entries', 'Ledger entries', ScrollText),
+      target('/accounting/assets', 'Asset types', Box),
+      target('/accounting/fixed-asset', 'Fixed asset', Building2),
+      target('/accounting/reports', 'Reports', BarChart3),
+    ],
+  },
+  target('/requests', 'Requests', Mail),
+  target('/messages', 'Messages', MessageCircle),
+  {
+    label: 'Campaigns',
+    icon: Grid2X2,
+    children: [
+      target('/campaigns', 'Run campaign', RefreshCw),
+      target('/active-campaigns', 'Active campaigns', CircleCheck),
+    ],
+  },
+  {
+    label: 'Reports',
+    icon: BarChart3,
+    children: [
+      target('/reports/loan', 'Loan', BarChart3),
+      target('/reports/saving', 'Savings', PiggyBank),
+      target('/reports/transaction', 'Transactions', Banknote),
+      target('/reports/client', 'Client', UsersRound),
+      target('/reports/msp', 'MSP', Shield),
+      target('/reports/statement', 'Statement', FileText),
+    ],
+  },
+  {
+    label: 'Import',
+    icon: Upload,
+    children: [
+      target('/import/member', 'Member', FileText),
+      target('/import/account', 'Account', Receipt),
+      target('/import/transaction', 'Transaction', ScrollText),
+    ],
+  },
+  target('/core/wba/business-account', 'Business account', Briefcase),
+  {
+    label: 'Settings',
+    icon: Settings,
+    children: [
+      target('/settings/account', 'General', Settings),
+      target('/settings/accounting-settings', 'Accounting', BookOpen),
+      target('/settings/branch', 'Branches', Building2),
+      target('/settings/products', 'Products', Package),
+      target('/settings/policies', 'Policies', Shield),
+      target('/settings/auto-debit', 'Auto debit', RefreshCw),
+      target('/settings/administrator', 'Users', UserCog),
+      target('/settings/role', 'Roles', ScrollText),
+      target('/settings/service-provider', 'Services', Wrench),
+    ],
+  },
+];
+
+/**
+ * A navigation entry stays visible while its page is planned (D-007), but a
+ * ready page is only shown when the signed-in user holds its permission. The
+ * API remains the authorization boundary either way.
+ */
+export function isNavTargetVisible(route: AppRoute | undefined, can: (permission: string) => boolean) {
+  if (!route) return false;
+  if (route.status === 'planned') return true;
+  return route.permission === null || can(route.permission);
+}

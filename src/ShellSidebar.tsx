@@ -1,54 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, ChevronDown, ChevronLeft,
-  ChevronRight, ChevronUp, CircleCheck, CreditCard, FileText, Grid2X2, Home, Landmark,
-  Library, Mail, MessageCircle, Package, PiggyBank, Receipt, RefreshCw, ScrollText,
-  Settings, Shield, Upload, UserCog, UsersRound, Wrench,
-} from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-
-type NavigationItem = {
-  label: string;
-  icon: LucideIcon;
-  href?: string;
-  children?: { label: string; icon: LucideIcon }[];
-};
-
-const navigation: NavigationItem[] = [
-  { label: 'Dashboard', icon: Home, href: '/dashboard' },
-  { label: 'Client', icon: UsersRound, href: '/clients' },
-  { label: 'Accounts', icon: Briefcase, children: [
-    { label: 'Applications', icon: FileText }, { label: 'Loans', icon: Landmark }, { label: 'Savings', icon: PiggyBank },
-  ] },
-  { label: 'Transactions', icon: Banknote, children: [
-    { label: 'Teller', icon: CreditCard }, { label: 'Online', icon: RefreshCw }, { label: 'All', icon: Receipt },
-  ] },
-  { label: 'Accounting', icon: FileText, children: [
-    { label: 'Chart of accounts', icon: Library }, { label: 'Entries', icon: FileText },
-    { label: 'Ledger entries', icon: ScrollText }, { label: 'Asset types', icon: Box },
-    { label: 'Fixed asset', icon: Building2 }, { label: 'Reports', icon: BarChart3 },
-  ] },
-  { label: 'Requests', icon: Mail },
-  { label: 'Messages', icon: MessageCircle },
-  { label: 'Campaigns', icon: Grid2X2, children: [
-    { label: 'Run campaign', icon: RefreshCw }, { label: 'Active campaigns', icon: CircleCheck },
-  ] },
-  { label: 'Reports', icon: BarChart3, children: [
-    { label: 'Loan', icon: BarChart3 }, { label: 'Savings', icon: PiggyBank },
-    { label: 'Transactions', icon: Banknote }, { label: 'Client', icon: UsersRound },
-    { label: 'MSP', icon: Shield }, { label: 'Statement', icon: FileText },
-  ] },
-  { label: 'Import', icon: Upload, children: [
-    { label: 'Member', icon: FileText }, { label: 'Account', icon: Receipt }, { label: 'Transaction', icon: ScrollText },
-  ] },
-  { label: 'Business account', icon: Briefcase },
-  { label: 'Settings', icon: Settings, children: [
-    { label: 'General', icon: Settings }, { label: 'Accounting', icon: BookOpen },
-    { label: 'Branches', icon: Building2 }, { label: 'Products', icon: Package },
-    { label: 'Policies', icon: Shield }, { label: 'Auto debit', icon: RefreshCw },
-    { label: 'Users', icon: UserCog }, { label: 'Roles', icon: ScrollText }, { label: 'Services', icon: Wrench },
-  ] },
-];
+import { findRoute } from './routing/routes';
+import { Link } from './routing/router';
+import {
+  isNavGroup,
+  isNavTargetVisible,
+  navigation,
+  type NavTarget,
+} from './routing/navigation';
+import { useAuth } from './session/AuthProvider';
 
 // One icon wrapper for every navigation level. Keeps a single icon set, viewBox,
 // stroke width and rendered size; no per-level overrides.
@@ -67,6 +28,7 @@ type ShellSidebarProps = {
 };
 
 export default function ShellSidebar({ collapsed, currentPath, onToggle }: ShellSidebarProps) {
+  const { can } = useAuth();
   const [expanded, setExpanded] = useState<string[]>([]);
   const asideRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -105,6 +67,15 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
     }
   }, [collapsed, currentPath]);
 
+  // A group that turns out to have no visible child (because of permissions)
+  // is hidden entirely; parent groups themselves carry no permission.
+  const visibleChildren = (children: readonly NavTarget[]) =>
+    children.filter((child) => isNavTargetVisible(findRoute(child.path), can));
+
+  function isExpanded(label: string) {
+    return expanded.includes(label);
+  }
+
   function toggleGroup(label: string) {
     if (collapsed) onToggle();
     setExpanded((current) => current.includes(label)
@@ -112,57 +83,84 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
       : [...current, label]);
   }
 
+  function renderTarget(target: NavTarget, nested: boolean) {
+    const route = findRoute(target.path);
+    const active = target.path === currentPath;
+    const ready = route?.status === 'ready';
+    const className = nested ? 'shell-subitem' : 'shell-nav-item';
+
+    if (ready) {
+      return (
+        <Link
+          to={target.path}
+          className={`${className}${nested ? '' : ' shell-nav-item--link'}${active ? ' is-active' : ''}`}
+          title={target.label}
+          aria-current={active ? 'page' : undefined}
+        >
+          <NavIcon icon={target.icon} />
+          {nested
+            ? <span className="shell-subitem-label">{target.label}</span>
+            : !collapsed && <span className="shell-nav-label">{target.label}</span>}
+          {!nested && collapsed && <span className="shell-sr-only">{target.label}</span>}
+        </Link>
+      );
+    }
+
+    return (
+      <div className={`${className} is-unavailable`} title={`${target.label} — not available`}>
+        <NavIcon icon={target.icon} />
+        {nested ? (
+          <>
+            <span className="shell-subitem-label">{target.label}</span>
+            <span className="shell-subitem-status">Unavailable</span>
+          </>
+        ) : (
+          <>
+            {!collapsed && <span className="shell-nav-label">{target.label}</span>}
+            {collapsed && <span className="shell-sr-only">{target.label} — not available</span>}
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <aside ref={asideRef} className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
       <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
         <ul>
-          {navigation.map(({ label, icon, href, children }) => {
-            const hasChildren = Boolean(children);
-            const isExpanded = expanded.includes(label);
-            const isActive = Boolean(href) && href === currentPath;
+          {navigation.map((item) => {
+            if (!isNavGroup(item)) {
+              if (!isNavTargetVisible(findRoute(item.path), can)) return null;
+              return <li key={item.label}>{renderTarget(item, false)}</li>;
+            }
+
+            const children = visibleChildren(item.children);
+            if (children.length === 0) return null;
+            const open = isExpanded(item.label);
+            const groupActive = item.children.some((child) => child.path === currentPath);
+
             return (
-              <li key={label}>
-                {hasChildren ? (
-                  <button
-                    type="button"
-                    className="shell-nav-item shell-nav-button"
-                    aria-label={label}
-                    aria-expanded={isExpanded}
-                    title={label}
-                    onClick={() => toggleGroup(label)}
-                  >
-                    <NavIcon icon={icon} />
-                    {!collapsed && <span className="shell-nav-label">{label}</span>}
-                    {!collapsed && (isExpanded
-                      ? <ChevronUp className="shell-chevron" size={14} aria-hidden="true" />
-                      : <ChevronDown className="shell-chevron" size={14} aria-hidden="true" />)}
-                    {collapsed && <span className="shell-sr-only">{label}</span>}
-                  </button>
-                ) : href ? (
-                  <a
-                    className={`shell-nav-item${isActive ? ' is-active' : ''}`}
-                    href={href}
-                    title={label}
-                    aria-current={isActive ? 'page' : undefined}
-                  >
-                    <NavIcon icon={icon} />
-                    {!collapsed && <span className="shell-nav-label">{label}</span>}
-                    {collapsed && <span className="shell-sr-only">{label}</span>}
-                  </a>
-                ) : (
-                  <div className="shell-nav-item is-unavailable" title={`${label} — not available`}>
-                    <NavIcon icon={icon} />
-                    {!collapsed && <span className="shell-nav-label">{label}</span>}
-                    {collapsed && <span className="shell-sr-only">{label} — not available</span>}
-                  </div>
-                )}
-                {!collapsed && children && isExpanded && (
+              <li key={item.label}>
+                <button
+                  type="button"
+                  className={`shell-nav-item shell-nav-button${groupActive ? ' is-active' : ''}`}
+                  aria-label={item.label}
+                  aria-expanded={open}
+                  title={item.label}
+                  onClick={() => toggleGroup(item.label)}
+                >
+                  <NavIcon icon={item.icon} />
+                  {!collapsed && <span className="shell-nav-label">{item.label}</span>}
+                  {!collapsed && (open
+                    ? <ChevronUp className="shell-chevron" size={14} aria-hidden="true" />
+                    : <ChevronDown className="shell-chevron" size={14} aria-hidden="true" />)}
+                  {collapsed && <span className="shell-sr-only">{item.label}</span>}
+                </button>
+                {!collapsed && open && (
                   <ul className="shell-submenu">
-                    {children.map(({ label: child, icon: childIcon }) => (
-                      <li key={child} className="shell-subitem" title={`${child} — not available`}>
-                        <NavIcon icon={childIcon} />
-                        <span className="shell-subitem-label">{child}</span>
-                        <span className="shell-subitem-status">Unavailable</span>
+                    {children.map((child) => (
+                      <li key={child.path} className="shell-subitem-row">
+                        {renderTarget(child, true)}
                       </li>
                     ))}
                   </ul>

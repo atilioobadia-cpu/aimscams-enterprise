@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import './clients-preview.css';
+import { apiGet, isApiError } from './api/client';
+import { Link } from './routing/router';
 
 type Client = {
   id: string;
@@ -17,35 +19,29 @@ export default function ClientsPreview() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     (async () => {
       try {
-        const res = await fetch('/api/clients', { credentials: 'include' });
-        if (cancelled) return;
-        if (!res.ok) {
-          setError(res.status === 401 ? 'Sign in to view clients.' : 'Could not load clients.');
-          setLoading(false);
-          return;
-        }
-        const data = await res.json();
-        if (!cancelled) {
-          setClients(Array.isArray(data) ? data : []);
-          setLoading(false);
-        }
-      } catch {
-        if (!cancelled) {
-          setError('Could not load clients.');
-          setLoading(false);
-        }
+        const data = await apiGet<unknown>('/api/clients', controller.signal);
+        if (controller.signal.aborted) return;
+        setClients(Array.isArray(data) ? data : []);
+        setLoading(false);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        const status = isApiError(error) ? error.status : null;
+        setError(status === 401 ? 'Sign in to view clients.'
+          : status === 403 ? 'You do not have access to clients.'
+          : 'Could not load clients.');
+        setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, []);
 
   return (
     <>
       <nav className="shell-breadcrumb" aria-label="Breadcrumb">
-        <a href="/">Home</a>
+        <Link to="/dashboard">Home</Link>
         <span aria-hidden="true">&gt;</span>
         <span className="shell-breadcrumb-current">Clients</span>
       </nav>

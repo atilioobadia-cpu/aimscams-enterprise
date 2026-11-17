@@ -1,13 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockSignedIn } from './helpers/session';
 
 const ROUTES = ['/dashboard', '/clients'] as const;
 
 async function mockApi(page: Page) {
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
-  await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
-  }));
+  await mockSignedIn(page);
 }
 
 async function openShell(page: Page, route: string) {

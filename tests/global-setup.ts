@@ -1,6 +1,11 @@
 import { chromium, type FullConfig } from '@playwright/test';
 
-const WARM_ROUTES = ['/', '/dashboard', '/clients', '/access'];
+const WARM_ROUTES = [
+  { path: '/', signedIn: false },
+  { path: '/access', signedIn: false },
+  { path: '/dashboard', signedIn: true },
+  { path: '/clients', signedIn: true },
+];
 
 /**
  * The suite runs against a cold Vite dev server, and its first request for a
@@ -16,12 +21,23 @@ export default async function warmDevServer(config: FullConfig) {
   const browser = await chromium.launch({ channel: 'chromium' });
   try {
     const context = await browser.newContext();
-    for (const path of WARM_ROUTES) {
+    for (const route of WARM_ROUTES) {
       const page = await context.newPage();
-      await page.route('**/api/**', (route) => route.fulfill({ json: { authenticated: false } }));
-      await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
-      await page.route('**/api/dashboard/members', (route) => route.fulfill({ json: { totalMembers: '0', activeMembers: '0' } }));
-      await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle' });
+      await page.route('**/api/**', (warmRoute) => warmRoute.fulfill({
+        json: route.signedIn
+          ? {
+              authenticated: true,
+              userId: 'warm-up',
+              name: 'Warm-up',
+              permissions: ['clients.view', 'dashboard.members.view'],
+            }
+          : { authenticated: false },
+      }));
+      await page.route('**/api/clients**', (clientRoute) => clientRoute.fulfill({ json: [] }));
+      await page.route('**/api/dashboard/members', (memberRoute) => memberRoute.fulfill({
+        json: { totalMembers: '0', activeMembers: '0' },
+      }));
+      await page.goto(`${baseURL}${route.path}`, { waitUntil: 'networkidle' });
       await page.close();
     }
     await context.close();

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import './staff-access.css';
 import logo from './assets/mfsl_logo.png';
+import { useRouter } from './routing/router';
+import { useAuth } from './session/AuthProvider';
 
 const API_BASE = '';
 
-type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password' | 'dashboard';
+type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password';
 
 export default function StaffAccess() {
+  const { refresh } = useAuth();
+  const { navigate } = useRouter();
   const [step, setStep] = useState<Step>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,22 +22,8 @@ export default function StaffAccess() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
-  const [userId, setUserId] = useState('');
-  const [checkingSession, setCheckingSession] = useState(true);
   const [countdown, setCountdown] = useState(0);
   const [otpSeconds, setOtpSeconds] = useState(0);
-
-  useEffect(() => {
-    fetch(`${API_BASE}/api/auth/me`, { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.authenticated) {
-          window.location.href = '/dashboard';
-        }
-      })
-      .catch(() => {})
-      .finally(() => setCheckingSession(false));
-  }, []);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -113,8 +103,8 @@ export default function StaffAccess() {
         setError('Invalid or expired code.');
         return;
       }
-      setUserId(data.userId);
-      window.location.href = '/dashboard';
+      await refresh();
+      navigate('/dashboard', { replace: true });
     } catch {
       setError('Unable to connect to the server.');
     } finally {
@@ -260,54 +250,6 @@ export default function StaffAccess() {
     } finally {
       setLoading(false);
     }
-  }
-
-  async function handleLogout() {
-    await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', credentials: 'include' });
-    setStep('login');
-    setEmail('');
-    setPassword('');
-    setCode('');
-    setChallengeId('');
-    setUserId('');
-  }
-
-  if (checkingSession) {
-    return (
-      <div className="access-page">
-        <main className="access-main">
-          <div className="access-shell">
-            <div className="access-banner">
-              <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
-              <h1 id="access-title">Loading</h1>
-            </div>
-            <section className="access-card" aria-labelledby="access-title">
-              <p>Checking session...</p>
-            </section>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (step === 'dashboard') {
-    return (
-      <div className="access-page">
-        <main className="access-main">
-          <div className="access-shell">
-            <div className="access-banner">
-              <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo" /></a>
-              <h1 id="access-title">Dashboard</h1>
-            </div>
-            <section className="access-card" aria-labelledby="access-title">
-              <p>Welcome, {userId}</p>
-              <a className="access-dashboard-link" href="/dashboard">Open dashboard</a>
-              <button type="button" onClick={handleLogout}>Log out</button>
-            </section>
-          </div>
-        </main>
-      </div>
-    );
   }
 
   const renderForm = () => {
