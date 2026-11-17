@@ -206,6 +206,44 @@ Unverified behaviour:
   were not captured (read-only inspection).
 - Where appearance preferences are persisted (client vs server).
 
+## Page E-005 - Accounting settings
+
+| Field | Value |
+|---|---|
+| Route | `/settings/accounting-settings` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure:
+
+- Heading `Accounting` with six tabs: Inter Branch Setting, Financial Year,
+  General settings, Manage categories, Cash/Bank Accounts, Tax Rates.
+- Inter Branch Setting tab: a single autocomplete field `Inter-BranchLedgerCode`
+  loaded from `/cams-service/v2/settings/configurations/accounting-codes`, with
+  Reset and Save actions.
+- Financial Year tab: a grid of financial years loaded from
+  `/accounts-nest/api/financial-years`.
+- General settings / Manage categories / Cash/Bank Accounts / Tax Rates tabs
+  are further schema-driven configuration screens.
+
+Network:
+
+- `GET /cams-service/v2/settings/configurations/schema` returns the field
+  schema (create/update fields, types, autocomplete sources).
+- `GET /cams-service/v2/settings/configurations/{key}` reads a configuration
+  value (for example `creditunionledgercode`).
+- `GET /accounts-nest/api/financial-years/schema` and
+  `/accounts-nest/api/financial-years` for the Financial Year tab.
+
+Unverified / blocked:
+
+- The whole page is a schema-driven configuration system that depends on the
+  accounting module (chart of accounts, financial years, categories, cash/bank
+  accounts, tax rates), none of which exist in Enterprise yet. The route stays
+  `planned` until those modules are built; implementing it now would require
+  inventing the underlying accounting data model.
+
 ## Entry template
 
 ```
