@@ -27,6 +27,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<CoaGroup> CoaGroups => Set<CoaGroup>();
     public DbSet<CoaLedger> CoaLedgers => Set<CoaLedger>();
     public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
+    public DbSet<AccountingCategory> AccountingCategories => Set<AccountingCategory>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -211,6 +212,16 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(fy => fy.TenantId).HasMaxLength(64);
             entity.HasIndex(fy => new { fy.InstitutionId, fy.Label });
             entity.HasIndex(fy => new { fy.InstitutionId, fy.IsActive });
+        });
+        builder.Entity<AccountingCategory>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Name).HasMaxLength(128).IsRequired();
+            entity.Property(c => c.Code).HasMaxLength(32);
+            entity.Property(c => c.TenantId).HasMaxLength(64);
+            entity.HasIndex(c => new { c.InstitutionId, c.Name });
+            entity.HasOne<AccountingCategory>().WithMany().HasForeignKey(c => c.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

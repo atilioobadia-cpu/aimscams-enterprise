@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listCoaLedgers, listFinancialYears, type CoaLedger, type FinancialYear } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, type CoaLedger, type FinancialYear, type AccountingCategory } from './accounting-settings';
 import './branches.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
@@ -20,6 +20,7 @@ export default function AccountingSettingsPage() {
   const [tab, setTab] = useState<Tab>('interBranch');
   const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
+  const [categories, setCategories] = useState<AccountingCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -35,13 +36,15 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f] = await Promise.all([
+      const [l, f, c] = await Promise.all([
         listCoaLedgers('', controller.signal),
         listFinancialYears(controller.signal),
+        listAccountingCategories(controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setLedgers(l);
       setFinancialYears(f);
+      setCategories(c);
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (isApiError(failure) && failure.status === 403) {
@@ -88,6 +91,8 @@ export default function AccountingSettingsPage() {
           <InterBranchTab ledgers={ledgers} />
         ) : tab === 'financialYear' ? (
           <FinancialYearTab years={financialYears} />
+        ) : tab === 'categories' ? (
+          <CategoriesTab categories={categories} />
         ) : (
           <EmptyState
             title={`${TABS.find((t) => t.id === tab)?.label} is not available yet.`}
@@ -157,6 +162,37 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
                 <td>{year.fyEnd}</td>
                 <td>{year.isActive ? 'Active' : 'Inactive'}</td>
                 <td>{year.isClosed ? 'Yes' : 'No'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
+  if (categories.length === 0) {
+    return <EmptyState title="No categories." description="No accounting categories are configured for this institution." />;
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Accounting categories</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Code</th>
+              <th scope="col">Country</th>
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((cat) => (
+              <tr key={cat.id}>
+                <th scope="row">{cat.name}</th>
+                <td>{cat.code || 'N/A'}</td>
+                <td>{cat.countryId}</td>
               </tr>
             ))}
           </tbody>

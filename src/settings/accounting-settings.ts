@@ -33,6 +33,16 @@ export type FinancialYear = {
   isClosed: boolean;
 };
 
+export type AccountingCategory = {
+  id: string;
+  institutionId: string;
+  parentId: string | null;
+  name: string;
+  code: string | null;
+  countryId: number;
+  tenantId: string | null;
+};
+
 export function listCoaGroups(signal?: AbortSignal): Promise<CoaGroup[]> {
   return apiGet<CoaGroup[]>('/api/accounting/groups', signal);
 }
@@ -44,4 +54,8 @@ export function listCoaLedgers(search: string, signal?: AbortSignal): Promise<Co
 
 export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[]> {
   return apiGet<FinancialYear[]>('/api/accounting/financial-years', signal);
+}
+
+export function listAccountingCategories(signal?: AbortSignal): Promise<AccountingCategory[]> {
+  return apiGet<AccountingCategory[]>('/api/accounting/categories', signal);
 }
