@@ -15,7 +15,9 @@ export function useSessionState() {
       setState('Active');
     }
     const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
-    events.forEach((e) => window.addEventListener(e, markActivity, { passive: true }));
+    events.forEach((event) => {
+      window.addEventListener(event, markActivity, { passive: true });
+    });
 
     const timer = window.setInterval(() => {
       const idle = Date.now() - lastActivity;
@@ -27,7 +29,9 @@ export function useSessionState() {
     }, 1000);
 
     return () => {
-      events.forEach((e) => window.removeEventListener(e, markActivity));
+      events.forEach((event) => {
+        window.removeEventListener(event, markActivity);
+      });
       window.clearInterval(timer);
     };
   }, [lastActivity]);
