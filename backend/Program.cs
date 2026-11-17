@@ -2,6 +2,7 @@ using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Messaging;
 using Aimscams.Enterprise.Api.Reporting;
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -65,6 +66,8 @@ builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<OrganisationSettingsService>();
+builder.Services.AddScoped<CoaService>();
+builder.Services.AddScoped<FinancialYearService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -489,6 +492,30 @@ app.MapGet("/api/settings/account/online-collection", async (HttpContext context
         savingProducts = Array.Empty<object>(),
         id = 0,
     });
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/groups", async (HttpContext context, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var groups = await coa.ListGroupsAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(groups);
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/ledgers", async (HttpContext context, string? search, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var ledgers = await coa.ListLedgersAsync(user.InstitutionId, search, cancellationToken);
+    return Results.Ok(ledgers);
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/financial-years", async (HttpContext context, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var years = await service.ListAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(years);
 }).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>

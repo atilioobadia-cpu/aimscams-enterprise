@@ -141,7 +141,7 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 | Phase 7 | Requests | /requests | /requests | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings | unverified hub | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-account | /settings/account | Yes | Yes | Yes | Done | PASS | PASS | PASS | PASS | NOT_STARTED | PASS | PASS | eb8e1fd + this commit |
-| Phase 1 | Settings | /settings-accounting-settings | /settings/accounting-settings | Yes | Yes | Yes | Blocked (accounting module) | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
+| Phase 1 | Settings | /settings-accounting-settings | /settings/accounting-settings | Yes | Yes | Yes | Partial (COA + FY) | PASS | PASS | PASS | PASS | NOT_STARTED | NOT_STARTED | PASS | 661df10 + this commit |
 | Phase 1 | Settings | /settings-administrator | /settings/administrator | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-administrator-add | unverified | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-auto-debit | /settings/auto-debit | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |

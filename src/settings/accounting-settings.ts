@@ -1,0 +1,45 @@
+import { apiGet } from '../api/client';
+
+export type CoaGroup = {
+  id: string;
+  institutionId: string;
+  parentGroupId: string | null;
+  name: string;
+  code: string;
+  groupType: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+export type CoaLedger = {
+  id: string;
+  institutionId: string;
+  groupId: string;
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+};
+
+export type FinancialYear = {
+  id: string;
+  institutionId: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+  isClosed: boolean;
+};
+
+export function listCoaGroups(signal?: AbortSignal): Promise<CoaGroup[]> {
+  return apiGet<CoaGroup[]>('/api/accounting/groups', signal);
+}
+
+export function listCoaLedgers(search: string, signal?: AbortSignal): Promise<CoaLedger[]> {
+  const query = search.trim();
+  return apiGet<CoaLedger[]>(`/api/accounting/ledgers${query ? `?search=${encodeURIComponent(query)}` : ''}`, signal);
+}
+
+export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[]> {
+  return apiGet<FinancialYear[]>('/api/accounting/financial-years', signal);
+}

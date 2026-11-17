@@ -60,7 +60,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/core/wba/business-account', label: 'Business account', module: 'Business account', phase: 12, status: 'planned', permission: null },
 
   { path: '/settings/account', label: 'General', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.organisation.view' },
-  { path: '/settings/accounting-settings', label: 'Accounting', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.accounting.view' },
+  { path: '/settings/accounting-settings', label: 'Accounting', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.accounting.view' },
   { path: '/settings/branch', label: 'Branches', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.branch.view' },
   { path: '/settings/products', label: 'Products', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.product.view' },
   { path: '/settings/policies', label: 'Policies', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.policy.view' },

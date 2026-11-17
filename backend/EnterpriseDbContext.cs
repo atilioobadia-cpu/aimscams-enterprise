@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Identity;
@@ -23,6 +24,9 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<BranchScheduleDay> BranchScheduleDays => Set<BranchScheduleDay>();
     public DbSet<BranchSpecialDate> BranchSpecialDates => Set<BranchSpecialDate>();
     public DbSet<OrganisationSettings> OrganisationSettings => Set<OrganisationSettings>();
+    public DbSet<CoaGroup> CoaGroups => Set<CoaGroup>();
+    public DbSet<CoaLedger> CoaLedgers => Set<CoaLedger>();
+    public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -176,6 +180,35 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.ToTable(table => table.HasCheckConstraint("CK_BootstrapRecord_Singleton", "\"Id\" = 1"));
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(record => record.AdministratorId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<CoaGroup>(entity =>
+        {
+            entity.HasKey(group => group.Id);
+            entity.Property(group => group.Name).HasMaxLength(128).IsRequired();
+            entity.Property(group => group.Code).HasMaxLength(32).IsRequired();
+            entity.Property(group => group.GroupType).HasMaxLength(32).IsRequired();
+            entity.HasIndex(group => new { group.InstitutionId, group.Code });
+            entity.HasIndex(group => new { group.InstitutionId, group.ParentGroupId });
+            entity.HasOne<CoaGroup>().WithMany().HasForeignKey(group => group.ParentGroupId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<CoaLedger>(entity =>
+        {
+            entity.HasKey(ledger => ledger.Id);
+            entity.Property(ledger => ledger.Name).HasMaxLength(128).IsRequired();
+            entity.Property(ledger => ledger.Code).HasMaxLength(32).IsRequired();
+            entity.Property(ledger => ledger.Description).HasMaxLength(512);
+            entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.Code }).IsUnique();
+            entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.GroupId });
+            entity.HasOne<CoaGroup>().WithMany().HasForeignKey(ledger => ledger.GroupId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinancialYear>(entity =>
+        {
+            entity.HasKey(fy => fy.Id);
+            entity.Property(fy => fy.Name).HasMaxLength(64).IsRequired();
+            entity.HasIndex(fy => new { fy.InstitutionId, fy.Name }).IsUnique();
+            entity.HasIndex(fy => new { fy.InstitutionId, fy.IsCurrent });
         });
     }
 }

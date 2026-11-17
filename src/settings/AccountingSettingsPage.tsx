@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { isApiError } from '../api/client';
+import { PageHeader } from '../ui/PageHeader';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { listCoaLedgers, listFinancialYears, type CoaLedger, type FinancialYear } from './accounting-settings';
+import './branches.css';
+
+type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'interBranch', label: 'Inter branch setting' },
+  { id: 'financialYear', label: 'Financial year' },
+  { id: 'general', label: 'General settings' },
+  { id: 'categories', label: 'Manage categories' },
+  { id: 'cashBank', label: 'Cash/bank accounts' },
+  { id: 'taxRates', label: 'Tax rates' },
+];
+
+export default function AccountingSettingsPage() {
+  const [tab, setTab] = useState<Tab>('interBranch');
+  const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
+  const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+
+    try {
+      const [l, f] = await Promise.all([
+        listCoaLedgers('', controller.signal),
+        listFinancialYears(controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      setLedgers(l);
+      setFinancialYears(f);
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      if (isApiError(failure) && failure.status === 403) {
+        setForbidden(true);
+      } else {
+        setError(isApiError(failure) ? failure.message : 'Could not load accounting settings.');
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    return () => controllerRef.current?.abort();
+  }, [load]);
+
+  return (
+    <>
+      <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} />
+      <section className="shell-panel" aria-label="Accounting settings">
+        <div className="branch-stepper" role="tablist" aria-label="Accounting settings tabs">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={tab === t.id ? 'is-current' : undefined}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {forbidden ? (
+          <ForbiddenState message="Your role cannot view accounting settings. Ask an administrator for the accounting view permission." />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void load()} />
+        ) : loading ? (
+          <LoadingState label="Loading accounting settings…" />
+        ) : tab === 'interBranch' ? (
+          <InterBranchTab ledgers={ledgers} />
+        ) : tab === 'financialYear' ? (
+          <FinancialYearTab years={financialYears} />
+        ) : (
+          <EmptyState
+            title={`${TABS.find((t) => t.id === tab)?.label} is not available yet.`}
+            description="This section depends on accounting features that are still being built in Enterprise."
+          />
+        )}
+      </section>
+    </>
+  );
+}
+
+function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
+  const [selected, setSelected] = useState('');
+  return (
+    <div className="branch-section-body">
+      <p className="branch-section-note">
+        Select the ledger code used to post inter-branch transactions.
+      </p>
+      <label className="branch-field" style={{ maxWidth: 360 }}>
+        <span>Inter-branch ledger code</span>
+        <select className="input" value={selected} onChange={(event) => setSelected(event.target.value)}>
+          <option value="">Select option</option>
+          {ledgers.map((ledger) => (
+            <option key={ledger.id} value={ledger.code}>
+              {ledger.code} {ledger.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
+        <div className="branch-form-footer-start">
+          <button type="button" className="button-secondary" onClick={() => setSelected('')}>Reset</button>
+        </div>
+        <div className="branch-form-footer-end">
+          <button type="button" className="button-primary" disabled>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FinancialYearTab({ years }: { years: FinancialYear[] }) {
+  if (years.length === 0) {
+    return <EmptyState title="No financial years." description="No financial years are configured for this institution." />;
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Financial years</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Start date</th>
+              <th scope="col">End date</th>
+              <th scope="col">Current</th>
+              <th scope="col">Closed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {years.map((year) => (
+              <tr key={year.id}>
+                <th scope="row">{year.name}</th>
+                <td>{year.startDate}</td>
+                <td>{year.endDate}</td>
+                <td>{year.isCurrent ? 'Yes' : 'No'}</td>
+                <td>{year.isClosed ? 'Yes' : 'No'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
