@@ -198,7 +198,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(ledger => ledger.Name).HasMaxLength(128).IsRequired();
             entity.Property(ledger => ledger.Code).HasMaxLength(32).IsRequired();
             entity.Property(ledger => ledger.Description).HasMaxLength(512);
-            entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.Code }).IsUnique();
+            entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.Code });
             entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.GroupId });
             entity.HasOne<CoaGroup>().WithMany().HasForeignKey(ledger => ledger.GroupId)
                 .OnDelete(DeleteBehavior.Restrict);

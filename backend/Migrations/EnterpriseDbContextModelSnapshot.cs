@@ -526,8 +526,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("GroupId");
 
-                    b.HasIndex("InstitutionId", "Code")
-                        .IsUnique();
+                    b.HasIndex("InstitutionId", "Code");
 
                     b.HasIndex("InstitutionId", "GroupId");
 
