@@ -23,8 +23,6 @@ export function useSessionState() {
         setState('ReauthenticationRequired');
       } else if (idle >= LOCK_AFTER_MS) {
         setState('Locked');
-      } else {
-        setState('Active');
       }
     }, 1000);
 

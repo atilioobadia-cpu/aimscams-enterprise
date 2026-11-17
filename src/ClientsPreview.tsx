@@ -58,7 +58,7 @@ export default function ClientsPreview() {
       </div>
       <section className="shell-panel" aria-labelledby="clients-title">
         <div className="shell-panel-header">
-          <h2 id="clients-title">Clients</h2>
+          <h2 id="clients-title">Clients register</h2>
         </div>
         {loading && <p>Loading clients…</p>}
         {error && <p role="alert">{error}</p>}
