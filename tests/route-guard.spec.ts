@@ -48,9 +48,9 @@ test('a ready page without its permission shows access denied and hides the nav 
 
 test('a planned route is not served as a placeholder page', async ({ page }) => {
   await mockSignedIn(page);
-  await page.goto('/settings/branch');
+  await page.goto('/settings/products');
   await expect(page.getByRole('heading', { name: 'Page not available' })).toBeVisible();
-  await expect(page.getByText('No page is implemented for /settings/branch.', { exact: false })).toBeVisible();
+  await expect(page.getByText('No page is implemented for /settings/products.', { exact: false })).toBeVisible();
 });
 
 test('an unverified session can be retried without a full page reload', async ({ page }) => {

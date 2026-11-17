@@ -1,0 +1,320 @@
+/* Branch register and wizard on the shared Ext JS-inspired dark tokens. */
+
+.branches-panel {
+  margin-top: var(--space-3);
+}
+
+.branches-panel .grid-toolbar {
+  align-items: center;
+}
+
+.branches-panel .ui-filter-bar {
+  gap: var(--space-3);
+}
+
+.branch-name-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.branch-name-cell a {
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.branch-name-cell a:hover {
+  color: var(--color-blue);
+  text-decoration: underline;
+}
+
+.branch-default-badge {
+  color: var(--color-blue);
+  font-size: var(--font-size-small);
+}
+
+.branch-row-count {
+  margin: 0;
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.branch-empty-action {
+  margin: var(--space-3) 0 0;
+}
+
+.branch-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+/* ---------- Wizard ---------- */
+
+.branch-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.branch-stepper li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.branch-stepper li.is-current {
+  border-color: var(--color-blue);
+  background: var(--color-blue-panel);
+  color: #fff;
+  font-weight: 500;
+}
+
+.branch-stepper li.is-complete {
+  color: var(--color-text);
+}
+
+.branch-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--font-size-micro);
+  line-height: 1;
+}
+
+.branch-stepper li.is-current .branch-step-number {
+  border-color: #fff;
+}
+
+.branch-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.branch-error-summary {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+
+.branch-error-summary strong {
+  color: var(--color-danger);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+}
+
+.branch-error-summary ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.branch-error-summary p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-small);
+}
+
+.branch-section .shell-panel-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.branch-section-body {
+  padding: var(--space-4);
+}
+
+.branch-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.branch-grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.branch-grid-span {
+  grid-column: 1 / -1;
+}
+
+.branch-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.branch-field > span {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.branch-field .input {
+  width: 100%;
+}
+
+.branch-field-hint {
+  color: var(--color-text-dim);
+  font-size: var(--font-size-micro);
+}
+
+.branch-field-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+.branch-required {
+  color: var(--color-danger);
+}
+
+.branch-textarea {
+  height: auto;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+
+.branch-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.branch-check input {
+  margin-top: 2px;
+}
+
+.branch-check span {
+  display: grid;
+  gap: 2px;
+}
+
+.branch-check strong {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.branch-check small {
+  color: var(--color-text-dim);
+  font-size: var(--font-size-micro);
+}
+
+.branch-section-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.branch-empty-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.branch-table-wrap {
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+}
+
+.branch-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.branch-table th,
+.branch-table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.branch-table thead th {
+  height: var(--grid-header-height);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.branch-table tbody th {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.branch-table--dates {
+  min-width: 720px;
+}
+
+.branch-table .input {
+  width: 100%;
+  min-width: 110px;
+}
+
+.branch-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.branch-icon-button:hover {
+  background: var(--color-surface-4);
+  color: var(--color-danger);
+}
+
+.branch-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+
+.branch-form-footer-start,
+.branch-form-footer-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .branch-grid--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

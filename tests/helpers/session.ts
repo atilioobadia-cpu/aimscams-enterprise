@@ -17,6 +17,8 @@ export const ALL_PERMISSIONS = [
   'settings.organisation.view',
   'settings.accounting.view',
   'settings.branch.view',
+  'settings.branch.create',
+  'settings.branch.edit',
   'settings.product.view',
   'settings.policy.view',
   'settings.autodebit.view',

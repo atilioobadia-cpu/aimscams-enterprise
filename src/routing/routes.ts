@@ -61,7 +61,7 @@ export const appRoutes: readonly AppRoute[] = [
 
   { path: '/settings/account', label: 'General', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.organisation.view' },
   { path: '/settings/accounting-settings', label: 'Accounting', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.accounting.view' },
-  { path: '/settings/branch', label: 'Branches', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.branch.view' },
+  { path: '/settings/branch', label: 'Branches', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.branch.view' },
   { path: '/settings/products', label: 'Products', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.product.view' },
   { path: '/settings/policies', label: 'Policies', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.policy.view' },
   { path: '/settings/auto-debit', label: 'Auto debit', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.autodebit.view' },
@@ -70,8 +70,79 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/settings/service-provider', label: 'Services', module: 'Settings', phase: 1, status: 'planned', permission: null },
 ];
 
+/**
+ * Sub-pages that sit under a canonical navigation route. They are routed but
+ * never appear in the sidebar, so the navigation stays a one-entry-per-module
+ * list while add and edit screens still get their own guarded URLs.
+ */
+const childRoutes: readonly { pattern: string; route: AppRoute }[] = [
+  {
+    pattern: '/settings/branch/add',
+    route: { path: '/settings/branch/add', label: 'Add branch', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.branch.create' },
+  },
+  {
+    pattern: '/settings/branch/edit/:id',
+    route: { path: '/settings/branch/edit/:id', label: 'Edit branch', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.branch.edit' },
+  },
+];
+
+type CompiledChildRoute = {
+  regex: RegExp;
+  keys: readonly string[];
+  route: AppRoute;
+  navPath: string;
+};
+
+function compileChildRoute(pattern: string, route: AppRoute, navPath: string): CompiledChildRoute {
+  const keys: string[] = [];
+  const source = pattern.replace(/:([A-Za-z]+)/g, (_match, key: string) => {
+    keys.push(key);
+    return '([^/]+)';
+  });
+  return { regex: new RegExp(`^${source}$`), keys, route, navPath };
+}
+
+const compiledChildRoutes = childRoutes.map((child) =>
+  compileChildRoute(child.pattern, child.route, child.route.path.split('/').slice(0, 3).join('/')));
+
 const byPath = new Map(appRoutes.map((route) => [route.path, route]));
+
+export type RouteMatch = {
+  route: AppRoute;
+  params: Readonly<Record<string, string>>;
+};
 
 export function findRoute(pathname: string): AppRoute | undefined {
   return byPath.get(pathname);
+}
+
+export function matchRoute(pathname: string): RouteMatch | undefined {
+  const exact = byPath.get(pathname);
+  if (exact) {
+    return { route: exact, params: {} };
+  }
+
+  for (const child of compiledChildRoutes) {
+    const found = child.regex.exec(pathname);
+    if (!found) continue;
+    const params: Record<string, string> = {};
+    child.keys.forEach((key, index) => {
+      params[key] = decodeURIComponent(found[index + 1]);
+    });
+    return { route: child.route, params };
+  }
+
+  return undefined;
+}
+
+/**
+ * The sidebar entry that owns a pathname. A child screen keeps its parent
+ * navigation item active, so the shell does not lose its place on add or edit.
+ */
+export function navPathFor(pathname: string): string {
+  if (byPath.has(pathname)) {
+    return pathname;
+  }
+  const child = compiledChildRoutes.find((candidate) => candidate.regex.test(pathname));
+  return child?.navPath ?? pathname;
 }

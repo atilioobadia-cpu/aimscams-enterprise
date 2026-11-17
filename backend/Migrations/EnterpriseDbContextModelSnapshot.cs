@@ -49,7 +49,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("AccountSecurityStates", (string)null);
+                    b.ToTable("AccountSecurityStates");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.BootstrapRecord", b =>
@@ -72,7 +72,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("AdministratorId");
 
-                    b.ToTable("BootstrapRecords", null, t =>
+                    b.ToTable("BootstrapRecords", t =>
                         {
                             t.HasCheckConstraint("CK_BootstrapRecord_Singleton", "\"Id\" = 1");
                         });
@@ -157,7 +157,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "Status");
 
-                    b.ToTable("Clients", (string)null);
+                    b.ToTable("Clients");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.EmailChallenge", b =>
@@ -198,7 +198,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("EmailChallenges", (string)null);
+                    b.ToTable("EmailChallenges");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.Loan", b =>
@@ -252,7 +252,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "Status");
 
-                    b.ToTable("Loans", (string)null);
+                    b.ToTable("Loans");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
@@ -282,7 +282,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("PasswordResetGrants", (string)null);
+                    b.ToTable("PasswordResetGrants");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
@@ -314,7 +314,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "RoleId", "Permission");
 
-                    b.ToTable("RoleAccessGrants", null, t =>
+                    b.ToTable("RoleAccessGrants", t =>
                         {
                             t.HasCheckConstraint("CK_RoleAccessGrant_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
 
@@ -359,7 +359,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId", "Revoked");
 
-                    b.ToTable("StaffSessions", (string)null);
+                    b.ToTable("StaffSessions");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUser", b =>
@@ -471,7 +471,151 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "OccurredAt");
 
-                    b.ToTable("AuditEvents", (string)null);
+                    b.ToTable("AuditEvents");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Branch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AddressLine")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateOnly?>("ClosedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("District")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LedgerCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("NumberOfEmployees")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Ward")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Code");
+
+                    b.HasIndex("InstitutionId", "IsActive");
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Branches", t =>
+                        {
+                            t.HasCheckConstraint("CK_Branch_Employees", "\"NumberOfEmployees\" >= 0");
+
+                            t.HasCheckConstraint("CK_Branch_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchScheduleDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CloseMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OpenMinute")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "Day")
+                        .IsUnique();
+
+                    b.ToTable("BranchScheduleDays", t =>
+                        {
+                            t.HasCheckConstraint("CK_BranchScheduleDay_Hours", "NOT \"IsOpen\" OR (\"OpenMinute\" >= 0 AND \"CloseMinute\" <= 1440 AND \"CloseMinute\" > \"OpenMinute\")");
+                        });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchSpecialDate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("CloseMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("OpenMinute")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("BranchSpecialDates", t =>
+                        {
+                            t.HasCheckConstraint("CK_BranchSpecialDate_Hours", "\"IsClosed\" OR (\"OpenMinute\" IS NOT NULL AND \"CloseMinute\" IS NOT NULL AND \"CloseMinute\" > \"OpenMinute\")");
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -658,6 +802,24 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchScheduleDay", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany("WeeklySchedule")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchSpecialDate", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany("SpecialDates")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -707,6 +869,13 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Branch", b =>
+                {
+                    b.Navigation("SpecialDates");
+
+                    b.Navigation("WeeklySchedule");
                 });
 #pragma warning restore 612, 618
         }

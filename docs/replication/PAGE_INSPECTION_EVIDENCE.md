@@ -121,6 +121,59 @@ Not yet captured:
 - Network request and response shapes.
 - Permission differences by role.
 
+## Page E-003 - Branches
+
+| Field | Value |
+|---|---|
+| Route | `/settings/branch`, `/settings/branch/add`, `/settings/branch/edit/{id}` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| Screenshot | `evidence/wakandi-branches-list.png`, `evidence/wakandi-branches-add-details.png`, `evidence/wakandi-branches-edit-opening-hours.png` |
+| State | Authenticated, organisation `MFSL MFI`, three branch rows |
+
+Observed structure, list:
+
+- Heading `Branches` with an outlined `New Branch` action.
+- Toolbar: search input with placeholder `Search` and an `Add Filters` control.
+- Columns: Branch Name, Branch Code, Address, Region, District, Ward, row actions.
+- Rows: three branches, one flagged `(default)` in the name column. Branch codes may
+  be empty, so the code column is optional at the data level.
+- Rows are ordered with the default branch first, then by name.
+
+Observed structure, add and edit:
+
+- Title `Add Branch` for a new branch and the branch name when editing, with a
+  back action to the branch list.
+- Details section fields: Branch name, Branch code, Street address, Region,
+  District, Ward, Employees.
+- Opening hours section: one row per weekday with a closed control and open and
+  close times. Defaults are Monday to Saturday `08:00`-`17:00` and Sunday closed.
+- Special dates section: dated exceptions that override the weekly schedule for
+  that date, either closed or with different open and close times.
+
+Observed validation copy:
+
+- Branch name: 2 to 64 letters and spaces.
+- Branch code: optional; 2 to 15 alphanumeric characters and spaces when supplied.
+- Address: 2 to 256 characters.
+- Employees: whole number from 0 to 999,999,999.
+- Region and district are required.
+- Closing time must be after opening time on every open day.
+
+Network:
+
+- `GET /cams-service/v2/branch?query=...` returns the branch list.
+- `GET /cams-service/v2/branch/{id}` returns one branch.
+- Responses use the envelope `{ result, targetUrl, success, error, unAuthorizedRequest, __abp }`.
+
+Unverified behaviour:
+
+- What `Deactivate branch` does to existing members, users and transactions.
+- The complete option list behind `Add Filters`.
+- Whether the add and edit screens are a gated wizard or a single scrolling form;
+  the captured screenshots show Details and Opening hours on separate screens.
+- Permission differences between roles for create and edit.
+
 ## Entry template
 
 ```

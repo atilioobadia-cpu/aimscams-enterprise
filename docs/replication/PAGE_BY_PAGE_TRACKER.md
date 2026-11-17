@@ -15,10 +15,10 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 |---|---|
 | Phase | Phase 1 - Settings |
 | Module | Settings |
-| Page | `/settings/branch` (Branches) |
-| Last completed step | Phase 0 accepted: routing, session guard, permission gate, API client and UI primitives |
-| Outstanding work | Inspect live `/settings/branch`, then entity, migration, grants, API, UI and tests |
-| Next page | `/settings/account`, then the remaining Settings routes |
+| Page | `/settings/account` (Accounts) |
+| Last completed step | `/settings/branch` accepted: live inspection, entity, migration, grants, API, UI, Playwright and xUnit all PASS |
+| Outstanding work | Inspect live `/settings/account`, then implement |
+| Next page | `/settings/accounting`, then the remaining Settings routes |
 | Blocking issue | None |
 
 ## Tracker
@@ -145,7 +145,7 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 | Phase 1 | Settings | /settings-administrator | /settings/administrator | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-administrator-add | unverified | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-auto-debit | /settings/auto-debit | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
-| Phase 1 | Settings | /settings-branch | /settings/branch | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
+| Phase 1 | Settings | /settings-branch | /settings/branch | Yes | Yes | Yes | Done | PASS | PASS | PASS | PASS | PASS | PASS | PASS | edbac71 + this commit |
 | Phase 1 | Settings | /settings-policies | /settings/policies | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-products | /settings/products | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-role | /settings/role | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |

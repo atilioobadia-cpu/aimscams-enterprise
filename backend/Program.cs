@@ -2,6 +2,7 @@ using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Messaging;
 using Aimscams.Enterprise.Api.Reporting;
+using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -62,6 +63,7 @@ builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -388,6 +390,76 @@ app.MapPost("/api/clients", async (HttpContext context, Client client, ClientSer
     return Results.Created($"/api/clients/{created.Id}", created);
 }).RequireAuthorization();
 
+app.MapGet("/api/settings/branches", async (HttpContext context, string? search, BranchService branches, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.branch.view", cancellationToken);
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var list = await branches.ListAsync(user.InstitutionId, search, cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapGet("/api/settings/branches/{id:guid}", async (HttpContext context, Guid id, BranchService branches, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.branch.view", cancellationToken);
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var branch = await branches.GetAsync(user.InstitutionId, id, cancellationToken);
+    return branch is null ? Results.NotFound() : Results.Ok(branch);
+}).RequireAuthorization();
+
+app.MapPost("/api/settings/branches", async (HttpContext context, BranchInput input, BranchService branches, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.branch.create", cancellationToken);
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        var created = await branches.CreateAsync(user.InstitutionId, input, cancellationToken);
+        return Results.Created($"/api/settings/branches/{created.Id}", created);
+    }
+    catch (BranchValidationException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (BranchConflictException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapPut("/api/settings/branches/{id:guid}", async (HttpContext context, Guid id, BranchInput input, BranchService branches, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.branch.edit", cancellationToken);
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    try
+    {
+        var updated = await branches.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
+        return updated is null ? Results.NotFound() : Results.Ok(updated);
+    }
+    catch (BranchValidationException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (BranchConflictException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>
 {
     var list = await loans.ListAsync(institutionId, clientId, status, cancellationToken);
@@ -638,6 +710,23 @@ static string ReadPassword()
 static bool HasMfaAssurance(ClaimsPrincipal user) =>
     user.Identity is ClaimsIdentity { IsAuthenticated: true } identity &&
     identity.HasClaim("amr", "mfa");
+
+static async Task<StaffUser?> ResolveAuthorizedUserAsync(
+    HttpContext context,
+    UserManager<StaffUser> users,
+    RoleGrantReader grants,
+    string permission,
+    CancellationToken cancellationToken)
+{
+    if (context.User.Identity is not ClaimsIdentity { IsAuthenticated: true } identity ||
+        !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return null;
+    }
+
+    var access = await grants.GetGrantsAsync(userId, permission, cancellationToken);
+    return access.Count == 0 ? null : await users.FindByIdAsync(userId.ToString());
+}
 
 public sealed record LoginRequest(string Email, string Password);
 public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);

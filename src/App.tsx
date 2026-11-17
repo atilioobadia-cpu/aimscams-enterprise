@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
 import ClientsPreview from './ClientsPreview';
 import DashboardPreview from './DashboardPreview';
+import BranchListPage from './settings/BranchListPage';
+import BranchWizardPage from './settings/BranchWizardPage';
 import ShellLayout from './ShellLayout';
 import StaffAccess from './StaffAccess';
-import { findRoute } from './routing/routes';
+import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
@@ -14,9 +16,12 @@ import { ToastProvider } from './ui/Toast';
  * Ready pages only. A route is added here once its acceptance gate passes, so
  * the shell can never serve a placeholder page for a planned route.
  */
-const pages: Record<string, ReactNode> = {
-  '/dashboard': <DashboardPreview />,
-  '/clients': <ClientsPreview />,
+const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactNode> = {
+  '/dashboard': () => <DashboardPreview />,
+  '/clients': () => <ClientsPreview />,
+  '/settings/branch': () => <BranchListPage />,
+  '/settings/branch/add': () => <BranchWizardPage />,
+  '/settings/branch/edit/:id': (params) => <BranchWizardPage branchId={params.id} />,
 };
 
 function AppState({ title, message, busy, action }: {
@@ -103,20 +108,22 @@ function NotFound({ pathname }: { pathname: string }) {
 
 function ShellRoute({ pathname }: { pathname: string }) {
   const { can } = useAuth();
-  const route = findRoute(pathname);
+  const match = matchRoute(pathname);
+  const route = match?.route;
   const ready = route?.status === 'ready';
   const permitted = !route?.permission || can(route.permission);
+  const render = route ? pages[route.path] : undefined;
 
   let content: ReactNode;
-  if (!ready) {
+  if (!match || !ready || !render) {
     content = <NotFound pathname={pathname} />;
   } else if (!permitted) {
     content = <ForbiddenState message="Your role does not grant access to this page. Ask an administrator if you need it." />;
   } else {
-    content = pages[pathname];
+    content = render(match.params);
   }
 
-  return <ShellLayout currentPath={pathname}>{content}</ShellLayout>;
+  return <ShellLayout currentPath={navPathFor(pathname)}>{content}</ShellLayout>;
 }
 
 function AppRoutes() {

@@ -1,5 +1,6 @@
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
+using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,9 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Loan> Loans => Set<Loan>();
     public DbSet<RoleAccessGrant> RoleAccessGrants => Set<RoleAccessGrant>();
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<BranchScheduleDay> BranchScheduleDays => Set<BranchScheduleDay>();
+    public DbSet<BranchSpecialDate> BranchSpecialDates => Set<BranchSpecialDate>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -41,6 +45,46 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             });
         });
 
+        builder.Entity<Branch>(entity =>
+        {
+            entity.HasKey(branch => branch.Id);
+            entity.Property(branch => branch.Name).HasMaxLength(64).IsRequired();
+            entity.Property(branch => branch.Code).HasMaxLength(15).IsRequired();
+            entity.Property(branch => branch.AddressLine).HasMaxLength(256);
+            entity.Property(branch => branch.Region).HasMaxLength(64).IsRequired();
+            entity.Property(branch => branch.District).HasMaxLength(64);
+            entity.Property(branch => branch.Ward).HasMaxLength(64);
+            entity.Property(branch => branch.LedgerCode).HasMaxLength(64);
+            entity.HasIndex(branch => new { branch.InstitutionId, branch.Name }).IsUnique();
+            entity.HasIndex(branch => new { branch.InstitutionId, branch.Code });
+            entity.HasIndex(branch => new { branch.InstitutionId, branch.IsActive });
+            entity.HasMany(branch => branch.WeeklySchedule).WithOne().HasForeignKey(day => day.BranchId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(branch => branch.SpecialDates).WithOne().HasForeignKey(date => date.BranchId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_Branch_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+                table.HasCheckConstraint("CK_Branch_Employees", "\"NumberOfEmployees\" >= 0");
+            });
+        });
+        builder.Entity<BranchScheduleDay>(entity =>
+        {
+            entity.HasKey(day => day.Id);
+            entity.HasIndex(day => new { day.BranchId, day.Day }).IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_BranchScheduleDay_Hours",
+                "NOT \"IsOpen\" OR (\"OpenMinute\" >= 0 AND \"CloseMinute\" <= 1440 AND \"CloseMinute\" > \"OpenMinute\")"));
+        });
+        builder.Entity<BranchSpecialDate>(entity =>
+        {
+            entity.HasKey(date => date.Id);
+            entity.Property(date => date.Name).HasMaxLength(64).IsRequired();
+            entity.HasIndex(date => new { date.BranchId, date.Date }).IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_BranchSpecialDate_Hours",
+                "\"IsClosed\" OR (\"OpenMinute\" IS NOT NULL AND \"CloseMinute\" IS NOT NULL AND \"CloseMinute\" > \"OpenMinute\")"));
+        });
         builder.Entity<Loan>(entity =>
         {
             entity.HasKey(l => l.Id);
