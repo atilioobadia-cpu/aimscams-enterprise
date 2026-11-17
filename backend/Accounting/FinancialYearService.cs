@@ -9,7 +9,7 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
         return await db.FinancialYears
             .AsNoTracking()
             .Where(fy => fy.InstitutionId == institutionId)
-            .OrderByDescending(fy => fy.StartDate)
+            .OrderByDescending(fy => fy.FyStart)
             .ToListAsync(cancellationToken);
     }
 }

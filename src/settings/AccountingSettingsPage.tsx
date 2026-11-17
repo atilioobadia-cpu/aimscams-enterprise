@@ -140,20 +140,22 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
           <caption className="visually-hidden">Financial years</caption>
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Start date</th>
-              <th scope="col">End date</th>
-              <th scope="col">Current</th>
+              <th scope="col">Label</th>
+              <th scope="col">Prefix</th>
+              <th scope="col">Financial year start</th>
+              <th scope="col">Financial year end</th>
+              <th scope="col">Status</th>
               <th scope="col">Closed</th>
             </tr>
           </thead>
           <tbody>
             {years.map((year) => (
               <tr key={year.id}>
-                <th scope="row">{year.name}</th>
-                <td>{year.startDate}</td>
-                <td>{year.endDate}</td>
-                <td>{year.isCurrent ? 'Yes' : 'No'}</td>
+                <th scope="row">{year.label}</th>
+                <td>{year.prefix || 'N/A'}</td>
+                <td>{year.fyStart}</td>
+                <td>{year.fyEnd}</td>
+                <td>{year.isActive ? 'Active' : 'Inactive'}</td>
                 <td>{year.isClosed ? 'Yes' : 'No'}</td>
               </tr>
             ))}

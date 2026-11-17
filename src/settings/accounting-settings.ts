@@ -24,10 +24,12 @@ export type CoaLedger = {
 export type FinancialYear = {
   id: string;
   institutionId: string;
-  name: string;
-  startDate: string;
-  endDate: string;
-  isCurrent: boolean;
+  label: string;
+  prefix: string | null;
+  fyStart: string;
+  fyEnd: string;
+  isActive: boolean;
+  accountLocked: boolean;
   isClosed: boolean;
 };
 

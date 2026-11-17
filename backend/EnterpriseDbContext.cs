@@ -206,9 +206,11 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<FinancialYear>(entity =>
         {
             entity.HasKey(fy => fy.Id);
-            entity.Property(fy => fy.Name).HasMaxLength(64).IsRequired();
-            entity.HasIndex(fy => new { fy.InstitutionId, fy.Name }).IsUnique();
-            entity.HasIndex(fy => new { fy.InstitutionId, fy.IsCurrent });
+            entity.Property(fy => fy.Label).HasMaxLength(64).IsRequired();
+            entity.Property(fy => fy.Prefix).HasMaxLength(32);
+            entity.Property(fy => fy.TenantId).HasMaxLength(64);
+            entity.HasIndex(fy => new { fy.InstitutionId, fy.Label });
+            entity.HasIndex(fy => new { fy.InstitutionId, fy.IsActive });
         });
     }
 }
