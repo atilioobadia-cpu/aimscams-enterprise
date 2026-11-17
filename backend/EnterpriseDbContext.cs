@@ -16,6 +16,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<PasswordResetGrant> PasswordResetGrants => Set<PasswordResetGrant>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Loan> Loans => Set<Loan>();
     public DbSet<RoleAccessGrant> RoleAccessGrants => Set<RoleAccessGrant>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -40,6 +41,16 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             });
         });
 
+        builder.Entity<Loan>(entity =>
+        {
+            entity.HasKey(l => l.Id);
+            entity.Property(l => l.Product).HasMaxLength(32).IsRequired();
+            entity.Property(l => l.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(l => new { l.InstitutionId, l.ClientId });
+            entity.HasIndex(l => new { l.InstitutionId, l.Status });
+            entity.HasOne<Client>().WithMany().HasForeignKey(l => l.ClientId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<Client>(entity =>
         {
             entity.HasKey(c => c.Id);

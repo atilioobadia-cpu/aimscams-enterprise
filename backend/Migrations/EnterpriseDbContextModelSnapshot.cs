@@ -49,7 +49,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("AccountSecurityStates");
+                    b.ToTable("AccountSecurityStates", (string)null);
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.BootstrapRecord", b =>
@@ -72,7 +72,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("AdministratorId");
 
-                    b.ToTable("BootstrapRecords", t =>
+                    b.ToTable("BootstrapRecords", null, t =>
                         {
                             t.HasCheckConstraint("CK_BootstrapRecord_Singleton", "\"Id\" = 1");
                         });
@@ -157,7 +157,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "Status");
 
-                    b.ToTable("Clients");
+                    b.ToTable("Clients", (string)null);
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.EmailChallenge", b =>
@@ -198,7 +198,61 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("EmailChallenges");
+                    b.ToTable("EmailChallenges", (string)null);
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.Loan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DisbursedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("InterestRateBasisPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("PrincipalAmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Product")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("TermMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("InstitutionId", "ClientId");
+
+                    b.HasIndex("InstitutionId", "Status");
+
+                    b.ToTable("Loans", (string)null);
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
@@ -228,7 +282,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("PasswordResetGrants");
+                    b.ToTable("PasswordResetGrants", (string)null);
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
@@ -260,7 +314,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "RoleId", "Permission");
 
-                    b.ToTable("RoleAccessGrants", t =>
+                    b.ToTable("RoleAccessGrants", null, t =>
                         {
                             t.HasCheckConstraint("CK_RoleAccessGrant_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
 
@@ -305,7 +359,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId", "Revoked");
 
-                    b.ToTable("StaffSessions");
+                    b.ToTable("StaffSessions", (string)null);
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUser", b =>
@@ -417,7 +471,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "OccurredAt");
 
-                    b.ToTable("AuditEvents");
+                    b.ToTable("AuditEvents", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -565,6 +619,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.Loan", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

@@ -19,6 +19,8 @@ export default async function warmDevServer(config: FullConfig) {
     for (const path of WARM_ROUTES) {
       const page = await context.newPage();
       await page.route('**/api/**', (route) => route.fulfill({ json: { authenticated: false } }));
+      await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
+      await page.route('**/api/dashboard/members', (route) => route.fulfill({ json: { totalMembers: '0', activeMembers: '0' } }));
       await page.goto(`${baseURL}${path}`, { waitUntil: 'networkidle' });
       await page.close();
     }
