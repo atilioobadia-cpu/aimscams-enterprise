@@ -4,7 +4,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, updateCashBankAccount, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
@@ -25,6 +25,7 @@ export default function AccountingSettingsPage() {
   const [categories, setCategories] = useState<AccountingCategory[]>([]);
   const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
   const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
+  const [accountingSettings, setAccountingSettings] = useState<AccountingSettings | null>(null);
   const [editingAccount, setEditingAccount] = useState<CashBankAccount | null>(null);
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState('');
@@ -50,12 +51,13 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f, c, cb, tr] = await Promise.all([
+      const [l, f, c, cb, tr, as] = await Promise.all([
         listCoaLedgers('', controller.signal),
         listFinancialYears(controller.signal),
         listAccountingCategories(controller.signal),
         listCashBankAccounts(controller.signal),
         listTaxRates(controller.signal),
+        getAccountingSettings(controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setLedgers(l);
@@ -63,6 +65,7 @@ export default function AccountingSettingsPage() {
       setCategories(c);
       setCashBankAccounts(cb);
       setTaxRates(tr);
+      setAccountingSettings(as);
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (isApiError(failure) && failure.status === 403) {
@@ -148,6 +151,8 @@ export default function AccountingSettingsPage() {
           <LoadingState label="Loading accounting settings…" />
         ) : tab === 'interBranch' ? (
           <InterBranchTab ledgers={ledgers} />
+        ) : tab === 'general' ? (
+          <GeneralSettingsTab settings={accountingSettings} />
         ) : tab === 'financialYear' ? (
           <FinancialYearTab years={financialYears} />
         ) : tab === 'categories' ? (
@@ -244,6 +249,43 @@ export default function AccountingSettingsPage() {
         </div>
       </Modal>
     </>
+  );
+}
+
+function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null }) {
+  if (!settings) {
+    return <EmptyState title="No settings." description="Accounting settings are not available for this institution." />;
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">General accounting settings</caption>
+          <thead>
+            <tr>
+              <th scope="col">Decimal places</th>
+              <th scope="col">Country</th>
+              <th scope="col">Tax percentage (%)</th>
+              <th scope="col">Tax amount threshold</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">{settings.decimalPlaces}</th>
+              <td>{settings.countryId ?? 'N/A'}</td>
+              <td>{settings.taxPercentage}</td>
+              <td>{settings.taxAmount}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style={{ marginTop: 'var(--space-3)' }}>
+        <p className="branch-section-note"><strong>Currency symbol:</strong> {settings.currencySymbol || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Currency format:</strong> {settings.currencyFormat || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Date format:</strong> {settings.dateFormat || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Timezone:</strong> {settings.timezone || 'N/A'}</p>
+      </div>
+    </div>
   );
 }
 

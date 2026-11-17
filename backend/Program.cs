@@ -71,6 +71,7 @@ builder.Services.AddScoped<FinancialYearService>();
 builder.Services.AddScoped<AccountingCategoryService>();
 builder.Services.AddScoped<CashBankAccountService>();
 builder.Services.AddScoped<TaxRateService>();
+builder.Services.AddScoped<AccountingSettingsService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -559,6 +560,14 @@ app.MapPost("/api/accounting/tax-rates", async (HttpContext context, TaxRateInpu
     if (user is null) return Results.Forbid();
     var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
     return Results.Created($"/api/accounting/tax-rates/{created.Id}", created);
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/settings", async (HttpContext context, AccountingSettingsService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var settings = await service.GetAsync(user.InstitutionId, cancellationToken);
+    return settings is null ? Results.NotFound() : Results.Ok(settings);
 }).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>

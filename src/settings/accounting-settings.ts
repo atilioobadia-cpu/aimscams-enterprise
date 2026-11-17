@@ -33,6 +33,21 @@ export type FinancialYear = {
   isClosed: boolean;
 };
 
+export type AccountingSettings = {
+  id: number;
+  name: string;
+  address: string | null;
+  email: string | null;
+  currencySymbol: string | null;
+  currencyFormat: string | null;
+  decimalPlaces: number;
+  dateFormat: string | null;
+  timezone: string | null;
+  taxPercentage: number;
+  taxAmount: number;
+  countryId: number | null;
+};
+
 export type AccountingCategory = {
   id: string;
   institutionId: string;
@@ -87,6 +102,10 @@ export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[
 
 export function listAccountingCategories(signal?: AbortSignal): Promise<AccountingCategory[]> {
   return apiGet<AccountingCategory[]>('/api/accounting/categories', signal);
+}
+
+export function getAccountingSettings(signal?: AbortSignal): Promise<AccountingSettings> {
+  return apiGet<AccountingSettings>('/api/accounting/settings', signal);
 }
 
 export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {

@@ -31,6 +31,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
     public DbSet<TaxRate> TaxRates => Set<TaxRate>();
     public DbSet<TaxComponent> TaxComponents => Set<TaxComponent>();
+    public DbSet<AccountingSettings> AccountingSettings => Set<AccountingSettings>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -251,6 +252,17 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(c => c.Name).HasMaxLength(128).IsRequired();
             entity.Property(c => c.Code).HasMaxLength(32).IsRequired();
             entity.Property(c => c.LedgerCode).HasMaxLength(32).IsRequired();
+        });
+        builder.Entity<AccountingSettings>(entity =>
+        {
+            entity.HasKey(s => s.InstitutionId);
+            entity.Property(s => s.Name).HasMaxLength(128).IsRequired();
+            entity.Property(s => s.Address).HasMaxLength(256);
+            entity.Property(s => s.Email).HasMaxLength(256);
+            entity.Property(s => s.CurrencySymbol).HasMaxLength(16);
+            entity.Property(s => s.CurrencyFormat).HasMaxLength(32);
+            entity.Property(s => s.DateFormat).HasMaxLength(32);
+            entity.Property(s => s.Timezone).HasMaxLength(64);
         });
     }
 }
