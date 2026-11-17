@@ -37,6 +37,7 @@ export type AccountingCategory = {
   id: string;
   institutionId: string;
   parentId: string | null;
+  parentCategoryName: string | null;
   name: string;
   code: string | null;
   countryId: number;

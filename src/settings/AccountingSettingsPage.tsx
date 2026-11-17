@@ -183,21 +183,24 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
           <thead>
             <tr>
               <th scope="col">Name</th>
+              <th scope="col">Parent category</th>
               <th scope="col">Code</th>
-              <th scope="col">Country</th>
             </tr>
           </thead>
           <tbody>
             {categories.map((cat) => (
               <tr key={cat.id}>
                 <th scope="row">{cat.name}</th>
+                <td>{cat.parentCategoryName || 'N/A'}</td>
                 <td>{cat.code || 'N/A'}</td>
-                <td>{cat.countryId}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="branch-row-count" role="status">
+        {categories.length} {categories.length === 1 ? 'category' : 'categories'}
+      </p>
     </div>
   );
 }
