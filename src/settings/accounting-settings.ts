@@ -44,6 +44,15 @@ export type AccountingCategory = {
   tenantId: string | null;
 };
 
+export type CashBankAccount = {
+  id: string;
+  institutionId: string;
+  accountNumber: string;
+  name: string;
+  type: string;
+  accountCode: string;
+};
+
 export function listCoaGroups(signal?: AbortSignal): Promise<CoaGroup[]> {
   return apiGet<CoaGroup[]>('/api/accounting/groups', signal);
 }
@@ -59,4 +68,8 @@ export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[
 
 export function listAccountingCategories(signal?: AbortSignal): Promise<AccountingCategory[]> {
   return apiGet<AccountingCategory[]>('/api/accounting/categories', signal);
+}
+
+export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {
+  return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
 }

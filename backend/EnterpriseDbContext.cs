@@ -28,6 +28,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<CoaLedger> CoaLedgers => Set<CoaLedger>();
     public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
     public DbSet<AccountingCategory> AccountingCategories => Set<AccountingCategory>();
+    public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -222,6 +223,15 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(c => new { c.InstitutionId, c.Name });
             entity.HasOne<AccountingCategory>().WithMany().HasForeignKey(c => c.ParentId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<CashBankAccount>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.AccountNumber).HasMaxLength(32).IsRequired();
+            entity.Property(a => a.Name).HasMaxLength(128).IsRequired();
+            entity.Property(a => a.Type).HasMaxLength(16).IsRequired();
+            entity.Property(a => a.AccountCode).HasMaxLength(32).IsRequired();
+            entity.HasIndex(a => new { a.InstitutionId, a.AccountNumber }).IsUnique();
         });
     }
 }

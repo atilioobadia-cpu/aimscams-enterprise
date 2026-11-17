@@ -69,6 +69,7 @@ builder.Services.AddScoped<OrganisationSettingsService>();
 builder.Services.AddScoped<CoaService>();
 builder.Services.AddScoped<FinancialYearService>();
 builder.Services.AddScoped<AccountingCategoryService>();
+builder.Services.AddScoped<CashBankAccountService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -525,6 +526,14 @@ app.MapGet("/api/accounting/categories", async (HttpContext context, AccountingC
     if (user is null) return Results.Forbid();
     var categories = await service.ListAsync(user.InstitutionId, cancellationToken);
     return Results.Ok(categories);
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/cash-bank-accounts", async (HttpContext context, CashBankAccountService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var accounts = await service.ListAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(accounts);
 }).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>

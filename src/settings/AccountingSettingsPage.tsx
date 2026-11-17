@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, type CoaLedger, type FinancialYear, type AccountingCategory } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount } from './accounting-settings';
 import './branches.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
@@ -21,6 +21,7 @@ export default function AccountingSettingsPage() {
   const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
   const [categories, setCategories] = useState<AccountingCategory[]>([]);
+  const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -36,15 +37,17 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f, c] = await Promise.all([
+      const [l, f, c, cb] = await Promise.all([
         listCoaLedgers('', controller.signal),
         listFinancialYears(controller.signal),
         listAccountingCategories(controller.signal),
+        listCashBankAccounts(controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setLedgers(l);
       setFinancialYears(f);
       setCategories(c);
+      setCashBankAccounts(cb);
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (isApiError(failure) && failure.status === 403) {
@@ -93,6 +96,8 @@ export default function AccountingSettingsPage() {
           <FinancialYearTab years={financialYears} />
         ) : tab === 'categories' ? (
           <CategoriesTab categories={categories} />
+        ) : tab === 'cashBank' ? (
+          <CashBankTab accounts={cashBankAccounts} />
         ) : (
           <EmptyState
             title={`${TABS.find((t) => t.id === tab)?.label} is not available yet.`}
@@ -200,6 +205,42 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
       </div>
       <p className="branch-row-count" role="status">
         {categories.length} {categories.length === 1 ? 'category' : 'categories'}
+      </p>
+    </div>
+  );
+}
+
+function CashBankTab({ accounts }: { accounts: CashBankAccount[] }) {
+  if (accounts.length === 0) {
+    return <EmptyState title="No cash/bank accounts." description="No cash or bank accounts are configured for this institution." />;
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Cash and bank accounts</caption>
+          <thead>
+            <tr>
+              <th scope="col">Account number</th>
+              <th scope="col">Account name</th>
+              <th scope="col">Type</th>
+              <th scope="col">General ledger code</th>
+            </tr>
+          </thead>
+          <tbody>
+            {accounts.map((acct) => (
+              <tr key={acct.id}>
+                <th scope="row">{acct.accountNumber}</th>
+                <td>{acct.name}</td>
+                <td>{acct.type}</td>
+                <td>{acct.accountCode}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="branch-row-count" role="status">
+        {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
       </p>
     </div>
   );
