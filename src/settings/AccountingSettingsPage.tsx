@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
+import { Modal } from '../ui/Modal';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, updateCashBankAccount, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
 import './branches.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
@@ -24,6 +25,11 @@ export default function AccountingSettingsPage() {
   const [categories, setCategories] = useState<AccountingCategory[]>([]);
   const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
   const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
+  const [editingAccount, setEditingAccount] = useState<CashBankAccount | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState('');
+  const [editLedgerCode, setEditLedgerCode] = useState('');
+  const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -69,6 +75,24 @@ export default function AccountingSettingsPage() {
     return () => controllerRef.current?.abort();
   }, [load]);
 
+  async function saveAccount() {
+    if (!editingAccount) return;
+    setSaving(true);
+    try {
+      await updateCashBankAccount(editingAccount.id, {
+        name: editName,
+        type: editType,
+        accountCode: editLedgerCode,
+      });
+      setEditingAccount(null);
+      await load();
+    } catch {
+      // ignore
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} />
@@ -101,7 +125,12 @@ export default function AccountingSettingsPage() {
         ) : tab === 'categories' ? (
           <CategoriesTab categories={categories} />
         ) : tab === 'cashBank' ? (
-          <CashBankTab accounts={cashBankAccounts} />
+          <CashBankTab accounts={cashBankAccounts} onEdit={(acct) => {
+            setEditingAccount(acct);
+            setEditName(acct.name);
+            setEditType(acct.type);
+            setEditLedgerCode(acct.accountCode);
+          }} />
         ) : tab === 'taxRates' ? (
           <TaxRatesTab taxRates={taxRates} />
         ) : (
@@ -111,6 +140,45 @@ export default function AccountingSettingsPage() {
           />
         )}
       </section>
+
+      <Modal
+        title="Update account"
+        open={editingAccount !== null}
+        onClose={() => setEditingAccount(null)}
+        footer={(
+          <>
+            <button type="button" className="button-secondary" onClick={() => setEditingAccount(null)}>Cancel</button>
+            <button type="button" className="button-primary" disabled={saving} onClick={() => void saveAccount()}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          </>
+        )}
+      >
+        <div className="branch-section-body">
+          <div className="branch-field">
+            <span>Name *</span>
+            <input className="input" value={editName} onChange={(e) => setEditName(e.target.value)} />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>Type *</span>
+            <SearchableSelect
+              options={[{ value: 'Cash', label: 'Cash' }, { value: 'Bank', label: 'Bank' }]}
+              value={editType}
+              onChange={setEditType}
+              placeholder="Select or type to search"
+            />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>General ledger code *</span>
+            <SearchableSelect
+              options={ledgers.map((l) => ({ value: l.code, label: `${l.code} ${l.name}` }))}
+              value={editLedgerCode}
+              onChange={setEditLedgerCode}
+              placeholder="Select or type to search"
+            />
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
@@ -219,7 +287,7 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
   );
 }
 
-function CashBankTab({ accounts }: { accounts: CashBankAccount[] }) {
+function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit: (acct: CashBankAccount) => void }) {
   if (accounts.length === 0) {
     return <EmptyState title="No cash/bank accounts." description="No cash or bank accounts are configured for this institution." />;
   }
@@ -234,6 +302,7 @@ function CashBankTab({ accounts }: { accounts: CashBankAccount[] }) {
               <th scope="col">Account name</th>
               <th scope="col">Type</th>
               <th scope="col">General ledger code</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -243,6 +312,11 @@ function CashBankTab({ accounts }: { accounts: CashBankAccount[] }) {
                 <td>{acct.name}</td>
                 <td>{acct.type}</td>
                 <td>{acct.accountCode}</td>
+                <td>
+                  <button type="button" className="button-secondary" onClick={() => onEdit(acct)}>
+                    Edit
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
