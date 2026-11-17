@@ -65,7 +65,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/settings/products', label: 'Products', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.product.view' },
   { path: '/settings/policies', label: 'Policies', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.policy.view' },
   { path: '/settings/auto-debit', label: 'Auto debit', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.autodebit.view' },
-  { path: '/settings/administrator', label: 'Users', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.user.view' },
+  { path: '/settings/administrator', label: 'Users', module: 'Settings', phase: 1, status: 'ready', permission: 'settings.user.view' },
   { path: '/settings/role', label: 'Roles', module: 'Settings', phase: 1, status: 'planned', permission: 'settings.role.view' },
   { path: '/settings/service-provider', label: 'Services', module: 'Settings', phase: 1, status: 'planned', permission: null },
 ];

@@ -371,8 +371,14 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("AllowAdminLogin")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CountryCode")
                         .HasColumnType("text");
 
                     b.Property<string>("Email")
@@ -382,10 +388,22 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("FullName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("HasAccessToAllBranches")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("HasWBAAccess")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsDisabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTeller")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("LockoutEnabled")
@@ -411,6 +429,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("PhoneNumberDisplay")
+                        .HasColumnType("text");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");

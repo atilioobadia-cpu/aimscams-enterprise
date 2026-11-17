@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import ClientsPreview from './ClientsPreview';
 import DashboardPreview from './DashboardPreview';
 import AccountSettingsPage from './settings/AccountSettingsPage';
+import UserManagementPage from './settings/UserManagementPage';
 import AccountingSettingsPage from './settings/AccountingSettingsPage';
 import BranchListPage from './settings/BranchListPage';
 import BranchWizardPage from './settings/BranchWizardPage';
@@ -23,6 +24,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/clients': () => <ClientsPreview />,
   '/settings/account': () => <AccountSettingsPage />,
   '/settings/accounting-settings': () => <AccountingSettingsPage />,
+  '/settings/administrator': () => <UserManagementPage />,
   '/settings/branch': () => <BranchListPage />,
   '/settings/branch/add': () => <BranchWizardPage />,
   '/settings/branch/edit/:id': (params) => <BranchWizardPage branchId={params.id} />,
