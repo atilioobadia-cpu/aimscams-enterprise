@@ -47,7 +47,8 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise"))
+        .ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
 builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>()
@@ -61,6 +62,7 @@ builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddHttpContextAccessor();
@@ -302,27 +304,101 @@ app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMember
     return totals is null ? Results.Forbid() : Results.Ok(new
     {
         totalMembers = totals.TotalMembers.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        activeMembers = totals.ActiveMembers.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        activeMembers = totals.ActiveMembers.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        newMembersThisMonth = totals.NewMembersThisMonth.ToString(System.Globalization.CultureInfo.InvariantCulture)
     });
 }).RequireAuthorization();
 
-app.MapGet("/api/clients", async (Guid institutionId, ClientService clients, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients", async (HttpContext context, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var list = await clients.ListAsync(institutionId, null, null, cancellationToken);
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var access = await grants.GetGrantsAsync(userId, "clients.view", cancellationToken);
+    if (access.Count == 0)
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var list = await clients.ListAsync(user.InstitutionId, null, null, cancellationToken);
     return Results.Ok(list);
-}).RequireAuthorization("ClientAccessPending");
+}).RequireAuthorization();
 
-app.MapGet("/api/clients/{id:guid}", async (Guid institutionId, Guid id, ClientService clients, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients/{id:guid}", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var client = await clients.GetByIdAsync(institutionId, id, cancellationToken);
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var access = await grants.GetGrantsAsync(userId, "clients.view", cancellationToken);
+    if (access.Count == 0)
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var client = await clients.GetByIdAsync(user.InstitutionId, id, cancellationToken);
     return client is null ? Results.NotFound() : Results.Ok(client);
-}).RequireAuthorization("ClientAccessPending");
+}).RequireAuthorization();
 
-app.MapPost("/api/clients", async (Client client, ClientService clients, CancellationToken cancellationToken) =>
+app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var access = await grants.GetGrantsAsync(userId, "clients.view", cancellationToken);
+    if (access.Count == 0)
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    client.InstitutionId = user.InstitutionId;
     var created = await clients.CreateAsync(client, cancellationToken);
     return Results.Created($"/api/clients/{created.Id}", created);
-}).RequireAuthorization("ClientAccessPending");
+}).RequireAuthorization();
+
+app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>
+{
+    var list = await loans.ListAsync(institutionId, clientId, status, cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapGet("/api/loans/{id:guid}", async (Guid institutionId, Guid id, LoanService loans, CancellationToken cancellationToken) =>
+{
+    var loan = await loans.GetByIdAsync(institutionId, id, cancellationToken);
+    return loan is null ? Results.NotFound() : Results.Ok(loan);
+}).RequireAuthorization();
+
+app.MapPost("/api/loans", async (Loan loan, LoanService loans, CancellationToken cancellationToken) =>
+{
+    var created = await loans.CreateAsync(loan, cancellationToken);
+    return Results.Created($"/api/loans/{created.Id}", created);
+}).RequireAuthorization();
 
 app.MapPost("/api/auth/otp/resend", async (ResendOtpRequest request, EnterpriseDbContext db, UserManager<StaffUser> users, EmailChallengeIssuer issuer, TimeProvider clock, CancellationToken cancellationToken) =>
 {

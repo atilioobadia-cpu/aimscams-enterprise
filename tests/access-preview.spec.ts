@@ -17,7 +17,7 @@ test('a restored session redirects directly to the dashboard', async ({ page }, 
   }));
 
   await page.goto('/access');
-  await expect(page).toHaveURL(/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText('Reporting is not connected', { exact: false })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('restored-session-dashboard.png') });
 });

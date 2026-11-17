@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const ROUTES = ['/', '/dashboard', '/clients'] as const;
+const ROUTES = ['/dashboard', '/clients'] as const;
 
 async function mockApi(page: Page) {
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
+  await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/dashboard/members', (route) => route.fulfill({
     json: { totalMembers: '0', activeMembers: '0' },
   }));

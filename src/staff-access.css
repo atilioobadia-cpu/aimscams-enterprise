@@ -118,6 +118,35 @@
   box-shadow: inset 0 -2px 0 var(--color-blue);
 }
 
+.session-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.session-lock-card {
+  width: min(100%, 360px);
+  padding: var(--space-6);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-menu);
+  text-align: center;
+}
+
+.session-lock-card h2 {
+  margin: 0 0 var(--space-4);
+}
+
+.session-lock-card .access-field {
+  margin-bottom: var(--space-3);
+}
+
 .access-recovery {
   margin: var(--space-3) 0 0;
   text-align: right;
