@@ -37,8 +37,8 @@
 | 33 | /active-campaigns | NOT_STARTED |
 | 34 | /business-account | NOT_STARTED |
 | 35 | /campaigns | NOT_STARTED |
-| 36 | /clients | NOT_STARTED |
-| 37 | /dashboard | NOT_STARTED |
+| 36 | /clients | IN_PROGRESS (list done; detail, create, edit, groups, documents pending) |
+| 37 | /dashboard | IN_PROGRESS (member totals done; loan, savings and portfolio metrics pending) |
 | 38 | /import | NOT_STARTED |
 | 39 | /import-account | NOT_STARTED |
 | 40 | /import-account-new | NOT_STARTED |

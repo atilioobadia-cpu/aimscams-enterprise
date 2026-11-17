@@ -2,16 +2,23 @@
 
 ## Status: IN PROGRESS
 
-### Completed milestones
-- Authentication system (login, OTP, password reset, session lock, lockout) — verified.
-- Enterprise database connection and migrations.
-- Member totals on dashboard.
-- Loan data model and endpoints.
-- Shell session lock overlay.
+Plan: `REPLICATION_PLAN.md`. Per-page truth: `SOURCE_PAGE_INVENTORY.md`.
 
-### Current focus
-- Source system discovery and replication planning.
+### Completed milestones
+
+- Authentication system: login, OTP, password reset, session lock, escalating lockout.
+- Enterprise database connection and migrations.
+- Shell navigation without full page reloads.
+- Dashboard member totals from the database.
+- Clients list from the database, grant-checked and institution-scoped.
+- Loan entity, service and endpoints (not yet in the UI).
+
+### Current phase
+
+- Phase 0 - application foundation (routing, guard, API client, UI primitives,
+  permission-aware navigation).
 
 ### Next
-- Replicate source navigation, pages, and workflows into the enterprise frontend.
-- Connect all modules to the enterprise database.
+
+- Phase 1 - settings and master data, then clients, savings, loans, transactions,
+  accounting, requests, messages, campaigns, imports, reports, dashboard.
