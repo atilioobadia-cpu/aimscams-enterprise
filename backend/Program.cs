@@ -537,12 +537,28 @@ app.MapGet("/api/accounting/cash-bank-accounts", async (HttpContext context, Cas
     return Results.Ok(accounts);
 }).RequireAuthorization();
 
+app.MapPut("/api/accounting/cash-bank-accounts/{id:guid}", async (HttpContext context, Guid id, CashBankAccountInput input, CashBankAccountService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var updated = await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
+    return updated is null ? Results.NotFound() : Results.Ok(updated);
+}).RequireAuthorization();
+
 app.MapGet("/api/accounting/tax-rates", async (HttpContext context, TaxRateService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var taxRates = await service.ListAsync(user.InstitutionId, cancellationToken);
     return Results.Ok(taxRates);
+}).RequireAuthorization();
+
+app.MapPost("/api/accounting/tax-rates", async (HttpContext context, TaxRateInput input, TaxRateService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
+    return Results.Created($"/api/accounting/tax-rates/{created.Id}", created);
 }).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>

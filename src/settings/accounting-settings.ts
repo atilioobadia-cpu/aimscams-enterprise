@@ -1,4 +1,4 @@
-import { apiGet } from '../api/client';
+import { apiGet, apiSend } from '../api/client';
 
 export type CoaGroup = {
   id: string;
@@ -93,6 +93,20 @@ export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAcco
   return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
 }
 
+export function updateCashBankAccount(id: string, input: { name: string; type: string; accountCode: string }): Promise<CashBankAccount> {
+  return apiSend<CashBankAccount>('PUT', `/api/accounting/cash-bank-accounts/${encodeURIComponent(id)}`, input);
+}
+
 export function listTaxRates(signal?: AbortSignal): Promise<TaxRate[]> {
   return apiGet<TaxRate[]>('/api/accounting/tax-rates', signal);
+}
+
+export function createTaxRate(input: {
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+  components: { name: string; code: string; rate: number; ledgerCode: string }[];
+}): Promise<TaxRate> {
+  return apiSend<TaxRate>('POST', '/api/accounting/tax-rates', input);
 }

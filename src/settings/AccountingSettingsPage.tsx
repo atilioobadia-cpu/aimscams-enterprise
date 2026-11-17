@@ -4,7 +4,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, updateCashBankAccount, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, updateCashBankAccount, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
 import './branches.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
@@ -30,6 +30,11 @@ export default function AccountingSettingsPage() {
   const [editType, setEditType] = useState('');
   const [editLedgerCode, setEditLedgerCode] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showTaxRateDialog, setShowTaxRateDialog] = useState(false);
+  const [taxRateName, setTaxRateName] = useState('');
+  const [taxRateCode, setTaxRateCode] = useState('');
+  const [taxRateDescription, setTaxRateDescription] = useState('');
+  const [taxRateActive, setTaxRateActive] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -93,6 +98,29 @@ export default function AccountingSettingsPage() {
     }
   }
 
+  async function saveTaxRate() {
+    setSaving(true);
+    try {
+      await createTaxRate({
+        name: taxRateName,
+        code: taxRateCode,
+        description: taxRateDescription || null,
+        isActive: taxRateActive,
+        components: [],
+      });
+      setShowTaxRateDialog(false);
+      setTaxRateName('');
+      setTaxRateCode('');
+      setTaxRateDescription('');
+      setTaxRateActive(true);
+      await load();
+    } catch {
+      // ignore
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} />
@@ -132,7 +160,7 @@ export default function AccountingSettingsPage() {
             setEditLedgerCode(acct.accountCode);
           }} />
         ) : tab === 'taxRates' ? (
-          <TaxRatesTab taxRates={taxRates} />
+          <TaxRatesTab taxRates={taxRates} onAdd={() => setShowTaxRateDialog(true)} />
         ) : (
           <EmptyState
             title={`${TABS.find((t) => t.id === tab)?.label} is not available yet.`}
@@ -177,6 +205,42 @@ export default function AccountingSettingsPage() {
               placeholder="Select or type to search"
             />
           </div>
+        </div>
+      </Modal>
+
+      <Modal
+        title="Add tax rate"
+        open={showTaxRateDialog}
+        onClose={() => setShowTaxRateDialog(false)}
+        footer={(
+          <>
+            <button type="button" className="button-secondary" onClick={() => setShowTaxRateDialog(false)}>Cancel</button>
+            <button type="button" className="button-primary" disabled={saving || !taxRateName || !taxRateCode} onClick={() => void saveTaxRate()}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+          </>
+        )}
+      >
+        <div className="branch-section-body">
+          <div className="branch-field">
+            <span>Name *</span>
+            <input className="input" value={taxRateName} onChange={(e) => setTaxRateName(e.target.value)} />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>Code *</span>
+            <input className="input" value={taxRateCode} onChange={(e) => setTaxRateCode(e.target.value)} />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>Description</span>
+            <input className="input" value={taxRateDescription} onChange={(e) => setTaxRateDescription(e.target.value)} />
+          </div>
+          <label className="branch-check" style={{ marginTop: 'var(--space-3)' }}>
+            <input type="checkbox" checked={taxRateActive} onChange={(e) => setTaxRateActive(e.target.checked)} />
+            <span><strong>Active</strong></span>
+          </label>
+          <p className="branch-section-note" style={{ marginTop: 'var(--space-3)' }}>
+            Tax components can be added after creating the tax rate.
+          </p>
         </div>
       </Modal>
     </>
@@ -329,9 +393,16 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
   );
 }
 
-function TaxRatesTab({ taxRates }: { taxRates: TaxRate[] }) {
+function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => void }) {
   if (taxRates.length === 0) {
-    return <EmptyState title="No tax rates." description="No tax rates are configured for this institution." />;
+    return (
+      <>
+        <EmptyState title="No tax rates." description="No tax rates are configured for this institution." />
+        <div style={{ marginTop: 'var(--space-3)' }}>
+          <button type="button" className="button-primary" onClick={onAdd}>Add tax rate</button>
+        </div>
+      </>
+    );
   }
   return (
     <div className="branch-section-body">
