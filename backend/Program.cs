@@ -64,6 +64,7 @@ builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<BranchService>();
+builder.Services.AddScoped<OrganisationSettingsService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -458,6 +459,36 @@ app.MapPut("/api/settings/branches/{id:guid}", async (HttpContext context, Guid 
     {
         return Results.Conflict(new { error = error.Message });
     }
+}).RequireAuthorization();
+
+app.MapGet("/api/settings/account", async (HttpContext context, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var organisation = await settings.GetAsync(user.InstitutionId, cancellationToken);
+    return organisation is null ? Results.NotFound() : Results.Ok(organisation);
+}).RequireAuthorization();
+
+app.MapGet("/api/settings/account/online-collection", async (HttpContext context, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
+    if (user is null)
+    {
+        return Results.Forbid();
+    }
+
+    var organisation = await settings.GetAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(new
+    {
+        preferredSavingProductId = organisation?.PreferredSavingProductId,
+        preferredSavingProductName = (string?)null,
+        savingProducts = Array.Empty<object>(),
+        id = 0,
+    });
 }).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>

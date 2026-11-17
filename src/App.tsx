@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import ClientsPreview from './ClientsPreview';
 import DashboardPreview from './DashboardPreview';
+import AccountSettingsPage from './settings/AccountSettingsPage';
 import BranchListPage from './settings/BranchListPage';
 import BranchWizardPage from './settings/BranchWizardPage';
 import ShellLayout from './ShellLayout';
@@ -19,6 +20,7 @@ import { ToastProvider } from './ui/Toast';
 const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactNode> = {
   '/dashboard': () => <DashboardPreview />,
   '/clients': () => <ClientsPreview />,
+  '/settings/account': () => <AccountSettingsPage />,
   '/settings/branch': () => <BranchListPage />,
   '/settings/branch/add': () => <BranchWizardPage />,
   '/settings/branch/edit/:id': (params) => <BranchWizardPage branchId={params.id} />,

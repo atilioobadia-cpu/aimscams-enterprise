@@ -174,6 +174,38 @@ Unverified behaviour:
   the captured screenshots show Details and Opening hours on separate screens.
 - Permission differences between roles for create and edit.
 
+## Page E-004 - General settings
+
+| Field | Value |
+|---|---|
+| Route | `/settings/account` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` (`101457`) |
+
+Observed structure:
+
+- Heading `General` / `General Settings` with two tabs: `Info` and `Appearance`.
+- Info tab (read-only): Credit Union Name, Description, Address, Registration Number,
+  License Number, Tax Number, Module Type, Mode, Stage, KYC Status, Wakandi Id,
+  Transaction PIN (with `Update PIN` action), and an Online collections section with
+  `Preferred savings product for online payments` and an `Edit` action.
+- Appearance tab: appearance style presets (Wakandi / Modern / Classic), dark mode
+  toggle, primary color picker (10 colors), UI scale slider, `Reset to Defaults` and
+  `Save Settings`.
+
+Network:
+
+- `GET /cams-service/v2/settings/account/0` returns the organisation record.
+- `GET /cams-service/v2/settings/account/online-collection/0` returns the preferred
+  savings product and the list of saving products.
+
+Unverified behaviour:
+
+- Whether `Update PIN` and online-collection `Edit` persist server-side; their payloads
+  were not captured (read-only inspection).
+- Where appearance preferences are persisted (client vs server).
+
 ## Entry template
 
 ```

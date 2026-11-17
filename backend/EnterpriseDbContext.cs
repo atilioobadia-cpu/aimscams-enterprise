@@ -22,6 +22,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<BranchScheduleDay> BranchScheduleDays => Set<BranchScheduleDay>();
     public DbSet<BranchSpecialDate> BranchSpecialDates => Set<BranchSpecialDate>();
+    public DbSet<OrganisationSettings> OrganisationSettings => Set<OrganisationSettings>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -84,6 +85,20 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_BranchSpecialDate_Hours",
                 "\"IsClosed\" OR (\"OpenMinute\" IS NOT NULL AND \"CloseMinute\" IS NOT NULL AND \"CloseMinute\" > \"OpenMinute\")"));
+        });
+        builder.Entity<OrganisationSettings>(entity =>
+        {
+            entity.HasKey(settings => settings.InstitutionId);
+            entity.Property(settings => settings.Name).HasMaxLength(128).IsRequired();
+            entity.Property(settings => settings.Description).HasMaxLength(512);
+            entity.Property(settings => settings.Address).HasMaxLength(256);
+            entity.Property(settings => settings.RegistrationNumber).HasMaxLength(64);
+            entity.Property(settings => settings.LicenceNumber).HasMaxLength(64);
+            entity.Property(settings => settings.TaxNumber).HasMaxLength(64);
+            entity.Property(settings => settings.ModuleTypeName).HasMaxLength(64);
+            entity.Property(settings => settings.Mode).HasMaxLength(32);
+            entity.Property(settings => settings.WakandiId).HasMaxLength(64);
+            entity.Property(settings => settings.Mpin).HasMaxLength(64);
         });
         builder.Entity<Loan>(entity =>
         {
