@@ -244,6 +244,55 @@ Unverified / blocked:
   `planned` until those modules are built; implementing it now would require
   inventing the underlying accounting data model.
 
+## Page E-006 - User management
+
+| Field | Value |
+|---|---|
+| Route | `/settings/administrator`, `/settings/administrator/add`, `/settings/administrator/edit/{id}` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure, list:
+
+- Heading `User Management` with a `NewUser` action.
+- Toolbar: search input and `Add Filters` combobox.
+- Columns: Email Address, Full Name, Phone Number, Status, Role Name, row actions.
+- Rows: 19 users, 10 per page with pagination.
+- Row action menu: Edit, Delete.
+
+Observed structure, new user:
+
+- Route `/settings/administrator/add`.
+- Fields: Email Address (required), with a `Using Phone Number` toggle.
+- Cancel and Next (disabled until email entered).
+
+Observed structure, edit user (`/settings/administrator/edit/{id}`):
+
+- Sections (expandable): User details, Roles, Branch Access, WBA Access, Teller.
+- User details: Name (required), Middle Name, Surname (required), Email Address (required,
+  disabled), Country code (combobox, disabled), Phone Number (disabled), Is Active (checkbox).
+- Roles: checkboxes for all roles (Client Manager, Admin, Loan Officer, General Manager,
+  Credit Committee, Auditor, Board Member, Accountant, Credit Officer, Board Member
+  Representative, Teller, CEO, Branch Manager, Managing Director, Director).
+- Branch Access: multi-select combobox (Main Branch, MFSL ARUSHA, MFSL MWANZA).
+- WBA Access: Has WBA Access (checkbox).
+- Teller: Is Teller (checkbox).
+- Navigation: Back/Next between sections, Cancel/Save at the end.
+
+Network:
+
+- `GET /cams-service/v2/administrator/schema` returns create fields (name, middleName,
+  surname, emailAddress, countryCode, phoneNumber, roleNames, hasWBAAccess, isTeller).
+- `GET /cams-service/v2/administrator` returns the user list.
+- `GET /cams-service/v2/administrator/{id}` returns one user.
+
+Unverified behaviour:
+
+- Whether Delete removes the user or deactivates them.
+- The `allowAdminLogin` and `hasAccessToAllBranches` fields.
+- The `tellerInformation` structure.
+
 ## Entry template
 
 ```
