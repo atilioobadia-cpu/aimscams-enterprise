@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
 import './branches.css';
@@ -116,22 +117,25 @@ export default function AccountingSettingsPage() {
 
 function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
   const [selected, setSelected] = useState('');
+  const options: SearchableOption[] = ledgers.map((ledger) => ({
+    value: ledger.code,
+    label: `${ledger.code} ${ledger.name}`,
+  }));
   return (
     <div className="branch-section-body">
       <p className="branch-section-note">
         Select the ledger code used to post inter-branch transactions.
       </p>
-      <label className="branch-field" style={{ maxWidth: 360 }}>
+      <div className="branch-field" style={{ maxWidth: 360 }}>
         <span>Inter-branch ledger code</span>
-        <select className="input" value={selected} onChange={(event) => setSelected(event.target.value)}>
-          <option value="">Select option</option>
-          {ledgers.map((ledger) => (
-            <option key={ledger.id} value={ledger.code}>
-              {ledger.code} {ledger.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <SearchableSelect
+          options={options}
+          value={selected}
+          onChange={setSelected}
+          placeholder="Select or type to search"
+          aria-label="Inter-branch ledger code"
+        />
+      </div>
       <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
         <div className="branch-form-footer-start">
           <button type="button" className="button-secondary" onClick={() => setSelected('')}>Reset</button>
@@ -282,7 +286,7 @@ function TaxRatesTab({ taxRates }: { taxRates: TaxRate[] }) {
       </div>
       {taxRates.map((tr) => (
         tr.components.length > 0 && (
-          <div key={tr.id + '-components'} style={{ marginTop: 'var(--space-3)' }}>
+          <div key={`${tr.id}-components`} style={{ marginTop: 'var(--space-3)' }}>
             <h4 style={{ marginBottom: 'var(--space-2)' }}>{tr.name} - Tax Components</h4>
             <div className="branch-table-wrap">
               <table className="branch-table">
