@@ -53,6 +53,25 @@ export type CashBankAccount = {
   accountCode: string;
 };
 
+export type TaxComponent = {
+  id: string;
+  taxRateId: string;
+  name: string;
+  code: string;
+  rate: number;
+  ledgerCode: string;
+};
+
+export type TaxRate = {
+  id: string;
+  institutionId: string;
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+  components: TaxComponent[];
+};
+
 export function listCoaGroups(signal?: AbortSignal): Promise<CoaGroup[]> {
   return apiGet<CoaGroup[]>('/api/accounting/groups', signal);
 }
@@ -72,4 +91,8 @@ export function listAccountingCategories(signal?: AbortSignal): Promise<Accounti
 
 export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {
   return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
+}
+
+export function listTaxRates(signal?: AbortSignal): Promise<TaxRate[]> {
+  return apiGet<TaxRate[]>('/api/accounting/tax-rates', signal);
 }

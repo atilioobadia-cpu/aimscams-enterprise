@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate } from './accounting-settings';
 import './branches.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
@@ -22,6 +22,7 @@ export default function AccountingSettingsPage() {
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
   const [categories, setCategories] = useState<AccountingCategory[]>([]);
   const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
+  const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -37,17 +38,19 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f, c, cb] = await Promise.all([
+      const [l, f, c, cb, tr] = await Promise.all([
         listCoaLedgers('', controller.signal),
         listFinancialYears(controller.signal),
         listAccountingCategories(controller.signal),
         listCashBankAccounts(controller.signal),
+        listTaxRates(controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setLedgers(l);
       setFinancialYears(f);
       setCategories(c);
       setCashBankAccounts(cb);
+      setTaxRates(tr);
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (isApiError(failure) && failure.status === 403) {
@@ -98,6 +101,8 @@ export default function AccountingSettingsPage() {
           <CategoriesTab categories={categories} />
         ) : tab === 'cashBank' ? (
           <CashBankTab accounts={cashBankAccounts} />
+        ) : tab === 'taxRates' ? (
+          <TaxRatesTab taxRates={taxRates} />
         ) : (
           <EmptyState
             title={`${TABS.find((t) => t.id === tab)?.label} is not available yet.`}
@@ -241,6 +246,72 @@ function CashBankTab({ accounts }: { accounts: CashBankAccount[] }) {
       </div>
       <p className="branch-row-count" role="status">
         {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
+      </p>
+    </div>
+  );
+}
+
+function TaxRatesTab({ taxRates }: { taxRates: TaxRate[] }) {
+  if (taxRates.length === 0) {
+    return <EmptyState title="No tax rates." description="No tax rates are configured for this institution." />;
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Tax rates</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Code</th>
+              <th scope="col">Description</th>
+              <th scope="col">Active</th>
+            </tr>
+          </thead>
+          <tbody>
+            {taxRates.map((tr) => (
+              <tr key={tr.id}>
+                <th scope="row">{tr.name}</th>
+                <td>{tr.code}</td>
+                <td>{tr.description || 'N/A'}</td>
+                <td>{tr.isActive ? 'Yes' : 'No'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {taxRates.map((tr) => (
+        tr.components.length > 0 && (
+          <div key={tr.id + '-components'} style={{ marginTop: 'var(--space-3)' }}>
+            <h4 style={{ marginBottom: 'var(--space-2)' }}>{tr.name} - Tax Components</h4>
+            <div className="branch-table-wrap">
+              <table className="branch-table">
+                <caption className="visually-hidden">Tax components for {tr.name}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Rate (%)</th>
+                    <th scope="col">Ledger code</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tr.components.map((comp) => (
+                    <tr key={comp.id}>
+                      <th scope="row">{comp.name}</th>
+                      <td>{comp.code}</td>
+                      <td>{comp.rate}</td>
+                      <td>{comp.ledgerCode}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ))}
+      <p className="branch-row-count" role="status">
+        {taxRates.length} {taxRates.length === 1 ? 'tax rate' : 'tax rates'}
       </p>
     </div>
   );

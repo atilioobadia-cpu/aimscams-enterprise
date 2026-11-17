@@ -674,6 +674,79 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("FinancialYears");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxComponent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("LedgerCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("TaxRateId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaxRateId");
+
+                    b.ToTable("TaxComponents");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Code");
+
+                    b.ToTable("TaxRates");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Auditing.AuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1125,6 +1198,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxComponent", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.TaxRate", null)
+                        .WithMany("Components")
+                        .HasForeignKey("TaxRateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchScheduleDay", b =>
                 {
                     b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
@@ -1192,6 +1274,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxRate", b =>
+                {
+                    b.Navigation("Components");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Branch", b =>

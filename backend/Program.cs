@@ -70,6 +70,7 @@ builder.Services.AddScoped<CoaService>();
 builder.Services.AddScoped<FinancialYearService>();
 builder.Services.AddScoped<AccountingCategoryService>();
 builder.Services.AddScoped<CashBankAccountService>();
+builder.Services.AddScoped<TaxRateService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -534,6 +535,14 @@ app.MapGet("/api/accounting/cash-bank-accounts", async (HttpContext context, Cas
     if (user is null) return Results.Forbid();
     var accounts = await service.ListAsync(user.InstitutionId, cancellationToken);
     return Results.Ok(accounts);
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/tax-rates", async (HttpContext context, TaxRateService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var taxRates = await service.ListAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(taxRates);
 }).RequireAuthorization();
 
 app.MapGet("/api/loans", async (Guid institutionId, Guid? clientId, string? status, LoanService loans, CancellationToken cancellationToken) =>

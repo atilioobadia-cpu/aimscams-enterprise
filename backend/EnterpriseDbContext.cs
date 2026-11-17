@@ -29,6 +29,8 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
     public DbSet<AccountingCategory> AccountingCategories => Set<AccountingCategory>();
     public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
+    public DbSet<TaxRate> TaxRates => Set<TaxRate>();
+    public DbSet<TaxComponent> TaxComponents => Set<TaxComponent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -232,6 +234,23 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(a => a.Type).HasMaxLength(16).IsRequired();
             entity.Property(a => a.AccountCode).HasMaxLength(32).IsRequired();
             entity.HasIndex(a => new { a.InstitutionId, a.AccountNumber }).IsUnique();
+        });
+        builder.Entity<TaxRate>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.Name).HasMaxLength(128).IsRequired();
+            entity.Property(t => t.Code).HasMaxLength(32).IsRequired();
+            entity.Property(t => t.Description).HasMaxLength(512);
+            entity.HasIndex(t => new { t.InstitutionId, t.Code });
+            entity.HasMany(t => t.Components).WithOne().HasForeignKey(c => c.TaxRateId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<TaxComponent>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Name).HasMaxLength(128).IsRequired();
+            entity.Property(c => c.Code).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.LedgerCode).HasMaxLength(32).IsRequired();
         });
     }
 }
