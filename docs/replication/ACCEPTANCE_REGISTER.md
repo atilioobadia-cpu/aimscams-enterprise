@@ -162,7 +162,8 @@ These statuses are not interchangeable.
   click-outside, Escape, per-row binding, item selection, all five page sizes,
   row/count updates and an axe check on an open menu; 102/102 backend tests,
   including five explicit CSRF tests; 0 secret-pattern findings across 315
-  tracked working-tree files; no vulnerable npm or NuGet packages.
+  staged and 316 final committed tracked files; no vulnerable npm or NuGet
+  packages.
 - **Evidence:** `tests/row-actions-and-pagination.spec.ts`,
   `backend.tests/CsrfTokenTests.cs`,
   `evidence/acceptance-2026-11-18/logs/playwright-final-116.log`,

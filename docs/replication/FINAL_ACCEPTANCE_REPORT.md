@@ -105,7 +105,7 @@ All logs are preserved in `evidence/acceptance-2026-11-18/logs/`.
 | Backend tests | 102/102 pass, 0 failed, including five CSRF tests (`backend-tests-row-actions.log`, `csrf-backend-tests.log`) |
 | Backend whitespace | API and test projects both pass, exit 0 (`dotnet-format-api-row-actions.log`, `dotnet-format-tests-row-actions.log`) |
 | NuGet advisories | All four projects pass, no vulnerable packages (`nuget-advisories-row-actions.log`) |
-| Secret scan | 315 tracked working-tree text files, 0 inline secret-pattern findings (`secret-scan-final-staged.log`) |
+| Secret scan | 315 tracked working-tree text files, 0 findings before the documentation commit (`secret-scan-final-staged.log`); 316 tracked files, 0 findings after it (`secret-scan-final-committed.log`) |
 | Database rehearsal | 26 migrations, 40 tables, schema fingerprint `494508ca72cf906c91bc0d9fdeb023de6ec7d4e242e04f95c967f639f946e2c8`, restore match `True` (`migration-recovery-verification.json`) |
 
 The default PATH resolves to a .NET host without an SDK; the original failure is

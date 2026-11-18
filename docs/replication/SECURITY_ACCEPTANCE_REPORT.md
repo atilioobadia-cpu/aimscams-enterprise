@@ -16,7 +16,8 @@ acceptance. Passing local tests are not a production security approval.
 - Ran lint, build, npm audit, locked npm restore, locked .NET restore, both
   `dotnet format whitespace` checks and NuGet advisory queries.
 - Scanned the working-tree contents of 315 tracked text files for inline secret
-  patterns without printing values.
+  patterns before the final documentation commit, then 316 files after it;
+  neither scan printed values or found findings.
 - Did not alter live Wakandi, live user access, production data or real
   financial state. No real OTP, password, cookie or token value is reproduced.
 
@@ -67,8 +68,9 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
 
 - CSRF: `evidence/acceptance-2026-11-18/logs/csrf-backend-tests.log` and
   `backend-tests-row-actions.log`.
-- Secret patterns: `secret-scan-row-actions.log` and
-  `secret-scan-final-staged.log`; the latter scanned staged working-tree content.
+- Secret patterns: `secret-scan-row-actions.log`,
+  `secret-scan-final-staged.log` and `secret-scan-final-committed.log`; the latter
+  two scanned staged and final committed working-tree content respectively.
 - NuGet advisories: `nuget-advisories-all.log` and
   `nuget-advisories-row-actions.log`; the successful local run set `DOTNET` to
   `C:\Users\atili\.dotnet\dotnet.exe`.

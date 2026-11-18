@@ -290,6 +290,7 @@ unchanged.
 | Backend whitespace, tests | Equivalent tests-project command | Pass, exit 0. `dotnet-format-tests-row-actions.log` |
 | NuGet advisories | `npm run check:advisories` with `DOTNET` set to `C:\Users\atili\.dotnet\dotnet.exe` | All four projects pass, no vulnerable packages. `nuget-advisories-row-actions.log` |
 | Secret-pattern scan | `npm run scan:secrets` against staged working-tree content | 315 tracked text files, 0 findings. `secret-scan-final-staged.log` |
+| Secret-pattern scan after documentation commit | `npm run scan:secrets` against final tracked working-tree content | 316 tracked text files, 0 findings. `secret-scan-final-committed.log` |
 | UI interaction capture | `node scripts/capture-ui-evidence.mjs` | Menus opened and stayed inside both viewports; page-size `500` selected. `ui-controls-capture.log` and `ui-controls/ui-controls-check.json` |
 
 The full browser log includes Vite proxy `ECONNREFUSED` lines for
