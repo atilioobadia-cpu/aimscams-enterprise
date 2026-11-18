@@ -8,13 +8,15 @@ acceptance. Passing local tests are not a production security approval.
 
 ## Scope and method
 
-- Read backend authorization, authentication, session, messaging and endpoint
-  wiring in `backend/Program.cs`, `backend/Access/`, `backend/Messaging/` and
-  `backend/Auditing/`.
-- Ran 97 backend tests and 110 frontend Playwright tests with synthetic data.
+- Read backend authorization, authentication, session, antiforgery, messaging
+  and endpoint wiring in `backend/Program.cs`, `backend/Access/`,
+  `backend/Messaging/` and `backend/Auditing/`.
+- Ran 102 backend tests, including five explicit CSRF-token tests, and 116
+  frontend Playwright tests with synthetic data.
 - Ran lint, build, npm audit, locked npm restore, locked .NET restore, both
-  `dotnet format whitespace` checks and a NuGet vulnerability query.
-- Scanned tracked text files for inline secret patterns without printing values.
+  `dotnet format whitespace` checks and NuGet advisory queries.
+- Scanned the working-tree contents of 315 tracked text files for inline secret
+  patterns without printing values.
 - Did not alter live Wakandi, live user access, production data or real
   financial state. No real OTP, password, cookie or token value is reproduced.
 
@@ -37,11 +39,11 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
 | Input validation | Fluent validation and DTO annotations are used; `SmtpEmailSender` validates recipient/sender/subject/body and rejects subject CRLF. Synthetic form tests cover required fields. | No live fuzzing or business-validation approval. |
 | SQL injection | Data access uses EF Core/LINQ. The only raw SQL is a fixed advisory-lock statement in `FirstAdministrator.cs:40`; it contains no user input. | No production database probe was performed. |
 | Cross-site scripting | No `dangerouslySetInnerHTML`, `innerHTML`, `eval` or `new Function` usage was found in `src/`. React escapes rendered text. | No live payload test was performed. |
-| CSRF where applicable | Cookie auth is HttpOnly, Secure and SameSite=Strict. No explicit antiforgery-token test exists; this is a residual gap, not a pass. | Production origin/cookie configuration is unverified. |
+| CSRF where applicable | ASP.NET Core antiforgery is enforced for unsafe cookie-authenticated `/api` requests except explicitly anonymous endpoints. The token is served by `GET /api/antiforgery/token` with `no-store`; the cookie is HttpOnly and SameSite=Strict and uses Secure Always outside development. `backend.tests/CsrfTokenTests.cs` proves no-store token issuance, missing-token rejection, valid-token success, cross-cookie-jar rejection and safe GET without a token. Frontend state-changing requests send `RequestVerificationToken`, and the cache is cleared after logout or session expiry. | Production origin, proxy and cookie configuration are unverified. Local CSRF tests pass; this is not production security approval. |
 | Rate limiting | Login and reset services return 429 on throttling; `LoginEndpointTests` covers escalating lockout. Reset endpoints map throttling to 429 and verify/complete lockout to 423. | Real distributed throttling and production limits are unverified. |
 | Sensitive information exposure | Tracked-text scan: 0 inline secret-pattern findings. No credentials, OTPs, cookies or tokens are in docs, logs or commits. `Email:Password` is intentionally absent from appsettings. | Production secret store and TLS chain are unverified. |
 | Audit logs | `AuditEvent` entity, migration and `AuditEventTests` cover actor, target and institution capture. Coverage of every mutation is not established. | Production audit retention and review process are unverified. |
-| Dependency vulnerabilities | `npm audit`: 0 vulnerabilities. `dotnet list package --vulnerable --include-transitive`: no vulnerable packages. Locked npm and .NET restores pass. | No continuous production dependency monitoring is configured. |
+| Dependency vulnerabilities | `npm audit`: 0 vulnerabilities. `dotnet list package --vulnerable --include-transitive`: no vulnerable packages. Locked npm and .NET restores pass. Both advisory checks are wired into CI. | CI checks are point-in-time; no continuous production dependency monitoring is configured. |
 
 ## Additional findings
 
@@ -52,12 +54,33 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
 3. The default PATH resolves to a .NET host without an SDK. Verification used
    `C:\Users\atili\.dotnet\dotnet.exe`; `global.json` was not changed. The PATH
    failure is preserved as a separate log.
-4. Automated axe checks pass, but they do not prove accessibility compliance.
+4. Automated axe checks pass on the foundation and on an open row action menu,
+   but they do not prove accessibility compliance.
 5. Visual review remains a separate, unmet acceptance gate.
+6. Secret-pattern scanning and NuGet advisory checks are now CI gates. They are
+   additional checks, not a complete secret-management or supply-chain audit.
+7. The shared three-dot row menus and page-size selectors were rendered and
+   exercised in Chromium with synthetic data. No actual save, permission or
+   financial workflow was implied by those interactions.
+
+## Evidence for the added gates
+
+- CSRF: `evidence/acceptance-2026-11-18/logs/csrf-backend-tests.log` and
+  `backend-tests-row-actions.log`.
+- Secret patterns: `secret-scan-row-actions.log` and
+  `secret-scan-final-staged.log`; the latter scanned staged working-tree content.
+- NuGet advisories: `nuget-advisories-all.log` and
+  `nuget-advisories-row-actions.log`; the successful local run set `DOTNET` to
+  `C:\Users\atili\.dotnet\dotnet.exe`.
+- Locked restores: `npm-ci-row-actions.log` and `dotnet-restore-row-actions.log`.
+- Interactive controls: `ui-controls-capture.log`,
+  `evidence/acceptance-2026-11-18/ui-controls/ui-controls-check.json` and four
+  desktop/mobile captures.
 
 ## Security determination
 
 **NO-GO for production.** Local authentication, authorization, validation,
-dependency and secret-exposure checks pass with synthetic data. Live/production
-configuration, real delivery, production grant data, CSRF token design, audit
-coverage and human visual review remain unresolved.
+antiforgery, dependency and secret-exposure checks pass with synthetic data.
+Live/production configuration, real delivery, production grant data, production
+CSRF origin/cookie proof, audit coverage and human visual review remain
+unresolved.

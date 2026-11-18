@@ -33,9 +33,9 @@ Final audit: `FINAL_ACCEPTANCE_REPORT.md`. Acceptance decisions:
   import should ever be editable remains open.
 - Added exact header regression coverage in `tests/system-workspaces.spec.ts`
   and updated `tests/helpers/expectations.ts`.
-- Fresh gates passed: frontend lint (85 files), build (2147 modules), 110/110
+- Fresh gates passed: frontend lint (89 files), build (2150 modules), 116/116
   Playwright tests, npm audit 0 vulnerabilities, locked npm restore 78 packages
-  with 0 vulnerabilities, backend locked restore, 97/97 backend tests, both
+  with 0 vulnerabilities, backend locked restore, 102/102 backend tests, both
   whitespace checks, no vulnerable NuGet packages and 0 inline secret findings.
 - Isolated PostgreSQL migration, backup and restore rehearsal passed with
   matching schema fingerprints and restore match `True`. Production provenance
@@ -44,8 +44,14 @@ Final audit: `FINAL_ACCEPTANCE_REPORT.md`. Acceptance decisions:
   headings and labels, 0 console errors and no document-level horizontal
   overflow. Screenshots were captured and technically checked but not visually
   reviewed.
-- The user-requested sidebar footer logo replacement remains uncommitted. It
-  passed the full frontend gate and desktop/mobile browser checks.
+- The user-requested sidebar footer logo replacement was committed separately
+  and passed the full frontend gate and desktop/mobile browser checks.
+- Added ASP.NET Core antiforgery enforcement for unsafe cookie-authenticated API
+  requests, a frontend token helper, and five explicit CSRF backend tests.
+- Added system-wide accessible three-dot row action menus and page-size choices
+  `10, 20, 50, 100, 500`; a read-only audit found no remaining direct
+  multi-action row buttons or stale Playwright locators.
+- Added secret-pattern and NuGet advisory CI gates with preserved local logs.
 
 ### Current phase
 
@@ -62,9 +68,10 @@ work is acceptance, not reachability.
 - Supply authoritative COA/rules and finance sign-off.
 - Confirm production SMTP host/credentials and decide SMS provider/sender.
 - Decide A-06 product disposition (Q-005).
-- Obtain human visual review of all 100 captured images.
-- Commit the footer logo change separately after the acceptance items are
-  closed, then rerun the full gate set before reconsidering a push.
+- Obtain human visual review of all 106 captured images.
+- Confirm production CSRF origin/cookie behavior, secret store and TLS chain.
+- Record the final source and documentation commits, then rerun the full gate
+  set before reconsidering a push.
 
 ### Final determination
 

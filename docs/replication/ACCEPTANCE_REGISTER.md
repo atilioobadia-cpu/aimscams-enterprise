@@ -2,9 +2,9 @@
 
 Final acceptance closure run: 2026-11-18. Branch: `feature/staff-access`.
 Baseline commit: `b5c774e542796c011a29f201b66752be71f70d19`. The seven original
-commits were preserved. Tested source-alignment and A-06 fixes are recorded as
-new logical acceptance work; the user-requested footer logo replacement remains
-uncommitted.
+commits were preserved. Tested source-alignment, A-06, footer logo, CSRF,
+row-action menu, pagination and CI security-gate work are recorded as new logical
+commits.
 
 "Verified" in this register means local evidence exists. It does not mean live,
 business or production acceptance.
@@ -149,6 +149,28 @@ These statuses are not interchangeable.
   `evidence/acceptance-2026-11-18/logs/acceptance-tests.log`.
 - **Remaining dependency:** Owner decision on Q-005. No import pipeline was
   added.
+
+## System-wide interaction and security additions
+
+- **Status:** implemented and locally tested; not a new acceptance item and not
+  production accepted.
+- **Implementation:** shared `src/ui/RowActionsMenu.tsx` for multi-action data
+  rows; shared page-size choices in `src/ui/Pagination.tsx`; ASP.NET Core CSRF
+  token endpoint and unsafe-request middleware in `backend/Program.cs`; frontend
+  `src/api/csrf.ts` helper; secret-pattern and NuGet advisory CI gates.
+- **Verification:** 116/116 Playwright tests, including menu keyboard behavior,
+  click-outside, Escape, per-row binding, item selection, all five page sizes,
+  row/count updates and an axe check on an open menu; 102/102 backend tests,
+  including five explicit CSRF tests; 0 secret-pattern findings across 315
+  tracked working-tree files; no vulnerable npm or NuGet packages.
+- **Evidence:** `tests/row-actions-and-pagination.spec.ts`,
+  `backend.tests/CsrfTokenTests.cs`,
+  `evidence/acceptance-2026-11-18/logs/playwright-final-116.log`,
+  `csrf-backend-tests.log`, `backend-tests-row-actions.log`,
+  `secret-scan-final-staged.log`, `nuget-advisories-row-actions.log`,
+  `ui-controls-capture.log` and `ui-controls/ui-controls-check.json`.
+- **Remaining dependency:** production CSRF origin/cookie proof, human visual
+  review of 106 images, and the unchanged A-01 through A-06 dependencies.
 
 ## Final determination
 

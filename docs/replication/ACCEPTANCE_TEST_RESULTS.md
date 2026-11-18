@@ -216,8 +216,9 @@ the user-supplied `mfsl_logo_systm.png`.
 
 This run closed the A-06 label defect and aligned the accounting and transaction
 grid headers with the captured live Wakandi structures. The seven original
-commits were preserved; the tested fixes are new logical acceptance work. The
-user-requested footer logo replacement remains uncommitted.
+commits were preserved; the tested fixes are new logical acceptance work. At
+this point the user-requested footer logo replacement remained uncommitted; it
+was later committed separately as `aa25779475a6734fe0a786b8a073afc886394a0f`.
 
 Gate logs were copied unchanged from the temporary run directory into
 `evidence/acceptance-2026-11-18/logs/`. Failed and interrupted logs remain
@@ -267,3 +268,41 @@ preserved in the same directory with `-server-unavailable` and
 
 These captures were technically checked but not visually reviewed. See
 `VISUAL_ACCEPTANCE_REGISTER.md`.
+
+## Final interaction and security closure run, 2026-11-18
+
+This run added explicit CSRF-token coverage, a shared three-dot row action menu,
+page-size choices `10, 20, 50, 100, 500`, and secret-pattern and NuGet advisory
+CI gates. The NO-GO decision and all A-01 through A-06 dependencies were kept
+unchanged.
+
+| Gate | Command / evidence | Result |
+|---|---|---|
+| Frontend lint | `npm run lint` | Pass, 89 files, no findings. `lint-final-ui.log`, `lint-row-actions.log` |
+| Frontend build and types | `npm run build` | Pass, 2150 modules, 465.16 kB JS / 42.77 kB CSS. `build-row-actions.log` |
+| Browser and accessibility | `npm test` | Pass, 116/116 tests on desktop and 320px Chromium. `playwright-final-116.log` |
+| Focused row actions | `npx playwright test tests/row-actions-and-pagination.spec.ts` | Pass, 6/6, including an axe check on an open menu. `row-actions-targeted-final.log` |
+| npm audit | `npm audit --audit-level=high` | 0 vulnerabilities. `npm-audit-row-actions.log` |
+| Locked npm restore | `npm ci --ignore-scripts` | 78 packages, 0 vulnerabilities. `npm-ci-row-actions.log` |
+| Backend locked restore | `dotnet restore ... --locked-mode` with `C:\Users\atili\.dotnet\dotnet.exe` | Pass. `dotnet-restore-row-actions.log` |
+| Backend tests | `dotnet test ... --configuration Release --no-restore` | 102/102 pass, including five CSRF tests. `backend-tests-row-actions.log`, `csrf-backend-tests.log` |
+| Backend whitespace, API | `dotnet format whitespace ... --verify-no-changes --no-restore` | Pass, exit 0. `dotnet-format-api-row-actions.log` |
+| Backend whitespace, tests | Equivalent tests-project command | Pass, exit 0. `dotnet-format-tests-row-actions.log` |
+| NuGet advisories | `npm run check:advisories` with `DOTNET` set to `C:\Users\atili\.dotnet\dotnet.exe` | All four projects pass, no vulnerable packages. `nuget-advisories-row-actions.log` |
+| Secret-pattern scan | `npm run scan:secrets` against staged working-tree content | 315 tracked text files, 0 findings. `secret-scan-final-staged.log` |
+| UI interaction capture | `node scripts/capture-ui-evidence.mjs` | Menus opened and stayed inside both viewports; page-size `500` selected. `ui-controls-capture.log` and `ui-controls/ui-controls-check.json` |
+
+The full browser log includes Vite proxy `ECONNREFUSED` lines for
+`/api/antiforgery/token` in tests that mock authenticated APIs but not that
+endpoint. `csrfHeaders()` intentionally returns an empty header set when the
+token endpoint is unavailable, preserving synthetic tests; all tests still
+passed. No test was skipped, disabled, weakened or silenced.
+
+`scripts/capture-ui-evidence.mjs` captured six PNGs in
+`evidence/acceptance-2026-11-18/ui-controls/` at 1440 x 900 and 320 x 720. The
+open menu was 184 x 100 px, contained three items and stayed inside the
+viewport. Computed background was `rgb(51, 51, 51)` and item text was
+`rgb(245, 245, 245)`. Selecting `500` left 12 synthetic rows visible. No console
+or page errors occurred. One `net::ERR_ABORTED` per viewport was a locally
+fulfilled screenshot-route request, not a server failure. These images were
+captured and technically checked but not visually reviewed.

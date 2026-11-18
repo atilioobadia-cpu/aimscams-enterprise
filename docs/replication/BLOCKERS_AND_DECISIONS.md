@@ -34,10 +34,13 @@
 | D-012 | No PostgreSQL schema, data, role or configuration was changed during the final audit. | The isolated database and its data had to remain untouched. | 2026-11-18 |
 | D-013 | Screenshots are recorded as captured and technically checked, not visually reviewed. | Neither the main model nor the subagent can perceive image input; claiming otherwise would be false. | 2026-11-18 |
 | D-014 | Final push recommendation is NO-GO until A-01 through A-06 are closed. | External evidence, owner approval and a source-code decision remain outstanding. | 2026-11-18 |
-| D-015 | Replace the sidebar footer words with the existing MFSL logo as uncommitted working-tree work. | The user requested the replacement, but the seven-commit boundary had to remain intact; the change passed the full frontend gate and browser checks and must be committed later. | 2026-11-18 |
+| D-015 | Replace the sidebar footer words with the existing MFSL logo and commit the change separately. | The user requested the replacement, the seven-commit boundary stayed intact, and the change passed the full frontend gate and browser checks before its separate commit. | 2026-11-18 |
 | D-016 | Render `transactionImport` as a synthetic read-only workspace and remove the create label. | No source import endpoint or pipeline exists; implying an editable import would be false. Owner disposition remains open. | 2026-11-18 |
 | D-017 | Use source-aligned grid headers and `TSh minor units` amount labels for accounting and transaction workspaces. | Page structure came from live Wakandi; integer minor units must remain explicit. | 2026-11-18 |
 | D-018 | Treat the isolated migration/backup/restore rehearsal as implementation evidence only, not production acceptance. | A passing local rehearsal does not establish production provenance or DBA approval. | 2026-11-18 |
+| D-019 | Use one shared three-dot `RowActionsMenu` for all multi-action data rows and expose page sizes `10, 20, 50, 100, 500` with default 10. | The user requested one interaction pattern across the system and explicit pagination choices; shared controls make keyboard behavior and regression coverage consistent. | 2026-11-18 |
+| D-020 | Enforce ASP.NET Core antiforgery tokens on unsafe cookie-authenticated `/api` requests and keep anonymous reset/login endpoints outside the middleware. | Cookie SameSite is defense in depth, not a complete CSRF control; anonymous flows must remain available while authenticated state-changing requests are protected. | 2026-11-18 |
+| D-021 | Add secret-pattern and NuGet advisory checks to CI while recording that they are point-in-time gates. | The earlier gates covered npm advisories only; the added checks strengthen coverage without claiming a complete supply-chain audit. | 2026-11-18 |
 
 ## Open questions for the owner
 

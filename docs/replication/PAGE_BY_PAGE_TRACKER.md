@@ -16,8 +16,8 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 | Phase | All registered top-level routes implemented and browser-verified |
 | Module | Cross-module |
 | Page | 37 canonical top-level routes plus 9 registered child routes |
-| Last completed step | Final acceptance closure 2026-11-18: source-aligned accounting/transaction headers and the A-06 read-only fix were implemented and tested. Fresh gates: lint 85 files, build 2147 modules, 110/110 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restore, 97/97 backend tests, both whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Isolated migration/backup/restore rehearsal passed. Exact runs in `ACCEPTANCE_TEST_RESULTS.md`. |
-| Outstanding work | A-01 through A-06 in `ACCEPTANCE_REGISTER.md`: live reset, transaction/ledger rules, production migration provenance/DBA sign-off, COA sign-off, production messaging and A-06 owner disposition (the label defect itself is fixed). The footer change must be committed in a future change. |
+| Last completed step | System-wide three-dot row actions, page-size choices `10, 20, 50, 100, 500`, CSRF enforcement and secret/NuGet CI gates were implemented and tested. Fresh gates: lint 89 files, build 2150 modules, 116/116 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restore, 102/102 backend tests, both whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Isolated migration/backup/restore rehearsal remains passed. Exact runs in `ACCEPTANCE_TEST_RESULTS.md`. |
+| Outstanding work | A-01 through A-06 in `ACCEPTANCE_REGISTER.md`: live reset, transaction/ledger rules, production migration provenance/DBA sign-off, COA sign-off, production messaging and A-06 owner disposition (the label defect itself is fixed). Production CSRF/security configuration and human visual review remain open. |
 | Next page | No unimplemented registered route. Remaining work is acceptance, not reachability. |
 | Blocking issue | NO-GO: external live/production evidence, finance/business approval and human visual review are missing; screenshots were captured and technically checked but not visually reviewed |
 
@@ -69,7 +69,7 @@ dimensions and non-flat content; this is not a human-style visual review. See
 ## Sidebar footer check, 2026-11-18
 
 The footer text "AIMSCAMS Enterprise" was replaced with the existing MFSL logo
-image in the uncommitted working tree. Browser evidence is
+image and committed separately. Browser evidence is
 `C:\Users\atili\AppData\Local\Temp\opencode\footer-browser-check.json` plus its
 desktop and mobile PNGs. At 1440 x 900 the image is 36 x 36 px with bottom 892;
 at 320 x 720 it is 28 x 28 px with bottom 716. Neither viewport had horizontal
@@ -96,6 +96,23 @@ Fresh gates passed with 110/110 frontend tests and 97/97 backend tests. Browser
 captures are in `evidence/acceptance-2026-11-18/`; failed attempts are preserved
 separately. These are source-structure and DOM checks, not visual review or
 financial acceptance.
+
+## System-wide row actions and pagination, 2026-11-18
+
+Multi-action data rows across savings, loan applications, generic workspaces,
+accounting settings, branches, products, roles and users now use one accessible
+`RowActionsMenu` component. A read-only audit found no remaining direct
+multi-action row buttons, no stale Playwright locators and no wrong-row handler
+bindings. Applicable lists use the shared `Pagination` component with choices
+`10, 20, 50, 100, 500` and a default of 10.
+
+`tests/row-actions-and-pagination.spec.ts` covers menu labels and options,
+keyboard navigation, Escape, click-outside, per-row binding, item selection,
+all five page sizes and row/count updates. An axe test covers the open menu.
+Chromium captures at 1440 x 900 and 320 x 720 are in
+`evidence/acceptance-2026-11-18/ui-controls/`; menu bounds, item counts and
+computed colors are in `ui-controls-check.json`. These are interaction and DOM
+checks, not visual review or workflow approval.
 
 ## Tracker
 
