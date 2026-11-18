@@ -34,14 +34,18 @@ preserved as the original gap record.
 
 | Requirement | Live Wakandi | Original AIMSCams | Enterprise | Required action |
 |---|---|---|---|---|
-| Total members | Observed | `dashboard.service.ts` | Implemented from DB | Done |
-| Outstanding principal | Observed | `dashboard.service.ts` | Unavailable | Implement after loans phase |
-| Principal in arrears | Observed | `dashboard.service.ts` | Unavailable | Port rule from source |
-| Clients in arrears | Observed | `dashboard.service.ts` | Unavailable | Port rule from source |
-| Funds in vs out | Observed | Client-side chart | Missing | Implement after transactions |
-| Savings, shares and loans | Observed | Source data | Missing | Implement after savings and loans |
-| PAR buckets | Observed | Client-side chart | Missing | Implement after loans and classification |
-| Tabs Overview/Members/Loans | Observed | Present | Only one view | Implement three views |
+| Total members | Observed | `dashboard.service.ts` | Real DB aggregate, verified against direct SQL | Done for implementation |
+| Active and new members | Observed | `dashboard.service.ts` | Real DB aggregate from `Clients.Status` and `JoinedAt` | Owner confirmation of status and period semantics |
+| Loans disbursed and principal disbursed | Observed | `dashboard.service.ts` | Real DB aggregate from `Loans`, shown as integer minor units | Owner confirmation of product and period presentation |
+| Loan applications and stages | Observed | `dashboard.service.ts` | Real DB aggregate from `LoanApplications` | Owner confirmation of stage vocabulary |
+| Outstanding principal | Observed | `dashboard.service.ts` | Unavailable with reason | Obtain authoritative balance definition and source data |
+| Principal in arrears | Observed | `dashboard.service.ts` | Unavailable with reason | Port approved rule from source |
+| Clients in arrears | Observed | `dashboard.service.ts` | Unavailable; overdue loan accounts shown as a separate metric | Obtain approved arrears classification |
+| Funds in vs out | Observed | Client-side chart | Unavailable with reason | Implement after collections and savings data exist |
+| Savings and shares | Observed | Source data | Unavailable with reason | Implement after savings and share records exist |
+| PAR buckets | Observed | Client-side chart | Unavailable with reason | Obtain approved cutoffs, basis and arrears amounts |
+| Growth, churn and segmentation | Observed | Source data | Unavailable with reason | Obtain status history and demographic reporting rules |
+| Tabs Overview/Members/Loans | Observed | Present | Three views present, backed by report data | Human visual review and owner sign-off |
 
 ## Clients
 

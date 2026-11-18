@@ -16,7 +16,7 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 | Phase | All registered top-level routes implemented and browser-verified |
 | Module | Cross-module |
 | Page | 37 canonical top-level routes plus 9 registered child routes |
-| Last completed step | Independent audit remediation was committed. System-wide three-dot row actions, page-size choices `10, 20, 50, 100, 500`, CSRF enforcement and secret/NuGet CI gates remain in place. Fresh gates: lint 89 files, build 2150 modules, 116/116 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restore, Release backend tests 114/114, four project-scoped whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Reporting integration passed on a disposable cluster; bootstrap integration remains a remote-CI gate. The isolated migration rehearsal covers 27 migrations. Exact runs are in `ACCEPTANCE_TEST_RESULTS.md`. |
+| Last completed step | Independent audit remediation and the database-backed Dashboard report were committed. System-wide three-dot row actions, page-size choices `10, 20, 50, 100, 500`, CSRF enforcement and secret/NuGet CI gates remain in place. Final gates: lint 89 files, build 2150 modules, 120/120 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restores, Release backend tests 118/118, four project-scoped whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Reporting integration passed on a disposable cluster; bootstrap integration remains a remote-CI gate. The isolated migration rehearsal covers 27 migrations. A real disposable-database session verified 8/8 Dashboard metrics and 5/5 charts against direct SQL. Exact runs are in `ACCEPTANCE_TEST_RESULTS.md`. |
 | Outstanding work | A-01 through A-06 in `ACCEPTANCE_REGISTER.md`: live reset, transaction/ledger rules, production migration provenance/DBA sign-off, COA sign-off, production messaging and A-06 owner disposition. The audit also requires decisions on branch scope, session lock/reauth, loan-approval state and self-approval rules, charge/product selection, reset audit controls and OTP resend invalidation. Production CSRF/security configuration and human visual review remain open. |
 | Next page | No unimplemented registered route. Remaining work is acceptance, not reachability. |
 | Blocking issue | NO-GO: external live/production evidence, finance/business approval and human visual review are missing; screenshots were captured and technically checked but not visually reviewed |
@@ -126,6 +126,26 @@ posting. The detailed source lane is recorded in the private audit note under
 `docs/local/audits/DEEP-AUDIT.md`; the shareable decision is in
 `INDEPENDENT_AUDIT_AND_GO_NO_GO_REPORT.md`. This confirms that visually complete
 screens must not be treated as functionally complete.
+
+## Dashboard real-data verification, 2026-11-18
+
+The Dashboard no longer contains user-facing synthetic values, filters, notes or
+chart data. Overview, Members and Loans render only validated values from
+`GET /api/dashboard/reports`. Eight metrics and five charts are computed from
+scoped database records; 25 unsupported panels carry explicit reasons and are
+not approximated.
+
+A real sign-in challenge was created and consumed in the disposable
+`aimscams_manual_audit_20261118` database. The issued session cookie was used to
+call the report endpoint, which returned HTTP 200. Independent SQL aggregates
+matched all 8/8 metrics and 5/5 charts. Sanitized evidence is
+`evidence/acceptance-2026-11-18/dashboard-comparison/REAL_DATABASE_REPORT_VERIFICATION.json`;
+the bundle/schema/implementation analysis is in the same directory's
+`FINDINGS.md`. The preserved development database was not modified.
+
+This establishes data connectivity only. Dashboard metric definitions, filter
+behavior, period semantics, minor-unit presentation, unsupported-panel
+disposition and human visual review remain owner-gated.
 
 ## Tracker
 

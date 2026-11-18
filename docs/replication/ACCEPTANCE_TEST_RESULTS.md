@@ -318,3 +318,43 @@ viewport. Computed background was `rgb(51, 51, 51)` and item text was
 or page errors occurred. One `net::ERR_ABORTED` per viewport was a locally
 fulfilled screenshot-route request, not a server failure. These images were
 captured and technically checked but not visually reviewed.
+
+## Dashboard real-data verification and final gate run, 2026-11-18
+
+Code commit `9f0c7bf291c7d8a33fa8452b1dd5d253656d7114` removed every
+user-facing synthetic Dashboard value, filter, note and chart series.
+Overview, Members and Loans now render only validated responses from
+`GET /api/dashboard/reports`. Eight metrics and five charts are computed from
+scoped database records; 25 unsupported panels return explicit `unavailable`
+reasons.
+
+A real sign-in challenge was created and consumed in the disposable
+`aimscams_manual_audit_20261118` database. The issued session cookie was used
+for the report request, which returned HTTP 200. Independent SQL aggregates
+matched all 8/8 metrics and 5/5 charts. The sanitized result is
+`evidence/acceptance-2026-11-18/dashboard-comparison/REAL_DATABASE_REPORT_VERIFICATION.json`.
+No credential, OTP, cookie, token, customer name or financial value from that
+session was recorded.
+
+| Gate | Command / evidence | Result |
+|---|---|---|
+| Locked npm restore | `npm ci --ignore-scripts` | Pass, 78 packages, 0 vulnerabilities. `audit-dashboard-final-npm-ci.log` |
+| Frontend lint | `npm run lint` | Pass, 89 files, no findings. `audit-dashboard-final-frontend-lint.log` |
+| Frontend build and types | `npm run build` | Pass, 2150 modules. `audit-dashboard-final-frontend-build.log` |
+| Browser and accessibility | `npm test` | Pass, 120/120 tests on desktop and 320px Chromium. `audit-dashboard-final-playwright.log` |
+| npm dependency audit | `npm audit --audit-level=high` | 0 vulnerabilities. `audit-dashboard-final-npm-audit.log` |
+| Secret-pattern scan | `npm run scan:secrets` | 321 tracked text files, 0 findings. `audit-dashboard-final-secret-scan.log` |
+| Secret scan after final documentation edits | `npm run scan:secrets` | 323 tracked text files, 0 findings. The two extra files are the tracked dashboard report implementation and its test file. `audit-dashboard-final-secret-scan-after-final-docs.log` |
+| NuGet advisories | `npm run check:advisories` | Pass for all four projects. `audit-dashboard-final-nuget-advisories.log` |
+| Backend locked restores | `dotnet restore ... --locked-mode` with `C:\Users\atili\.dotnet\dotnet.exe` | Pass for tests and both integration projects. `audit-dashboard-final-backend-restore-*.log` |
+| Backend tests | `dotnet test ... --configuration Release --no-restore` | 118/118 pass. `audit-dashboard-final-backend-tests.log` |
+| Backend whitespace | `dotnet format whitespace ... --verify-no-changes --no-restore` | Pass for API, tests and both integration projects. `audit-dashboard-final-whitespace-*.log` |
+| Isolated migration, backup and restore | `migration-recovery-verification.ps1` | Pass, 27 migrations, 40 tables, matching fingerprints, restore match `True`. `AUDIT_DASHBOARD_FINAL_MIGRATION_RECOVERY.json` |
+| Real dashboard database comparison | `verify-dashboard-report.ps1` | Pass, report status 200, 8/8 metrics and 5/5 charts match direct SQL. `REAL_DATABASE_REPORT_VERIFICATION.json` |
+
+`audit-dashboard-final-gate-summary.txt` records exit code 0 for every gate in
+the final local sequence. The reporting integration passed locally against a
+disposable PostgreSQL cluster. Bootstrap integration remains a remote-CI gate
+because this Windows environment has no usable Linux pseudo-terminal. No push,
+merge, deployment, production change, real financial transaction or real
+notification was performed. The NO-GO decision is unchanged.

@@ -1,7 +1,8 @@
 # Independent audit and GO/NO-GO report
 
 Audit date: 2026-11-18. Branch: `feature/staff-access`. Code remediation commit:
-`092b731a158249b88063fef33212cd38575701a8`. Baseline before this audit cycle:
+`092b731a158249b88063fef33212cd38575701a8`. Dashboard implementation commit:
+`9f0c7bf291c7d8a33fa8452b1dd5d253656d7114`. Baseline before this audit cycle:
 `d55a38457ab1a40c1699e5db7aa73baef67c0f18`. This is the authoritative A–O
 closure report. Earlier acceptance reports remain preserved as historical
 evidence.
@@ -19,9 +20,13 @@ real financial transaction or real notification was performed.
 
 The locally fixed items are: institution-scoped loan authorization and
 permission checks; loan-application create/reject permissions; deterministic OTP
-expiry; password-reset grant concurrency; five-minute OTP copy; and the
-acceptance-document accuracy defects. The remaining defects need business or
-architecture decisions and are listed in sections H, I and L.
+expiry; password-reset grant concurrency; five-minute OTP copy; the
+acceptance-document accuracy defects; and removal of all user-facing synthetic
+Dashboard values, filters, notes and chart data. The Dashboard now reads a
+validated database-backed report. A real signed-in request against a disposable
+database matched independent SQL for 8/8 metrics and 5/5 charts. The remaining
+defects need business or architecture decisions and are listed in sections H,
+I and L.
 
 ## B. Architecture and status
 
@@ -32,8 +37,8 @@ transaction workspaces are read-only and labeled synthetic.
 
 | Layer | Current state | Acceptance status |
 |---|---|---|
-| Frontend | 37 top-level routes, 4 audited child routes, shared shell, grids, forms, row-action menus and pagination. | Locally verified; visual acceptance absent. |
-| API | Cookie authentication, MFA-assured fallback policy, role grants, institution scoping, CSRF middleware, reset and OTP endpoints. | Locally verified with synthetic tests; production proof absent. |
+| Frontend | 37 top-level routes, 4 audited child routes, shared shell, grids, forms, row-action menus and pagination. Dashboard views render only validated report data. | Locally verified; visual acceptance absent. |
+| API | Cookie authentication, MFA-assured fallback policy, role grants, institution scoping, CSRF middleware, reset, OTP and dashboard report endpoints. | Locally verified; production proof absent. |
 | Domain and persistence | 27 EF migrations, 40 application tables, integer minor units for money. | Isolated rehearsal passes; production provenance absent. |
 | Integrations | Fail-closed `SmtpEmailSender`; no SMS provider invented. | Production host, credentials, delivery and SMS decision absent. |
 | Financial lifecycle | No posting, approval, reversal, journal or ledger-write implementation. | Cannot be accepted without approved rules. |
@@ -72,6 +77,13 @@ separate statuses.
   and subreports, message/campaign flows, import pipelines, KYC document flows,
   loan schedules, teller sessions/requests, and real accounting or transaction
   posting.
+- Dashboard Overview, Members and Loans now render only values returned by
+  `GET /api/dashboard/reports`. The old synthetic cards, filters, progress bars,
+  notes and chart data were removed. Eight metrics and five charts are backed by
+  scoped database aggregates; 25 unsupported panels show explicit reasons.
+  Real-session comparison against a disposable database matched direct SQL for
+  every supported measure. Owner definitions, filter behavior and human visual
+  review remain open.
 - `PAGE_BY_PAGE_TRACKER.md`, `PAGE_INSPECTION_EVIDENCE.md` and
   `IMPLEMENTATION_GAP_ANALYSIS.md` retain the route-by-route record. Visually
   complete screens are not treated as functionally complete.
@@ -79,9 +91,11 @@ separate statuses.
 ## E. Frontend
 
 Fresh gates passed: lint checked 89 files with no warnings or errors; TypeScript
-and Vite built 2150 modules; Playwright passed 116/116 on desktop and 320px
+and Vite built 2150 modules; Playwright passed 120/120 on desktop and 320px
 Chromium; `npm audit --audit-level=high` found 0 vulnerabilities; `npm ci
---ignore-scripts` restored 78 packages with 0 vulnerabilities.
+--ignore-scripts` restored 78 packages with 0 vulnerabilities. The dashboard
+suite covers real report rendering, zero scope, unsupported panels, malformed
+and inconsistent responses, denial, profile behavior and accessibility.
 
 Shared controls are in place: one accessible three-dot `RowActionsMenu` for
 multi-action rows and `PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 500]` with default
@@ -98,9 +112,10 @@ refactored in this cycle.
 
 ## F. Backend
 
-Fresh Release-mode backend tests passed 114/114, including the new
-`SecurityRegressionTests` suite. Locked .NET restore, project-scoped whitespace
-checks and `dotnet ef migrations has-pending-model-changes` passed.
+Fresh Release-mode backend tests passed 118/118, including the new
+`SecurityRegressionTests`, `DashboardReportsTests` and `DashboardEndpointTests`
+suites. Locked .NET restore, project-scoped whitespace checks and
+`dotnet ef migrations has-pending-model-changes` passed.
 
 Fixed in commit `092b731a158249b88063fef33212cd38575701a8`:
 
@@ -114,6 +129,15 @@ Fixed in commit `092b731a158249b88063fef33212cd38575701a8`:
 - `PasswordResetGrant.Version` is an EF concurrency token; completion catches
   `DbUpdateConcurrencyException` and does not report success on a stale write.
 - OTP email copy states five minutes, matching `EmailChallenge.cs`.
+
+`GET /api/dashboard/reports` resolves the persisted user, requires
+`dashboard.members.view`, scopes by institution and granted branches, sets
+`Cache-Control: no-store`, and returns integer strings. `DashboardReports`
+exposes eight metrics and five charts computed from `Clients`, `Loans`,
+`LoanAccounts` and `LoanApplications`. Unsupported panels are returned with
+reasons instead of estimated values. The existing `/api/dashboard/members`
+endpoint remains for compatibility. Branch-scope enforcement remains an open
+system-wide P0 defect despite the report's own grant scoping.
 
 Open backend design defects:
 
@@ -135,8 +159,10 @@ Open backend design defects:
 
 ## G. Database
 
-Fresh isolated rehearsal evidence is
-`evidence/acceptance-2026-11-18/logs/audit-final-migration-recovery-verification.json`:
+The final isolated rehearsal evidence is
+`evidence/acceptance-2026-11-18/AUDIT_DASHBOARD_FINAL_MIGRATION_RECOVERY.json`,
+with console output in
+`evidence/acceptance-2026-11-18/logs/audit-dashboard-final-migration-rehearsal.log`:
 
 | Measure | Result |
 |---|---|
@@ -144,7 +170,7 @@ Fresh isolated rehearsal evidence is
 | First / last | `20261114131310_InitialStaffIdentity` / `20261118094953_PasswordResetGrantConcurrency` |
 | Application tables | 40 |
 | Schema fingerprint | `64a5a8f8c1237a3fde01dad9c69aab87e0e65ebdfb0d36e8dd4d563e36672826` |
-| Backup | Custom format, 92,808 bytes, `pg_dump` exit 0, SHA-256 `db29b4bbe86b34b436dda396329360a5f2c9aca05cc41609111ae30e63d322da` |
+| Backup | Custom format, 92,808 bytes, `pg_dump` exit 0, SHA-256 `c09f55f83025607840944fbb1f9bdf081800cec32734b9da02bf6f2ad90f1cfd` |
 | Restore | `pg_restore` exit 0, matching fingerprint, tables and migration count |
 | Model check | No pending model changes |
 
@@ -153,13 +179,26 @@ No production, development or preserved test database was modified. The dev
 database still has no `__EFMigrationsHistory`, so production provenance remains
 unverified. A-03 remains open.
 
+Dashboard report verification used only the disposable
+`aimscams_manual_audit_20261118` database on the preserved local PostgreSQL
+server. A real sign-in challenge was created and consumed there, the issued
+cookie was used for the report request, and the response was compared with
+independent SQL aggregates. Evidence:
+`evidence/acceptance-2026-11-18/dashboard-comparison/REAL_DATABASE_REPORT_VERIFICATION.json`.
+No credential, OTP, cookie, token, customer name or financial value from that
+session was recorded in repository evidence.
+
 ## H. Security
 
 Five explicit CSRF tests pass for token issuance, missing-token rejection,
 valid-token success, cross-cookie rejection and safe GET behavior. Unsafe
 cookie-authenticated `/api` requests require `RequestVerificationToken`;
 anonymous endpoints remain excluded. Local cookie settings are HttpOnly, Secure
-and SameSite=Strict, with production using `CookieSecurePolicy.Always`.
+and SameSite=Strict, with production using `CookieSecurePolicy.Always`. The real
+dashboard verification observed one issued authentication cookie with path `/`,
+`Secure`, `SameSite=Strict` and `HttpOnly`; the report endpoint returned 200 only
+when that session cookie was supplied. This is local evidence, not production
+CSRF proof.
 
 Other local results: no raw user-controlled SQL; no
 `dangerouslySetInnerHTML`/`innerHTML`/`eval`/`new Function` usage; no inline
@@ -186,7 +225,9 @@ configuration. Five local tests are not a substitute for that matrix.
 Money is represented as integer minor units in domain entities and labeled as
 `TSh minor units` in source-aligned UI headers. No fee, interest, tax,
 rounding, reversal, maker-checker, ledger-posting or financial-year rule was
-invented.
+invented. Dashboard disbursement totals sum existing `PrincipalAmountMinor`
+values and are displayed as raw integer minor units with an explicit unit note;
+no currency conversion or derived financial rule was added.
 
 No transaction entity, posting endpoint, approval endpoint, reversal endpoint,
 journal, ledger-write service or idempotency key exists. Therefore posting
@@ -215,22 +256,23 @@ geometry and computed colors are not visual acceptance. See
 
 ## K. CI/CD and local gates
 
-| Gate | Fresh result | Log |
+| Gate | Fresh result | Log or evidence |
 |---|---|---|
-| Frontend lint | Pass, 89 files | `audit-final-lint.log` |
-| Frontend build and types | Pass, 2150 modules | `audit-final-build.log` |
-| Playwright | 116/116 | `audit-final-playwright.log` |
-| npm audit | 0 vulnerabilities | `audit-final-npm-audit.log` |
-| Locked npm restore | 78 packages, 0 vulnerabilities | `audit-constraints-npm-ci.log` |
-| Backend tests, Release | 114/114 | `audit-constraints-backend-tests-release.log` |
-| Backend whitespace, API and tests | Pass | `audit-constraints-whitespace-api.log`, `audit-constraints-whitespace-tests.log` |
-| Integration whitespace and locked restores | Pass | `audit-constraints-whitespace-*-integration.log`, `audit-constraints-restore-*-integration.log` |
+| Locked npm restore | 78 packages, 0 vulnerabilities | `audit-dashboard-final-npm-ci.log` |
+| Frontend lint | Pass, 89 files | `audit-dashboard-final-frontend-lint.log` |
+| Frontend build and types | Pass, 2150 modules | `audit-dashboard-final-frontend-build.log` |
+| Playwright | 120/120 | `audit-dashboard-final-playwright.log` |
+| npm audit | 0 vulnerabilities | `audit-dashboard-final-npm-audit.log` |
+| Secret scan | 321 tracked text files, 0 findings at the code gate; 323 after the two dashboard C# files became tracked, 0 findings after final documentation edits | `audit-dashboard-final-secret-scan.log`, `audit-dashboard-final-secret-scan-after-docs.log`, `audit-dashboard-final-secret-scan-after-final-docs.log` |
+| NuGet advisories | Pass for all four projects | `audit-dashboard-final-nuget-advisories.log` |
+| Backend locked restores | Pass for tests and both integration projects | `audit-dashboard-final-backend-restore-*.log` |
+| Backend whitespace | Pass for API, tests and both integration projects | `audit-dashboard-final-whitespace-*.log` |
+| Backend tests, Release | 118/118 | `audit-dashboard-final-backend-tests.log` |
 | Reporting integration runtime | Pass on a disposable PostgreSQL cluster | `audit-final-reporting-integration.log` |
 | Bootstrap integration runtime | Not run locally; Linux `pty` unavailable | Remote-CI gate only |
-| NuGet advisories | Pass | `audit-final-advisories.log` |
-| Secret scan | 316 tracked text files, 0 findings at the audit code run; 321 tracked text files, 0 findings after final documentation reconciliation | `audit-final-secret-scan.log`, `audit-final-secret-scan-after-docs.log` |
-| EF model consistency | No pending changes | `audit-final-migration-model-check.log` |
-| Migration rehearsal | 27 migrations, 40 tables, restore match `True` | `audit-final-migration-recovery-verification.json` |
+| EF model consistency | No pending changes | `AUDIT_DASHBOARD_FINAL_MIGRATION_RECOVERY.json` |
+| Migration rehearsal | 27 migrations, 40 tables, restore match `True` | `AUDIT_DASHBOARD_FINAL_MIGRATION_RECOVERY.json` |
+| Real dashboard database comparison | Report status 200, 8/8 metrics and 5/5 charts match direct SQL, 25 unsupported panels | `REAL_DATABASE_REPORT_VERIFICATION.json` |
 | Screenshot integrity | 106 readable, 83/83 hashes, 0 visually reviewed | `audit-final-screenshot-integrity.json` |
 
 `.github/workflows/ci.yml` runs frontend checks, backend checks, locked restores,
@@ -271,21 +313,26 @@ No missing rule or decision was assumed.
 | Branch | `feature/staff-access` |
 | Audit baseline | `d55a38457ab1a40c1699e5db7aa73baef67c0f18` |
 | Code remediation commit | `092b731a158249b88063fef33212cd38575701a8` |
-| Audit documentation commits | `1969ec6d31e620d8fbaf03ebadd09db3521fa228` plus a final hash-reconciliation commit |
+| Dashboard implementation commit | `9f0c7bf291c7d8a33fa8452b1dd5d253656d7114` |
+| Audit documentation commits | `1969ec6d31e620d8fbaf03ebadd09db3521fa228` plus final hash-reconciliation and dashboard documentation commits |
 | Original seven commits | Preserved unchanged |
 | Push / merge / deploy | None performed |
 | History changes | No rewrite, reset, amend, squash or merge |
 | Untracked directories | `.opencode/`, `.playwright-mcp/`, `docs/wakandi-spec/`, `evidence/` preserved |
 
 The branch was ahead of `origin/feature/staff-access` by 30 commits at the audit
-baseline. It remains unpushed. No credentials, OTPs, passwords, cookies, tokens
-or real customer data were committed.
+baseline, by 34 at the dashboard implementation commit, and by 35 after the
+final documentation commit. It remains unpushed. No credentials, OTPs,
+passwords, cookies, tokens or real customer data were committed.
 
 ## N. Evidence preservation
 
 - Fresh gate logs are under `evidence/acceptance-2026-11-18/logs/` with
-  `audit-final-*` and `audit-constraints-*` names. Earlier failed, interrupted
-  and passing logs remain separate.
+  `audit-final-*`, `audit-constraints-*` and `audit-dashboard-final-*` names.
+  Earlier failed, interrupted and passing logs remain separate.
+- Dashboard comparison, real-database verification and final migration evidence
+  remain under the untracked `evidence/` directory, as required by the rule
+  against committing private audit evidence.
 - Screenshots and manifests remain in their original evidence directories. No
   screenshot was overwritten or replaced.
 - `docs/local/` is gitignored; the private deep-audit working note is retained
@@ -332,6 +379,10 @@ named owner:
 11. **Repository owner:** configure required branch protection, review the CI
     workflow remotely, and only then give explicit written authorization for
     push, merge and deployment.
+12. **Product and data owners:** approve the Dashboard metric definitions,
+    filter behavior, UTC period semantics, arrears/PAR classifications, cash-flow
+    categories, minor-unit presentation and the disposition of all 25
+    unavailable panels before any of them is implemented or shown as complete.
 
-Until all eleven actions are closed, the decision remains **NO-GO**. Do not push,
+Until all twelve actions are closed, the decision remains **NO-GO**. Do not push,
 merge, deploy or publish on the strength of local gates alone.
