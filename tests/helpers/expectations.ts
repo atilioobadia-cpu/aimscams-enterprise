@@ -137,7 +137,7 @@ export const workspaceExpectations: readonly WorkspaceExpectation[] = [
   { path: '/reports/statement', title: 'Statement reports', source: 'readOnly' },
   { path: '/import/member', title: 'Member import', source: 'local', newLabel: 'New member import' },
   { path: '/import/account', title: 'Account import', source: 'local', newLabel: 'New account import' },
-  { path: '/import/transaction', title: 'Transaction import', source: 'local' },
+  { path: '/import/transaction', title: 'Transaction import', source: 'readOnly' },
   { path: '/core/wba/business-account', title: 'Business account', source: 'local', newLabel: 'New business account' },
   { path: '/transaction/teller-transaction', title: 'Teller transactions', source: 'readOnly' },
   { path: '/transaction/online-transaction', title: 'Online transactions', source: 'readOnly' },

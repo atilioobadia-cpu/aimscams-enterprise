@@ -6,9 +6,15 @@
 |---|---|---|---|---|---|
 | B-001 | A - external | Live Wakandi report subpages are not reachable from the sidebar directly; each hub must be opened to discover its report list. | Report inventory stays `unverified` until each hub is inspected. | Inspect hubs in Phase 11 order and record each report route in the tracker. | Open |
 | B-002 | A - external | MSP regulatory taxonomy in source is synthetic; the published regulator code list is not available. | MSP returns cannot be certified. | Implement structure from source, mark output as requiring regulator confirmation. | Open |
-| B-003 | A - external | Production SMS provider, sender ID and production SMTP host are not supplied. | Message sending cannot be verified against a real provider. | Use the configured development transport; keep provider behind configuration. | Open |
+| B-003 | A - external | No production SMS provider, sender ID, SMTP host confirmation or SMTP credentials were supplied. The committed SMTP host conflicts with this unresolved blocker. | Real email/SMS delivery cannot be verified, and production configuration is not accepted. | Keep sending behind configuration; obtain owner confirmation and a safe delivery test. | A-05 open |
 | B-004 | D - dependency | Dashboard loan, savings and PAR metrics need loans, savings and transactions implemented first. | Dashboard stays partial. | Implement the dependency phases first; keep metrics labelled unavailable. | Open |
 | B-005 | C - technical | PostgreSQL scheduled task boot behaviour is unverified. | Database may not start after a machine restart. | Verify logon trigger and document manual start. | Open |
+| B-006 | A - external | Live reset UI and mailbox evidence were observed, but no live `/start`, `/verify` or `/complete` network capture, real delivery, expiry/reuse proof or owner decision on the email-OTP mapping was obtained. | A-01 cannot be accepted against live Wakandi or production. | Capture authorised live endpoint evidence and approve the flow mapping. | A-01 open |
+| B-007 | A - external | No Enterprise API posts or approves transactions or writes ledger entries; no source posting endpoint, entity, service, idempotency boundary or approved financial rules were found. | A-02 cannot be implemented or accepted without invented rules. | Obtain source business-rule evidence and finance/owner approval. | A-02 open |
+| B-008 | A - external | Isolated zero-state migration, backup and restore rehearsal passed, but production migration provenance and DBA sign-off are unavailable. | A-03 cannot be marked production verified. | Obtain production apply/rollback records and DBA sign-off. | A-03 open |
+| B-009 | A - external | No authoritative live COA export, financial-year rules, category hierarchy, tax/inter-branch mappings or finance sign-off was supplied. Page structure was verified only. | A-04 cannot be certified. | Obtain authoritative exports and written finance sign-off. | A-04 open |
+| B-010 | A - external | `transactionImport` previously showed a local data-source label and create label while create controls were suppressed. The source label is now read-only and the create label removed, but the owner has not decided whether import should ever be editable. | A-06 is honestly read-only; intended product behavior is unconfirmed. | Obtain owner disposition; no import pipeline was invented. | A-06 open |
+| B-011 | C - capability | The analyzing model and its subagent cannot perceive PNG image content. | Captured screenshots cannot honestly be marked visually reviewed or accepted. | Obtain human or vision-capable review of all captured images. | Final acceptance open |
 
 ## Decisions
 
@@ -24,6 +30,14 @@
 | D-008 | A small in-repo router (`src/routing/router.tsx`) is used instead of adding `react-router-dom`. | One dependency fewer, and the routing surface needed here is history push/replace plus links. | 2026-11-17 |
 | D-009 | A `planned` route answers with a "Page not available" panel, not an empty page or mock data. | A placeholder page would be counted as done work; a clear message is honest. | 2026-11-17 |
 | D-010 | Permission filtering hides only `ready` routes. `planned` routes stay visible so the gap to the source system remains visible. | Hiding an unimplemented page would misrepresent progress. | 2026-11-17 |
+| D-011 | The seven original commits remain untouched; tested acceptance fixes are added as new logical commits rather than amends or rewrites. | The user required preservation of the seven commits and no history rewrite. | 2026-11-18 |
+| D-012 | No PostgreSQL schema, data, role or configuration was changed during the final audit. | The isolated database and its data had to remain untouched. | 2026-11-18 |
+| D-013 | Screenshots are recorded as captured and technically checked, not visually reviewed. | Neither the main model nor the subagent can perceive image input; claiming otherwise would be false. | 2026-11-18 |
+| D-014 | Final push recommendation is NO-GO until A-01 through A-06 are closed. | External evidence, owner approval and a source-code decision remain outstanding. | 2026-11-18 |
+| D-015 | Replace the sidebar footer words with the existing MFSL logo as uncommitted working-tree work. | The user requested the replacement, but the seven-commit boundary had to remain intact; the change passed the full frontend gate and browser checks and must be committed later. | 2026-11-18 |
+| D-016 | Render `transactionImport` as a synthetic read-only workspace and remove the create label. | No source import endpoint or pipeline exists; implying an editable import would be false. Owner disposition remains open. | 2026-11-18 |
+| D-017 | Use source-aligned grid headers and `TSh minor units` amount labels for accounting and transaction workspaces. | Page structure came from live Wakandi; integer minor units must remain explicit. | 2026-11-18 |
+| D-018 | Treat the isolated migration/backup/restore rehearsal as implementation evidence only, not production acceptance. | A passing local rehearsal does not establish production provenance or DBA approval. | 2026-11-18 |
 
 ## Open questions for the owner
 
@@ -33,3 +47,8 @@
 | Q-002 | Which SMS provider and sender ID should production use? | Phase 8 |
 | Q-003 | Are source policy defaults (interest, fees, penalties) final for MFSL? | Phase 1 and 4 |
 | Q-004 | Should the Enterprise system reuse the live Wakandi chart of accounts or a new one? | Phase 6 |
+| Q-005 | Should transaction import ever become local-editable, or remain explicitly synthetic-read-only? | A-06 owner disposition |
+| Q-006 | Is `server169.web-hosting.com` the approved production SMTP host, given that B-003 says the host was not supplied? | A-05 production email |
+| Q-007 | Who will perform the human visual review of all captured PNGs? | Final acceptance |
+| Q-008 | Who will supply production migration/backup records and DBA sign-off? | A-03 closure |
+| Q-009 | Who will approve transaction posting, maker-checker, reversal, posting mappings and ledger policy? | A-02/A-04 closure |

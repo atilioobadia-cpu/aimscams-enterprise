@@ -40,6 +40,63 @@ test.describe('System workspace coverage', () => {
     }
   });
 
+  test('read-only transaction grids expose source-aligned headers', async ({ page }) => {
+    await mockSignedIn(page);
+    const cases = [
+      {
+        path: '/transaction/teller-transaction',
+        title: 'Teller transactions',
+        headers: [
+          'Transaction Id', 'Transaction Date', 'Transaction Type', 'Product Name',
+          'Client Name', 'Account Name', 'Account Number', 'Ledger',
+          'Debit (TSh minor units)', 'Credit (TSh minor units)', 'Balance (TSh minor units)', 'Status',
+        ],
+      },
+      {
+        path: '/transaction/all-transaction',
+        title: 'All transactions',
+        headers: [
+          'Date', 'Session Date', 'Member Name', 'Transaction Number', 'Account Number',
+          'Type', 'Amount (TSh minor units)', 'Transaction Status', 'Transaction Reference ID',
+          'Product Name', 'Source', 'Comment', 'User',
+        ],
+      },
+      {
+        path: '/transaction/online-transaction',
+        title: 'Online transactions',
+        headers: [
+          'Creation Date', 'Client Name', 'Account Number', 'TransactionReferenceID',
+          'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled',
+          'Amount (TSh minor units)',
+        ],
+      },
+      {
+        path: '/accounting/chart-of-accounts',
+        title: 'Chart of accounts',
+        headers: [
+          'Account Name', 'Code', 'Type', 'O/P Balance (TSh minor units)',
+          'C/L Balance (TSh minor units)', 'Category', 'Status',
+        ],
+      },
+      {
+        path: '/accounting/entries',
+        title: 'Entries',
+        headers: [
+          'Date', 'Entry ID', 'Details', 'Entry Type', 'Status', 'Ledger Code',
+          'Ledger Name', 'Debit (TSh minor units)', 'Credit (TSh minor units)',
+        ],
+      },
+    ];
+
+    for (const item of cases) {
+      await page.goto(item.path);
+      await expect(page.getByRole('heading', { name: item.title, level: 1, exact: true })).toBeVisible({ timeout: 20_000 });
+      for (const header of item.headers) {
+        await expect(page.getByRole('columnheader', { name: header, exact: true })).toHaveCount(1);
+      }
+    }
+  });
+
   test('chart of accounts paginates its eleven seeded records', async ({ page }) => {
     await mockSignedIn(page);
 

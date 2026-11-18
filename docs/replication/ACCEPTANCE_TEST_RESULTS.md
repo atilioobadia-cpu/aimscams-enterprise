@@ -119,3 +119,151 @@ live posting, approval and ledger behavior remain uninspected.
 Screenshots were captured but not visually reviewed by the analyzing model;
 the browser evidence above is DOM- and network-level, supplemented by the
 desktop and 320px Playwright projects.
+
+## Final acceptance audit, 2026-11-18
+
+Commit: `b5c774e542796c011a29f201b66752be71f70d19`. Branch:
+`feature/staff-access`. Seven preserved commits were verified; tracked source
+files had no diff against `HEAD` before the audit documentation was added.
+
+### Fresh visual evidence run
+
+Local helper: `C:\Users\atili\AppData\Local\Temp\opencode\visual-audit.cjs`
+(not committed). Evidence:
+`evidence/visual-audit-2026-11-18T05-43-31-539Z/visual-audit-results.json`.
+
+| Measure | Result |
+|---|---|
+| Routes visited | 41 (37 top-level plus 4 product-form child routes) |
+| Viewports | 1440px desktop and 320px mobile |
+| Route screenshots | 82 (one per route and viewport) |
+| Additional interaction screenshot | 1 policies dialog |
+| Expected `h1` matches | 82 of 82 |
+| Active navigation present | 82 of 82 |
+| Denied routes | 0 |
+| Routes containing "unavailable" wording | 0 |
+| Document-level horizontal overflow | 0 |
+| Console, page error, failed request and HTTP >= 400 issues | 0 |
+| Dialog within viewport | Yes, rect 440,284 to 1000,616 |
+| Mobile table actions outside initial viewport | 31 routes; reachable by `overflow-x: auto`, not clipped |
+| Screenshot files missing from result references | 0 |
+| Screenshot dimensions | 42 at 1440x900, 41 at 320x720 |
+| Flat/single-color screenshots | 0 |
+
+The PNG files were checked for existence, dimensions and non-flat sampled
+content. The main model and subagent both reported that image input is
+unsupported, so the screenshots are **captured but not visually reviewed**. They
+must not be counted as human-style visual acceptance. The route-by-route record
+is in `FINAL_ACCEPTANCE_REPORT.md`.
+
+### Database and migration checks
+
+| Check | Evidence | Result |
+|---|---|---|
+| Migration discovery | `dotnet ef migrations list` with working SDK on PATH | 26 migrations, `20261114131310_InitialStaffIdentity` through `20261117190000_AddMissingLoanAccountTables` |
+| Pending model changes | `dotnet ef migrations has-pending-model-changes` | "No changes have been made to the model since the last migration." |
+| Generated migration script | `backend.tests/MigrationCoverageTests.cs:12-37` | Pass; required tables and ordering present |
+| Dev database identity | Read-only psql | `aimscams_enterprise_dev`, port 55440, expected data directory |
+| Dev database schema | Read-only psql | 40 application tables; app role has SELECT/INSERT/UPDATE/DELETE on all 40 |
+| Test database schema | Read-only psql | 0 tables; no app-role grants |
+| EF migration history | Read-only psql | Absent in both dev and test databases |
+| Database mutation during audit | None | No schema, data, role or configuration was changed |
+
+Migration provenance is therefore **not verified**. The dev schema cannot be
+proven to have come from the 26 migrations without a history table, and the test
+database does not exercise a real PostgreSQL chain. See acceptance item A-03.
+
+### Final gate runs, 2026-11-18
+
+All logs are in `C:\Users\atili\AppData\Local\Temp\opencode\`. Failed and
+interrupted runs are preserved separately and were not overwritten by a later
+passing run.
+
+| Run | Log | Result |
+|---|---|---|
+| Interrupted first run | `final-frontend-gates.log` | Lint pass. `npm test`: 92 passed, 16 failed, `RESULT test exit=1 elapsed=00:04:18.9934929`. All 16 failures were mobile `net::ERR_CONNECTION_REFUSED` after an `EBUSY ... syscall 'watch'` error on `evidence/visual-audit-2026-11-18T05-43-31-539Z/screenshot-manifest.sha256` crashed Vite. |
+| Clean rerun, unmodified seven-commit tree | `final-frontend-gates-rerun.log` | Lint pass; `npm test`: 108 passed, `RESULT test exit=0 elapsed=00:04:44.6767091`; `RESULT build exit=0 elapsed=00:00:07.0980435` (2147 modules); `found 0 vulnerabilities`, `RESULT audit exit=0 elapsed=00:00:02.5960032`; `RESULT locked-restore exit=-4048 elapsed=00:00:02.0505579` (EPERM unlinking `@esbuild\win32-x64\esbuild.exe`). Dependency restoration succeeded later with 78 packages and 0 vulnerabilities. |
+| First post-footer run | `final-frontend-gates-after-footer.log` | Lint pass, 85 files, `RESULT lint exit=0 elapsed=00:00:00.7994127`; `npm test`: 106 passed, 2 failed, `RESULT test exit=1 elapsed=00:06:00.1400315`. Both failures were strict-mode violations from two images named `MFSL`. |
+| Second post-footer run | `final-frontend-gates-final.log` | Lint pass, 85 files, `RESULT lint exit=0 elapsed=00:00:00.8663872`; `npm test`: 106 passed, 2 failed, `RESULT test exit=1 elapsed=00:05:06.0265405`. Non-exact name matching still saw both `MFSL` and `MFSL logo`. |
+| Verified final frontend gate | `final-frontend-gates-verified.log` | `RESULT lint exit=0 elapsed=00:00:01.1845691` (85 files); `108 passed (5.0m)`, `RESULT test exit=0 elapsed=00:04:59.0746102`; `RESULT build exit=0 elapsed=00:00:06.3958737` (2147 modules, `assets/mfsl_logo-BX0tq3hA.png` 22.43 kB, `index-tTIR4PGB.css` 41.66 kB, `index-UJg_HQRK.js` 458.38 kB, built in 4.45s); `found 0 vulnerabilities`, `RESULT audit exit=0 elapsed=00:00:02.7249960`; `added 78 packages`, `found 0 vulnerabilities`, `RESULT locked-restore exit=0 elapsed=00:00:18.8097171`; `ALL FINAL FRONTEND GATES PASSED`. |
+| Verified final backend gate | `final-backend-gates-verified.log` | `RESULT locked-restore exit=0 elapsed=00:00:03.9194279`; `Passed! - Failed: 0, Passed: 97, Skipped: 0, Total: 97`, `RESULT test exit=0 elapsed=00:00:24.4631976`; `RESULT format-api exit=0 elapsed=00:00:06.5519557`; `RESULT format-tests exit=0 elapsed=00:00:05.1272924`; `ALL FINAL BACKEND GATES PASSED`. |
+
+The verified frontend run used the API on `127.0.0.1:5042` and no project file
+was changed while it ran. No test was skipped, disabled, reduced or silenced.
+The earlier failures were fixed by giving the footer image `alt="MFSL logo"` and
+scoping the dashboard assertion to `.shell-header` with `exact: true`, then
+rerunning the full gate.
+
+### Sidebar footer browser verification
+
+Helper: `C:\Users\atili\AppData\Local\Temp\opencode\footer-browser-check.cjs`.
+Evidence: `footer-browser-check.json`, `footer-check-desktop.png` and
+`footer-check-mobile.png` in the same temp directory.
+
+| Viewport | Footer image | Overflow | Console/page errors | Failed requests | Navigation |
+|---|---|---|---|---|---|
+| 1440 x 900 | `alt="MFSL logo"`, 36 x 36 px, natural width 500, bottom 892 of 900 | `scrollWidth` 1440, no horizontal overflow | 0 | 0 | Accounts `aria-expanded=true`; `/clients` reached; `Clients` h1 visible |
+| 320 x 720 | `alt="MFSL logo"`, 28 x 28 px, natural width 500, bottom 716 of 720 | `scrollWidth` 320, no horizontal overflow | 0 | 0 | Accounts `aria-expanded=true`; `/clients` reached; `Clients` h1 visible |
+
+Routed API responses produced `net::ERR_ABORTED` on the original request in an
+earlier draft; those are locally fulfilled responses, not server failures, and
+are excluded from the final evidence. The PNGs were captured but not visually
+reviewed by the model. The reused asset SHA256 is
+`c69d3fb69b63f626767dcfd9273e495e9652512eaa5c919f9d62d5888fb4d50c`, matching
+the user-supplied `mfsl_logo_systm.png`.
+
+## Final acceptance closure run, 2026-11-18
+
+This run closed the A-06 label defect and aligned the accounting and transaction
+grid headers with the captured live Wakandi structures. The seven original
+commits were preserved; the tested fixes are new logical acceptance work. The
+user-requested footer logo replacement remains uncommitted.
+
+Gate logs were copied unchanged from the temporary run directory into
+`evidence/acceptance-2026-11-18/logs/`. Failed and interrupted logs remain
+separate files.
+
+| Gate | Command / evidence | Result |
+|---|---|---|
+| Frontend lint | `npm run lint` | Pass, 85 files, no findings. `acceptance-lint.log` |
+| Frontend build and types | `npm run build` | Pass, 2147 modules. `acceptance-build.log` |
+| Browser and accessibility | `npm test` | Pass, 110/110 tests on desktop and 320px Chromium. `acceptance-tests.log` |
+| npm dependency audit | `npm audit --audit-level=high` | 0 vulnerabilities. `acceptance-audit.log` |
+| Locked npm restore | `npm ci --ignore-scripts` | 78 packages, 0 vulnerabilities. `acceptance-locked-restore.log` |
+| Backend locked restore | `dotnet restore ... --locked-mode` with `C:\Users\atili\.dotnet\dotnet.exe` | Pass. `acceptance-backend-restore.log` |
+| Backend tests | `dotnet test ... --configuration Release --no-restore` | 97/97 pass. `acceptance-backend-tests.log` |
+| Backend whitespace, API | `dotnet format whitespace backend/Aimscams.Enterprise.Api.csproj --verify-no-changes --no-restore` | Pass, exit 0. `acceptance-backend-whitespace-api.log` |
+| Backend whitespace, tests | Equivalent tests-project command | Pass, exit 0. `acceptance-backend-whitespace-tests.log` |
+| NuGet advisories | `dotnet list package --vulnerable --include-transitive` | No vulnerable packages. `acceptance-nuget-vulnerabilities.log` |
+| Secret-pattern scan | Tracked text files, values not printed | 312 files scanned, 0 inline secret findings. `acceptance-secret-scan.log` |
+| Isolated migration, backup and restore | `migration-recovery-verification.json` | PASS: 26 migrations, 40 tables, matching fingerprints, restore match `True` |
+
+The default PATH resolves to `C:\Program Files\dotnet\dotnet.exe` without an SDK;
+that failure is preserved in
+`acceptance-backend-restore-sdk-path-failure.log`. No check was disabled,
+weakened or skipped. `global.json` was not changed.
+
+### Browser verification of the source-alignment changes
+
+Existing Chrome session `pageId 6` was used; no new window, tab or browser
+context was opened. The enterprise preview was served from
+`http://127.0.0.1:4177` and the mock API from `127.0.0.1:5042`; both temporary
+servers were stopped afterward.
+
+Successful captures are `coa-desktop.png`, `entries-desktop.png`,
+`teller-desktop.png`, `online-desktop.png` and `import-desktop.jpeg` in
+`evidence/acceptance-2026-11-18/`. Earlier failed and timeout captures are
+preserved in the same directory with `-server-unavailable` and
+`-preview-timeout` suffixes.
+
+| Screen | Result |
+|---|---|
+| Chart of accounts | Expected heading and source-aligned headers visible; 0 console errors; no document-level horizontal overflow |
+| Entries | Expected heading and source-aligned headers visible; 0 console errors; no document-level horizontal overflow |
+| Teller transactions | Expected heading and source-aligned headers visible; 0 console errors; no document-level horizontal overflow |
+| Online transactions | Expected heading and source-aligned headers visible; 0 console errors; no document-level horizontal overflow |
+| Transaction import | Expected heading and read-only source label visible; 0 console errors; no document-level horizontal overflow |
+| All transactions | Exact headers asserted by `tests/system-workspaces.spec.ts`; no new successful screenshot |
+
+These captures were technically checked but not visually reviewed. See
+`VISUAL_ACCEPTANCE_REGISTER.md`.

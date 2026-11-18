@@ -16,10 +16,10 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 | Phase | All registered top-level routes implemented and browser-verified |
 | Module | Cross-module |
 | Page | 37 canonical top-level routes plus 9 registered child routes |
-| Last completed step | Gate run 2026-11-17: 108 Playwright tests, 97 backend tests, real-browser verification with 0 issues (`ACCEPTANCE_TEST_RESULTS.md`) |
-| Outstanding work | Acceptance of live transaction, ledger, reporting and import behavior; production migration and messaging configuration |
+| Last completed step | Final acceptance closure 2026-11-18: source-aligned accounting/transaction headers and the A-06 read-only fix were implemented and tested. Fresh gates: lint 85 files, build 2147 modules, 110/110 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restore, 97/97 backend tests, both whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Isolated migration/backup/restore rehearsal passed. Exact runs in `ACCEPTANCE_TEST_RESULTS.md`. |
+| Outstanding work | A-01 through A-06 in `ACCEPTANCE_REGISTER.md`: live reset, transaction/ledger rules, production migration provenance/DBA sign-off, COA sign-off, production messaging and A-06 owner disposition (the label defect itself is fixed). The footer change must be committed in a future change. |
 | Next page | No unimplemented registered route. Remaining work is acceptance, not reachability. |
-| Blocking issue | Password-only sign-in and the live password-reset sequence remain unverified without the development password; production changes require explicit approval |
+| Blocking issue | NO-GO: external live/production evidence, finance/business approval and human visual review are missing; screenshots were captured and technically checked but not visually reviewed |
 
 The per-source-page rows below retain their original inspection state. They
 record live Wakandi evidence, not Enterprise reachability. Current Enterprise
@@ -52,6 +52,50 @@ The three transaction routes are `interactive` because their live posting,
 approval and ledger rules were not fully inspected. Their workspaces are
 read-only and labeled synthetic; no financial calculation was invented.
 No route has `planned` status, and no "unavailable" wording is shown.
+
+## Final visual audit, 2026-11-18
+
+Evidence: `evidence/visual-audit-2026-11-18T05-43-31-539Z/`. The audit captured
+41 routes at 1440px and 320px: 82 route screenshots plus one dialog screenshot.
+All 82 route results had the expected `h1`, an active navigation item, no access
+denial, no "unavailable" wording, no document-level horizontal overflow and no
+console, page-error, failed-request or HTTP >= 400 issue. The dialog was present
+and inside the viewport. Mobile table actions were outside the initial viewport
+on 31 routes but were verified reachable inside `overflow-x: auto` table
+containers; they were not clipped. Screenshot files were checked for existence,
+dimensions and non-flat content; this is not a human-style visual review. See
+`FINAL_ACCEPTANCE_REPORT.md` for the route-by-route table and limitations.
+
+## Sidebar footer check, 2026-11-18
+
+The footer text "AIMSCAMS Enterprise" was replaced with the existing MFSL logo
+image in the uncommitted working tree. Browser evidence is
+`C:\Users\atili\AppData\Local\Temp\opencode\footer-browser-check.json` plus its
+desktop and mobile PNGs. At 1440 x 900 the image is 36 x 36 px with bottom 892;
+at 320 x 720 it is 28 x 28 px with bottom 716. Neither viewport had horizontal
+overflow, console errors, page errors or failed requests. Accounts expansion,
+navigation to `/clients` and the `Clients` h1 all worked. The captured PNGs were
+not visually reviewed by the model.
+
+## Source-aligned headers and A-06 correction, 2026-11-18
+
+Captured live Wakandi structures were applied to five Enterprise workspaces:
+
+| Route | Change |
+|---|---|
+| `/accounting/chart-of-accounts` | `Account Name`, `Code`, `Type`, `O/P Balance (TSh minor units)`, `C/L Balance (TSh minor units)`, `Category`, `Status` |
+| `/accounting/entries` | `Date`, `Entry ID`, `Details`, `Entry Type`, `Status`, `Ledger Code`, `Ledger Name`, `Debit (TSh minor units)`, `Credit (TSh minor units)` |
+| `/transaction/teller-transaction` | 12 source-aligned columns including debit, credit and balance in `TSh minor units` |
+| `/transaction/online-transaction` | 10 source-aligned columns including `TransactionReferenceID`, `External Id`, `Payment Provider` and `Reconciled` |
+| `/transaction/all-transaction` | 13 source-aligned columns including `Session Date`, `Member Name`, `Transaction Status` and `Transaction Reference ID` |
+| `/import/transaction` | Changed from local/create labeling to explicit synthetic read-only labeling; no import pipeline was added |
+
+Exact header assertions were added to `tests/system-workspaces.spec.ts`, and
+`tests/helpers/expectations.ts` now expects `readOnly` for transaction import.
+Fresh gates passed with 110/110 frontend tests and 97/97 backend tests. Browser
+captures are in `evidence/acceptance-2026-11-18/`; failed attempts are preserved
+separately. These are source-structure and DOM checks, not visual review or
+financial acceptance.
 
 ## Tracker
 
