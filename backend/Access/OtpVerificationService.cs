@@ -31,7 +31,8 @@ public sealed class OtpVerificationService(
     EnterpriseDbContext db,
     EmailChallengeVerifier verifier,
     EmailChallengeKey key,
-    AccountSecurityService security)
+    AccountSecurityService security,
+    TimeProvider clock)
 {
     public Task<OtpVerificationResult> VerifyAsync(
         Guid challengeId, string code, CancellationToken cancellationToken) =>
@@ -53,7 +54,7 @@ public sealed class OtpVerificationService(
             return OtpVerificationResult.Rejected;
         }
 
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
         if (lockout.IsLocked)
         {

@@ -48,7 +48,7 @@ been verified. Local tests cover configuration rejection and refusal to
 authenticate to a server that does not support STARTTLS.
 
 An email challenge model and migration now exist. The model creates random
-six-digit codes and stores an HMAC verifier, with ten-minute expiry, five
+six-digit codes and stores an HMAC verifier, with five-minute expiry, five
 attempts, single-use state and an optimistic concurrency token. The caller must
 persist every attempt and treat a concurrency conflict as a failure. The key
 must be generated securely and stored outside the database. These components

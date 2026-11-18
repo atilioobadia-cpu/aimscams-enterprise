@@ -165,7 +165,16 @@ public sealed class PasswordResetService(
         {
             session.Revoke();
         }
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A concurrent completion consumed this grant first. The tracked
+            // entity is stale, so this attempt must not report success.
+            return new PasswordResetCompletionResult(false);
+        }
 
         return new PasswordResetCompletionResult(true);
     }

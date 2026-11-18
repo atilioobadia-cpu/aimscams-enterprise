@@ -250,6 +250,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         });
         builder.Entity<PasswordResetGrant>(entity =>
         {
+            entity.Property(grant => grant.Version).IsConcurrencyToken();
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(grant => grant.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

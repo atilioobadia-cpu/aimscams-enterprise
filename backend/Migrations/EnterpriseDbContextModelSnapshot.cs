@@ -655,6 +655,7 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -662,15 +663,6 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("PasswordResetGrants");
-                });
-
-            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
-                {
-                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
@@ -2116,6 +2108,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -2232,6 +2233,8 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasForeignKey("LoanProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("LoanProduct");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
