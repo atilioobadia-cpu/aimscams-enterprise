@@ -271,7 +271,7 @@ No missing rule or decision was assumed.
 | Branch | `feature/staff-access` |
 | Audit baseline | `d55a38457ab1a40c1699e5db7aa73baef67c0f18` |
 | Code remediation commit | `092b731a158249b88063fef33212cd38575701a8` |
-| Audit documentation commit | `AUDIT_DOCS_COMMIT_PLACEHOLDER` |
+| Audit documentation commits | `1969ec6d31e620d8fbaf03ebadd09db3521fa228` plus a final hash-reconciliation commit |
 | Original seven commits | Preserved unchanged |
 | Push / merge / deploy | None performed |
 | History changes | No rewrite, reset, amend, squash or merge |
