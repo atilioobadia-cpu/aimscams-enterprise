@@ -1,0 +1,309 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Modal } from '../ui/Modal';
+import { PageHeader } from '../ui/PageHeader';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useToast } from '../ui/Toast';
+import './branches.css';
+
+type RoleView = {
+  id: string;
+  name: string;
+  displayName: string | null;
+  description: string | null;
+  permissions: string[];
+};
+
+const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: string }[] }[] = [
+  { group: 'Settings', permissions: [
+    { code: 'settings.organisation.view', label: 'Settings Organisation: Read' },
+    { code: 'settings.accounting.view', label: 'Settings Accounting: Read' },
+    { code: 'settings.accounting.edit', label: 'Settings Accounting: Edit' },
+    { code: 'settings.accounting.delete', label: 'Settings Accounting: Delete' },
+    { code: 'settings.accounting.approve', label: 'Settings Accounting: Approve' },
+    { code: 'settings.branch.view', label: 'Settings Branch: Read' },
+    { code: 'settings.branch.create', label: 'Settings Branch: Create' },
+    { code: 'settings.branch.edit', label: 'Settings Branch: Edit' },
+    { code: 'settings.user.view', label: 'Settings Users: Read' },
+    { code: 'settings.user.create', label: 'Settings Users: Create' },
+    { code: 'settings.user.edit', label: 'Settings Users: Edit' },
+    { code: 'settings.user.delete', label: 'Settings Users: Delete' },
+    { code: 'settings.user.approve', label: 'Settings Users: Approve' },
+    { code: 'settings.role.view', label: 'Role: View' },
+    { code: 'settings.role.create', label: 'Role: Create' },
+    { code: 'settings.role.edit', label: 'Role: Edit' },
+    { code: 'settings.policy.view', label: 'Settings Policy: Read' },
+    { code: 'settings.policy.edit', label: 'Settings Policy: Edit' },
+    { code: 'settings.policy.delete', label: 'Settings Policy: Delete' },
+    { code: 'settings.policy.approve', label: 'Settings Policy: Approve' },
+    { code: 'settings.product.view', label: 'Settings Product: Read' },
+    { code: 'settings.product.edit', label: 'Settings Product: Edit' },
+    { code: 'settings.product.delete', label: 'Settings Product: Delete' },
+    { code: 'settings.product.approve', label: 'Settings Product: Approve' },
+    { code: 'settings.service.view', label: 'Services: Read' },
+    { code: 'settings.service.edit', label: 'Services: Edit' },
+    { code: 'settings.service.delete', label: 'Services: Delete' },
+    { code: 'settings.autodebit.view', label: 'Auto Debit Rule: Read' },
+    { code: 'settings.autodebit.edit', label: 'Auto Debit Rule: Edit' },
+  ]},
+  { group: 'Clients', permissions: [
+    { code: 'clients.view', label: 'Client: Read' },
+    { code: 'clients.edit', label: 'Client: Edit' },
+    { code: 'clients.delete', label: 'Client: Delete' },
+  ]},
+  { group: 'Loans', permissions: [
+    { code: 'loans.view', label: 'Loan Account: Read' },
+    { code: 'loans.edit', label: 'Loan Account: Edit' },
+    { code: 'loans.delete', label: 'Loan Account: Delete' },
+    { code: 'loans.approve', label: 'Loan Account: Approve' },
+    { code: 'loans.disburse', label: 'Loan: Disburse' },
+    { code: 'loans.repay', label: 'Loan: Repay' },
+    { code: 'loans.writeoff.approve', label: 'Loan: WriteOff Approve' },
+  ]},
+  { group: 'Savings', permissions: [
+    { code: 'savings.view', label: 'Saving Account: Read' },
+    { code: 'savings.edit', label: 'Saving Account: Edit' },
+    { code: 'savings.delete', label: 'Saving Account: Delete' },
+  ]},
+  { group: 'Transactions', permissions: [
+    { code: 'transactions.view', label: 'Transaction: Read' },
+    { code: 'transactions.edit', label: 'Transaction: Edit' },
+    { code: 'transactions.delete', label: 'Transaction: Delete' },
+    { code: 'transactions.approve', label: 'Transaction: Approve' },
+    { code: 'transactions.reversal.approve', label: 'Transaction: Reversal Approval' },
+    { code: 'transactions.teller', label: 'Teller' },
+    { code: 'transactions.teller.revert', label: 'Teller: Revert Transaction' },
+    { code: 'transactions.online.admin', label: 'Online Transaction Admin' },
+  ]},
+  { group: 'Accounting', permissions: [
+    { code: 'accounting.view', label: 'Accounting: Read' },
+    { code: 'accounting.entries.create', label: 'General Entries: Create' },
+  ]},
+  { group: 'Reports', permissions: [
+    { code: 'reports.view', label: 'Reports: Read' },
+    { code: 'reports.edit', label: 'Reports: Edit' },
+    { code: 'reports.delete', label: 'Reports: Delete' },
+    { code: 'reports.download', label: 'Reports: Download' },
+  ]},
+  { group: 'Messages', permissions: [
+    { code: 'messages.view', label: 'Message Service: Read' },
+    { code: 'messages.edit', label: 'Message Service: Edit' },
+  ]},
+  { group: 'Requests', permissions: [
+    { code: 'requests.view', label: 'Request: View' },
+  ]},
+  { group: 'Import', permissions: [
+    { code: 'imports.view', label: 'Import: Read' },
+    { code: 'imports.edit', label: 'Import: Edit' },
+    { code: 'imports.delete', label: 'Import: Delete' },
+    { code: 'imports.approve', label: 'Import: Approve' },
+  ]},
+  { group: 'Dashboard', permissions: [
+    { code: 'dashboard.view', label: 'Dashboard: View' },
+  ]},
+];
+
+export default function RoleManagementPage() {
+  const { show } = useToast();
+  const [roles, setRoles] = useState<RoleView[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'details' | 'permissions'>('details');
+
+  const [name, setName] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [description, setDescription] = useState('');
+  const [permissions, setPermissions] = useState<string[]>([]);
+
+  const [saving, setSaving] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const res = await fetch('/api/settings/roles/details', { credentials: 'include', signal: controller.signal });
+      if (!res.ok) {
+        if (res.status === 403) setForbidden(true);
+        else setError('Could not load roles.');
+        return;
+      }
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      setRoles(data);
+    } catch {
+      if (controller.signal.aborted) return;
+      setError('Could not load roles.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    return () => controllerRef.current?.abort();
+  }, [load]);
+
+  async function openEdit(id: string) {
+    try {
+      const res = await fetch(`/api/settings/roles/${id}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to load role.');
+      const data = await res.json();
+      setEditingId(id);
+      setName(data.name || '');
+      setDisplayName(data.displayName || data.name || '');
+      setDescription(data.description || '');
+      setPermissions(data.permissions || []);
+      setTab('details');
+      setShowForm(true);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to load role.', 'error');
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const body = { name, displayName, description, permissions };
+      const url = editingId ? `/api/settings/roles/${editingId}` : '/api/settings/roles';
+      const method = editingId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error || 'Failed to save role.');
+      }
+      show(editingId ? 'Role updated.' : 'Role created.', 'success');
+      setShowForm(false);
+      resetForm();
+      void load();
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to save role.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function resetForm() {
+    setName(''); setDisplayName(''); setDescription(''); setPermissions([]);
+    setEditingId(null); setTab('details');
+  }
+
+  function togglePermission(code: string) {
+    setPermissions((prev) => (prev.includes(code) ? prev.filter((x) => x !== code) : [...prev, code]));
+  }
+
+  function toggleAll() {
+    const all = PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.code));
+    if (permissions.length === all.length) {
+      setPermissions([]);
+    } else {
+      setPermissions(all);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="Roles" trail={[{ label: 'Settings' }, { label: 'Roles' }]} />
+      <section className="shell-panel" aria-label="Role management">
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
+          <button type="button" className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
+            New role
+          </button>
+        </div>
+
+        {forbidden ? (
+          <ForbiddenState message="Your role cannot view roles. Ask an administrator for the role view permission." />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void load()} />
+        ) : loading ? (
+          <LoadingState label="Loading roles…" />
+        ) : roles.length === 0 ? (
+          <EmptyState title="No roles." description="No roles are configured." />
+        ) : (
+          <div className="branch-table-wrap">
+            <table className="branch-table">
+              <caption className="visually-hidden">Roles</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Role name</th>
+                  <th scope="col">Display name</th>
+                  <th scope="col">Permissions</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {roles.map((r) => (
+                  <tr key={r.id}>
+                    <th scope="row">{r.name}</th>
+                    <td>{r.displayName || r.name}</td>
+                    <td>{r.permissions.length}</td>
+                    <td><button type="button" onClick={() => void openEdit(r.id)}>Edit</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="branch-row-count" role="status">
+              {roles.length} {roles.length === 1 ? 'role' : 'roles'}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <Modal
+        title={editingId ? 'Edit role' : 'Create new role'}
+        open={showForm}
+        movable
+        onClose={() => { setShowForm(false); resetForm(); }}
+        footer={
+          <>
+            <button type="button" className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</button>
+            <button type="submit" form="role-form" className="button-primary" disabled={saving}>
+              {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
+            </button>
+          </>
+        }
+      >
+        <div className="role-modal-tabs">
+          <button type="button" className={tab === 'details' ? 'button-primary' : 'button-secondary'} onClick={() => setTab('details')}>Details</button>
+          <button type="button" className={tab === 'permissions' ? 'button-primary' : 'button-secondary'} onClick={() => setTab('permissions')}>Permissions</button>
+        </div>
+        <form id="role-form" onSubmit={handleSubmit}>
+          {tab === 'details' && (
+            <fieldset>
+              <legend>Details</legend>
+              <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
+              <label>Display Name *<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
+              <label>Role description<textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+            </fieldset>
+          )}
+          {tab === 'permissions' && (
+            <fieldset>
+              <legend>Permissions</legend>
+              <label><input type="checkbox" checked={permissions.length === PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.code)).length} onChange={toggleAll} /> Select All</label>
+              {PERMISSION_GROUPS.map((group) => (
+                <div key={group.group}>
+                  <strong>{group.group}</strong>
+                  {group.permissions.map((p) => (
+                    <label key={p.code}><input type="checkbox" checked={permissions.includes(p.code)} onChange={() => togglePermission(p.code)} /> {p.label}</label>
+                  ))}
+                </div>
+              ))}
+            </fieldset>
+          )}
+        </form>
+      </Modal>
+    </>
+  );
+}

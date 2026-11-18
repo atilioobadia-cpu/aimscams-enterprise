@@ -1,0 +1,111 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Aimscams.Enterprise.Api.Settings;
+
+public sealed class LoanProductService(EnterpriseDbContext db)
+{
+    public async Task<IReadOnlyList<LoanProduct>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
+    {
+        return await db.LoanProducts
+            .AsNoTracking()
+            .Where(p => p.InstitutionId == institutionId)
+            .OrderBy(p => p.Name)
+            .Include(p => p.Charges)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<LoanProduct?> GetByIdAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
+    {
+        return await db.LoanProducts
+            .AsNoTracking()
+            .Include(p => p.Charges)
+            .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
+    }
+
+    public async Task<LoanProduct> CreateAsync(Guid institutionId, LoanProduct input, CancellationToken cancellationToken)
+    {
+        input.Id = Guid.NewGuid();
+        input.InstitutionId = institutionId;
+        input.CreatedAt = DateTimeOffset.UtcNow;
+        input.UpdatedAt = DateTimeOffset.UtcNow;
+        foreach (var charge in input.Charges)
+        {
+            charge.Id = Guid.NewGuid();
+            charge.LoanProductId = input.Id;
+        }
+        db.LoanProducts.Add(input);
+        await db.SaveChangesAsync(cancellationToken);
+        return input;
+    }
+
+    public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
+    {
+        var existing = await db.LoanProducts
+            .Include(p => p.Charges)
+            .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
+        if (existing is null) throw new InvalidOperationException("Loan product not found.");
+
+        // Update scalar fields
+        existing.Name = input.Name;
+        existing.Status = input.Status;
+        existing.LoanType = input.LoanType;
+        existing.MinimumLoanAmount = input.MinimumLoanAmount;
+        existing.MaximumLoanAmount = input.MaximumLoanAmount;
+        existing.TenureMin = input.TenureMin;
+        existing.TenureMax = input.TenureMax;
+        existing.TenureUnit = input.TenureUnit;
+        existing.GracePeriod = input.GracePeriod;
+        existing.InterestOnGracePeriod = input.InterestOnGracePeriod;
+        existing.MultiplierOnSavings = input.MultiplierOnSavings;
+        existing.MultiplierOnShares = input.MultiplierOnShares;
+        existing.BeforeDueDateNotificationDays = input.BeforeDueDateNotificationDays;
+        existing.GracePeriodBeforeArrear = input.GracePeriodBeforeArrear;
+        existing.OverDueDateNotificationDays = input.OverDueDateNotificationDays;
+        existing.DaysBeforeNPA = input.DaysBeforeNPA;
+        existing.AfterDefaultNotificationDays = input.AfterDefaultNotificationDays;
+        existing.LoanProvisioning = input.LoanProvisioning;
+        existing.EnableMultipleDisbursements = input.EnableMultipleDisbursements;
+        existing.EnableMultipleLoans = input.EnableMultipleLoans;
+        existing.QuickLoan = input.QuickLoan;
+        existing.ExcludeHolidaysOnArrears = input.ExcludeHolidaysOnArrears;
+        existing.InterestRate = input.InterestRate;
+        existing.InterestRateType = input.InterestRateType;
+        existing.InterestRateCalculationMethod = input.InterestRateCalculationMethod;
+        existing.FixedYearlyInterest = input.FixedYearlyInterest;
+        existing.ConfigureType = input.ConfigureType;
+        existing.AccrualInterestCalculationTerm = input.AccrualInterestCalculationTerm;
+        existing.AccrueInterestAfterMaturity = input.AccrueInterestAfterMaturity;
+        existing.CapOnPrincipalBorrowed = input.CapOnPrincipalBorrowed;
+        existing.RepaymentStrategy = input.RepaymentStrategy;
+        existing.AdvancePaymentStrategy = input.AdvancePaymentStrategy;
+        existing.AdvancePaymentsAdjustment = input.AdvancePaymentsAdjustment;
+        existing.PreClosureInterestCalculation = input.PreClosureInterestCalculation;
+        existing.RecalculateInterestOnRepayment = input.RecalculateInterestOnRepayment;
+        existing.RecalculateInterestOnAccrual = input.RecalculateInterestOnAccrual;
+        existing.InterestCompoundingOn = input.InterestCompoundingOn;
+        existing.Guarantors = input.Guarantors;
+        existing.MinimumGuarantors = input.MinimumGuarantors;
+        existing.CollateralType = input.CollateralType;
+        existing.CollateralRatio = input.CollateralRatio;
+        existing.UpdatedAt = DateTimeOffset.UtcNow;
+
+        // Replace charges
+        db.LoanProductCharges.RemoveRange(existing.Charges);
+        foreach (var charge in input.Charges)
+        {
+            charge.Id = Guid.NewGuid();
+            charge.LoanProductId = id;
+            db.LoanProductCharges.Add(charge);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
+    {
+        var existing = await db.LoanProducts.FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
+        if (existing is null) throw new InvalidOperationException("Loan product not found.");
+        db.LoanProducts.Remove(existing);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}

@@ -4,6 +4,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useToast } from '../ui/Toast';
 import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 
@@ -19,6 +20,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export default function AccountingSettingsPage() {
+  const { show } = useToast();
   const [tab, setTab] = useState<Tab>('interBranch');
   const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
@@ -94,8 +96,8 @@ export default function AccountingSettingsPage() {
       });
       setEditingAccount(null);
       await load();
-    } catch {
-      // ignore
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not update the account.', 'error');
     } finally {
       setSaving(false);
     }
@@ -117,8 +119,8 @@ export default function AccountingSettingsPage() {
       setTaxRateDescription('');
       setTaxRateActive(true);
       await load();
-    } catch {
-      // ignore
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not add the tax rate.', 'error');
     } finally {
       setSaving(false);
     }
@@ -168,8 +170,8 @@ export default function AccountingSettingsPage() {
           <TaxRatesTab taxRates={taxRates} onAdd={() => setShowTaxRateDialog(true)} />
         ) : (
           <EmptyState
-            title={`${TABS.find((t) => t.id === tab)?.label} is not available yet.`}
-            description="This section depends on accounting features that are still being built in Enterprise."
+            title="Choose a section."
+            description="Select a tab above to view its settings."
           />
         )}
       </section>
@@ -254,7 +256,7 @@ export default function AccountingSettingsPage() {
 
 function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null }) {
   if (!settings) {
-    return <EmptyState title="No settings." description="Accounting settings are not available for this institution." />;
+    return <EmptyState title="No accounting settings." description="No accounting settings are configured for this institution." />;
   }
   return (
     <div className="branch-section-body">
@@ -289,14 +291,45 @@ function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null 
   );
 }
 
+const interBranchLedgerKey = 'aimscams-enterprise:inter-branch-ledger';
+
+function savedInterBranchLedger() {
+  try {
+    return window.localStorage.getItem(interBranchLedgerKey) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
-  const [selected, setSelected] = useState('');
+  const { show } = useToast();
+  const [selected, setSelected] = useState(savedInterBranchLedger);
   const options: SearchableOption[] = ledgers.map((ledger) => ({
     value: ledger.code,
     label: `${ledger.code} ${ledger.name}`,
   }));
+
+  function reset() {
+    setSelected('');
+    try {
+      window.localStorage.removeItem(interBranchLedgerKey);
+    } catch {
+      // The in-memory value still resets when browser storage is blocked.
+    }
+  }
+
+  function save() {
+    try {
+      window.localStorage.setItem(interBranchLedgerKey, selected);
+      show('Inter-branch ledger saved for this browser.', 'success');
+    } catch {
+      show('Inter-branch ledger could not be saved in this browser.', 'error');
+    }
+  }
+
   return (
     <div className="branch-section-body">
+      <p className="ui-data-source">Local browser preference</p>
       <p className="branch-section-note">
         Select the ledger code used to post inter-branch transactions.
       </p>
@@ -312,10 +345,10 @@ function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
       </div>
       <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
         <div className="branch-form-footer-start">
-          <button type="button" className="button-secondary" onClick={() => setSelected('')}>Reset</button>
+          <button type="button" className="button-secondary" onClick={reset}>Reset</button>
         </div>
         <div className="branch-form-footer-end">
-          <button type="button" className="button-primary" disabled>Save</button>
+          <button type="button" className="button-primary" onClick={save} disabled={!selected}>Save</button>
         </div>
       </div>
     </div>

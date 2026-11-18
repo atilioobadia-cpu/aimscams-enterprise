@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useToast } from '../ui/Toast';
 import { getOrganisationSettings, getOnlineCollectionSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings } from './account';
 import './branches.css';
 
@@ -93,7 +94,7 @@ export default function AccountSettingsPage() {
 
 function InfoTab({ organisation, onlineCollection }: { organisation: OrganisationSettings | null; onlineCollection: OnlineCollectionSettings | null }) {
   if (!organisation) {
-    return <EmptyState title="No organisation settings." description="Organisation settings are not available for this institution." />;
+    return <EmptyState title="No organisation settings." description="No organisation settings are configured for this institution." />;
   }
 
   const rows: [string, string][] = [
@@ -122,14 +123,6 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
         ))}
       </dl>
 
-      <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
-        <div className="branch-form-footer-start">
-          <button type="button" className="button-secondary" disabled title="Not available in Enterprise yet.">
-            Update PIN
-          </button>
-        </div>
-      </div>
-
       <h3 style={{ marginTop: 'var(--space-4)' }}>Online collections</h3>
       <p className="branch-section-note">
         Preferred savings product for online payments:{' '}
@@ -138,28 +131,57 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
       <p className="branch-section-note">
         Online payments whose reference is not an account number (for example a National ID) are credited to the member's account in this savings product. If the member has no account in it, the payment goes to Need Attention.
       </p>
-      <button type="button" className="button-secondary" disabled title="Not available in Enterprise yet.">
-        Edit
-      </button>
     </div>
   );
 }
 
+type AppearanceState = {
+  preset: string;
+  darkMode: boolean;
+  primaryColor: string;
+  uiScale: number;
+};
+
+const appearanceKey = 'aimscams-enterprise:appearance';
+const defaultAppearance: AppearanceState = {
+  preset: 'Wakandi',
+  darkMode: false,
+  primaryColor: 'Teal',
+  uiScale: 2,
+};
+
+function loadAppearance(): AppearanceState {
+  try {
+    const stored = window.localStorage.getItem(appearanceKey);
+    if (stored) return { ...defaultAppearance, ...JSON.parse(stored) };
+  } catch {
+    // Keep defaults when browser storage is blocked or holds stale data.
+  }
+  return defaultAppearance;
+}
+
 function AppearanceTab() {
-  const [darkMode, setDarkMode] = useState(false);
-  const [primaryColor, setPrimaryColor] = useState('Teal');
-  const [uiScale, setUiScale] = useState(2);
+  const { show } = useToast();
+  const [appearance, setAppearance] = useState<AppearanceState>(loadAppearance);
 
   const colors = ['Teal', 'Blue', 'Purple', 'Red', 'Orange', 'Yellow', 'Green', 'Pink', 'Indigo', 'Emerald'];
 
   function resetDefaults() {
-    setDarkMode(false);
-    setPrimaryColor('Teal');
-    setUiScale(2);
+    setAppearance(defaultAppearance);
+  }
+
+  function save() {
+    try {
+      window.localStorage.setItem(appearanceKey, JSON.stringify(appearance));
+      show('Appearance saved for this browser.', 'success');
+    } catch {
+      show('Appearance could not be saved in this browser.', 'error');
+    }
   }
 
   return (
     <div className="branch-section-body">
+      <p className="ui-data-source">Local browser preference</p>
       <section className="shell-panel branch-section" style={{ marginBottom: 'var(--space-3)' }}>
         <header className="shell-panel-header"><h2>Appearance style</h2></header>
         <div className="branch-section-body">
@@ -167,7 +189,12 @@ function AppearanceTab() {
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
             {['Wakandi', 'Modern', 'Classic'].map((preset) => (
               <label key={preset} className="branch-check">
-                <input type="radio" name="appearance-style" defaultChecked={preset === 'Wakandi'} />
+                <input
+                  type="radio"
+                  name="appearance-style"
+                  checked={appearance.preset === preset}
+                  onChange={() => setAppearance((current) => ({ ...current, preset }))}
+                />
                 <span><strong>{preset}</strong></span>
               </label>
             ))}
@@ -180,7 +207,11 @@ function AppearanceTab() {
         <div className="branch-section-body">
           <p className="branch-section-note">Dark mode, accent color, and interface density.</p>
           <label className="branch-check" style={{ marginBottom: 'var(--space-3)' }}>
-            <input type="checkbox" checked={darkMode} onChange={(event) => setDarkMode(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={appearance.darkMode}
+              onChange={(event) => setAppearance((current) => ({ ...current, darkMode: event.target.checked }))}
+            />
             <span>
               <strong>Dark mode</strong>
               <small>Reduces brightness for low-light environments</small>
@@ -194,8 +225,8 @@ function AppearanceTab() {
                 <button
                   key={color}
                   type="button"
-                  className={primaryColor === color ? 'button-primary' : 'button-secondary'}
-                  onClick={() => setPrimaryColor(color)}
+                  className={appearance.primaryColor === color ? 'button-primary' : 'button-secondary'}
+                  onClick={() => setAppearance((current) => ({ ...current, primaryColor: color }))}
                 >
                   {color}
                 </button>
@@ -211,11 +242,11 @@ function AppearanceTab() {
                 type="range"
                 min={2}
                 max={20}
-                value={uiScale}
-                onChange={(event) => setUiScale(Number(event.target.value))}
+                value={appearance.uiScale}
+                onChange={(event) => setAppearance((current) => ({ ...current, uiScale: Number(event.target.value) }))}
               />
               <span className="branch-field-hint">Comfortable</span>
-              <span className="branch-field-hint">{uiScale - 2} · {uiScale} / 20</span>
+              <span className="branch-field-hint">{appearance.uiScale - 2} · {appearance.uiScale} / 20</span>
             </div>
           </div>
         </div>
@@ -226,7 +257,7 @@ function AppearanceTab() {
           <button type="button" className="button-secondary" onClick={resetDefaults}>Reset to defaults</button>
         </div>
         <div className="branch-form-footer-end">
-          <button type="button" className="button-primary" onClick={() => { /* client-side only */ }}>Save settings</button>
+          <button type="button" className="button-primary" onClick={save}>Save settings</button>
         </div>
       </div>
     </div>
