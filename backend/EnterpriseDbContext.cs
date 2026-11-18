@@ -18,7 +18,11 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<PasswordResetGrant> PasswordResetGrants => Set<PasswordResetGrant>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<SavingsAccount> SavingsAccounts => Set<SavingsAccount>();
     public DbSet<Loan> Loans => Set<Loan>();
+    public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
+    public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
+    public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<RoleAccessGrant> RoleAccessGrants => Set<RoleAccessGrant>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<BranchScheduleDay> BranchScheduleDays => Set<BranchScheduleDay>();
@@ -32,6 +36,17 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<TaxRate> TaxRates => Set<TaxRate>();
     public DbSet<TaxComponent> TaxComponents => Set<TaxComponent>();
     public DbSet<AccountingSettings> AccountingSettings => Set<AccountingSettings>();
+    public DbSet<LoanProduct> LoanProducts => Set<LoanProduct>();
+    public DbSet<LoanProductCharge> LoanProductCharges => Set<LoanProductCharge>();
+    public DbSet<SavingsProduct> SavingsProducts => Set<SavingsProduct>();
+    public DbSet<InterestRate> InterestRates => Set<InterestRate>();
+    public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+    public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
+    public DbSet<TellerInfo> TellerInfos => Set<TellerInfo>();
+
+
+
+
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -109,15 +124,94 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(settings => settings.WakandiId).HasMaxLength(64);
             entity.Property(settings => settings.Mpin).HasMaxLength(64);
         });
-        builder.Entity<Loan>(entity =>
+        builder.Entity<InterestRate>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Name).HasMaxLength(128).IsRequired();
+            entity.Property(r => r.Description).HasMaxLength(512);
+            entity.Property(r => r.FrequencyType).HasMaxLength(32).IsRequired();
+            entity.Property(r => r.InterestRateType).HasMaxLength(16).IsRequired();
+            entity.HasIndex(r => new { r.InstitutionId, r.Name }).IsUnique();
+        });
+        builder.Entity<SavingsProduct>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Name).HasMaxLength(128).IsRequired();
+            entity.Property(p => p.Type).HasMaxLength(32).IsRequired();
+            entity.Property(p => p.Description).HasMaxLength(512);
+            entity.Property(p => p.Permission).HasMaxLength(128);
+            entity.HasIndex(p => new { p.InstitutionId, p.Name }).IsUnique();
+        });
+        builder.Entity<LoanProduct>(entity =>
+        {
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Name).HasMaxLength(128).IsRequired();
+            entity.Property(p => p.Status).HasMaxLength(16).IsRequired();
+            entity.Property(p => p.LoanType).HasMaxLength(64);
+            entity.Property(p => p.TenureUnit).HasMaxLength(16);
+            entity.Property(p => p.InterestRateType).HasMaxLength(16);
+            entity.Property(p => p.InterestRateCalculationMethod).HasMaxLength(64);
+            entity.Property(p => p.ConfigureType).HasMaxLength(32);
+            entity.Property(p => p.AccrualInterestCalculationTerm).HasMaxLength(32);
+            entity.Property(p => p.RepaymentStrategy).HasMaxLength(64);
+            entity.Property(p => p.AdvancePaymentsAdjustment).HasMaxLength(64);
+            entity.Property(p => p.Guarantors).HasMaxLength(32);
+            entity.Property(p => p.CollateralType).HasMaxLength(32);
+            entity.HasMany(p => p.Charges).WithOne(c => c.LoanProduct).HasForeignKey(c => c.LoanProductId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(p => new { p.InstitutionId, p.Name }).IsUnique();
+        });
+        builder.Entity<LoanProductCharge>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.ChargeName).HasMaxLength(128).IsRequired();
+            entity.Property(c => c.ChargeFeeType).HasMaxLength(32);
+            entity.Property(c => c.Component).HasMaxLength(64);
+            entity.Property(c => c.PaymentMode).HasMaxLength(64);
+        });
+        builder.Entity<LoanAccountCharge>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.ChargeName).HasMaxLength(128).IsRequired();
+            entity.Property(c => c.ChargeFeeType).HasMaxLength(32);
+            entity.Property(c => c.Component).HasMaxLength(64);
+            entity.Property(c => c.PaymentMode).HasMaxLength(64);
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(c => c.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<LoanApplication>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.MemberName).HasMaxLength(256).IsRequired();
+            entity.Property(a => a.ProductName).HasMaxLength(128).IsRequired();
+            entity.Property(a => a.LoanOfficerName).HasMaxLength(128);
+            entity.Property(a => a.TenurePeriod).HasMaxLength(16).IsRequired();
+            entity.Property(a => a.InterestRatePeriod).HasMaxLength(32);
+            entity.Property(a => a.InterestCalculationMethod).HasMaxLength(64);
+            entity.Property(a => a.Stage).HasMaxLength(64).IsRequired();
+            entity.Property(a => a.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(a => new { a.InstitutionId, a.Status });
+        });
+        builder.Entity<LoanAccount>(entity =>
         {
             entity.HasKey(l => l.Id);
-            entity.Property(l => l.Product).HasMaxLength(32).IsRequired();
-            entity.Property(l => l.Status).HasMaxLength(16).IsRequired();
-            entity.HasIndex(l => new { l.InstitutionId, l.ClientId });
-            entity.HasIndex(l => new { l.InstitutionId, l.Status });
-            entity.HasOne<Client>().WithMany().HasForeignKey(l => l.ClientId)
-                .OnDelete(DeleteBehavior.Restrict);
+            entity.Property(l => l.AccountNumber).HasMaxLength(32).IsRequired();
+            entity.Property(l => l.MemberName).HasMaxLength(256).IsRequired();
+            entity.Property(l => l.ProductName).HasMaxLength(128).IsRequired();
+            entity.Property(l => l.LoanOfficerName).HasMaxLength(128);
+            entity.Property(l => l.Status).HasMaxLength(32).IsRequired();
+            entity.Property(l => l.TenureUnit).HasMaxLength(16);
+            entity.Property(l => l.ProvisioningStatus).HasMaxLength(32);
+            entity.HasIndex(l => new { l.InstitutionId, l.AccountNumber }).IsUnique();
+            entity.HasMany(l => l.Charges).WithOne().HasForeignKey(c => c.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<SavingsAccount>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.Property(a => a.AccountNumber).HasMaxLength(32).IsRequired();
+            entity.Property(a => a.AccountName).HasMaxLength(128);
+            entity.Property(a => a.Type).HasMaxLength(32).IsRequired();
+            entity.Property(a => a.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(a => new { a.InstitutionId, a.AccountNumber }).IsUnique();
+            entity.HasOne<Client>().WithMany().HasForeignKey(a => a.ClientId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<Client>(entity =>
         {
@@ -154,6 +248,11 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasKey(state => state.UserId);
             entity.Property(state => state.Version).IsConcurrencyToken();
         });
+        builder.Entity<PasswordResetGrant>(entity =>
+        {
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(grant => grant.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<StaffSession>(entity =>
         {
             entity.HasKey(session => session.Id);
@@ -162,14 +261,26 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(session => session.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<PasswordResetGrant>(entity =>
+        builder.Entity<UserBranchAccess>(entity =>
         {
-            entity.HasKey(grant => grant.Id);
-            entity.Property(grant => grant.TokenHash).IsRequired();
-            entity.Property(grant => grant.Version).IsConcurrencyToken();
-            entity.HasOne<StaffUser>().WithMany().HasForeignKey(grant => grant.UserId)
+            entity.HasKey(access => access.Id);
+            entity.HasIndex(access => new { access.UserId, access.BranchId }).IsUnique();
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(access => access.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Branch>().WithMany().HasForeignKey(access => access.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
+        builder.Entity<TellerInfo>(entity =>
+        {
+            entity.HasKey(teller => teller.Id);
+            entity.HasIndex(teller => teller.UserId).IsUnique();
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(teller => teller.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Branch>().WithMany().HasForeignKey(teller => teller.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+
         builder.Entity<StaffUser>(entity =>
         {
             entity.Property(user => user.NormalizedUserName).IsRequired();
