@@ -430,19 +430,23 @@
 }
 
 .shell-sidebar-logo {
-  width: 36px;
-  height: 36px;
+  /* Five times the original footer mark's width. The wordmark keeps its own
+     proportions and is capped by the footer so it never leaves the sidebar. */
+  width: min(180px, 100%);
+  height: auto;
   flex: none;
   object-fit: contain;
 }
 
 .shell-sidebar.is-collapsed .shell-sidebar-footer {
+  min-height: 32px;
   padding: var(--space-1);
 }
 
 .shell-sidebar.is-collapsed .shell-sidebar-logo {
-  width: 28px;
-  height: 28px;
+  /* A 140px-wide wordmark cannot fit the 56px rail, so the available footer
+     width caps it while preserving the image proportions. */
+  width: min(140px, 100%);
 }
 
 /* Floating collapse bubble, centred on the sidebar's right edge. */
