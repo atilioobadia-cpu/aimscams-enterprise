@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { clearCsrfToken } from '../api/csrf';
 import { apiRequest, sessionExpiredEvent } from '../api/client';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
@@ -101,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     try {
       await apiRequest<void>('/api/auth/logout', { method: 'POST' });
+      clearCsrfToken();
       setState({ status: 'anonymous', user: null, permissions: new Set() });
       return true;
     } catch {

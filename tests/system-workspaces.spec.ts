@@ -4,6 +4,7 @@ import {
   readOnlySourceLabel,
   workspaceExpectations,
 } from './helpers/expectations';
+import { chooseRowAction } from './helpers/row-actions';
 import { mockSignedIn } from './helpers/session';
 
 test.describe('System workspace coverage', () => {
@@ -25,18 +26,25 @@ test.describe('System workspace coverage', () => {
       await expect(records).toBeVisible();
       await expect(records.locator('tbody tr').first()).toBeVisible();
 
-      // Read-only grids keep View but hide create, edit and delete controls.
+      // Every grid exposes row actions through a three-dot trigger. Read-only
+      // grids only offer View when that menu is opened.
+      const trigger = records.locator('button[aria-label^="Actions for "]').first();
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const menu = page.getByRole('menu', { name: await trigger.getAttribute('aria-label') ?? '' });
+      await expect(menu.getByRole('menuitem', { name: /^View / })).toBeVisible();
+
       if (workspace.source === 'readOnly' || !workspace.newLabel) {
         await expect(page.locator('.ui-page-actions button')).toHaveCount(0);
-        await expect(records.locator('button[aria-label^="View "]').first()).toBeVisible();
-        await expect(records.locator('button[aria-label^="Edit "]')).toHaveCount(0);
-        await expect(records.locator('button[aria-label^="Delete "]')).toHaveCount(0);
+        await expect(menu.getByRole('menuitem', { name: /^Edit / })).toHaveCount(0);
+        await expect(menu.getByRole('menuitem', { name: /^Delete / })).toHaveCount(0);
       } else {
         // Editable local workspaces expose their specific create action and row actions.
         await expect(page.getByRole('button', { name: workspace.newLabel, exact: true })).toBeVisible();
-        await expect(records.locator('button[aria-label^="Edit "]').first()).toBeVisible();
-        await expect(records.locator('button[aria-label^="Delete "]').first()).toBeVisible();
+        await expect(menu.getByRole('menuitem', { name: /^Edit / })).toBeVisible();
+        await expect(menu.getByRole('menuitem', { name: /^Delete / })).toBeVisible();
       }
+      await page.keyboard.press('Escape');
     }
   });
 
@@ -153,14 +161,14 @@ test.describe('System workspace coverage', () => {
     await expect(records.locator('tbody tr').first()).toContainText('Synthetic new ledger');
 
     // Inspect the record through the View dialog.
-    await records.getByRole('button', { name: 'View Chart of accounts Synthetic new ledger' }).click();
+    await chooseRowAction(page, 'Actions for Chart of accounts Synthetic new ledger', 'View Chart of accounts Synthetic new ledger');
     const detailsDialog = page.getByRole('dialog', { name: 'Chart of accounts details' });
     await expect(detailsDialog).toBeVisible();
     await expect(detailsDialog.getByText('GL-900')).toBeVisible();
     await detailsDialog.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Edit the local record and confirm the updated name persists.
-    await records.getByRole('button', { name: 'Edit Chart of accounts Synthetic new ledger' }).click();
+    await chooseRowAction(page, 'Actions for Chart of accounts Synthetic new ledger', 'Edit Chart of accounts Synthetic new ledger');
     const editDialog = page.getByRole('dialog', { name: 'Edit Chart of accounts' });
     await expect(editDialog).toBeVisible();
     await editDialog.getByLabel('Ledger name *').fill('Synthetic edited ledger');
@@ -169,7 +177,7 @@ test.describe('System workspace coverage', () => {
     await expect(records.locator('tbody tr').first()).toContainText('Synthetic edited ledger');
 
     // Delete the edited record and verify it is removed from the grid and storage.
-    await records.getByRole('button', { name: 'Delete Chart of accounts Synthetic edited ledger' }).click();
+    await chooseRowAction(page, 'Actions for Chart of accounts Synthetic edited ledger', 'Delete Chart of accounts Synthetic edited ledger');
     const deleteDialog = page.getByRole('dialog', { name: 'Delete record' });
     await expect(deleteDialog).toBeVisible();
     await expect(deleteDialog).toContainText('Synthetic edited ledger');

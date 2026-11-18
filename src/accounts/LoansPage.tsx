@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../settings/branches.css';
@@ -31,6 +32,7 @@ export default function LoansPage() {
     if (tab === 'new') return l.status === 'New';
     return l.status === 'Closed';
   });
+  const { visibleRows, pagination, setPage } = usePagedRows(filteredLoans, 'Loans', 'loans');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -68,7 +70,7 @@ export default function LoansPage() {
       <section className="shell-panel" aria-label="Loans">
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
           {(['active', 'new', 'closed'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => setTab(t)}>
+            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setPage(1); }}>
               {t === 'active' ? 'Active' : t === 'new' ? 'New' : 'Closed'}
             </button>
           ))}
@@ -101,7 +103,7 @@ export default function LoansPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredLoans.map((l) => (
+                {visibleRows.map((l) => (
                   <tr key={l.id}>
                     <th scope="row">{l.accountNumber}</th>
                     <td>{l.memberName}</td>
@@ -118,9 +120,7 @@ export default function LoansPage() {
                 ))}
               </tbody>
             </table>
-            <p className="branch-row-count" role="status">
-              {filteredLoans.length} {filteredLoans.length === 1 ? 'loan' : 'loans'}
-            </p>
+            {pagination}
           </div>
         )}
       </section>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseRowAction } from './helpers/row-actions';
 import { mockSignedIn } from './helpers/session';
 
 const ROLES = [
@@ -40,7 +41,7 @@ test('editing a role submits the selected permissions', async ({ page }) => {
   });
 
   await page.goto('/settings/role');
-  await page.getByRole('row', { name: /Admin/ }).getByRole('button', { name: 'Edit' }).click();
+  await chooseRowAction(page, 'Actions for role Admin', 'Edit role Admin');
   await expect(page.getByRole('heading', { name: 'Edit role' })).toBeVisible();
   await page.getByRole('button', { name: 'Permissions' }).click();
   await page.getByLabel('Client: Read').check();

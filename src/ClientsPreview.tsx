@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
+import { usePagedRows } from './ui/Pagination';
 import { Link } from './routing/router';
 
 type Client = {
@@ -17,6 +18,7 @@ export default function ClientsPreview() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { visibleRows, pagination } = usePagedRows(clients, 'Clients', 'clients');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,13 +69,14 @@ export default function ClientsPreview() {
                 </tr>
               </thead>
               <tbody>
-                {clients.map((c) => (
+                {visibleRows.map((c) => (
                   <tr key={c.id}>
                     <td>{c.fullName}</td><td>{c.clientType}</td><td>{c.status}</td><td>{c.referenceNo}</td><td>{c.phone ?? '—'}</td><td>{c.email ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {pagination}
           </div>
         )}
       </section>

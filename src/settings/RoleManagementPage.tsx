@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
 import { Modal } from '../ui/Modal';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import './branches.css';
@@ -119,6 +122,7 @@ export default function RoleManagementPage() {
 
   const [saving, setSaving] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const { visibleRows, pagination } = usePagedRows(roles, 'Roles', 'roles');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -177,7 +181,7 @@ export default function RoleManagementPage() {
       const res = await fetch(url, {
         method,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -244,19 +248,28 @@ export default function RoleManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {roles.map((r) => (
+                {visibleRows.map((r) => (
                   <tr key={r.id}>
                     <th scope="row">{r.name}</th>
                     <td>{r.displayName || r.name}</td>
                     <td>{r.permissions.length}</td>
-                    <td><button type="button" onClick={() => void openEdit(r.id)}>Edit</button></td>
+                    <td>
+                      <span className="resource-row-actions">
+                        <RowActionsMenu
+                          ariaLabel={`Actions for role ${r.name}`}
+                          items={[{
+                            ariaLabel: `Edit role ${r.name}`,
+                            label: 'Edit',
+                            onSelect: () => { void openEdit(r.id); },
+                          }]}
+                        />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="branch-row-count" role="status">
-              {roles.length} {roles.length === 1 ? 'role' : 'roles'}
-            </p>
+            {pagination}
           </div>
         )}
       </section>

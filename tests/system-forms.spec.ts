@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseRowAction } from './helpers/row-actions';
 import { mockSignedIn } from './helpers/session';
 
 type SavingsBody = {
@@ -125,14 +126,14 @@ test.describe('System form coverage', () => {
     await expect(records.locator('tbody tr').first()).toContainText('SV-900');
 
     // View the new account in its details dialog.
-    await records.getByRole('button', { name: 'View savings account SV-900' }).click();
+    await chooseRowAction(page, 'Actions for savings account SV-900', 'View savings account SV-900');
     const detailsDialog = page.getByRole('dialog', { name: 'Savings account details' });
     await expect(detailsDialog).toBeVisible();
     await expect(detailsDialog.getByText('client-9')).toBeVisible();
     await detailsDialog.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Edit the new account through the edit dialog and inspect the PUT body.
-    await records.getByRole('button', { name: 'Edit savings account SV-900' }).click();
+    await chooseRowAction(page, 'Actions for savings account SV-900', 'Edit savings account SV-900');
     const editDialog = page.getByRole('dialog', { name: 'Edit savings account' });
     await expect(editDialog).toBeVisible();
     await expect(editDialog.getByRole('textbox', { name: 'Account number *' })).toHaveValue('SV-900');
@@ -149,7 +150,7 @@ test.describe('System form coverage', () => {
     });
 
     // Delete the new account and verify the DELETE endpoint and refreshed grid.
-    await records.getByRole('button', { name: 'Delete savings account SV-900' }).click();
+    await chooseRowAction(page, 'Actions for savings account SV-900', 'Delete savings account SV-900');
     const deleteDialog = page.getByRole('dialog', { name: 'Delete savings account' });
     await expect(deleteDialog).toBeVisible();
     await deleteDialog.getByRole('button', { name: 'Delete account' }).click();
@@ -157,7 +158,7 @@ test.describe('System form coverage', () => {
     await expect.poll(() => deletes).toEqual(['savings-2']);
     await expect(records.locator('tbody tr').first()).toContainText('SV-001');
     await expect(records.locator('tbody tr').first()).toContainText('Synthetic savings');
-    await expect(records.getByRole('button', { name: 'View savings account SV-900' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Actions for savings account SV-900' })).toHaveCount(0);
   });
 
   test('savings form validates required fields before calling the API', async ({ page }) => {
@@ -231,7 +232,7 @@ test.describe('System form coverage', () => {
     );
 
     // Edit the seeded product and change its name.
-    await page.getByRole('link', { name: 'Edit' }).click();
+    await chooseRowAction(page, 'Actions for loan product Synthetic loan product', 'Edit loan product Synthetic loan product');
     await expect(page).toHaveURL(/\/settings\/products\/loan\/loan-product-1\/edit$/);
     const editForm = page.locator('section[aria-label="Loan product form"]');
     await expect(page.getByRole('heading', { name: 'Edit loan product', level: 1 })).toBeVisible();
@@ -303,7 +304,7 @@ test.describe('System form coverage', () => {
 
     // Edit the seeded savings product and change its name.
     await page.getByRole('button', { name: 'Savings product' }).click();
-    await page.getByRole('link', { name: 'Edit' }).click();
+    await chooseRowAction(page, 'Actions for savings product Synthetic savings product', 'Edit savings product Synthetic savings product');
     await expect(page).toHaveURL(/\/settings\/products\/savings\/savings-product-1\/edit$/);
     const editForm = page.locator('section[aria-label="Savings product form"]');
     await expect(page.getByRole('heading', { name: 'Edit savings product', level: 1 })).toBeVisible();

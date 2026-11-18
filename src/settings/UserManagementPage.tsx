@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { apiGet, isApiError } from '../api/client';
+import { csrfHeaders } from '../api/csrf';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { useToast } from '../ui/Toast';
@@ -37,11 +40,11 @@ export default function UserManagementPage() {
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [dialogOffset, setDialogOffset] = useState({ x: 0, y: 0 });
   const offsetRef = useRef({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const { visibleRows, pagination } = usePagedRows(users, 'Users', 'users');
 
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
@@ -219,7 +222,7 @@ export default function UserManagementPage() {
       const res = await fetch(url, {
         method,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -292,10 +295,6 @@ export default function UserManagementPage() {
     setGlTxPerms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
   }
 
-  const pageCount = Math.max(1, Math.ceil(users.length / 10));
-  const currentPage = Math.min(page, pageCount - 1);
-  const visibleUsers = users.slice(currentPage * 10, currentPage * 10 + 10);
-
   return (
     <>
       <PageHeader title="Users" trail={[{ label: 'Settings' }, { label: 'Users' }]} />
@@ -330,28 +329,30 @@ export default function UserManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleUsers.map((u) => (
+                {visibleRows.map((u) => (
                   <tr key={u.id}>
                     <th scope="row">{u.email}</th>
                     <td>{u.fullName || 'N/A'}</td>
                     <td>{u.phoneNumber || 'N/A'}</td>
                     <td>{u.isActive ? 'Active' : 'Inactive'}</td>
                     <td>{u.roleNames.join(', ')}</td>
-                    <td><button type="button" className="button-secondary" onClick={() => void openEdit(u.id)}>Edit</button></td>
+                    <td>
+                      <span className="resource-row-actions">
+                        <RowActionsMenu
+                          ariaLabel={`Actions for user ${u.email}`}
+                          items={[{
+                            ariaLabel: `Edit user ${u.email}`,
+                            label: 'Edit',
+                            onSelect: () => { void openEdit(u.id); },
+                          }]}
+                        />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div className="user-pagination">
-              <p className="branch-row-count" role="status">
-                {currentPage * 10 + 1}–{Math.min((currentPage + 1) * 10, users.length)} of {users.length} {users.length === 1 ? 'user' : 'users'}
-              </p>
-              <nav aria-label="User pages">
-                <button type="button" className="button-secondary" aria-label="Previous page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
-                <span>Page {currentPage + 1} of {pageCount}</span>
-                <button type="button" className="button-secondary" aria-label="Next page" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
-              </nav>
-            </div>
+            {pagination}
           </div>
         )}
       </section>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './branches.css';
@@ -20,6 +21,7 @@ export default function InterestRatePage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const { visibleRows, pagination } = usePagedRows(items, 'Interest rates', 'rates');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -78,7 +80,7 @@ export default function InterestRatePage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((r) => (
+                {visibleRows.map((r) => (
                   <tr key={r.id}>
                     <th scope="row">{r.name}</th>
                     <td>{r.frequencyType}</td>
@@ -90,9 +92,7 @@ export default function InterestRatePage() {
                 ))}
               </tbody>
             </table>
-            <p className="branch-row-count" role="status">
-              {items.length} {items.length === 1 ? 'rate' : 'rates'}
-            </p>
+            {pagination}
           </div>
         )}
       </section>

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, Plus } from 'lucide-react';
 import { isApiError } from '../api/client';
-import { Link } from '../routing/router';
+import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { FilterBar, SearchInput, SelectFilter } from '../ui/FilterBar';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { listBranches, type Branch } from './branches';
 import './branches.css';
@@ -19,6 +21,7 @@ const statusOptions = [
 ] as const;
 
 export default function BranchListPage() {
+  const { navigate } = useRouter();
   const { can } = useAuth();
   const canCreate = can('settings.branch.create');
   const canEdit = can('settings.branch.edit');
@@ -81,10 +84,12 @@ export default function BranchListPage() {
     return true;
   });
   const hasFilters = Boolean(search.trim() || status);
+  const { visibleRows, pagination, setPage } = usePagedRows(filtered, 'Branches', 'branches');
 
   function clearFilters() {
     setSearch('');
     setStatus('');
+    setPage(1);
   }
 
   const columns: Column<Branch>[] = [
@@ -94,13 +99,7 @@ export default function BranchListPage() {
       width: '22%',
       render: (branch) => (
         <span className="branch-name-cell">
-          {canEdit ? (
-            <Link to={`/settings/branch/edit/${encodeURIComponent(branch.id)}`} aria-label={`Edit ${branch.name}`}>
-              {branch.name}
-            </Link>
-          ) : (
-            <span>{branch.name}</span>
-          )}
+          <span>{branch.name}</span>
           {branch.isDefault && <span className="branch-default-badge">(default)</span>}
         </span>
       ),
@@ -110,6 +109,22 @@ export default function BranchListPage() {
     { key: 'region', header: 'Region', render: (branch) => branch.regionName || 'N/A' },
     { key: 'district', header: 'District', render: (branch) => branch.districtName || 'N/A' },
     { key: 'ward', header: 'Ward', render: (branch) => branch.wardName || 'N/A' },
+    ...(canEdit ? [{
+      key: 'actions',
+      header: 'Actions',
+      render: (branch: Branch) => (
+        <span className="resource-row-actions">
+          <RowActionsMenu
+            ariaLabel={`Actions for branch ${branch.name}`}
+            items={[{
+              ariaLabel: `Edit ${branch.name}`,
+              label: 'Edit',
+              onSelect: () => navigate(`/settings/branch/edit/${encodeURIComponent(branch.id)}`),
+            }]}
+          />
+        </span>
+      ),
+    }] : []),
   ];
 
   return (
@@ -149,7 +164,7 @@ export default function BranchListPage() {
           <SearchInput
             label="Search branches"
             value={search}
-            onChange={setSearch}
+            onChange={(value) => { setSearch(value); setPage(1); }}
             placeholder="Search"
           />
           {showStatus && (
@@ -157,7 +172,7 @@ export default function BranchListPage() {
               <SelectFilter
                 label="Filter by status"
                 value={status}
-                onChange={(value) => setStatus(value as BranchStatusFilter)}
+                onChange={(value) => { setStatus(value as BranchStatusFilter); setPage(1); }}
                 options={statusOptions}
               />
             </span>
@@ -174,7 +189,7 @@ export default function BranchListPage() {
           <DataGrid
             caption="Branches"
             columns={columns}
-            rows={filtered}
+            rows={visibleRows}
             rowKey={(branch) => branch.id}
             empty={(
               <EmptyState
@@ -184,11 +199,7 @@ export default function BranchListPage() {
                   : 'Add the first branch so members, users and transactions can be scoped to it.'}
               />
             )}
-            footer={(
-              <p className="branch-row-count" role="status">
-                {filtered.length} {filtered.length === 1 ? 'branch' : 'branches'}
-              </p>
-            )}
+            footer={pagination}
           />
         )}
       </section>

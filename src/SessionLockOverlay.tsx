@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { csrfHeaders } from './api/csrf';
 
 interface Props {
   state: 'Locked' | 'ReauthenticationRequired';
@@ -35,7 +36,7 @@ export default function SessionLockOverlay({ state, onUnlock, onLogout }: Props)
     try {
       const res = await fetch('/api/auth/session/reauth', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ password }),
       });
@@ -61,7 +62,7 @@ export default function SessionLockOverlay({ state, onUnlock, onLogout }: Props)
     try {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ challengeId, code }),
       });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
@@ -186,7 +187,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       const method = productId ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method, credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
       if (!res.ok) {

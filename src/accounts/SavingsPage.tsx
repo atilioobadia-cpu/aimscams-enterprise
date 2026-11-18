@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
 import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
@@ -121,7 +123,7 @@ export default function SavingsPage() {
         {
           method: editingId ? 'PUT' : 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
           body: JSON.stringify({
             ...draft,
             accountNumber: draft.accountNumber.trim(),
@@ -153,6 +155,7 @@ export default function SavingsPage() {
       const res = await fetch(`/api/access/savings-accounts/${pendingDelete.id}`, {
         method: 'DELETE',
         credentials: 'include',
+        headers: { ...(await csrfHeaders()) },
       });
       if (!res.ok) {
         const detail = await res.json().catch(() => ({}));
@@ -211,9 +214,27 @@ export default function SavingsPage() {
                       <td>{new Date(a.createdAt).toLocaleDateString()}</td>
                       <td>
                         <span className="resource-row-actions">
-                          <button type="button" onClick={() => setViewing(a)} aria-label={`View savings account ${a.accountNumber}`}>View</button>
-                          <button type="button" onClick={() => openEdit(a)} aria-label={`Edit savings account ${a.accountNumber}`}>Edit</button>
-                          <button type="button" onClick={() => setPendingDelete(a)} aria-label={`Delete savings account ${a.accountNumber}`}>Delete</button>
+                          <RowActionsMenu
+                            ariaLabel={`Actions for savings account ${a.accountNumber}`}
+                            items={[
+                              {
+                                ariaLabel: `View savings account ${a.accountNumber}`,
+                                label: 'View',
+                                onSelect: () => setViewing(a),
+                              },
+                              {
+                                ariaLabel: `Edit savings account ${a.accountNumber}`,
+                                label: 'Edit',
+                                onSelect: () => openEdit(a),
+                              },
+                              {
+                                ariaLabel: `Delete savings account ${a.accountNumber}`,
+                                label: 'Delete',
+                                onSelect: () => setPendingDelete(a),
+                                danger: true,
+                              },
+                            ]}
+                          />
                         </span>
                       </td>
                     </tr>

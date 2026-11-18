@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
+import { RowActionsMenu } from './RowActionsMenu';
+import { usePagedRows } from './Pagination';
 import { PageHeader, type Crumb } from './PageHeader';
 import { EmptyState } from './States';
 import { ToastProvider, useToast } from './Toast';
 import './ui.css';
-
-const PAGE_SIZE = 10;
 
 export type ResourceValue = string | number | boolean | undefined;
 
@@ -78,7 +78,6 @@ function ResourceWorkspaceInner({
   const { show } = useToast();
   const [rows, setRows] = useState<ResourceRow[]>(() => readRows(storageKey, seed));
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, ResourceValue>>({});
@@ -101,9 +100,7 @@ function ResourceWorkspaceInner({
       keys.some((key) => String(row[key] ?? '').toLowerCase().includes(term)));
   }, [rows, search, searchKeys, seed]);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const { setPage, visibleRows, pagination } = usePagedRows(filtered, title);
 
   function openCreate() {
     const next: Record<string, ResourceValue> = {};
@@ -145,17 +142,35 @@ function ResourceWorkspaceInner({
     show('Record deleted.', 'success');
   }
 
-  const actions = (row: ResourceRow) => (
-    <span className="resource-row-actions">
-      <button type="button" onClick={() => setViewing(row)} aria-label={`View ${title} ${String(row.name ?? row.id)}`}>View</button>
-      {!readOnly && (
-        <>
-          <button type="button" onClick={() => openEdit(row)} aria-label={`Edit ${title} ${String(row.name ?? row.id)}`}>Edit</button>
-          <button type="button" onClick={() => setPendingDelete(row)} aria-label={`Delete ${title} ${String(row.name ?? row.id)}`}>Delete</button>
-        </>
-      )}
-    </span>
-  );
+  const actions = (row: ResourceRow) => {
+    const name = String(row.name ?? row.id);
+    const items = [
+      {
+        ariaLabel: `View ${title} ${name}`,
+        label: 'View',
+        onSelect: () => setViewing(row),
+      },
+      ...(!readOnly ? [
+        {
+          ariaLabel: `Edit ${title} ${name}`,
+          label: 'Edit',
+          onSelect: () => openEdit(row),
+        },
+        {
+          ariaLabel: `Delete ${title} ${name}`,
+          label: 'Delete',
+          onSelect: () => setPendingDelete(row),
+          danger: true,
+        },
+      ] : []),
+    ];
+
+    return (
+      <span className="resource-row-actions">
+        <RowActionsMenu ariaLabel={`Actions for ${title} ${name}`} items={items} />
+      </span>
+    );
+  };
 
   return (
     <>
@@ -200,7 +215,7 @@ function ResourceWorkspaceInner({
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((row) => (
+                  {visibleRows.map((row) => (
                     <tr key={row.id}>
                       {columns.map((column) => (
                         <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
@@ -213,16 +228,7 @@ function ResourceWorkspaceInner({
                 </tbody>
               </table>
             </div>
-            <nav className="grid-footer ui-pagination" aria-label={`${title} pages`}>
-              <span role="status">
-                {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} of {filtered.length}
-              </span>
-              <div className="ui-pagination-controls">
-                <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={currentPage <= 1}>Previous</button>
-                <span>Page {currentPage} of {pageCount}</span>
-                <button type="button" onClick={() => setPage((value) => Math.min(pageCount, value + 1))} disabled={currentPage >= pageCount}>Next</button>
-              </div>
-            </nav>
+            {pagination}
           </>
         )}
       </section>

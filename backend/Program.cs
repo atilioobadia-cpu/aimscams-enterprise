@@ -4,6 +4,7 @@ using Aimscams.Enterprise.Api.Messaging;
 using Aimscams.Enterprise.Api.Reporting;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -111,6 +112,16 @@ builder.Services.AddSingleton(serviceProvider =>
     return new EmailChallengeKey(key);
 });
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+    options.Cookie.Name = ".AimscamsCsrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
@@ -238,6 +249,42 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return;
     }
+    await next();
+});
+app.MapGet("/api/antiforgery/token", (IAntiforgery antiforgery, HttpContext context) =>
+{
+    var tokens = antiforgery.GetAndStoreTokens(context);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(new { token = tokens.RequestToken });
+}).AllowAnonymous();
+app.Use(async (context, next) =>
+{
+    var isApi = context.Request.Path.StartsWithSegments("/api");
+    var isUnsafe = !HttpMethods.IsGet(context.Request.Method) &&
+        !HttpMethods.IsHead(context.Request.Method) &&
+        !HttpMethods.IsOptions(context.Request.Method) &&
+        !HttpMethods.IsTrace(context.Request.Method);
+    var isAnonymousEndpoint = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
+    var authCookieName = CookieAuthenticationDefaults.CookiePrefix + CookieAuthenticationDefaults.AuthenticationScheme;
+    var hasAuthCookie = context.Request.Cookies.ContainsKey(authCookieName);
+
+    if (!(isApi && isUnsafe && !isAnonymousEndpoint && hasAuthCookie))
+    {
+        await next();
+        return;
+    }
+
+    try
+    {
+        await context.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context);
+    }
+    catch (AntiforgeryValidationException)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(new { code = "csrf-token-invalid" }, context.RequestAborted);
+        return;
+    }
+
     await next();
 });
 app.MapPost("/api/auth/login", async (

@@ -1,8 +1,10 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from '../routing/router';
+import { csrfHeaders } from '../api/csrf';
+import { Link, useRouter } from '../routing/router';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
@@ -41,6 +43,7 @@ export default function ProductsPage() {
 }
 
 function LoanProductTab() {
+  const { navigate } = useRouter();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +94,18 @@ function LoanProductTab() {
                     <td>{p.minimumLoanAmount?.toLocaleString()} to {p.maximumLoanAmount?.toLocaleString()}</td>
                     <td>{p.tenureMin} - {p.tenureMax} {p.tenureUnit}</td>
                     <td>{p.status}</td>
-                    <td><Link className="button-secondary" to={`/settings/products/loan/${p.id}/edit`}>Edit</Link></td>
+                    <td>
+                      <span className="resource-row-actions">
+                        <RowActionsMenu
+                          ariaLabel={`Actions for loan product ${p.name}`}
+                          items={[{
+                            ariaLabel: `Edit loan product ${p.name}`,
+                            label: 'Edit',
+                            onSelect: () => navigate(`/settings/products/loan/${p.id}/edit`),
+                          }]}
+                        />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -105,6 +119,7 @@ function LoanProductTab() {
 }
 
 function SavingsProductTab() {
+  const { navigate } = useRouter();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -156,7 +171,18 @@ function SavingsProductTab() {
                     <td>{p.maximumTransactionAmount?.toLocaleString()}</td>
                     <td>{p.primaryAccount ? 'Yes' : 'No'}</td>
                     <td>{p.allowInterestPayout ? 'Yes' : 'No'}</td>
-                    <td><Link className="button-secondary" to={`/settings/products/savings/${p.id}/edit`}>Edit</Link></td>
+                    <td>
+                      <span className="resource-row-actions">
+                        <RowActionsMenu
+                          ariaLabel={`Actions for savings product ${p.name}`}
+                          items={[{
+                            ariaLabel: `Edit savings product ${p.name}`,
+                            label: 'Edit',
+                            onSelect: () => navigate(`/settings/products/savings/${p.id}/edit`),
+                          }]}
+                        />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -266,7 +292,7 @@ function FeePenaltiesTab() {
       const body = { chargeName, chargeFeeType: chargeType, generalLedgerCode: generalLedger, taxRates, taxInclusive: false };
       const res = await fetch('/api/settings/charges', {
         method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
       if (!res.ok) {

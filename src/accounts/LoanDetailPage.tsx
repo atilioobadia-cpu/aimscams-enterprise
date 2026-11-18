@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../settings/branches.css';
@@ -72,6 +73,7 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const { visibleRows, pagination } = usePagedRows(loan?.charges ?? [], 'Loan product charges', 'charges');
 
   const load = useCallback(async () => {
     if (!loanId) return;
@@ -200,7 +202,7 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
                 </tr>
               </thead>
               <tbody>
-                {loan.charges.map((c) => (
+                {visibleRows.map((c) => (
                   <tr key={c.id}>
                     <td>{c.paymentMode}</td>
                     <td>{c.chargeName}</td>
@@ -211,6 +213,7 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
                 ))}
               </tbody>
             </table>
+            {pagination}
           </div>
         ))}
 

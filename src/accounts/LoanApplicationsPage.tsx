@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
@@ -86,6 +89,7 @@ export default function LoanApplicationsPage() {
     if (tab === 'approved') return a.status === 'Approved';
     return true;
   });
+  const { visibleRows, pagination, setPage } = usePagedRows(filteredApplications, 'Loan applications');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -152,7 +156,7 @@ export default function LoanApplicationsPage() {
       const res = await fetch('/api/access/loan-applications', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
       if (!res.ok) {
@@ -180,13 +184,27 @@ export default function LoanApplicationsPage() {
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks('');
   }
 
+  async function changeApplicationStatus(application: LoanApplicationView, action: 'approve' | 'reject') {
+    const response = await fetch(`/api/access/loan-applications/${application.id}/${action}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { ...(await csrfHeaders()) },
+    });
+    if (!response.ok) {
+      show(action === 'approve' ? 'Failed to approve.' : 'Failed to reject.', 'error');
+      return;
+    }
+    show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
+    void load();
+  }
+
   return (
     <>
       <PageHeader title="Loan applications" trail={[{ label: 'Accounts' }, { label: 'Applications' }]} />
       <section className="shell-panel" aria-label="Loan applications">
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
           {(['pending', 'approved', 'all'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => setTab(t)}>
+            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setPage(1); }}>
               {t === 'pending' ? 'Pending' : t === 'approved' ? 'Approved' : 'All'}
             </button>
           ))}
@@ -206,59 +224,67 @@ export default function LoanApplicationsPage() {
         ) : filteredApplications.length === 0 ? (
           <EmptyState title="No loan applications." description="No loan applications match this filter." />
         ) : (
-          <div className="branch-table-wrap">
-            <table className="branch-table">
-              <caption className="visually-hidden">Loan applications</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Member name</th>
-                  <th scope="col">Product</th>
-                  <th scope="col">Loan officer</th>
-                  <th scope="col">Stage</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Tenure</th>
-                  <th scope="col">Tenure period</th>
-                  <th scope="col">Created date</th>
-                  <th scope="col">Loan amount</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredApplications.map((a) => (
-                  <tr key={a.id}>
-                    <th scope="row">{a.memberName}</th>
-                    <td>{a.productName}</td>
-                    <td>{a.loanOfficerName}</td>
-                    <td>{a.stage}</td>
-                    <td>{a.status}</td>
-                    <td>{a.tenure}</td>
-                    <td>{a.tenurePeriod}</td>
-                    <td>{new Date(a.createdDate).toLocaleDateString()}</td>
-                    <td>{a.loanAmount?.toLocaleString()}</td>
-                    <td>
-                      {a.status === 'Pending' && (
-                        <>
-                          <button type="button" onClick={async () => {
-                            const res = await fetch(`/api/access/loan-applications/${a.id}/approve`, { method: 'POST', credentials: 'include' });
-                            if (res.ok) { show('Application approved.', 'success'); void load(); }
-                            else show('Failed to approve.', 'error');
-                          }}>Approve</button>
-                          <button type="button" onClick={async () => {
-                            const res = await fetch(`/api/access/loan-applications/${a.id}/reject`, { method: 'POST', credentials: 'include' });
-                            if (res.ok) { show('Application rejected.', 'success'); void load(); }
-                            else show('Failed to reject.', 'error');
-                          }}>Reject</button>
-                        </>
-                      )}
-                    </td>
+          <>
+            <div className="branch-table-wrap">
+              <table className="branch-table">
+                <caption className="visually-hidden">Loan applications</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Member name</th>
+                    <th scope="col">Product</th>
+                    <th scope="col">Loan officer</th>
+                    <th scope="col">Stage</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Tenure</th>
+                    <th scope="col">Tenure period</th>
+                    <th scope="col">Created date</th>
+                    <th scope="col">Loan amount</th>
+                    <th scope="col">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="branch-row-count" role="status">
-              {filteredApplications.length} {filteredApplications.length === 1 ? 'application' : 'applications'}
-            </p>
-          </div>
+                </thead>
+                <tbody>
+                  {visibleRows.map((a) => (
+                    <tr key={a.id}>
+                      <th scope="row">{a.memberName}</th>
+                      <td>{a.productName}</td>
+                      <td>{a.loanOfficerName}</td>
+                      <td>{a.stage}</td>
+                      <td>{a.status}</td>
+                      <td>{a.tenure}</td>
+                      <td>{a.tenurePeriod}</td>
+                      <td>{new Date(a.createdDate).toLocaleDateString()}</td>
+                      <td>{a.loanAmount?.toLocaleString()}</td>
+                      <td>
+                        {a.status === 'Pending' ? (
+                          <span className="resource-row-actions">
+                            <RowActionsMenu
+                              ariaLabel={`Actions for loan application ${a.memberName}`}
+                              items={[
+                                {
+                                  ariaLabel: `Approve loan application ${a.memberName}`,
+                                  label: 'Approve',
+                                  onSelect: () => { void changeApplicationStatus(a, 'approve'); },
+                                },
+                                {
+                                  ariaLabel: `Reject loan application ${a.memberName}`,
+                                  label: 'Reject',
+                                  onSelect: () => { void changeApplicationStatus(a, 'reject'); },
+                                  danger: true,
+                                },
+                              ]}
+                            />
+                          </span>
+                        ) : (
+                          <span aria-hidden="true">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {pagination}
+          </>
         )}
       </section>
 

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
+import { usePagedRows } from '../ui/Pagination';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
@@ -356,6 +358,7 @@ function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
 }
 
 function FinancialYearTab({ years }: { years: FinancialYear[] }) {
+  const { visibleRows, pagination } = usePagedRows(years, 'Financial years', 'years');
   if (years.length === 0) {
     return <EmptyState title="No financial years." description="No financial years are configured for this institution." />;
   }
@@ -375,7 +378,7 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
             </tr>
           </thead>
           <tbody>
-            {years.map((year) => (
+            {visibleRows.map((year) => (
               <tr key={year.id}>
                 <th scope="row">{year.label}</th>
                 <td>{year.prefix || 'N/A'}</td>
@@ -388,11 +391,13 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
           </tbody>
         </table>
       </div>
+      {pagination}
     </div>
   );
 }
 
 function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
+  const { visibleRows, pagination } = usePagedRows(categories, 'Accounting categories', 'categories');
   if (categories.length === 0) {
     return <EmptyState title="No categories." description="No accounting categories are configured for this institution." />;
   }
@@ -409,7 +414,7 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
             </tr>
           </thead>
           <tbody>
-            {categories.map((cat) => (
+            {visibleRows.map((cat) => (
               <tr key={cat.id}>
                 <th scope="row">{cat.name}</th>
                 <td>{cat.parentCategoryName || 'N/A'}</td>
@@ -419,14 +424,13 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
           </tbody>
         </table>
       </div>
-      <p className="branch-row-count" role="status">
-        {categories.length} {categories.length === 1 ? 'category' : 'categories'}
-      </p>
+      {pagination}
     </div>
   );
 }
 
 function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit: (acct: CashBankAccount) => void }) {
+  const { visibleRows, pagination } = usePagedRows(accounts, 'Cash and bank accounts', 'accounts');
   if (accounts.length === 0) {
     return <EmptyState title="No cash/bank accounts." description="No cash or bank accounts are configured for this institution." />;
   }
@@ -445,30 +449,36 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
             </tr>
           </thead>
           <tbody>
-            {accounts.map((acct) => (
+            {visibleRows.map((acct) => (
               <tr key={acct.id}>
                 <th scope="row">{acct.accountNumber}</th>
                 <td>{acct.name}</td>
                 <td>{acct.type}</td>
                 <td>{acct.accountCode}</td>
                 <td>
-                  <button type="button" className="button-secondary" onClick={() => onEdit(acct)}>
-                    Edit
-                  </button>
+                  <span className="resource-row-actions">
+                    <RowActionsMenu
+                      ariaLabel={`Actions for cash or bank account ${acct.accountNumber}`}
+                      items={[{
+                        ariaLabel: `Edit cash or bank account ${acct.accountNumber}`,
+                        label: 'Edit',
+                        onSelect: () => onEdit(acct),
+                      }]}
+                    />
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="branch-row-count" role="status">
-        {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}
-      </p>
+      {pagination}
     </div>
   );
 }
 
 function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => void }) {
+  const { visibleRows, pagination } = usePagedRows(taxRates, 'Tax rates', 'tax rates');
   if (taxRates.length === 0) {
     return (
       <>
@@ -493,7 +503,7 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
             </tr>
           </thead>
           <tbody>
-            {taxRates.map((tr) => (
+            {visibleRows.map((tr) => (
               <tr key={tr.id}>
                 <th scope="row">{tr.name}</th>
                 <td>{tr.code}</td>
@@ -534,9 +544,7 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
           </div>
         )
       ))}
-      <p className="branch-row-count" role="status">
-        {taxRates.length} {taxRates.length === 1 ? 'tax rate' : 'tax rates'}
-      </p>
+      {pagination}
     </div>
   );
 }

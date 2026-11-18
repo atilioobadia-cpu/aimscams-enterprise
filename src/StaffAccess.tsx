@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './staff-access.css';
+import { clearCsrfToken, csrfHeaders } from './api/csrf';
 import logo from './assets/mfsl_logo.png';
 import { useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
@@ -62,7 +63,7 @@ export default function StaffAccess() {
     try {
       const res = await fetch(`${API_BASE}/api/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
@@ -85,6 +86,7 @@ export default function StaffAccess() {
         return;
       }
       if (data?.signedIn) {
+        clearCsrfToken();
         await refresh();
         navigate('/dashboard', { replace: true });
         return;
@@ -113,7 +115,7 @@ export default function StaffAccess() {
     try {
       const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ challengeId, code }),
       });
@@ -130,6 +132,7 @@ export default function StaffAccess() {
         setCode('');
         return;
       }
+      clearCsrfToken();
       await refresh();
       navigate('/dashboard', { replace: true });
     } catch {
@@ -147,7 +150,7 @@ export default function StaffAccess() {
     try {
       const res = await fetch(`${API_BASE}/api/auth/otp/resend`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ challengeId }),
       });
@@ -182,7 +185,7 @@ export default function StaffAccess() {
     try {
       const res = await fetch(`${API_BASE}/api/auth/password-reset/start`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ email }),
       });
@@ -220,7 +223,7 @@ export default function StaffAccess() {
     try {
       const res = await fetch(`${API_BASE}/api/auth/password-reset/verify`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ challengeId, code }),
       });
@@ -260,7 +263,7 @@ export default function StaffAccess() {
     try {
       const res = await fetch(`${API_BASE}/api/auth/password-reset/complete`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
         body: JSON.stringify({ resetToken, newPassword: submittedPassword }),
       });

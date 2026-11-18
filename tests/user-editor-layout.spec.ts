@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseRowAction } from './helpers/row-actions';
 import { mockSignedIn } from './helpers/session';
 
 test('user list shows a styled retry state and recovers after a service error', async ({ page }, testInfo) => {
@@ -76,8 +77,7 @@ test('user register paginates ten rows and edit opens a dismissible dialog', asy
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByRole('row')).toHaveCount(3);
   await page.getByRole('button', { name: 'Previous page' }).click();
-  const edit = page.getByRole('row', { name: /user0@example.invalid/ }).getByRole('button', { name: 'Edit' });
-  await edit.click();
+  await chooseRowAction(page, 'Actions for user user0@example.invalid', 'Edit user user0@example.invalid');
   await expect(page.getByRole('dialog', { name: 'Edit user' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Edit user' })).not.toBeVisible();

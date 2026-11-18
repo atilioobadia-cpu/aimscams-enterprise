@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './branches.css';
@@ -24,6 +25,7 @@ export default function SavingsProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const { visibleRows, pagination } = usePagedRows(products, 'Savings products', 'products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -83,7 +85,7 @@ export default function SavingsProductPage() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((p) => (
+                {visibleRows.map((p) => (
                   <tr key={p.id}>
                     <th scope="row">{p.name}</th>
                     <td>{p.type}</td>
@@ -96,9 +98,7 @@ export default function SavingsProductPage() {
                 ))}
               </tbody>
             </table>
-            <p className="branch-row-count" role="status">
-              {products.length} {products.length === 1 ? 'product' : 'products'}
-            </p>
+            {pagination}
           </div>
         )}
       </section>
