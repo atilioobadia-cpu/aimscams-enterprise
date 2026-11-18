@@ -190,15 +190,17 @@ approval are prerequisites for any posting implementation.
 | Field | Value |
 |---|---|
 | Branch | `feature/staff-access` |
+| Current HEAD | Final documentation commit; resolve exactly with `git rev-parse HEAD` |
 | Baseline HEAD | `b5c774e542796c011a29f201b66752be71f70d19` |
 | Acceptance closure commit | `56a017fffee8cb8199c4efa5333d070560f72dbf` |
+| Final report commit | `31a36c1f68531bff962209c6a4d6c2825a9357cf`, followed by this status correction |
 | Original seven commits | Preserved unchanged, from `589a181` through `b5c774e` |
-| Remote tracking | `origin/feature/staff-access [ahead 24]` |
+| Remote tracking | Ahead of `origin/feature/staff-access`; no push performed |
 | Push/merge/deploy | None performed |
 | History changes | No rewrite, reset, amend, squash, merge or tag |
 | Committed acceptance work | Source-aligned grids, A-06 correction, regression tests and supporting acceptance/security/visual documentation |
 | Uncommitted tracked changes | `src/ShellSidebar.tsx`, `src/dashboard-preview.css`, `tests/dashboard-preview.spec.ts`, `tests/shell-layout.spec.ts` — the user-requested footer logo replacement |
-| Preserved untracked | `.opencode/`, `.playwright-mcp/`, `docs/wakandi-spec/`, `evidence/`, and this report before its documentation commit |
+| Preserved untracked | `.opencode/`, `.playwright-mcp/`, `docs/wakandi-spec/` and `evidence/` |
 
 The footer logo change passed the full frontend gate and desktop/mobile browser
 checks, but it remains uncommitted so the original seven-commit boundary stays
