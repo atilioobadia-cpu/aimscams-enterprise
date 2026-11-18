@@ -67,3 +67,55 @@ foundation.
 Navigation between implemented routes makes no document navigation request:
 `tests/shell-layout.spec.ts` asserts the shell stays mounted and browser history
 restores routes.
+
+## Current gate run, 2026-11-17
+
+Final gates on `feature/staff-access`, working tree including all uncommitted
+Enterprise work. Frontend preview on `127.0.0.1:5173`, API on `127.0.0.1:5042`,
+isolated dev database `aimscams_enterprise_dev` on `127.0.0.1:55440`.
+
+| Check | Command | Result |
+|---|---|---|
+| Frontend lint | `npm run lint` | Pass, 85 files, no findings |
+| Frontend build and types | `npm run build` | Pass, 2147 modules, 458.32 kB bundle |
+| Browser and accessibility | `npm test` | Pass, 108 tests on desktop and 320px Chromium |
+| npm dependency audit | `npm audit --audit-level=high` | Pass, 0 vulnerabilities |
+| Backend whitespace (API) | `dotnet format whitespace backend/Aimscams.Enterprise.Api.csproj --verify-no-changes --no-restore` | Pass, no output |
+| Backend whitespace (tests) | `dotnet format whitespace backend.tests/Aimscams.Enterprise.Api.Tests.csproj --verify-no-changes --no-restore` | Pass, no output |
+| Backend tests and compilation | `dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --configuration Release --no-restore` | Pass, 97 tests |
+| npm lockfile | `npm ci --ignore-scripts` | Pass, 0 vulnerabilities |
+| .NET lockfile | `dotnet restore backend.tests/Aimscams.Enterprise.Api.Tests.csproj --locked-mode` | Pass |
+
+### Real-browser route verification
+
+Local helper: `C:\Users\atili\AppData\Local\Temp\opencode\verify-routes.cjs` (not committed).
+Evidence: `evidence/enterprise-verification/2026-11-17T19-26-06-633Z-route-results.json`.
+Desktop and 320px screenshots with the same timestamp are in that directory.
+
+| Measure | Result |
+|---|---|
+| Routes visited | 41 (37 top-level plus 4 product-form child routes) |
+| Denied routes | 0 |
+| Routes containing "unavailable" wording | 0 |
+| Console, page error, failed request and HTTP >= 400 issues | 0 |
+| Synthetic loan product create | HTTP 201 |
+| Synthetic savings product create | HTTP 201 |
+
+Every visited route rendered its expected `h1`. This verifies reachability,
+navigation, permission gating and honest data labels; it does not accept
+financial, ledger, transaction or reporting behavior against live Wakandi.
+
+### Status semantics
+
+`ready` in `src/routing/routes.ts` means a page passed its acceptance gate.
+`interactive` means the page is reachable and usable with clearly labeled
+synthetic development data but has not passed that gate. All 37 top-level
+routes and the 9 registered child routes are reachable in the UI. Financial,
+ledger, transaction, report and transaction-import workspaces are read-only and
+labeled synthetic; configuration workspaces use localStorage-backed synthetic
+records. The three transaction routes are `interactive`, not `ready`, because
+live posting, approval and ledger behavior remain uninspected.
+
+Screenshots were captured but not visually reviewed by the analyzing model;
+the browser evidence above is DOM- and network-level, supplemented by the
+desktop and 320px Playwright projects.

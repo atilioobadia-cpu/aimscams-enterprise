@@ -54,8 +54,11 @@ application database during this setup.
   Each can connect to its own database, was rejected from the other database,
   and has no `CREATE` privilege on the public schema. The databases contain no
   application tables, so no table privileges have been granted; those grants
-  must be designed and tested with the future application schema. Do not copy
-  any credentials into source control.
+  had to be designed and tested with the future application schema. The runtime
+  roles now receive SELECT, INSERT, UPDATE and DELETE on application tables and
+  USAGE/SELECT on sequences through `tools/start-enterprise-db.ps1`. The script
+  also sets owner default privileges so tables added by later migrations inherit
+  the same runtime DML grants. Do not copy any credentials into source control.
 - EF Core and Npgsql successfully connected to the test database and verified
   its name, port and data directory with a read-only query. This initial
   smoke test used the local administrator credential. A subsequent EF Core

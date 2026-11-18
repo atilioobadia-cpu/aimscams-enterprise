@@ -280,6 +280,35 @@ Observed structure, edit user (`/settings/administrator/edit/{id}`):
 - Teller: Is Teller (checkbox).
 - Navigation: Back/Next between sections, Cancel/Save at the end.
 
+Observed teller section on the new-user form:
+
+- Enabling Is Teller reveals required teller name, branch, general ledger,
+  overage ledger and shortage ledger fields. Reserve ledger is optional.
+- Branch and ledger selectors support selecting or searching. Their entries are
+  institution data, not fixed choices to copy into Enterprise.
+- Permission checkboxes: post principal, interest and penalty separately;
+  allow inter-branch accounts lookup; allow inter-branch transactions.
+- Maker-checker client transactions: deposit, withdraw, loan repayment,
+  disburse loan, apply fee/penalty, reverse fee/penalty and error correction.
+- Maker-checker general ledger transactions: record receipt, other income,
+  record payment, record expense, pay corporate tax, bank/cash transfer,
+  journal entry and reverse general ledger entry. The form states that enabled
+  transaction types do not require approval and disabled types require approval.
+- Required transaction modes are a multi-select: Cash, MNO, Bank and Transfer.
+- Required opening-hours choices: Inside Opening Hours Only and Any Time.
+- Required backdated restrictions: Today, Within X days, Current month,
+  Current year and All time. Within X days shows a required days input with
+  displayed bounds of 1–365.
+- With sample required selections, Save became enabled. Save was not clicked;
+  no user was created.
+
+Enterprise decisions supplied by the user:
+
+- New users receive an email to set their password.
+- Administrators can create users and assign roles and branch access. Normal
+  users must not be able to assign roles to themselves.
+- Applicable selectors must support both selection and typing to search.
+
 Network:
 
 - `GET /cams-service/v2/administrator/schema` returns create fields (name, middleName,
@@ -291,9 +320,40 @@ Unverified behaviour:
 
 - Whether Delete removes the user or deactivates them.
 - The `allowAdminLogin` and `hasAccessToAllBranches` fields.
-- The `tellerInformation` structure.
+- Persistence, invitation delivery and enforcement semantics are not established
+  by the read-only walkthrough. The teller settings must not be represented as
+  operational transaction controls until enforcement is implemented and tested.
 
-## Entry template
+## Page E-007 - Role management
+
+| Field | Value |
+|---|---|
+| Route | `/settings/role` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure, list:
+- Heading `Role Management` with `New Role` action.
+- Toolbar: search input and `Add Filters` combobox.
+- Columns: Role Name, Display Name, row action (edit).
+- 17 roles, 10 per page with pagination.
+
+Observed structure, create role (`/settings/role` dialog):
+- Tabs: Details, Permissions, Audit history.
+- Details: Name (required), Display Name (required), Role description (textarea).
+- Permissions: `Select All` checkbox plus 97+ individual permission checkboxes
+  (e.g. `[Group.Member.Edit]`, `Accountant`, `Admin`, `Admin: Create`, `Admin: Edit`,
+  `Admin: Read`, `Client : Delete/Edit/Read`, `Settings Users : Approve/Delete/Edit/Read`,
+  `Teller`, `Role: Create/Edit/View`, etc.).
+- Navigation: Cancel/Save (Save disabled until required fields filled).
+
+Unverified behaviour:
+- Whether roles can be deleted.
+- The audit history tab contents.
+- Whether Wakandi permissions map 1:1 to Enterprise grant codes.
+- Whether role name changes cascade to user assignments.
+
 
 ```
 ## Page E-NNN - <name>
@@ -321,3 +381,206 @@ Not yet captured:
 Unverified behaviour:
 - ...
 ```
+
+## Page E-008 - Product setup
+
+| Field | Value |
+|---|---|
+| Route | `/settings/products` (tabs: Loan Product, Savings Product, Interest Rate, Fee & Penalties, Loan Provisioning) |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure:
+- Heading `Product Setup` with 5 tabs.
+- **Loan Product tab**: list of loan products (Name, Interest Rate, Loan Amount, Tenure, Status). Row action opens detail view with Terms, Settings, Interest, Repayments, Guarantors/Collateral, Loan Product Charges sections.
+- **Savings Product tab**: `Add new` button. Create form: Name (required), Type (combobox: Savings/Current/Deposits/Fixed Deposits/Recurring Deposits, required), Description (textarea). Terms: Minimum Balance, Minimum/Maximum Transaction Amount, Permission (combobox of 97 permissions), Allowed As Guarantor/Collateral, Primary Account, Allowed Multiple Accounts, Allow Interest Payout. Saving Product Charges and Accounting sections.
+- **Interest Rate tab**: `Add new` button (no data). Create form: Name (required), Description, Frequency Type (combobox, required), Frequency (required), Start Date (date picker, required), End Date (date picker, required), Interest Rate Type (Fixed/Variable radio).
+- **Fee & Penalties tab**: `Add Charge` button. List of charges (Account Number, Charge Name, Charge Type, General Ledger Code, Tax Rates, Tax Inclusive). Add Charge form: Charge Name (required), Charge Type (combobox, required), General Ledger Code (select), Tax Rates (select). Cancel/Create.
+- **Loan Provisioning tab**: `Add new` button (no data visible).
+
+Unverified behaviour:
+- Loan product create/edit form (only viewed, not captured in full).
+- Loan Provisioning create form.
+- Whether products can be deleted or only deactivated.
+- The Fee & Penalties tax rate selection mechanism.
+- Full field set for each tab's create form beyond what was captured.
+
+## Page E-009 - Policies
+
+| Field | Value |
+|---|---|
+| Route | `/settings/policies` (tabs: Membership Policy, Credit Product Policy, Holidays) |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure:
+- Heading `Policies` with `Add New` button.
+- Tabs: Membership Policy, Credit Product Policy, Holidays.
+- Membership Policy list: columns Name, Member Type, Is Savings, Is Shares, Is Fees, Is Member Activation, SelfOnboardingPolicy, Status. Row actions (edit).
+- Create Membership Policy form: Basic Details (Name required, Member Type combobox required, Description textarea), Next of Kin, Member Dormancy, Allow Minors, Mandatory Savings, etc. (multi-step with Next).
+
+Unverified behaviour:
+- Credit Product Policy and Holidays tab contents.
+- Full field set for each section.
+- Whether policies can be deleted.
+
+## Page E-010 - Auto Debit
+
+| Field | Value |
+|---|---|
+| Route | `/settings/auto-debit` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure:
+- Heading `Auto Debit Rules`.
+- Columns: Rule, Name, Product/Charge Name, Source Product, Trigger Events, Priority, Requires Consent, Overridable, Status.
+- No data available (empty list).
+- Search and Add Filters combobox.
+
+Unverified behaviour:
+- Create/edit form (no data to inspect).
+- Trigger events and rule configuration.
+
+## Page E-011 - Services
+
+| Field | Value |
+|---|---|
+| Route | `/settings/service-provider` |
+| Module | Settings |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure:
+- Heading `Services`.
+- No visible content beyond the heading (possibly loads from external API).
+
+Unverified behaviour:
+- Full structure and fields.
+- Whether services are configurable or read-only.
+
+## Page E-012 - Savings
+
+| Field | Value |
+|---|---|
+| Route | `/account/saving` |
+| Module | Accounts |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure, list:
+- Heading `Savings` with `NewSaving` action.
+- Toolbar: search input, `Filter by Product`, `Filter by Status`, `Add Filters` combobox.
+- Columns: Account Number, Member ID, Member Name, Product, Type, Creation Date, Status.
+- No data available (empty list).
+
+Observed structure, create saving (dialog):
+- Fields: Client/Member (select, required), Product (select, required), Account Name (text).
+- Cancel/Save (Save disabled until required fields filled).
+
+Unverified behaviour:
+- Whether savings accounts can be edited or only viewed.
+- Full account detail view.
+- Transaction operations on savings accounts.
+- Whether the Client/Member and Product selectors are searchable.
+
+## Page E-013 - Loans
+
+| Field | Value |
+|---|---|
+| Route | `/account/loan` |
+| Module | Accounts |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure, list:
+- Heading `Loans` with tabs: Active, New, Closed.
+- Toolbar: search input, `Filter by LoanOfficer`, `Add Filters` combobox, export, print.
+- Columns: Account Number, Member Name, Product, Loan Officer, Status, Tenure, Loan Amount (TSh), Balance (TSh), Created Date, Overdue Days, Provisioning Status.
+- Row actions: View Details, Edit.
+- 36 entries, 10 per page with pagination.
+
+Unverified behaviour:
+- Loan detail view (View Details button).
+- Edit form fields.
+- Whether loans can be created directly or only via applications.
+- New and Closed tab contents.
+
+## Page E-014 - Loan applications
+
+| Field | Value |
+|---|---|
+| Route | `/account/loan-application` |
+| Module | Accounts |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure, list:
+- Heading `Loan Applications` with `New Loan Application` button.
+- Tabs: Pending, Approved, All.
+- Toolbar: search input, `Filter by LoanOfficer`, `Filter by Status`, `Add Filters` combobox, export, print.
+- Columns: Member Name, Product, Loan Officer, Stage, Status, Tenure, Tenure Period, Created Date, Loan Amount (TSh).
+- Row actions: Edit.
+- Stage shows KYC & Documentation status with assignee.
+
+Unverified behaviour:
+- New Loan Application create form.
+- Application detail/edit form.
+- Approval workflow.
+- Stage transitions.
+
+## Page E-015 - Loan application create
+
+| Field | Value |
+|---|---|
+| Route | `/account/loan-application/create` |
+| Module | Accounts |
+| Captured | 2026-11-17 |
+| State | Authenticated, organisation `MFSL MFI` |
+
+Observed structure, create form:
+- Heading `Create Loan Application`.
+- Sections: Details, Additional Details, Next of Kin, Payment Destination, Loan Documents (expandable, disabled until Details complete).
+- Details fields:
+  - Client/Member (select dialog with search, required). Opens a searchable dialog listing members with name and ID.
+  - Product (select, required, disabled until client selected).
+  - Principal Amount (spinbutton, required).
+  - Tenure (spinbutton, required).
+  - Interest Rate (spinbutton, required, shows %).
+  - Interest Rate Period (combobox: frequency type, required).
+  - Interest Calculation Method (combobox, required).
+  - Grace Period (spinbutton, default 0).
+  - Interest On Grace Period (combobox: False/True).
+- Navigation: Next button (disabled until required fields filled).
+
+Unverified behaviour:
+- Additional Details section fields.
+- Next of Kin section fields.
+- Payment Destination section fields.
+- Loan Documents section fields.
+- Whether the form supports file uploads.
+- Interest Rate Period and Calculation Method options.
+- Whether the application can be saved as draft.
+
+## Page E-016 - Teller transaction
+
+Captured 2026-11-17. Heading: Teller Transaction. Tabs: New Transaction, History, Requests. New Transaction has Choose Category: Client Transaction, General Ledger, Till Administration, Bulk Transaction. Client Transaction has 10 types: Shares Deposit, Shares Withdrawal, Savings Deposit, Savings Withdrawal, Loan Repayment, Disburse Loan, Apply Fee/Penalty, Reverse Fee/Penalty, Loan Application Fee, Error Correction.
+
+Only structure was observed for E-016. Transaction posting, approval rules,
+ledger behavior and financial calculations remain unverified. The Enterprise
+transaction workspaces are therefore read-only, labeled synthetic development
+data and recorded as `interactive`, not `ready`.
+
+## Enterprise verification evidence, 2026-11-17
+
+Read-only live inspection above is separate from Enterprise browser verification.
+The Enterprise route report is
+`evidence/enterprise-verification/2026-11-17T19-26-06-633Z-route-results.json`.
+It records 41 visited routes with the expected `h1`, no denied routes, no
+"unavailable" wording and zero console, page, failed-request or HTTP >= 400
+issues. Desktop and 320px screenshots use the same timestamp in that directory.
+This evidence verifies Enterprise reachability and honesty of labels; it does
+not substitute for the missing live Wakandi behavioral inspection.

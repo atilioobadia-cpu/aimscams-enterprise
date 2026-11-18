@@ -13,13 +13,45 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 
 | Field | Value |
 |---|---|
-| Phase | Phase 1 - Settings |
-| Module | Settings |
-| Page | `/settings/account` (Accounts) |
-| Last completed step | `/settings/branch` accepted: live inspection, entity, migration, grants, API, UI, Playwright and xUnit all PASS |
-| Outstanding work | Inspect live `/settings/account`, then implement |
-| Next page | `/settings/accounting`, then the remaining Settings routes |
-| Blocking issue | None |
+| Phase | All registered top-level routes implemented and browser-verified |
+| Module | Cross-module |
+| Page | 37 canonical top-level routes plus 9 registered child routes |
+| Last completed step | Gate run 2026-11-17: 108 Playwright tests, 97 backend tests, real-browser verification with 0 issues (`ACCEPTANCE_TEST_RESULTS.md`) |
+| Outstanding work | Acceptance of live transaction, ledger, reporting and import behavior; production migration and messaging configuration |
+| Next page | No unimplemented registered route. Remaining work is acceptance, not reachability. |
+| Blocking issue | Password-only sign-in and the live password-reset sequence remain unverified without the development password; production changes require explicit approval |
+
+The per-source-page rows below retain their original inspection state. They
+record live Wakandi evidence, not Enterprise reachability. Current Enterprise
+reachability and acceptance status are recorded in the next section.
+
+## Enterprise route status, 2026-11-17
+
+Verified by `tests/system-routes.spec.ts`, `tests/system-workspaces.spec.ts`,
+and `evidence/enterprise-verification/2026-11-17T19-26-06-633Z-route-results.json`.
+
+**Ready** (passed acceptance gate in earlier phases, 14 top-level routes):
+`/dashboard`, `/clients`, `/account/loan-application`, `/account/loan`,
+`/account/saving`, `/settings/account`, `/settings/accounting-settings`,
+`/settings/branch`, `/settings/products`, `/settings/policies`,
+`/settings/auto-debit`, `/settings/administrator`, `/settings/role`,
+`/settings/service-provider`.
+
+**Interactive** (reachable with labeled synthetic data, not accepted, 23 top-level
+routes): `/accounting/chart-of-accounts`, `/accounting/entries`,
+`/accounting/ledger-entries`, `/accounting/assets`, `/accounting/fixed-asset`,
+`/accounting/reports`, `/requests`, `/messages`, `/campaigns`,
+`/active-campaigns`, `/reports/loan`, `/reports/saving`,
+`/reports/transaction`, `/reports/client`, `/reports/msp`,
+`/reports/statement`, `/import/member`, `/import/account`,
+`/import/transaction`, `/core/wba/business-account`, plus
+`/transaction/teller-transaction`, `/transaction/online-transaction` and
+`/transaction/all-transaction`.
+
+The three transaction routes are `interactive` because their live posting,
+approval and ledger rules were not fully inspected. Their workspaces are
+read-only and labeled synthetic; no financial calculation was invented.
+No route has `planned` status, and no "unavailable" wording is shown.
 
 ## Tracker
 

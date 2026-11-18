@@ -8,4 +8,9 @@ export default defineConfig({
       '/api': 'http://localhost:5042',
     },
   },
+  preview: {
+    proxy: {
+      '/api': 'http://localhost:5042',
+    },
+  },
 });
