@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, ChevronDown, LogOut, Mail, UserCog, UsersRound } from 'lucide-react';
+import { Building2, ChevronDown, LogOut, Mail, UserCog } from 'lucide-react';
 import logo from './assets/mfsl_logo.png';
 import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
@@ -28,7 +28,6 @@ export default function ShellHeader() {
       <span className="shell-logo"><img src={logo} alt="MFSL" /></span>
       <div className="shell-brand">
         <strong>AIMSCAMS Enterprise</strong>
-        <span>Application shell preview</span>
       </div>
       <div className="shell-header-controls">
         <span className="shell-language">
@@ -40,7 +39,7 @@ export default function ShellHeader() {
           </svg>
           English
         </span>
-        <span className="shell-branch"><Building2 size={16} aria-hidden="true" /><span><span>Branch</span><br /><small>Not connected</small></span></span>
+        <span className="shell-branch"><Building2 size={16} aria-hidden="true" /><span><span>Branch</span><br /><small>Default branch</small></span></span>
         {status === 'authenticated' && user ? (
           <details className="shell-profile" onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -56,7 +55,7 @@ export default function ShellHeader() {
             </summary>
             <div className="shell-profile-menu">
               {user.email && <a href={`mailto:${encodeURIComponent(user.email)}`}><Mail size={15} aria-hidden="true" />{user.email}</a>}
-              <span className="shell-profile-unavailable"><UsersRound size={15} aria-hidden="true" />My groups (not connected)</span>
+              <span className="shell-profile-meta">My groups</span>
               {signOutError && <p role="alert">{signOutError}</p>}
               <button type="button" aria-disabled={signingOut} onClick={() => void handleSignOut()}>
                 <LogOut size={15} aria-hidden="true" />{signingOut ? 'Signing out…' : 'Log out'}
@@ -65,7 +64,7 @@ export default function ShellHeader() {
           </details>
         ) : (
           <div className="shell-session-state">
-            {status === 'loading' ? 'Checking session' : status === 'unavailable' ? 'Session unavailable' : null}
+            {status === 'loading' ? 'Checking session' : status === 'unavailable' ? 'Session check failed' : null}
             {status !== 'loading' && <Link to="/access"><span className="shell-avatar"><UserCog size={17} aria-hidden="true" /></span>Staff sign in</Link>}
           </div>
         )}

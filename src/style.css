@@ -39,6 +39,14 @@
   list-style: none;
 }
 
+a {
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: none;
+}
+
 .home-links a {
   display: inline-flex;
   align-items: center;

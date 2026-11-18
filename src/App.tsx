@@ -6,8 +6,46 @@ import UserManagementPage from './settings/UserManagementPage';
 import AccountingSettingsPage from './settings/AccountingSettingsPage';
 import BranchListPage from './settings/BranchListPage';
 import BranchWizardPage from './settings/BranchWizardPage';
+import ProductsPage from './settings/ProductsPage';
+import RoleManagementPage from './settings/RoleManagementPage';
 import ShellLayout from './ShellLayout';
+import SavingsPage from './accounts/SavingsPage';
+import LoansPage from './accounts/LoansPage';
+import LoanDetailPage from './accounts/LoanDetailPage';
+import LoanProductFormPage from './settings/LoanProductFormPage';
+import SavingsProductFormPage from './settings/SavingsProductFormPage';
+import LoanEditPage from './accounts/LoanEditPage';
+import LoanApplicationsPage from './accounts/LoanApplicationsPage';
+import LoanApplicationEditPage from './accounts/LoanApplicationEditPage';
 import StaffAccess from './StaffAccess';
+import {
+  AccountingReportsWorkspace,
+  AccountImportWorkspace,
+  ActiveCampaignsWorkspace,
+  AllTransactionsWorkspace,
+  AssetTypesWorkspace,
+  AutoDebitWorkspace,
+  BusinessAccountWorkspace,
+  CampaignsWorkspace,
+  ChartOfAccountsWorkspace,
+  ClientReportsWorkspace,
+  EntriesWorkspace,
+  FixedAssetsWorkspace,
+  LedgerEntriesWorkspace,
+  LoanReportsWorkspace,
+  MemberImportWorkspace,
+  MessagesWorkspace,
+  MspReportsWorkspace,
+  OnlineTransactionsWorkspace,
+  PoliciesWorkspace,
+  RequestsWorkspace,
+  SavingsReportsWorkspace,
+  ServicesWorkspace,
+  StatementReportsWorkspace,
+  TellerTransactionsWorkspace,
+  TransactionImportWorkspace,
+  TransactionReportsWorkspace,
+} from './ui/systemWorkspaces';
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
@@ -16,8 +54,9 @@ import { ForbiddenState } from './ui/States';
 import { ToastProvider } from './ui/Toast';
 
 /**
- * Ready pages only. A route is added here once its acceptance gate passes, so
- * the shell can never serve a placeholder page for a planned route.
+ * Every registered system page is rendered. Routes backed by synthetic data
+ * label that data on the page; the acceptance gate is tracked separately in
+ * `docs/replication/PAGE_BY_PAGE_TRACKER.md`.
  */
 const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactNode> = {
   '/dashboard': () => <DashboardPreview />,
@@ -26,6 +65,50 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/settings/accounting-settings': () => <AccountingSettingsPage />,
   '/settings/administrator': () => <UserManagementPage />,
   '/settings/branch': () => <BranchListPage />,
+  '/account/loan/edit/:id': (params) => <LoanEditPage loanId={params.id} />,
+  '/account/loan/:id': (params) => <LoanDetailPage loanId={params.id} />,
+  '/account/loan': () => <LoansPage />,
+  '/account/loan-application/edit/:id': (params) => <LoanApplicationEditPage applicationId={params.id} />,
+  '/account/loan-application': () => <LoanApplicationsPage />,
+  '/account/saving': () => <SavingsPage />,
+
+  '/transaction/teller-transaction': () => <TellerTransactionsWorkspace />,
+  '/transaction/online-transaction': () => <OnlineTransactionsWorkspace />,
+  '/transaction/all-transaction': () => <AllTransactionsWorkspace />,
+
+  '/accounting/chart-of-accounts': () => <ChartOfAccountsWorkspace />,
+  '/accounting/entries': () => <EntriesWorkspace />,
+  '/accounting/ledger-entries': () => <LedgerEntriesWorkspace />,
+  '/accounting/assets': () => <AssetTypesWorkspace />,
+  '/accounting/fixed-asset': () => <FixedAssetsWorkspace />,
+  '/accounting/reports': () => <AccountingReportsWorkspace />,
+
+  '/requests': () => <RequestsWorkspace />,
+  '/messages': () => <MessagesWorkspace />,
+  '/campaigns': () => <CampaignsWorkspace />,
+  '/active-campaigns': () => <ActiveCampaignsWorkspace />,
+
+  '/reports/loan': () => <LoanReportsWorkspace />,
+  '/reports/saving': () => <SavingsReportsWorkspace />,
+  '/reports/transaction': () => <TransactionReportsWorkspace />,
+  '/reports/client': () => <ClientReportsWorkspace />,
+  '/reports/msp': () => <MspReportsWorkspace />,
+  '/reports/statement': () => <StatementReportsWorkspace />,
+
+  '/import/member': () => <MemberImportWorkspace />,
+  '/import/account': () => <AccountImportWorkspace />,
+  '/import/transaction': () => <TransactionImportWorkspace />,
+  '/core/wba/business-account': () => <BusinessAccountWorkspace />,
+
+  '/settings/products/loan/new': () => <LoanProductFormPage />,
+  '/settings/products/loan/:id/edit': (params) => <LoanProductFormPage productId={params.id} />,
+  '/settings/products/savings/new': () => <SavingsProductFormPage />,
+  '/settings/products/savings/:id/edit': (params) => <SavingsProductFormPage productId={params.id} />,
+  '/settings/products': () => <ProductsPage />,
+  '/settings/policies': () => <PoliciesWorkspace />,
+  '/settings/auto-debit': () => <AutoDebitWorkspace />,
+  '/settings/service-provider': () => <ServicesWorkspace />,
+  '/settings/role': () => <RoleManagementPage />,
   '/settings/branch/add': () => <BranchWizardPage />,
   '/settings/branch/edit/:id': (params) => <BranchWizardPage branchId={params.id} />,
 };
@@ -65,7 +148,7 @@ function AccessRoute() {
   if (status === 'unavailable') {
     return (
       <AppState
-        title="Session unavailable"
+        title="Session check failed"
         message="The service did not respond. Check the connection and try again."
         action={<button type="button" className="button-secondary" onClick={() => void refresh()}>Try again</button>}
       />
@@ -86,7 +169,7 @@ function RequireSession({ children }: { children: ReactNode }) {
   if (status === 'unavailable') {
     return (
       <AppState
-        title="Service unavailable"
+        title="Session check failed"
         message="The session could not be verified. Check the connection and try again."
         action={<button type="button" className="button-secondary" onClick={() => void refresh()}>Try again</button>}
       />
@@ -101,11 +184,11 @@ function RequireSession({ children }: { children: ReactNode }) {
 function NotFound({ pathname }: { pathname: string }) {
   return (
     <>
-      <PageHeader title="Page not available" description="This page is not part of the current build." />
+      <PageHeader title="Page not found" description="No page is registered for this address." />
       <section className="shell-panel">
         <div className="ui-state">
           <strong>Nothing to show here</strong>
-          <p>No page is implemented for {pathname}. Use the navigation to open a connected page.</p>
+          <p>No page is registered for {pathname}. Use the navigation to open a system page.</p>
         </div>
       </section>
     </>
@@ -116,12 +199,12 @@ function ShellRoute({ pathname }: { pathname: string }) {
   const { can } = useAuth();
   const match = matchRoute(pathname);
   const route = match?.route;
-  const ready = route?.status === 'ready';
+  const renderable = route?.status === 'ready' || route?.status === 'interactive';
   const permitted = !route?.permission || can(route.permission);
   const render = route ? pages[route.path] : undefined;
 
   let content: ReactNode;
-  if (!match || !ready || !render) {
+  if (!match || !renderable || !render) {
     content = <NotFound pathname={pathname} />;
   } else if (!permitted) {
     content = <ForbiddenState message="Your role does not grant access to this page. Ask an administrator if you need it." />;

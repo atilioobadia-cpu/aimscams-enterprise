@@ -15,7 +15,7 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
   await expect(page.getByText('Branch', { exact: true })).toBeVisible();
   await expect(page.locator('.shell-logo')).toHaveCSS('border-top-color', 'rgb(17, 17, 17)');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-  await expect(page.getByText('Reporting is not connected')).toBeVisible();
+  await expect(page.getByText('Member totals are connected.')).toBeVisible();
   await expect(page.getByText('No member data.')).toBeVisible();
   await expect(page.getByText('Outstanding loan principal', { exact: true })).toBeVisible();
   const expand = page.getByRole('button', { name: 'Expand navigation' });
@@ -36,11 +36,13 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
     await page.getByRole('button', { name: 'Collapse navigation' }).click();
   }
   await page.getByRole('button', { name: 'Members', exact: true }).click();
-  await expect(page.getByText('Reporting is not connected')).toBeVisible();
+  await expect(page.getByText('Member totals are connected.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Branch', exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Branch')).toBeEnabled();
+  await page.getByLabel('Branch').selectOption('Branch 01');
+  await expect(page.getByText('Branch: Branch 01').first()).toBeVisible();
   await page.getByRole('button', { name: 'Loans', exact: true }).click();
-  await expect(page.getByText('Loans data is unavailable')).toBeVisible();
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Amount disbursed' })).toContainText('Synthetic');
   await expect(page.getByRole('heading', { name: 'Loan product insights' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
@@ -55,7 +57,7 @@ test('signed-in header shows profile and handles failed logout', async ({ page }
   await expect(profile).toBeVisible();
   await profile.click();
   await expect(page.getByRole('link', { name: 'staff@example.invalid' })).toBeVisible();
-  await expect(page.getByText('My groups (not connected)')).toBeVisible();
+  await expect(page.getByText('My groups', { exact: true })).toBeVisible();
   const accessibility = await new AxeBuilder({ page }).include('.shell-header')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(accessibility.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([]);
@@ -122,7 +124,7 @@ test('shows denied access rather than no data', async ({ page }) => {
   await expect(page.getByText('No member data.')).toBeHidden();
 });
 
-test('shows the original navigation groups and their unavailable destinations', async ({ page }, testInfo) => {
+test('shows the original navigation groups and their reachable destinations', async ({ page }, testInfo) => {
   await mockSignedIn(page);
   await page.goto('/dashboard');
   const expand = page.getByRole('button', { name: 'Expand navigation' });

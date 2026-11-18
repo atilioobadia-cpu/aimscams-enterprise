@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 export type SearchableOption = {
   value: string;
@@ -102,7 +103,7 @@ export function SearchableSelect({
         style={{
           display: 'flex',
           alignItems: 'center',
-          border: '1px solid var(--color-border-strong)',
+          border: '1px solid var(--color-blue)',
           borderRadius: 'var(--radius)',
           background: 'var(--color-surface-3)',
           height: 'var(--control-height)',
@@ -144,16 +145,7 @@ export function SearchableSelect({
             cursor: disabled ? 'not-allowed' : 'text',
           }}
         />
-        <span
-          style={{
-            color: 'var(--color-text-muted)',
-            fontSize: '10px',
-            marginLeft: 'var(--space-1)',
-            pointerEvents: 'none',
-          }}
-        >
-          â–¾
-        </span>
+        <ChevronDown size={16} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--color-text-muted)', pointerEvents: 'none' }} />
       </div>
 
       {open && filtered.length > 0 && (

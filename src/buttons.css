@@ -1,0 +1,27 @@
+/* Action buttons share the Enterprise blue across pages and access screens. */
+:is(.shell-main, .access-card, .session-lock-card) button,
+:is(.shell-main, .access-card, .session-lock-card) a.button-primary,
+:is(.shell-main, .access-card, .session-lock-card) a.button-secondary {
+  border: 1px solid var(--color-blue-strong);
+  border-radius: var(--radius);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  cursor: pointer;
+}
+
+:is(.shell-main, .access-card, .session-lock-card) button:hover:not(:disabled),
+:is(.shell-main, .access-card, .session-lock-card) a.button-primary:hover,
+:is(.shell-main, .access-card, .session-lock-card) a.button-secondary:hover {
+  background: var(--color-blue-strong);
+}
+
+:is(.shell-main, .access-card, .session-lock-card) button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:is(.shell-main, .access-card, .session-lock-card) button:focus-visible,
+:is(.shell-main, .access-card, .session-lock-card) a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
