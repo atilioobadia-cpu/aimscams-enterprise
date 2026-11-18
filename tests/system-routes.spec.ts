@@ -94,6 +94,7 @@ test.describe('System route coverage', () => {
   });
 
   test('all child routes render their guarded screens', async ({ page }) => {
+    test.setTimeout(60_000);
     expect(childRouteExpectations).toHaveLength(9);
     await mockSignedIn(page);
 

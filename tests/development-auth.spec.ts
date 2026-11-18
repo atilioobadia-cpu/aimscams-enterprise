@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ALL_PERMISSIONS, mockSignedIn, mockSignedOut } from './helpers/session';
+import { ALL_PERMISSIONS, emptyDashboardReport, mockSignedIn, mockSignedOut } from './helpers/session';
 
 test('password-only sign in skips the OTP screen when the API signs the user in', async ({ page }) => {
   let authenticated = false;
@@ -23,10 +23,10 @@ test('password-only sign in skips the OTP screen when the API signs the user in'
     authenticated = true;
     return route.fulfill({ json: { signedIn: true } });
   });
-  // The dashboard loads member totals. Without this mock the real 401 fires
-  // sessionExpiredEvent and bounces the user back to the Login page.
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
+  // The dashboard loads its database report. Without this mock the real 401
+  // fires sessionExpiredEvent and bounces the user back to the Login page.
+  await page.route('**/api/dashboard/reports', (route) => route.fulfill({
+    json: emptyDashboardReport(),
   }));
 
   await page.goto('/access');

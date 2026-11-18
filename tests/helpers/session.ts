@@ -125,11 +125,54 @@ const loanApplicationDetail = {
   loanAmount: 500000,
 };
 
+/**
+ * Empty report shape used only by mocked browser tests. The real dashboard
+ * reads every value from GET /api/dashboard/reports; these fixtures stand in
+ * for that response so tests do not depend on a running backend.
+ */
+export function emptyDashboardReport() {
+  const zeroMetric = (format: 'count' | 'minor-units' = 'count') => ({
+    state: 'ready', value: '0', format, reason: null,
+  });
+  const zeroSeries = (length: number, label: string, format: 'count' | 'minor-units' = 'count') => ({
+    state: 'ready',
+    labels: Array.from({ length }, (_, index) => `M${index + 1}`),
+    series: [{ label, values: Array.from({ length }, () => '0'), format }],
+    reason: null,
+  });
+  const emptyChart = (reason: string) => ({
+    state: 'ready', labels: [], series: [], reason,
+  });
+
+  return {
+    generatedAtUtc: '2026-01-01T00:00:00.000Z',
+    metrics: {
+      totalMembers: zeroMetric(),
+      activeMembers: zeroMetric(),
+      newMembersThisMonth: zeroMetric(),
+      membersWithActiveLoans: zeroMetric(),
+      clientsWithOverdueLoanAccounts: zeroMetric(),
+      loansDisbursed: zeroMetric(),
+      amountDisbursedMinor: zeroMetric('minor-units'),
+      loanApplicationsRecorded: zeroMetric(),
+    },
+    charts: {
+      membersGrowth: zeroSeries(12, 'Members'),
+      loanDisbursementsByMonth: zeroSeries(6, 'Disbursed', 'minor-units'),
+      loanDisbursementsByProduct: emptyChart('No disbursed loans in scope.'),
+      loanApplicationStages: emptyChart('No loan applications in scope.'),
+      clientsByStatus: emptyChart('No clients in scope.'),
+    },
+    unavailable: [],
+  };
+}
+
 function syntheticResponse(pathname: string): unknown {
   if (pathname === '/api/auth/me') {
     return { authenticated: true, userId: 'synthetic-user', name: 'Synthetic staff', email: 'staff@example.invalid', permissions: [...ALL_PERMISSIONS] };
   }
   if (pathname === '/api/dashboard/members') return { totalMembers: '0', activeMembers: '0' };
+  if (pathname === '/api/dashboard/reports') return emptyDashboardReport();
   if (pathname === '/api/settings/account') return organisationSettings;
   if (pathname === '/api/settings/account/online-collection') {
     return { preferredSavingProductName: 'Synthetic savings product' };

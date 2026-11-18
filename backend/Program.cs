@@ -92,6 +92,7 @@ builder.Services.AddScoped<InterestRateService>();
 builder.Services.AddScoped<SavingsAccountService>();
 builder.Services.AddScoped<LoanAccountService>();
 builder.Services.AddScoped<DashboardMembers>();
+builder.Services.AddScoped<DashboardReports>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
 {
@@ -385,6 +386,19 @@ app.MapGet("/api/dashboard/members", async (HttpContext context, DashboardMember
         activeMembers = totals.ActiveMembers.ToString(System.Globalization.CultureInfo.InvariantCulture),
         newMembersThisMonth = totals.NewMembersThisMonth.ToString(System.Globalization.CultureInfo.InvariantCulture)
     });
+}).RequireAuthorization();
+
+app.MapGet("/api/dashboard/reports", async (HttpContext context, DashboardReports reports, CancellationToken cancellationToken) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var user = context.User;
+    if (user.Identity is not ClaimsIdentity { IsAuthenticated: true } identity ||
+        !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+    var payload = await reports.ReadAsync(userId, cancellationToken);
+    return payload is null ? Results.Forbid() : Results.Ok(payload);
 }).RequireAuthorization();
 
 app.MapGet("/api/clients", async (HttpContext context, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>

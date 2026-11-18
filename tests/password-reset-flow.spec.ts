@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockSignedOut } from './helpers/session';
+import { emptyDashboardReport, mockSignedOut } from './helpers/session';
 
 test('a completed password reset accepts the new password on the first sign in', async ({ page }) => {
   await mockSignedOut(page);
@@ -30,8 +30,8 @@ test('a completed password reset accepts the new password on the first sign in',
       : { authenticated: false },
   }));
   // Prevent a real 401 on the dashboard from firing sessionExpiredEvent.
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
+  await page.route('**/api/dashboard/reports', (route) => route.fulfill({
+    json: emptyDashboardReport(),
   }));
 
   await page.goto('/access');

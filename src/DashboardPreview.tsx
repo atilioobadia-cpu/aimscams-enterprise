@@ -4,232 +4,342 @@ import { Link } from './routing/router';
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
-type MemberSummary =
+
+const metricKeys = [
+  'totalMembers',
+  'activeMembers',
+  'newMembersThisMonth',
+  'membersWithActiveLoans',
+  'clientsWithOverdueLoanAccounts',
+  'loansDisbursed',
+  'amountDisbursedMinor',
+  'loanApplicationsRecorded',
+] as const;
+const chartKeys = [
+  'membersGrowth',
+  'loanDisbursementsByMonth',
+  'loanDisbursementsByProduct',
+  'loanApplicationStages',
+  'clientsByStatus',
+] as const;
+
+type MetricKey = (typeof metricKeys)[number];
+type ChartKey = (typeof chartKeys)[number];
+type ValueFormat = 'count' | 'minor-units';
+
+type DashboardMetric = {
+  state: 'ready';
+  value: string;
+  format: ValueFormat;
+  reason: null;
+};
+
+type DashboardSeries = {
+  label: string;
+  values: string[];
+  format: ValueFormat;
+};
+
+type DashboardChart = {
+  state: 'ready';
+  labels: string[];
+  series: DashboardSeries[];
+  reason: string | null;
+};
+
+type DashboardUnavailable = {
+  key: string;
+  title: string;
+  reason: string;
+};
+
+type DashboardReport = {
+  generatedAtUtc: string;
+  metrics: Record<MetricKey, DashboardMetric>;
+  charts: Record<ChartKey, DashboardChart>;
+  unavailable: DashboardUnavailable[];
+};
+
+type ReportState =
   | { kind: 'loading' }
-  | { kind: 'ready'; total: string; active: string; newMembers: string }
+  | { kind: 'ready'; report: DashboardReport }
   | { kind: 'error'; message: string };
 
-type SyntheticSeries = {
-  label: string;
-  value: string;
-  percent: number;
+type ViewDefinition = {
+  metrics: readonly { key: MetricKey; label: string }[];
+  charts: readonly { key: ChartKey; title: string }[];
+  unavailableKeys: readonly string[];
 };
 
-type DashboardPanel = {
-  title: string;
-  series: readonly SyntheticSeries[];
-};
-
-function parseMemberSummary(value: unknown): MemberSummary {
-  if (typeof value !== 'object' || value === null || !('totalMembers' in value) || !('activeMembers' in value)) {
-    return { kind: 'error', message: 'Member data could not be read.' };
-  }
-  const { totalMembers, activeMembers } = value;
-  const newMembersThisMonth = 'newMembersThisMonth' in value ? (value as { newMembersThisMonth: unknown }).newMembersThisMonth : '0';
-  if (typeof totalMembers !== 'string' || typeof activeMembers !== 'string' || typeof newMembersThisMonth !== 'string' ||
-      !/^(0|[1-9]\d*)$/.test(totalMembers) || !/^(0|[1-9]\d*)$/.test(activeMembers) || !/^(0|[1-9]\d*)$/.test(newMembersThisMonth) ||
-      BigInt(activeMembers) > BigInt(totalMembers)) {
-    return { kind: 'error', message: 'Member data could not be read.' };
-  }
-  return { kind: 'ready', total: totalMembers, active: activeMembers, newMembers: newMembersThisMonth };
-}
-
-const filterOptions: Record<string, readonly string[]> = {
-  Branch: ['All branches', 'Branch 01', 'Branch 02'],
-  Gender: ['All genders', 'Female', 'Male'],
-  Age: ['All ages', '18–35', '36–60', '60+'],
-  'Client type': ['All types', 'Individual', 'Group'],
-  Product: ['All products', 'Loan', 'Savings'],
-  Date: ['All dates', 'This month', 'Last 30 days', 'This year'],
-};
-
-const connectedMetrics = new Set(['Total members', 'Active members', 'New members this month']);
-
-const dashboardContent: Record<View, {
-  metrics: readonly { label: string; synthetic: string }[];
-  panels: readonly DashboardPanel[];
-}> = {
+const viewContent: Record<View, ViewDefinition> = {
   Overview: {
     metrics: [
-      { label: 'Total members', synthetic: '—' },
-      { label: 'Outstanding loan principal', synthetic: '12,480,000' },
-      { label: 'Principal in arrears', synthetic: '640,000' },
-      { label: 'Clients in arrears', synthetic: '18' },
+      { key: 'totalMembers', label: 'Total members' },
+      { key: 'activeMembers', label: 'Active members' },
+      { key: 'newMembersThisMonth', label: 'New members this month' },
+      { key: 'loansDisbursed', label: 'Loans disbursed' },
     ],
-    panels: [
-      {
-        title: 'Funds',
-        series: [
-          { label: 'Savings deposits', value: '8,200,000', percent: 72 },
-          { label: 'Share capital', value: '1,450,000', percent: 30 },
-          { label: 'Loan principal', value: '12,480,000', percent: 100 },
-        ],
-      },
-      {
-        title: 'Savings, shares and loans',
-        series: [
-          { label: 'Savings accounts', value: '412', percent: 82 },
-          { label: 'Loan accounts', value: '168', percent: 44 },
-          { label: 'Active members', value: '386', percent: 76 },
-        ],
-      },
-      {
-        title: 'Portfolio at risk',
-        series: [
-          { label: 'Low risk', value: '142', percent: 84 },
-          { label: 'Watch list', value: '21', percent: 24 },
-          { label: 'High risk', value: '5', percent: 8 },
-        ],
-      },
+    charts: [
+      { key: 'membersGrowth', title: 'Members growth (cumulative)' },
+      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month' },
+    ],
+    unavailableKeys: [
+      'outstandingLoanPrincipal',
+      'principalInArrears',
+      'clientsInArrears',
+      'cashFlow',
+      'financialSummary',
+      'parBuckets',
     ],
   },
   Members: {
     metrics: [
-      { label: 'Active members', synthetic: '—' },
-      { label: 'New members this month', synthetic: '—' },
-      { label: 'Growth rate', synthetic: '4.2%' },
-      { label: 'Churn rate', synthetic: '1.1%' },
-      { label: 'Active youth members', synthetic: '126' },
-      { label: 'Inactive over 90 days', synthetic: '24' },
-      { label: 'Average savings', synthetic: '196,000' },
-      { label: 'With active loans', synthetic: '168' },
+      { key: 'totalMembers', label: 'Total members' },
+      { key: 'activeMembers', label: 'Active members' },
+      { key: 'newMembersThisMonth', label: 'New members this month' },
+      { key: 'membersWithActiveLoans', label: 'Members with active loan records' },
+      { key: 'clientsWithOverdueLoanAccounts', label: 'Clients with overdue loan accounts' },
     ],
-    panels: [
-      {
-        title: 'Members growth (cumulative)',
-        series: [
-          { label: 'January', value: '310', percent: 62 },
-          { label: 'February', value: '342', percent: 68 },
-          { label: 'March', value: '386', percent: 77 },
-        ],
-      },
-      {
-        title: 'New vs recurring members',
-        series: [
-          { label: 'New', value: '27', percent: 28 },
-          { label: 'Recurring', value: '69', percent: 72 },
-        ],
-      },
-      {
-        title: 'Registered users over time',
-        series: [
-          { label: 'Q1', value: '88', percent: 44 },
-          { label: 'Q2', value: '121', percent: 61 },
-          { label: 'Q3', value: '154', percent: 77 },
-        ],
-      },
-      {
-        title: 'Churned users over time',
-        series: [
-          { label: 'Q1', value: '6', percent: 20 },
-          { label: 'Q2', value: '4', percent: 13 },
-          { label: 'Q3', value: '3', percent: 10 },
-        ],
-      },
-      {
-        title: 'Churned members by gender',
-        series: [
-          { label: 'Female', value: '7', percent: 35 },
-          { label: 'Male', value: '6', percent: 30 },
-        ],
-      },
+    charts: [
+      { key: 'membersGrowth', title: 'Members growth (cumulative)' },
+      { key: 'clientsByStatus', title: 'Clients by status' },
+    ],
+    unavailableKeys: [
+      'growthRate',
+      'churnRate',
+      'activeYouthMembers',
+      'inactiveOver90Days',
+      'averageSavings',
+      'newVsRecurring',
+      'registeredUsersOverTime',
+      'churnedUsersOverTime',
+      'membersByGender',
+      'membersByAgeGap',
+      'disabilityStatus',
+      'impairmentType',
+      'churnedMembersByGender',
     ],
   },
   Loans: {
     metrics: [
-      { label: 'Loans disbursed', synthetic: '42' },
-      { label: 'Amount disbursed', synthetic: '3,180,000' },
-      { label: 'Total defaults', synthetic: '3' },
+      { key: 'loansDisbursed', label: 'Loans disbursed' },
+      { key: 'amountDisbursedMinor', label: 'Amount disbursed (minor units)' },
+      { key: 'loanApplicationsRecorded', label: 'Loan applications recorded' },
     ],
-    panels: [
-      {
-        title: 'Disbursements by product',
-        series: [
-          { label: 'Emergency loan', value: '1,240,000', percent: 68 },
-          { label: 'Business loan', value: '860,000', percent: 48 },
-          { label: 'School fee loan', value: '420,000', percent: 24 },
-        ],
-      },
-      {
-        title: 'Loan application stages',
-        series: [
-          { label: 'Submitted', value: '18', percent: 60 },
-          { label: 'Approved', value: '12', percent: 40 },
-          { label: 'Disbursed', value: '9', percent: 30 },
-        ],
-      },
-      {
-        title: 'Loans transactions amount',
-        series: [
-          { label: 'Repayments', value: '2,460,000', percent: 82 },
-          { label: 'Disbursements', value: '3,180,000', percent: 100 },
-        ],
-      },
-      {
-        title: 'Loan product insights',
-        series: [
-          { label: 'Active products', value: '6', percent: 75 },
-          { label: 'Products with arrears', value: '2', percent: 25 },
-        ],
-      },
-      {
-        title: 'Loan portfolio at risk summary',
-        series: [
-          { label: 'Current', value: '152', percent: 90 },
-          { label: '1–30 days', value: '11', percent: 18 },
-          { label: '31+ days', value: '5', percent: 8 },
-        ],
-      },
-      {
-        title: 'Loan loss ratios',
-        series: [
-          { label: 'Provision coverage', value: '118%', percent: 100 },
-          { label: 'Net charge-off', value: '0.8%', percent: 12 },
-        ],
-      },
-      {
-        title: 'Loan guarantor exposure',
-        series: [
-          { label: 'Group guarantees', value: '64', percent: 64 },
-          { label: 'Individual guarantees', value: '36', percent: 36 },
-        ],
-      },
+    charts: [
+      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month' },
+      { key: 'loanDisbursementsByProduct', title: 'Disbursements by product' },
+      { key: 'loanApplicationStages', title: 'Loan application stages' },
+    ],
+    unavailableKeys: [
+      'loanTotalDefaults',
+      'loanTransactionsAmount',
+      'loanProductInsights',
+      'loanParSummary',
+      'loanLossRatios',
+      'loanGuarantorExposure',
     ],
   },
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseDigits(value: unknown): string | null {
+  return typeof value === 'string' && /^\d+$/.test(value) ? value : null;
+}
+
+function parseFormat(value: unknown): ValueFormat | null {
+  return value === 'count' || value === 'minor-units' ? value : null;
+}
+
+function parseMetric(value: unknown): DashboardMetric | null {
+  if (!isRecord(value) || value.state !== 'ready' || value.reason !== null && value.reason !== undefined) {
+    return null;
+  }
+  const metricValue = parseDigits(value.value);
+  const format = parseFormat(value.format);
+  if (metricValue === null || format === null) return null;
+  return { state: 'ready', value: metricValue, format, reason: null };
+}
+
+function parseSeries(value: unknown, labelCount: number): DashboardSeries | null {
+  if (!isRecord(value) || typeof value.label !== 'string' || !Array.isArray(value.values)) return null;
+  const format = parseFormat(value.format);
+  if (format === null || value.values.length !== labelCount) return null;
+  const values: string[] = [];
+  for (const candidate of value.values) {
+    const parsed = parseDigits(candidate);
+    if (parsed === null) return null;
+    values.push(parsed);
+  }
+  return { label: value.label, values, format };
+}
+
+function parseChart(value: unknown): DashboardChart | null {
+  if (!isRecord(value) || value.state !== 'ready' || !Array.isArray(value.labels)) return null;
+  if (!value.labels.every((label) => typeof label === 'string')) return null;
+  const labels = value.labels as string[];
+  if (!Array.isArray(value.series)) return null;
+
+  const series: DashboardSeries[] = [];
+  for (const candidate of value.series) {
+    const parsed = parseSeries(candidate, labels.length);
+    if (parsed === null) return null;
+    series.push(parsed);
+  }
+
+  let reason: string | null = null;
+  if (typeof value.reason === 'string') reason = value.reason;
+  else if (value.reason !== null && value.reason !== undefined) return null;
+
+  if (labels.length === 0 && (series.length !== 0 || reason === null)) return null;
+  if (labels.length > 0 && series.length === 0) return null;
+  return { state: 'ready', labels, series, reason };
+}
+
+function parseReport(value: unknown): DashboardReport | null {
+  if (!isRecord(value) || typeof value.generatedAtUtc !== 'string') return null;
+  if (!isRecord(value.metrics) || !isRecord(value.charts) || !Array.isArray(value.unavailable)) return null;
+
+  const metrics = {} as Record<MetricKey, DashboardMetric>;
+  for (const key of metricKeys) {
+    const parsed = parseMetric(value.metrics[key]);
+    if (parsed === null) return null;
+    metrics[key] = parsed;
+  }
+  if (BigInt(metrics.activeMembers.value) > BigInt(metrics.totalMembers.value)) return null;
+
+  const charts = {} as Record<ChartKey, DashboardChart>;
+  for (const key of chartKeys) {
+    const parsed = parseChart(value.charts[key]);
+    if (parsed === null) return null;
+    charts[key] = parsed;
+  }
+
+  const unavailable: DashboardUnavailable[] = [];
+  for (const candidate of value.unavailable) {
+    if (!isRecord(candidate) || typeof candidate.key !== 'string' ||
+        typeof candidate.title !== 'string' || typeof candidate.reason !== 'string') {
+      return null;
+    }
+    unavailable.push({ key: candidate.key, title: candidate.title, reason: candidate.reason });
+  }
+
+  return { generatedAtUtc: value.generatedAtUtc, metrics, charts, unavailable };
+}
+
+function groupDigits(value: string): string {
+  return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function DashboardBarChart({ title, chart }: { title: string; chart: DashboardChart }) {
+  const series = chart.series[0];
+  if (!series) {
+    return <p className="dashboard-panel-note">{chart.reason ?? 'No records to chart.'}</p>;
+  }
+
+  const width = 420;
+  const height = 160;
+  const left = 12;
+  const right = 12;
+  const top = 24;
+  const bottom = 38;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const values = series.values.map((value) => BigInt(value));
+  let max = 0n;
+  for (const value of values) {
+    if (value > max) max = value;
+  }
+  const band = plotWidth / Math.max(values.length, 1);
+
+  return (
+    <>
+      {series.format === 'minor-units' && (
+        <p className="dashboard-panel-note">Values are integer minor units.</p>
+      )}
+      <svg
+        className="dashboard-chart"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`${title}: bar chart from database records`}
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <title>{title}</title>
+        <line className="dashboard-chart-axis" x1={left} y1={height - bottom} x2={width - right} y2={height - bottom} />
+        {chart.labels.map((label, index) => {
+          const value = values[index];
+          const barHeight = max === 0n ? 0 : Number((value * BigInt(plotHeight)) / max);
+          const x = left + index * band + band * 0.18;
+          const y = height - bottom - barHeight;
+          const center = x + band * 0.32;
+          return (
+            <g key={label}>
+              <rect className="dashboard-chart-bar" x={x} y={y} width={band * 0.64} height={barHeight} rx={2} />
+              <text className="dashboard-chart-value" x={center} y={Math.max(y - 5, 13)} textAnchor="middle">
+                {groupDigits(series.values[index])}
+              </text>
+              <text className="dashboard-chart-label" x={center} y={height - 12} textAnchor="middle">
+                {label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <dl className="dashboard-panel-rows">
+        {chart.labels.map((label, index) => (
+          <div className="dashboard-panel-row" key={`row-${label}`}>
+            <dt>{label}</dt>
+            <dd>
+              <span className="dashboard-panel-value">{groupDigits(series.values[index])}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
 export default function DashboardPreview() {
   const [view, setView] = useState<View>('Overview');
-  const [members, setMembers] = useState<MemberSummary>({ kind: 'loading' });
-  const [filters, setFilters] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.keys(filterOptions).map((key) => [key, filterOptions[key][0]])));
+  const [reportState, setReportState] = useState<ReportState>({ kind: 'loading' });
 
-  const loadMembers = useCallback(async (signal?: AbortSignal) => {
+  const loadReport = useCallback(async (signal?: AbortSignal) => {
     try {
-      const result = await apiGet<unknown>('/api/dashboard/members', signal);
-      if (!signal?.aborted) setMembers(parseMemberSummary(result));
+      const result = await apiGet<unknown>('/api/dashboard/reports', signal);
+      if (signal?.aborted) return;
+      const parsed = parseReport(result);
+      setReportState(parsed === null
+        ? { kind: 'error', message: 'Report data could not be read.' }
+        : { kind: 'ready', report: parsed });
     } catch (error) {
       if (signal?.aborted) return;
       const status = isApiError(error) ? error.status : null;
-      setMembers({
+      setReportState({
         kind: 'error',
-        message: status === 401 ? 'Sign in to view member data.'
-          : status === 403 ? 'You do not have access to member data.'
-          : 'Member data could not be loaded.',
+        message: status === 401 ? 'Sign in to view report data.'
+          : status === 403 ? 'You do not have access to report data.'
+          : 'Report data could not be loaded.',
       });
     }
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadMembers(controller.signal);
+    void loadReport(controller.signal);
     return () => controller.abort();
-  }, [loadMembers]);
+  }, [loadReport]);
 
-  const filterSummary = Object.entries(filters)
-    .filter(([key, value]) => value !== filterOptions[key][0])
-    .map(([key, value]) => `${key}: ${value}`)
-    .join(' · ') || 'All filters';
+  const content = viewContent[view];
+  const report = reportState.kind === 'ready' ? reportState.report : null;
+  const unavailable = report?.unavailable.filter((item) => content.unavailableKeys.includes(item.key)) ?? [];
+  const status = report === null
+    ? reportState.kind === 'error' ? reportState.message : 'Loading database report.'
+    : report.metrics.totalMembers.value === '0'
+      ? 'No records in the current branch scope.'
+      : 'Showing records in your granted branch scope.';
 
   return (
     <>
@@ -243,13 +353,12 @@ export default function DashboardPreview() {
           <p>Workspace</p>
           <h1>Dashboard</h1>
         </div>
-        <span className="ui-data-source">Member totals connected · synthetic preview</span>
       </div>
       <section className="shell-panel" aria-labelledby="dashboard-title">
         <div className="shell-panel-header">
           <h2 id="dashboard-title">Dashboard</h2>
           <div className="panel-actions">
-            <button type="button" className="panel-action" onClick={() => void loadMembers()}>
+            <button type="button" className="panel-action" onClick={() => void loadReport()}>
               Refresh
             </button>
           </div>
@@ -261,65 +370,45 @@ export default function DashboardPreview() {
         </div>
         <div className="dashboard-content">
           <div className="dashboard-notice">
-            <strong>Member totals are connected.</strong>
-            <p>Other figures, filters and panels are synthetic development data for layout review.</p>
-            {members.kind === 'error' && <p role="status">{members.message}</p>}
-            {members.kind === 'ready' && members.total === '0' && <p role="status">No member data.</p>}
+            <strong>Report data</strong>
+            <p role="status" aria-live="polite">{status}</p>
           </div>
-          {view !== 'Overview' && (
-            <fieldset className="dashboard-filters">
-              <legend className="visually-hidden">Synthetic dashboard filters</legend>
-              {Object.keys(filterOptions).map((key) => (
-                <label key={key} className="ui-field dashboard-filter">
-                  <span>{key}</span>
-                  <select
-                    className="input"
-                    value={filters[key]}
-                    onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))}
-                  >
-                    {filterOptions[key].map((option) => <option key={option} value={option}>{option}</option>)}
-                  </select>
-                </label>
-              ))}
-            </fieldset>
-          )}
           <div className="dashboard-metrics">
-            {dashboardContent[view].metrics.map(({ label, synthetic }) => {
-              const connected = connectedMetrics.has(label);
-              const connectedValue = members.kind === 'ready'
-                ? label === 'Total members' ? members.total : label === 'Active members' ? members.active : members.newMembers
-                : '—';
-              return (
-                <div className="dashboard-metric" key={label}>
-                  <span>{label}</span>
-                  <strong>{connected ? connectedValue : synthetic}</strong>
-                  <small>{connected ? 'Connected' : 'Synthetic'}</small>
-                </div>
-              );
-            })}
+            {content.metrics.map(({ key, label }) => (
+              <div className="dashboard-metric" key={key}>
+                <span>{label}</span>
+                <strong>{report ? groupDigits(report.metrics[key].value) : '—'}</strong>
+                <small>{report?.metrics[key].format === 'minor-units' ? 'minor units' : 'records'}</small>
+              </div>
+            ))}
           </div>
           <div className="dashboard-panels">
-            {dashboardContent[view].panels.map((panel) => (
-              <section className="dashboard-data-panel" key={panel.title}>
-                <h3>{panel.title}</h3>
-                <div className="dashboard-panel-body">
-                  <p className="dashboard-panel-note">Synthetic development data · {filterSummary}</p>
-                  <dl className="dashboard-panel-rows">
-                    {panel.series.map((item) => (
-                      <div className="dashboard-panel-row" key={item.label}>
-                        <dt>{item.label}</dt>
-                        <dd>
-                          <span className="dashboard-panel-value">{item.value}</span>
-                          <span className="dashboard-panel-bar" aria-hidden="true">
-                            <span style={{ width: `${item.percent}%` }} />
-                          </span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
+            {content.charts.map(({ key, title }) => {
+              const chart = report?.charts[key];
+              return (
+                <section className="dashboard-data-panel" key={key}>
+                  <h3>{title}</h3>
+                  <div className="dashboard-panel-body">
+                    {chart ? <DashboardBarChart title={title} chart={chart} /> : (
+                      <p className="dashboard-panel-note">{status}</p>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+            {unavailable.length > 0 && (
+              <section className="dashboard-data-panel dashboard-unavailable" aria-labelledby={`unavailable-${view}`}>
+                <h3 id={`unavailable-${view}`}>Unavailable in the current data model</h3>
+                <ul className="dashboard-unavailable-list">
+                  {unavailable.map((item) => (
+                    <li key={item.key}>
+                      <strong>{item.title}</strong>
+                      <span>{item.reason}</span>
+                    </li>
+                  ))}
+                </ul>
               </section>
-            ))}
+            )}
           </div>
         </div>
       </section>

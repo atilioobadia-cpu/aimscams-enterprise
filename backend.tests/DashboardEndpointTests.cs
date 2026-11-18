@@ -78,13 +78,62 @@ public class DashboardEndpointTests
     }
 
     [Fact]
+    public async Task Granted_user_gets_a_scoped_report_from_database_records()
+    {
+        var database = Guid.NewGuid().ToString();
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var role = Guid.NewGuid();
+        await using var app = CreateApp(database);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "REPORT" });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
+            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, BranchId = branch, Permission = "dashboard.members.view" });
+            var clientId = Guid.NewGuid();
+            db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, BranchId = branch, FullName = "Synthetic", ReferenceNo = "report-1", Status = "ACTIVE" });
+            db.Clients.Add(new Client { Id = Guid.NewGuid(), InstitutionId = institution, BranchId = Guid.NewGuid(), FullName = "Other branch", ReferenceNo = "other" });
+            db.Loans.Add(new Loan
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                BranchId = branch,
+                ClientId = clientId,
+                Product = "Emergency",
+                Status = "ACTIVE",
+                PrincipalAmountMinor = 100_000,
+                DisbursedAt = DateTimeOffset.UtcNow.AddDays(-1),
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.GetAsync("/api/dashboard/reports");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var report = await response.Content.ReadFromJsonAsync<ReportResponse>();
+        Assert.NotNull(report);
+        Assert.Equal("1", report.Metrics["totalMembers"].Value);
+        Assert.Equal("1", report.Metrics["activeMembers"].Value);
+        Assert.Equal("100000", report.Metrics["amountDisbursedMinor"].Value);
+        Assert.Equal("Emergency", Assert.Single(report.Charts["loanDisbursementsByProduct"].Labels));
+        Assert.Contains(report.Unavailable, item => item.Key == "cashFlow");
+    }
+
+    [Fact]
     public async Task Anonymous_and_ungranted_users_are_rejected()
     {
         await using var app = CreateApp(Guid.NewGuid().ToString());
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dashboard/members")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dashboard/reports")).StatusCode);
         client.DefaultRequestHeaders.Add("X-Test-User", Guid.NewGuid().ToString());
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/dashboard/members")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/dashboard/reports")).StatusCode);
     }
 
     private static WebApplicationFactory<Program> CreateApp(string database) =>
@@ -97,6 +146,24 @@ public class DashboardEndpointTests
         }));
 
     private sealed record MemberResponse(string TotalMembers, string ActiveMembers);
+
+    private sealed record ReportResponse(
+        string GeneratedAtUtc,
+        Dictionary<string, MetricResponse> Metrics,
+        Dictionary<string, ChartResponse> Charts,
+        List<UnavailableResponse> Unavailable);
+
+    private sealed record MetricResponse(string State, string Value, string Format, string? Reason);
+
+    private sealed record ChartResponse(
+        string State,
+        List<string> Labels,
+        List<SeriesResponse> Series,
+        string? Reason);
+
+    private sealed record SeriesResponse(string Label, List<string> Values, string Format);
+
+    private sealed record UnavailableResponse(string Key, string Title, string Reason);
 
     private sealed class SyntheticIdentityFilter : IStartupFilter
     {

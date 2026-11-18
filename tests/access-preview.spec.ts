@@ -15,6 +15,6 @@ test('a restored session redirects directly to the dashboard', async ({ page }, 
 
   await page.goto('/access');
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText('Member totals are connected.', { exact: false })).toBeVisible();
+  await expect(page.getByText('No records in the current branch scope.')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('restored-session-dashboard.png') });
 });

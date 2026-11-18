@@ -54,6 +54,7 @@ public class AuthorizationBoundaryTests
     [InlineData("/test-custom-policy")]
     [InlineData("/test-alternative-scheme")]
     [InlineData("/api/dashboard/members")]
+    [InlineData("/api/dashboard/reports")]
     public async Task Password_only_identity_is_forbidden(string route)
     {
         await using var app = CreateTestApp();
@@ -144,6 +145,7 @@ public class AuthorizationBoundaryTests
         var response = await client.GetAsync("/api/dashboard/members");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/dashboard/reports")).StatusCode);
     }
 
     [Fact]

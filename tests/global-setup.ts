@@ -1,4 +1,5 @@
 import { chromium, type FullConfig } from '@playwright/test';
+import { emptyDashboardReport } from './helpers/session';
 
 const WARM_ROUTES = [
   { path: '/', signedIn: false },
@@ -36,6 +37,9 @@ export default async function warmDevServer(config: FullConfig) {
       await page.route('**/api/clients**', (clientRoute) => clientRoute.fulfill({ json: [] }));
       await page.route('**/api/dashboard/members', (memberRoute) => memberRoute.fulfill({
         json: { totalMembers: '0', activeMembers: '0' },
+      }));
+      await page.route('**/api/dashboard/reports', (reportRoute) => reportRoute.fulfill({
+        json: emptyDashboardReport(),
       }));
       await page.goto(`${baseURL}${route.path}`, { waitUntil: 'networkidle' });
       await page.close();
