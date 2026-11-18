@@ -421,14 +421,28 @@
 
 .shell-sidebar-footer {
   flex: none;
-  padding: var(--space-3) var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
   border-top: 1px solid var(--color-border);
-  color: var(--color-text-dim);
-  font-size: var(--font-size-micro);
-  text-align: center;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.shell-sidebar-logo {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  object-fit: contain;
+}
+
+.shell-sidebar.is-collapsed .shell-sidebar-footer {
+  padding: var(--space-1);
+}
+
+.shell-sidebar.is-collapsed .shell-sidebar-logo {
+  width: 28px;
+  height: 28px;
 }
 
 /* Floating collapse bubble, centred on the sidebar's right edge. */

@@ -65,6 +65,7 @@ function readLayout(page: Page) {
     if (!shell || !sidebar || !nav || !main || !footer || !bubble) {
       throw new Error('Shell markup is incomplete.');
     }
+    const footerLogo = footer.querySelector('img');
     const doc = document.scrollingElement ?? document.documentElement;
     const mainStyle = getComputedStyle(main);
     const sidebarBox = sidebar.getBoundingClientRect();
@@ -128,6 +129,10 @@ function readLayout(page: Page) {
       footer: {
         ...box(footer),
         text: footer.textContent?.trim() ?? '',
+        logo: footerLogo ? {
+          alt: footerLogo.getAttribute('alt') ?? '',
+          ...box(footerLogo),
+        } : null,
         gapToSidebarBottom: round(sidebarBox.bottom - footer.getBoundingClientRect().bottom),
       },
       nav: {
@@ -177,7 +182,10 @@ for (const route of ROUTES) {
     expect(atTop.documentScrollHeight).toBeLessThanOrEqual(atTop.viewport.height + 1);
     expect(atTop.documentScrollTop).toBe(0);
     expect(atTop.sidebar.top).toBeGreaterThanOrEqual(-0.5);
-    expect(atTop.footer.text.length).toBeGreaterThan(0);
+    expect(atTop.footer.text).toBe('');
+    expect(atTop.footer.logo).not.toBeNull();
+    expect(atTop.footer.logo?.alt).toBe('MFSL logo');
+    expect(atTop.footer.logo?.width).toBeLessThanOrEqual(36.5);
     expect(atTop.footer.bottom).toBeLessThanOrEqual(atTop.viewport.height + 0.5);
     expect(Math.abs(atTop.footer.gapToSidebarBottom)).toBeLessThanOrEqual(1);
     expect(atTop.main.paddingRight).toBe(24);
@@ -271,7 +279,10 @@ test('keeps chevrons inside the sidebar and clear of the collapse bubble', async
   ).toBe(56);
   const collapsed = await readLayout(page);
 
-  expect(collapsed.footer.text).toHaveLength(1);
+  expect(collapsed.footer.text).toBe('');
+  expect(collapsed.footer.logo).not.toBeNull();
+  expect(collapsed.footer.logo?.alt).toBe('MFSL logo');
+  expect(collapsed.footer.logo?.width).toBeLessThanOrEqual(28.5);
   expect(collapsed.chevrons).toHaveLength(0);
   expect(collapsed.sidebar.width).toBe(56);
   expect(Math.abs(collapsed.bubble.centreOffsetFromSidebarRight)).toBeLessThanOrEqual(2);

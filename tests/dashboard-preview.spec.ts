@@ -10,7 +10,7 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/dashboard');
-  await expect(page.getByRole('img', { name: 'MFSL' })).toBeVisible();
+  await expect(page.locator('.shell-header').getByRole('img', { name: 'MFSL', exact: true })).toBeVisible();
   await expect(page.getByText('English', { exact: true })).toBeVisible();
   await expect(page.getByText('Branch', { exact: true })).toBeVisible();
   await expect(page.locator('.shell-logo')).toHaveCSS('border-top-color', 'rgb(17, 17, 17)');

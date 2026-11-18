@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import logo from './assets/mfsl_logo.png';
 import { findRoute } from './routing/routes';
 import { Link } from './routing/router';
 import {
@@ -149,7 +150,9 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
           })}
         </ul>
       </nav>
-      <div className="shell-sidebar-footer">{collapsed ? 'A' : 'AIMSCAMS Enterprise'}</div>
+      <div className="shell-sidebar-footer">
+        <img className="shell-sidebar-logo" src={logo} alt="MFSL logo" />
+      </div>
       <button
         type="button"
         className="sidebar-collapse"
