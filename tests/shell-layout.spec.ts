@@ -185,8 +185,9 @@ for (const route of ROUTES) {
     expect(atTop.footer.text).toBe('');
     expect(atTop.footer.logo).not.toBeNull();
     expect(atTop.footer.logo?.alt).toBe('MFSL logo');
-    // The footer mark is deliberately five times its original 36px size.
-    expect(atTop.footer.logo?.width).toBeGreaterThanOrEqual(179.5);
+    // The footer wordmark is half the previous 180px size.
+    expect(atTop.footer.logo?.width).toBeGreaterThanOrEqual(89.5);
+    expect(atTop.footer.logo?.width).toBeLessThanOrEqual(90.5);
     expect(atTop.footer.logo?.width).toBeLessThanOrEqual(atTop.footer.width - 16);
     expect(atTop.footer.bottom).toBeLessThanOrEqual(atTop.viewport.height + 0.5);
     expect(Math.abs(atTop.footer.gapToSidebarBottom)).toBeLessThanOrEqual(1);
@@ -284,10 +285,9 @@ test('keeps chevrons inside the sidebar and clear of the collapse bubble', async
   expect(collapsed.footer.text).toBe('');
   expect(collapsed.footer.logo).not.toBeNull();
   expect(collapsed.footer.logo?.alt).toBe('MFSL logo');
-  // The 56px rail cannot display five times the old 28px mark, so it is
-  // capped at the available footer width while remaining larger than before.
-  expect(collapsed.footer.logo?.width).toBeGreaterThan(28.5);
-  expect(collapsed.footer.logo?.width).toBeLessThanOrEqual(47.5);
+  // The collapsed wordmark is half the previous size and stays in the rail.
+  expect(collapsed.footer.logo?.width).toBeGreaterThanOrEqual(23.5);
+  expect(collapsed.footer.logo?.width).toBeLessThanOrEqual(24.5);
   expect(collapsed.chevrons).toHaveLength(0);
   expect(collapsed.sidebar.width).toBe(56);
   expect(Math.abs(collapsed.bubble.centreOffsetFromSidebarRight)).toBeLessThanOrEqual(2);
