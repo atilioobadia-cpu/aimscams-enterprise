@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+import { mockSignedIn } from './helpers/session';
+
+const ROLES = [
+  {
+    id: 'role-1', name: 'Admin', displayName: 'Admin', description: null,
+    permissions: ['settings.user.view', 'settings.user.edit'],
+  },
+  {
+    id: 'role-2', name: 'Staff', displayName: 'Staff', description: null,
+    permissions: ['clients.view'],
+  },
+];
+
+test('roles page lists each role with its permission count without a runtime error', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await mockSignedIn(page);
+  await page.route('**/api/settings/roles/details', (route) => route.fulfill({ json: ROLES }));
+
+  await page.goto('/settings/role');
+
+  await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Admin/ })).toContainText('2');
+  await expect(page.getByRole('row', { name: /Staff/ })).toContainText('1');
+  await expect(page.getByText('2 roles')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test('editing a role submits the selected permissions', async ({ page }) => {
+  let saved: { permissions?: string[] } | null = null;
+  await mockSignedIn(page);
+  await page.route('**/api/settings/roles/details', (route) => route.fulfill({ json: ROLES }));
+  await page.route('**/api/settings/roles/role-1', (route) => {
+    if (route.request().method() === 'PUT') {
+      saved = JSON.parse(route.request().postData() ?? '{}');
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: ROLES[0] });
+  });
+
+  await page.goto('/settings/role');
+  await page.getByRole('row', { name: /Admin/ }).getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit role' })).toBeVisible();
+  await page.getByRole('button', { name: 'Permissions' }).click();
+  await page.getByLabel('Client: Read').check();
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect.poll(() => saved).not.toBeNull();
+  expect(saved?.permissions).toContain('clients.view');
+  expect(saved?.permissions).toContain('settings.user.view');
+});
+
+test('the roles page is gated by the role view permission', async ({ page }) => {
+  await mockSignedIn(page, { permissions: ['dashboard.members.view'] });
+  await page.goto('/settings/role');
+  await expect(page.getByText('Access denied')).toBeVisible();
+});
+
+test('the user editor submits assigned roles when saving', async ({ page }) => {
+  let saved: { roleNames?: string[] } | null = null;
+  await mockSignedIn(page);
+  await page.route('**/api/settings/users', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/settings/roles', (route) => route.fulfill({ json: ['Admin', 'Staff'] }));
+  await page.route('**/api/settings/branches', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/accounting/ledgers**', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/settings/users/invite', (route) => {
+    saved = JSON.parse(route.request().postData() ?? '{}');
+    return route.fulfill({ json: { userId: 'new-user', invitationId: 'invitation' } });
+  });
+
+  await page.goto('/settings/administrator');
+  await page.getByRole('button', { name: 'New user' }).click();
+  const editor = page.getByRole('dialog', { name: 'New user' });
+  await editor.getByRole('textbox', { name: 'Name *', exact: true }).fill('New');
+  await editor.getByRole('textbox', { name: 'Surname *' }).fill('User');
+  await editor.getByLabel('Email Address *').fill('new@example.invalid');
+  await editor.getByRole('textbox', { name: 'Phone Number *' }).fill('123456789');
+  await editor.getByLabel('Admin', { exact: true }).check();
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect.poll(() => saved).not.toBeNull();
+  expect(saved?.roleNames).toEqual(['Admin']);
+});

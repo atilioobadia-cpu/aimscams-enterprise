@@ -47,7 +47,7 @@ function messageForStatus(status: number) {
   if (status === 403) return 'You do not have access to this resource.';
   if (status === 404) return 'The requested record was not found.';
   if (status === 409) return 'The record changed since it was loaded. Reload and try again.';
-  if (status >= 500) return 'The service is unavailable. Try again shortly.';
+  if (status >= 500) return 'The service did not respond. Try again shortly.';
   return 'The request could not be completed.';
 }
 

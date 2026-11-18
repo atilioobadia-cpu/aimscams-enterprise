@@ -142,7 +142,7 @@ public class OtpVerificationEndpointTests
         var key = new EmailChallengeKey(new byte[32]);
         var security = new AccountSecurityService(db);
         var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
-        var login = new LoginService(users, security, issuer);
+        var login = new LoginService(users, security, issuer, new SignInPolicy(false));
         var verifier = new EmailChallengeVerifier(db);
         var otpService = new OtpVerificationService(users, db, verifier, key, new AccountSecurityService(db));
 

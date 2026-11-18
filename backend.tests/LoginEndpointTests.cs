@@ -39,7 +39,7 @@ public class LoginEndpointTests
         var key = new EmailChallengeKey(new byte[32]);
         var security = new AccountSecurityService(db);
         var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
-        var login = new LoginService(users, security, issuer);
+        var login = new LoginService(users, security, issuer, new SignInPolicy(false));
 
         for (var attempt = 0; attempt < 5; attempt++)
         {
@@ -70,7 +70,7 @@ public class LoginEndpointTests
         var key = new EmailChallengeKey(new byte[32]);
         var security = new AccountSecurityService(db);
         var issuer = new EmailChallengeIssuer(db, key, mailer, Microsoft.Extensions.Logging.Abstractions.NullLogger<EmailChallengeIssuer>.Instance);
-        var login = new LoginService(users, security, issuer);
+        var login = new LoginService(users, security, issuer, new SignInPolicy(false));
 
         var user = new StaffUser
         {

@@ -12,20 +12,8 @@ public sealed record UserManagementView(
     bool IsActive,
     IReadOnlyList<string> RoleNames);
 
-public sealed record CreateUserInput(
-    string? FirstName,
-    string? MiddleName,
-    string? Surname,
-    string? Email,
-    string? CountryCode,
-    string? PhoneNumber,
-    IReadOnlyList<string>? RoleNames,
-    bool? HasWBAAccess,
-    bool? IsTeller);
-
 public sealed class UserManagementService(
     UserManager<StaffUser> users,
-    RoleManager<IdentityRole<Guid>> roles,
     EnterpriseDbContext db)
 {
     public async Task<IReadOnlyList<UserManagementView>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
@@ -52,49 +40,137 @@ public sealed class UserManagementService(
         return result;
     }
 
-    public async Task<UserManagementView?> CreateAsync(Guid institutionId, CreateUserInput input, CancellationToken cancellationToken)
+    public async Task<UserDetailView?> GetByIdAsync(Guid institutionId, Guid userId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(input.Email))
-            throw new ArgumentException("Email is required.");
+        var user = await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId && u.InstitutionId == institutionId, cancellationToken);
+        if (user is null) return null;
 
-        var email = input.Email.Trim();
-        var existing = await users.FindByEmailAsync(email);
-        if (existing is not null)
-            throw new InvalidOperationException("A user with this email already exists.");
+        var userRoles = await users.GetRolesAsync(user);
+        var branchIds = await db.UserBranchAccesses.AsNoTracking()
+            .Where(b => b.UserId == userId)
+            .Select(b => b.BranchId)
+            .ToListAsync(cancellationToken);
+
+        TellerInfoView? tellerView = null;
+        if (user.IsTeller)
+        {
+            var teller = await db.TellerInfos.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.UserId == userId, cancellationToken);
+            if (teller is not null)
+            {
+                tellerView = new TellerInfoView(
+                    teller.BranchId,
+                    teller.TellerName,
+                    teller.GeneralLedgerId,
+                    teller.ReserveLedgerId,
+                    teller.OverageLedgerId,
+                    teller.ShortageLedgerId,
+                    teller.PostPrincipalInterestPenaltySeparately,
+                    teller.AllowInterBranchAccountsLookup,
+                    teller.AllowInterBranchTransactions,
+                    teller.TransactionModes,
+                    teller.OpeningHoursPosting,
+                    teller.BackdatedRestriction,
+                    teller.BackdatedAllowedDays,
+                    teller.ClientTransactionPermissions,
+                    teller.GeneralLedgerTransactionPermissions);
+            }
+        }
+
+        var nameParts = (user.FullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return new UserDetailView(
+            user.Id,
+            user.Email ?? "",
+            user.FullName,
+            nameParts.Length > 0 ? nameParts[0] : null,
+            nameParts.Length > 2 ? string.Join(" ", nameParts[1..^1]) : null,
+            nameParts.Length > 1 ? nameParts[^1] : null,
+            user.CountryCode,
+            user.PhoneNumber,
+            !user.IsDisabled,
+            userRoles.ToList(),
+            branchIds,
+            user.HasWBAAccess,
+            user.IsTeller,
+            tellerView);
+    }
+
+    public async Task UpdateAsync(Guid institutionId, Guid userId, CreateUserInput input, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.InstitutionId == institutionId, cancellationToken);
+        if (user is null) throw new InvalidOperationException("User not found.");
 
         var fullName = string.Join(" ", new[] { input.FirstName, input.MiddleName, input.Surname }
             .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+        user.FullName = string.IsNullOrWhiteSpace(fullName) ? null : fullName;
+        user.CountryCode = input.CountryCode?.Trim();
+        user.PhoneNumber = input.PhoneNumber?.Trim();
+        user.PhoneNumberDisplay = string.IsNullOrWhiteSpace(input.CountryCode) ? input.PhoneNumber?.Trim() : $"{input.CountryCode!} {input.PhoneNumber?.Trim()}";
+        user.HasWBAAccess = input.HasWBAAccess ?? false;
+        user.IsTeller = input.IsTeller ?? false;
+        user.IsDisabled = !(input.IsActive ?? true);
 
-        var user = new StaffUser
+        var currentRoles = await users.GetRolesAsync(user);
+        foreach (var r in currentRoles)
         {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            UserName = email,
-            Email = email,
-            EmailConfirmed = true,
-            FullName = string.IsNullOrWhiteSpace(fullName) ? null : fullName,
-            CountryCode = input.CountryCode?.Trim(),
-            PhoneNumber = input.PhoneNumber?.Trim(),
-            PhoneNumberDisplay = string.IsNullOrWhiteSpace(input.CountryCode) ? input.PhoneNumber?.Trim() : $"{input.CountryCode} {input.PhoneNumber?.Trim()}",
-            HasWBAAccess = input.HasWBAAccess ?? false,
-            IsTeller = input.IsTeller ?? false,
-            LockoutEnabled = true,
-        };
-
-        var createResult = await users.CreateAsync(user, "ChangeMe123!");
-        if (!createResult.Succeeded)
-            throw new InvalidOperationException(string.Join(" ", createResult.Errors.Select(e => e.Description)));
-
+            await users.RemoveFromRoleAsync(user, r);
+        }
         if (input.RoleNames is not null)
         {
             foreach (var roleName in input.RoleNames)
             {
-                if (await roles.RoleExistsAsync(roleName))
+                if (await db.Roles.AnyAsync(r => r.Name == roleName, cancellationToken))
+                {
                     await users.AddToRoleAsync(user, roleName);
+                }
             }
         }
 
-        var userRoles = await users.GetRolesAsync(user);
-        return new UserManagementView(user.Id, user.Email ?? "", user.FullName, user.CountryCode, user.PhoneNumber, !user.IsDisabled, userRoles.ToList());
+        var existingBranches = await db.UserBranchAccesses.Where(b => b.UserId == userId).ToListAsync(cancellationToken);
+        db.UserBranchAccesses.RemoveRange(existingBranches);
+        if (input.BranchIds is not null)
+        {
+            foreach (var branchId in input.BranchIds)
+            {
+                db.UserBranchAccesses.Add(new UserBranchAccess
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    InstitutionId = institutionId,
+                    BranchId = branchId,
+                });
+            }
+        }
+
+        var existingTeller = await db.TellerInfos.FirstOrDefaultAsync(t => t.UserId == userId, cancellationToken);
+        if (existingTeller is not null) db.TellerInfos.Remove(existingTeller);
+        if (input.IsTeller == true && input.TellerInfo is not null)
+        {
+            var t = input.TellerInfo;
+            db.TellerInfos.Add(new TellerInfo
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                InstitutionId = institutionId,
+                BranchId = t.BranchId,
+                TellerName = t.TellerName,
+                GeneralLedgerId = t.GeneralLedgerId,
+                ReserveLedgerId = t.ReserveLedgerId,
+                OverageLedgerId = t.OverageLedgerId,
+                ShortageLedgerId = t.ShortageLedgerId,
+                PostPrincipalInterestPenaltySeparately = t.PostPrincipalInterestPenaltySeparately,
+                AllowInterBranchAccountsLookup = t.AllowInterBranchAccountsLookup,
+                AllowInterBranchTransactions = t.AllowInterBranchTransactions,
+                TransactionModesJson = System.Text.Json.JsonSerializer.Serialize(t.TransactionModes),
+                OpeningHoursPosting = t.OpeningHoursPosting,
+                BackdatedRestriction = t.BackdatedRestriction,
+                BackdatedAllowedDays = t.BackdatedAllowedDays,
+                ClientTransactionPermissionsJson = System.Text.Json.JsonSerializer.Serialize(t.ClientTransactionPermissions),
+                GeneralLedgerTransactionPermissionsJson = System.Text.Json.JsonSerializer.Serialize(t.GeneralLedgerTransactionPermissions),
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 }
