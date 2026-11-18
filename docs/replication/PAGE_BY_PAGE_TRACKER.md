@@ -16,8 +16,8 @@ Update a row only with evidence recorded in `PAGE_INSPECTION_EVIDENCE.md` and
 | Phase | All registered top-level routes implemented and browser-verified |
 | Module | Cross-module |
 | Page | 37 canonical top-level routes plus 9 registered child routes |
-| Last completed step | System-wide three-dot row actions, page-size choices `10, 20, 50, 100, 500`, CSRF enforcement and secret/NuGet CI gates were implemented and tested. Fresh gates: lint 89 files, build 2150 modules, 116/116 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restore, 102/102 backend tests, both whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Isolated migration/backup/restore rehearsal remains passed. Exact runs in `ACCEPTANCE_TEST_RESULTS.md`. |
-| Outstanding work | A-01 through A-06 in `ACCEPTANCE_REGISTER.md`: live reset, transaction/ledger rules, production migration provenance/DBA sign-off, COA sign-off, production messaging and A-06 owner disposition (the label defect itself is fixed). Production CSRF/security configuration and human visual review remain open. |
+| Last completed step | Independent audit remediation was committed. System-wide three-dot row actions, page-size choices `10, 20, 50, 100, 500`, CSRF enforcement and secret/NuGet CI gates remain in place. Fresh gates: lint 89 files, build 2150 modules, 116/116 Playwright tests, npm audit 0, locked npm restore 78 packages, backend locked restore, Release backend tests 114/114, four project-scoped whitespace checks, no vulnerable NuGet packages and 0 inline secret findings. Reporting integration passed on a disposable cluster; bootstrap integration remains a remote-CI gate. The isolated migration rehearsal covers 27 migrations. Exact runs are in `ACCEPTANCE_TEST_RESULTS.md`. |
+| Outstanding work | A-01 through A-06 in `ACCEPTANCE_REGISTER.md`: live reset, transaction/ledger rules, production migration provenance/DBA sign-off, COA sign-off, production messaging and A-06 owner disposition. The audit also requires decisions on branch scope, session lock/reauth, loan-approval state and self-approval rules, charge/product selection, reset audit controls and OTP resend invalidation. Production CSRF/security configuration and human visual review remain open. |
 | Next page | No unimplemented registered route. Remaining work is acceptance, not reachability. |
 | Blocking issue | NO-GO: external live/production evidence, finance/business approval and human visual review are missing; screenshots were captured and technically checked but not visually reviewed |
 
@@ -75,7 +75,7 @@ desktop and mobile PNGs. At 1440 x 900 the image is 36 x 36 px with bottom 892;
 at 320 x 720 it is 28 x 28 px with bottom 716. Neither viewport had horizontal
 overflow, console errors, page errors or failed requests. Accounts expansion,
 navigation to `/clients` and the `Clients` h1 all worked. The captured PNGs were
-not visually reviewed by the model.
+not visually reviewed.
 
 ## Source-aligned headers and A-06 correction, 2026-11-18
 
@@ -92,7 +92,8 @@ Captured live Wakandi structures were applied to five Enterprise workspaces:
 
 Exact header assertions were added to `tests/system-workspaces.spec.ts`, and
 `tests/helpers/expectations.ts` now expects `readOnly` for transaction import.
-Fresh gates passed with 110/110 frontend tests and 97/97 backend tests. Browser
+The original closure run passed 110/110 frontend and 97/97 backend tests. The
+fresh audit run passed 116/116 frontend and 114/114 backend tests. Browser
 captures are in `evidence/acceptance-2026-11-18/`; failed attempts are preserved
 separately. These are source-structure and DOM checks, not visual review or
 financial acceptance.
@@ -113,6 +114,18 @@ Chromium captures at 1440 x 900 and 320 x 720 are in
 `evidence/acceptance-2026-11-18/ui-controls/`; menu bounds, item counts and
 computed colors are in `ui-controls-check.json`. These are interaction and DOM
 checks, not visual review or workflow approval.
+
+## Independent audit update, 2026-11-18
+
+A source-inventory comparison in the independent audit found 96 of 127 source
+routes with no registered Enterprise route or test. Missing or read-only areas
+include accounting report hubs and subreports, message and campaign workflows,
+import pipelines, KYC document handling, loan schedules, teller sessions and
+requests, online payment reconciliation, and real accounting/transaction
+posting. The detailed source lane is recorded in the private audit note under
+`docs/local/audits/DEEP-AUDIT.md`; the shareable decision is in
+`INDEPENDENT_AUDIT_AND_GO_NO_GO_REPORT.md`. This confirms that visually complete
+screens must not be treated as functionally complete.
 
 ## Tracker
 

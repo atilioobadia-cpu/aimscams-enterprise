@@ -26,6 +26,9 @@ TestResults/
 *.user
 *.suo
 
+# Local audit and review artifacts
+docs/local/
+
 # Local IDE and operating-system files
 .vs/
 .idea/

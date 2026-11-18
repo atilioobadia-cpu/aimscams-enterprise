@@ -6,6 +6,19 @@ kept after acceptance.
 
 Status vocabulary: `VERIFIED`, `IN_PROGRESS`, `NOT_STARTED`, `BLOCKED`, `NOT_APPLICABLE`.
 
+## Independent audit addendum, 2026-11-18
+
+The independent audit confirmed that 96 of 127 source routes have no registered
+Enterprise route or test. It also found P0 branch-scope non-enforcement,
+unreachable session lock/reauthentication, missing loan-approval state guards,
+incorrect charge-product binding, incomplete reset/approval audit events and
+OTP-resend semantics, and loan-application records that can persist empty
+foreign keys. Locally fixable authorization and reset defects were closed in
+commit `092b731a158249b88063fef33212cd38575701a8`; the rest require owner
+decisions. See `INDEPENDENT_AUDIT_AND_GO_NO_GO_REPORT.md` and
+`BLOCKERS_AND_DECISIONS.md` B-012 through B-018. The historical tables below are
+preserved as the original gap record.
+
 ## Shell, authentication and routing
 
 | Requirement | Live Wakandi | Original AIMSCams | Enterprise | Required action |

@@ -11,13 +11,14 @@ acceptance. Passing local tests are not a production security approval.
 - Read backend authorization, authentication, session, antiforgery, messaging
   and endpoint wiring in `backend/Program.cs`, `backend/Access/`,
   `backend/Messaging/` and `backend/Auditing/`.
-- Ran 102 backend tests, including five explicit CSRF-token tests, and 116
-  frontend Playwright tests with synthetic data.
-- Ran lint, build, npm audit, locked npm restore, locked .NET restore, both
+- Ran 114 backend tests in Release mode, including five explicit CSRF-token and
+  nine new security-regression cases, and 116 frontend Playwright tests with
+  synthetic data.
+- Ran lint, build, npm audit, locked npm restore, locked .NET restore, all four
   `dotnet format whitespace` checks and NuGet advisory queries.
-- Scanned the working-tree contents of 315 tracked text files for inline secret
-  patterns before the final documentation commit, then 316 files after it;
-  neither scan printed values or found findings.
+- Scanned the working-tree contents of 316 tracked text files for inline secret
+  patterns in the fresh audit run; no values were printed and no findings were
+  reported.
 - Did not alter live Wakandi, live user access, production data or real
   financial state. No real OTP, password, cookie or token value is reproduced.
 
@@ -63,6 +64,23 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
 7. The shared three-dot row menus and page-size selectors were rendered and
    exercised in Chromium with synthetic data. No actual save, permission or
    financial workflow was implied by those interactions.
+8. Fixed in commit `092b731a158249b88063fef33212cd38575701a8`: `/api/loans`
+   now requires `loans.view`/`loans.create`, ignores caller-supplied institution
+   IDs and scopes reads and writes to the authenticated user’s institution.
+9. Loan application create now requires `loans.create`; reject now requires
+   `loans.approve`. Regression tests assert both denial and success paths.
+10. OTP verification now uses an injected `TimeProvider`, removing a clock
+    mismatch that could make expiry depend on the service instance.
+11. Password reset grants now carry an EF concurrency token, and a stale
+    concurrent completion cannot report success.
+12. P0 branch-scope enforcement remains open: no endpoint calls `BranchAccess.IsAllowed`.
+    A branch-scoped grant for one branch can read another branch’s data. A
+    designed remediation and owner decision are required.
+13. Session lock and reauthentication states remain unreachable; their endpoints
+    return 400 and the overlay is not mounted.
+14. OTP resend remains anonymous and does not invalidate earlier codes. Password
+    reset and loan approval do not emit the full audit events required for
+    production acceptance.
 
 ## Evidence for the added gates
 
@@ -78,6 +96,10 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
 - Interactive controls: `ui-controls-capture.log`,
   `evidence/acceptance-2026-11-18/ui-controls/ui-controls-check.json` and four
   desktop/mobile captures.
+- Independent audit regressions: `audit-final-backend-tests.log` and
+  `audit-constraints-backend-tests-release.log` include
+  `backend.tests/SecurityRegressionTests.cs`; `audit-final-migration-recovery-verification.json`
+  records the fresh isolated rehearsal.
 
 ## Security determination
 

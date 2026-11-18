@@ -1,7 +1,8 @@
 # A-04 — Accounting comparison and approval
 
-Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
-`b5c774e542796c011a29f201b66752be71f70d19` plus the tested acceptance fixes.
+Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Original audited
+tree: `b5c774e542796c011a29f201b66752be71f70d19`. Independent audit remediation:
+`092b731a158249b88063fef33212cd38575701a8`.
 
 ## Status matrix
 
@@ -9,7 +10,7 @@ Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
 |---|---|---|
 | SOURCE VERIFIED | Partial — page structure only | Live Wakandi chart-of-accounts and entries headers were captured. Codes, values, category hierarchy, financial-year rules, tax and inter-branch mappings were not exported. |
 | IMPLEMENTED | Partial — source-aligned synthetic UI | `src/ui/systemWorkspaces.tsx` now renders the observed COA and entries headers and explicit `TSh minor units` balances. `backend/Program.cs:532-590` exposes read endpoints for financial years, categories, cash/bank accounts, tax rates and accounting settings, plus narrowly scoped configuration writes. |
-| AUTOMATED TESTED | Yes, presentation only | `tests/system-workspaces.spec.ts:43-100` asserts the exact source-aligned headers and pagination. Full frontend suite: 110/110 pass. Backend suite: 97/97 pass. |
+| AUTOMATED TESTED | Yes, presentation only | `tests/system-workspaces.spec.ts:43-100` asserts the exact source-aligned headers and pagination. Fresh audit suites: 116/116 frontend and 114/114 backend. |
 | BROWSER VERIFIED | Yes, presentation only | Existing Chrome session `pageId 6` rendered expected headings with 0 console errors and no document-level horizontal overflow. Successful captures: `evidence/acceptance-2026-11-18/coa-desktop.png`, `entries-desktop.png`. Failed attempts were preserved separately. |
 | VISUALLY REVIEWED | No | No vision-capable review of the captured images was performed. |
 | BUSINESS APPROVED | No | No authoritative export, finance sign-off or decision whether Enterprise reuses the live COA. |

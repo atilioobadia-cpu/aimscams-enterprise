@@ -1,7 +1,8 @@
 # A-06 — Transaction import correction
 
-Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
-`b5c774e542796c011a29f201b66752be71f70d19` plus the tested acceptance fixes.
+Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Original audited
+tree: `b5c774e542796c011a29f201b66752be71f70d19`. Independent audit remediation:
+`092b731a158249b88063fef33212cd38575701a8`.
 
 ## Status matrix
 
@@ -9,7 +10,7 @@ Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
 |---|---|---|
 | SOURCE VERIFIED | Partial — page actions only | Live transaction-import page exposes `Upload Transaction` and `Transaction Template`. No source import endpoint, service or persistence path was observed. |
 | IMPLEMENTED | Yes, honest read-only behavior | `src/ui/systemWorkspaces.tsx` now sets `sourceLabel: readOnlySource`, removes `newLabel: 'New transaction import'` and keeps `readOnly: true`. |
-| AUTOMATED TESTED | Yes | `tests/helpers/expectations.ts` expects `readOnly` for `/import/transaction`. Full frontend suite: 110/110 pass, including desktop and 320px projects, in `evidence/acceptance-2026-11-18/logs/acceptance-tests.log`. |
+| AUTOMATED TESTED | Yes | `tests/helpers/expectations.ts` expects `readOnly` for `/import/transaction`. Fresh audit frontend suite: 116/116, including desktop and 320px projects, in `evidence/acceptance-2026-11-18/logs/audit-final-playwright.log`. |
 | BROWSER VERIFIED | Yes | Existing Chrome session `pageId 6` rendered the expected heading and read-only source label with 0 console errors and no document-level horizontal overflow. Capture: `evidence/acceptance-2026-11-18/import-desktop.jpeg`. Earlier failed captures were preserved separately. |
 | VISUALLY REVIEWED | No | The capture was technically checked but not visually inspected by a vision-capable reviewer. |
 | BUSINESS APPROVED | No | Owner has not decided whether import should ever become local-editable. Q-005 remains open. |
@@ -45,6 +46,10 @@ behavior. It removes a false implication that an import pipeline exists.
 | Backend locked restore | Pass | `evidence/acceptance-2026-11-18/logs/acceptance-backend-restore.log` |
 | Backend tests | 97/97 pass | `evidence/acceptance-2026-11-18/logs/acceptance-backend-tests.log` |
 | Backend whitespace | Pass, both projects | `acceptance-backend-whitespace-api.log`, `acceptance-backend-whitespace-tests.log` |
+
+These figures are the original closure run. The fresh audit run passed 116/116
+frontend and 114/114 backend tests and is recorded in `ACCEPTANCE_TEST_RESULTS.md`
+and `INDEPENDENT_AUDIT_AND_GO_NO_GO_REPORT.md`. The A-06 disposition is unchanged.
 
 The default PATH resolves to a .NET host without an SDK; backend verification
 used `C:\Users\atili\.dotnet\dotnet.exe`. The original PATH failure is preserved

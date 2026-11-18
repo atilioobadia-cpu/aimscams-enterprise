@@ -1,10 +1,12 @@
 # Acceptance register
 
 Final acceptance closure run: 2026-11-18. Branch: `feature/staff-access`.
-Baseline commit: `b5c774e542796c011a29f201b66752be71f70d19`. The seven original
-commits were preserved. Tested source-alignment, A-06, footer logo, CSRF,
-row-action menu, pagination and CI security-gate work are recorded as new logical
-commits.
+Original baseline: `b5c774e542796c011a29f201b66752be71f70d19`. Independent audit
+baseline: `d55a38457ab1a40c1699e5db7aa73baef67c0f18`. Code remediation commit:
+`092b731a158249b88063fef33212cd38575701a8`. The seven original commits were
+preserved. Tested source-alignment, A-06, footer logo, CSRF, row-action menu,
+pagination, CI security-gate and audit-remediation work are recorded as new
+logical commits.
 
 "Verified" in this register means local evidence exists. It does not mean live,
 business or production acceptance.
@@ -82,16 +84,17 @@ These statuses are not interchangeable.
   and rollback unverified.
 - **Final status:** Isolated rehearsal passes; production acceptance remains
   open.
-- **Implementation:** 26 EF migrations from `20261114131310_InitialStaffIdentity`
-  to `20261117190000_AddMissingLoanAccountTables`; no pending model changes.
+- **Implementation:** 27 EF migrations from `20261114131310_InitialStaffIdentity`
+  to `20261118094953_PasswordResetGrantConcurrency`; no pending model changes.
 - **Verification:** SOURCE VERIFIED no; IMPLEMENTED yes; AUTOMATED TESTED yes;
   BROWSER VERIFIED not applicable; VISUALLY REVIEWED not applicable; BUSINESS
   APPROVED no; PRODUCTION CONFIGURATION VERIFIED no.
 - **Evidence:** `A03_DATABASE_MIGRATION_READINESS.md`;
   `backend.tests/MigrationCoverageTests.cs:12-37`;
-  `evidence/acceptance-2026-11-18/logs/migration-recovery-verification.json`.
-  Rehearsal result: `26` migrations, `40` tables, matching schema fingerprint
-  `494508ca72cf906c91bc0d9fdeb023de6ec7d4e242e04f95c967f639f946e2c8`, restore
+  `evidence/acceptance-2026-11-18/logs/audit-final-migration-recovery-verification.json`.
+  Latest rehearsal result: `27` migrations, `40` tables, matching schema
+  fingerprint
+  `64a5a8f8c1237a3fde01dad9c69aab87e0e65ebdfb0d36e8dd4d563e36672826`, restore
   match `True`.
 - **Remaining dependency:** Production apply/rollback records, backup evidence,
   approved recovery plan and DBA sign-off.
@@ -160,16 +163,19 @@ These statuses are not interchangeable.
   `src/api/csrf.ts` helper; secret-pattern and NuGet advisory CI gates.
 - **Verification:** 116/116 Playwright tests, including menu keyboard behavior,
   click-outside, Escape, per-row binding, item selection, all five page sizes,
-  row/count updates and an axe check on an open menu; 102/102 backend tests,
-  including five explicit CSRF tests; 0 secret-pattern findings across 315
-  staged and 316 final committed tracked files; no vulnerable npm or NuGet
-  packages.
+  row/count updates and an axe check on an open menu; 114/114 Release backend
+  tests, including five explicit CSRF and nine security-regression tests; 0
+  secret-pattern findings in the fresh audit scan (316 files) or the
+  post-reconciliation scan (321 files); no vulnerable npm or NuGet packages.
 - **Evidence:** `tests/row-actions-and-pagination.spec.ts`,
   `backend.tests/CsrfTokenTests.cs`,
-  `evidence/acceptance-2026-11-18/logs/playwright-final-116.log`,
-  `csrf-backend-tests.log`, `backend-tests-row-actions.log`,
-  `secret-scan-final-staged.log`, `nuget-advisories-row-actions.log`,
-  `ui-controls-capture.log` and `ui-controls/ui-controls-check.json`.
+  `evidence/acceptance-2026-11-18/logs/audit-final-playwright.log`,
+  `audit-constraints-backend-tests-release.log`, `audit-final-secret-scan.log`,
+  `audit-final-advisories.log`, plus the preserved earlier logs
+  `playwright-final-116.log`, `csrf-backend-tests.log`,
+  `backend-tests-row-actions.log`, `secret-scan-final-staged.log`,
+  `nuget-advisories-row-actions.log`, `ui-controls-capture.log` and
+  `ui-controls/ui-controls-check.json`.
 - **Remaining dependency:** production CSRF origin/cookie proof, human visual
   review of 106 images, and the unchanged A-01 through A-06 dependencies.
 

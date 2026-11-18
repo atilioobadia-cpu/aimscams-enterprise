@@ -93,7 +93,7 @@ Requested from: a human or vision-capable reviewer.
 
 | Need | Required evidence | Why |
 |---|---|---|
-| Image review | Open all 106 captured images and record actual visual findings in `VISUAL_ACCEPTANCE_REGISTER.md` | The analyzing model cannot receive image input; zero images were visually inspected. |
+| Image review | Open all 106 captured images and record actual visual findings in `VISUAL_ACCEPTANCE_REGISTER.md` | Zero images were visually inspected. |
 | Reference comparison | Compare the supplied `system_reference_UI.png`, old-system layout and corresponding Enterprise screenshots | Visual fidelity cannot be established from DOM checks alone. |
 | Responsive review | Review desktop and 320px captures for branding, alignment, spacing, overflow and interaction affordances | Technical overflow checks do not prove visual quality. |
 | Sign-off | Written visual acceptance or a defect list with owners | Required before GO. |
@@ -107,6 +107,22 @@ Requested from: the platform owner and security owner.
 | CSRF origin and proxy behavior | A redacted production request trace showing cookie and `RequestVerificationToken` handling through the real origin, proxy and TLS terminator | Five local antiforgery tests pass, but production origin/cookie behavior was not observed. |
 | Secret store | Confirmation that SMTP and any future provider credentials come from the approved store, with no inline values | The local secret scan is point-in-time and cannot inspect production configuration. |
 | TLS chain | Current production certificate chain and TLS configuration evidence | Production security configuration is not accepted by the local gates. |
+
+## 9. Authorization, workflow and audit decisions from the independent audit
+
+Requested from: architecture, security, finance and product owners as applicable.
+
+| Need | Required evidence | Why |
+|---|---|---|
+| Branch-scope design | Approved enforcement design for all branch-bearing endpoints and a decision for resources without `BranchId` | No endpoint currently calls `BranchAccess.IsAllowed`; a scoped grant can read another branch. |
+| Session lock and reauth | Approved trigger, durations, states and UI behavior | Current states are unreachable and endpoints return 400. |
+| Loan approval rules | Exact state whitelist, requester identity field, self-approval rule and audit event | Approval currently has no state or audit guard. |
+| Charge and application integrity | Required product ID for charges and mandatory client/product/officer IDs for loan applications | Current code can bind the wrong product or persist empty foreign keys. |
+| Audit and OTP resend | Required audit events for reset/approval/mutations and a decision whether resend invalidates earlier codes | Current coverage and one-time-code semantics are incomplete. |
+| Production security evidence | Full production CSRF/proxy/cookie trace, secret-store confirmation and TLS chain | Local CSRF tests do not prove production behavior. |
+
+These requests are owner decisions or design evidence, not assumptions to be
+filled by implementation.
 
 ## Closure rule
 

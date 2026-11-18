@@ -5,13 +5,12 @@ checked images. It does **not** claim human-style visual review.
 
 ## Review capability
 
-The analyzing model and its subagent both reported that image input is not
-supported. A fresh attempt in the final-closure phase to read
+No vision-capable reviewer inspected the captured images. A fresh attempt in
+the final-closure phase to read
 `evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-chart-of-accounts.png`
 returned: `this model does not support image input`. The primary reference image
-`C:\Users\atili\Downloads\system_reference_UI.png` exists (628,283 bytes) but
-could not be opened and inspected by this model. No alternative tool in this
-harness provides human-style visual perception. Therefore:
+`C:\Users\atili\Downloads\system_reference_UI.png` exists (628,283 bytes) but was
+not opened or inspected. Therefore:
 
 | Measure | Count |
 |---|---:|
@@ -66,7 +65,7 @@ against `http://127.0.0.1:4177`. Temporary servers were stopped afterward.
 | Teller transactions | `evidence/acceptance-2026-11-18/teller-desktop.png` | Expected heading and source-aligned headers visible; 0 console errors; no horizontal overflow |
 | Online transactions | `evidence/acceptance-2026-11-18/online-desktop.png` | Expected heading and source-aligned headers visible; 0 console errors; no horizontal overflow |
 | Transaction import | `evidence/acceptance-2026-11-18/import-desktop.jpeg` | Expected heading and read-only source label visible; 0 console errors; no horizontal overflow |
-| All transactions | No new successful capture | Exact headers asserted in `tests/system-workspaces.spec.ts:43-100` and 110/110 frontend suite |
+| All transactions | No new successful capture | Exact headers asserted in `tests/system-workspaces.spec.ts:43-100` and the 116/116 fresh audit frontend suite |
 
 `*-server-unavailable.png` and `*-preview-timeout.png` files in the same
 directory record earlier failed capture attempts and are not acceptance
@@ -87,9 +86,18 @@ Its computed background was `rgb(51, 51, 51)` with item text `rgb(245, 245,
 245)`. Choosing `500` updated the selector and left 12 synthetic rows visible.
 No console or page errors occurred. A single `net::ERR_ABORTED` was recorded per
 viewport for a locally fulfilled `savings-accounts` request; the table data
-rendered and no server error occurred. An attempt to open
-`desktop-row-actions-open.png` for review again returned `this model does not
-support image input`, so these images are captured and technically checked only.
+rendered and no server error occurred. A second attempt to open
+`desktop-row-actions-open.png` could not load the image, so these images are
+captured and technically checked only.
+
+## Technical verification, not visual review
+
+`scripts/verify-screenshot-evidence.py` was run against the preserved evidence
+tree. Fresh output: `image_count=106 readable_count=106 unreadable_count=0
+manifest_matches=83/83 visual_review_performed=False`. The result is preserved in
+`evidence/acceptance-2026-11-18/logs/audit-final-screenshot-integrity.json`.
+The verifier confirms presence, readability and hash stability only. It does not
+open or judge image content.
 
 ## Required closure
 

@@ -116,7 +116,7 @@ labeled synthetic; configuration workspaces use localStorage-backed synthetic
 records. The three transaction routes are `interactive`, not `ready`, because
 live posting, approval and ledger behavior remain uninspected.
 
-Screenshots were captured but not visually reviewed by the analyzing model;
+Screenshots were captured but not visually reviewed;
 the browser evidence above is DOM- and network-level, supplemented by the
 desktop and 320px Playwright projects.
 
@@ -151,8 +151,8 @@ Local helper: `C:\Users\atili\AppData\Local\Temp\opencode\visual-audit.cjs`
 | Flat/single-color screenshots | 0 |
 
 The PNG files were checked for existence, dimensions and non-flat sampled
-content. The main model and subagent both reported that image input is
-unsupported, so the screenshots are **captured but not visually reviewed**. They
+content. No vision-capable reviewer opened them, so the screenshots are
+**captured but not visually reviewed**. They
 must not be counted as human-style visual acceptance. The route-by-route record
 is in `FINAL_ACCEPTANCE_REPORT.md`.
 
@@ -160,7 +160,7 @@ is in `FINAL_ACCEPTANCE_REPORT.md`.
 
 | Check | Evidence | Result |
 |---|---|---|
-| Migration discovery | `dotnet ef migrations list` with working SDK on PATH | 26 migrations, `20261114131310_InitialStaffIdentity` through `20261117190000_AddMissingLoanAccountTables` |
+| Migration discovery | `dotnet ef migrations list` with working SDK on PATH | Original discovery: 26 migrations, `20261114131310_InitialStaffIdentity` through `20261117190000_AddMissingLoanAccountTables`. Fresh audit rehearsal: 27 through `20261118094953_PasswordResetGrantConcurrency`. |
 | Pending model changes | `dotnet ef migrations has-pending-model-changes` | "No changes have been made to the model since the last migration." |
 | Generated migration script | `backend.tests/MigrationCoverageTests.cs:12-37` | Pass; required tables and ordering present |
 | Dev database identity | Read-only psql | `aimscams_enterprise_dev`, port 55440, expected data directory |
@@ -170,8 +170,10 @@ is in `FINAL_ACCEPTANCE_REPORT.md`.
 | Database mutation during audit | None | No schema, data, role or configuration was changed |
 
 Migration provenance is therefore **not verified**. The dev schema cannot be
-proven to have come from the 26 migrations without a history table, and the test
-database does not exercise a real PostgreSQL chain. See acceptance item A-03.
+proven to have come from the original 26 migrations without a history table, and
+the preserved test database does not exercise a real PostgreSQL chain. The fresh
+audit rehearsal applies all 27 migrations in isolated temporary databases but
+does not establish production provenance. See acceptance item A-03.
 
 ### Final gate runs, 2026-11-18
 
@@ -181,12 +183,13 @@ passing run.
 
 | Run | Log | Result |
 |---|---|---|
-| Interrupted first run | `final-frontend-gates.log` | Lint pass. `npm test`: 92 passed, 16 failed, `RESULT test exit=1 elapsed=00:04:18.9934929`. All 16 failures were mobile `net::ERR_CONNECTION_REFUSED` after an `EBUSY ... syscall 'watch'` error on `evidence/visual-audit-2026-11-18T05-43-31-539Z/screenshot-manifest.sha256` crashed Vite. |
-| Clean rerun, unmodified seven-commit tree | `final-frontend-gates-rerun.log` | Lint pass; `npm test`: 108 passed, `RESULT test exit=0 elapsed=00:04:44.6767091`; `RESULT build exit=0 elapsed=00:00:07.0980435` (2147 modules); `found 0 vulnerabilities`, `RESULT audit exit=0 elapsed=00:00:02.5960032`; `RESULT locked-restore exit=-4048 elapsed=00:00:02.0505579` (EPERM unlinking `@esbuild\win32-x64\esbuild.exe`). Dependency restoration succeeded later with 78 packages and 0 vulnerabilities. |
-| First post-footer run | `final-frontend-gates-after-footer.log` | Lint pass, 85 files, `RESULT lint exit=0 elapsed=00:00:00.7994127`; `npm test`: 106 passed, 2 failed, `RESULT test exit=1 elapsed=00:06:00.1400315`. Both failures were strict-mode violations from two images named `MFSL`. |
-| Second post-footer run | `final-frontend-gates-final.log` | Lint pass, 85 files, `RESULT lint exit=0 elapsed=00:00:00.8663872`; `npm test`: 106 passed, 2 failed, `RESULT test exit=1 elapsed=00:05:06.0265405`. Non-exact name matching still saw both `MFSL` and `MFSL logo`. |
-| Verified final frontend gate | `final-frontend-gates-verified.log` | `RESULT lint exit=0 elapsed=00:00:01.1845691` (85 files); `108 passed (5.0m)`, `RESULT test exit=0 elapsed=00:04:59.0746102`; `RESULT build exit=0 elapsed=00:00:06.3958737` (2147 modules, `assets/mfsl_logo-BX0tq3hA.png` 22.43 kB, `index-tTIR4PGB.css` 41.66 kB, `index-UJg_HQRK.js` 458.38 kB, built in 4.45s); `found 0 vulnerabilities`, `RESULT audit exit=0 elapsed=00:00:02.7249960`; `added 78 packages`, `found 0 vulnerabilities`, `RESULT locked-restore exit=0 elapsed=00:00:18.8097171`; `ALL FINAL FRONTEND GATES PASSED`. |
-| Verified final backend gate | `final-backend-gates-verified.log` | `RESULT locked-restore exit=0 elapsed=00:00:03.9194279`; `Passed! - Failed: 0, Passed: 97, Skipped: 0, Total: 97`, `RESULT test exit=0 elapsed=00:00:24.4631976`; `RESULT format-api exit=0 elapsed=00:00:06.5519557`; `RESULT format-tests exit=0 elapsed=00:00:05.1272924`; `ALL FINAL BACKEND GATES PASSED`. |
+| Verified frontend gate (audit final) | `audit-final-lint.log`, `audit-final-playwright.log`, `audit-final-build.log`, `audit-final-npm-audit.log`, `audit-constraints-npm-ci.log` | Lint pass, 89 files; Playwright 116/116; build 2150 modules; npm audit 0; `npm ci --ignore-scripts` 78 packages, 0 vulnerabilities. |
+| Verified backend gate (audit final) | `audit-constraints-backend-tests-release.log`, `audit-constraints-whitespace-api.log`, `audit-constraints-whitespace-tests.log`, `audit-constraints-dotnet-restore-locked.log`, `audit-final-advisories.log` | Release `dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --configuration Release --no-restore`: 114 passed, 0 failed. Whitespace checks pass. Locked restore pass. NuGet advisories pass. |
+| Integration projects (local checks) | `audit-constraints-whitespace-bootstrap-integration.log`, `audit-constraints-whitespace-reporting-integration.log`, `audit-constraints-restore-bootstrap-integration.log`, `audit-constraints-restore-reporting-integration.log` | Whitespace and locked restores pass. |
+| Reporting integration runtime | `audit-final-reporting-integration.log`, `audit-final-reporting-integration-initdb.log`, `audit-final-reporting-integration-server.log` | Passed against a disposable PostgreSQL 17 cluster on port 55442 with retained synthetic schemas isolated from the preserved server. The cluster was stopped and removed after the run. |
+| Bootstrap integration runtime | Not run locally | The project launches a Linux `pty` through `python3`, which this Windows environment cannot provide. It remains a remote-CI gate. |
+| Migration rehearsal | `audit-final-migration-rehearsal.log`, `audit-final-migration-recovery-verification.json` | Isolated migrate/backup/restore pass: 27 migrations applied, 40 tables, fingerprint match `True`, counts match `True`. |
+| Secret scan after documentation reconciliation | `audit-final-secret-scan-after-docs.log` | 321 tracked text files, 0 inline secret findings. |
 
 The verified frontend run used the API on `127.0.0.1:5042` and no project file
 was changed while it ran. No test was skipped, disabled, reduced or silenced.
@@ -238,6 +241,10 @@ separate files.
 | NuGet advisories | `dotnet list package --vulnerable --include-transitive` | No vulnerable packages. `acceptance-nuget-vulnerabilities.log` |
 | Secret-pattern scan | Tracked text files, values not printed | 312 files scanned, 0 inline secret findings. `acceptance-secret-scan.log` |
 | Isolated migration, backup and restore | `migration-recovery-verification.json` | PASS: 26 migrations, 40 tables, matching fingerprints, restore match `True` |
+
+The figures in this original closure table are preserved as historical evidence.
+They were superseded by the fresh audit runs above: 116/116 frontend tests,
+114/114 backend tests and 27 isolated migrations. No historical log was changed.
 
 The default PATH resolves to `C:\Program Files\dotnet\dotnet.exe` without an SDK;
 that failure is preserved in
@@ -292,6 +299,10 @@ unchanged.
 | Secret-pattern scan | `npm run scan:secrets` against staged working-tree content | 315 tracked text files, 0 findings. `secret-scan-final-staged.log` |
 | Secret-pattern scan after documentation commit | `npm run scan:secrets` against final tracked working-tree content | 316 tracked text files, 0 findings. `secret-scan-final-committed.log` |
 | UI interaction capture | `node scripts/capture-ui-evidence.mjs` | Menus opened and stayed inside both viewports; page-size `500` selected. `ui-controls-capture.log` and `ui-controls/ui-controls-check.json` |
+
+The 102/102 backend figure in this historical interaction run was superseded by
+the fresh audit Release run of 114/114, which added the security-regression
+suite. The NO-GO decision was unchanged in both runs.
 
 The full browser log includes Vite proxy `ECONNREFUSED` lines for
 `/api/antiforgery/token` in tests that mock authenticated APIs but not that

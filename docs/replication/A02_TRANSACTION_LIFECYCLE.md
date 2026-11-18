@@ -1,7 +1,8 @@
 # A-02 — Transaction posting, approval and ledger
 
-Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
-`b5c774e542796c011a29f201b66752be71f70d19` plus the tested acceptance fixes.
+Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Original audited
+tree: `b5c774e542796c011a29f201b66752be71f70d19`. Independent audit remediation:
+`092b731a158249b88063fef33212cd38575701a8`.
 
 ## Status matrix
 
@@ -9,7 +10,7 @@ Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
 |---|---|---|
 | SOURCE VERIFIED | Partial — page structure only | Live Wakandi headers were captured for teller transactions, online transactions and all transactions. No live posting, approval, reversal, ledger effect or calculation was captured. |
 | IMPLEMENTED | Partial — read-only presentation only | `src/ui/systemWorkspaces.tsx` now exposes source-aligned headers and `readOnlySource` for all three transaction workspaces. `backend/Program.cs` has no transaction-posting endpoint, approval endpoint, transaction entity, ledger-entry write, journal, posting service or idempotency key. |
-| AUTOMATED TESTED | Yes, presentation only | `tests/system-workspaces.spec.ts:43-100` asserts read-only labels and the exact source-aligned headers at desktop and 320px. Full frontend suite: 110/110 pass. Backend suite: 97/97 pass, but no lifecycle behavior exists to test. |
+| AUTOMATED TESTED | Yes, presentation only | `tests/system-workspaces.spec.ts:43-100` asserts read-only labels and the exact source-aligned headers at desktop and 320px. Fresh audit suites: 116/116 frontend and 114/114 backend, but no lifecycle behavior exists to test. |
 | BROWSER VERIFIED | Yes, presentation only | Existing Chrome session `pageId 6` rendered expected headings and source labels with 0 console errors and no document-level horizontal overflow. Successful captures: `evidence/acceptance-2026-11-18/teller-desktop.png`, `online-desktop.png`. Earlier failed captures were preserved separately. |
 | VISUALLY REVIEWED | No | Captured images were not opened and inspected by a vision-capable reviewer. |
 | BUSINESS APPROVED | No | No source rules or finance decision for maker-checker, thresholds, reversals, posting mappings or ledger policy. |
