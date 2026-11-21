@@ -39,6 +39,8 @@ const INTEREST_RATE_PERIODS = [
   { value: 'Week', label: 'Per Week' },
 ];
 
+const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Remarks'];
+
 export default function LoanApplicationsPage() {
   const { show } = useToast();
   const [applications, setApplications] = useState<LoanApplicationView[]>([]);
@@ -48,6 +50,7 @@ export default function LoanApplicationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
+  const [step, setStep] = useState(0);
 
   const [memberName, setMemberName] = useState('');
   const [productName, setProductName] = useState('');
@@ -60,20 +63,17 @@ export default function LoanApplicationsPage() {
   const [gracePeriod, setGracePeriod] = useState('0');
   const [interestOnGrace, setInterestOnGrace] = useState('False');
 
-  // Additional Details
   const [debtCapacity, setDebtCapacity] = useState('');
   const [insiderRelationship, setInsiderRelationship] = useState('None');
   const [economicSector, setEconomicSector] = useState('');
   const [description, setDescription] = useState('');
   const [purpose, setPurpose] = useState('');
 
-  // Next of Kin
   const [nomineeName, setNomineeName] = useState('');
   const [nomineePhone, setNomineePhone] = useState('');
   const [nomineeRelation, setNomineeRelation] = useState('');
   const [nomineeIdNumber, setNomineeIdNumber] = useState('');
 
-  // Payment Destination
   const [paymentDestination, setPaymentDestination] = useState('CASH');
   const [bankName, setBankName] = useState('');
   const [bankAccountName, setBankAccountName] = useState('');
@@ -81,7 +81,6 @@ export default function LoanApplicationsPage() {
   const [mnoProvider, setMnoProvider] = useState('');
   const [mnoWalletNumber, setMnoWalletNumber] = useState('');
 
-  // Remarks
   const [remarks, setRemarks] = useState('');
 
   const controllerRef = useRef<AbortController | null>(null);
@@ -183,6 +182,7 @@ export default function LoanApplicationsPage() {
     setNomineeName(''); setNomineePhone(''); setNomineeRelation(''); setNomineeIdNumber('');
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks('');
+    setStep(0);
   }
 
   async function changeApplicationStatus(application: LoanApplicationView, action: 'approve' | 'reject') {
@@ -301,8 +301,9 @@ export default function LoanApplicationsPage() {
           </div>
           <div className="loan-application-body">
             <form onSubmit={handleSubmit}>
-              <fieldset>
-                <legend>Details</legend>
+              <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
+              <fieldset className="loan-application-fields" hidden={step !== 0}>
+                <legend>Application details</legend>
                 <label>Client/Member *<input value={memberName} onChange={(e) => setMemberName(e.target.value)} required /></label>
                 <label>Product *<input value={productName} onChange={(e) => setProductName(e.target.value)} required /></label>
                 <label>Principal Amount (TSh) *<input type="number" value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
@@ -332,8 +333,8 @@ export default function LoanApplicationsPage() {
                 </label>
               </fieldset>
 
-              <fieldset>
-                <legend>Additional Details</legend>
+              <fieldset className="loan-application-fields" hidden={step !== 1}>
+                <legend>Additional details</legend>
                 <label>Debt Capacity<input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
                 <label>Insider Relationship<input value={insiderRelationship} onChange={(e) => setInsiderRelationship(e.target.value)} /></label>
                 <label>Economic Sector<input value={economicSector} onChange={(e) => setEconomicSector(e.target.value)} /></label>
@@ -341,16 +342,16 @@ export default function LoanApplicationsPage() {
                 <label>Purpose<input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
               </fieldset>
 
-              <fieldset>
-                <legend>Next of Kin</legend>
+              <fieldset className="loan-application-fields" hidden={step !== 2}>
+                <legend>Next of kin</legend>
                 <label>Full Name<input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} /></label>
                 <label>Phone<input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
                 <label>Relation<input value={nomineeRelation} onChange={(e) => setNomineeRelation(e.target.value)} /></label>
                 <label>ID Number<input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
               </fieldset>
 
-              <fieldset>
-                <legend>Payment Destination</legend>
+              <fieldset className="loan-application-fields" hidden={step !== 3}>
+                <legend>Payment destination</legend>
                 <label>Destination
                   <select value={paymentDestination} onChange={(e) => setPaymentDestination(e.target.value)}>
                     <option value="CASH">Cash at branch</option>
@@ -373,12 +374,14 @@ export default function LoanApplicationsPage() {
                 )}
               </fieldset>
 
-              <fieldset>
+              <fieldset className="loan-application-fields" hidden={step !== 4}>
                 <legend>Remarks</legend>
                 <label>Remarks<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
               <div className="loan-application-actions">
+                <button type="button" className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+                <button type="button" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</button>
                 <button type="submit" className="button-primary" disabled={saving}>
                   {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
                 </button>
