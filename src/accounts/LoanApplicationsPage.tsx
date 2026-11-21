@@ -268,7 +268,6 @@ export default function LoanApplicationsPage() {
           <>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
-                <caption className="visually-hidden">Loan applications</caption>
                 <thead>
                   <tr>
                     {colVisible('Member name') && <th scope="col">Member name</th>}
@@ -318,7 +317,18 @@ export default function LoanApplicationsPage() {
                 </div>
               )}
             </div>
-            {pagination}
+            {visibleRows.length === 0 ? (
+              <nav className="grid-footer ui-pagination" aria-label="Loan applications pages">
+                <div className="ui-page-size">
+                  <span role="status">0 of 0 loan applications</span>
+                </div>
+                <div className="ui-pagination-controls">
+                  <button type="button" aria-label="Previous page" disabled>Previous</button>
+                  <span>Page 1 of 1</span>
+                  <button type="button" aria-label="Next page" disabled>Next</button>
+                </div>
+              </nav>
+            ) : pagination}
           </>
         )}
       </section>
