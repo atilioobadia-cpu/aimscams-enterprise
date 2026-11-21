@@ -63,7 +63,7 @@ export default function ClientsPreview() {
       <section className="shell-panel" aria-labelledby="clients-title">
         <div className="shell-panel-header">
           <h2 id="clients-title">Clients register</h2>
-          {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>New client</button>}
+          {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
         </div>
         {!loading && !error && (
           <div className="clients-filters">

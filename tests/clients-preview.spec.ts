@@ -105,9 +105,9 @@ test('new client membership preview is disconnected and dismissible', async ({ p
     return route.fulfill({ json: [] });
   });
   await page.goto('/clients');
-  const open = page.getByRole('button', { name: 'New client' });
+  const open = page.getByRole('button', { name: 'Add Client' });
   await open.click();
-  const dialog = page.getByRole('dialog', { name: 'New client' });
+  const dialog = page.getByRole('dialog', { name: 'Add Client' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Policy *')).toBeDisabled();
   await expect(dialog.getByLabel('Client manager (optional)')).toBeDisabled();
@@ -167,8 +167,8 @@ test('registration fields have consistent size and a non-blue focus cue', async 
   await mockSignedIn(page);
   await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
   await page.goto('/clients');
-  await page.getByRole('button', { name: 'New client' }).click();
-  const dialog = page.getByRole('dialog', { name: 'New client' });
+  await page.getByRole('button', { name: 'Add Client' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Client' });
   const reference = dialog.getByLabel('Reference number');
   const date = dialog.getByLabel('Date of joining *');
   const branch = dialog.getByLabel('Branch name *');

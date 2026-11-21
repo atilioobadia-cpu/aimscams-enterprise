@@ -27,7 +27,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
       <div className="client-preview-header">
-        <h2 id="client-preview-title">New client</h2>
+        <h2 id="client-preview-title">Add Client</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
