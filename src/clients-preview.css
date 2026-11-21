@@ -184,6 +184,10 @@
 }
 
 .client-row-clickable td {
+  cursor: pointer;
+}
+
+.client-row-clickable td {
   text-decoration: none;
 }
 

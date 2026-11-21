@@ -3,7 +3,7 @@ import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
-import { Columns3 } from 'lucide-react';
+import { TableColumnsSplit } from 'lucide-react';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
@@ -86,7 +86,7 @@ export default function ClientsPreview() {
           <div className="panel-actions">
             {!loading && !error && (
               <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
-                <Columns3 size={16} aria-hidden="true" />
+                <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             )}
             {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
