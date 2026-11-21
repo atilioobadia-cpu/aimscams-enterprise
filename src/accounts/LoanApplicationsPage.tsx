@@ -4,7 +4,7 @@ import { usePagedRows } from '../ui/Pagination';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
@@ -265,8 +265,6 @@ export default function LoanApplicationsPage() {
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (
           <LoadingState label="Loading loan applications…" />
-        ) : filteredApplications.length === 0 ? (
-          <EmptyState title="No loan applications." description="No loan applications match this filter." />
         ) : (
           <>
             <div className="loan-applications-table-wrap">
@@ -315,6 +313,9 @@ export default function LoanApplicationsPage() {
                   })}
                 </tbody>
               </table>
+              {visibleRows.length === 0 && (
+                <p className="clients-state" role="status">No loan applications match the filters.</p>
+              )}
             </div>
             {pagination}
           </>
