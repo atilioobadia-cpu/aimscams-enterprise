@@ -90,6 +90,9 @@ const viewContent: Record<View, ViewDefinition> = {
       'cashFlow',
       'financialSummary',
       'parBuckets',
+      'fundsInVsFundsOut',
+      'totalSavingsSharesLoans',
+      'riskSnapshotParBuckets',
     ],
   },
   Members: {
@@ -118,6 +121,7 @@ const viewContent: Record<View, ViewDefinition> = {
       'disabilityStatus',
       'impairmentType',
       'churnedMembersByGender',
+      'loanParticipation',
     ],
   },
   Loans: {
@@ -138,6 +142,8 @@ const viewContent: Record<View, ViewDefinition> = {
       'loanParSummary',
       'loanLossRatios',
       'loanGuarantorExposure',
+      'loanDefaultsByProduct',
+      'parByAgingBuckets',
     ],
   },
 };
@@ -235,8 +241,8 @@ function groupDigits(value: string): string {
 }
 
 function DashboardBarChart({ title, chart }: { title: string; chart: DashboardChart }) {
-  const series = chart.series[0];
-  if (!series) {
+  const series = chart.series;
+  if (!series.length) {
     return <p className="dashboard-panel-note">{chart.reason ?? 'No records to chart.'}</p>;
   }
 
@@ -248,16 +254,18 @@ function DashboardBarChart({ title, chart }: { title: string; chart: DashboardCh
   const bottom = 38;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
-  const values = series.values.map((value) => BigInt(value));
+  const allValues = series.flatMap((s) => s.values.map((v) => BigInt(v)));
   let max = 0n;
-  for (const value of values) {
+  for (const value of allValues) {
     if (value > max) max = value;
   }
-  const band = plotWidth / Math.max(values.length, 1);
+  const band = plotWidth / Math.max(chart.labels.length, 1);
+  const barWidth = series.length > 1 ? band * 0.28 : band * 0.64;
+  const seriesGap = band * 0.04;
 
   return (
     <>
-      {series.format === 'minor-units' && (
+      {series.some((s) => s.format === 'minor-units') && (
         <p className="dashboard-panel-note">Values are integer minor units.</p>
       )}
       <svg
@@ -270,30 +278,58 @@ function DashboardBarChart({ title, chart }: { title: string; chart: DashboardCh
         <title>{title}</title>
         <line className="dashboard-chart-axis" x1={left} y1={height - bottom} x2={width - right} y2={height - bottom} />
         {chart.labels.map((label, index) => {
-          const value = values[index];
-          const barHeight = max === 0n ? 0 : Number((value * BigInt(plotHeight)) / max);
-          const x = left + index * band + band * 0.18;
-          const y = height - bottom - barHeight;
-          const center = x + band * 0.32;
+          const groupStart = left + index * band + band * 0.08;
           return (
             <g key={label}>
-              <rect className="dashboard-chart-bar" x={x} y={y} width={band * 0.64} height={barHeight} rx={2} />
-              <text className="dashboard-chart-value" x={center} y={Math.max(y - 5, 13)} textAnchor="middle">
-                {groupDigits(series.values[index])}
-              </text>
-              <text className="dashboard-chart-label" x={center} y={height - 12} textAnchor="middle">
+              {series.map((currentSeries, seriesIndex) => {
+                const value = BigInt(currentSeries.values[index]);
+                const barHeight = max === 0n ? 0 : Number((value * BigInt(plotHeight)) / max);
+                const x = groupStart + seriesIndex * (barWidth + seriesGap);
+                const y = height - bottom - barHeight;
+                return (
+                  <g key={`${label}-${currentSeries.label}`}>
+                    <rect
+                      className="dashboard-chart-bar"
+                      x={x}
+                      y={y}
+                      width={barWidth}
+                      height={barHeight}
+                      rx={2}
+                      data-series={currentSeries.label}
+                    />
+                    <text className="dashboard-chart-value" x={x + barWidth / 2} y={Math.max(y - 5, 13)} textAnchor="middle">
+                      {groupDigits(currentSeries.values[index])}
+                    </text>
+                  </g>
+                );
+              })}
+              <text className="dashboard-chart-label" x={groupStart + (series.length * (barWidth + seriesGap) - seriesGap) / 2} y={height - 12} textAnchor="middle">
                 {label}
               </text>
             </g>
           );
         })}
       </svg>
+      {series.length > 1 && (
+        <ul className="dashboard-chart-legend" aria-label={`${title} series`}>
+          {series.map((currentSeries) => (
+            <li className="dashboard-chart-legend-item" key={currentSeries.label}>
+              <span className="dashboard-chart-legend-swatch" aria-hidden="true" />
+              {currentSeries.label}
+            </li>
+          ))}
+        </ul>
+      )}
       <dl className="dashboard-panel-rows">
         {chart.labels.map((label, index) => (
           <div className="dashboard-panel-row" key={`row-${label}`}>
             <dt>{label}</dt>
             <dd>
-              <span className="dashboard-panel-value">{groupDigits(series.values[index])}</span>
+              {series.map((currentSeries) => (
+                <span className="dashboard-panel-value" key={currentSeries.label}>
+                  {groupDigits(currentSeries.values[index])}
+                </span>
+              ))}
             </dd>
           </div>
         ))}
@@ -306,10 +342,14 @@ export default function DashboardPreview() {
   const [view, setView] = useState<View>('Overview');
   const [reportState, setReportState] = useState<ReportState>({ kind: 'loading' });
   const requestVersion = useRef(0);
+  const isInitialLoad = useRef(true);
 
   const loadReport = useCallback(async (signal?: AbortSignal) => {
     const version = ++requestVersion.current;
-    setReportState({ kind: 'loading' });
+    if (!isInitialLoad.current) {
+      setReportState({ kind: 'loading' });
+    }
+    isInitialLoad.current = false;
     try {
       const result = await apiGet<unknown>('/api/dashboard/reports', signal);
       if (signal?.aborted || version !== requestVersion.current) return;
@@ -369,21 +409,33 @@ export default function DashboardPreview() {
             </button>
           </div>
         </div>
-        <div className="shell-tabs">
+        <div className="shell-tabs" role="tablist" aria-label="Dashboard views">
           {views.map((item) => (
-            <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)}>{item}</button>
+            <button
+              key={item}
+              type="button"
+              role="tab"
+              aria-selected={view === item}
+              className={`shell-tab${view === item ? ' is-active' : ''}`}
+              onClick={() => setView(item)}
+            >
+              {item}
+            </button>
           ))}
         </div>
         <div className="dashboard-content">
           <div className="dashboard-notice">
             <strong>Report data</strong>
-            <p role="status" aria-live="polite">{status}</p>
+            <p role="status" aria-live="polite">
+              {status}
+              {reportState.kind === 'loading' && <span className="dashboard-loading-indicator" aria-hidden="true" />}
+            </p>
           </div>
           <div className="dashboard-metrics">
             {content.metrics.map(({ key, label }) => (
               <div className="dashboard-metric" key={key}>
                 <span>{label}</span>
-                <strong>{report ? groupDigits(report.metrics[key].value) : '—'}</strong>
+                <strong>{report ? groupDigits(report.metrics[key].value) : '0'}</strong>
                 <small>{report?.metrics[key].format === 'minor-units' ? 'minor units' : 'records'}</small>
               </div>
             ))}
@@ -395,8 +447,12 @@ export default function DashboardPreview() {
                 <section className="dashboard-data-panel" key={key}>
                   <h3>{title}</h3>
                   <div className="dashboard-panel-body">
-                    {chart ? <DashboardBarChart title={title} chart={chart} /> : (
-                      <p className="dashboard-panel-note">{status}</p>
+                    {chart ? (
+                      <DashboardBarChart title={title} chart={chart} />
+                    ) : (
+                      <p className="dashboard-panel-note">
+                        {reportState.kind === 'loading' ? 'Loading database report.' : status}
+                      </p>
                     )}
                   </div>
                 </section>
