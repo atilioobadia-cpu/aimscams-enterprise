@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { usePagedRows } from '../ui/Pagination';
 
-import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
+import { TableColumnsSplit } from 'lucide-react';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
@@ -39,7 +40,7 @@ const INTEREST_RATE_PERIODS = [
   { value: 'Week', label: 'Per Week' },
 ];
 
-const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Remarks'];
+const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Loan documents'];
 
 export default function LoanApplicationsPage() {
   const { show } = useToast();
@@ -50,6 +51,9 @@ export default function LoanApplicationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
+  const [search, setSearch] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions']));
   const [step, setStep] = useState(0);
 
   const [memberName, setMemberName] = useState('');
@@ -84,11 +88,26 @@ export default function LoanApplicationsPage() {
   const [remarks, setRemarks] = useState('');
 
   const controllerRef = useRef<AbortController | null>(null);
+  const ALL_COLUMNS = ['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
+
+  const query = search.trim().toLocaleLowerCase();
   const filteredApplications = applications.filter((a) => {
-    if (tab === 'pending') return a.status === 'Pending';
-    if (tab === 'approved') return a.status === 'Approved';
-    return true;
+    const matchesSearch = [a.memberName, a.productName, a.loanOfficerName, a.stage, a.status]
+      .some((value) => value?.toLocaleLowerCase().includes(query));
+    if (tab === 'pending') return matchesSearch && a.status === 'Pending';
+    if (tab === 'approved') return matchesSearch && a.status === 'Approved';
+    return matchesSearch;
   });
+
+  function toggleColumn(column: string) {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  const colVisible = (name: string) => visibleColumns.has(name);
   const { visibleRows, pagination, setPage } = usePagedRows(filteredApplications, 'Loan applications');
 
   const load = useCallback(async () => {
@@ -213,12 +232,29 @@ export default function LoanApplicationsPage() {
               {t === 'pending' ? 'Pending' : t === 'approved' ? 'Approved' : 'All'}
             </button>
           ))}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
           <button type="button" className="button-primary" onClick={() => setShowForm(true)}>
             New loan application
           </button>
         </div>
+        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
+          <label>Search loaded applications
+            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <TableColumnsSplit size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {showColumnMenu && (
+          <div className="clients-column-menu">
+            {ALL_COLUMNS.map((column) => (
+              <label key={column} className="clients-column-option">
+                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+                {column}
+              </label>
+            ))}
+          </div>
+        )}
 
         {forbidden ? (
           <ForbiddenState message="Your role cannot view loan applications." />
@@ -235,56 +271,45 @@ export default function LoanApplicationsPage() {
                 <caption className="visually-hidden">Loan applications</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Member name</th>
-                    <th scope="col">Product</th>
-                    <th scope="col">Loan officer</th>
-                    <th scope="col">Stage</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Tenure</th>
-                    <th scope="col">Tenure period</th>
-                    <th scope="col">Created date</th>
-                    <th scope="col">Loan amount</th>
+                    {colVisible('Member name') && <th scope="col">Member name</th>}
+                    {colVisible('Product') && <th scope="col">Product</th>}
+                    {colVisible('Loan officer') && <th scope="col">Loan officer</th>}
+                    {colVisible('Stage') && <th scope="col">Stage</th>}
+                    {colVisible('Status') && <th scope="col">Status</th>}
+                    {colVisible('Tenure') && <th scope="col">Tenure</th>}
+                    {colVisible('Tenure period') && <th scope="col">Tenure period</th>}
+                    {colVisible('Created date') && <th scope="col">Created date</th>}
+                    {colVisible('Loan amount') && <th scope="col">Loan amount</th>}
                     <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((a) => (
-                    <tr key={a.id}>
-                      <th scope="row">{a.memberName}</th>
-                      <td>{a.productName}</td>
-                      <td>{a.loanOfficerName}</td>
-                      <td>{a.stage}</td>
-                      <td>{a.status}</td>
-                      <td>{a.tenure}</td>
-                      <td>{a.tenurePeriod}</td>
-                      <td>{new Date(a.createdDate).toLocaleDateString()}</td>
-                      <td>{a.loanAmount?.toLocaleString()}</td>
-                      <td>
+                  {visibleRows.map((a) => {
+                    const actions: RowAction[] = a.status === 'Pending' ? [
+                      { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
+                      { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
+                    ] : [];
+                    return (
+                    <tr key={a.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                      {colVisible('Member name') && <td>{a.memberName}</td>}
+                      {colVisible('Product') && <td>{a.productName}</td>}
+                      {colVisible('Loan officer') && <td>{a.loanOfficerName}</td>}
+                      {colVisible('Stage') && <td>{a.stage}</td>}
+                      {colVisible('Status') && <td>{a.status}</td>}
+                      {colVisible('Tenure') && <td>{a.tenure}</td>}
+                      {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
+                      {colVisible('Created date') && <td>{new Date(a.createdDate).toLocaleDateString()}</td>}
+                      {colVisible('Loan amount') && <td>{a.loanAmount?.toLocaleString()}</td>}
+                      <td onClick={(e) => e.stopPropagation()}>
                         {a.status === 'Pending' ? (
-                          <span className="resource-row-actions">
-                            <RowActionsMenu
-                              ariaLabel={`Actions for loan application ${a.memberName}`}
-                              items={[
-                                {
-                                  ariaLabel: `Approve loan application ${a.memberName}`,
-                                  label: 'Approve',
-                                  onSelect: () => { void changeApplicationStatus(a, 'approve'); },
-                                },
-                                {
-                                  ariaLabel: `Reject loan application ${a.memberName}`,
-                                  label: 'Reject',
-                                  onSelect: () => { void changeApplicationStatus(a, 'reject'); },
-                                  danger: true,
-                                },
-                              ]}
-                            />
-                          </span>
+                          <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
                         ) : (
                           <span aria-hidden="true">—</span>
                         )}
                       </td>
                     </tr>
-                  ))}
+                  );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -375,8 +400,10 @@ export default function LoanApplicationsPage() {
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 4}>
-                <legend>Remarks</legend>
-                <label>Remarks<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
+                <legend>Loan documents</legend>
+                <label>Document type<input autoComplete="off" /></label>
+                <label>Document reference<input autoComplete="off" /></label>
+                <label>Notes<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
               <div className="loan-application-actions">
