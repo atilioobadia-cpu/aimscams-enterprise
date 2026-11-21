@@ -149,12 +149,12 @@
   font-size: var(--font-size-small);
 }
 
-.user-editor input:not([type="checkbox"]) {
+.user-editor input:where(:not([type="checkbox"]):not([type="radio"])) {
   width: 100%;
   min-width: 0;
   height: var(--control-height);
   padding: 0 var(--space-2);
-  border: 1px solid var(--color-blue);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-input);
   color: var(--color-text);

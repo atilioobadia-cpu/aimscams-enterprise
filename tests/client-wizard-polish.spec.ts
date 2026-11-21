@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test';
+import { mockSignedIn } from './helpers/session';
+
+test('registration remains compact, fixed and disconnected', async ({ page }) => {
+  await mockSignedIn(page);
+  let mutations = 0;
+  await page.route('**/api/clients**', (route) => {
+    if (route.request().method() !== 'GET') mutations += 1;
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/clients');
+  await page.getByRole('button', { name: 'New client' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New client' });
+  await expect(dialog.getByRole('button', { name: 'Create unavailable' })).toBeDisabled();
+  await dialog.getByLabel('Reference number').fill('SYN-123');
+  await dialog.getByRole('button', { name: '6. Employment' }).click();
+  await dialog.getByLabel('Company name').fill('Synthetic company');
+  await dialog.getByRole('button', { name: '1. Membership details' }).click();
+  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-123');
+  const before = await dialog.boundingBox();
+  await expect(dialog.getByText('Move', { exact: true })).toHaveCount(0);
+  const header = dialog.getByRole('heading', { name: 'New client' });
+  const headerBox = await header.boundingBox();
+  if (!headerBox || !before) throw new Error('Dialog header is not visible');
+  await page.mouse.move(headerBox.x + 5, headerBox.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(headerBox.x + 45, headerBox.y + 45);
+  await page.mouse.up();
+  const after = await dialog.boundingBox();
+  expect(after?.x).toBe(before.x);
+  expect(after?.y).toBe(before.y);
+  const reference = dialog.getByLabel('Reference number');
+  await expect(reference).toHaveCSS('height', '32px');
+  await expect(dialog.getByRole('button', { name: 'Next', exact: true })).toHaveCSS('height', '32px');
+  await reference.click();
+  await expect(reference).toHaveCSS('outline-style', 'none');
+  await expect(reference).toHaveAttribute('data-pointer-focus', '');
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByLabel('Branch name *')).toHaveCSS('outline-color', 'rgb(230, 189, 102)');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await reference.click();
+  await expect(reference).toHaveCSS('outline-style', 'solid');
+  await page.emulateMedia({ forcedColors: 'none' });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(mutations).toBe(0);
+});

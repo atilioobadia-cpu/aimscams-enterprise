@@ -39,7 +39,8 @@ public class DashboardReportsTests
         var clientTwo = NewClient(institution, branch, "INACTIVE", now.AddMonths(-2), "2");
         var otherBranchClient = NewClient(institution, Guid.NewGuid(), "ACTIVE", now.AddDays(-1), "3");
         var otherInstitutionClient = NewClient(Guid.NewGuid(), branch, "ACTIVE", now.AddDays(-1), "4");
-        db.Clients.AddRange(clientOne, clientTwo, otherBranchClient, otherInstitutionClient);
+        var unassignedClient = NewClient(institution, null, "ACTIVE", now.AddDays(-1), "5");
+        db.Clients.AddRange(clientOne, clientTwo, otherBranchClient, otherInstitutionClient, unassignedClient);
 
         db.Loans.AddRange(
             NewLoan(institution, branch, clientOne.Id, "Emergency", 100_000, now.AddDays(-10)),
@@ -70,7 +71,9 @@ public class DashboardReportsTests
         db.LoanApplications.AddRange(
             NewApplication(institution, clientOne.Id, "Review"),
             NewApplication(institution, clientTwo.Id, "Approved"),
-            NewApplication(institution, otherBranchClient.Id, "Review"));
+            NewApplication(institution, otherBranchClient.Id, "Review"),
+            NewApplication(institution, unassignedClient.Id, "Review"),
+            NewApplication(otherInstitutionClient.InstitutionId, clientOne.Id, "Review"));
         await db.SaveChangesAsync();
 
         var report = await new DashboardReports(db, new RoleGrantReader(db))
@@ -86,13 +89,20 @@ public class DashboardReportsTests
         AssertMetric(report, "amountDisbursedMinor", "100000", "minor-units");
         AssertMetric(report, "loanApplicationsRecorded", "2", "count");
 
-        Assert.Equal(12, report.Charts["membersGrowth"].Labels.Count);
-        Assert.Equal(6, report.Charts["loanDisbursementsByMonth"].Labels.Count);
-        AssertChart(report, "loanDisbursementsByProduct", ["Emergency"], ["100000"]);
-        AssertChart(report, "loanApplicationStages", ["Approved", "Review"], ["1", "1"]);
-        AssertChart(report, "clientsByStatus", ["ACTIVE", "INACTIVE"], ["1", "1"]);
-        Assert.All(report.Unavailable, item => Assert.False(string.IsNullOrWhiteSpace(item.Reason)));
-        Assert.Contains(report.Unavailable, item => item.Key == "cashFlow");
+        Assert.Equal(12, report.Charts["memberGrowth"].Labels.Count);
+        Assert.Equal("line", report.Charts["memberGrowth"].Kind);
+        Assert.Equal(6, report.Charts["loanDisbursementTrends"].Labels.Count);
+        Assert.Equal("bar", report.Charts["loanDisbursementTrends"].Kind);
+        Assert.Equal("donut", report.Charts["memberActivity"].Kind);
+        Assert.Equal("donut", report.Charts["loanParticipation"].Kind);
+        AssertChart(report, "memberActivity", ["Active", "Inactive"], ["1", "1"]);
+        AssertChart(report, "loanParticipation", ["With active loans", "Without active loans"], ["2", "0"]);
+        foreach (var key in new[] { "fundsInVsFundsOut", "totalSavingsSharesLoans", "riskSnapshotParBuckets", "defaultsByLoanProduct", "portfolioAtRisk" })
+        {
+            Assert.Equal("unavailable", report.Charts[key].State);
+            Assert.False(string.IsNullOrWhiteSpace(report.Charts[key].Reason));
+            Assert.Equal("Not available", report.Charts[key].EmptyMessage);
+        }
     }
 
     [Fact]
@@ -130,11 +140,57 @@ public class DashboardReportsTests
             Assert.Equal("ready", metric.State);
             Assert.Equal("0", metric.Value);
         });
-        Assert.Equal(12, report.Charts["membersGrowth"].Labels.Count);
-        Assert.All(report.Charts["membersGrowth"].Series[0].Values, value => Assert.Equal("0", value));
-        Assert.Empty(report.Charts["loanDisbursementsByProduct"].Labels);
-        Assert.False(string.IsNullOrWhiteSpace(report.Charts["loanDisbursementsByProduct"].Reason));
+        Assert.Equal(12, report.Charts["memberGrowth"].Labels.Count);
+        Assert.All(report.Charts["memberGrowth"].Series[0].Values, value => Assert.Equal("0", value));
+        Assert.Equal("empty", report.Charts["memberActivity"].State);
+        Assert.Null(report.Charts["memberActivity"].Reason);
+        Assert.Equal("unavailable", report.Charts["fundsInVsFundsOut"].State);
+        Assert.Equal("Not available", report.Charts["fundsInVsFundsOut"].EmptyMessage);
         Assert.Null(await reporting.ReadAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Monthly_charts_aggregate_only_scoped_clients_and_loans()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var previousMonth = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-1).AddDays(1);
+        db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "CHARTS" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        db.RoleAccessGrants.Add(new RoleAccessGrant
+        {
+            Id = Guid.NewGuid(),
+            RoleId = roleId,
+            InstitutionId = institution,
+            BranchId = branch,
+            Permission = "dashboard.members.view",
+        });
+        var included = NewClient(institution, branch, "ACTIVE", previousMonth, "included");
+        var excluded = NewClient(institution, Guid.NewGuid(), "ACTIVE", previousMonth, "excluded");
+        db.Clients.AddRange(included, excluded);
+        db.Loans.AddRange(
+            NewLoan(institution, branch, included.Id, "A", 125, previousMonth),
+            NewLoan(institution, branch, included.Id, "A", 275, previousMonth),
+            NewLoan(institution, branch, excluded.Id, "A", 900, previousMonth));
+        await db.SaveChangesAsync();
+
+        var report = await new DashboardReports(db, new RoleGrantReader(db)).ReadAsync(userId, CancellationToken.None);
+
+        Assert.NotNull(report);
+        var growth = report.Charts["memberGrowth"];
+        Assert.Equal("1", growth.Series[0].Values[^2]);
+        Assert.Equal("1", growth.Series[1].Values[^2]);
+        var disbursements = report.Charts["loanDisbursementTrends"];
+        Assert.Equal("400", disbursements.Series[0].Values[^2]);
+        Assert.Equal("minor-units", disbursements.Series[0].Format);
+        Assert.Equal("2", disbursements.Series[1].Values[^2]);
+        Assert.Equal("count", disbursements.Series[1].Format);
+        AssertMetric(report, "membersWithActiveLoans", "1", "count");
     }
 
     private static Client NewClient(

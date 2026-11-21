@@ -83,7 +83,7 @@ test('user register paginates ten rows and edit opens a dismissible dialog', asy
   await expect(page.getByRole('dialog', { name: 'Edit user' })).not.toBeVisible();
 });
 
-test('user dialog moves by pointer and buttons without leaving the viewport', async ({ page }) => {
+test('user dialog stays centered when its header is dragged and remains dismissible', async ({ page }, testInfo) => {
   await mockSignedIn(page);
   await page.route('**/api/settings/users', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/settings/roles', (route) => route.fulfill({ json: [] }));
@@ -95,15 +95,9 @@ test('user dialog moves by pointer and buttons without leaving the viewport', as
   const initial = await dialog.boundingBox();
   expect(initial).not.toBeNull();
   if (!initial) throw new Error('Dialog did not render.');
-  await page.getByRole('button', { name: 'Move dialog right' }).click();
-  const moved = await dialog.boundingBox();
-  expect(moved).not.toBeNull();
-  if (!moved) throw new Error('Dialog did not render.');
-  expect(moved.x).toBeGreaterThan(initial.x);
-  await page.getByRole('button', { name: 'Center dialog' }).click();
-  const centered = await dialog.boundingBox();
-  expect(centered?.x).toBeCloseTo(initial.x, 0);
-  const handle = dialog.locator('.user-editor-drag-handle');
+  await expect(dialog.getByRole('button', { name: /move dialog|center dialog/i })).toHaveCount(0);
+  await expect(dialog).not.toContainText('Drag to move');
+  const handle = dialog.locator('.user-editor-header');
   const box = await handle.boundingBox();
   if (!box) throw new Error('Drag handle did not render.');
   await page.mouse.move(box.x + 40, box.y + 15);
@@ -112,6 +106,11 @@ test('user dialog moves by pointer and buttons without leaving the viewport', as
   await page.mouse.up();
   const dragged = await dialog.boundingBox();
   if (!dragged) throw new Error('Dialog did not render.');
-  expect(dragged.x).toBeGreaterThan(initial.x);
+  expect(dragged.x).toBeCloseTo(initial.x, 0);
+  expect(dragged.y).toBeCloseTo(initial.y, 0);
   expect(dragged.x + dragged.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await page.screenshot({ path: testInfo.outputPath('fixed-user-dialog.png') });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole('button', { name: 'New user' })).toBeFocused();
 });

@@ -10,163 +10,215 @@ function reportFixture(change: (report: DashboardReportFixture) => void): Dashbo
   return report;
 }
 
-test('shows dashboard views using only database-backed report content', async ({ page }, testInfo) => {
+const bannedTexts = [
+  'Workspace',
+  'Report data',
+  'Showing records in your granted branch scope.',
+  'Unavailable in the current data model',
+  'integer minor units',
+];
+
+test('dashboard renders clean layout without banned text', async ({ page }, testInfo) => {
   await mockSignedIn(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
   await page.goto('/dashboard');
-  const headerLogo = page.locator('.shell-header').getByRole('img', { name: 'Mafanikio', exact: true });
-  await expect(headerLogo).toBeVisible();
-  await expect(headerLogo).toHaveCSS('width', '90px');
-  await expect(headerLogo).toHaveAttribute('src', await page.locator('.shell-sidebar-logo').getAttribute('src') ?? '');
-  await expect(page.locator('.shell-header').getByText('AIMSCAMS Enterprise', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('English', { exact: true })).toBeVisible();
-  await expect(page.getByText('Branch', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-  await expect(page.getByText('No records in the current branch scope.')).toBeVisible();
-  await expect(page.locator('.dashboard-filters')).toHaveCount(0);
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('0');
-  await expect(page.locator('.shell-panel').getByText(/synthetic/i)).toHaveCount(0);
 
-  const expand = page.getByRole('button', { name: 'Expand navigation' });
-  if (await expand.isVisible()) await expand.click();
-  await page.getByRole('button', { name: 'Collapse navigation' }).click();
-  await expect(page.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('button', { name: 'Expand navigation' }).click();
-  const accounts = page.getByRole('button', { name: 'Accounts', exact: true });
-  await accounts.click();
-  await expect(accounts).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByText('Applications', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
-  await accounts.click();
-  await expect(page.getByText('Applications', { exact: true })).toBeHidden();
-  if ((page.viewportSize()?.width ?? 0) <= 600) {
-    await page.getByRole('button', { name: 'Collapse navigation' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Refresh|Refreshing/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Members' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Loans' })).toBeVisible();
+
+  for (const text of bannedTexts) {
+    await expect(page.locator(`text=${text}`)).toHaveCount(0);
   }
+  await expect(page.locator('.dashboard-metric-card a, .dashboard-metric-card button')).toHaveCount(0);
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: /\brecords\b/i })).toHaveCount(0);
+  await expect(page.locator('.dashboard-metric-card')).toHaveCount(4);
 
-  await page.getByRole('tab', { name: 'Members', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Members growth (cumulative)' })).toBeVisible();
-  await expect(page.locator('.dashboard-filters')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Members' }).click();
+  await expect(page.getByRole('heading', { name: 'Member Growth' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Member Activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan Participation' })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Loans', exact: true }).click();
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Amount disbursed (minor units)' }).locator('strong')).toHaveText('0');
-  await expect(page.locator('.shell-panel').getByText(/synthetic/i)).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('tab', { name: 'Loans' }).click();
+  await expect(page.getByRole('heading', { name: 'Loan Disbursement Trends' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Defaults by Loan Product' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Portfolio at Risk (PAR)' })).toBeVisible();
+
   expect(errors).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('dashboard-preview.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('dashboard-clean.png'), fullPage: true });
 });
 
-test('renders charts from returned database values', async ({ page }, testInfo) => {
+test('dashboard renders charts, tooltips, and formatting from report data', async ({ page }, testInfo) => {
   await mockSignedIn(page);
   const report = reportFixture((draft) => {
-    draft.metrics.totalMembers.value = '3';
-    draft.metrics.activeMembers.value = '2';
-    draft.metrics.newMembersThisMonth.value = '1';
-    draft.metrics.loansDisbursed.value = '4';
-    draft.metrics.amountDisbursedMinor.value = '1234567';
-    draft.charts.membersGrowth.labels = ['Oct 2026', 'Nov 2026'];
-    draft.charts.membersGrowth.series[0].values = ['2', '3'];
-    draft.charts.loanDisbursementsByMonth.labels = ['Oct', 'Nov'];
-    draft.charts.loanDisbursementsByMonth.series[0].values = ['100000', '250000'];
-    draft.charts.loanDisbursementsByProduct.labels = ['Emergency', 'Business'];
-    draft.charts.loanDisbursementsByProduct.series = [{
-      label: 'Disbursed', values: ['350000', '125000'], format: 'minor-units',
-    }];
-    draft.charts.loanApplicationStages.labels = ['Submitted', 'Approved'];
-    draft.charts.loanApplicationStages.series = [{
-      label: 'Applications', values: ['2', '1'], format: 'count',
-    }];
-    draft.charts.clientsByStatus.labels = ['ACTIVE', 'INACTIVE'];
-    draft.charts.clientsByStatus.series = [{
-      label: 'Clients', values: ['2', '1'], format: 'count',
-    }];
+    draft.metrics.totalMembers.value = '12';
+    draft.metrics.activeMembers.value = '9';
+    draft.metrics.newMembersThisMonth.value = '2';
+    draft.metrics.loansDisbursed.value = '3';
+    draft.metrics.amountDisbursedMinor.value = '123456700';
+    draft.metrics.loanApplicationsRecorded.value = '5';
+    draft.metrics.membersWithActiveLoans.value = '4';
+    draft.charts.memberGrowth = {
+      kind: 'line', state: 'ready',
+      labels: ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May'],
+      series: [
+        { label: 'Total Members', values: ['1', '2', '3', '5', '8', '12'], format: 'count', color: '#0F766E' },
+        { label: 'New Members', values: ['1', '1', '1', '2', '3', '4'], format: 'count', color: '#C45B45' },
+      ],
+      emptyMessage: null,
+    };
+    draft.charts.memberActivity = {
+      kind: 'donut', state: 'ready', labels: ['Active', 'Inactive'],
+      series: [{ label: 'Members', values: ['9', '3'], format: 'count', color: '#0F766E,#C45B45' }],
+      emptyMessage: null,
+    };
+    draft.charts.loanParticipation = {
+      kind: 'donut', state: 'ready', labels: ['With active loans', 'Without active loans'],
+      series: [{ label: 'Members', values: ['4', '8'], format: 'count', color: '#0F766E,#334155' }],
+      emptyMessage: null,
+    };
+    draft.charts.loanDisbursementTrends = {
+      kind: 'bar', state: 'ready', labels: ['Dec', 'Jan', 'Feb'],
+      series: [
+        { label: 'Disbursed amount', values: ['10000000', '25000000', '5000000'], format: 'minor-units', color: '#0F766E' },
+        { label: 'Disbursement count', values: ['1', '2', '0'], format: 'count', color: '#C45B45' },
+      ],
+      emptyMessage: null,
+    };
   });
   await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
   await page.goto('/dashboard');
-  await expect(page.getByRole('status')).toHaveText('Showing records in your granted branch scope.');
 
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('3');
-  const growth = page.getByRole('img', { name: 'Members growth (cumulative): bar chart from database records' });
-  await expect(growth).toBeVisible();
-  await expect(page.locator('.dashboard-data-panel').first().locator('.dashboard-chart-bar')).toHaveCount(2);
-  await expect(page.locator('.dashboard-data-panel').first().locator('.dashboard-panel-value').getByText('3', { exact: true })).toBeVisible();
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' }).locator('.dashboard-metric-value')).toHaveText('12');
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Loans disbursed' }).locator('.dashboard-metric-value')).toHaveText('3');
 
-  await page.getByRole('tab', { name: 'Loans', exact: true }).click();
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Amount disbursed (minor units)' }).locator('strong')).toHaveText('1,234,567');
-  await expect(page.getByText('Values are integer minor units.').first()).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Disbursements by product: bar chart from database records' })).toBeVisible();
-  await expect(page.getByText('350,000', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Loan application stages: bar chart from database records' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Members' }).click();
+  await expect(page.locator('[aria-label="Member Growth chart"]')).toBeVisible();
+  await expect(page.locator('[aria-label="Member Activity chart"]')).toBeVisible();
+  await expect(page.locator('[aria-label="Loan Participation chart"]')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Members', exact: true }).click();
-  await expect(page.getByRole('img', { name: 'Clients by status: bar chart from database records' })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const accessibility = await new AxeBuilder({ page }).include('.dashboard-panels')
+  await page.getByRole('tab', { name: 'Loans' }).click();
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Amount disbursed' }).locator('.dashboard-metric-value')).toHaveText('TZS 1,234,567');
+  await expect(page.locator('[aria-label="Loan Disbursement Trends chart"]')).toBeVisible();
+  const chart = page.getByRole('img', { name: 'Loan Disbursement Trends chart' });
+  const groups = chart.locator('.dashboard-chart-group');
+  await expect(groups).toHaveCount(3);
+  for (const [index, period, amount, compact, count] of [
+    [0, 'Dec', '100,000', '100K', '1'],
+    [1, 'Jan', '250,000', '250K', '2'],
+    [2, 'Feb', '50,000', '50K', '0'],
+  ] as const) {
+    const group = groups.nth(index);
+    await expect(group.locator('.dashboard-chart-bar-wrap')).toHaveCount(1);
+    await expect(group.locator('.dashboard-chart-bar-wrap')).toHaveAttribute(
+      'title', `${period} · Disbursed amount: TZS ${amount} · Disbursement count: ${count}`,
+    );
+    await expect(group.locator('.dashboard-chart-bar-value')).toHaveText(compact);
+    await expect(group.getByText(`Disbursement count: ${count}`, { exact: true })).toBeVisible();
+  }
+  const values = page.getByRole('table', { name: 'Loan Disbursement Trends values' });
+  await expect(values).toContainText('TZS 100,000');
+  await expect(values).toContainText('Disbursement count');
+
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page.getByRole('heading', { name: 'Funds In vs Funds Out' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Total Savings, Shares & Loans' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Risk Snapshot: PAR Buckets' })).toBeVisible();
+  await expect(page.locator('.dashboard-chart-empty')).toHaveCount(3);
+
+  const accessibility = await new AxeBuilder({ page }).include('.dashboard-page')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  expect(accessibility.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([]);
-  await page.screenshot({ path: testInfo.outputPath('dashboard-charts.png'), fullPage: true });
+  expect(accessibility.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath('dashboard-data.png'), fullPage: true });
 });
 
-test('shows zero for metrics not in the data model', async ({ page }, testInfo) => {
+test('distinguishes unavailable charts from an empty scoped report', async ({ page }) => {
   await mockSignedIn(page);
-  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: emptyDashboardReport() }));
-  await page.goto('/dashboard');
-  await expect(page.getByRole('status')).toHaveText('No records in the current branch scope.');
-
-  // All metrics should show 0
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('0');
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Loans disbursed' }).locator('strong')).toHaveText('0');
-  await page.screenshot({ path: testInfo.outputPath('dashboard-zero-values.png'), fullPage: true });
-});
-
-test('shows zero values when the report succeeds with an empty scope', async ({ page }, testInfo) => {
-  await mockSignedIn(page);
-  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: emptyDashboardReport() }));
-  await page.goto('/dashboard');
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('No records in the current branch scope.');
-
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('0');
-  await page.getByRole('tab', { name: 'Members', exact: true }).click();
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Active members' }).locator('strong')).toHaveText('0');
-  await page.screenshot({ path: testInfo.outputPath('empty-dashboard-report.png'), fullPage: true });
-});
-
-test('rejects inconsistent or malformed report values instead of showing zero', async ({ page }) => {
-  await mockSignedIn(page);
-  const report = reportFixture((draft) => {
-    draft.metrics.totalMembers.value = '1';
-    draft.metrics.activeMembers.value = '2';
-  });
+  const report = emptyDashboardReport();
+  const unavailable = {
+    kind: 'bar', state: 'unavailable', labels: [], series: [],
+    emptyMessage: 'No data available yet', reason: 'Synthetic unavailable reason',
+  };
+  Object.assign(report.charts.fundsInVsFundsOut, unavailable);
   await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
   await page.goto('/dashboard');
-
-  await expect(page.getByRole('status')).toHaveText('Report data could not be read.');
-  await expect(page.getByRole('status')).not.toContainText('No records in the current branch scope.');
+  const unavailablePanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Funds In vs Funds Out' }) });
+  const emptyPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Total Savings, Shares & Loans' }) });
+  await expect(unavailablePanel).toContainText('Data unavailable');
+  await expect(unavailablePanel).not.toContainText('No data available yet');
+  await expect(emptyPanel).toContainText('No data available yet');
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' })).toContainText('0');
 });
 
-test('rejects a chart value that is not a non-negative integer', async ({ page }) => {
-  await mockSignedIn(page);
-  const report = reportFixture((draft) => {
-    draft.charts.membersGrowth.series[0].values = ['2', '12.5'];
+for (const [name, mutate] of [
+  ['inconsistent counts', (r: DashboardReportFixture) => { r.metrics.totalMembers.value = '1'; r.metrics.activeMembers.value = '2'; }],
+  ['invalid metric', (r: DashboardReportFixture) => { r.metrics.totalMembers.value = '-1'; }],
+  ['incorrect metric format', (r: DashboardReportFixture) => { r.metrics.totalMembers.format = 'minor-units'; }],
+  ['invalid chart value', (r: DashboardReportFixture) => {
+    r.charts.memberGrowth = { kind: 'line', state: 'ready', labels: ['Jan'], series: [{ label: 'Members', values: ['12.5'], format: 'count', color: null }], emptyMessage: null };
+  }],
+  ['mismatched chart lengths', (r: DashboardReportFixture) => {
+    r.charts.memberGrowth = { kind: 'line', state: 'ready', labels: ['Jan', 'Feb'], series: [{ label: 'Members', values: ['1'], format: 'count', color: null }], emptyMessage: null };
+  }],
+] as const) {
+  test(`rejects malformed report: ${name}`, async ({ page }) => {
+    await mockSignedIn(page);
+    await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: reportFixture(mutate) }));
+    await page.goto('/dashboard');
+    await expect(page.getByText('Dashboard data could not be read.')).toBeVisible();
+    await expect(page.locator('.dashboard-metric-value').filter({ hasText: '0' })).toHaveCount(0);
+    await expect(page.locator('.dashboard-chart-card')).toHaveCount(0);
   });
-  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
-  await page.goto('/dashboard');
+}
 
-  await expect(page.getByRole('status')).toHaveText('Report data could not be read.');
-  await expect(page.locator('svg.dashboard-chart')).toHaveCount(0);
+for (const [status, message] of [
+  [403, 'Dashboard access is not available for this account.'],
+  [500, 'Dashboard data could not be loaded.'],
+] as const) {
+  test(`shows report error for HTTP ${status}, not empty data`, async ({ page }) => {
+    await mockSignedIn(page);
+    await page.route('**/api/dashboard/reports', (route) => route.fulfill({ status }));
+    await page.goto('/dashboard');
+    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.locator('.dashboard-metric-value').filter({ hasText: '0' })).toHaveCount(0);
+    await expect(page.getByText('No data available yet')).toHaveCount(0);
+  });
+}
+
+test('expired report session returns to sign in', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ status: 401 }));
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/access$/);
 });
 
-test('shows denied access rather than no data', async ({ page }) => {
+test('dashboard remains within viewport in each view', async ({ page }) => {
   await mockSignedIn(page);
-  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ status: 403 }));
   await page.goto('/dashboard');
+  for (const view of ['Overview', 'Members', 'Loans']) {
+    await page.getByRole('tab', { name: view }).click();
+    await expect(page.getByRole('tab', { name: view })).toHaveAttribute('aria-selected', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    for (const text of bannedTexts) await expect(page.getByText(text, { exact: false })).toHaveCount(0);
+    await expect(page.locator('.dashboard-metric-card').filter({ hasText: /\brecords\b/i })).toHaveCount(0);
+  }
+});
 
-  await expect(page.getByRole('status')).toHaveText('You do not have access to report data.');
-  await expect(page.getByRole('status')).not.toContainText('No records in the current branch scope.');
+test('dashboard has no banned strings and no removed chart identifiers in UI', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.goto('/dashboard');
+  const body = await page.content();
+  for (const text of bannedTexts) {
+    expect(body).not.toContain(text);
+  }
+  const removed = ['Members growth (cumulative)', 'Loans disbursed by month', 'Disbursements by product', 'Loan application stages', 'Clients by status'];
+  for (const text of removed) {
+    expect(body).not.toContain(text);
+  }
 });
 
 test('signed-in header shows profile and handles failed logout', async ({ page }, testInfo) => {

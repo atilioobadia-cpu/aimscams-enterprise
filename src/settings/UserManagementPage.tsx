@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, isApiError } from '../api/client';
 import { csrfHeaders } from '../api/csrf';
 import { usePagedRows } from '../ui/Pagination';
@@ -41,9 +41,6 @@ export default function UserManagementPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [dialogOffset, setDialogOffset] = useState({ x: 0, y: 0 });
-  const offsetRef = useRef({ x: 0, y: 0 });
-  const dragRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
   const { visibleRows, pagination } = usePagedRows(users, 'Users', 'users');
 
   const [firstName, setFirstName] = useState('');
@@ -110,18 +107,13 @@ export default function UserManagementPage() {
     if (!showForm) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const previousFocus = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+    };
   }, [showForm]);
-
-  useEffect(() => {
-    function resetPosition() {
-      offsetRef.current = { x: 0, y: 0 };
-      setDialogOffset(offsetRef.current);
-    }
-    window.addEventListener('resize', resetPosition);
-    return () => window.removeEventListener('resize', resetPosition);
-  }, []);
 
   useEffect(() => {
     fetch('/api/settings/roles', { credentials: 'include' })
@@ -249,34 +241,6 @@ export default function UserManagementPage() {
     setInterBranchLookup(false); setInterBranchTx(false); setTxModes([]);
     setClientTxPerms([]); setGlTxPerms([]); setOpeningHours(''); setBackdated(''); setBackdatedDays('');
     setEditingId(null);
-    offsetRef.current = { x: 0, y: 0 };
-    setDialogOffset(offsetRef.current);
-  }
-
-  function moveDialog(x: number, y: number) {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    const baseX = rect.left - offsetRef.current.x;
-    const baseY = rect.top - offsetRef.current.y;
-    const next = {
-      x: Math.max(-baseX, Math.min(x, window.innerWidth - rect.width - baseX)),
-      y: Math.max(-baseY, Math.min(y, window.innerHeight - rect.height - baseY)),
-    };
-    offsetRef.current = next;
-    setDialogOffset(next);
-  }
-
-  function startDragging(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return;
-    dragRef.current = { x: event.clientX, y: event.clientY, offsetX: offsetRef.current.x, offsetY: offsetRef.current.y };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function dragDialog(event: PointerEvent<HTMLDivElement>) {
-    const start = dragRef.current;
-    if (!start) return;
-    moveDialog(start.offsetX + event.clientX - start.x, start.offsetY + event.clientY - start.y);
   }
 
   function toggleRole(r: string) {
@@ -358,18 +322,11 @@ export default function UserManagementPage() {
       </section>
 
       {showForm && (
-        <dialog ref={dialogRef} className="user-editor" style={{ transform: `translate(${dialogOffset.x}px, ${dialogOffset.y}px)` }} aria-labelledby="user-editor-title" onCancel={(event) => { event.preventDefault(); if (!saving) { setShowForm(false); resetForm(); } }}>
+        <dialog ref={dialogRef} className="user-editor" aria-labelledby="user-editor-title" onCancel={(event) => { event.preventDefault(); if (!saving) { setShowForm(false); resetForm(); } }}>
           <div className="user-editor-header">
-            <div className="user-editor-drag-handle" onPointerDown={startDragging} onPointerMove={dragDialog} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
+            <div>
               <h2 id="user-editor-title">{editingId ? 'Edit user' : 'New user'}</h2>
-              <p>Drag to move · Fields marked * are required.</p>
-            </div>
-            <div className="user-editor-move">
-              <button type="button" aria-label="Move dialog left" onClick={() => moveDialog(offsetRef.current.x - 40, offsetRef.current.y)}>←</button>
-              <button type="button" aria-label="Move dialog up" onClick={() => moveDialog(offsetRef.current.x, offsetRef.current.y - 40)}>↑</button>
-              <button type="button" aria-label="Move dialog down" onClick={() => moveDialog(offsetRef.current.x, offsetRef.current.y + 40)}>↓</button>
-              <button type="button" aria-label="Move dialog right" onClick={() => moveDialog(offsetRef.current.x + 40, offsetRef.current.y)}>→</button>
-              <button type="button" aria-label="Center dialog" onClick={() => moveDialog(0, 0)}>Center</button>
+              <p>Fields marked * are required.</p>
             </div>
           </div>
           <div className="user-editor-body">

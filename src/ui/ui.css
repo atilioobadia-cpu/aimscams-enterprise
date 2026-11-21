@@ -351,9 +351,9 @@
 }
 
 .ui-page-size select {
-  min-height: 28px;
+  height: var(--control-height);
   padding: 0 24px 0 8px;
-  border: 1px solid var(--color-blue);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface-3);
   color: var(--color-text);
@@ -367,7 +367,7 @@
 }
 
 .ui-pagination-controls button {
-  min-height: 28px;
+  height: var(--button-height);
   padding: 0 10px;
   border: 1px solid var(--color-blue);
   border-radius: var(--radius);

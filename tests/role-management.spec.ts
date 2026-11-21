@@ -52,6 +52,32 @@ test('editing a role submits the selected permissions', async ({ page }) => {
   expect(saved?.permissions).toContain('settings.user.view');
 });
 
+test('shared role dialog remains fixed and supports keyboard dismissal', async ({ page }, testInfo) => {
+  await mockSignedIn(page);
+  await page.route('**/api/settings/roles/details', (route) => route.fulfill({ json: ROLES }));
+  await page.route('**/api/settings/roles/role-1', (route) => route.fulfill({ json: ROLES[0] }));
+  await page.goto('/settings/role');
+  await chooseRowAction(page, 'Actions for role Admin', 'Edit role Admin');
+  const dialog = page.getByRole('dialog', { name: 'Edit role' });
+  const initial = await dialog.boundingBox();
+  const header = await dialog.locator('.ui-modal-header').boundingBox();
+  if (!initial || !header) throw new Error('Dialog did not render.');
+  await expect(dialog.getByRole('button', { name: /move dialog|center/i })).toHaveCount(0);
+  await expect(dialog).not.toContainText('Drag the dialog header');
+  await page.mouse.move(header.x + 20, header.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(header.x + 120, header.y + 35, { steps: 5 });
+  await page.mouse.up();
+  const after = await dialog.boundingBox();
+  if (!after) throw new Error('Dialog did not render.');
+  expect(Math.abs(after.x - initial.x)).toBeLessThan(2);
+  expect(Math.abs(after.y - initial.y)).toBeLessThan(2);
+  expect(after.x + after.width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await page.screenshot({ path: testInfo.outputPath('fixed-role-dialog.png') });
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+});
+
 test('the roles page is gated by the role view permission', async ({ page }) => {
   await mockSignedIn(page, { permissions: ['dashboard.members.view'] });
   await page.goto('/settings/role');

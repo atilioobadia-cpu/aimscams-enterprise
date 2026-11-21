@@ -103,7 +103,7 @@ export function SearchableSelect({
         style={{
           display: 'flex',
           alignItems: 'center',
-          border: '1px solid var(--color-blue)',
+          border: '1px solid var(--color-border-strong)',
           borderRadius: 'var(--radius)',
           background: 'var(--color-surface-3)',
           height: 'var(--control-height)',
@@ -141,7 +141,6 @@ export function SearchableSelect({
             color: 'var(--color-text)',
             fontSize: 'var(--font-size-small)',
             width: '100%',
-            outline: 'none',
             cursor: disabled ? 'not-allowed' : 'text',
           }}
         />

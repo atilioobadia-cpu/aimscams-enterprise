@@ -120,8 +120,10 @@ public class DashboardEndpointTests
         Assert.Equal("1", report.Metrics["totalMembers"].Value);
         Assert.Equal("1", report.Metrics["activeMembers"].Value);
         Assert.Equal("100000", report.Metrics["amountDisbursedMinor"].Value);
-        Assert.Equal("Emergency", Assert.Single(report.Charts["loanDisbursementsByProduct"].Labels));
-        Assert.Contains(report.Unavailable, item => item.Key == "cashFlow");
+        Assert.Equal("ready", report.Charts["memberGrowth"].State);
+        Assert.Equal("unavailable", report.Charts["fundsInVsFundsOut"].State);
+        Assert.False(string.IsNullOrWhiteSpace(report.Charts["fundsInVsFundsOut"].Reason));
+        Assert.Equal("Not available", report.Charts["fundsInVsFundsOut"].EmptyMessage);
     }
 
     [Fact]
@@ -150,20 +152,19 @@ public class DashboardEndpointTests
     private sealed record ReportResponse(
         string GeneratedAtUtc,
         Dictionary<string, MetricResponse> Metrics,
-        Dictionary<string, ChartResponse> Charts,
-        List<UnavailableResponse> Unavailable);
+        Dictionary<string, ChartResponse> Charts);
 
     private sealed record MetricResponse(string State, string Value, string Format, string? Reason);
 
     private sealed record ChartResponse(
+        string Kind,
         string State,
         List<string> Labels,
         List<SeriesResponse> Series,
+        string? EmptyMessage,
         string? Reason);
 
-    private sealed record SeriesResponse(string Label, List<string> Values, string Format);
-
-    private sealed record UnavailableResponse(string Key, string Title, string Reason);
+    private sealed record SeriesResponse(string Label, List<string> Values, string Format, string? Color);
 
     private sealed class SyntheticIdentityFilter : IStartupFilter
     {
