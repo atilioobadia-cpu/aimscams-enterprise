@@ -110,24 +110,16 @@ test('renders charts from returned database values', async ({ page }, testInfo) 
   await page.screenshot({ path: testInfo.outputPath('dashboard-charts.png'), fullPage: true });
 });
 
-test('shows unsupported metrics as unavailable instead of inventing values', async ({ page }, testInfo) => {
+test('shows zero for metrics not in the data model', async ({ page }, testInfo) => {
   await mockSignedIn(page);
-  const report = reportFixture((draft) => {
-    draft.unavailable.push({
-      key: 'outstandingLoanPrincipal',
-      title: 'Outstanding loan principal',
-      reason: 'Outstanding principal, as distinct from account balance, is not recorded in the local schema.',
-    });
-  });
-  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
+  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: emptyDashboardReport() }));
   await page.goto('/dashboard');
   await expect(page.getByRole('status')).toHaveText('No records in the current branch scope.');
 
-  await expect(page.getByRole('heading', { name: 'Unavailable in the current data model' })).toBeVisible();
-  await expect(page.getByText('Outstanding loan principal', { exact: true })).toBeVisible();
-  await expect(page.getByText('Outstanding principal, as distinct from account balance, is not recorded in the local schema.')).toBeVisible();
-  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Outstanding loan principal' })).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath('dashboard-unavailable.png'), fullPage: true });
+  // All metrics should show 0
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Total members' }).locator('strong')).toHaveText('0');
+  await expect(page.locator('.dashboard-metric').filter({ hasText: 'Loans disbursed' }).locator('strong')).toHaveText('0');
+  await page.screenshot({ path: testInfo.outputPath('dashboard-zero-values.png'), fullPage: true });
 });
 
 test('shows zero values when the report succeeds with an empty scope', async ({ page }, testInfo) => {

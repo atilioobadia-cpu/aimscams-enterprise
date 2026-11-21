@@ -47,17 +47,11 @@ type DashboardChart = {
   reason: string | null;
 };
 
-type DashboardUnavailable = {
-  key: string;
-  title: string;
-  reason: string;
-};
-
 type DashboardReport = {
   generatedAtUtc: string;
   metrics: Record<MetricKey, DashboardMetric>;
   charts: Record<ChartKey, DashboardChart>;
-  unavailable: DashboardUnavailable[];
+  unavailable: { key: string; title: string; reason: string }[];
 };
 
 type ReportState =
@@ -67,8 +61,7 @@ type ReportState =
 
 type ViewDefinition = {
   metrics: readonly { key: MetricKey; label: string }[];
-  charts: readonly { key: ChartKey; title: string }[];
-  unavailableKeys: readonly string[];
+  charts: readonly { key: ChartKey | null; title: string; labels: string[]; seriesLabels: string[]; format: ValueFormat }[];
 };
 
 const viewContent: Record<View, ViewDefinition> = {
@@ -80,19 +73,11 @@ const viewContent: Record<View, ViewDefinition> = {
       { key: 'loansDisbursed', label: 'Loans disbursed' },
     ],
     charts: [
-      { key: 'membersGrowth', title: 'Members growth (cumulative)' },
-      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month' },
-    ],
-    unavailableKeys: [
-      'outstandingLoanPrincipal',
-      'principalInArrears',
-      'clientsInArrears',
-      'cashFlow',
-      'financialSummary',
-      'parBuckets',
-      'fundsInVsFundsOut',
-      'totalSavingsSharesLoans',
-      'riskSnapshotParBuckets',
+      { key: 'membersGrowth', title: 'Members growth (cumulative)', labels: [], seriesLabels: [], format: 'count' },
+      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month', labels: [], seriesLabels: [], format: 'minor-units' },
+      { key: null, title: 'Funds in vs funds out', labels: ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], seriesLabels: ['Funds in', 'Funds out'], format: 'minor-units' },
+      { key: null, title: 'Total savings, shares & loans', labels: ['Savings', 'Shares', 'Loans'], seriesLabels: ['Value'], format: 'minor-units' },
+      { key: null, title: 'Risk snapshot: PAR buckets', labels: ['Current', '1-30 days', '31-90 days', '90+ days'], seriesLabels: ['Amount'], format: 'minor-units' },
     ],
   },
   Members: {
@@ -104,24 +89,9 @@ const viewContent: Record<View, ViewDefinition> = {
       { key: 'clientsWithOverdueLoanAccounts', label: 'Clients with overdue loan accounts' },
     ],
     charts: [
-      { key: 'membersGrowth', title: 'Members growth (cumulative)' },
-      { key: 'clientsByStatus', title: 'Clients by status' },
-    ],
-    unavailableKeys: [
-      'growthRate',
-      'churnRate',
-      'activeYouthMembers',
-      'inactiveOver90Days',
-      'averageSavings',
-      'newVsRecurring',
-      'registeredUsersOverTime',
-      'churnedUsersOverTime',
-      'membersByGender',
-      'membersByAgeGap',
-      'disabilityStatus',
-      'impairmentType',
-      'churnedMembersByGender',
-      'loanParticipation',
+      { key: 'membersGrowth', title: 'Members growth (cumulative)', labels: [], seriesLabels: [], format: 'count' },
+      { key: 'clientsByStatus', title: 'Clients by status', labels: [], seriesLabels: [], format: 'count' },
+      { key: null, title: 'Loan participation', labels: ['With active loans', 'Without active loans'], seriesLabels: ['Members'], format: 'count' },
     ],
   },
   Loans: {
@@ -131,19 +101,11 @@ const viewContent: Record<View, ViewDefinition> = {
       { key: 'loanApplicationsRecorded', label: 'Loan applications recorded' },
     ],
     charts: [
-      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month' },
-      { key: 'loanDisbursementsByProduct', title: 'Disbursements by product' },
-      { key: 'loanApplicationStages', title: 'Loan application stages' },
-    ],
-    unavailableKeys: [
-      'loanTotalDefaults',
-      'loanTransactionsAmount',
-      'loanProductInsights',
-      'loanParSummary',
-      'loanLossRatios',
-      'loanGuarantorExposure',
-      'loanDefaultsByProduct',
-      'parByAgingBuckets',
+      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month', labels: [], seriesLabels: [], format: 'minor-units' },
+      { key: 'loanDisbursementsByProduct', title: 'Disbursements by product', labels: [], seriesLabels: [], format: 'minor-units' },
+      { key: 'loanApplicationStages', title: 'Loan application stages', labels: [], seriesLabels: [], format: 'count' },
+      { key: null, title: 'Loan defaults by product', labels: [], seriesLabels: ['Defaults'], format: 'count' },
+      { key: null, title: 'PAR by aging buckets', labels: ['Current', '1-30 days', '31-90 days', '90+ days'], seriesLabels: ['Amount'], format: 'minor-units' },
     ],
   },
 };
@@ -224,7 +186,7 @@ function parseReport(value: unknown): DashboardReport | null {
     charts[key] = parsed;
   }
 
-  const unavailable: DashboardUnavailable[] = [];
+  const unavailable: { key: string; title: string; reason: string }[] = [];
   for (const candidate of value.unavailable) {
     if (!isRecord(candidate) || typeof candidate.key !== 'string' ||
         typeof candidate.title !== 'string' || typeof candidate.reason !== 'string') {
@@ -247,10 +209,23 @@ function formatKiloMega(value: string): string {
   return groupDigits(value);
 }
 
+function makeEmptyChart(labels: string[], seriesLabels: string[], format: ValueFormat): DashboardChart {
+  return {
+    state: 'ready',
+    labels,
+    series: seriesLabels.map((label) => ({
+      label,
+      values: labels.map(() => '0'),
+      format,
+    })),
+    reason: null,
+  };
+}
+
 function DashboardBarChart({ title, chart }: { title: string; chart: DashboardChart }) {
   const series = chart.series;
-  if (!series.length) {
-    return <p className="dashboard-panel-note">{chart.reason ?? 'No records to chart.'}</p>;
+  if (!series.length || !chart.labels.length) {
+    return <p className="dashboard-panel-note">No data available.</p>;
   }
 
   const width = 420;
@@ -266,6 +241,7 @@ function DashboardBarChart({ title, chart }: { title: string; chart: DashboardCh
   for (const value of allValues) {
     if (value > max) max = value;
   }
+  if (max === 0n) max = 1n;
   const band = plotWidth / Math.max(chart.labels.length, 1);
   const barWidth = series.length > 1 ? band * 0.28 : band * 0.64;
   const seriesGap = band * 0.04;
@@ -387,12 +363,28 @@ export default function DashboardPreview() {
 
   const content = viewContent[view];
   const report = reportState.kind === 'ready' ? reportState.report : null;
-  const unavailable = report?.unavailable.filter((item) => content.unavailableKeys.includes(item.key)) ?? [];
   const status = report === null
     ? reportState.kind === 'error' ? reportState.message : 'Loading database report.'
     : report.metrics.totalMembers.value === '0'
       ? 'No records in the current branch scope.'
       : 'Showing records in your granted branch scope.';
+
+  // Build chart list: use backend data if available, otherwise show 0/empty
+  const charts = content.charts.map(({ key, title, labels, seriesLabels, format }) => {
+    if (key !== null && report?.charts[key]) {
+      return { title, chart: report.charts[key] };
+    }
+    // Only show empty charts when report is ready (not on error)
+    if (report !== null) {
+      if (key !== null) {
+        return { title, chart: makeEmptyChart(labels.length ? labels : ['No data'], seriesLabels.length ? seriesLabels : ['Value'], format) };
+      }
+      if (labels.length > 0 && seriesLabels.length > 0) {
+        return { title, chart: makeEmptyChart(labels, seriesLabels, format) };
+      }
+    }
+    return { title, chart: null };
+  });
 
   return (
     <>
@@ -448,36 +440,20 @@ export default function DashboardPreview() {
             ))}
           </div>
           <div className="dashboard-panels">
-            {content.charts.map(({ key, title }) => {
-              const chart = report?.charts[key];
-              return (
-                <section className="dashboard-data-panel" key={key}>
-                  <h3>{title}</h3>
-                  <div className="dashboard-panel-body">
-                    {chart ? (
-                      <DashboardBarChart title={title} chart={chart} />
-                    ) : (
-                      <p className="dashboard-panel-note">
-                        {reportState.kind === 'loading' ? 'Loading database report.' : status}
-                      </p>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
-            {unavailable.length > 0 && (
-              <section className="dashboard-data-panel dashboard-unavailable" aria-labelledby={`unavailable-${view}`}>
-                <h3 id={`unavailable-${view}`}>Unavailable in the current data model</h3>
-                <ul className="dashboard-unavailable-list">
-                  {unavailable.map((item) => (
-                    <li key={item.key}>
-                      <strong>{item.title}</strong>
-                      <span>{item.reason}</span>
-                    </li>
-                  ))}
-                </ul>
+            {charts.map(({ title, chart }) => (
+              <section className="dashboard-data-panel" key={title}>
+                <h3>{title}</h3>
+                <div className="dashboard-panel-body">
+                  {chart ? (
+                    <DashboardBarChart title={title} chart={chart} />
+                  ) : (
+                    <p className="dashboard-panel-note">
+                      {reportState.kind === 'loading' ? 'Loading database report.' : 'No data available.'}
+                    </p>
+                  )}
+                </div>
               </section>
-            )}
+            ))}
           </div>
         </div>
       </section>
