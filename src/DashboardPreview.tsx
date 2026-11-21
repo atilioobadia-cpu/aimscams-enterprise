@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, isApiError } from './api/client';
 import { Link } from './routing/router';
 
@@ -305,17 +305,20 @@ function DashboardBarChart({ title, chart }: { title: string; chart: DashboardCh
 export default function DashboardPreview() {
   const [view, setView] = useState<View>('Overview');
   const [reportState, setReportState] = useState<ReportState>({ kind: 'loading' });
+  const requestVersion = useRef(0);
 
   const loadReport = useCallback(async (signal?: AbortSignal) => {
+    const version = ++requestVersion.current;
+    setReportState({ kind: 'loading' });
     try {
       const result = await apiGet<unknown>('/api/dashboard/reports', signal);
-      if (signal?.aborted) return;
+      if (signal?.aborted || version !== requestVersion.current) return;
       const parsed = parseReport(result);
       setReportState(parsed === null
         ? { kind: 'error', message: 'Report data could not be read.' }
         : { kind: 'ready', report: parsed });
     } catch (error) {
-      if (signal?.aborted) return;
+      if (signal?.aborted || version !== requestVersion.current) return;
       const status = isApiError(error) ? error.status : null;
       setReportState({
         kind: 'error',
@@ -329,7 +332,10 @@ export default function DashboardPreview() {
   useEffect(() => {
     const controller = new AbortController();
     void loadReport(controller.signal);
-    return () => controller.abort();
+    return () => {
+      requestVersion.current += 1;
+      controller.abort();
+    };
   }, [loadReport]);
 
   const content = viewContent[view];
