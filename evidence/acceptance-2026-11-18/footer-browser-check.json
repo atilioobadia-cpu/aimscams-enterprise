@@ -1,0 +1,48 @@
+[
+  {
+    "viewport": "desktop",
+    "logo": {
+      "alt": "MFSL logo",
+      "naturalWidth": 500,
+      "width": 36,
+      "height": 36,
+      "left": 81.5,
+      "right": 117.5,
+      "bottom": 892,
+      "viewportWidth": 1440,
+      "viewportHeight": 900,
+      "documentScrollWidth": 1440
+    },
+    "accountsExpanded": "true",
+    "clientsHeadingVisible": true,
+    "navigationUrl": "http://127.0.0.1:5173/clients",
+    "horizontalOverflow": false,
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "screenshot": "C:\\Users\\atili\\AppData\\Local\\Temp\\opencode\\footer-check-desktop.png"
+  },
+  {
+    "viewport": "mobile",
+    "logo": {
+      "alt": "MFSL logo",
+      "naturalWidth": 500,
+      "width": 28,
+      "height": 28,
+      "left": 13.5,
+      "right": 41.5,
+      "bottom": 716,
+      "viewportWidth": 320,
+      "viewportHeight": 720,
+      "documentScrollWidth": 320
+    },
+    "accountsExpanded": "true",
+    "clientsHeadingVisible": true,
+    "navigationUrl": "http://127.0.0.1:5173/clients",
+    "horizontalOverflow": false,
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "screenshot": "C:\\Users\\atili\\AppData\\Local\\Temp\\opencode\\footer-check-mobile.png"
+  }
+]

@@ -1,0 +1,17 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - link [ref=e7] [cursor=pointer]:
+      - /url: /
+      - img "MFSL" [ref=e8]
+    - region "Login" [ref=e9]:
+      - heading "Login" [level=1] [ref=e10]
+      - generic [ref=e11]:
+        - generic [ref=e12]:
+          - text: Email
+          - textbox "Email" [ref=e13]
+        - generic [ref=e14]:
+          - text: Password
+          - textbox "Password" [ref=e15]
+        - button "Sign in" [disabled] [ref=e16]
+        - paragraph [ref=e17]:
+          - button "Forgot password" [ref=e18] [cursor=pointer]

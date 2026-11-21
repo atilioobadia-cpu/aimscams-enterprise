@@ -6,6 +6,7 @@ import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
 import { Columns3 } from 'lucide-react';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
+import ClientDetailDialog from './ClientDetailDialog';
 
 type Client = {
   id: string;
@@ -28,6 +29,7 @@ export default function ClientsPreview() {
   const [status, setStatus] = useState('');
   const [showPreview, setShowPreview] = useState(false);
   const [showGroupPreview, setShowGroupPreview] = useState(false);
+  const [detailClientId, setDetailClientId] = useState<string | null>(null);
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const query = search.trim().toLocaleLowerCase();
@@ -147,11 +149,11 @@ export default function ClientsPreview() {
               <tbody>
                 {visibleRows.map((c) => {
                   const actions: RowAction[] = [
-                    { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => {} },
+                    { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
                     { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
                   ];
                   return (
-                    <tr key={c.id}>
+                    <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setDetailClientId(c.id); }}>
                       {colVisible('Member ID') && <td>Not displayed</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
@@ -175,6 +177,7 @@ export default function ClientsPreview() {
       </section>
       {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
       {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
+      {detailClientId && <ClientDetailDialog clientId={detailClientId} onClose={() => setDetailClientId(null)} />}
     </>
   );
 }

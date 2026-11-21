@@ -1,0 +1,1283 @@
+{
+  "image_count": 106,
+  "readable_count": 106,
+  "unreadable_count": 0,
+  "manifest_checked": 83,
+  "manifest_matches": 83,
+  "visual_review_performed": false,
+  "visual_review_limitation": "This execution environment cannot receive image input.",
+  "images": [
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-account-loan-application.png",
+      "exists": true,
+      "bytes": 49771,
+      "sha256": "61353f56989e4c0f64d38d002384ae2520e3b579acdf2b4f5a133e05ae041939",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-account-loan.png",
+      "exists": true,
+      "bytes": 44296,
+      "sha256": "4eae7eeeff1a8bad16255c2b5df03e13917f38f27f709b60fbef66dc4319575d",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-account-saving.png",
+      "exists": true,
+      "bytes": 49018,
+      "sha256": "2e8fefc25e2a6f5128ed6b11841e2e0cc7a94e87a52e393027f6d6e8773bc4c9",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-assets.png",
+      "exists": true,
+      "bytes": 102166,
+      "sha256": "e10da546250dfc13db33f2676a8bfcc567dfa24a95ef5a8e808949ba7f88da6e",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-chart-of-accounts.png",
+      "exists": true,
+      "bytes": 102285,
+      "sha256": "36c228863ae2e630bed7bc780132a17ba6b861cae6b72db02668307f35345e06",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-entries.png",
+      "exists": true,
+      "bytes": 86845,
+      "sha256": "47989c5b7ca448979c19fdb0ac6edb528348a397b81b3da8d5e724cb51e38b82",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-fixed-asset.png",
+      "exists": true,
+      "bytes": 100822,
+      "sha256": "8bde74cf89592b2b5e16c4984b74dd775f35c7da4615f8f840dcbb2dd7a53efa",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-ledger-entries.png",
+      "exists": true,
+      "bytes": 92576,
+      "sha256": "649e1d17caa4ec65e0eccec5f1e7ccaeb13a84fb62a274c5b788930828c6e03d",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-accounting-reports.png",
+      "exists": true,
+      "bytes": 104859,
+      "sha256": "7edc20bc00db0b19a6c0c9070e62d473ed28a16057dc39fabfba82561f7d5937",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-active-campaigns.png",
+      "exists": true,
+      "bytes": 102665,
+      "sha256": "c505c0fdca64c0b0f802975fd959854681976063c39950c105d0f7726681fae5",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-campaigns.png",
+      "exists": true,
+      "bytes": 112788,
+      "sha256": "bb6088f3d47758c459ba4976ee594f277fbf9c56dfd4c069f6f3892c270402f6",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-clients.png",
+      "exists": true,
+      "bytes": 57906,
+      "sha256": "1e5557bb623f2fe5559462057906c6b5b0104fddf98fb6d01ac17dc3c9f84c3d",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-core-wba-business-account.png",
+      "exists": true,
+      "bytes": 111159,
+      "sha256": "3e743834d1382b4581029b00ca44dcca8fb061d978669a583cf8435e2e8a69d9",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-dashboard.png",
+      "exists": true,
+      "bytes": 84978,
+      "sha256": "742f4682d7a520012f7167fa6619adf90afc1d0af402ced47996f299cff7fa09",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-dialog-policies.png",
+      "exists": true,
+      "bytes": 96608,
+      "sha256": "b2461a3884eb9a1885bb586a53613bb1aa52e28916c9ce95540090f3af80b68b",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-import-account.png",
+      "exists": true,
+      "bytes": 107191,
+      "sha256": "c12fa8a0bcb99a6d56a0ab0faf4ea559a730f6d01880f03dd7e936d9a4051971",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-import-member.png",
+      "exists": true,
+      "bytes": 107169,
+      "sha256": "7d2a020abeca832bba27ed258982ab969436d7d5707354cc1e2a7708fcb0be47",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-import-transaction.png",
+      "exists": true,
+      "bytes": 102122,
+      "sha256": "cb1bf7256f0cd4b231827369d8ce57a4c0f130c00e8638bd242902daefa5eeed",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-messages.png",
+      "exists": true,
+      "bytes": 116682,
+      "sha256": "03d81b3763e2e51546e6bae6a02140be1d3e0ea3c3ac7dc077b1a9a39a0d1935",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-reports-client.png",
+      "exists": true,
+      "bytes": 96974,
+      "sha256": "0396911a35f9a5704a8efb8e358b803d6f7732ade4397ff0dfc40b64371c0ba5",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-reports-loan.png",
+      "exists": true,
+      "bytes": 99750,
+      "sha256": "03138ef2f89cf31f775f00b94e9e14456563b3761c96fd863f1d28a3ef05e32e",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-reports-msp.png",
+      "exists": true,
+      "bytes": 100616,
+      "sha256": "802ba55016273540abaa5e188dbea7897383cd79874daecf7ffc92bc13accbca",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-reports-saving.png",
+      "exists": true,
+      "bytes": 105169,
+      "sha256": "709f51462571c2193fe39994637f9ca0bb886b5746f45eb8868e35879422250e",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-reports-statement.png",
+      "exists": true,
+      "bytes": 97147,
+      "sha256": "1c9fca2e07136f26127ebc52c0607a6cb5d7f4570db11ecdf1c2f700c736da4c",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-reports-transaction.png",
+      "exists": true,
+      "bytes": 100271,
+      "sha256": "d43d2312900e99c8130a89216dfde50b66ef6c183c0ee816560420b8867a93f6",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-requests.png",
+      "exists": true,
+      "bytes": 108115,
+      "sha256": "fdc57ea4786119761fc43ed5cf1625c0bebbaeb35f28d253f7892ce588667b50",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-account.png",
+      "exists": true,
+      "bytes": 77526,
+      "sha256": "82805a93726a0688cb3e980567aa447688a0b79634c67eb2286d0e12640be40f",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-accounting-settings.png",
+      "exists": true,
+      "bytes": 56661,
+      "sha256": "195ce2eb44241ba82d7ae62413d4e8fc7433fede89e055f5bdb64379fcc12e92",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-administrator.png",
+      "exists": true,
+      "bytes": 61433,
+      "sha256": "74c6fa1c6ef34960dae47ce76b409aa4cadce09a5271c723de263809ec5a9d61",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-auto-debit.png",
+      "exists": true,
+      "bytes": 111670,
+      "sha256": "09da05145e8a66e88407920d67ded749e567d2c727d22a97cd1ea68699f7b833",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-branch.png",
+      "exists": true,
+      "bytes": 71494,
+      "sha256": "97059877d87cc5aeb21306bb5cf3fec5cbdf4a0636a3f8113540edba3b19deff",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-policies.png",
+      "exists": true,
+      "bytes": 111881,
+      "sha256": "56aa245c5ce3317c1f1e91615b907e120aa40b743913954197e6e0bbc01961dd",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-products-loan-f078e7fe-438e-4193-ae1d-15ba832fc00b-edit.png",
+      "exists": true,
+      "bytes": 111901,
+      "sha256": "d6e6cd74ae3713e593f377cba6f7678d69a46e7b2fba485eb1b28bb9bff24945",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-products-loan-new.png",
+      "exists": true,
+      "bytes": 110361,
+      "sha256": "cc00ebcdb503b88b8f2490b8167eedd2b96a8b5a3a873b58241f003e10e55b26",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-products-savings-3ed21eac-9e5a-4f44-a659-2cf675d40a3d-edit.png",
+      "exists": true,
+      "bytes": 64855,
+      "sha256": "0c62aca297e7c047ad4c7e138ae9b869be90f29e74f108a67d8b47925b5a8e0d",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-products-savings-new.png",
+      "exists": true,
+      "bytes": 64027,
+      "sha256": "05856501c7e13c3cb74830f9ffeb29429e24c4f5a0c8560555b1f7cd9e2d2fc8",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-products.png",
+      "exists": true,
+      "bytes": 74326,
+      "sha256": "c3767958c04582d615f51d98c8050b723a6f666a26f13f27de81fb17b6a615b4",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-role.png",
+      "exists": true,
+      "bytes": 51510,
+      "sha256": "aa049e38e13140e2e5066549b4b813eec1dfae3d50acaaafdbd286a5d14a0fee",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-settings-service-provider.png",
+      "exists": true,
+      "bytes": 108692,
+      "sha256": "51ca6d835cc69d0909077028ff575f462ebe9bc887f6e343a917f640dc8f43ef",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-transaction-all-transaction.png",
+      "exists": true,
+      "bytes": 102222,
+      "sha256": "c3e259b8bc1876c62698531127bd77b299e838f459042307a3d3251c84ea1d69",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-transaction-online-transaction.png",
+      "exists": true,
+      "bytes": 100918,
+      "sha256": "dd804f33b18ca905eae4b2f15417ea4b03ff9f31a6beeea43ff71b8b23f9ae55",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/desktop-transaction-teller-transaction.png",
+      "exists": true,
+      "bytes": 99411,
+      "sha256": "cc06f831aa7c6f92614f89b176ecabbb8effd04938b1ae2f2ca441ced3d3b5ea",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-account-loan-application.png",
+      "exists": true,
+      "bytes": 27200,
+      "sha256": "525cddd310a13977d33ca3dd8247978d95db469aca1ed5f631a2c3c0ea36b893",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-account-loan.png",
+      "exists": true,
+      "bytes": 22061,
+      "sha256": "c7e707e9d0cd3e5149852362d6afbab105a5a606097a07285e1e41af24d5520a",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-account-saving.png",
+      "exists": true,
+      "bytes": 26307,
+      "sha256": "4a923af8b7ba57a9a9b64cb52e364ffa42a3767405cc02f32ab40a5aa93be13c",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-accounting-assets.png",
+      "exists": true,
+      "bytes": 30716,
+      "sha256": "ea9f3cedc2af1fd82899abe3b7a99d288d6cabefbd0108d829677b4cc2cf7cb1",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-accounting-chart-of-accounts.png",
+      "exists": true,
+      "bytes": 31962,
+      "sha256": "a44d3743a8a197346a2dbca955e0ff1ac0a1ce66bca7100e695a1c42787d985d",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-accounting-entries.png",
+      "exists": true,
+      "bytes": 28499,
+      "sha256": "edcf2f666d72d1fa2cf1dbcbf1104b98a527f48e1eb34a5510027814df1b6302",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-accounting-fixed-asset.png",
+      "exists": true,
+      "bytes": 30076,
+      "sha256": "1ce9eb406c4fc78313230fbf8039f45965a0daced074d6641577347733dfc8a4",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-accounting-ledger-entries.png",
+      "exists": true,
+      "bytes": 31076,
+      "sha256": "cc1a07c26a0576de198002c6d7087d83436b6287bd9c42e784449bc49d24ed81",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-accounting-reports.png",
+      "exists": true,
+      "bytes": 30039,
+      "sha256": "3e493fda13dc56932315b1ecdd4bd7504193fa980560d0ae2773de73b1f5d4d9",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-active-campaigns.png",
+      "exists": true,
+      "bytes": 32104,
+      "sha256": "08c90a28b12644844f25cea39a2c28b27e54b4c561a04492b930bfa2bde5b2ce",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-campaigns.png",
+      "exists": true,
+      "bytes": 33776,
+      "sha256": "84e7fe730ea484a577501c12e96297075a7ffa07f8eb092cbc2a747bd1ba7c4f",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-clients.png",
+      "exists": true,
+      "bytes": 25752,
+      "sha256": "f1cf8f084e677dbd8122c50b78ee74dd44d48854ce0a1ed98821f9d597292558",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-core-wba-business-account.png",
+      "exists": true,
+      "bytes": 30968,
+      "sha256": "56e801989962b43c702ec5fe2ac1d2e76bbad1fe5022ca349b750a277a0a92c7",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-dashboard.png",
+      "exists": true,
+      "bytes": 39633,
+      "sha256": "817ea1300d6b82f951f5b6b0436d940df9e71f9aa17948fc8a39ef91f2844a3c",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-import-account.png",
+      "exists": true,
+      "bytes": 30968,
+      "sha256": "e43e69a1e8548f397257e20d3bc9bf170145fea3f51429db6e4d0f09b1e7afcf",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-import-member.png",
+      "exists": true,
+      "bytes": 30285,
+      "sha256": "1789cfb9effc7fd68c3d089a3b66e2782675988fc45f91e354c5f92c4e674975",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-import-transaction.png",
+      "exists": true,
+      "bytes": 29536,
+      "sha256": "e614c1e8a196a6d0d3a34f4832ba982e42817c4aac2fe3f8c6dd687a98b3936c",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-messages.png",
+      "exists": true,
+      "bytes": 42237,
+      "sha256": "45efafd82c83620ce8d144bef4432de68607a3ec180dbdc52605a61219393007",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-reports-client.png",
+      "exists": true,
+      "bytes": 28600,
+      "sha256": "191b05cdd495957736b9f85560fb9fe8d8b95a66413c08250e613f6961d43662",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-reports-loan.png",
+      "exists": true,
+      "bytes": 29348,
+      "sha256": "c2790ad4cd85b8d1a05561b706aff9a2c77aa9312f3eb5ab62c9a364d6ad67f9",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-reports-msp.png",
+      "exists": true,
+      "bytes": 29300,
+      "sha256": "cb3d0990ebf7c80ffe044365af3fc762bf5a2567579694416ec688ad5816e164",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-reports-saving.png",
+      "exists": true,
+      "bytes": 30988,
+      "sha256": "6feb552cad38505a16d66538453d045e962e7348f25f15c460775ec6605b8885",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-reports-statement.png",
+      "exists": true,
+      "bytes": 30197,
+      "sha256": "78ffd86cfcc06347f0c6712c0f94cd0e2c04f16e2918e376f89af43564ae660a",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-reports-transaction.png",
+      "exists": true,
+      "bytes": 30866,
+      "sha256": "12995b97541440fe5a3651ecef1c2f726937750d321d3dd0ad70b830d298b9da",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-requests.png",
+      "exists": true,
+      "bytes": 30418,
+      "sha256": "fd659a0e5f011d9225e59c8d410b0cd1fa4a0003e33488c9e93bfcd293a331f3",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-account.png",
+      "exists": true,
+      "bytes": 31191,
+      "sha256": "0f7814cd88106fe88f2a4357fbb0a2fd65a1e8fdc982ea0aef0675a09bcb7fef",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-accounting-settings.png",
+      "exists": true,
+      "bytes": 35186,
+      "sha256": "906cfdc08785c81b1b9d5441bec5dc09769d84344681a02c42d825ba9931cfb9",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-administrator.png",
+      "exists": true,
+      "bytes": 29333,
+      "sha256": "333625113bfb4edc95875c6fd1abc99edbbd81070b597c5c0ca3992ec683f687",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-auto-debit.png",
+      "exists": true,
+      "bytes": 30161,
+      "sha256": "20e3c450d89adaf6a26e7696657375584e29d731e66dbb47be35851d443536da",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-branch.png",
+      "exists": true,
+      "bytes": 32941,
+      "sha256": "5975240ed8c198b1b8eee65a4eff6e1945d405a4bd2ff2f54f5b6a7691e9217f",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-policies.png",
+      "exists": true,
+      "bytes": 34145,
+      "sha256": "8cdb6f865c7089d76bbb97653e5266745f6867245207303938d3adf08167fd60",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-products-loan-f078e7fe-438e-4193-ae1d-15ba832fc00b-edit.png",
+      "exists": true,
+      "bytes": 39852,
+      "sha256": "e21bb884333036bb3a2d39b98e8c99dbb356a061a1be61a30de627b275384f31",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-products-loan-new.png",
+      "exists": true,
+      "bytes": 38215,
+      "sha256": "0a48391d7daeae7e4c18c827d98e441f477368803e4109b0d12555ef603cf912",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-products-savings-3ed21eac-9e5a-4f44-a659-2cf675d40a3d-edit.png",
+      "exists": true,
+      "bytes": 42450,
+      "sha256": "4243512afcdcf3147e853a76ec7ebb3397a1a6d1bb9b388ee78bec49e61b92e5",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-products-savings-new.png",
+      "exists": true,
+      "bytes": 41108,
+      "sha256": "f5b7ad6ded55ddaa93ab4c71af29c1e60930154af3c7e4b5ee724c6f1742b309",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-products.png",
+      "exists": true,
+      "bytes": 40331,
+      "sha256": "f340738413da13b73092cd54acc1a056e05f31db1858804a5d8326c43bbcc063",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-role.png",
+      "exists": true,
+      "bytes": 23233,
+      "sha256": "035f885fd3c2bbf5a1d78d90274b28cc29d237807985c1317fcfa1e1f9c759c1",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-settings-service-provider.png",
+      "exists": true,
+      "bytes": 35454,
+      "sha256": "79afcd5f6de7ef08f65308ed9f801f352e02bb20ef4512ddcd19f04d531f00ca",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-transaction-all-transaction.png",
+      "exists": true,
+      "bytes": 33496,
+      "sha256": "afccdf4aa9072298244d543984b63dd92cf3f2ae3009c30d9136082326c3d57b",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-transaction-online-transaction.png",
+      "exists": true,
+      "bytes": 33318,
+      "sha256": "5e7f473e8e7eaf55538d72eb16e28d8d2efc10e62e8e1c64788b4fb7de10f68a",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/visual-audit-2026-11-18T05-43-31-539Z/mobile-320-transaction-teller-transaction.png",
+      "exists": true,
+      "bytes": 32780,
+      "sha256": "ca485bed73a4d3d995d23ef7445082224c51cbb34ebe69c5e97b8f402258c9c9",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/coa-desktop-preview-timeout.png",
+      "exists": true,
+      "bytes": 39522,
+      "sha256": "75737c508d27c3acd07c07cf66a2c1ea4ec54ba1ed086dce3b2ab5df0f0daac8",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/coa-desktop-server-unavailable.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/coa-desktop.png",
+      "exists": true,
+      "bytes": 200465,
+      "sha256": "4ef9131ef5b727a98b44b0fe26311424b62ef30bd29594c98460ffe52b4e1545",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/entries-desktop-preview-timeout.png",
+      "exists": true,
+      "bytes": 39522,
+      "sha256": "75737c508d27c3acd07c07cf66a2c1ea4ec54ba1ed086dce3b2ab5df0f0daac8",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/entries-desktop-server-unavailable.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/entries-desktop.png",
+      "exists": true,
+      "bytes": 184197,
+      "sha256": "77393f9a155c12ba51e4c5033f0565ff2bab49373206c699622830fbf6bba413",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/footer-check-desktop.png",
+      "exists": true,
+      "bytes": 46250,
+      "sha256": "e242c52f7c762341faba044872a5e23599418380976531ea9ac730032e082765",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/footer-check-mobile.png",
+      "exists": true,
+      "bytes": 30715,
+      "sha256": "dad42f594ec496fabcd2dbe857c7fe5086ba461d18a1928122a813fd18537555",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/import-desktop-preview-timeout.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/import-desktop-server-unavailable.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/import-desktop.jpeg",
+      "exists": true,
+      "bytes": 154685,
+      "sha256": "f33c36a7f9efc804fb4318361313255af9b4e42db50b9e35787419576d5a3648",
+      "readable": true,
+      "format": "JPEG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/online-desktop-preview-timeout.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/online-desktop-server-unavailable.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/online-desktop.png",
+      "exists": true,
+      "bytes": 205325,
+      "sha256": "e0c5ec90637c3ba217194bdf88477a9662a260bde4f2738b0d138b32d0c8d075",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/teller-desktop-preview-timeout.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/teller-desktop-server-unavailable.png",
+      "exists": true,
+      "bytes": 58289,
+      "sha256": "aad9fffb1c9b2dab7a9d0de9d57024adcca4281f33bea82b8fe398abe2e1b969",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/teller-desktop.png",
+      "exists": true,
+      "bytes": 203722,
+      "sha256": "69bf12f6cae2216c52996d299b605d065122bf655d772c86b83910cb0820ebd6",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1838,
+        851
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/ui-controls/desktop-page-size-500.png",
+      "exists": true,
+      "bytes": 104173,
+      "sha256": "2dc0657c059b0acb8b703964df396f825a59af6bcdd7a9cf903628b56aa0a3e5",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/ui-controls/desktop-row-actions-closed.png",
+      "exists": true,
+      "bytes": 95693,
+      "sha256": "23a82df1ceea52382be325bd2549bc1569a22fab23cdbe85f4ed808add683b83",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/ui-controls/desktop-row-actions-open.png",
+      "exists": true,
+      "bytes": 99504,
+      "sha256": "0112fcf354aa8e0d57dc7260bd0a04bb3d69960a7ea6db8736452539d9d5e2b0",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/ui-controls/mobile-page-size-500.png",
+      "exists": true,
+      "bytes": 38089,
+      "sha256": "d2f40f40c617c994d543639f4d65f0ba4ecc09d1280989061e9141cb8c98bd45",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/ui-controls/mobile-row-actions-closed.png",
+      "exists": true,
+      "bytes": 41516,
+      "sha256": "0363980f1a533ae400e7e4d810b0e9048cc7979b68bca525de35d2f92098ba86",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    },
+    {
+      "path": "evidence/acceptance-2026-11-18/ui-controls/mobile-row-actions-open.png",
+      "exists": true,
+      "bytes": 38902,
+      "sha256": "f2d9be4aa15c6852e288897c049535c882b5e8893c326539c83257e436e20911",
+      "readable": true,
+      "format": "PNG",
+      "dimensions": [
+        320,
+        720
+      ]
+    }
+  ]
+}

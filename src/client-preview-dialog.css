@@ -34,4 +34,72 @@
 @media (forced-colors: active) {
   .client-preview-dialog :is(button, input, select):focus-visible { outline-color: Highlight; }
 }
+.client-detail-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #656165;
+  padding-bottom: 8px;
+}
+
+.client-detail-tabs button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #777;
+  background: #333033;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.client-detail-tabs button.is-active {
+  background: #006da3;
+  font-weight: 700;
+}
+
+.client-detail-tabs button:focus-visible {
+  outline: 2px solid #e6bd66;
+  outline-offset: 2px;
+}
+
+.client-detail-content {
+  min-height: 120px;
+}
+
+.client-detail-summary {
+  display: grid;
+  gap: 12px;
+}
+
+.client-detail-section h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #fff;
+}
+
+.client-detail-section dl {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 4px 8px;
+  margin: 0;
+}
+
+.client-detail-section dt {
+  color: #c1bdc1;
+  font-size: 13px;
+}
+
+.client-detail-section dd {
+  margin: 0;
+  color: #fff;
+  font-size: 13px;
+}
+
+.client-detail-empty {
+  color: #c1bdc1;
+  font-size: 13px;
+  padding: 12px 0;
+}
+
 @media (max-width: 600px) { .client-preview-fields { grid-template-columns: 1fr; } }

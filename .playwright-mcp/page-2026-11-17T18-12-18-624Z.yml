@@ -1,0 +1,149 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - img "MFSL" [ref=e6]
+    - strong [ref=e8]: AIMSCAMS Enterprise
+    - generic [ref=e9]:
+      - generic [ref=e10]:
+        - img "Tanzania" [ref=e11]
+        - text: English
+      - generic [ref=e16]: BranchDefault branch
+      - group [ref=e22]:
+        - generic "Account menu for Synthetic staff" [ref=e23] [cursor=pointer]: Synthetic staff
+  - generic [ref=e40]:
+    - complementary [ref=e41]:
+      - navigation "Main navigation" [ref=e42]:
+        - list [ref=e43]:
+          - listitem [ref=e44]:
+            - link "Dashboard" [ref=e45] [cursor=pointer]:
+              - /url: /dashboard
+          - listitem [ref=e51]:
+            - link "Client" [ref=e52] [cursor=pointer]:
+              - /url: /clients
+          - listitem [ref=e59]:
+            - button "Accounts" [expanded] [active] [ref=e60] [cursor=pointer]
+            - list [ref=e257]:
+              - listitem [ref=e258]:
+                - link "Applications" [ref=e259] [cursor=pointer]:
+                  - /url: /account/loan-application
+              - listitem [ref=e265]:
+                - link "Loans" [ref=e266] [cursor=pointer]:
+                  - /url: /account/loan
+              - listitem [ref=e271]:
+                - link "Savings" [ref=e272] [cursor=pointer]:
+                  - /url: /account/saving
+          - listitem [ref=e68]:
+            - button "Transactions" [ref=e69] [cursor=pointer]
+          - listitem [ref=e77]:
+            - button "Accounting" [ref=e78] [cursor=pointer]
+          - listitem [ref=e86]:
+            - link "Requests" [ref=e87] [cursor=pointer]:
+              - /url: /requests
+          - listitem [ref=e93]:
+            - link "Messages" [ref=e94] [cursor=pointer]:
+              - /url: /messages
+          - listitem [ref=e99]:
+            - button "Campaigns" [ref=e100] [cursor=pointer]
+          - listitem [ref=e107]:
+            - button "Reports" [ref=e108] [cursor=pointer]
+          - listitem [ref=e115]:
+            - button "Import" [ref=e116] [cursor=pointer]
+          - listitem [ref=e124]:
+            - link "Business account" [ref=e125] [cursor=pointer]:
+              - /url: /core/wba/business-account
+          - listitem [ref=e131]:
+            - button "Settings" [ref=e132] [cursor=pointer]
+      - generic [ref=e140]: AIMSCAMS Enterprise
+      - button "Collapse navigation" [expanded] [ref=e141] [cursor=pointer]
+    - main [ref=e144]:
+      - navigation "Breadcrumb" [ref=e145]:
+        - link "Home" [ref=e146] [cursor=pointer]:
+          - /url: /dashboard
+        - generic [aria-hidden] [ref=e147]: ">"
+        - generic [ref=e148]: Dashboard
+      - generic [ref=e149]:
+        - generic [ref=e150]:
+          - paragraph [ref=e151]: Workspace
+          - heading "Dashboard" [level=1] [ref=e152]
+        - generic [ref=e153]: Member totals connected · synthetic preview
+      - region "Dashboard" [ref=e154]:
+        - generic [ref=e155]:
+          - heading "Dashboard" [level=2] [ref=e156]
+          - button "Refresh" [ref=e158] [cursor=pointer]
+        - generic [ref=e159]:
+          - button "Overview" [pressed] [ref=e160] [cursor=pointer]
+          - button "Members" [ref=e161] [cursor=pointer]
+          - button "Loans" [ref=e162] [cursor=pointer]
+        - generic [ref=e163]:
+          - generic [ref=e164]:
+            - strong [ref=e165]: Member totals are connected.
+            - paragraph [ref=e166]: Other figures, filters and panels are synthetic development data for layout review.
+            - status [ref=e167]: Member data could not be read.
+          - generic [ref=e168]:
+            - generic [ref=e169]:
+              - generic [ref=e170]: Total members
+              - strong [ref=e171]: —
+              - generic [ref=e172]: Connected
+            - generic [ref=e173]:
+              - generic [ref=e174]: Outstanding loan principal
+              - strong [ref=e175]: 12,480,000
+              - generic [ref=e176]: Synthetic
+            - generic [ref=e177]:
+              - generic [ref=e178]: Principal in arrears
+              - strong [ref=e179]: 640,000
+              - generic [ref=e180]: Synthetic
+            - generic [ref=e181]:
+              - generic [ref=e182]: Clients in arrears
+              - strong [ref=e183]: "18"
+              - generic [ref=e184]: Synthetic
+          - generic [ref=e185]:
+            - generic [ref=e186]:
+              - heading "Funds" [level=3] [ref=e187]
+              - generic [ref=e188]:
+                - paragraph [ref=e189]: Synthetic development data · All filters
+                - generic [ref=e190]:
+                  - generic [ref=e191]:
+                    - term [ref=e192]: Savings deposits
+                    - definition [ref=e193]:
+                      - generic [ref=e194]: 8,200,000
+                  - generic [ref=e197]:
+                    - term [ref=e198]: Share capital
+                    - definition [ref=e199]:
+                      - generic [ref=e200]: 1,450,000
+                  - generic [ref=e203]:
+                    - term [ref=e204]: Loan principal
+                    - definition [ref=e205]:
+                      - generic [ref=e206]: 12,480,000
+            - generic [ref=e209]:
+              - heading "Savings, shares and loans" [level=3] [ref=e210]
+              - generic [ref=e211]:
+                - paragraph [ref=e212]: Synthetic development data · All filters
+                - generic [ref=e213]:
+                  - generic [ref=e214]:
+                    - term [ref=e215]: Savings accounts
+                    - definition [ref=e216]:
+                      - generic [ref=e217]: "412"
+                  - generic [ref=e220]:
+                    - term [ref=e221]: Loan accounts
+                    - definition [ref=e222]:
+                      - generic [ref=e223]: "168"
+                  - generic [ref=e226]:
+                    - term [ref=e227]: Active members
+                    - definition [ref=e228]:
+                      - generic [ref=e229]: "386"
+            - generic [ref=e232]:
+              - heading "Portfolio at risk" [level=3] [ref=e233]
+              - generic [ref=e234]:
+                - paragraph [ref=e235]: Synthetic development data · All filters
+                - generic [ref=e236]:
+                  - generic [ref=e237]:
+                    - term [ref=e238]: Low risk
+                    - definition [ref=e239]:
+                      - generic [ref=e240]: "142"
+                  - generic [ref=e243]:
+                    - term [ref=e244]: Watch list
+                    - definition [ref=e245]:
+                      - generic [ref=e246]: "21"
+                  - generic [ref=e249]:
+                    - term [ref=e250]: High risk
+                    - definition [ref=e251]:
+                      - generic [ref=e252]: "5"

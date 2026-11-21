@@ -1,0 +1,16 @@
+Command: dotnet restore backend.tests/Aimscams.Enterprise.Api.Tests.csproj --locked-mode
+Working directory: C:\Users\atili\aimscams-enterprise
+Result: failed before restoring because PATH resolved C:\Program Files\dotnet\dotnet.exe, which has no installed SDK.
+
+dotnet : The command could not be loaded, possibly because:
+  * You intended to execute a .NET application:
+      The application 'restore' does not exist.
+  * You intended to execute a .NET SDK command:
+      A compatible .NET SDK was not found.
+Requested SDK version: 10.0.404
+global.json file: C:\Users\atili\aimscams-enterprise\global.json
+Installed SDKs:
+No .NET SDKs were found.
+
+Resolution: rerun with the SDK-bearing host at C:\Users\atili\.dotnet\dotnet.exe. No global.json change was made.
+Successful rerun: acceptance-backend-restore.log

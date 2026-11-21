@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "source": "settings__first-page__default.json",
+  "privacy": "Aggregate structure only; labels and potentially identifying values withheld.",
+  "counts": {
+    "controls": 7,
+    "tabs": 3,
+    "grids": 3,
+    "gridHeaders": 0,
+    "gridRows": [
+      0,
+      0,
+      0
+    ],
+    "optionLists": 0,
+    "omittedOptions": 0,
+    "dialogs": 0,
+    "navigation": 7,
+    "measurementRoles": 7,
+    "variantRoles": 4,
+    "warnings": 6
+  },
+  "unknowns": [
+    "Page identity and purpose",
+    "Control and grid-header labels",
+    "Unopened options, forms, dialogs and tabs",
+    "Complete role and permission requirements"
+  ]
+}

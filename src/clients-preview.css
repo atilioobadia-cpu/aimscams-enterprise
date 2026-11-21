@@ -179,6 +179,19 @@
   color: var(--color-text);
 }
 
+.client-row-clickable {
+  cursor: pointer;
+}
+
+.client-row-clickable td {
+  text-decoration: none;
+}
+
+.client-row-clickable:focus-visible {
+  outline: 2px solid #e6bd66;
+  outline-offset: -2px;
+}
+
 .grid-empty {
   display: grid;
   justify-items: center;

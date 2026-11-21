@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "pages": [
+    {
+      "id": "settings__first-page",
+      "source": "settings__first-page__default.json",
+      "status": "partial",
+      "lastStep": "validated aggregate extraction",
+      "timestamp": "2026-11-16T13:34:53.910Z"
+    }
+  ]
+}
