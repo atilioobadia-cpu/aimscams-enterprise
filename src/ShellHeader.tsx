@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Building2, ChevronDown, LogOut, Mail, UserCog } from 'lucide-react';
-import logo from './assets/mfsl_logo.png';
+import logo from './assets/mfsl_logo_systm.png';
 import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
 
@@ -25,9 +25,8 @@ export default function ShellHeader() {
 
   return (
     <header className="shell-header">
-      <span className="shell-logo"><img src={logo} alt="MFSL" /></span>
       <div className="shell-brand">
-        <strong>AIMSCAMS Enterprise</strong>
+        <img className="shell-brand-logo" src={logo} alt="Mafanikio" />
       </div>
       <div className="shell-header-controls">
         <span className="shell-language">

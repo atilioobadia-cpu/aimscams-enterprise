@@ -18,10 +18,13 @@ test('shows dashboard views using only database-backed report content', async ({
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.goto('/dashboard');
-  await expect(page.locator('.shell-header').getByRole('img', { name: 'MFSL', exact: true })).toBeVisible();
+  const headerLogo = page.locator('.shell-header').getByRole('img', { name: 'Mafanikio', exact: true });
+  await expect(headerLogo).toBeVisible();
+  await expect(headerLogo).toHaveCSS('width', '90px');
+  await expect(headerLogo).toHaveAttribute('src', await page.locator('.shell-sidebar-logo').getAttribute('src') ?? '');
+  await expect(page.locator('.shell-header').getByText('AIMSCAMS Enterprise', { exact: true })).toHaveCount(0);
   await expect(page.getByText('English', { exact: true })).toBeVisible();
   await expect(page.getByText('Branch', { exact: true })).toBeVisible();
-  await expect(page.locator('.shell-logo')).toHaveCSS('border-top-color', 'rgb(17, 17, 17)');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   await expect(page.getByText('No records in the current branch scope.')).toBeVisible();
   await expect(page.locator('.dashboard-filters')).toHaveCount(0);
