@@ -84,11 +84,6 @@ export default function ClientsPreview() {
         <div className="shell-panel-header">
           <h2 id="clients-title">Clients register</h2>
           <div className="panel-actions">
-            {!loading && !error && (
-              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
-                <TableColumnsSplit size={16} aria-hidden="true" />
-              </button>
-            )}
             {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
             {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
           </div>
@@ -121,6 +116,9 @@ export default function ClientsPreview() {
               </select>
             </label>
             <button type="button" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}>Clear filters</button>
+            <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+              <TableColumnsSplit size={16} aria-hidden="true" />
+            </button>
           </div>
         )}
         {loading && <p className="clients-state" role="status">Loading clients…</p>}
@@ -165,7 +163,7 @@ export default function ClientsPreview() {
                       {colVisible('KYC status') && <td>Not displayed</td>}
                       {colVisible('Date of joining') && <td>Not displayed</td>}
                       {colVisible('Group name') && <td>Not displayed</td>}
-                      <td><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} /></td>
+                      <td onClick={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} /></td>
                     </tr>
                   );
                 })}
