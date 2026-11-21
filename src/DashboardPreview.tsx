@@ -240,6 +240,13 @@ function groupDigits(value: string): string {
   return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+function formatKiloMega(value: string): string {
+  const num = Number(value);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return groupDigits(value);
+}
+
 function DashboardBarChart({ title, chart }: { title: string; chart: DashboardChart }) {
   const series = chart.series;
   if (!series.length) {
@@ -298,7 +305,7 @@ function DashboardBarChart({ title, chart }: { title: string; chart: DashboardCh
                       data-series={currentSeries.label}
                     />
                     <text className="dashboard-chart-value" x={x + barWidth / 2} y={Math.max(y - 5, 13)} textAnchor="middle">
-                      {groupDigits(currentSeries.values[index])}
+                      {formatKiloMega(currentSeries.values[index])}
                     </text>
                   </g>
                 );
