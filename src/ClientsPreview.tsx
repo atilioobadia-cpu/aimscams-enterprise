@@ -3,6 +3,7 @@ import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import ClientPreviewDialog from './ClientPreviewDialog';
+import GroupPreviewDialog from './GroupPreviewDialog';
 
 type Client = {
   id: string;
@@ -22,6 +23,7 @@ export default function ClientsPreview() {
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [showPreview, setShowPreview] = useState(false);
+  const [showGroupPreview, setShowGroupPreview] = useState(false);
   const query = search.trim().toLocaleLowerCase();
   const filteredClients = clients.filter((client) => {
     const matchesSearch = [client.fullName, client.referenceNo, client.phone, client.email]
@@ -64,6 +66,7 @@ export default function ClientsPreview() {
         <div className="shell-panel-header">
           <h2 id="clients-title">Clients register</h2>
           {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
+          {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
         </div>
         {!loading && !error && (
           <div className="clients-filters">
@@ -110,6 +113,7 @@ export default function ClientsPreview() {
         )}
       </section>
       {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
+      {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
     </>
   );
 }
