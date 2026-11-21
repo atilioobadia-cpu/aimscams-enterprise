@@ -226,15 +226,18 @@ export default function LoanApplicationsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Loan applications">
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
+        <div className="shell-panel-header">
+          <h2 id="loan-applications-title">Loan applications</h2>
+          <div className="panel-actions">
+            <button type="button" className="button-primary" onClick={() => setShowForm(true)}>New loan application</button>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
           {(['pending', 'approved', 'all'] as const).map((t) => (
             <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setPage(1); }}>
               {t === 'pending' ? 'Pending' : t === 'approved' ? 'Approved' : 'All'}
             </button>
           ))}
-          <button type="button" className="button-primary" onClick={() => setShowForm(true)}>
-            New loan application
-          </button>
         </div>
         <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
           <label>Search loaded applications
