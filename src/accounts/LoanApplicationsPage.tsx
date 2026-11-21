@@ -227,8 +227,7 @@ export default function LoanApplicationsPage() {
       </div>
       <section className="shell-panel" aria-label="Loan applications">
         <div className="shell-panel-header">
-          <h2 id="loan-applications-title">Loan applications</h2>
-          <div className="panel-actions">
+          <div className="panel-actions" style={{ marginLeft: 'auto' }}>
             <button type="button" className="button-primary" onClick={() => setShowForm(true)}>New loan application</button>
           </div>
         </div>
@@ -314,7 +313,9 @@ export default function LoanApplicationsPage() {
                 </tbody>
               </table>
               {visibleRows.length === 0 && (
-                <p className="clients-state" role="status">No loan applications match the filters.</p>
+                <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
+                  <p className="clients-state" role="status" style={{ textAlign: 'center' }}>No loan applications match the filters.</p>
+                </div>
               )}
             </div>
             {pagination}
