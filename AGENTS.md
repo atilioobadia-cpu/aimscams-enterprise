@@ -23,3 +23,18 @@ forms, dialogs, and shared controls.
 - Match the height of fields and buttons to the 32px client table data row.
   Avoid mouse-click field highlights while retaining a visible keyboard focus
   indicator.
+
+## System-wide page layout
+
+- Use the Clients register as the reference layout for all list pages: a blue
+  panel header with a bold white title on the left and action buttons grouped
+  on the right, followed by filter controls, then a single-line data grid with
+  horizontal scroll, column visibility toggle and row actions.
+- Keep the same filter row pattern: search input, type/status selectors, clear
+  filters button, and a column-visibility toggle after clear filters.
+- Use the same tab pattern (Pending/Approved/All or equivalent) above the
+  filter row when status filtering is needed.
+- Apply the same dialog pattern for all create/edit forms: fixed, non-draggable,
+  red X close button at top right, 32px fields, neutral borders, no border
+  radius, Back/Next navigation for multi-section forms, and a disabled
+  Create/Save button when the backend is not connected.
