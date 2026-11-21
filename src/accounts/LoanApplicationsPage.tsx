@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { usePagedRows } from '../ui/Pagination';
-import { PageHeader } from '../ui/PageHeader';
+
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
+import '../accounts/loan-applications.css';
 
 type LoanApplicationView = {
   id: string;
@@ -200,7 +201,11 @@ export default function LoanApplicationsPage() {
 
   return (
     <>
-      <PageHeader title="Loan applications" trail={[{ label: 'Accounts' }, { label: 'Applications' }]} />
+      <div className="shell-heading">
+        <div>
+          <h1>Loan applications</h1>
+        </div>
+      </div>
       <section className="shell-panel" aria-label="Loan applications">
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
           {(['pending', 'approved', 'all'] as const).map((t) => (
@@ -225,8 +230,8 @@ export default function LoanApplicationsPage() {
           <EmptyState title="No loan applications." description="No loan applications match this filter." />
         ) : (
           <>
-            <div className="branch-table-wrap">
-              <table className="branch-table">
+            <div className="loan-applications-table-wrap">
+              <table className="loan-applications-table">
                 <caption className="visually-hidden">Loan applications</caption>
                 <thead>
                   <tr>
@@ -289,9 +294,12 @@ export default function LoanApplicationsPage() {
       </section>
 
       {showForm && (
-        <div className="modal-backdrop">
-          <div className="modal" style={{ maxWidth: 720, maxHeight: '90vh', overflow: 'auto' }}>
+        <dialog className="loan-application-dialog" open>
+          <div className="loan-application-header">
             <h2>New loan application</h2>
+            <button type="button" className="loan-application-close" onClick={() => setShowForm(false)} aria-label="Close" title="Close">&times;</button>
+          </div>
+          <div className="loan-application-body">
             <form onSubmit={handleSubmit}>
               <fieldset>
                 <legend>Details</legend>
@@ -370,15 +378,14 @@ export default function LoanApplicationsPage() {
                 <label>Remarks<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
-              <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-                <button type="button" className="button-secondary" onClick={() => setShowForm(false)}>Cancel</button>
+              <div className="loan-application-actions">
                 <button type="submit" className="button-primary" disabled={saving}>
                   {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </dialog>
       )}
     </>
   );

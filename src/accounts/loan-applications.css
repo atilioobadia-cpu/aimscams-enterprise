@@ -1,0 +1,218 @@
+/* Loan applications �?" clean styling matching system standards */
+
+.loan-applications-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.loan-applications-header h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.loan-applications-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: var(--space-3);
+}
+
+.loan-applications-tabs button {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid #777;
+  background: #333033;
+  color: #fff;
+  cursor: pointer;
+  font-size: var(--font-size-small);
+}
+
+.loan-applications-tabs button.is-active {
+  background: #006da3;
+  font-weight: 700;
+}
+
+.loan-applications-tabs button:focus-visible {
+  outline: 2px solid #e6bd66;
+  outline-offset: 2px;
+}
+
+.loan-applications-table-wrap {
+  overflow-x: auto;
+  background: var(--color-surface);
+}
+
+.loan-applications-table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  font-size: var(--font-size-base);
+  text-align: left;
+}
+
+.loan-applications-table th {
+  height: var(--grid-header-height);
+  padding: 0 var(--space-3);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.loan-applications-table th:last-child {
+  border-right: 0;
+}
+
+.loan-applications-table td {
+  height: var(--grid-row-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.loan-applications-table tbody tr:hover {
+  background: var(--color-surface-4);
+}
+
+.loan-applications-table tbody tr:hover td {
+  color: var(--color-text);
+}
+
+.loan-applications-table tbody tr {
+  cursor: pointer;
+}
+
+.loan-applications-table tbody tr td {
+  cursor: pointer;
+}
+
+.loan-application-dialog {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid #777;
+  background: #2e2b2e;
+  color: #fff;
+  overflow: auto;
+}
+
+.loan-application-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+
+.loan-application-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #006da3;
+  color: #fff;
+}
+
+.loan-application-header h2 { margin: 0; font-size: 18px; }
+
+.loan-application-close {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid #777;
+  background: #333033;
+  color: #ff4444;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loan-application-close:hover { background: #442222; }
+.loan-application-close:focus-visible { outline: 2px solid #e6bd66; outline-offset: 2px; }
+
+.loan-application-body { padding: 12px; }
+
+.loan-application-body fieldset {
+  border: 1px solid #656165;
+  margin-bottom: 12px;
+  padding: 8px 12px 12px;
+}
+
+.loan-application-body legend {
+  padding: 0 6px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.loan-application-body label {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 8px;
+  color: #fff;
+  font-size: var(--font-size-small);
+}
+
+.loan-application-body input,
+.loan-application-body select,
+.loan-application-body textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 4px 6px;
+  border: 1px solid #777;
+  background: #333033;
+  color: #fff;
+  color-scheme: dark;
+  font-size: var(--font-size-small);
+}
+
+.loan-application-body textarea {
+  height: 64px;
+  resize: vertical;
+}
+
+.loan-application-body input:disabled,
+.loan-application-body select:disabled {
+  color: #c1bdc1;
+  border-color: #777;
+}
+
+.loan-application-body :is(input, select, textarea):focus-visible:not([data-pointer-focus]) {
+  outline: 2px solid #e6bd66;
+  outline-offset: 2px;
+}
+
+.loan-application-body :is(input, select, textarea)[data-pointer-focus]:focus {
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .loan-application-body :is(input, select, textarea):focus-visible { outline-color: Highlight; }
+}
+
+.loan-application-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.loan-application-dialog button {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+}
+
+@media (max-width: 600px) {
+  .loan-application-body label { grid-template-columns: 1fr; }
+}
