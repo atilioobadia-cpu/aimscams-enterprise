@@ -61,7 +61,8 @@ type ReportState =
 
 type ViewDefinition = {
   metrics: readonly { key: MetricKey; label: string }[];
-  charts: readonly { key: ChartKey | null; title: string; labels: string[]; seriesLabels: string[]; format: ValueFormat }[];
+  charts: readonly ChartKey[];
+  extraCharts: readonly { title: string; labels: string[]; seriesLabels: string[]; format: ValueFormat; backendKey: ChartKey | null }[];
 };
 
 const viewContent: Record<View, ViewDefinition> = {
@@ -72,13 +73,8 @@ const viewContent: Record<View, ViewDefinition> = {
       { key: 'newMembersThisMonth', label: 'New members this month' },
       { key: 'loansDisbursed', label: 'Loans disbursed' },
     ],
-    charts: [
-      { key: 'membersGrowth', title: 'Members growth (cumulative)', labels: [], seriesLabels: [], format: 'count' },
-      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month', labels: [], seriesLabels: [], format: 'minor-units' },
-      { key: null, title: 'Funds in vs funds out', labels: ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], seriesLabels: ['Funds in', 'Funds out'], format: 'minor-units' },
-      { key: null, title: 'Total savings, shares & loans', labels: ['Savings', 'Shares', 'Loans'], seriesLabels: ['Value'], format: 'minor-units' },
-      { key: null, title: 'Risk snapshot: PAR buckets', labels: ['Current', '1-30 days', '31-90 days', '90+ days'], seriesLabels: ['Amount'], format: 'minor-units' },
-    ],
+    charts: ['membersGrowth', 'loanDisbursementsByMonth'],
+    extraCharts: [],
   },
   Members: {
     metrics: [
@@ -88,11 +84,8 @@ const viewContent: Record<View, ViewDefinition> = {
       { key: 'membersWithActiveLoans', label: 'Members with active loan records' },
       { key: 'clientsWithOverdueLoanAccounts', label: 'Clients with overdue loan accounts' },
     ],
-    charts: [
-      { key: 'membersGrowth', title: 'Members growth (cumulative)', labels: [], seriesLabels: [], format: 'count' },
-      { key: 'clientsByStatus', title: 'Clients by status', labels: [], seriesLabels: [], format: 'count' },
-      { key: null, title: 'Loan participation', labels: ['With active loans', 'Without active loans'], seriesLabels: ['Members'], format: 'count' },
-    ],
+    charts: ['membersGrowth', 'clientsByStatus'],
+    extraCharts: [],
   },
   Loans: {
     metrics: [
@@ -100,13 +93,8 @@ const viewContent: Record<View, ViewDefinition> = {
       { key: 'amountDisbursedMinor', label: 'Amount disbursed (minor units)' },
       { key: 'loanApplicationsRecorded', label: 'Loan applications recorded' },
     ],
-    charts: [
-      { key: 'loanDisbursementsByMonth', title: 'Loans disbursed by month', labels: [], seriesLabels: [], format: 'minor-units' },
-      { key: 'loanDisbursementsByProduct', title: 'Disbursements by product', labels: [], seriesLabels: [], format: 'minor-units' },
-      { key: 'loanApplicationStages', title: 'Loan application stages', labels: [], seriesLabels: [], format: 'count' },
-      { key: null, title: 'Loan defaults by product', labels: [], seriesLabels: ['Defaults'], format: 'count' },
-      { key: null, title: 'PAR by aging buckets', labels: ['Current', '1-30 days', '31-90 days', '90+ days'], seriesLabels: ['Amount'], format: 'minor-units' },
-    ],
+    charts: ['loanDisbursementsByMonth', 'loanDisbursementsByProduct', 'loanApplicationStages'],
+    extraCharts: [],
   },
 };
 
@@ -202,26 +190,6 @@ function groupDigits(value: string): string {
   return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-function formatKiloMega(value: string): string {
-  const num = Number(value);
-  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
-  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
-  return groupDigits(value);
-}
-
-function makeEmptyChart(labels: string[], seriesLabels: string[], format: ValueFormat): DashboardChart {
-  return {
-    state: 'ready',
-    labels,
-    series: seriesLabels.map((label) => ({
-      label,
-      values: labels.map(() => '0'),
-      format,
-    })),
-    reason: null,
-  };
-}
-
 function DashboardBarChart({ title, chart }: { title: string; chart: DashboardChart }) {
   const series = chart.series;
   if (!series.length || !chart.labels.length) {
@@ -281,7 +249,7 @@ function DashboardBarChart({ title, chart }: { title: string; chart: DashboardCh
                       data-series={currentSeries.label}
                     />
                     <text className="dashboard-chart-value" x={x + barWidth / 2} y={Math.max(y - 5, 13)} textAnchor="middle">
-                      {formatKiloMega(currentSeries.values[index])}
+                      {groupDigits(currentSeries.values[index])}
                     </text>
                   </g>
                 );
@@ -369,22 +337,14 @@ export default function DashboardPreview() {
       ? 'No records in the current branch scope.'
       : 'Showing records in your granted branch scope.';
 
-  // Build chart list: use backend data if available, otherwise show 0/empty
-  const charts = content.charts.map(({ key, title, labels, seriesLabels, format }) => {
-    if (key !== null && report?.charts[key]) {
-      return { title, chart: report.charts[key] };
-    }
-    // Only show empty charts when report is ready (not on error)
-    if (report !== null) {
-      if (key !== null) {
-        return { title, chart: makeEmptyChart(labels.length ? labels : ['No data'], seriesLabels.length ? seriesLabels : ['Value'], format) };
-      }
-      if (labels.length > 0 && seriesLabels.length > 0) {
-        return { title, chart: makeEmptyChart(labels, seriesLabels, format) };
-      }
-    }
-    return { title, chart: null };
-  });
+  // Chart title mapping
+  const chartTitles: Record<string, string> = {
+    membersGrowth: 'Members growth (cumulative)',
+    loanDisbursementsByMonth: 'Loans disbursed by month',
+    loanDisbursementsByProduct: 'Disbursements by product',
+    loanApplicationStages: 'Loan application stages',
+    clientsByStatus: 'Clients by status',
+  };
 
   return (
     <>
@@ -440,20 +400,24 @@ export default function DashboardPreview() {
             ))}
           </div>
           <div className="dashboard-panels">
-            {charts.map(({ title, chart }) => (
-              <section className="dashboard-data-panel" key={title}>
-                <h3>{title}</h3>
-                <div className="dashboard-panel-body">
-                  {chart ? (
-                    <DashboardBarChart title={title} chart={chart} />
-                  ) : (
-                    <p className="dashboard-panel-note">
-                      {reportState.kind === 'loading' ? 'Loading database report.' : 'No data available.'}
-                    </p>
-                  )}
-                </div>
-              </section>
-            ))}
+            {content.charts.map((chartKey) => {
+              const title = chartTitles[chartKey] || chartKey;
+              const chart = report?.charts[chartKey] ?? null;
+              return (
+                <section className="dashboard-data-panel" key={chartKey}>
+                  <h3>{title}</h3>
+                  <div className="dashboard-panel-body">
+                    {chart ? (
+                      <DashboardBarChart title={title} chart={chart} />
+                    ) : (
+                      <p className="dashboard-panel-note">
+                        {reportState.kind === 'loading' ? 'Loading database report.' : 'No data available (0).'}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       </section>
