@@ -3,6 +3,8 @@ import ShellHeader from './ShellHeader';
 import ShellSidebar from './ShellSidebar';
 import SessionLockOverlay from './SessionLockOverlay';
 import { useSessionState } from './useSessionState';
+import { useRouter } from './routing/router';
+import { useAuth } from './session/AuthProvider';
 import './dashboard-preview.css';
 
 type ShellLayoutProps = {
@@ -13,6 +15,8 @@ type ShellLayoutProps = {
 export default function ShellLayout({ currentPath, children }: ShellLayoutProps) {
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   const { state } = useSessionState();
+  const { signOut } = useAuth();
+  const { navigate } = useRouter();
 
   async function handleUnlock(password: string) {
     const res = await fetch('/api/auth/session/unlock', {
@@ -29,8 +33,8 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    window.location.href = '/access';
+    await signOut();
+    navigate('/access', { replace: true });
   }
 
   const locked = state === 'Locked' || state === 'ReauthenticationRequired';

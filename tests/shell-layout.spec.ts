@@ -1,13 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockSignedIn } from './helpers/session';
 
 const ROUTES = ['/dashboard', '/clients'] as const;
 
 async function mockApi(page: Page) {
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
-  await page.route('**/api/clients**', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
-  }));
+  await mockSignedIn(page);
 }
 
 async function openShell(page: Page, route: string) {
@@ -17,6 +14,24 @@ async function openShell(page: Page, route: string) {
   const expand = page.getByRole('button', { name: 'Expand navigation' });
   if ((await expand.count()) > 0) await expand.click();
 }
+
+test('navigation keeps the shell mounted and supports browser history', async ({ page }) => {
+  await openShell(page, '/dashboard');
+  await page.getByRole('button', { name: 'Accounts', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Accounts', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  let documentRequests = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentRequests += 1;
+  });
+  await page.getByRole('link', { name: 'Client', exact: true }).click();
+  await expect(page).toHaveURL(/\/clients$/);
+  await expect(page.getByRole('heading', { name: 'Clients', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accounts', exact: true })).toHaveAttribute('aria-expanded', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+  expect(documentRequests).toBe(0);
+});
 
 async function expandGroups(page: Page) {
   for (let i = 0; i < 40; i += 1) {

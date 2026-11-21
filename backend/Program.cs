@@ -278,16 +278,22 @@ app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, Ca
     await sessions.LogoutAsync(cancellationToken);
     return Results.Ok();
 }).RequireAuthorization();
-app.MapGet("/api/auth/me", (HttpContext context) =>
+app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     var identity = context.User.Identity as ClaimsIdentity;
+    var userIdText = identity?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    Guid.TryParse(userIdText, out var userId);
+    var permissions = userId == Guid.Empty
+        ? (IReadOnlyList<string>)[]
+        : await grants.GetPermissionCodesAsync(userId, cancellationToken);
     return Results.Ok(new
     {
-        userId = identity?.FindFirst(ClaimTypes.NameIdentifier)?.Value,
+        userId = userIdText,
         authenticated = identity?.IsAuthenticated ?? false,
         name = identity?.FindFirst(ClaimTypes.Name)?.Value,
-        email = identity?.FindFirst(ClaimTypes.Email)?.Value
+        email = identity?.FindFirst(ClaimTypes.Email)?.Value,
+        permissions
     });
 }).RequireAuthorization();
 

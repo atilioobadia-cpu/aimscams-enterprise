@@ -54,4 +54,29 @@ public class RoleGrantReaderTests
         Assert.Empty(await reader.GetGrantsAsync(Guid.NewGuid(), "dashboard.view", CancellationToken.None));
         Assert.Empty(await reader.GetGrantsAsync(userId, "", CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Lists_distinct_permission_codes_only_within_the_users_institution()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var otherInstitution = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var role = Guid.NewGuid();
+        db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, UserName = "synthetic", NormalizedUserName = "SYNTHETIC" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
+        db.RoleAccessGrants.AddRange(
+            new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "clients.view" },
+            new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, BranchId = branch, Permission = "loans.view" },
+            new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "clients.view" },
+            new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = otherInstitution, InstitutionWide = true, Permission = "settings.branch.view" });
+        await db.SaveChangesAsync();
+
+        var permissions = await new RoleGrantReader(db).GetPermissionCodesAsync(userId, CancellationToken.None);
+
+        Assert.Equal(["clients.view", "loans.view"], permissions);
+    }
 }

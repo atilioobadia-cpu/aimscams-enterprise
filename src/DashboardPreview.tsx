@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import ShellLayout from './ShellLayout';
+import { apiGet, isApiError } from './api/client';
+import { Link } from './routing/router';
 
 const views = ['Overview', 'Members', 'Loans'] as const;
 type View = (typeof views)[number];
@@ -44,17 +45,17 @@ export default function DashboardPreview() {
 
   const loadMembers = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch('/api/dashboard/members', { credentials: 'include', signal });
-      if (signal?.aborted) return;
-      if (!response.ok) {
-        setMembers({ kind: 'error', message: response.status === 401 ? 'Sign in to view member data.' :
-          response.status === 403 ? 'You do not have access to member data.' : 'Member data could not be loaded.' });
-        return;
-      }
-      const result: unknown = await response.json();
+      const result = await apiGet<unknown>('/api/dashboard/members', signal);
       if (!signal?.aborted) setMembers(parseMemberSummary(result));
-    } catch {
-      if (!signal?.aborted) setMembers({ kind: 'error', message: 'Member data could not be loaded.' });
+    } catch (error) {
+      if (signal?.aborted) return;
+      const status = isApiError(error) ? error.status : null;
+      setMembers({
+        kind: 'error',
+        message: status === 401 ? 'Sign in to view member data.'
+          : status === 403 ? 'You do not have access to member data.'
+          : 'Member data could not be loaded.',
+      });
     }
   }, []);
 
@@ -65,9 +66,9 @@ export default function DashboardPreview() {
   }, [loadMembers]);
 
   return (
-    <ShellLayout currentPath="/dashboard">
+    <>
       <nav className="shell-breadcrumb" aria-label="Breadcrumb">
-        <a href="/">Home</a>
+        <Link to="/dashboard">Home</Link>
         <span aria-hidden="true">&gt;</span>
         <span className="shell-breadcrumb-current">Dashboard</span>
       </nav>
@@ -124,6 +125,6 @@ export default function DashboardPreview() {
           </div>
         </div>
       </section>
-    </ShellLayout>
+    </>
   );
 }

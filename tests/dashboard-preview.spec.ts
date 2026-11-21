@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { mockSignedIn } from './helpers/session';
 
 test('shows a collapsible navigation and honest dashboard views', async ({ page }, testInfo) => {
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
-  }));
+  await mockSignedIn(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -50,13 +48,8 @@ test('shows a collapsible navigation and honest dashboard views', async ({ page 
 });
 
 test('signed-in header shows profile and handles failed logout', async ({ page }, testInfo) => {
-  await page.route('**/api/auth/me', (route) => route.fulfill({
-    json: { authenticated: true, userId: 'synthetic', name: 'Synthetic staff', email: 'staff@example.invalid' },
-  }));
+  await mockSignedIn(page, { name: 'Synthetic staff', email: 'staff@example.invalid' });
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 500 }));
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
-  }));
   await page.goto('/dashboard');
   const profile = page.getByLabel('Account menu for Synthetic staff');
   await expect(profile).toBeVisible();
@@ -77,13 +70,8 @@ test('signed-in header shows profile and handles failed logout', async ({ page }
 });
 
 test('successful profile logout returns to sign in', async ({ page }) => {
-  await page.route('**/api/auth/me', (route) => route.fulfill({
-    json: { authenticated: true, userId: 'synthetic', name: 'Synthetic staff' },
-  }));
+  await mockSignedIn(page, { name: 'Synthetic staff' });
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 200 }));
-  await page.route('**/api/dashboard/members', (route) => route.fulfill({
-    json: { totalMembers: '0', activeMembers: '0' },
-  }));
   await page.goto('/dashboard');
   await page.getByLabel('Account menu for Synthetic staff').click();
   await page.getByRole('button', { name: 'Log out' }).click();
@@ -91,6 +79,7 @@ test('successful profile logout returns to sign in', async ({ page }) => {
 });
 
 test('shows returned member figures rather than an empty state', async ({ page }, testInfo) => {
+  await mockSignedIn(page);
   await page.route('**/api/dashboard/members', (route) => route.fulfill({
     json: { totalMembers: '3', activeMembers: '2' },
   }));
@@ -103,7 +92,7 @@ test('shows returned member figures rather than an empty state', async ({ page }
 });
 
 test('shows zero member totals when the report succeeds with an empty scope', async ({ page }, testInfo) => {
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { authenticated: false } }));
+  await mockSignedIn(page);
   await page.route('**/api/dashboard/members', (route) => route.fulfill({
     json: { totalMembers: '0', activeMembers: '0' },
   }));
@@ -116,6 +105,7 @@ test('shows zero member totals when the report succeeds with an empty scope', as
 });
 
 test('rejects invalid member data instead of showing zero', async ({ page }) => {
+  await mockSignedIn(page);
   await page.route('**/api/dashboard/members', (route) => route.fulfill({
     json: { totalMembers: '1', activeMembers: '2' },
   }));
@@ -125,6 +115,7 @@ test('rejects invalid member data instead of showing zero', async ({ page }) => 
 });
 
 test('shows denied access rather than no data', async ({ page }) => {
+  await mockSignedIn(page);
   await page.route('**/api/dashboard/members', (route) => route.fulfill({ status: 403 }));
   await page.goto('/dashboard');
   await expect(page.getByText('You do not have access to member data.')).toBeVisible();
@@ -132,6 +123,7 @@ test('shows denied access rather than no data', async ({ page }) => {
 });
 
 test('shows the original navigation groups and their unavailable destinations', async ({ page }, testInfo) => {
+  await mockSignedIn(page);
   await page.goto('/dashboard');
   const expand = page.getByRole('button', { name: 'Expand navigation' });
   if (await expand.isVisible()) await expand.click();
