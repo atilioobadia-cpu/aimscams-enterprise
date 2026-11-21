@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
+import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
+import { Columns3 } from 'lucide-react';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 
@@ -15,6 +17,8 @@ type Client = {
   email: string | null;
 };
 
+const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID', 'Type', 'Phone number', 'Email address', 'Status', 'KYC status', 'Date of joining', 'Group name'] as const;
+
 export default function ClientsPreview() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,6 +28,8 @@ export default function ClientsPreview() {
   const [status, setStatus] = useState('');
   const [showPreview, setShowPreview] = useState(false);
   const [showGroupPreview, setShowGroupPreview] = useState(false);
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const query = search.trim().toLocaleLowerCase();
   const filteredClients = clients.filter((client) => {
     const matchesSearch = [client.fullName, client.referenceNo, client.phone, client.email]
@@ -55,6 +61,16 @@ export default function ClientsPreview() {
     return () => controller.abort();
   }, []);
 
+  function toggleColumn(column: string) {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  const colVisible = (name: string) => visibleColumns.has(name);
+
   return (
     <>
       <div className="shell-heading">
@@ -65,9 +81,26 @@ export default function ClientsPreview() {
       <section className="shell-panel" aria-labelledby="clients-title">
         <div className="shell-panel-header">
           <h2 id="clients-title">Clients register</h2>
-          {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
-          {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
+          <div className="panel-actions">
+            {!loading && !error && (
+              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+                <Columns3 size={16} aria-hidden="true" />
+              </button>
+            )}
+            {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
+            {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
+          </div>
         </div>
+        {showColumnMenu && !loading && !error && (
+          <div className="clients-column-menu">
+            {ALL_COLUMNS.map((column) => (
+              <label key={column} className="clients-column-option">
+                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+                {column}
+              </label>
+            ))}
+          </div>
+        )}
         {!loading && !error && (
           <div className="clients-filters">
             <label>Search loaded clients
@@ -97,15 +130,43 @@ export default function ClientsPreview() {
             <table className="data-grid">
               <thead>
                 <tr>
-                  <th scope="col">Member ID</th><th scope="col">Full name</th><th scope="col">Reference number</th><th scope="col">National ID</th><th scope="col">Type</th><th scope="col">Phone number</th><th scope="col">Email address</th><th scope="col">Status</th><th scope="col">KYC status</th><th scope="col">Date of joining</th><th scope="col">Group name</th>
+                  {colVisible('Member ID') && <th scope="col">Member ID</th>}
+                  {colVisible('Full name') && <th scope="col">Full name</th>}
+                  {colVisible('Reference number') && <th scope="col">Reference number</th>}
+                  {colVisible('National ID') && <th scope="col">National ID</th>}
+                  {colVisible('Type') && <th scope="col">Type</th>}
+                  {colVisible('Phone number') && <th scope="col">Phone number</th>}
+                  {colVisible('Email address') && <th scope="col">Email address</th>}
+                  {colVisible('Status') && <th scope="col">Status</th>}
+                  {colVisible('KYC status') && <th scope="col">KYC status</th>}
+                  {colVisible('Date of joining') && <th scope="col">Date of joining</th>}
+                  {colVisible('Group name') && <th scope="col">Group name</th>}
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((c) => (
-                  <tr key={c.id}>
-                    <td>Not displayed</td><td>{c.fullName}</td><td>{c.referenceNo}</td><td>Not displayed</td><td>{c.clientType}</td><td>{c.phone ?? '—'}</td><td>{c.email ?? '—'}</td><td>{c.status}</td><td>Not displayed</td><td>Not displayed</td><td>Not displayed</td>
-                  </tr>
-                ))}
+                {visibleRows.map((c) => {
+                  const actions: RowAction[] = [
+                    { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => {} },
+                    { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
+                  ];
+                  return (
+                    <tr key={c.id}>
+                      {colVisible('Member ID') && <td>Not displayed</td>}
+                      {colVisible('Full name') && <td>{c.fullName}</td>}
+                      {colVisible('Reference number') && <td>{c.referenceNo}</td>}
+                      {colVisible('National ID') && <td>Not displayed</td>}
+                      {colVisible('Type') && <td>{c.clientType}</td>}
+                      {colVisible('Phone number') && <td>{c.phone ?? '—'}</td>}
+                      {colVisible('Email address') && <td>{c.email ?? '—'}</td>}
+                      {colVisible('Status') && <td>{c.status}</td>}
+                      {colVisible('KYC status') && <td>Not displayed</td>}
+                      {colVisible('Date of joining') && <td>Not displayed</td>}
+                      {colVisible('Group name') && <td>Not displayed</td>}
+                      <td><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {pagination}

@@ -113,6 +113,28 @@
   min-width: 220px;
 }
 
+.clients-column-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+
+.clients-column-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.clients-column-option input {
+  margin: 0;
+}
+
 .grid-wrap {
   overflow-x: auto;
   background: var(--color-surface);
