@@ -10,9 +10,6 @@ export default function CampaignsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Campaigns">
-        <div className="shell-panel-header">
-          <h2 id="campaigns-title">Campaigns</h2>
-        </div>
         <div className="campaigns-page-content">
           <div>
             <h2>Recommended campaigns</h2>
