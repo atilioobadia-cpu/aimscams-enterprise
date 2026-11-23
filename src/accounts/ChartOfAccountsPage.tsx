@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { coaSeedData } from './coa-data';
 import '../accounts/loan-applications.css';
+import CoaDialog from './CoaDialog';
 
 type CoaNode = {
   id: string;
@@ -162,6 +163,8 @@ export default function ChartOfAccountsPage() {
   const [selectedNode, setSelectedNode] = useState<CoaNode | null>(null);
   const [view, setView] = useState<'tree' | 'statement'>('tree');
   const [editingNode, setEditingNode] = useState<CoaNode | null>(null);
+  const [showAddGroup, setShowAddGroup] = useState(false);
+  const [showAddLedger, setShowAddLedger] = useState(false);
   const tree = buildTree(coaSeedData);
 
   function handleSelect(node: CoaNode) {
@@ -244,8 +247,8 @@ export default function ChartOfAccountsPage() {
         <div className="shell-panel-header">
           <h2 id="coa-title">Chart of accounts</h2>
           <div className="panel-actions">
-            <button type="button" className="button-secondary">Add Groups</button>
-            <button type="button" className="button-secondary">Add Ledgers</button>
+            <button type="button" className="button-secondary" onClick={() => setShowAddGroup(true)}>Add Groups</button>
+            <button type="button" className="button-secondary" onClick={() => setShowAddLedger(true)}>Add Ledgers</button>
             <button type="button" className="button-secondary">Manage categories</button>
           </div>
         </div>
@@ -270,6 +273,9 @@ export default function ChartOfAccountsPage() {
           ))}
         </div>
       </section>
+
+      {showAddGroup && <CoaDialog mode="group" onClose={() => setShowAddGroup(false)} />}
+      {showAddLedger && <CoaDialog mode="ledger" onClose={() => setShowAddLedger(false)} />}
 
       {editingNode && (
         <dialog className="loan-application-dialog" open>
