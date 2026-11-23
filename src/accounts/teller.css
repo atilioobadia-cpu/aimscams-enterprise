@@ -1,0 +1,104 @@
+/* Teller transactions — clean styling matching system standards */
+
+.teller-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.teller-category {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: var(--space-3);
+  border: 1px solid #777;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+  font-size: var(--font-size-base);
+}
+
+.teller-category:hover {
+  background: var(--color-surface-3);
+}
+
+.teller-category:focus-visible {
+  outline: 2px solid #e6bd66;
+  outline-offset: 2px;
+}
+
+.teller-category-name {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.teller-category-desc {
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.teller-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-2);
+}
+
+.teller-type {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid #777;
+  background: #333033;
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  font-size: var(--font-size-small);
+}
+
+.teller-type:hover {
+  background: var(--color-surface-3);
+}
+
+.teller-type:focus-visible {
+  outline: 2px solid #e6bd66;
+  outline-offset: 2px;
+}
+
+.teller-back-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.teller-back-bar h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.teller-form-placeholder {
+  border: 1px solid #777;
+  padding: var(--space-3);
+  background: var(--color-surface-2);
+  margin-bottom: var(--space-3);
+}
+
+.teller-form-placeholder h4 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.teller-form-placeholder p {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}

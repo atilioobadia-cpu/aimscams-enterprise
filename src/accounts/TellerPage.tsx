@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
+import '../accounts/teller.css';
 
 const historyColumns = ['Transaction Id', 'Date', 'Type', 'Account', 'Debit', 'Credit', 'Amount', 'Currency', 'Payment', 'Reference No.', 'Payment Method', 'Status'] as const;
 const requestColumns = ['Date', 'Request', 'Status', 'Requester', 'Current Assignee', 'Approved by'] as const;
@@ -45,33 +46,33 @@ export default function TellerPage() {
             {!expandedCategory ? (
               <>
                 <h3 style={{ margin: '0 0 var(--space-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600 }}>Choose Category</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)' }}>
+                <div className="teller-categories">
                   {categories.map((cat) => (
-                    <button key={cat.name} type="button" className="button-secondary" style={{ textAlign: 'left', padding: 'var(--space-3)', minHeight: '64px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '4px' }} onClick={() => setExpandedCategory(cat.name)}>
-                      <span style={{ fontWeight: 600, color: 'var(--color-text)' }}>{cat.name}</span>
-                      <span style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>{cat.description}</span>
+                    <button key={cat.name} type="button" className="teller-category" onClick={() => setExpandedCategory(cat.name)}>
+                      <span className="teller-category-name">{cat.name}</span>
+                      <span className="teller-category-desc">{cat.description}</span>
                     </button>
                   ))}
                 </div>
               </>
             ) : (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
+                <div className="teller-back-bar">
                   <button type="button" className="button-secondary" onClick={() => { setExpandedCategory(null); setSelectedType(null); }}>Back to categories</button>
-                  <h3 style={{ margin: 0, color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600 }}>{expanded?.name}</h3>
+                  <h3>{expanded?.name}</h3>
                 </div>
                 {!selectedType ? (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 'var(--space-2)' }}>
+                  <div className="teller-types">
                     {expanded?.types.map((type) => (
-                      <button key={type} type="button" className="button-secondary" style={{ textAlign: 'left', padding: 'var(--space-2) var(--space-3)', minHeight: '32px' }} onClick={() => setSelectedType(type)}>
+                      <button key={type} type="button" className="teller-type" onClick={() => setSelectedType(type)}>
                         {type}
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <div style={{ border: '1px solid #777', padding: 'var(--space-3)', background: 'var(--color-surface-2)' }}>
-                    <h4 style={{ margin: '0 0 var(--space-2)', color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600 }}>{selectedType}</h4>
-                    <p style={{ margin: '0 0 var(--space-3)', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Transaction form for {selectedType} will be available when backend is connected.</p>
+                  <div className="teller-form-placeholder">
+                    <h4>{selectedType}</h4>
+                    <p>Transaction form for {selectedType} will be available when backend is connected.</p>
                     <button type="button" className="button-secondary" onClick={() => setSelectedType(null)}>Back to types</button>
                   </div>
                 )}
