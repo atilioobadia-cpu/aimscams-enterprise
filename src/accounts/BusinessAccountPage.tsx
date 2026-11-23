@@ -56,7 +56,6 @@ export default function BusinessAccountPage() {
       </div>
       <section className="shell-panel" aria-label="Business account">
         <div className="shell-panel-header">
-          <h2 id="business-account-title">Business Account</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddFundsDialog(true)}>Add Funds</ActionButton>
             <ActionButton type="button" icon={<ArrowDownToLine />} className="button-secondary" disabled title="Statement download is unavailable until the Business Account API is connected">Statement download</ActionButton>
@@ -74,27 +73,23 @@ export default function BusinessAccountPage() {
           <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginBottom: 'var(--space-1)' }}>
             The Business Account service is not connected. Account details, balances, settlements, and transaction history will appear here when it is available.
           </div>
-          <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>
-            Settlement details will appear here when available.
-          </div>
         </div>
 
         {/* Summary cards */}
-        <div style={{ display: 'flex', gap: 'var(--space-3)', padding: 'var(--space-3) var(--space-4)' }}>
-          <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', textAlign: 'center', minWidth: '140px', background: 'var(--color-surface-2)' }}>
+        <div className="business-account-summary">
+          <div className="business-account-summary-card">
             <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Balance</div>
             <div style={{ fontWeight: 700 }}>—</div>
           </div>
-          <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', textAlign: 'center', minWidth: '140px', background: 'var(--color-surface-2)' }}>
+          <div className="business-account-summary-card">
             <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pending Settlement</div>
             <div style={{ fontWeight: 700 }}>—</div>
           </div>
         </div>
 
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
+        <div className="business-account-tabs" role="group" aria-label="Business account views">
           {tabs.map((t) => (
-            <button key={t.key} type="button" className={tab === t.key ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t.key); setShowColumnMenu(false); setSearch(''); }}>
+            <button key={t.key} type="button" aria-pressed={tab === t.key} className={tab === t.key ? 'is-active' : ''} onClick={() => { setTab(t.key); setShowColumnMenu(false); setSearch(''); }}>
               {t.label}
             </button>
           ))}

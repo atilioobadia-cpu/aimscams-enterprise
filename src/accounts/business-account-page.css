@@ -9,6 +9,46 @@
   font-size: var(--font-size-small);
 }
 
+.business-account-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.business-account-summary-card {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  text-align: center;
+}
+
+.business-account-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.business-account-tabs button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.business-account-tabs button:hover { border-color: var(--color-blue); background: var(--color-hover); }
+.business-account-tabs button.is-active { border-color: var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
+.business-account-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
 .business-account-fund-fields label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -33,4 +73,5 @@
   .business-account-fund-fields {
     grid-template-columns: minmax(0, 1fr);
   }
+  .business-account-summary, .business-account-tabs { padding-inline: var(--space-3); }
 }
