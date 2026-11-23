@@ -74,5 +74,6 @@
 - Active Loan uses the source-mapped active statuses `DISBURSED`, `ACTIVE`, `DELINQUENT`, `NPA`, and `RESCHEDULED`; it does not infer schedule or repayment values.
 - Visible Chrome review of Applications, Loans, and Savings showed S/N numbering and the 10-row default. Applications displayed its saved pending record; Loans and Savings returned empty lists in the local session. The loan application and savings account forms opened with the shared modal treatment; no record was submitted.
 - Visible Chrome review covered the Requests, Messages/template, campaign, Business Account/add-funds, Member Import/upload, Policies, Auto debit, Services, and product form states. Unavailable operations are labeled; no files, funds, or records were submitted.
-- `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (719.13 kB main JS before gzip).
+- The Import review was completed across `/import/member`, `/import/account`, and `/import/transaction`. Each route visibly uses the shared S/N column, custom search/status controls, 10-row default pagination, and a clear service-availability empty state. Upload actions open an explicit unavailable-service explanation; no file was selected or uploaded.
+- `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (716.43 kB main JS before gzip in the 24 November 2026 build).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.
