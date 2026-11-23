@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
+import { PopupSelect } from '../ui/PopupSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { apiGet, isApiError } from '../api/client';
 import '../client-preview-dialog.css';
@@ -311,6 +312,11 @@ export default function TransactionDialog({ type, onClose }: Props) {
       setFormError('Select an account before continuing.');
       return;
     }
+    const missingField = fields.find((field) => field.required && !formValues[field.key]?.trim());
+    if ((!hasAccountStep || step > 0) && missingField) {
+      setFormError(`Complete ${missingField.label.replace(/\s*\*$/, '')} before continuing.`);
+      return;
+    }
     setFormError(null);
     setStep((current) => Math.min(current + 1, sections.length - 1));
   }
@@ -349,16 +355,20 @@ export default function TransactionDialog({ type, onClose }: Props) {
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
               {field.label}
               {field.type === 'textarea' ? (
-                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
+                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
               ) : field.type === 'select' ? (
-                <select value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled}>
-                  <option value="">Select option</option>
-                  {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-                </select>
+                <PopupSelect
+                  ariaLabel={field.label}
+                  value={formValues[field.key] || ''}
+                  options={[{ value: '', label: 'Select option' }, ...(field.options ?? []).map((option) => ({ value: option, label: option }))]}
+                  onChange={(value) => updateField(field.key, value)}
+                  disabled={field.disabled}
+                  floatingMenu
+                />
               ) : field.type === 'date' ? (
                 <DatePicker id={`transaction-field-${field.key}`} value={formValues[field.key] || ''} onChange={(value) => updateField(field.key, value)} disabled={field.disabled} />
               ) : (
-                <input type={field.type === 'number' ? 'number' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
+                <input type={field.type === 'number' ? 'number' : field.type === 'search' ? 'search' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
               )}
             </label>
           ))}

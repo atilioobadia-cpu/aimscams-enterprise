@@ -94,17 +94,14 @@ export default function TellerPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Teller transactions">
-        <div className="shell-panel-header">
-          <h2 id="teller-title">Teller transactions</h2>
-          <div className="panel-actions">
+        <div className="loan-applications-toolbar">
+          <div className="loan-applications-tabs" role="tablist" aria-label="Teller workspace">
+            {(['new', 'history', 'requests'] as const).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setExpandedCategory(null); }}>
+                {t === 'new' ? 'New Transaction' : t === 'history' ? 'History' : 'Requests'}
+              </button>
+            ))}
           </div>
-        </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
-          {(['new', 'history', 'requests'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setExpandedCategory(null); }}>
-              {t === 'new' ? 'New Transaction' : t === 'history' ? 'History' : 'Requests'}
-            </button>
-          ))}
         </div>
 
         {tab === 'new' && (
