@@ -26,6 +26,9 @@ import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
 import RequestsPage from './accounts/RequestsPage';
+import MemberImportPage from './accounts/MemberImportPage';
+import AccountImportPage from './accounts/AccountImportPage';
+import TransactionImportPage from './accounts/TransactionImportPage';
 import MessagesPage from './accounts/MessagesPage';
 import CampaignsPage from './accounts/CampaignsPage';
 import ActiveCampaignsPage from './accounts/ActiveCampaignsPage';
@@ -108,13 +111,10 @@ import ReconciliationReportPage from './accounts/ReconciliationReportPage';
 import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
 import StaffAccess from './StaffAccess';
 import {
-  AccountImportWorkspace,
   AutoDebitWorkspace,
   BusinessAccountWorkspace,
-  MemberImportWorkspace,
   PoliciesWorkspace,
   ServicesWorkspace,
-  TransactionImportWorkspace,
 } from './ui/systemWorkspaces';
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
@@ -235,9 +235,9 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
 
 
 
-  '/import/member': () => <MemberImportWorkspace />,
-  '/import/account': () => <AccountImportWorkspace />,
-  '/import/transaction': () => <TransactionImportWorkspace />,
+  '/import/member': () => <MemberImportPage />,
+  '/import/account': () => <AccountImportPage />,
+  '/import/transaction': () => <TransactionImportPage />,
   '/core/wba/business-account': () => <BusinessAccountWorkspace />,
 
   '/settings/products/loan/new': () => <LoanProductFormPage />,
