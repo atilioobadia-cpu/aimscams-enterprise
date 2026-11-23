@@ -56,13 +56,22 @@ export default function SavingsPage() {
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [productFilter, setProductFilter] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
   const query = search.trim().toLocaleLowerCase();
+  const types = [...new Set(accounts.map((a) => a.type))].sort();
+  const statuses = [...new Set(accounts.map((a) => a.status))].sort();
+  const products = [...new Set(accounts.map((a) => a.productName))].sort();
   const filteredAccounts = accounts.filter((a) => {
     const matchesSearch = [a.accountNumber, a.memberName, a.accountName, a.type, a.status, a.clientId, a.productId]
       .some((value) => value?.toLocaleLowerCase().includes(query));
+    if (typeFilter && a.type !== typeFilter) return false;
+    if (statusFilter && a.status !== statusFilter) return false;
+    if (productFilter && a.productName !== productFilter) return false;
     return matchesSearch;
   });
   const { visibleRows, pagination, setPage } = usePagedRows(filteredAccounts, 'Savings accounts');
@@ -214,7 +223,25 @@ export default function SavingsPage() {
           <label>Search loaded accounts
             <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <label>Type
+            <select value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }}>
+              <option value="">All types</option>
+              {types.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Status
+            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
+              <option value="">All statuses</option>
+              {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Product
+            <select value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setPage(1); }}>
+              <option value="">All products</option>
+              {products.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setStatusFilter(''); setProductFilter(''); setPage(1); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>

@@ -52,6 +52,9 @@ export default function LoanApplicationsPage() {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
   const [search, setSearch] = useState('');
+  const [productFilter, setProductFilter] = useState('');
+  const [officerFilter, setOfficerFilter] = useState('');
+  const [stageFilter, setStageFilter] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions']));
   const [step, setStep] = useState(0);
@@ -91,11 +94,17 @@ export default function LoanApplicationsPage() {
   const ALL_COLUMNS = ['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
 
   const query = search.trim().toLocaleLowerCase();
+  const products = [...new Set(applications.map((a) => a.productName))].sort();
+  const officers = [...new Set(applications.map((a) => a.loanOfficerName))].sort();
+  const stages = [...new Set(applications.map((a) => a.stage))].sort();
   const filteredApplications = applications.filter((a) => {
     const matchesSearch = [a.memberName, a.productName, a.loanOfficerName, a.stage, a.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
-    if (tab === 'pending') return matchesSearch && a.status === 'Pending';
-    if (tab === 'approved') return matchesSearch && a.status === 'Approved';
+    if (tab === 'pending' && a.status !== 'Pending') return false;
+    if (tab === 'approved' && a.status !== 'Approved') return false;
+    if (productFilter && a.productName !== productFilter) return false;
+    if (officerFilter && a.loanOfficerName !== officerFilter) return false;
+    if (stageFilter && a.stage !== stageFilter) return false;
     return matchesSearch;
   });
 
@@ -242,7 +251,25 @@ export default function LoanApplicationsPage() {
           <label>Search loaded applications
             <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <label>Product
+            <select value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setPage(1); }}>
+              <option value="">All products</option>
+              {products.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Loan officer
+            <select value={officerFilter} onChange={(event) => { setOfficerFilter(event.target.value); setPage(1); }}>
+              <option value="">All officers</option>
+              {officers.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Stage
+            <select value={stageFilter} onChange={(event) => { setStageFilter(event.target.value); setPage(1); }}>
+              <option value="">All stages</option>
+              {stages.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStageFilter(''); setPage(1); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>

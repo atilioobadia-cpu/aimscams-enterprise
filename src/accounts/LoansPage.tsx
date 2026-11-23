@@ -31,16 +31,26 @@ export default function LoansPage() {
   const [forbidden, setForbidden] = useState(false);
   const [tab, setTab] = useState<'active' | 'new' | 'closed'>('active');
   const [search, setSearch] = useState('');
+  const [productFilter, setProductFilter] = useState('');
+  const [officerFilter, setOfficerFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
   const query = search.trim().toLocaleLowerCase();
+  const products = [...new Set(loans.map((l) => l.productName))].sort();
+  const officers = [...new Set(loans.map((l) => l.loanOfficerName))].sort();
+  const statuses = [...new Set(loans.map((l) => l.status))].sort();
   const filteredLoans = loans.filter((l) => {
     const matchesSearch = [l.accountNumber, l.memberName, l.productName, l.loanOfficerName, l.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
-    if (tab === 'active') return matchesSearch && l.status !== 'Closed' && l.status !== 'New';
-    if (tab === 'new') return matchesSearch && l.status === 'New';
-    return matchesSearch && l.status === 'Closed';
+    if (tab === 'active' && (l.status === 'Closed' || l.status === 'New')) return false;
+    if (tab === 'new' && l.status !== 'New') return false;
+    if (tab === 'closed' && l.status !== 'Closed') return false;
+    if (productFilter && l.productName !== productFilter) return false;
+    if (officerFilter && l.loanOfficerName !== officerFilter) return false;
+    if (statusFilter && l.status !== statusFilter) return false;
+    return matchesSearch;
   });
   const { visibleRows, pagination, setPage } = usePagedRows(filteredLoans, 'Loans', 'loans');
 
@@ -110,7 +120,25 @@ export default function LoansPage() {
           <label>Search loaded loans
             <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <label>Product
+            <select value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setPage(1); }}>
+              <option value="">All products</option>
+              {products.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Loan officer
+            <select value={officerFilter} onChange={(event) => { setOfficerFilter(event.target.value); setPage(1); }}>
+              <option value="">All officers</option>
+              {officers.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label>Status
+            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
+              <option value="">All statuses</option>
+              {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStatusFilter(''); setPage(1); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
