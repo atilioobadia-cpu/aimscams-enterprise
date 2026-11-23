@@ -1,34 +1,13 @@
-.user-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-blue);
-  color: var(--color-ink-on-blue);
-}
-
-.user-toolbar h2,
 .user-editor-header h2 {
   margin: 0;
   font-size: 15px;
   font-weight: 500;
 }
 
-.user-toolbar p,
 .user-editor-header p {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
-}
-
-.user-toolbar p {
-  color: var(--color-ink-on-blue);
-}
-
-.user-toolbar .button-primary {
-  border: 1px solid var(--color-ink-on-blue);
 }
 
 .user-list-filters { grid-template-columns: minmax(220px, 1fr) minmax(150px, 220px) max-content 36px; }

@@ -273,15 +273,12 @@ export default function UserManagementPage() {
 
   return (
     <>
-      <PageHeader title="Users" trail={[{ label: 'Settings' }, { label: 'Users' }]} />
+      <PageHeader
+        title="Users"
+        trail={[{ label: 'Settings' }, { label: 'Users' }]}
+        actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New user</ActionButton>}
+      />
       <section className="shell-panel" aria-label="User management">
-        <div className="user-toolbar">
-          <h2>Staff users</h2>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
-            New user
-          </ActionButton>
-        </div>
-
         {!forbidden && !error && !loading && <>
           <div className="clients-filters accounts-list-filters user-list-filters">
             <label className="clients-search accounts-search"><span className="visually-hidden">Search users</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search users" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
