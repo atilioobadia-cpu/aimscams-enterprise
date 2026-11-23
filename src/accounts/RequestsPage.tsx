@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { Search, TableColumnsSplit, RotateCcw } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Request by User', 'Request Type', 'Amount', 'Current Assignee', 'Approved by', 'Request Status', 'Approval Date', 'Created Date', 'Actions'] as const;
@@ -9,7 +13,8 @@ export default function RequestsPage() {
   const [search, setSearch] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
-  const [showStatusDialog, setShowStatusDialog] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
+  const { pagination } = usePagedRows([], 'Requests', 'requests');
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {
@@ -36,13 +41,13 @@ export default function RequestsPage() {
         {/* KPI cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--space-3)', padding: 'var(--space-3) var(--space-4)' }}>
           {[
-            { label: 'Total Requests', value: '0' },
-            { label: 'Pending Requests', value: '0' },
-            { label: 'Approved Requests', value: '0' },
-            { label: 'Rejected Requests', value: '0' },
-            { label: 'Cancelled Requests', value: '0' },
+            { label: 'Total Requests', value: '—' },
+            { label: 'Pending Requests', value: '—' },
+            { label: 'Approved Requests', value: '—' },
+            { label: 'Rejected Requests', value: '—' },
+            { label: 'Cancelled Requests', value: '—' },
           ].map((kpi) => (
-            <div key={kpi.label} style={{ border: '1px solid #777', padding: 'var(--space-3)', textAlign: 'center' }}>
+            <div key={kpi.label} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', textAlign: 'center', background: 'var(--color-surface-2)' }}>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-1)' }}>{kpi.label}</div>
               <div style={{ fontSize: 'var(--font-size-large, 1.5rem)', fontWeight: 700 }}>{kpi.value}</div>
             </div>
@@ -52,40 +57,25 @@ export default function RequestsPage() {
         {/* Tabs */}
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
           {(['assigned', 'active', 'all'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => setTab(t)}>
+            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
               {t === 'assigned' ? 'Assigned Requests' : t === 'active' ? 'Active Requests' : 'All Requests'}
             </button>
           ))}
         </div>
 
-        {tab === 'assigned' && (
-          <>
-            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-              <label>Search
-                <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
-              </label>
-              <button type="button" className="button-secondary" onClick={() => setShowStatusDialog(true)}>Request Status</button>
-              <button type="button" className="button-secondary" aria-label="Clear Request Status filter" title="Clear">✕</button>
-              <select defaultValue="Add Filters">
-                <option value="Add Filters">Add Filters</option>
-              </select>
-              <button type="button" className="button-secondary" aria-label="More options" title="More">⋯</button>
-              <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
-              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <div className="clients-filters accounts-list-filters">
+              <label className="clients-search accounts-search"><span className="visually-hidden">Search requests</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search requests" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <PopupSelect ariaLabel="Request status filter" label="Status" value={statusFilter} options={[
+                { value: '', label: 'All statuses' }, { value: 'PENDING', label: 'Pending' }, { value: 'APPROVED', label: 'Approved' }, { value: 'REJECTED', label: 'Rejected' }, { value: 'CANCELLED', label: 'Cancelled' },
+              ]} onChange={setStatusFilter} floatingMenu />
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); }}>Clear filters</ActionButton>
+              <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="request-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
-            {showColumnMenu && (
-              <div className="clients-column-menu">
-                {ALL_COLUMNS.map((column) => (
-                  <label key={column} className="clients-column-option">
-                    <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                    {column}
-                  </label>
-                ))}
-              </div>
-            )}
-            <div className="loan-applications-table-wrap">
+            <ColumnVisibilityMenu open={showColumnMenu} id="request-columns">{ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
+
+        <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -97,48 +87,14 @@ export default function RequestsPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={ALL_COLUMNS.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                    <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No requests available.</td>
                   </tr>
                 </tbody>
               </table>
-            </div>
-          </>
-        )}
-
-        {tab === 'active' && (
-          <div style={{ padding: 'var(--space-4)', textAlign: 'center', color: 'var(--color-text-muted)' }}>No data available</div>
-        )}
-
-        {tab === 'all' && (
-          <div style={{ padding: 'var(--space-4)', textAlign: 'center', color: 'var(--color-text-muted)' }}>No data available</div>
-        )}
+              {pagination}
+        </div>
       </section>
 
-      {showStatusDialog && (
-        <dialog className="loan-application-dialog" open>
-          <div className="loan-application-header">
-            <h2>Request Status</h2>
-            <button type="button" className="loan-application-close" onClick={() => setShowStatusDialog(false)} aria-label="Close" title="Close">&times;</button>
-          </div>
-          <div className="loan-application-body">
-            <form>
-              <fieldset className="loan-application-fields">
-                <legend>Request status filter</legend>
-                <label>Condition
-                  <select><option value="Is">Is</option></select>
-                </label>
-                <label>Value
-                  <select><option value="Pending">Pending</option></select>
-                </label>
-              </fieldset>
-              <div className="loan-application-actions">
-                <button type="button" className="button-secondary" disabled>Clear</button>
-                <button type="button" className="button-primary" disabled>Apply</button>
-              </div>
-            </form>
-          </div>
-        </dialog>
-      )}
     </>
   );
 }
