@@ -86,11 +86,8 @@ export default function TellerPage() {
                     const Icon = categoryIcons[cat.name];
                     return (
                       <button key={cat.name} type="button" className="teller-category" onClick={() => setExpandedCategory(cat.name)}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          {Icon && <Icon size={20} />}
-                          <span className="teller-category-name">{cat.name}</span>
-                        </span>
-                        <span className="teller-category-desc">{cat.description}</span>
+                        {Icon && <Icon size={24} />}
+                        <span className="teller-category-name">{cat.name}</span>
                       </button>
                     );
                   })}
@@ -108,8 +105,8 @@ export default function TellerPage() {
                       const Icon = typeIcons[type];
                       return (
                         <button key={type} type="button" className="teller-type" onClick={() => setSelectedType(type)}>
-                          {Icon && <Icon size={16} />}
-                          <span>{type}</span>
+                          {Icon && <Icon size={20} />}
+                          <span className="teller-type-name">{type}</span>
                         </button>
                       );
                     })}
