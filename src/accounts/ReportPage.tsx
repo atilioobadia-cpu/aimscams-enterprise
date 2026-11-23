@@ -88,7 +88,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
           </div>
         </div>
-        <div className="report-period-note">{dataEndpoint ? (resultMessage ?? 'Report records are loaded from the connected data service.') : 'Set the filters below, then run the report when reporting services are available.'}</div>
+        <div className="report-period-note" role="status">{dataEndpoint ? (resultMessage ?? 'Report records are loaded from the connected data service.') : 'This report is not connected to a reporting service yet. Report filters, results, and downloads will be available when its query is implemented.'}</div>
         <div className="clients-filters accounts-list-filters report-filters">
           {filters.filter((filter) => !/^(submit|clear|download|date range)$/i.test(filter.trim())).map((filter, index) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
@@ -118,7 +118,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
               {loading ? <tr><td colSpan={cols.filter(colVisible).length + 1}><LoadingState label="Loading report records" /></td></tr>
                 : forbidden ? <tr><td colSpan={cols.filter(colVisible).length + 1}><ForbiddenState /></td></tr>
                   : loadError ? <tr><td colSpan={cols.filter(colVisible).length + 1}><ErrorState message={loadError} /></td></tr>
-                    : visibleRows.length === 0 ? <tr><td colSpan={cols.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No records match this report.</td></tr>
+                    : visibleRows.length === 0 ? <tr><td colSpan={cols.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{dataEndpoint ? 'No records match this report.' : 'Report data will appear here when the reporting service is connected.'}</td></tr>
                       : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {cols.map((column) => {
