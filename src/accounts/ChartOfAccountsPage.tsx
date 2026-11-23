@@ -133,7 +133,7 @@ function TreeNode({ node, depth = 0, onSelect, onEdit }: { node: CoaNode; depth?
         </span>
         <span
           style={{ flex: 1, fontWeight: depth === 0 ? 600 : 400, color: 'var(--color-text)', cursor: 'pointer', textDecoration: 'none' }}
-          onClick={(e) => { e.stopPropagation(); onSelect(node); }}
+          onClick={(e) => { e.stopPropagation(); if (depth > 0) onSelect(node); }}
         >
           {node.name}
         </span>
