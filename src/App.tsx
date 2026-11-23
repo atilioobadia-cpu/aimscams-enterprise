@@ -29,6 +29,12 @@ import RequestsPage from './accounts/RequestsPage';
 import MessagesPage from './accounts/MessagesPage';
 import CampaignsPage from './accounts/CampaignsPage';
 import ActiveCampaignsPage from './accounts/ActiveCampaignsPage';
+import LoanReportsHub from './accounts/LoanReportsHub';
+import SavingsReportsHub from './accounts/SavingsReportsHub';
+import TransactionReportsHub from './accounts/TransactionReportsHub';
+import ClientReportsHub from './accounts/ClientReportsHub';
+import MspReportsHub from './accounts/MspReportsHub';
+import StatementReportsHub from './accounts/StatementReportsHub';
 import ReportsHubPage from './accounts/ReportsHubPage';
 import TrialBalanceReportPage from './accounts/TrialBalanceReportPage';
 import ComprehensiveTrialBalancePage from './accounts/ComprehensiveTrialBalancePage';
@@ -50,16 +56,10 @@ import {
   AccountImportWorkspace,
   AutoDebitWorkspace,
   BusinessAccountWorkspace,
-  ClientReportsWorkspace,
-  LoanReportsWorkspace,
   MemberImportWorkspace,
-  MspReportsWorkspace,
   PoliciesWorkspace,
-  SavingsReportsWorkspace,
   ServicesWorkspace,
-  StatementReportsWorkspace,
   TransactionImportWorkspace,
-  TransactionReportsWorkspace,
 } from './ui/systemWorkspaces';
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
@@ -117,12 +117,12 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/campaigns': () => <CampaignsPage />,
   '/active-campaigns': () => <ActiveCampaignsPage />,
 
-  '/reports/loan': () => <LoanReportsWorkspace />,
-  '/reports/saving': () => <SavingsReportsWorkspace />,
-  '/reports/transaction': () => <TransactionReportsWorkspace />,
-  '/reports/client': () => <ClientReportsWorkspace />,
-  '/reports/msp': () => <MspReportsWorkspace />,
-  '/reports/statement': () => <StatementReportsWorkspace />,
+  '/reports/loan': () => <LoanReportsHub />,
+  '/reports/saving': () => <SavingsReportsHub />,
+  '/reports/transaction': () => <TransactionReportsHub />,
+  '/reports/client': () => <ClientReportsHub />,
+  '/reports/msp': () => <MspReportsHub />,
+  '/reports/statement': () => <StatementReportsHub />,
 
   '/import/member': () => <MemberImportWorkspace />,
   '/import/account': () => <AccountImportWorkspace />,
