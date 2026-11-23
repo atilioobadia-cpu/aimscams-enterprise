@@ -20,6 +20,7 @@ import LoanApplicationEditPage from './accounts/LoanApplicationEditPage';
 import TellerPage from './accounts/TellerPage';
 import OnlineTransactionsPage from './accounts/OnlineTransactionsPage';
 import AllTransactionsPage from './accounts/AllTransactionsPage';
+import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import StaffAccess from './StaffAccess';
 import {
   AccountingReportsWorkspace,
@@ -29,7 +30,6 @@ import {
   AutoDebitWorkspace,
   BusinessAccountWorkspace,
   CampaignsWorkspace,
-  ChartOfAccountsWorkspace,
   ClientReportsWorkspace,
   EntriesWorkspace,
   FixedAssetsWorkspace,
@@ -76,7 +76,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/transaction/online-transaction': () => <OnlineTransactionsPage />,
   '/transaction/all-transaction': () => <AllTransactionsPage />,
 
-  '/accounting/chart-of-accounts': () => <ChartOfAccountsWorkspace />,
+  '/accounting/chart-of-accounts': () => <ChartOfAccountsPage />,
   '/accounting/entries': () => <EntriesWorkspace />,
   '/accounting/ledger-entries': () => <LedgerEntriesWorkspace />,
   '/accounting/assets': () => <AssetTypesWorkspace />,
