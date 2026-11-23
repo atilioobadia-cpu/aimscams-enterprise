@@ -222,7 +222,13 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
           <fieldset>
             <legend>Basic</legend>
             <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-            <label>Status<input value={status} onChange={(e) => setStatus(e.target.value)} /></label>
+            <label>Status
+              <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                {!['Active', 'Inactive'].includes(status) && <option value={status}>{status}</option>}
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </label>
             <label>Loan Type<input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
           </fieldset>
 

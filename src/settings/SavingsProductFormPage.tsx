@@ -126,8 +126,10 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
             <label>Minimum Balance<input type="number" value={minimumBalance} onChange={(e) => setMinimumBalance(e.target.value)} /></label>
             <label>Minimum Transaction Amount<input type="number" value={minimumTransactionAmount} onChange={(e) => setMinimumTransactionAmount(e.target.value)} /></label>
             <label>Maximum Transaction Amount<input type="number" value={maximumTransactionAmount} onChange={(e) => setMaximumTransactionAmount(e.target.value)} /></label>
-            <label htmlFor="permission">Permission</label>
+            <div className="product-form-field">
+              <label htmlFor="permission">Permission</label>
               <SearchableSelect id="permission" options={PERMISSION_OPTIONS.map((p) => ({ value: p, label: p }))} value={permission} onChange={setPermission} aria-label="Permission" />
+            </div>
             <label><input type="checkbox" checked={allowedAsGuarantor} onChange={(e) => setAllowedAsGuarantor(e.target.checked)} /> Allowed As Guarantor</label>
             <label><input type="checkbox" checked={allowedAsCollateral} onChange={(e) => setAllowedAsCollateral(e.target.checked)} /> Allowed As Collateral</label>
             <label><input type="checkbox" checked={primaryAccount} onChange={(e) => setPrimaryAccount(e.target.checked)} /> Primary Account</label>

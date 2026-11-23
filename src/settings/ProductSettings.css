@@ -87,6 +87,19 @@
   font-size: var(--font-size-small);
 }
 
+.product-form-field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.product-form-field > *:last-child {
+  min-width: 0;
+}
+
 .product-form > fieldset > label:has(input[type="checkbox"]) {
   display: flex;
   align-items: center;
