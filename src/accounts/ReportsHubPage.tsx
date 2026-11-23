@@ -50,14 +50,13 @@ export default function ReportsHubPage() {
         <div className="shell-panel-header">
           <h2 id="reports-title">Accounting Reports</h2>
         </div>
-        <div className="teller-categories" style={{ padding: 'var(--space-4)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)', padding: 'var(--space-4)' }}>
           {reports.map((r) => {
             const Icon = reportIcons[r.title] || FileText;
             return (
-              <div key={r.title} className="teller-category" onClick={() => { window.location.href = r.route; }}>
+              <div key={r.title} onClick={() => { window.location.href = r.route; }} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minHeight: '64px', padding: 'var(--space-3)', border: '1px solid #333', background: '#000', color: '#fff', cursor: 'pointer', fontSize: 'var(--font-size-base)' }}>
                 <Icon size={24} />
-                <span className="teller-category-name">{r.title}</span>
-                <span style={{ fontSize: 'var(--font-size-small)', color: '#555' }}>{r.desc}</span>
+                <span style={{ fontWeight: 600, color: '#fff' }}>{r.title}</span>
               </div>
             );
           })}
