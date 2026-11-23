@@ -135,7 +135,7 @@ export default function OnlineTransactionsPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No online transactions match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Online transaction records will appear when the online transaction service is connected.</td>
               </tr>
             </tbody>
           </table>
@@ -153,7 +153,7 @@ export default function OnlineTransactionsPage() {
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeInitiate}>Cancel</ActionButton>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep((step) => Math.max(0, step - 1))}>Back</ActionButton>
             <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={advanceInitiateStep}>Next</ActionButton>
-            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create unavailable</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Online transaction initiation is unavailable until the transaction API and provider accounts are connected.">Submit transaction</ActionButton>
           </>
         )}
       >
