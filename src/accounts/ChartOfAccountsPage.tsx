@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { ChevronRight, ChevronDown } from 'lucide-react';
+import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft, Save } from 'lucide-react';
 import { coaSeedData } from './coa-data';
 import { DatePicker } from '../ui/DatePicker';
+import { ActionButton } from '../ui/ActionButton';
+import { Modal } from '../ui/Modal';
 import '../accounts/loan-applications.css';
 import CoaDialog from './CoaDialog';
 
@@ -145,9 +147,7 @@ function TreeNode({ node, depth = 0, onSelect, onEdit }: { node: CoaNode; depth?
         <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.closingBalance}</span>
         {node.type === 'Ledger' && (
           <span style={{ width: 90, textAlign: 'center', flexShrink: 0 }}>
-            <button type="button" style={{ border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', padding: '2px 8px', fontSize: 'var(--font-size-small)' }} onClick={(e) => { e.stopPropagation(); onEdit(node); }}>
-              Edit ledger
-            </button>
+            <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" title={`Edit ${node.name}`} onClick={(e) => { e.stopPropagation(); onEdit(node); }}>Edit</ActionButton>
           </span>
         )}
         {node.type === 'Group' && <span style={{ width: 90, flexShrink: 0 }} />}
@@ -198,7 +198,7 @@ export default function ChartOfAccountsPage() {
           <div className="shell-panel-header">
             <h2 id="coa-statement-title">{selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement</h2>
             <div className="panel-actions">
-              <button type="button" className="button-secondary" onClick={handleBack}>Back to chart</button>
+              <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={handleBack}>Back to chart</ActionButton>
             </div>
           </div>
           <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
@@ -209,6 +209,7 @@ export default function ChartOfAccountsPage() {
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     <th scope="col">Date</th>
                     <th scope="col">Number</th>
                     <th scope="col">Ledger</th>
@@ -220,13 +221,13 @@ export default function ChartOfAccountsPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Opening Balance: Dr 0.00</td>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Opening Balance: Dr 0.00</td>
                   </tr>
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions found.</td>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions found.</td>
                   </tr>
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Closing Balance: Dr 0.00</td>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Closing Balance: Dr 0.00</td>
                   </tr>
                 </tbody>
               </table>
@@ -248,9 +249,9 @@ export default function ChartOfAccountsPage() {
         <div className="shell-panel-header">
           <h2 id="coa-title">Chart of accounts</h2>
           <div className="panel-actions">
-            <button type="button" className="button-secondary" onClick={() => setShowAddGroup(true)}>Add Groups</button>
-            <button type="button" className="button-secondary" onClick={() => setShowAddLedger(true)}>Add Ledgers</button>
-            <button type="button" className="button-secondary">Manage categories</button>
+            <ActionButton type="button" icon={<FolderPlus />} className="button-secondary" onClick={() => setShowAddGroup(true)}>Add group</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddLedger(true)}>Add ledger</ActionButton>
+            <ActionButton type="button" icon={<Pencil />} className="button-secondary" disabled title="Category management is unavailable until the chart of accounts API is connected">Manage categories</ActionButton>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--color-border)' }}>
@@ -278,35 +279,32 @@ export default function ChartOfAccountsPage() {
       {showAddGroup && <CoaDialog mode="group" onClose={() => setShowAddGroup(false)} />}
       {showAddLedger && <CoaDialog mode="ledger" onClose={() => setShowAddLedger(false)} />}
 
-      {editingNode && (
-        <dialog className="loan-application-dialog" open>
-          <div className="loan-application-header">
-            <h2>Ledger Details</h2>
-            <button type="button" className="loan-application-close" onClick={closeEdit} aria-label="Close" title="Close">&times;</button>
-          </div>
-          <div className="loan-application-body">
-            <form>
-              <fieldset className="loan-application-fields">
-                <legend>Ledger details</legend>
-                <label>Name *<input type="text" required /></label>
-                <label>Parent group<input type="text" /></label>
-                <label>Code<input type="text" /></label>
-                <label>Opening Balance<input type="number" defaultValue="0.00" /></label>
-                <label>Opening Balance DC<input type="text" /></label>
-                <label htmlFor="ledger-opening-date">Opening Date<DatePicker id="ledger-opening-date" /></label>
-                <label>Bank or cash account<input type="text" /></label>
-                <label>Reconciliation<input type="text" /></label>
-                <label>Category<input type="text" /></label>
-                <label htmlFor="ledger-maturity-date">Maturity Date<DatePicker id="ledger-maturity-date" /></label>
-                <label>Notes<textarea></textarea></label>
-              </fieldset>
-              <div className="loan-application-actions">
-                <button type="button" className="button-primary" disabled>Update</button>
-              </div>
-            </form>
-          </div>
-        </dialog>
-      )}
+      <Modal
+        title="Ledger details"
+        open={Boolean(editingNode)}
+        onClose={closeEdit}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeEdit}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until the chart of accounts API is connected">Update unavailable</ActionButton>
+          </>
+        )}
+      >
+        {editingNode && <fieldset className="loan-application-fields">
+          <legend>Ledger details</legend>
+          <label>Name *<input type="text" required defaultValue={editingNode.name} /></label>
+          <label>Parent group<input type="text" defaultValue={editingNode.category} /></label>
+          <label>Code<input type="text" defaultValue={editingNode.code} /></label>
+          <label>Opening Balance<input type="number" defaultValue="0.00" /></label>
+          <label>Opening Balance DC<input type="text" /></label>
+          <label htmlFor="ledger-opening-date">Opening Date<DatePicker id="ledger-opening-date" /></label>
+          <label>Bank or cash account<input type="text" /></label>
+          <label>Reconciliation<input type="text" /></label>
+          <label>Category<input type="text" defaultValue={editingNode.category} /></label>
+          <label htmlFor="ledger-maturity-date">Maturity Date<DatePicker id="ledger-maturity-date" /></label>
+          <label>Notes<textarea></textarea></label>
+        </fieldset>}
+      </Modal>
     </>
   );
 }

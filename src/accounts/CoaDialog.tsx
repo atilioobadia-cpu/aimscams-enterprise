@@ -1,69 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import '../client-preview-dialog.css';
+import { useState } from 'react';
+import { Plus, X } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
+import { Modal } from '../ui/Modal';
+import { PopupSelect } from '../ui/PopupSelect';
 
 type Props = { mode: 'group' | 'ledger'; onClose: () => void };
 
+const groupOptions = [
+  { value: 'Assets', label: 'Assets' },
+  { value: 'Liabilities and Owners Equity', label: 'Liabilities and Owners Equity' },
+  { value: 'Capital Account', label: 'Capital Account' },
+  { value: 'Incomes', label: 'Incomes' },
+  { value: 'Expenses', label: 'Expenses' },
+];
+
 export default function CoaDialog({ mode, onClose }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [keyboardFocus, setKeyboardFocus] = useState(true);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-
-  function closePreview() {
-    dialogRef.current?.close();
-    onClose();
-  }
+  const [groupType, setGroupType] = useState('');
+  const [ledgerGroup, setLedgerGroup] = useState('');
+  const title = mode === 'group' ? 'Add group' : 'Add ledger';
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="coa-dialog-title"
-      onPointerDownCapture={() => setKeyboardFocus(false)}
-      onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
-      onCancel={(event) => { event.preventDefault(); closePreview(); }}>
-      <div className="client-preview-header">
-        <h2 id="coa-dialog-title">{mode === 'group' ? 'Add group' : 'Add ledger'}</h2>
-        <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
-      </div>
-      <div className="client-preview-body">
-        {mode === 'group' ? (
-          <fieldset className="client-preview-fields">
-            <legend>Group details</legend>
-            <label>Name *<input type="text" required /></label>
-            <label>Code<input type="text" /></label>
-            <label>Group type *<select required>
-              <option value="">Select type</option>
-              <option value="Asset">Asset</option>
-              <option value="Liability">Liability</option>
-              <option value="Equity">Equity</option>
-              <option value="Income">Income</option>
-              <option value="Expense">Expense</option>
-            </select></label>
-            <label>Parent group<input type="text" /></label>
-            <label>Sort order<input type="number" defaultValue="0" /></label>
-          </fieldset>
-        ) : (
-          <fieldset className="client-preview-fields">
-            <legend>Ledger details</legend>
-            <label>Name *<input type="text" required /></label>
-            <label>Code *<input type="text" required /></label>
-            <label>Group *<select required>
-              <option value="">Select group</option>
-              <option value="Assets">Assets</option>
-              <option value="Liabilities and Owners Equity">Liabilities and Owners Equity</option>
-              <option value="Capital Account">Capital Account</option>
-              <option value="Incomes">Incomes</option>
-              <option value="Expenses">Expenses</option>
-            </select></label>
-            <label>Description<input type="text" /></label>
-          </fieldset>
-        )}
-        <div className="client-preview-actions">
-          <button type="button" className="button-primary" disabled>Create unavailable</button>
-        </div>
-      </div>
-    </dialog>
+    <Modal
+      title={title}
+      open
+      onClose={onClose}
+      footer={(
+        <>
+          <ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Saving is unavailable until the chart of accounts API is connected">Create unavailable</ActionButton>
+        </>
+      )}
+    >
+      {mode === 'group' ? (
+        <fieldset className="loan-application-fields">
+          <legend>Group details</legend>
+          <label>Name *<input type="text" required /></label>
+          <label>Code<input type="text" /></label>
+          <PopupSelect ariaLabel="Group type" label="Group type *" value={groupType} options={[{ value: '', label: 'Select type' }, ...[
+            { value: 'Asset', label: 'Asset' }, { value: 'Liability', label: 'Liability' }, { value: 'Equity', label: 'Equity' }, { value: 'Income', label: 'Income' }, { value: 'Expense', label: 'Expense' },
+          ]]} onChange={setGroupType} floatingMenu />
+          <label>Parent group<input type="text" /></label>
+          <label>Sort order<input type="number" defaultValue="0" /></label>
+        </fieldset>
+      ) : (
+        <fieldset className="loan-application-fields">
+          <legend>Ledger details</legend>
+          <label>Name *<input type="text" required /></label>
+          <label>Code *<input type="text" required /></label>
+          <PopupSelect ariaLabel="Parent group" label="Group *" value={ledgerGroup} options={[{ value: '', label: 'Select group' }, ...groupOptions]} onChange={setLedgerGroup} floatingMenu />
+          <label>Description<input type="text" /></label>
+        </fieldset>
+      )}
+    </Modal>
   );
 }
