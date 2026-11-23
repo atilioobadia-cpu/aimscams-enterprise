@@ -13,6 +13,10 @@ const ALL_COLUMNS = ['Asset name', 'Asset number', 'Asset type', 'Purchase date'
 
 export default function FixedAssetsPage() {
   const [search, setSearch] = useState('');
+  const [assetStatus, setAssetStatus] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
+  const [depreciationMethod, setDepreciationMethod] = useState('');
+  const [averagingMethod, setAveragingMethod] = useState('');
 
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
@@ -39,7 +43,6 @@ export default function FixedAssetsPage() {
       </div>
       <section className="shell-panel" aria-label="Fixed assets">
         <div className="shell-panel-header">
-          <h2 id="fixed-assets-title">Fixed Assets</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddDialog(true)}>Add fixed asset</ActionButton>
             <ActionButton type="button" icon={<Upload />} className="button-secondary" onClick={() => setShowImportDialog(true)}>Import assets</ActionButton>
@@ -92,34 +95,27 @@ export default function FixedAssetsPage() {
                 <label htmlFor="asset-entry-date">Asset entry date *<DatePicker id="asset-entry-date" required /></label>
                 <label>Asset value *<input type="number" defaultValue="0" required placeholder="Enter asset value" /></label>
                 <PopupSelect ariaLabel="Asset type" label="Asset type *" value="" options={[{ value: '', label: 'Asset type options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
-                <label>Asset status *<select required>
-                  <option value="">Select asset status</option>
-                  <option value="PURCHASED">Purchased Asset</option>
-                  <option value="FIXED_GRANT">Fixed Grant Asset</option>
-                </select></label>
+                <PopupSelect ariaLabel="Asset status" label="Asset status *" value={assetStatus} options={[
+                  { value: '', label: 'Select asset status' },
+                  { value: 'PURCHASED', label: 'Purchased Asset' },
+                  { value: 'FIXED_GRANT', label: 'Fixed Grant Asset' },
+                ]} onChange={setAssetStatus} floatingMenu />
                 <label>Description<textarea></textarea></label>
                 <label>Serial number<input type="text" /></label>
                 <label htmlFor="asset-warranty-expiry">Warranty expiry<DatePicker id="asset-warranty-expiry" /></label>
                 <PopupSelect ariaLabel="Creditor ledger" label="Creditor's ledger" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
-                <label>Payment method
-                  <select>
-                    <option value="CASH">Cash</option>
-                    <option value="JOURNAL">Journal</option>
-                  </select>
-                </label>
+                <PopupSelect ariaLabel="Payment method" label="Payment method" value={paymentMethod} options={[
+                  { value: 'CASH', label: 'Cash' }, { value: 'JOURNAL', label: 'Journal' },
+                ]} onChange={setPaymentMethod} floatingMenu />
                 <label>Increase in value<input type="number" defaultValue="0" /></label>
                 <label htmlFor="asset-value-increase-date">Increase in value entry date<DatePicker id="asset-value-increase-date" /></label>
-                <label>Depreciation method *<select required>
-                  <option value="">Select depreciation method</option>
-                  <option value="NONE">No depreciation</option>
-                  <option value="STRAIGHT_LINE">Straight line</option>
-                  <option value="DIMINISHING_BALANCE">Diminishing Balance</option>
-                </select></label>
-                <label>Averaging method *<select required>
-                  <option value="">Select averaging method</option>
-                  <option value="MONTHLY">Monthly</option>
-                  <option value="YEARLY">Yearly</option>
-                </select></label>
+                <PopupSelect ariaLabel="Depreciation method" label="Depreciation method *" value={depreciationMethod} options={[
+                  { value: '', label: 'Select depreciation method' }, { value: 'NONE', label: 'No depreciation' },
+                  { value: 'STRAIGHT_LINE', label: 'Straight line' }, { value: 'DIMINISHING_BALANCE', label: 'Diminishing Balance' },
+                ]} onChange={setDepreciationMethod} floatingMenu />
+                <PopupSelect ariaLabel="Averaging method" label="Averaging method *" value={averagingMethod} options={[
+                  { value: '', label: 'Select averaging method' }, { value: 'MONTHLY', label: 'Monthly' }, { value: 'YEARLY', label: 'Yearly' },
+                ]} onChange={setAveragingMethod} floatingMenu />
                 <label>Effective life (years)<input type="number" defaultValue="0" /></label>
                 <label>Depreciation during the year<input type="number" defaultValue="0" /></label>
                 <label>Accumulated depreciation<input type="number" defaultValue="0" /></label>
