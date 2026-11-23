@@ -213,10 +213,10 @@ export default function OnlineTransactionsPage() {
                 <input type="date" />
               </label>
               <input type="file" style={{ display: 'none' }} id="recon-attach" />
-              <button type="button" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach document" title="Attach" style={{ width: '32px', height: '32px', minWidth: '32px', padding: 0, border: '1px solid #04a9f5', borderRadius: '50%', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-end', marginBottom: '0' }}>
+              <button type="button" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach document" title="Attach" style={{ width: '32px', height: '32px', minWidth: '32px', padding: 0, border: '1px solid #04a9f5', borderRadius: '50%', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginTop: 'auto' }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
               </button>
-              <button type="button" className="button-primary" disabled style={{ height: 'var(--control-height)', alignSelf: 'flex-end' }}>Submit</button>
+              <button type="button" className="button-primary" disabled style={{ height: 'var(--control-height)', marginTop: 'auto' }}>Submit</button>
             </div>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
