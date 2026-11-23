@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, Search, Send, RefreshCw, RotateCcw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
 import { DatePicker } from '../ui/DatePicker';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { usePagedRows } from '../ui/Pagination';
+import { Modal } from '../ui/Modal';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID', 'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled', 'Amount (TSh)', 'Actions'] as const;
@@ -20,6 +24,7 @@ export default function OnlineTransactionsPage() {
   const [showInitiate, setShowInitiate] = useState(false);
   const [showReconciliation, setShowReconciliation] = useState(false);
   const [initiateStep, setInitiateStep] = useState(0);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Step 1 fields
   const [client, setClient] = useState('');
@@ -30,6 +35,9 @@ export default function OnlineTransactionsPage() {
   // Step 2 fields
   const [sourceAccountType, setSourceAccountType] = useState('');
   const [sourceMnoAccount, setSourceMnoAccount] = useState('');
+  const [reconciliationProvider, setReconciliationProvider] = useState('');
+  const [reconciliationFrom, setReconciliationFrom] = useState('');
+  const [reconciliationTo, setReconciliationTo] = useState('');
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {
@@ -40,6 +48,7 @@ export default function OnlineTransactionsPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const { pagination } = usePagedRows([], 'Online transactions', 'online transactions');
 
   function closeInitiate() {
     setShowInitiate(false);
@@ -50,9 +59,23 @@ export default function OnlineTransactionsPage() {
     setAmount('');
     setSourceAccountType('');
     setSourceMnoAccount('');
+    setFormError(null);
   }
 
   const initiateSections = ['Account confirmation', 'Provider confirmation', 'Transaction confirmation'];
+
+  function advanceInitiateStep() {
+    setFormError(null);
+    if (initiateStep === 0 && (!client || !transactionType || !account || !amount)) {
+      setFormError('Complete the account and transaction details before continuing.');
+      return;
+    }
+    if (initiateStep === 1 && (!sourceAccountType || !sourceMnoAccount)) {
+      setFormError('Choose a payment provider and source account before continuing.');
+      return;
+    }
+    setInitiateStep((current) => Math.min(current + 1, initiateSections.length - 1));
+  }
 
   return (
     <>
@@ -66,52 +89,37 @@ export default function OnlineTransactionsPage() {
           <h2 id="online-transactions-title">Online transactions</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowInitiate(true)}>Initiate Online Transaction</ActionButton>
-            <button type="button" className="button-secondary" onClick={() => setShowReconciliation(true)}>Online Transaction Reconciliation</button>
+            <ActionButton type="button" icon={<RefreshCw />} className="button-secondary" onClick={() => setShowReconciliation(true)}>Online Transaction Reconciliation</ActionButton>
           </div>
         </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded transactions
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="clients-filters accounts-list-filters online-transaction-filters">
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search online transactions</span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search online transactions" onChange={(e) => setSearch(e.target.value)} /></span>
           </label>
-          <label>Status
-            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); }}>
-              <option value="">All statuses</option>
-              <option value="PENDING">Pending</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="FAILED">Failed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-          </label>
-          <label>Payment provider
-            <select value={providerFilter} onChange={(event) => { setProviderFilter(event.target.value); }}>
-              <option value="">All providers</option>
-            </select>
-          </label>
+          <PopupSelect ariaLabel="Status filter" label="Status" value={statusFilter} options={[
+            { value: '', label: 'All statuses' }, { value: 'PENDING', label: 'Pending' }, { value: 'COMPLETED', label: 'Completed' }, { value: 'FAILED', label: 'Failed' }, { value: 'CANCELLED', label: 'Cancelled' },
+          ]} onChange={setStatusFilter} floatingMenu />
+          <PopupSelect ariaLabel="Payment provider filter" label="Payment provider" value={providerFilter} options={[{ value: '', label: 'All providers' }]} onChange={setProviderFilter} floatingMenu />
           <label htmlFor="online-transactions-start-date">Start date
             <DatePicker id="online-transactions-start-date" value={startDate} onChange={setStartDate} />
           </label>
           <label htmlFor="online-transactions-end-date">End date
             <DatePicker id="online-transactions-end-date" value={endDate} onChange={setEndDate} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); setProviderFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setProviderFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="online-transaction-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="online-transaction-columns">
+          {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
+        </ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
             <thead>
               <tr>
+                <th scope="col" className="ui-serial-number">S/N</th>
                 {colVisible('Creation Date') && <th scope="col">Creation Date</th>}
                 {colVisible('Client Name') && <th scope="col">Client Name</th>}
                 {colVisible('Account Number') && <th scope="col">Account Number</th>}
@@ -122,113 +130,100 @@ export default function OnlineTransactionsPage() {
                 {colVisible('Status') && <th scope="col">Status</th>}
                 {colVisible('Reconciled') && <th scope="col">Reconciled</th>}
                 {colVisible('Amount (TSh)') && <th scope="col">Amount (TSh)</th>}
-                <th scope="col">Actions</th>
+                {colVisible('Actions') && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No online transactions match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No online transactions match the filters.</td>
               </tr>
             </tbody>
           </table>
-          <nav className="grid-footer ui-pagination" aria-label="Online transactions pages">
-            <div className="ui-page-size">
-              <span role="status">0 of 0 online transactions</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
+          {pagination}
         </div>
       </section>
 
       {/* Initiate Online Transaction Dialog */}
-      {showInitiate && (
-        <dialog className="loan-application-dialog" open>
-          <div className="loan-application-header">
-            <h2>Initiate Online Transaction</h2>
-            <button type="button" className="loan-application-close" onClick={closeInitiate} aria-label="Close" title="Close">&times;</button>
-          </div>
-          <div className="loan-application-body">
-            <p role="status" className="client-preview-progress">Step {initiateStep + 1} of {initiateSections.length}: {initiateSections[initiateStep]}</p>
+      <Modal
+        title="Initiate Online Transaction"
+        open={showInitiate}
+        onClose={closeInitiate}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeInitiate}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep((step) => Math.max(0, step - 1))}>Back</ActionButton>
+            <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={advanceInitiateStep}>Next</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create unavailable</ActionButton>
+          </>
+        )}
+      >
+          <div className="online-transaction-wizard-body">
             {initiateStep === 0 && (
               <fieldset className="loan-application-fields">
                 <legend>Account confirmation</legend>
-                <label>Client *<select value={client} onChange={(e) => setClient(e.target.value)} required>
-                  <option value="">Select client</option>
-                </select></label>
-                <label>Transaction type *<select value={transactionType} onChange={(e) => setTransactionType(e.target.value)} required>
-                  <option value="">Select type</option>
-                  <option value="DEPOSIT">Deposit</option>
-                  <option value="WITHDRAWAL">Withdrawal</option>
-                  <option value="TRANSFER">Transfer</option>
-                </select></label>
-                <label>Account *<select value={account} onChange={(e) => setAccount(e.target.value)} required>
-                  <option value="">Select account</option>
-                </select></label>
+                <PopupSelect ariaLabel="Client" label="Client *" value={client} options={[{ value: '', label: 'Client options unavailable' }]} onChange={setClient} floatingMenu disabled />
+                <PopupSelect ariaLabel="Transaction type" label="Transaction type *" value={transactionType} options={[
+                  { value: '', label: 'Select type' }, { value: 'DEPOSIT', label: 'Deposit' }, { value: 'WITHDRAWAL', label: 'Withdrawal' }, { value: 'TRANSFER', label: 'Transfer' },
+                ]} onChange={setTransactionType} floatingMenu />
+                <PopupSelect ariaLabel="Account" label="Account *" value={account} options={[{ value: '', label: 'Account options unavailable' }]} onChange={setAccount} floatingMenu disabled />
                 <label>Amount *<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
               </fieldset>
             )}
             {initiateStep === 1 && (
               <fieldset className="loan-application-fields">
                 <legend>Provider confirmation</legend>
-                <label>Source account type *<select value={sourceAccountType} onChange={(e) => setSourceAccountType(e.target.value)} required>
-                  <option value="">Select type</option>
-                  <option value="MNO">Mobile money</option>
-                  <option value="BANK">Bank</option>
-                </select></label>
-                <label>Source MNO account *<select value={sourceMnoAccount} onChange={(e) => setSourceMnoAccount(e.target.value)} required>
-                  <option value="">Select account</option>
-                </select></label>
+                <PopupSelect ariaLabel="Source account type" label="Source account type *" value={sourceAccountType} options={[
+                  { value: '', label: 'Select type' }, { value: 'MNO', label: 'Mobile money' }, { value: 'BANK', label: 'Bank' },
+                ]} onChange={setSourceAccountType} floatingMenu />
+                <PopupSelect ariaLabel="Source account" label="Source account *" value={sourceMnoAccount} options={[{ value: '', label: 'Provider accounts unavailable' }]} onChange={setSourceMnoAccount} floatingMenu disabled />
               </fieldset>
             )}
             {initiateStep === 2 && (
               <fieldset className="loan-application-fields">
                 <legend>Transaction confirmation</legend>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Review and confirm the transaction details before submitting.</p>
+                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Review the transaction details before submitting. Submission is unavailable until the online transaction API and provider account options are connected.</p>
               </fieldset>
             )}
-            <div className="loan-application-actions">
-              <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep(initiateStep - 1)}>Back</ActionButton>
-              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={() => setInitiateStep(initiateStep + 1)}>Next</ActionButton>
-              <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create unavailable</ActionButton>
-            </div>
+            {formError && <p className="form-error" role="alert">{formError}</p>}
           </div>
-        </dialog>
-      )}
+      </Modal>
 
       {/* Online Transaction Reconciliation Dialog */}
-      {showReconciliation && (
-        <dialog className="loan-application-dialog" open>
-          <div className="loan-application-header">
-            <h2>Online Transaction Reconciliation</h2>
-            <button type="button" className="loan-application-close" onClick={() => setShowReconciliation(false)} aria-label="Close" title="Close">&times;</button>
-          </div>
-          <div className="loan-application-body">
-            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)', alignItems: 'end' }}>
-              <label>Select provider
-                <select><option value="">Select provider</option><option value="MPESA">MPESA</option><option value="MIX_BY_YAS">MIX BY YAS</option><option value="AIRTEL">AIRTEL</option><option value="NMB">NMB</option></select>
-              </label>
+      <Modal
+        title="Online Transaction Reconciliation"
+        open={showReconciliation}
+        onClose={() => setShowReconciliation(false)}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowReconciliation(false)}>Close</ActionButton>
+            <ActionButton type="button" icon={<Send />} className="button-primary" disabled>Submit reconciliation</ActionButton>
+          </>
+        )}
+      >
+          <div className="online-transaction-wizard-body">
+            <div className="clients-filters accounts-list-filters reconciliation-filters" style={{ marginBottom: 'var(--space-3)', alignItems: 'end' }}>
+              <PopupSelect ariaLabel="Select provider" label="Select provider" value={reconciliationProvider} options={[
+                { value: '', label: 'Select provider' }, { value: 'MPESA', label: 'MPESA' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }, { value: 'NMB', label: 'NMB' },
+              ]} onChange={setReconciliationProvider} floatingMenu />
               <label htmlFor="reconciliation-from-date">Select from date
-                <DatePicker id="reconciliation-from-date" />
+                <DatePicker id="reconciliation-from-date" value={reconciliationFrom} onChange={setReconciliationFrom} />
               </label>
               <label htmlFor="reconciliation-to-date">Select to date
-                <DatePicker id="reconciliation-to-date" />
+                <DatePicker id="reconciliation-to-date" value={reconciliationTo} onChange={setReconciliationTo} />
               </label>
               <input type="file" style={{ display: 'none' }} id="recon-attach" />
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-2)', alignSelf: 'flex-end' }}>
                 <button type="button" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach document" title="Attach" style={{ width: '32px', height: '32px', minWidth: '32px', padding: 0, border: '1px solid #04a9f5', borderRadius: '50%', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
                 </button>
-                <ActionButton type="button" icon={<Send />} className="button-primary" disabled>Submit</ActionButton>
+                <span className="online-transaction-attach-note">Attach a provider statement to reconcile.</span>
               </div>
             </div>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {reconcileColumns.map((col) => (
                       <th key={col} scope="col">{col}</th>
                     ))}
@@ -236,14 +231,13 @@ export default function OnlineTransactionsPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={reconcileColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No statement found here.</td>
+                    <td colSpan={reconcileColumns.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No statement found here.</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
-        </dialog>
-      )}
+      </Modal>
     </>
   );
 }
