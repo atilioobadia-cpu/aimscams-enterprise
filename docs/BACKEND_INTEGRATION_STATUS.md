@@ -18,10 +18,11 @@
 | Reports: Member Verification | Uses `/api/clients` and the stored KYC status; verifier identity and verification date are not stored | Partial; shows only persisted KYC fields |
 | Reports: All Loan | Uses `/api/access/loan-accounts`; shows account, member, product, status, tenure, amount, balance, overdue days, and created date | Connected to current loan-account fields; export remains unavailable |
 | Reports: Pending Loan Applications | Uses `/api/access/loan-applications`; filters status, stage, and product from saved application fields | Connected; export remains unavailable |
+| Reports: Savings account register | Uses `/api/access/savings-accounts`; member and product names are joined from existing client and savings-product endpoints; date, status, and product filters use persisted fields | Partial; current savings-account model does not store balances or history |
 | Transactions: Teller, Online, All | No transaction journal/list/posting API or transaction entity is present in this backend route map | Not wired; current UI cannot persist financial transactions |
 | Accounting: Entries and Ledger entries | No journal-entry or posting endpoints/entities are present | Not wired; avoid simulating successful postings |
 | Accounting: Asset types and Fixed asset | No fixed-asset endpoints/entities are present | Not wired |
-| Reports: Loan, Savings, Transactions, Client, MSP, Statement; Accounting reports | Dashboard summary endpoints exist, but no report-query/export endpoints for these report pages | Not wired to report results |
+| Reports: Loan schedules/arrears, savings snapshots/policy limits, transactions, MSP, statements; Accounting reports | No corresponding report-query or export endpoints for the required calculations or source records | Not wired; do not infer schedules, historical balances, tax values, or postings |
 | Operations: Requests, Messages, Run campaign, Active campaigns, Business account | No matching API endpoints/entities are present | Not wired |
 | Import: Member, Account, Transaction | No import template, upload, validation, batch, or posting endpoints are present | Not wired |
 | Settings: Policies, Auto debit, Services | No corresponding endpoints/entities are present | Not wired |
@@ -49,5 +50,6 @@
 - The All Loan Report maps only values present on loan-account records; it does not claim schedule-derived interest, arrears, or disbursement details.
 - In the current visible local session, `/api/access/loan-accounts` returned an empty list; the report displayed the empty state and left data-dependent filters unavailable.
 - Pending loan application reporting uses only persisted application fields; loan schedule, group, branch, and verification audit details are not inferred.
+- The Savings account register reads only stored account fields, with member/product names resolved from their existing endpoints. Opening, closing, reserved, and historical balances are not in the savings-account model.
 - `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (712.56 kB main JS before gzip).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.

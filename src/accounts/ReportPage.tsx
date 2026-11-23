@@ -17,11 +17,15 @@ interface ReportPageProps {
   columnFields?: Record<string, string>;
   filterFields?: Record<string, string>;
   resultMessage?: string;
+  relatedLookups?: ReportLookup[];
+  dateField?: string;
 }
 
 type ReportRecord = Record<string, unknown>;
+type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
+const EMPTY_LOOKUPS: ReportLookup[] = [];
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, resultMessage }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, resultMessage, relatedLookups = EMPTY_LOOKUPS, dateField }: ReportPageProps) {
   const cols = columns.length ? columns : ['Report data'];
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(cols));
@@ -33,7 +37,14 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   const [forbidden, setForbidden] = useState(false);
   const [filterDraft, setFilterDraft] = useState<Record<string, string>>({});
   const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>({});
-  const filteredRecords = useMemo(() => records.filter((record) => Object.entries(appliedFilters).every(([field, value]) => !value || String(record[field] ?? '') === value)), [records, appliedFilters]);
+  const [appliedStartDate, setAppliedStartDate] = useState('');
+  const [appliedEndDate, setAppliedEndDate] = useState('');
+  const filteredRecords = useMemo(() => records.filter((record) => {
+    if (!Object.entries(appliedFilters).every(([field, value]) => !value || String(record[field] ?? '') === value)) return false;
+    if (!dateField || (!appliedStartDate && !appliedEndDate)) return true;
+    const recordDate = String(record[dateField] ?? '').slice(0, 10);
+    return Boolean(recordDate) && (!appliedStartDate || recordDate >= appliedStartDate) && (!appliedEndDate || recordDate <= appliedEndDate);
+  }), [records, appliedFilters, appliedStartDate, appliedEndDate, dateField]);
   const { pagination, visibleRows, page, pageSize } = usePagedRows(filteredRecords, title, 'report rows');
   const colVisible = (name: string) => visibleColumns.has(name);
 
@@ -44,9 +55,22 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setLoadError(null);
     setForbidden(false);
     apiGet<unknown>(dataEndpoint, controller.signal)
-      .then((payload) => {
+      .then(async (payload) => {
         if (!Array.isArray(payload)) throw new Error('The report data response was not a list.');
-        setRecords(payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null));
+        const rows = payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
+        const lookups = await Promise.allSettled(relatedLookups.map((lookup) => apiGet<unknown>(lookup.endpoint, controller.signal)));
+        if (controller.signal.aborted) return;
+        setRecords(rows.map((row) => {
+          const enriched = { ...row };
+          lookups.forEach((result, index) => {
+            if (result.status !== 'fulfilled' || !Array.isArray(result.value)) return;
+            const lookup = relatedLookups[index];
+            const rowId = String(row[lookup.recordIdField] ?? '');
+            const match = result.value.find((item) => typeof item === 'object' && item !== null && String((item as ReportRecord)[lookup.lookupIdField] ?? '') === rowId) as ReportRecord | undefined;
+            if (match && match[lookup.valueField] !== null && match[lookup.valueField] !== undefined) enriched[lookup.outputField] = match[lookup.valueField];
+          });
+          return enriched;
+        }));
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -55,7 +79,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [dataEndpoint]);
+  }, [dataEndpoint, relatedLookups]);
 
   function getFilterOptions(field: string) {
     const values = [...new Set(records.map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -76,6 +100,8 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setEndDate('');
     setFilterDraft({});
     setAppliedFilters({});
+    setAppliedStartDate('');
+    setAppliedEndDate('');
   }
 
   return (
@@ -106,7 +132,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
           <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
-          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'Report generation is unavailable until the reporting API is connected'} onClick={() => setAppliedFilters(filterDraft)}>Run report</ActionButton>
+          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'Report generation is unavailable until the reporting API is connected'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); }}>Run report</ActionButton>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
