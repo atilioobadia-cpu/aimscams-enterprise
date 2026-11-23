@@ -1,4 +1,4 @@
-import { FileText, BarChart3, TrendingUp, DollarSign, BookOpen, Calculator, PieChart, Receipt, Wallet, ClipboardList, Users, UserCheck, Shield, FileSpreadsheet } from 'lucide-react';
+import { FileText, BarChart3, TrendingUp, DollarSign, BookOpen, Calculator, PieChart, Receipt, Wallet, ClipboardList, Users, UserCheck, Shield, FileSpreadsheet, ArrowRight } from 'lucide-react';
 import '../accounts/loan-applications.css';
 import '../accounts/teller.css';
 
@@ -68,14 +68,15 @@ export default function ReportCategoryHub({ title, reports }: ReportCategoryHubP
         <div className="shell-panel-header">
           <h2 id="report-hub-title">{title}</h2>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)', padding: 'var(--space-4)' }}>
+        <div className="accounting-report-grid">
           {reports.map((r) => {
             const Icon = iconMap[r.title] || FileText;
             return (
-              <div key={r.title} onClick={() => { window.location.href = r.route; }} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minHeight: '64px', padding: 'var(--space-3)', border: '1px solid #333', background: '#000', color: '#fff', cursor: 'pointer', fontSize: 'var(--font-size-base)' }}>
-                <Icon size={24} />
-                <span style={{ fontWeight: 600, color: '#fff' }}>{r.title}</span>
-              </div>
+              <a key={r.title} href={r.route} className="accounting-report-card">
+                <span className="accounting-report-icon"><Icon size={19} aria-hidden="true" /></span>
+                <span className="accounting-report-copy"><strong>{r.title}</strong></span>
+                <ArrowRight className="accounting-report-arrow" size={17} aria-hidden="true" />
+              </a>
             );
           })}
         </div>

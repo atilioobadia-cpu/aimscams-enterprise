@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { Download, Play, RotateCcw, TableColumnsSplit } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { DatePicker } from '../ui/DatePicker';
+import { PopupSelect } from '../ui/PopupSelect';
+import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
 
 interface ReportPageProps {
@@ -9,80 +14,65 @@ interface ReportPageProps {
 }
 
 export default function ReportPage({ title, filters = [], columns = [] }: ReportPageProps) {
+  const cols = columns.length ? columns : ['Report data'];
   const [showColumnMenu, setShowColumnMenu] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(columns.length ? columns : ['No data']));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(cols));
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const { pagination } = usePagedRows([], title, 'report rows');
+  const colVisible = (name: string) => visibleColumns.has(name);
 
   function toggleColumn(column: string) {
-    setVisibleColumns((prev) => {
-      const next = new Set(prev);
+    setVisibleColumns((current) => {
+      const next = new Set(current);
       if (next.has(column)) next.delete(column); else next.add(column);
       return next;
     });
   }
 
-  const cols = columns.length ? columns : ['No data available'];
-  const colVisible = (name: string) => visibleColumns.has(name);
+  function clearFilters() {
+    setStartDate('');
+    setEndDate('');
+  }
 
   return (
     <>
-      <div className="shell-heading">
-        <div>
-          <h1>{title}</h1>
-        </div>
-      </div>
+      <div className="shell-heading"><div><h1>{title}</h1></div></div>
       <section className="shell-panel" aria-label={title}>
         <div className="shell-panel-header">
           <h2 id="report-title">{title}</h2>
           <div className="panel-actions">
-            <button type="button" className="button-secondary">Download</button>
+            <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
           </div>
         </div>
-        <div style={{ padding: 'var(--space-2) var(--space-4)' }}>
-          <p style={{ margin: 0, fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>{title} from Jan 1, 2026 to Nov 21, 2026</p>
-        </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
-          {filters.map((f) => {
-            const label = f.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
-            if (label.includes('Submit') || label.includes('Clear') || label.includes('Download')) {
-              if (label.includes('Submit')) return <button key={f} type="button" className="button-primary">Submit</button>;
-              if (label.includes('Clear')) return <button key={f} type="button" className="button-secondary">Clear</button>;
-              return null;
+        <div className="report-period-note">Set the filters below, then run the report when reporting services are available.</div>
+        <div className="clients-filters accounts-list-filters report-filters">
+          {filters.filter((filter) => !/^(submit|clear|download|date range)$/i.test(filter.trim())).map((filter, index) => {
+            const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
+            const normalized = label.toLowerCase();
+            if (normalized.includes('start date') || normalized.includes('from date')) {
+              return <label key={`${filter}-${index}`} htmlFor="report-start-date">{label}<DatePicker id="report-start-date" value={startDate} onChange={setStartDate} /></label>;
             }
-            return (
-              <label key={f}>{label}
-                <select><option value="">{label}</option></select>
-              </label>
-            );
+            if (normalized.includes('end date') || normalized.includes('to date')) {
+              return <label key={`${filter}-${index}`} htmlFor="report-end-date">{label}<DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
+            }
+            return <PopupSelect key={`${filter}-${index}`} ariaLabel={`${label} filter`} label={label} value="" options={[{ value: '', label: `${label} options unavailable` }]} onChange={() => undefined} floatingMenu disabled />;
           })}
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          <ActionButton type="button" icon={<Play />} className="button-primary" disabled title="Report generation is unavailable until the reporting API is connected">Run report</ActionButton>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {cols.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
+          {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
+        </ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
-            <thead>
-              <tr>
-                {cols.map((col) => (
-                  colVisible(col) && <th key={col} scope="col">{col}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={cols.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
-              </tr>
-            </tbody>
+            <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{cols.map((column) => colVisible(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
+            <tbody><tr><td colSpan={cols.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Report data is unavailable until the reporting service is connected.</td></tr></tbody>
           </table>
+          {pagination}
         </div>
       </section>
     </>
