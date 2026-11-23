@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Plus, RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { DataGrid, type Column } from '../ui/DataGrid';
-import { FilterBar, SearchInput, SelectFilter } from '../ui/FilterBar';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { listBranches, type Branch } from './branches';
 import './branches.css';
@@ -32,7 +34,8 @@ export default function BranchListPage() {
   const [forbidden, setForbidden] = useState(false);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<BranchStatusFilter>('');
-  const [showStatus, setShowStatus] = useState(false);
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(['name', 'code', 'address', 'region', 'district', 'ward', 'actions']));
   const controllerRef = useRef<AbortController | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -126,6 +129,7 @@ export default function BranchListPage() {
       ),
     }] : []),
   ];
+  const displayedColumns = columns.filter((column) => visibleColumns.has(String(column.key)));
 
   return (
     <>
@@ -141,43 +145,15 @@ export default function BranchListPage() {
       />
 
       <section className="shell-panel branches-panel" aria-label="Branch register">
-        <FilterBar
-          actions={(
-            <>
-              {hasFilters && (
-                <button type="button" className="button-secondary" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              )}
-              <button
-                type="button"
-                className="button-secondary"
-                aria-expanded={showStatus}
-                aria-controls="branch-status-filter"
-                onClick={() => setShowStatus((current) => !current)}
-              >
-                Add filters
-              </button>
-            </>
-          )}
-        >
-          <SearchInput
-            label="Search branches"
-            value={search}
-            onChange={(value) => { setSearch(value); setPage(1); }}
-            placeholder="Search"
-          />
-          {showStatus && (
-            <span id="branch-status-filter">
-              <SelectFilter
-                label="Filter by status"
-                value={status}
-                onChange={(value) => { setStatus(value as BranchStatusFilter); setPage(1); }}
-                options={statusOptions}
-              />
-            </span>
-          )}
-        </FilterBar>
+        <div className="clients-filters accounts-list-filters branch-list-filters">
+          <label className="clients-search accounts-search"><span className="visually-hidden">Search branches</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search branches" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+          <PopupSelect ariaLabel="Branch status filter" label="Status" value={status} options={statusOptions} onChange={(value) => { setStatus(value as BranchStatusFilter); setPage(1); }} floatingMenu />
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters} disabled={!hasFilters}>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((current) => !current)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="branch-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        </div>
+        <ColumnVisibilityMenu open={showColumnMenu} id="branch-columns">
+          {columns.map((column) => <label key={String(column.key)} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(String(column.key))} onChange={() => setVisibleColumns((current) => { const next = new Set(current); const key = String(column.key); if (next.has(key)) next.delete(key); else next.add(key); return next; })} />{column.header}</label>)}
+        </ColumnVisibilityMenu>
 
         {forbidden ? (
           <ForbiddenState message="Your role cannot view branches. Ask an administrator for the branch view permission." />
@@ -188,7 +164,7 @@ export default function BranchListPage() {
         ) : (
           <DataGrid
             caption="Branches"
-            columns={columns}
+            columns={displayedColumns}
             rows={visibleRows}
             serialOffset={(page - 1) * pageSize}
             rowKey={(branch) => branch.id}

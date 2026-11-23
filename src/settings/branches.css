@@ -105,6 +105,27 @@
   border-color: #fff;
 }
 
+.shell-main .branch-stepper[role="tablist"] button {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+}
+
+.shell-main .branch-stepper[role="tablist"] button:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.shell-main .branch-stepper[role="tablist"] button.is-current {
+  border-color: var(--color-blue-strong);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  font-weight: 600;
+}
+
 .branch-form {
   display: grid;
   gap: var(--space-3);
@@ -311,6 +332,64 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.branch-wizard-modal {
+  width: min(1040px, 100%);
+}
+
+.branch-wizard-modal .branch-stepper {
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.branch-wizard-modal .branch-stepper li {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.branch-wizard-modal .branch-stepper li.is-current {
+  background: transparent;
+  color: var(--color-blue);
+}
+
+.branch-wizard-modal .branch-step-number {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+}
+
+.branch-wizard-modal .branch-stepper li.is-current .branch-step-number {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+}
+
+.branch-wizard-modal .branch-section {
+  border: 0;
+  background: transparent;
+}
+
+.branch-wizard-modal .branch-section .shell-panel-header {
+  min-height: auto;
+  padding: 0 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.branch-wizard-modal .branch-section .shell-panel-header h2 {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.branch-wizard-modal .branch-section-body {
+  padding: var(--space-3) 0 0;
 }
 
 @media (max-width: 720px) {

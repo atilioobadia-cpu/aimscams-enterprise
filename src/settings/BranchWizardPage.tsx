@@ -4,6 +4,7 @@ import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
+import { Modal } from '../ui/Modal';
 import { DatePicker } from '../ui/DatePicker';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
@@ -173,20 +174,22 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
 
   return (
     <>
-      <PageHeader
-        title={title}
-        trail={[
-          { label: 'Settings' },
-          { label: 'Branches', to: '/settings/branch' },
-          { label: editing ? 'Edit branch' : 'Add branch' },
-        ]}
-        actions={(
-          <Link className="button-secondary" to="/settings/branch">
-            <ArrowLeft size={14} aria-hidden="true" />
-            Back to branches
-          </Link>
-        )}
-      />
+      {(denied || forbidden || loading || notFound || loadError) && (
+        <PageHeader
+          title={title}
+          trail={[
+            { label: 'Settings' },
+            { label: 'Branches', to: '/settings/branch' },
+            { label: editing ? 'Edit branch' : 'Add branch' },
+          ]}
+          actions={(
+            <Link className="button-secondary" to="/settings/branch">
+              <ArrowLeft size={14} aria-hidden="true" />
+              Back to branches
+            </Link>
+          )}
+        />
+      )}
 
       {denied ? (
         <ForbiddenState message={editing
@@ -205,6 +208,23 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
         <ErrorState message={loadError} onRetry={() => void loadBranch()} />
       ) : (
         <>
+          <Modal
+            title={title}
+            open
+            onClose={() => navigate('/settings/branch')}
+            className="branch-wizard-modal"
+            footer={(
+              <>
+                <Link className="button-secondary" to="/settings/branch">Cancel</Link>
+                {step > 0 && <button type="button" className="button-secondary" onClick={() => setStep((current) => current - 1)}><ArrowLeft size={14} aria-hidden="true" />Back</button>}
+                {step < STEPS.length - 1 ? (
+                  <button type="button" className="button-primary" onClick={continueStep}>Continue<ArrowRight size={14} aria-hidden="true" /></button>
+                ) : (
+                  <button type="submit" form="branch-wizard-form" className="button-primary" disabled={saving}><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : editing ? 'Save branch' : 'Create branch'}</button>
+                )}
+              </>
+            )}
+          >
           <ol className="branch-stepper" aria-label="Branch steps">
             {STEPS.map((label, index) => (
               <li
@@ -218,7 +238,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
             ))}
           </ol>
 
-          <form className="branch-form" noValidate onSubmit={(event) => void save(event)}>
+          <form id="branch-wizard-form" className="branch-form" noValidate onSubmit={(event) => void save(event)}>
             {Object.keys(errors).length > 0 && (
               <div className="branch-error-summary" role="alert">
                 <strong>Check the highlighted fields.</strong>
@@ -531,31 +551,8 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </section>
             )}
 
-            <div className="branch-form-footer">
-              <div className="branch-form-footer-start">
-                <Link className="button-secondary" to="/settings/branch">Cancel</Link>
-                {step > 0 && (
-                  <button type="button" className="button-secondary" onClick={() => setStep((current) => current - 1)}>
-                    <ArrowLeft size={14} aria-hidden="true" />
-                    Back
-                  </button>
-                )}
-              </div>
-              <div className="branch-form-footer-end">
-                {step < STEPS.length - 1 ? (
-                  <button type="button" className="button-primary" onClick={continueStep}>
-                    Continue
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </button>
-                ) : (
-                  <button type="submit" className="button-primary" disabled={saving}>
-                    <Save size={14} aria-hidden="true" />
-                    {saving ? 'Saving…' : editing ? 'Save branch' : 'Create branch'}
-                  </button>
-                )}
-              </div>
-            </div>
           </form>
+          </Modal>
         </>
       )}
     </>
