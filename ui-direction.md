@@ -88,9 +88,11 @@ require switching to its underlying technology.
 - Style create/edit wizard and form dialogs after the page 19 reference: place
   the form title at upper left and the current AIMSCAMS logo plus close control
   at upper right; keep the form body structured and scrollable; anchor an action
-  footer with the copyright/developer line on the left and compact form actions
-  on the right. Use AIMSCAMS color tokens and responsive sizing without adopting
-  the reference portal's colors or branding.
+  footer with product copyright on the left and compact form actions on the
+  right. Use subtle AIMSCAMS blue accents for section markers, hover and focus
+  states, and distinguish filled primary actions from surface-based secondary
+  actions. Do not show a personal developer name in the footer or adopt the
+  reference portal's colors or branding.
 
 Keep the agreed stack: React, TypeScript and Vite on the frontend, ASP.NET Core
 and Entity Framework Core on the backend, and PostgreSQL for the database.

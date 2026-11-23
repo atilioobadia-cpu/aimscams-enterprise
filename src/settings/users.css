@@ -159,13 +159,20 @@
   margin: 0;
   padding: var(--space-3);
   border: 1px solid var(--color-border-strong);
+  border-left: 3px solid var(--color-blue);
+  background: var(--color-surface-2);
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
+
+.user-editor fieldset:focus-within { background: color-mix(in srgb, var(--color-blue-panel) 20%, var(--color-surface-2)); }
 
 .user-editor legend {
   padding: 0 var(--space-2);
   color: var(--color-text);
   font-weight: 500;
 }
+
+.user-editor legend::before { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--color-blue); content: ''; }
 
 .user-details {
   display: grid;
@@ -183,6 +190,9 @@
   font-size: var(--font-size-small);
 }
 
+.user-details > label:has(:focus-visible),
+.user-field:focus-within { color: var(--color-text); }
+
 .user-editor input:where(:not([type="checkbox"]):not([type="radio"])) {
   width: 100%;
   min-width: 0;
@@ -192,7 +202,11 @@
   border-radius: var(--radius);
   background: var(--color-input);
   color: var(--color-text);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
+
+.user-editor input:where(:not([type="checkbox"]):not([type="radio"])):hover:not(:disabled) { border-color: var(--color-blue); }
+.user-editor input:where(:not([type="checkbox"]):not([type="radio"])):focus-visible { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 24%, transparent); }
 
 .user-editor input[role="combobox"] {
   height: auto;
@@ -259,11 +273,16 @@
 
 .user-form-actions::before {
   margin-right: auto;
-  content: '© Alpha Integrated Management System | Developer: Atilio Obadia';
+  content: '© Alpha Integrated Management System';
   color: var(--color-text-muted);
   font-size: 10px;
   font-weight: 600;
 }
+
+.user-form-actions .button-primary { border: 1px solid var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
+.user-form-actions .button-primary:hover:not(:disabled) { background: var(--color-blue-strong); }
+.user-form-actions .button-secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface-4); color: var(--color-text); }
+.user-form-actions .button-secondary:hover:not(:disabled) { border-color: var(--color-blue); background: var(--color-hover); }
 
 @media (max-width: 900px) {
   .user-details {

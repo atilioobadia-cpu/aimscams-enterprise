@@ -43,18 +43,30 @@
 .client-preview-steps { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .client-preview-steps button { min-height: 32px; padding: 4px 8px; border: 1px solid var(--color-border-strong); background: var(--color-surface-3); color: var(--color-text); }
 .client-preview-steps button[aria-current="step"] { background: var(--color-blue-panel); font-weight: 700; }
-.client-preview-progress { color: var(--color-text-muted); font-weight: 600; }
+.client-preview-progress { margin-bottom: 12px !important; padding: 7px 10px; border-left: 3px solid var(--color-blue); background: var(--color-blue-panel); color: var(--color-ink-on-blue); font-weight: 600; }
 .client-preview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--color-border); }
+.client-form-dialog .client-preview-fields { border-left: 3px solid var(--color-blue); background: var(--color-surface-2); transition: border-color 140ms ease, background-color 140ms ease; }
+.client-form-dialog .client-preview-fields:focus-within { background: color-mix(in srgb, var(--color-blue-panel) 20%, var(--color-surface-2)); }
 .client-preview-fields[hidden] { display: none; }
 .client-preview-fields legend { padding: 0 6px; font-weight: 600; }
+.client-form-dialog .client-preview-fields legend::before { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--color-blue); content: ''; }
 .client-preview-fields label { display: grid; grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; color: var(--color-text-muted); }
-.client-preview-fields input, .client-preview-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; padding: 4px 8px; border: 1px solid var(--color-border-strong); background: var(--color-input); color: var(--color-text); color-scheme: dark; }
+.client-form-dialog .client-preview-fields label { padding: 5px 8px; border-left: 2px solid transparent; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.client-form-dialog .client-preview-fields label:hover { background: var(--color-hover); color: var(--color-text); }
+.client-form-dialog .client-preview-fields label:focus-within { border-left-color: var(--color-blue); background: color-mix(in srgb, var(--color-blue) 12%, var(--color-surface-2)); color: var(--color-text); }
+.client-preview-fields input, .client-preview-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; padding: 4px 8px; border: 1px solid var(--color-border-strong); background: var(--color-input); color: var(--color-text); color-scheme: dark; transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
+.client-form-dialog .client-preview-fields :is(input, select):hover:not(:disabled) { border-color: var(--color-blue); }
+.client-form-dialog .client-preview-fields :is(input, select):focus-visible:not([data-pointer-focus]) { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 24%, transparent); }
 .client-preview-fields select:disabled { color: var(--color-text-dim); border-color: var(--color-border); }
 .client-preview-actions { position: sticky; bottom: -12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 16px -12px -12px; padding: 8px 12px; border-top: 1px solid var(--color-border); background: var(--color-surface-3); }
-.client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System | Developer: Atilio Obadia'; color: var(--color-text-muted); font-size: 10px; font-weight: 600; }
+.client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: var(--color-text-muted); font-size: 10px; font-weight: 600; }
 .client-preview-dialog button { box-sizing: border-box; min-height: 32px; }
 .client-preview-dialog :is(button, input, select):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .client-preview-dialog button:disabled { cursor: not-allowed; opacity: 0.62; }
+.client-form-dialog .client-preview-actions .button-primary { border: 1px solid var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
+.client-form-dialog .client-preview-actions .button-primary:hover:not(:disabled) { background: var(--color-blue-strong); }
+.client-form-dialog .client-preview-actions .button-secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface-4); color: var(--color-text); }
+.client-form-dialog .client-preview-actions .button-secondary:hover:not(:disabled) { border-color: var(--color-blue); background: var(--color-hover); }
 
 .client-detail-tabs {
   display: flex;

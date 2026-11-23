@@ -189,6 +189,12 @@
   padding: 8px 12px 12px;
 }
 
+.loan-application-fields {
+  border-left: 3px solid var(--color-blue);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.loan-application-fields:focus-within { background: color-mix(in srgb, var(--color-blue-panel) 20%, var(--color-surface-2)); }
+
 .loan-application-body legend {
   padding: 0 6px;
   font-weight: 600;
@@ -224,6 +230,8 @@
   grid-column: 1 / -1;
 }
 
+.loan-application-fields legend::before { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--color-blue); content: ''; }
+
 .loan-application-body input,
 .loan-application-body select,
 .loan-application-body textarea {
@@ -237,7 +245,13 @@
   color: var(--color-text);
   color-scheme: dark;
   font-size: var(--font-size-small);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
+
+.loan-application-body :is(input, select, textarea):hover:not(:disabled) { border-color: var(--color-blue); }
+.loan-application-body :is(input, select, textarea):focus-visible:not([data-pointer-focus]) { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 24%, transparent); }
+.loan-application-body label:hover,
+.loan-application-body label:focus-within { color: var(--color-text); }
 
 .loan-application-body textarea {
   height: 64px;
@@ -276,7 +290,12 @@
   border-top: 1px solid var(--color-border);
   background: var(--color-surface-3);
 }
-.loan-application-actions::before { margin-right: auto; content: '© Alpha Integrated Management System | Developer: Atilio Obadia'; color: var(--color-text-muted); font-size: 10px; font-weight: 600; }
+.loan-application-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: var(--color-text-muted); font-size: 10px; font-weight: 600; }
+
+.loan-application-actions .button-primary { border: 1px solid var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
+.loan-application-actions .button-primary:hover:not(:disabled) { background: var(--color-blue-strong); }
+.loan-application-actions .button-secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface-4); color: var(--color-text); }
+.loan-application-actions .button-secondary:hover:not(:disabled) { border-color: var(--color-blue); background: var(--color-hover); }
 
 .loan-application-dialog button {
   box-sizing: border-box;

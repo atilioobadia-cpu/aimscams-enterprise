@@ -80,9 +80,11 @@ considered complete without following this layout pattern.
   button when the backend is not connected.
 - Style wizard and form dialogs after the page 19 reference: form title at upper
   left; the current AIMSCAMS logo and close control at upper right; a structured,
-  scrollable form body; and an anchored footer with the copyright/developer line
-  at lower left and compact actions at lower right. Use AIMSCAMS palette tokens,
-  keep controls responsive, and do not copy reference colors or branding.
+  scrollable form body; and an anchored footer with the product copyright at
+  lower left and compact actions at lower right. Use AIMSCAMS palette tokens,
+  use subtle blue section, hover, and focus states with distinct primary and
+  secondary actions, keep controls responsive, and do not copy reference colors
+  or branding. Do not show a personal developer name in the form footer.
 - Dialogs for opening entries and create/edit forms use a brief, subtle
   perspective flip and fade on entry and an equally smooth close transition.
   Keep motion short and respect reduced-motion preferences.
