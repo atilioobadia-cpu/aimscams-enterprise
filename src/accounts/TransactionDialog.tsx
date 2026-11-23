@@ -42,10 +42,19 @@ const clientTransactionFields: Record<string, Field[]> = {
     { key: 'transactionDate', label: 'Transaction date', type: 'date' },
   ],
   'Loan Repayment': [
+    { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
+    { key: 'transactionMode', label: 'Transaction mode *', type: 'select', required: true, options: ['Cash', 'Bank transfer', 'Mobile money'] },
+    { key: 'debitAccount', label: 'Debit account', type: 'select', options: ['Cash on Hand', 'Bank Account'] },
+    { key: 'accountBalance', label: 'Account balance (TSh)', type: 'text', disabled: true },
+    { key: 'repaymentStrategy', label: 'Repayment strategy *', type: 'select', required: true, options: ['Principal', 'Interest', 'Charges'] },
+    { key: 'principal', label: 'Principal', type: 'number', disabled: true },
+    { key: 'interest', label: 'Interest', type: 'number', disabled: true },
+    { key: 'charges', label: 'Charges', type: 'number', disabled: true },
+    { key: 'reference', label: 'Reference', type: 'text' },
+    { key: 'receiptNo', label: 'Receipt #', type: 'text' },
+    { key: 'chequeNo', label: 'Cheque #', type: 'text' },
+    { key: 'narration', label: 'Narration / Description', type: 'textarea' },
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
-    { key: 'paymentMethod', label: 'Payment method *', type: 'select', required: true, options: ['Cash', 'Bank transfer', 'Mobile money'] },
-    { key: 'referenceNo', label: 'Reference number', type: 'text' },
-    { key: 'transactionDate', label: 'Transaction date', type: 'date' },
   ],
   'Disburse Loan': [
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
@@ -273,14 +282,14 @@ export default function TransactionDialog({ type, onClose }: Props) {
             <label key={field.key}>
               {field.label}
               {field.type === 'textarea' ? (
-                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} />
+                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
               ) : field.type === 'select' ? (
-                <select value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)}>
+                <select value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled}>
                   <option value="">Select option</option>
                   {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
               ) : (
-                <input type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} />
+                <input type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
               )}
             </label>
           ))}
