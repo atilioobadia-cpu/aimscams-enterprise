@@ -202,7 +202,7 @@ export default function OnlineTransactionsPage() {
             <button type="button" className="loan-application-close" onClick={() => setShowReconciliation(false)} aria-label="Close" title="Close">&times;</button>
           </div>
           <div className="loan-application-body">
-            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
+            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)', alignItems: 'end' }}>
               <label>Select provider
                 <select><option value="">Select provider</option><option value="MPESA">MPESA</option><option value="MIX_BY_YAS">MIX BY YAS</option><option value="AIRTEL">AIRTEL</option><option value="NMB">NMB</option></select>
               </label>
@@ -212,9 +212,12 @@ export default function OnlineTransactionsPage() {
               <label>Select to date
                 <input type="date" />
               </label>
-              <button type="button" className="button-secondary" aria-label="Attach document" title="Attach">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
-              </button>
+              <label style={{ display: 'flex', alignItems: 'end', gap: 'var(--space-2)' }}>
+                <input type="file" style={{ display: 'none' }} id="recon-attach" />
+                <button type="button" className="button-secondary" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach document" title="Attach">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                </button>
+              </label>
               <button type="button" className="button-primary" disabled>Submit</button>
             </div>
             <div className="loan-applications-table-wrap">
