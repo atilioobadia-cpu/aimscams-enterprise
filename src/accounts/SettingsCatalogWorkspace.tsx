@@ -28,11 +28,11 @@ export function SettingsCatalogWorkspace({ id, title, description, columns = [],
     <div className="shell-heading"><div><h1>{title}</h1></div></div>
     <section className="shell-panel" aria-label={title}>
       <div className="shell-panel-header">
-        <div><h2>{tabs?.find((tab) => tab.id === activeTab)?.label ?? title}</h2><p className="settings-catalog-description">{description}</p></div>
+        <div>{tabs && <h2>{tabs.find((tab) => tab.id === activeTab)?.label}</h2>}<p className="settings-catalog-description">{description}</p></div>
         <div className="panel-actions"><ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="This workflow is not connected to a backend service yet">{createLabel}</ActionButton></div>
       </div>
-      {tabs && <div className="settings-catalog-tabs" role="tablist" aria-label={`${title} sections`}>
-        {tabs.map((tab) => <button type="button" role="tab" aria-selected={activeTab === tab.id} className={activeTab === tab.id ? 'is-active' : ''} key={tab.id} onClick={() => { setActiveTab(tab.id); setSearch(''); setShowColumns(false); }}>{tab.label}</button>)}
+      {tabs && <div className="settings-catalog-tabs" role="group" aria-label={`${title} sections`}>
+        {tabs.map((tab) => <button type="button" aria-pressed={activeTab === tab.id} className={activeTab === tab.id ? 'is-active' : ''} key={tab.id} onClick={() => { setActiveTab(tab.id); setSearch(''); setShowColumns(false); }}>{tab.label}</button>)}
       </div>}
       <div className="clients-filters accounts-list-filters settings-catalog-filters">
         <label className="clients-search accounts-search"><span className="visually-hidden">Search {title.toLowerCase()}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search unavailable until ${title.toLowerCase()} service is connected`} onChange={(event) => setSearch(event.target.value)} disabled /></span></label>
