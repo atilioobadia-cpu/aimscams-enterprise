@@ -7,6 +7,7 @@ import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
 import '../accounts/loan-applications.css';
+import './messages-page.css';
 
 const columnsByTab = {
   logs: ['Delivery', 'Date', 'Type', 'Recipient', 'Sending Status', 'Message Type', 'Template', 'Credits', 'Company', 'Actions'],
@@ -66,7 +67,7 @@ export default function MessagesPage() {
         <div className="message-credit-summary">
           <span>SMS credits <strong>—</strong></span>
           <span>Email credits <strong>—</strong></span>
-          <small>Credit balances will appear when the messaging service is connected.</small>
+            <small>Message logs, templates, delivery status, and credit balances will appear when the messaging service is connected.</small>
         </div>
 
         <div className="message-tabs" role="tablist" aria-label="Message service views">
@@ -94,7 +95,7 @@ export default function MessagesPage() {
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
             <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{columns.map((column) => visible.has(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
-            <tbody><tr><td colSpan={columns.filter((column) => visible.has(column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No {tabEmptyLabels[tab]} available.</td></tr></tbody>
+            <tbody><tr><td colSpan={columns.filter((column) => visible.has(column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{tabEmptyLabels[tab]} will appear here when the messaging service is connected.</td></tr></tbody>
           </table>
           {pagination}
         </div>
@@ -107,11 +108,11 @@ export default function MessagesPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowCreateTemplateDialog(false)}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<FileText />} className="button-primary" disabled title="Creating templates is unavailable until the messaging service is connected">Create unavailable</ActionButton>
+            <ActionButton type="button" icon={<FileText />} className="button-primary" disabled title="Creating templates is unavailable until the messaging service is connected">Create template</ActionButton>
           </>
         )}
       >
-        <fieldset className="loan-application-fields">
+        <fieldset className="loan-application-fields message-template-fields">
           <legend>Template details</legend>
           <PopupSelect ariaLabel="Template type" label="Select type *" value={templateType} options={[{ value: '', label: 'Template types unavailable' }]} onChange={setTemplateType} floatingMenu disabled />
           <label>Name *<input type="text" required /></label>

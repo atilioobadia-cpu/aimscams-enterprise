@@ -1,0 +1,19 @@
+.message-template-fields label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1);
+  margin-bottom: 0;
+}
+
+.message-template-fields input,
+.message-template-fields .ui-popup-select {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 40rem) {
+  .message-template-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
