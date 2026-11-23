@@ -44,6 +44,10 @@ export default function EntriesPage() {
           <label>Entry type
             <select value={entryTypeFilter} onChange={(event) => { setEntryTypeFilter(event.target.value); }}>
               <option value="">All types</option>
+              <option value="JOURNAL">Journal</option>
+              <option value="PAYMENT">Payment</option>
+              <option value="RECEIPT">Receipt</option>
+              <option value="CONTRA">Contra</option>
             </select>
           </label>
           <label>Status
