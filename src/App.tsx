@@ -26,6 +26,8 @@ import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
 import RequestsPage from './accounts/RequestsPage';
+import PoliciesPage from './accounts/PoliciesPage';
+import ServicesPage from './accounts/ServicesPage';
 import AutoDebitPage from './accounts/AutoDebitPage';
 import BusinessAccountPage from './accounts/BusinessAccountPage';
 import MemberImportPage from './accounts/MemberImportPage';
@@ -112,10 +114,7 @@ import GeneralLedgerBookPage from './accounts/GeneralLedgerBookPage';
 import ReconciliationReportPage from './accounts/ReconciliationReportPage';
 import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
 import StaffAccess from './StaffAccess';
-import {
-  PoliciesWorkspace,
-  ServicesWorkspace,
-} from './ui/systemWorkspaces';
+
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
@@ -245,9 +244,9 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/settings/products/savings/new': () => <SavingsProductFormPage />,
   '/settings/products/savings/:id/edit': (params) => <SavingsProductFormPage productId={params.id} />,
   '/settings/products': () => <ProductsPage />,
-  '/settings/policies': () => <PoliciesWorkspace />,
+  '/settings/policies': () => <PoliciesPage />,
   '/settings/auto-debit': () => <AutoDebitPage />,
-  '/settings/service-provider': () => <ServicesWorkspace />,
+  '/settings/service-provider': () => <ServicesPage />,
   '/settings/role': () => <RoleManagementPage />,
   '/settings/branch/add': () => <BranchWizardPage />,
   '/settings/branch/edit/:id': (params) => <BranchWizardPage branchId={params.id} />,
