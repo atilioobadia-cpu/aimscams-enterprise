@@ -44,6 +44,12 @@ considered complete without following this layout pattern.
   the shared `PopupSelect` component for filter dropdowns, page-size controls,
   and dropdown fields in creation/edit wizard forms. Menus must show the
   selected option, use AIMSCAMS tokens, and support keyboard interaction.
+- Column-visibility menus across all lists use the shared interactive checkbox
+  treatment: clearly checked/unchecked states, hover and keyboard focus feedback,
+  and a concise "Visible columns" heading. Keep the options easy to scan.
+- Keep list pagination visible with the grid, including empty states. Start at
+  10 rows per page by default; show 10 as the first visible page-size option in
+  every open menu, followed by larger sizes.
 - For lists with a record detail view, activating a row opens its detail popup
   directly over a dimmed, blurred backdrop. Row actions use the vertical
   ellipsis icon with no filled button background.
@@ -58,5 +64,8 @@ considered complete without following this layout pattern.
   borders, no border radius, aligned labels and controls, Back/Next navigation
   for multi-section forms, shared dropdown menus, and a disabled Create/Save
   button when the backend is not connected.
+- Dialogs for opening entries and create/edit forms use a brief, subtle
+  perspective flip and fade on entry and an equally smooth close transition.
+  Keep motion short and respect reduced-motion preferences.
 - No explanatory preview copy or instructional text in the UI. Use concise
   status labels and disabled actions instead.

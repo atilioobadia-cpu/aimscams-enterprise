@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
+import { closeDialogWithMotion } from './ui/dialogMotion';
 
 type ClientDetail = {
   id: string;
@@ -55,8 +56,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   }, [clientId]);
 
   function closePreview() {
-    dialogRef.current?.close();
-    onClose();
+    closeDialogWithMotion(dialogRef.current, onClose);
   }
 
   return (

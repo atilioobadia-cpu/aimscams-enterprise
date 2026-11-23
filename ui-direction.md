@@ -46,11 +46,16 @@ require switching to its underlying technology.
 - Use the shared `PopupSelect` for dropdowns in filters, table pagination and
   creation/edit wizards. The open menu shows the current selection, follows the
   AIMSCAMS palette, and supports keyboard selection and dismissal.
+- Keep the column visibility menu consistent across lists, with distinct checked
+  and unchecked checkbox states, hover and keyboard focus feedback, and a clear
+  "Visible columns" heading.
 - Use compact, consistently aligned data grids with clear headings and row
   separation. Show all fields established by the relevant page inspection.
   Paginate applicable lists at 10 entries per page by default, with a count and
-  accessible previous and next controls. Preserve server-side pagination where
-  required for scale and do not imply client-side slicing is server pagination.
+  accessible previous and next controls. Keep the pagination visible for empty
+  lists too, and show 10 as the first option in the row-count menu. Preserve
+  server-side pagination where required for scale and do not imply client-side
+  slicing is server pagination.
 - Use blue borders for editable fields and searchable selection controls while
   retaining distinct focus, error, and disabled states. Group and align labels,
   fields, and actions across screens.
@@ -64,6 +69,8 @@ require switching to its underlying technology.
   keyboard-accessible and single-pointer movement and recenter controls. Keep
   them within the visible viewport and usable on narrow screens; support focus
   management and Escape dismissal when safe.
+- Open and close entry detail and create/edit dialogs with a brief, subtle flip
+  and fade transition; honor reduced-motion preferences.
 - Apply these standards throughout Enterprise as pages are implemented or
   refined. A visual pattern does not establish that a workflow, save action,
   permission, or financial operation is complete or safe.

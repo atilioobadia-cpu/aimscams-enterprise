@@ -39,6 +39,7 @@ export function Pagination({
               value={String(pageSize)}
               className="ui-page-size-select"
               placement="top"
+              floatingMenu
               options={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: `${size} per page` }))}
               onChange={(size) => onPageSize(Number(size))}
             />

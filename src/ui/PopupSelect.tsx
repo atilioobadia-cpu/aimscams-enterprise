@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import './ui.css';
 
 export type PopupSelectOption = { value: string; label: string };
@@ -13,11 +14,14 @@ type Props = {
   className?: string;
   placement?: 'top' | 'bottom';
   disabled?: boolean;
+  floatingMenu?: boolean;
 };
 
-export function PopupSelect({ ariaLabel, value, options, onChange, label, className, placement = 'bottom', disabled = false }: Props) {
+export function PopupSelect({ ariaLabel, value, options, onChange, label, className, placement = 'bottom', disabled = false, floatingMenu = false }: Props) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>();
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const id = useId();
@@ -28,11 +32,30 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
     if (!open || disabled) return;
     optionRefs.current[selectedIndex]?.focus();
     const closeOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', closeOutside);
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, [open, selectedIndex, disabled]);
+
+  useLayoutEffect(() => {
+    if (!open || !floatingMenu) return;
+    const positionMenu = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const height = Math.min(240, options.length * 36 + 10);
+      let top = placement === 'top' ? rect.top - height - 5 : rect.bottom + 5;
+      if (top + height > window.innerHeight - 8) top = rect.top - height - 5;
+      setMenuStyle({ top: Math.max(8, top), left: rect.left, width: Math.max(rect.width, 150), maxHeight: Math.min(240, window.innerHeight - 16) });
+    };
+    positionMenu();
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', positionMenu, true);
+    return () => {
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', positionMenu, true);
+    };
+  }, [open, floatingMenu, placement, options.length]);
 
   function focusOption(index: number) {
     const boundedIndex = Math.max(0, Math.min(index, options.length - 1));
@@ -93,14 +116,17 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
           <span>{selectedOption?.label ?? ''}</span>
           <ChevronDown size={16} aria-hidden="true" />
         </button>
-        {open && (
+        {open && (() => {
+          const menu = (
           <div
+            ref={menuRef}
             id={`${id}-list`}
-            className="ui-popup-select-menu"
+            className={`ui-popup-select-menu${floatingMenu ? ' is-floating' : ''}`}
             data-placement={placement}
             role="listbox"
             aria-label={ariaLabel}
             onKeyDown={onListKeyDown}
+            style={floatingMenu ? menuStyle : undefined}
           >
             {options.map((option, index) => (
               <div
@@ -123,7 +149,9 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
               </div>
             ))}
           </div>
-        )}
+          );
+          return floatingMenu ? createPortal(menu, document.body) : menu;
+        })()}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { DIALOG_MOTION_MS } from './dialogMotion';
 
 type ModalProps = {
   title: string;
@@ -20,9 +21,28 @@ export function Modal({ title, open, onClose, children, footer }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<Element | null>(null);
+  const onCloseRef = useRef(onClose);
+  const [rendered, setRendered] = useState(open);
+  const [closing, setClosing] = useState(false);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    if (open) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+    if (!rendered) return;
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+      setClosing(false);
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : DIALOG_MOTION_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, rendered]);
+
+  useEffect(() => {
+    if (!rendered) return;
     returnFocusRef.current = document.activeElement;
     const panel = panelRef.current;
     panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
@@ -30,7 +50,7 @@ export function Modal({ title, open, onClose, children, footer }: ModalProps) {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
@@ -55,15 +75,15 @@ export function Modal({ title, open, onClose, children, footer }: ModalProps) {
       document.body.style.overflow = overflow;
       if (returnFocusRef.current instanceof HTMLElement) returnFocusRef.current.focus();
     };
-  }, [open, onClose]);
+  }, [rendered]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   return (
-    <div className="ui-modal-backdrop">
+    <div className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}>
       <div
         ref={panelRef}
-        className="ui-modal"
+        className={`ui-modal${closing ? ' is-closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

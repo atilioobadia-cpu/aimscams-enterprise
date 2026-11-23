@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
+import { usePagedRows } from '../ui/Pagination';
+import { closeDialogWithMotion } from '../ui/dialogMotion';
 
 const ALL_COLUMNS = ['Date', 'Entry ID', 'Details', 'Entry Type', 'Status', 'Ledger Code', 'Ledger Name', 'Debit (TSh)', 'Credit (TSh)', 'Actions'] as const;
 
@@ -12,6 +14,8 @@ export default function EntriesPage() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const [selectedEntry, setSelectedEntry] = useState<string | null>(null);
+  const detailDialogRef = useRef<HTMLDialogElement>(null);
+  const { pagination } = usePagedRows<string>([], 'Entries', 'entries');
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {
@@ -92,24 +96,15 @@ export default function EntriesPage() {
               </tr>
             </tbody>
           </table>
-          <nav className="grid-footer ui-pagination" aria-label="Entries pages">
-            <div className="ui-page-size">
-              <span role="status">0 of 0 entries</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
+          {pagination}
         </div>
       </section>
 
       {selectedEntry && (
-        <dialog className="loan-application-dialog" open>
+        <dialog ref={detailDialogRef} className="loan-application-dialog" open>
           <div className="loan-application-header">
             <h2>Entry Details - {selectedEntry}</h2>
-            <button type="button" className="loan-application-close" onClick={() => setSelectedEntry(null)} aria-label="Close" title="Close">&times;</button>
+            <button type="button" className="loan-application-close" onClick={() => closeDialogWithMotion(detailDialogRef.current, () => setSelectedEntry(null))} aria-label="Close" title="Close">&times;</button>
           </div>
           <div className="loan-application-body">
             <div className="client-detail-section">

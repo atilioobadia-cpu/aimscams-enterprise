@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { FormPopupSelect } from './ui/FormPopupSelect';
+import { closeDialogWithMotion } from './ui/dialogMotion';
 
 type Props = { onClose: () => void };
 
@@ -20,8 +21,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
   }, []);
 
   function closePreview() {
-    dialogRef.current?.close();
-    onClose();
+    closeDialogWithMotion(dialogRef.current, onClose);
   }
 
   return (
