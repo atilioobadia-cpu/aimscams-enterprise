@@ -38,6 +38,14 @@ require switching to its underlying technology.
 - Present errors inside a consistently padded and aligned state, with a clear
   message and an appropriate recovery action. Preserve accessible announcements
   and distinguish expired sessions from service failures.
+- Keep one concise page title and omit redundant subtitles. For list pages,
+  place a leading search icon and placeholder inside the search input; show an
+  S/N sequence first in the grid; keep pagination and the row-count selector
+  attached to the grid; open the record detail popup directly on row activation
+  when applicable; and use an unboxed vertical ellipsis for row actions.
+- Use the shared `PopupSelect` for dropdowns in filters, table pagination and
+  creation/edit wizards. The open menu shows the current selection, follows the
+  AIMSCAMS palette, and supports keyboard selection and dismissal.
 - Use compact, consistently aligned data grids with clear headings and row
   separation. Show all fields established by the relevant page inspection.
   Paginate applicable lists at 10 entries per page by default, with a count and
@@ -46,6 +54,8 @@ require switching to its underlying technology.
 - Use blue borders for editable fields and searchable selection controls while
   retaining distinct focus, error, and disabled states. Group and align labels,
   fields, and actions across screens.
+- Align wizard labels and controls consistently. Use the shared popup dropdown
+  treatment for wizard selects and retain visible keyboard focus states.
 - Use the Enterprise blue for action buttons throughout the system, including
   secondary actions. Keep disabled and keyboard-focus states recognizable, and
   clearly label destructive actions instead of relying on color alone.

@@ -36,19 +36,27 @@ owner explicitly changes them.
 This is a mandatory requirement for all pages in the system. No page may be
 considered complete without following this layout pattern.
 
-- Use the Clients register as the mandatory reference layout for all list pages:
-  a blue panel header with a bold white title on the left and action buttons
-  grouped on the right, followed by filter controls, then a single-line data
-  grid with horizontal scroll, column visibility toggle and row actions.
-- Keep the same filter row pattern: search input, type/status selectors, clear
-  filters button, and a column-visibility toggle after clear filters.
+- Use the PDF page 20 register pattern as the mandatory list reference: one
+  separate page title without a redundant subtitle; filter controls above the
+  table; a leading S/N column; a single-line grid with horizontal scroll; and
+  attached count and pagination controls.
+- Use a leading search icon with placeholder text inside the search field. Use
+  the shared `PopupSelect` component for filter dropdowns, page-size controls,
+  and dropdown fields in creation/edit wizard forms. Menus must show the
+  selected option, use AIMSCAMS tokens, and support keyboard interaction.
+- For lists with a record detail view, activating a row opens its detail popup
+  directly over a dimmed, blurred backdrop. Row actions use the vertical
+  ellipsis icon with no filled button background.
+- Keep the same filter row pattern: search, relevant selectors, clear filters,
+  then the column-visibility toggle when the table supports it.
 - Use the same tab pattern (Pending/Approved/All or equivalent) above the
   filter row when status filtering is needed.
 - Table headers and footer (pagination) must always be visible, even when
   there is no data. The empty state message must be centered.
 - Apply the same dialog pattern for all create/edit forms: fixed, non-draggable,
-  red X close button at top right, 32px fields, neutral borders, no border
-  radius, Back/Next navigation for multi-section forms, and a disabled
-  Create/Save button when the backend is not connected.
+  red X close button at top right, dimmed blurred backdrop, 32px fields, neutral
+  borders, no border radius, aligned labels and controls, Back/Next navigation
+  for multi-section forms, shared dropdown menus, and a disabled Create/Save
+  button when the backend is not connected.
 - No explanatory preview copy or instructional text in the UI. Use concise
   status labels and disabled actions instead.

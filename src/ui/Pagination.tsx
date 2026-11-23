@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PopupSelect } from './PopupSelect';
 
 export const PAGE_SIZE = 10;
 export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100, 500] as const;
@@ -31,18 +32,17 @@ export function Pagination({
           {total === 0 ? '0–0 of 0' : `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total}`}{unit ? ` ${unit}` : ''}
         </span>
         {onPageSize && (
-          <label>
-            <span className="visually-hidden">Rows per page for {label}</span>
-            <select
-              value={pageSize}
-              aria-label={`Rows per page for ${label}`}
-              onChange={(event) => onPageSize(Number(event.target.value))}
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>{size} per page</option>
-              ))}
-            </select>
-          </label>
+          <>
+            <span className="ui-page-size-label">Rows per page for {label}</span>
+            <PopupSelect
+              ariaLabel={`Rows per page for ${label}`}
+              value={String(pageSize)}
+              className="ui-page-size-select"
+              placement="top"
+              options={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: `${size} per page` }))}
+              onChange={(size) => onPageSize(Number(size))}
+            />
+          </>
         )}
       </div>
       <div className="ui-pagination-controls">

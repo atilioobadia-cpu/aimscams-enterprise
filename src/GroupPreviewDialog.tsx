@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
+import { FormPopupSelect } from './ui/FormPopupSelect';
 
 type Props = { onClose: () => void };
 
 const sections = ['Membership details', 'Group details', 'Meeting schedule'];
+const branches = ['Main Branch', 'Arusha Branch', 'Dar es Salaam Branch', 'Mwanza Branch'].map((value) => ({ value, label: value }));
 
 export default function GroupPreviewDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
+  const [branch, setBranch] = useState('Main Branch');
   const [keyboardFocus, setKeyboardFocus] = useState(true);
 
   useEffect(() => {
@@ -34,21 +37,19 @@ export default function GroupPreviewDialog({ onClose }: Props) {
         <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>
-          <label>Policy *<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
-          <label>Branch name *<select defaultValue="Main Branch" required>
-            <option>Main Branch</option><option>Arusha Branch</option><option>Dar es Salaam Branch</option><option>Mwanza Branch</option>
-          </select></label>
-          <label>Relationship manager<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
+          <FormPopupSelect label="Policy *" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
+          <FormPopupSelect label="Branch name *" value={branch} options={branches} onChange={setBranch} />
+          <FormPopupSelect label="Relationship manager" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 1}>
           <legend>Group details</legend>
           <label>Group name<input autoComplete="off" /></label>
-          <label>Group type<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
+          <FormPopupSelect label="Group type" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 2}>
           <legend>Meeting schedule</legend>
           <label>Meeting date<input type="date" /></label>
-          <label>Frequency<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
+          <FormPopupSelect label="Frequency" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
           <label>Weekday<input autoComplete="off" /></label>
         </fieldset>
         <div className="client-preview-actions">

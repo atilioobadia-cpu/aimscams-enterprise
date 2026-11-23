@@ -381,19 +381,19 @@
   white-space: nowrap;
 }
 
+.data-grid-empty td {
+  height: auto;
+  padding: 0;
+  text-align: center;
+  white-space: normal;
+}
+
 .data-grid tbody tr:hover {
   background: var(--color-surface-4);
 }
 
 .data-grid tbody tr:hover td {
   color: var(--color-text);
-}
-
-.data-grid-empty td {
-  height: auto;
-  padding: 0;
-  text-align: center;
-  white-space: normal;
 }
 
 .grid-empty {
@@ -438,18 +438,35 @@
 .ui-page-size {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
+.ui-page-size-label { color: var(--color-text-dim); white-space: nowrap; }
 
-.ui-page-size select {
-  height: var(--control-height);
-  padding: 0 24px 0 8px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font: inherit;
-}
+.ui-popup-select { display: grid; gap: var(--space-1); min-width: 0; }
+.ui-popup-select-label { color: var(--color-text-muted); font-size: var(--font-size-small); }
+.ui-popup-select-control { position: relative; display: flex; min-width: 0; height: var(--control-height); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-surface); transition: border-color 120ms ease, box-shadow 120ms ease; }
+.ui-popup-select-control:focus-within, .ui-popup-select-control.is-open { border-color: var(--color-blue); box-shadow: 0 0 0 2px rgb(3 169 244 / 20%); }
+.ui-popup-select-control.is-open { z-index: 20; }
+.ui-popup-select .ui-popup-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-width: 0; height: 100%; padding: 0 var(--space-2); border: 0; border-radius: 0; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; }
+.ui-popup-select .ui-popup-select-trigger:hover:not(:disabled) { background: var(--color-hover); }
+.ui-popup-select-trigger:focus-visible { outline: 0; }
+.ui-popup-select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-popup-select-trigger > svg { flex: 0 0 auto; color: var(--color-text-muted); transition: transform 120ms ease; }
+.ui-popup-select-control.is-open .ui-popup-select-trigger > svg { transform: rotate(180deg); }
+.ui-popup-select-menu { position: absolute; top: calc(100% + 5px); left: -1px; z-index: 30; display: grid; gap: 2px; width: calc(100% + 2px); max-height: 240px; overflow-y: auto; padding: var(--space-1); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-surface-2); box-shadow: var(--shadow-menu); }
+.ui-popup-select-menu[data-placement="top"] { top: auto; bottom: calc(100% + 5px); }
+.ui-popup-select-option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 34px; padding: 0 var(--space-2); border-radius: var(--radius); color: var(--color-text-muted); cursor: pointer; }
+.ui-popup-select-option:hover, .ui-popup-select-option:focus-visible, .ui-popup-select-option[aria-selected="true"] { outline: 0; background: var(--color-surface-4); color: var(--color-text); }
+.ui-popup-select-option[aria-selected="true"] { box-shadow: inset 2px 0 var(--color-blue); }
+.ui-popup-select-check { color: var(--color-blue); }
+.ui-popup-select-trigger:disabled { cursor: not-allowed; opacity: 0.62; }
+.ui-form-select-row { display: grid; grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1fr); align-items: center; gap: var(--space-2); min-width: 0; color: var(--color-text-muted); }
+.ui-form-select-row > .ui-popup-select { min-width: 0; }
+.ui-form-select-row .ui-popup-select-control { width: 100%; }
+.ui-page-size .ui-page-size-select { flex: 0 0 136px; width: 136px; }
+.ui-page-size-select .ui-popup-select-control { background: var(--color-surface-3); }
+.ui-page-size-select .ui-popup-select-menu { min-width: 150px; }
 
 .ui-pagination-controls {
   display: inline-flex;
@@ -555,4 +572,8 @@
     min-width: 0;
     width: 100%;
   }
+}
+
+@media (max-width: 440px) {
+  .ui-form-select-row { grid-template-columns: 1fr; gap: var(--space-1); }
 }

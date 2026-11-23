@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
+import { FormPopupSelect } from './ui/FormPopupSelect';
 
 type Props = { onClose: () => void };
 
 const sections = ['Membership details', 'Personal details', 'Contact details', 'Identity number', 'Residence', 'Employment'];
+const branches = ['Main Branch', 'Arusha Branch', 'Dar es Salaam Branch', 'Mwanza Branch'].map((value) => ({ value, label: value }));
 
 export default function ClientPreviewDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
+  const [branch, setBranch] = useState('Main Branch');
   const [keyboardFocus, setKeyboardFocus] = useState(true);
 
   useEffect(() => {
@@ -34,14 +37,12 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>
-          <label>Policy *<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
+          <FormPopupSelect label="Policy *" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
           <label>Date of joining *<input type="date" required /></label>
           <label>Reference number<input type="text" /></label>
-          <label>Branch name *<select defaultValue="Main Branch" required>
-            <option>Main Branch</option><option>Arusha Branch</option><option>Dar es Salaam Branch</option><option>Mwanza Branch</option>
-          </select></label>
-          <label>Client manager (optional)<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
-          <label>Group name<select disabled defaultValue=""><option value="">Options unavailable</option></select></label>
+          <FormPopupSelect label="Branch name *" value={branch} options={branches} onChange={setBranch} />
+          <FormPopupSelect label="Client manager (optional)" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
+          <FormPopupSelect label="Group name" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 1}>
           <legend>Personal details</legend>

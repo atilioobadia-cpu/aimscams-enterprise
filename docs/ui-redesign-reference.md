@@ -18,6 +18,8 @@ Use the manual's screenshots as the visual blueprint for the application shell a
 - Compact, task-oriented content areas, with a clear relationship between page title, controls, data and actions.
 - Dense but legible list and table screens, including selection, status and row-level actions where shown.
 - For the Client register, use the page 20 Bill Management pattern: a separate page heading, filters above a horizontally scrollable list, an S/N sequence, and paging controls attached to the list. Selecting a row opens its profile in a dialog with a blurred, dimmed backdrop; keep row actions as a vertical ellipsis without a filled button box.
+- Apply the same interaction baseline across all modules: a single page title without a redundant subtitle; search icon inside the search field with placeholder text; selected-option dropdown menus for filters and pagination; a leading S/N column; direct row-to-detail popup behavior where details exist; and unboxed vertical ellipsis row actions.
+- Use the shared `PopupSelect` component for filter, page-size and creation-wizard dropdowns. Creation wizards use the same dropdown menu treatment, with aligned labels and controls, keyboard operation, and the existing fixed modal with a blurred, dimmed backdrop.
 - Grouped, aligned form fields and section-based workflows; follow the reference's placement of actions and supporting panels when a comparable screen exists.
 - Consistent modal/confirmation treatment, notification affordances and document/print previews where applicable.
 - Reuse the nearest reference pattern for AIMSCAMS screens that are not pictured. Do not invent a new visual system for individual modules.
