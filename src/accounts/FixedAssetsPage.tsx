@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, TableColumnsSplit, Search, RotateCcw, Upload, ArrowLeft, Save, Download } from 'lucide-react';
+import { Plus, TableColumnsSplit, Search, RotateCcw, Upload, ArrowLeft, Save } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
@@ -7,6 +7,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import '../accounts/loan-applications.css';
+import './asset-forms.css';
 
 const ALL_COLUMNS = ['Asset name', 'Asset number', 'Asset type', 'Purchase date', 'Entry date', 'Purchase price (TSh)', 'Actions'] as const;
 
@@ -64,7 +65,7 @@ export default function FixedAssetsPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No fixed assets available.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Fixed assets will appear here when the fixed-asset service is connected.</td>
               </tr>
             </tbody>
           </table>
@@ -79,11 +80,11 @@ export default function FixedAssetsPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowAddDialog(false)}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until fixed asset services are connected">Create unavailable</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until fixed-asset services are connected">Create fixed asset</ActionButton>
           </>
         )}
       >
-        <fieldset className="loan-application-fields">
+        <fieldset className="asset-editor-form">
                 <legend>Asset details</legend>
                 <label>Asset name *<input type="text" required placeholder="Enter asset name" /></label>
                 <label>Asset / invoice number *<input type="text" required placeholder="FA-0001" /></label>
@@ -125,7 +126,7 @@ export default function FixedAssetsPage() {
                 <label>Fair / book value<input type="number" defaultValue="0" /></label>
                 <label>Supplier name<input type="text" /></label>
                 <label>Supplier company<input type="text" /></label>
-                <label>Supplier address<textarea></textarea></label>
+                <label className="asset-field-full">Supplier address<textarea></textarea></label>
         </fieldset>
       </Modal>
 
@@ -136,24 +137,11 @@ export default function FixedAssetsPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowImportDialog(false)}>Close</ActionButton>
-            <ActionButton type="button" icon={<Upload />} className="button-primary" disabled title="Import is unavailable until the fixed asset import service is connected">Import unavailable</ActionButton>
+            <ActionButton type="button" icon={<Upload />} className="button-primary" disabled title="Import is unavailable until the fixed asset import service is connected">Import assets</ActionButton>
           </>
         )}
       >
-            <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginBottom: 'var(--space-3)' }}>
-              Upload an Excel file with the following columns: ASSET NAME, ASSET ENTRY DATE, USEFUL ECONOMIC LIFE, ASSET / INVOICE NUMBER, ASSET VALUE, ASSET TYPE, DEPRECIATION DURING THE YEAR, ACCUMULATED DEPRECIATION, FAIR / BOOK VALUE, ASSET STATUS, SUPPLIER NAME, SUPPLIER COMPANY, SUPPLIER ADDRESS, ASSET PURCHASE DATE
-            </p>
-            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {
-                const headers = ['ASSET NAME', 'ASSET ENTRY DATE', 'USEFUL ECONOMIC LIFE', 'ASSET / INVOICE NUMBER', 'ASSET VALUE', 'ASSET TYPE', 'DEPRECIATION DURING THE YEAR', 'ACCUMULATED DEPRECIATION', 'FAIR / BOOK VALUE', 'ASSET STATUS', 'SUPPLIER NAME', 'SUPPLIER COMPANY', 'SUPPLIER ADDRESS', 'ASSET PURCHASE DATE'];
-                const csv = headers.join(',') + '\n';
-                const blob = new Blob([csv], { type: 'text/csv' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'fixed-asset-import-template.csv';
-                a.click();
-                URL.revokeObjectURL(url);
-              }}>Download template</ActionButton>
+            <p className="asset-import-unavailable">A verified fixed-asset import template and upload service are not connected yet. Import steps will appear here when the asset model and API are available.</p>
       </Modal>
     </>
   );
