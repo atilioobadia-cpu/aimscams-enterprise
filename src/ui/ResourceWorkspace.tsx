@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Plus, Save, X, Trash2 } from 'lucide-react';
+import { Plus, Save, X, Trash2, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { Modal } from './Modal';
 import { ActionButton } from './ActionButton';
 import { RowActionsMenu } from './RowActionsMenu';
@@ -8,6 +8,7 @@ import { usePagedRows } from './Pagination';
 import { EmptyState } from './States';
 import { DatePicker } from './DatePicker';
 import { PopupSelect } from './PopupSelect';
+import { ColumnVisibilityMenu } from './ColumnVisibilityMenu';
 import type { Crumb } from './PageHeader';
 import { ToastProvider, useToast } from './Toast';
 import './ui.css';
@@ -74,6 +75,7 @@ function ResourceWorkspaceInner({
   columns,
   fields,
   seed,
+  sourceLabel,
   searchKeys,
   readOnly = false,
   newLabel = 'New record',
@@ -82,6 +84,10 @@ function ResourceWorkspaceInner({
   const { show } = useToast();
   const [rows, setRows] = useState<ResourceRow[]>(() => readRows(storageKey, seed));
   const [search, setSearch] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(
+    () => new Set([...columns.map((column) => column.key), 'Actions']),
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, ResourceValue>>({});
@@ -105,6 +111,16 @@ function ResourceWorkspaceInner({
   }, [rows, search, searchKeys, seed]);
 
   const { setPage, page, pageSize, visibleRows, pagination } = usePagedRows(filtered, title);
+  const colVisible = (key: string) => visibleColumns.has(key);
+
+  function toggleColumn(key: string) {
+    setVisibleColumns((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   function openCreate() {
     const next: Record<string, ResourceValue> = {};
@@ -185,17 +201,40 @@ function ResourceWorkspaceInner({
       </div>
       <section className="shell-panel" aria-label={`${title} records`}>
         <div className="shell-panel-header">
-          <h2 id={`${storageKey}-title`}>{title}</h2>
           <div className="panel-actions">
             {!readOnly && <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>{newLabel}</ActionButton>}
           </div>
         </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded records
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+        {sourceLabel && <p className="resource-source-label">{sourceLabel}</p>}
+        <div className="clients-filters accounts-list-filters" style={{ marginBottom: 'var(--space-3)' }}>
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search {title.toLowerCase()}</span>
+            <span className="clients-search-field">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" value={search} placeholder={`Search ${title.toLowerCase()}`} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </span>
           </label>
-          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</ActionButton>
+          <button
+            type="button"
+            className="button-secondary accounts-columns-toggle"
+            onClick={() => setShowColumnMenu((open) => !open)}
+            aria-label="Show or hide columns"
+            title="Columns"
+            aria-expanded={showColumnMenu}
+            aria-controls={`${storageKey}-columns`}
+          >
+            <TableColumnsSplit size={16} aria-hidden="true" />
+          </button>
         </div>
+        <ColumnVisibilityMenu open={showColumnMenu} id={`${storageKey}-columns`}>
+          {[...columns.map((column) => ({ key: column.key, label: column.header })), { key: 'Actions', label: 'Actions' }].map((column) => (
+            <label key={column.key} className="clients-column-option">
+              <input type="checkbox" checked={colVisible(column.key)} onChange={() => toggleColumn(column.key)} />
+              {column.label}
+            </label>
+          ))}
+        </ColumnVisibilityMenu>
         {filtered.length === 0 ? (
           <EmptyState title={search ? 'No matching records.' : emptyTitle} description={search ? 'Try a different search term.' : undefined} />
         ) : (
@@ -205,22 +244,22 @@ function ResourceWorkspaceInner({
                 <thead>
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>
-                    {columns.map((column) => (
+                    {columns.map((column) => colVisible(column.key) && (
                       <th key={column.key} scope="col" style={{ textAlign: column.align ?? 'left' }}>{column.header}</th>
                     ))}
-                    <th scope="col">Actions</th>
+                    {colVisible('Actions') && <th scope="col">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((row, index) => (
                     <tr key={row.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
                       <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                      {columns.map((column) => (
+                      {columns.map((column) => colVisible(column.key) && (
                         <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
                           {column.render ? column.render(row) : displayValue(row[column.key])}
                         </td>
                       ))}
-                      <td onClick={(e) => e.stopPropagation()}>{actions(row)}</td>
+                      {colVisible('Actions') && <td onClick={(e) => e.stopPropagation()}>{actions(row)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -255,7 +294,17 @@ function ResourceWorkspaceInner({
         footer={viewing ? (
           <ActionButton type="button" icon={<X />} className="button-primary" onClick={() => setViewing(null)}>Close</ActionButton>
         ) : (
-          <ActionButton type="button" icon={<Save />} className="button-primary" onClick={save}>Save</ActionButton>
+          <>
+            <ActionButton
+              type="button"
+              icon={<X />}
+              className="button-secondary"
+              onClick={() => { setFormOpen(false); setEditingId(null); }}
+            >
+              Cancel
+            </ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" onClick={save}>Save</ActionButton>
+          </>
         )}
       >
         {viewing ? (
