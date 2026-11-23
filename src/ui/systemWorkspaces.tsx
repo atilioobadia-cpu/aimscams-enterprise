@@ -894,7 +894,7 @@ const definitions: Record<string, WorkspaceConfig> = {
 };
 
 function SystemWorkspace({ name }: { name: keyof typeof definitions }) {
-  return <ResourceWorkspace storageKey={`aimscams-enterprise:${name}`} {...definitions[name]} />;
+  return <ResourceWorkspace storageKey={`aimscams-enterprise:${name}:v2`} {...definitions[name]} />;
 }
 
 export function ChartOfAccountsWorkspace() { return <SystemWorkspace name="chartOfAccounts" />; }
