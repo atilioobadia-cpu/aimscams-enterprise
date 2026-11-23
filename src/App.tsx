@@ -19,12 +19,12 @@ import LoanApplicationsPage from './accounts/LoanApplicationsPage';
 import LoanApplicationEditPage from './accounts/LoanApplicationEditPage';
 import TellerPage from './accounts/TellerPage';
 import OnlineTransactionsPage from './accounts/OnlineTransactionsPage';
+import AllTransactionsPage from './accounts/AllTransactionsPage';
 import StaffAccess from './StaffAccess';
 import {
   AccountingReportsWorkspace,
   AccountImportWorkspace,
   ActiveCampaignsWorkspace,
-  AllTransactionsWorkspace,
   AssetTypesWorkspace,
   AutoDebitWorkspace,
   BusinessAccountWorkspace,
@@ -74,7 +74,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
 
   '/transaction/teller-transaction': () => <TellerPage />,
   '/transaction/online-transaction': () => <OnlineTransactionsPage />,
-  '/transaction/all-transaction': () => <AllTransactionsWorkspace />,
+  '/transaction/all-transaction': () => <AllTransactionsPage />,
 
   '/accounting/chart-of-accounts': () => <ChartOfAccountsWorkspace />,
   '/accounting/entries': () => <EntriesWorkspace />,
