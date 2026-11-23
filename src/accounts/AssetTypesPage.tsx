@@ -6,6 +6,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
 import { Modal } from '../ui/Modal';
 import '../accounts/loan-applications.css';
+import './asset-forms.css';
 
 const assetTypeColumns = ['Name', 'Ledger', 'Actions'] as const;
 const assetAllocationColumns = ['External Asset ID', 'Name', 'Asset Type', 'Asset Status', 'Serial Number', 'Supplier Name', 'Supplier Address', 'Supplier Company', 'Entry Date', 'Department', 'User', 'Actions'] as const;
@@ -52,7 +53,7 @@ export default function AssetTypesPage() {
       </div>
       <section className="shell-panel" aria-label="Asset types">
         <div className="shell-panel-header">
-          <h2 id="asset-types-title">Assets</h2>
+          <h2 id="asset-types-title">Asset management</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add asset type</ActionButton>
           </div>
@@ -87,7 +88,7 @@ export default function AssetTypesPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={assetTypeColumns.filter(typeColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No asset types available.</td>
+                    <td colSpan={assetTypeColumns.filter(typeColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Asset types will appear here when asset management is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -120,7 +121,7 @@ export default function AssetTypesPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={assetAllocationColumns.filter(allocColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No allocations available.</td>
+                    <td colSpan={assetAllocationColumns.filter(allocColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Asset allocations will appear here when fixed-asset records are connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -137,11 +138,11 @@ export default function AssetTypesPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowAssetTypeDialog(false)}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until asset type services are connected">Create unavailable</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until asset type services are connected">Create asset type</ActionButton>
           </>
         )}
       >
-        <fieldset className="loan-application-fields">
+        <fieldset className="asset-editor-form">
           <legend>Asset type details</legend>
           <label>Asset name *<input type="text" required placeholder="Enter asset type name" /></label>
           <label>Residual value<input type="number" defaultValue="0" /></label>
