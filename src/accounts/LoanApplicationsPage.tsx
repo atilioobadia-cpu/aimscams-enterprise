@@ -137,8 +137,9 @@ export default function LoanApplicationsPage() {
   const filteredApplications = applications.filter((a) => {
     const matchesSearch = [a.memberName, a.productName, a.loanOfficerName, a.stage, a.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
-    if (tab === 'pending' && a.status !== 'Pending') return false;
-    if (tab === 'approved' && a.status !== 'Approved') return false;
+    const normalizedStatus = a.status.trim().toLocaleUpperCase();
+    if (tab === 'pending' && normalizedStatus !== 'PENDING') return false;
+    if (tab === 'approved' && normalizedStatus !== 'APPROVED') return false;
     if (productFilter && a.productName !== productFilter) return false;
     if (officerFilter && a.loanOfficerName !== officerFilter) return false;
     if (stageFilter && a.stage !== stageFilter) return false;
@@ -476,7 +477,7 @@ export default function LoanApplicationsPage() {
                     {colVisible('Tenure period') && <th scope="col">Tenure period</th>}
                     {colVisible('Created date') && <th scope="col">Created date</th>}
                     {colVisible('Loan amount') && <th scope="col">Loan amount</th>}
-                    <th scope="col">Actions</th>
+                    {colVisible('Actions') && <th scope="col">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -510,13 +511,15 @@ export default function LoanApplicationsPage() {
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
                       {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : '—'}</td>}
                       {colVisible('Loan amount') && <td>{`TSh ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
-                      <td onClick={(e) => e.stopPropagation()}>
-                        {a.status === 'Pending' ? (
-                          <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
-                        ) : (
-                          <span aria-hidden="true">—</span>
-                        )}
-                      </td>
+                      {colVisible('Actions') && (
+                        <td onClick={(e) => e.stopPropagation()}>
+                          {a.status.trim().toLocaleUpperCase() === 'PENDING' ? (
+                            <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
+                          ) : (
+                            <span aria-hidden="true">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                   })}
