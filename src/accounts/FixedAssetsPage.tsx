@@ -104,6 +104,8 @@ export default function FixedAssetsPage() {
                 </select></label>
                 <label>Asset status *<select required>
                   <option value="">Select asset status</option>
+                  <option value="PURCHASED">Purchased Asset</option>
+                  <option value="FIXED_GRANT">Fixed Grant Asset</option>
                 </select></label>
                 <label>Description<textarea></textarea></label>
                 <label>Serial number<input type="text" /></label>
@@ -121,9 +123,14 @@ export default function FixedAssetsPage() {
                 <label>Increase in value entry date<input type="date" /></label>
                 <label>Depreciation method *<select required>
                   <option value="">Select depreciation method</option>
+                  <option value="NONE">No depreciation</option>
+                  <option value="STRAIGHT_LINE">Straight line</option>
+                  <option value="DIMINISHING_BALANCE">Diminishing Balance</option>
                 </select></label>
                 <label>Averaging method *<select required>
                   <option value="">Select averaging method</option>
+                  <option value="MONTHLY">Monthly</option>
+                  <option value="YEARLY">Yearly</option>
                 </select></label>
                 <label>Effective life (years)<input type="number" defaultValue="0" /></label>
                 <label>Depreciation during the year<input type="number" defaultValue="0" /></label>
