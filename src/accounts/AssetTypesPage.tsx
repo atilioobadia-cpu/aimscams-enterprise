@@ -58,9 +58,9 @@ export default function AssetTypesPage() {
           </div>
         </div>
         <div className="loan-applications-toolbar">
-          <div className="loan-applications-tabs" role="tablist" aria-label="Asset management views">
+          <div className="loan-applications-tabs" role="group" aria-label="Asset management views">
             {(['type', 'allocation'] as const).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
+              <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
                 {t === 'type' ? 'Asset types' : 'Asset allocations'}
               </button>
             ))}
