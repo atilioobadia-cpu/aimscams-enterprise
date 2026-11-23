@@ -65,9 +65,6 @@ export default function ReportCategoryHub({ title, reports }: ReportCategoryHubP
         </div>
       </div>
       <section className="shell-panel" aria-label={title}>
-        <div className="shell-panel-header">
-          <h2 id="report-hub-title">{title}</h2>
-        </div>
         <div className="accounting-report-grid">
           {reports.map((r) => {
             const Icon = iconMap[r.title] || FileText;

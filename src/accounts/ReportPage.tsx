@@ -111,7 +111,6 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       <div className="shell-heading"><div><h1>{title}</h1></div></div>
       <section className="shell-panel" aria-label={title}>
         <div className="shell-panel-header">
-          <h2 id="report-title">{title}</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
           </div>
