@@ -16,11 +16,12 @@ interface ReportPageProps {
   dataEndpoint?: string;
   columnFields?: Record<string, string>;
   filterFields?: Record<string, string>;
+  resultMessage?: string;
 }
 
 type ReportRecord = Record<string, unknown>;
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {} }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, resultMessage }: ReportPageProps) {
   const cols = columns.length ? columns : ['Report data'];
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(cols));
@@ -58,7 +59,8 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
 
   function getFilterOptions(field: string) {
     const values = [...new Set(records.map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    return [{ value: '', label: `All ${field === 'status' ? 'statuses' : field === 'clientType' ? 'client types' : 'values'}` }, ...values.map((value) => ({ value, label: value }))];
+    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types' : field === 'kycStatus' ? 'All verification statuses' : 'All values';
+    return [{ value: '', label: allLabel }, ...values.map((value) => ({ value, label: value }))];
   }
 
   function toggleColumn(column: string) {
@@ -86,7 +88,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
           </div>
         </div>
-        <div className="report-period-note">{dataEndpoint ? 'Client details are loaded from current institution records.' : 'Set the filters below, then run the report when reporting services are available.'}</div>
+        <div className="report-period-note">{dataEndpoint ? (resultMessage ?? 'Client details are loaded from current institution records.') : 'Set the filters below, then run the report when reporting services are available.'}</div>
         <div className="clients-filters accounts-list-filters report-filters">
           {filters.filter((filter) => !/^(submit|clear|download|date range)$/i.test(filter.trim())).map((filter, index) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
