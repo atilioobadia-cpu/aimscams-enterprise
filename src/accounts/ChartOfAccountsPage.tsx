@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, ChevronDown, Eye } from 'lucide-react';
+import { ChevronRight, ChevronDown } from 'lucide-react';
 import { coaSeedData } from './coa-data';
 import '../accounts/loan-applications.css';
 
@@ -14,7 +14,6 @@ type CoaNode = {
   children: CoaNode[];
 };
 
-// Build tree from flat seed data
 function buildTree(data: typeof coaSeedData): CoaNode[] {
   const topLevelNames = ['Assets', 'Liabilities and Owners Equity', 'Capital Account', 'Incomes', 'Expenses'];
   const result: CoaNode[] = [];
@@ -119,7 +118,7 @@ function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          padding: `4px ${8 + depth * 20}px`,
+          padding: '4px 8px',
           borderBottom: '1px solid var(--color-border)',
           cursor: hasChildren ? 'pointer' : 'default',
           background: depth === 0 ? 'var(--color-surface-3)' : 'transparent',
@@ -127,26 +126,29 @@ function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number
         }}
         onClick={() => hasChildren && setExpanded(!expanded)}
       >
-        {hasChildren ? (
-          expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />
-        ) : (
-          <span style={{ width: 14 }} />
-        )}
+        <span style={{ width: 20, flexShrink: 0, paddingLeft: depth * 16 }}>
+          {hasChildren ? (
+            expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />
+          ) : null}
+        </span>
         <span
           style={{ flex: 1, fontWeight: depth === 0 ? 600 : 400, color: 'var(--color-text)', cursor: 'pointer', textDecoration: 'none' }}
           onClick={(e) => { e.stopPropagation(); onSelect(node); }}
         >
           {node.name}
         </span>
-        <span style={{ width: 80, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.code}</span>
-        <span style={{ width: 80, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.type}</span>
-        <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.openingBalance}</span>
-        <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.closingBalance}</span>
+        <span style={{ width: 80, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0, paddingRight: 8 }}>{node.code}</span>
+        <span style={{ width: 80, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.type}</span>
+        <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.openingBalance}</span>
+        <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.closingBalance}</span>
         {node.type === 'Ledger' && (
-          <button type="button" style={{ width: 32, height: 32, border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} aria-label={`View ${node.name}`} onClick={(e) => { e.stopPropagation(); onSelect(node); }}>
-            <Eye size={14} />
-          </button>
+          <span style={{ width: 90, textAlign: 'center', flexShrink: 0 }}>
+            <button type="button" style={{ border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', padding: '2px 8px', fontSize: 'var(--font-size-small)' }} onClick={(e) => { e.stopPropagation(); onSelect(node); }}>
+              Edit ledger
+            </button>
+          </span>
         )}
+        {node.type === 'Group' && <span style={{ width: 90, flexShrink: 0 }} />}
       </div>
       {expanded && node.children.map((child) => (
         <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />
@@ -246,12 +248,13 @@ export default function ChartOfAccountsPage() {
         </div>
         <div style={{ overflowX: 'auto' }}>
           <div style={{ display: 'flex', padding: 'var(--space-2) var(--space-4)', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', fontWeight: 500, fontSize: 'var(--font-size-small)', color: 'var(--color-text)' }}>
+            <span style={{ width: 20, flexShrink: 0 }} />
             <span style={{ flex: 1 }}>Account Name</span>
-            <span style={{ width: 80, textAlign: 'right' }}>Code</span>
+            <span style={{ width: 80, textAlign: 'right', paddingRight: 8 }}>Code</span>
             <span style={{ width: 80, textAlign: 'center' }}>Type</span>
             <span style={{ width: 120, textAlign: 'right' }}>O/P Balance (TSh)</span>
             <span style={{ width: 120, textAlign: 'right' }}>C/L Balance (TSh)</span>
-            <span style={{ width: 32 }}>Actions</span>
+            <span style={{ width: 90, textAlign: 'center' }}>Actions</span>
           </div>
           {tree.map((node) => (
             <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} />
