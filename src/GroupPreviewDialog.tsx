@@ -36,7 +36,6 @@ export default function GroupPreviewDialog({ onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>
           <FormPopupSelect label="Policy *" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />

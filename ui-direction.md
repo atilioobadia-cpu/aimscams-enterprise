@@ -86,13 +86,12 @@ require switching to its underlying technology.
   refined. A visual pattern does not establish that a workflow, save action,
   permission, or financial operation is complete or safe.
 - Style create/edit wizard and form dialogs after the page 19 reference: place
-  the form title in black at upper left on a white header and the current AIMSCAMS logo plus close control
-  at upper right; keep the form body structured and scrollable; anchor an action
-  footer with product copyright on the left and compact form actions on the
-  right. Use subtle AIMSCAMS blue accents for section markers, hover and focus
-  states, and distinguish filled primary actions from surface-based secondary
-  actions. Do not show a personal developer name in the footer or adopt the
-  reference portal's colors or branding.
+  the title in black on a white block at upper left, with the AIMSCAMS blue
+  header continuing behind the white logo and close control at upper right.
+  Keep the form body plain and structured without a step banner or decorative
+  fieldset boxes, while retaining clear input focus states. Anchor a footer with
+  product copyright on the left and compact form actions on the right. Do not
+  show a personal developer name or copy the reference portal's branding.
 
 Keep the agreed stack: React, TypeScript and Vite on the frontend, ASP.NET Core
 and Entity Framework Core on the backend, and PostgreSQL for the database.
