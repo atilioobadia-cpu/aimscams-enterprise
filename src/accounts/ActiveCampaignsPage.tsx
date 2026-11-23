@@ -12,7 +12,6 @@ export default function ActiveCampaignsPage() {
     <>
       <div className="shell-heading"><div><h1>Active campaigns</h1></div></div>
       <section className="shell-panel" aria-label="Active campaigns">
-        <div className="shell-panel-header"><h2 id="active-campaigns-title">Active campaigns</h2></div>
         <div className="campaigns-page-content">
           <div>
             <h2>Running campaigns</h2>
