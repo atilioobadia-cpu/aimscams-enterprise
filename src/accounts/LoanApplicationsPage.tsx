@@ -12,6 +12,7 @@ import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
@@ -34,6 +35,17 @@ type LoanApplicationView = {
   tenurePeriod: string;
   createdDate: string;
   loanAmount: number;
+  interestRate?: number;
+  interestRatePeriod?: string;
+  interestCalculationMethod?: string;
+  gracePeriod?: number;
+  installmentStartDate?: string | null;
+  debtCapacity?: number | null;
+  economicSector?: string | null;
+  description?: string | null;
+  purpose?: string | null;
+  paymentDestination?: string;
+  remarks?: string | null;
 };
 
 const TENURE_PERIODS = [
@@ -63,6 +75,7 @@ export default function LoanApplicationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [viewingApplication, setViewingApplication] = useState<LoanApplicationView | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
   const [search, setSearch] = useState('');
@@ -473,7 +486,20 @@ export default function LoanApplicationsPage() {
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
                     ] : [];
                     return (
-                    <tr key={a.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                    <tr
+                      key={a.id}
+                      className="client-row-clickable"
+                      tabIndex={0}
+                      aria-label={`Open loan application for ${a.memberName}`}
+                      onClick={() => setViewingApplication(a)}
+                      onKeyDown={(event) => {
+                        const fromAction = event.target instanceof HTMLElement && Boolean(event.target.closest('button'));
+                        if (!fromAction && (event.key === 'Enter' || event.key === ' ')) {
+                          event.preventDefault();
+                          setViewingApplication(a);
+                        }
+                      }}
+                    >
                       <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                       {colVisible('Member name') && <td>{a.memberName}</td>}
                       {colVisible('Product') && <td>{a.productName}</td>}
@@ -502,21 +528,40 @@ export default function LoanApplicationsPage() {
                 </div>
               )}
             </div>
-            {visibleRows.length === 0 ? (
-              <nav className="grid-footer ui-pagination" aria-label="Loan applications pages">
-                <div className="ui-page-size">
-                  <span role="status">0 of 0 loan applications</span>
-                </div>
-                <div className="ui-pagination-controls">
-                  <button type="button" aria-label="Previous page" disabled>Previous</button>
-                  <span>Page 1 of 1</span>
-                  <button type="button" aria-label="Next page" disabled>Next</button>
-                </div>
-              </nav>
-            ) : pagination}
+            {pagination}
           </>
         )}
       </section>
+
+      <Modal
+        title="Loan application details"
+        open={viewingApplication !== null}
+        onClose={() => setViewingApplication(null)}
+        footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setViewingApplication(null)}>Close</ActionButton>}
+      >
+        {viewingApplication && (
+          <dl className="loan-account-detail-grid">
+            <div><dt>Member</dt><dd>{viewingApplication.memberName || '—'}</dd></div>
+            <div><dt>Loan product</dt><dd>{viewingApplication.productName || '—'}</dd></div>
+            <div><dt>Application status</dt><dd>{viewingApplication.status || '—'}</dd></div>
+            <div><dt>Application stage</dt><dd>{viewingApplication.stage || '—'}</dd></div>
+            <div><dt>Requested amount</dt><dd>{`TSh ${viewingApplication.loanAmount.toLocaleString()}`}</dd></div>
+            <div><dt>Tenure</dt><dd>{viewingApplication.tenure} {viewingApplication.tenurePeriod}</dd></div>
+            <div><dt>Interest rate</dt><dd>{viewingApplication.interestRate ?? '—'}{viewingApplication.interestRatePeriod ? ` per ${viewingApplication.interestRatePeriod.toLowerCase()}` : ''}</dd></div>
+            <div><dt>Interest method</dt><dd>{viewingApplication.interestCalculationMethod || '—'}</dd></div>
+            <div><dt>Grace period</dt><dd>{viewingApplication.gracePeriod ?? '—'}</dd></div>
+            <div><dt>Debt capacity</dt><dd>{viewingApplication.debtCapacity ?? '—'}</dd></div>
+            <div><dt>Installment start</dt><dd>{viewingApplication.installmentStartDate ? new Date(viewingApplication.installmentStartDate).toLocaleDateString() : '—'}</dd></div>
+            <div><dt>Payment destination</dt><dd>{viewingApplication.paymentDestination || '—'}</dd></div>
+            <div><dt>Loan officer</dt><dd>{viewingApplication.loanOfficerName || '—'}</dd></div>
+            <div><dt>Created</dt><dd>{viewingApplication.createdDate ? new Date(viewingApplication.createdDate).toLocaleDateString() : '—'}</dd></div>
+            <div><dt>Economic sector</dt><dd>{viewingApplication.economicSector || '—'}</dd></div>
+            <div><dt>Purpose</dt><dd>{viewingApplication.purpose || '—'}</dd></div>
+            <div><dt>Description</dt><dd>{viewingApplication.description || '—'}</dd></div>
+            <div><dt>Remarks</dt><dd>{viewingApplication.remarks || '—'}</dd></div>
+          </dl>
+        )}
+      </Modal>
 
       {showForm && (
         <dialog
