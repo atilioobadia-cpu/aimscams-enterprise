@@ -49,9 +49,10 @@ export default function LoansPage() {
   const filteredLoans = loans.filter((l) => {
     const matchesSearch = [l.accountNumber, l.memberName, l.productName, l.loanOfficerName, l.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
-    if (tab === 'active' && (l.status === 'Closed' || l.status === 'New')) return false;
-    if (tab === 'new' && l.status !== 'New') return false;
-    if (tab === 'closed' && l.status !== 'Closed') return false;
+    const normalizedStatus = l.status.trim().toLocaleUpperCase();
+    if (tab === 'active' && (normalizedStatus === 'CLOSED' || normalizedStatus === 'NEW')) return false;
+    if (tab === 'new' && normalizedStatus !== 'NEW') return false;
+    if (tab === 'closed' && normalizedStatus !== 'CLOSED') return false;
     if (productFilter && l.productName !== productFilter) return false;
     if (officerFilter && l.loanOfficerName !== officerFilter) return false;
     if (statusFilter && l.status !== statusFilter) return false;
@@ -213,13 +214,26 @@ export default function LoansPage() {
                     {colVisible('Created date') && <th scope="col">Created date</th>}
                     {colVisible('Overdue days') && <th scope="col">Overdue days</th>}
                     {colVisible('Provisioning') && <th scope="col">Provisioning</th>}
-                    <th scope="col">Actions</th>
+                    {colVisible('Actions') && <th scope="col">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((l, index) => {
                     return (
-                      <tr key={l.id} className="client-row-clickable" onClick={() => setViewing(l)}>
+                      <tr
+                        key={l.id}
+                        className="client-row-clickable"
+                        tabIndex={0}
+                        aria-label={`Open loan account ${l.accountNumber}`}
+                        onClick={() => setViewing(l)}
+                        onKeyDown={(event) => {
+                          const fromAction = event.target instanceof HTMLElement && Boolean(event.target.closest('button'));
+                          if (!fromAction && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            setViewing(l);
+                          }
+                        }}
+                      >
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{l.accountNumber}</td>}
                         {colVisible('Member name') && <td>{l.memberName}</td>}
@@ -232,13 +246,15 @@ export default function LoansPage() {
                         {colVisible('Created date') && <td>{l.createdDate && !Number.isNaN(new Date(l.createdDate).getTime()) ? new Date(l.createdDate).toLocaleDateString() : '—'}</td>}
                         {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
                         {colVisible('Provisioning') && <td>{l.provisioningStatus || 'N/A'}</td>}
-                        <td onClick={(e) => e.stopPropagation()}>
-                          <RowActionsMenu
-                            ariaLabel={`Actions for loan ${l.accountNumber}`}
-                            orientation="vertical"
-                            items={[{ ariaLabel: `View loan ${l.accountNumber}`, label: 'View', onSelect: () => setViewing(l) }]}
-                          />
-                        </td>
+                        {colVisible('Actions') && (
+                          <td onClick={(e) => e.stopPropagation()}>
+                            <RowActionsMenu
+                              ariaLabel={`Actions for loan ${l.accountNumber}`}
+                              orientation="vertical"
+                              items={[{ ariaLabel: `View loan ${l.accountNumber}`, label: 'View', onSelect: () => setViewing(l) }]}
+                            />
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
