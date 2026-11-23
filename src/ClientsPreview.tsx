@@ -77,10 +77,7 @@ export default function ClientsPreview() {
   return (
     <>
       <div className="shell-heading clients-page-heading">
-        <div>
-          <h1 id="clients-title">Clients</h1>
-          <p className="shell-heading-description">Client register</p>
-        </div>
+        <h1 id="clients-title">Clients</h1>
         <div className="panel-actions">
           {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
           {!loading && !error && <button type="button" className="button-secondary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
