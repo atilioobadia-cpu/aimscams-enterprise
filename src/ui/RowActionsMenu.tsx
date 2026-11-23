@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal } from 'lucide-react';
+import { MoreHorizontal, MoreVertical } from 'lucide-react';
 import './ui.css';
 
 export type RowAction = {
@@ -13,11 +13,13 @@ export type RowAction = {
 type RowActionsMenuProps = {
   ariaLabel: string;
   items: readonly RowAction[];
+  orientation?: 'horizontal' | 'vertical';
+  triggerClassName?: string;
 };
 
 const MENU_WIDTH = 184;
 
-export function RowActionsMenu({ ariaLabel, items }: RowActionsMenuProps) {
+export function RowActionsMenu({ ariaLabel, items, orientation = 'horizontal', triggerClassName }: RowActionsMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -85,14 +87,16 @@ export function RowActionsMenu({ ariaLabel, items }: RowActionsMenuProps) {
       <button
         ref={triggerRef}
         type="button"
-        className="row-actions-trigger"
+        className={`row-actions-trigger${triggerClassName ? ` ${triggerClassName}` : ''}`}
         aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <MoreHorizontal size={16} aria-hidden="true" />
+        {orientation === 'vertical'
+          ? <MoreVertical size={16} aria-hidden="true" />
+          : <MoreHorizontal size={16} aria-hidden="true" />}
       </button>
       {open && createPortal(
         <div

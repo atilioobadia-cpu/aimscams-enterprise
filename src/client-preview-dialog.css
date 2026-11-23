@@ -10,7 +10,11 @@
 }
 
 .client-detail-dialog { width: min(920px, calc(100vw - 24px)); }
-.client-preview-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.client-preview-dialog::backdrop {
+  background: rgb(10 14 18 / 42%);
+  -webkit-backdrop-filter: blur(6px) saturate(0.82);
+  backdrop-filter: blur(6px) saturate(0.82);
+}
 .client-preview-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: var(--color-blue-panel); }
 .client-preview-header h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .client-preview-close { box-sizing: border-box; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid var(--color-border-strong); background: var(--color-surface-3); color: var(--color-text); font-size: 18px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
