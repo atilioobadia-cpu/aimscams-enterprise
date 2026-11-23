@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { PopupSelect } from '../ui/PopupSelect';
 import { DatePicker } from '../ui/DatePicker';
+import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { apiGet, isApiError } from '../api/client';
 import '../client-preview-dialog.css';
 
@@ -298,8 +299,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
   }, []);
 
   function closePreview() {
-    dialogRef.current?.close();
-    onClose();
+    closeDialogWithMotion(dialogRef.current, onClose);
   }
 
   function updateField(key: string, value: string) {
@@ -322,7 +322,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="transaction-title"
+    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="transaction-title"
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
@@ -374,6 +374,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
           ))}
         </fieldset>
         <div className="client-preview-actions">
+          <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closePreview}>Cancel</ActionButton>
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
           <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={advanceStep}>Next</ActionButton>
           <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Transaction posting is unavailable until the transaction service is connected.">Post transaction</ActionButton>
