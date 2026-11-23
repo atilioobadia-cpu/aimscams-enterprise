@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { coaSeedData } from './coa-data';
+import { DatePicker } from '../ui/DatePicker';
 import '../accounts/loan-applications.css';
 import CoaDialog from './CoaDialog';
 
@@ -292,11 +293,11 @@ export default function ChartOfAccountsPage() {
                 <label>Code<input type="text" /></label>
                 <label>Opening Balance<input type="number" defaultValue="0.00" /></label>
                 <label>Opening Balance DC<input type="text" /></label>
-                <label>Opening Date<input type="date" /></label>
+                <label htmlFor="ledger-opening-date">Opening Date<DatePicker id="ledger-opening-date" /></label>
                 <label>Bank or cash account<input type="text" /></label>
                 <label>Reconciliation<input type="text" /></label>
                 <label>Category<input type="text" /></label>
-                <label>Maturity Date<input type="date" /></label>
+                <label htmlFor="ledger-maturity-date">Maturity Date<DatePicker id="ledger-maturity-date" /></label>
                 <label>Notes<textarea></textarea></label>
               </fieldset>
               <div className="loan-application-actions">

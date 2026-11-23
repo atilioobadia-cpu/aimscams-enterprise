@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
+import { DatePicker } from '../ui/DatePicker';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Entry', 'Date', 'Account', 'Debit (TSh)', 'Credit (TSh)', 'Actions'] as const;
@@ -45,11 +46,11 @@ export default function LedgerEntriesPage() {
               <option value="">All accounts</option>
             </select>
           </label>
-          <label>Start date
-            <input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); }} />
+          <label htmlFor="ledger-entries-start-date">Start date
+            <DatePicker id="ledger-entries-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label>End date
-            <input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); }} />
+          <label htmlFor="ledger-entries-end-date">End date
+            <DatePicker id="ledger-entries-end-date" value={endDate} onChange={setEndDate} />
           </label>
           <button type="button" onClick={() => { setSearch(''); setAccountFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">

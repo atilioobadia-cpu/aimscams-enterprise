@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus, Send } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
+import { DatePicker } from '../ui/DatePicker';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID', 'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled', 'Amount (TSh)', 'Actions'] as const;
@@ -12,6 +13,8 @@ export default function OnlineTransactionsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [providerFilter, setProviderFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const [showInitiate, setShowInitiate] = useState(false);
@@ -84,13 +87,13 @@ export default function OnlineTransactionsPage() {
               <option value="">All providers</option>
             </select>
           </label>
-          <label>Start date
-            <input type="date" />
+          <label htmlFor="online-transactions-start-date">Start date
+            <DatePicker id="online-transactions-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label>End date
-            <input type="date" />
+          <label htmlFor="online-transactions-end-date">End date
+            <DatePicker id="online-transactions-end-date" value={endDate} onChange={setEndDate} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); setProviderFilter(''); }}>Clear filters</button>
+          <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); setProviderFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
@@ -208,11 +211,11 @@ export default function OnlineTransactionsPage() {
               <label>Select provider
                 <select><option value="">Select provider</option><option value="MPESA">MPESA</option><option value="MIX_BY_YAS">MIX BY YAS</option><option value="AIRTEL">AIRTEL</option><option value="NMB">NMB</option></select>
               </label>
-              <label>Select from date
-                <input type="date" />
+              <label htmlFor="reconciliation-from-date">Select from date
+                <DatePicker id="reconciliation-from-date" />
               </label>
-              <label>Select to date
-                <input type="date" />
+              <label htmlFor="reconciliation-to-date">Select to date
+                <DatePicker id="reconciliation-to-date" />
               </label>
               <input type="file" style={{ display: 'none' }} id="recon-attach" />
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-2)', alignSelf: 'flex-end' }}>

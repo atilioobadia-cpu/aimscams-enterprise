@@ -71,6 +71,9 @@ require switching to its underlying technology.
 - Give prominent page actions a relevant icon beside a visible label. Keep the
   primary action filled and the secondary action surface-based with a blue
   border or accent, using consistent spacing, shape and focus states.
+- Use the shared AIMSCAMS date picker for date fields in forms, wizards, and
+  filters. Keep its calendar popup compact, palette-aware, keyboard accessible,
+  and positioned so it remains visible above dialogs and filter panels.
 - Use the shared compact `ActionButton` pattern for create/save/cancel/submit
   and wizard navigation. Keep action buttons at 32px with a relevant icon and
   visible label; reserve icon-only buttons for familiar controls with an

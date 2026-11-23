@@ -71,6 +71,9 @@ considered complete without following this layout pattern.
   then the column-visibility toggle when the table supports it.
 - Use the same tab pattern (Pending/Approved/All or equivalent) above the
   filter row when status filtering is needed.
+- Use the shared AIMSCAMS calendar picker for all date fields in wizards, forms,
+  and filter bars. Keep the month popup palette-aware, compact, keyboard
+  navigable, and clear about the selected date.
 - Table headers and footer (pagination) must always be visible, even when
   there is no data. The empty state message must be centered.
 - Apply the same dialog pattern for all create/edit forms: fixed, non-draggable,

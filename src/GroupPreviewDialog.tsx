@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import './client-preview-dialog.css';
 import { FormPopupSelect } from './ui/FormPopupSelect';
 import { ActionButton } from './ui/ActionButton';
+import { DatePicker } from './ui/DatePicker';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 
 type Props = { onClose: () => void };
@@ -49,7 +50,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 2}>
           <legend>Meeting schedule</legend>
-          <label>Meeting date<input type="date" /></label>
+          <label htmlFor="group-meeting-date">Meeting date<DatePicker id="group-meeting-date" /></label>
           <FormPopupSelect label="Frequency" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
           <label>Weekday<input autoComplete="off" /></label>
         </fieldset>

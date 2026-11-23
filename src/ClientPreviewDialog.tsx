@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import './client-preview-dialog.css';
 import { ActionButton } from './ui/ActionButton';
+import { DatePicker } from './ui/DatePicker';
 import { FormPopupSelect } from './ui/FormPopupSelect';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 
@@ -39,7 +40,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>
           <FormPopupSelect label="Policy *" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
-          <label>Date of joining *<input type="date" required /></label>
+          <label htmlFor="client-joining-date">Date of joining *<DatePicker id="client-joining-date" required /></label>
           <label>Reference number<input type="text" /></label>
           <FormPopupSelect label="Branch name *" value={branch} options={branches} onChange={setBranch} />
           <FormPopupSelect label="Client manager (optional)" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
@@ -49,7 +50,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <legend>Personal details</legend>
           <label>Full name<input autoComplete="off" /></label>
           <label>Gender<input autoComplete="off" /></label>
-          <label>Date of birth<input type="date" /></label>
+          <label htmlFor="client-date-of-birth">Date of birth<DatePicker id="client-date-of-birth" /></label>
           <label>Nationality<input autoComplete="off" /></label>
           <label>Marital status<input autoComplete="off" /></label>
         </fieldset>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Plus, TableColumnsSplit } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Asset name', 'Asset number', 'Asset type', 'Purchase date', 'Entry date', 'Purchase price (TSh)', 'Actions'] as const;
@@ -97,8 +98,8 @@ export default function FixedAssetsPage() {
                 <legend>Asset details</legend>
                 <label>Asset name *<input type="text" required placeholder="Enter asset name" /></label>
                 <label>Asset / invoice number *<input type="text" required placeholder="FA-0001" /></label>
-                <label>Asset purchase date *<input type="date" required /></label>
-                <label>Asset entry date *<input type="date" required /></label>
+                <label htmlFor="asset-purchase-date">Asset purchase date *<DatePicker id="asset-purchase-date" required /></label>
+                <label htmlFor="asset-entry-date">Asset entry date *<DatePicker id="asset-entry-date" required /></label>
                 <label>Asset value *<input type="number" defaultValue="0" required placeholder="Enter asset value" /></label>
                 <label>Asset type *<select required>
                   <option value="">Select asset type</option>
@@ -110,7 +111,7 @@ export default function FixedAssetsPage() {
                 </select></label>
                 <label>Description<textarea></textarea></label>
                 <label>Serial number<input type="text" /></label>
-                <label>Warranty expiry<input type="date" /></label>
+                <label htmlFor="asset-warranty-expiry">Warranty expiry<DatePicker id="asset-warranty-expiry" /></label>
                 <label>Creditor's ledger<select>
                   <option value="">Select creditor ledger</option>
                 </select></label>
@@ -121,7 +122,7 @@ export default function FixedAssetsPage() {
                   </select>
                 </label>
                 <label>Increase in value<input type="number" defaultValue="0" /></label>
-                <label>Increase in value entry date<input type="date" /></label>
+                <label htmlFor="asset-value-increase-date">Increase in value entry date<DatePicker id="asset-value-increase-date" /></label>
                 <label>Depreciation method *<select required>
                   <option value="">Select depreciation method</option>
                   <option value="NONE">No depreciation</option>

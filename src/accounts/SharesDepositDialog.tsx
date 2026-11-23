@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
 import '../client-preview-dialog.css';
 
 type Props = { onClose: () => void };
@@ -59,7 +60,7 @@ export default function SharesDepositDialog({ onClose }: Props) {
             <option value="MNO">Mobile money</option>
           </select></label>
           <label>Reference number<input type="text" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} /></label>
-          <label>Transaction date<input type="date" value={transactionDate} onChange={(e) => setTransactionDate(e.target.value)} /></label>
+          <label htmlFor="shares-transaction-date">Transaction date<DatePicker id="shares-transaction-date" value={transactionDate} onChange={setTransactionDate} /></label>
         </fieldset>
         <div className="client-preview-actions">
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>

@@ -6,6 +6,7 @@ import { RowActionsMenu } from './RowActionsMenu';
 import { usePagedRows } from './Pagination';
 
 import { EmptyState } from './States';
+import { DatePicker } from './DatePicker';
 import type { Crumb } from './PageHeader';
 import { ToastProvider, useToast } from './Toast';
 import './ui.css';
@@ -296,6 +297,13 @@ function ResourceWorkspaceInner({
                       <option value="">Select</option>
                       {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
                     </select>
+                  ) : field.type === 'date' ? (
+                    <DatePicker
+                      id={controlId}
+                      value={String(draft[field.key] ?? '')}
+                      onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                      required={field.required}
+                    />
                   ) : (
                     <input
                       id={controlId}

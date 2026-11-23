@@ -4,6 +4,7 @@ import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
+import { DatePicker } from '../ui/DatePicker';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import {
@@ -455,12 +456,10 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                           {draft.specialDates.map((row, index) => (
                             <tr key={row.id}>
                               <td>
-                                <input
-                                  className="input"
-                                  type="date"
+                                <DatePicker
                                   value={row.date}
-                                  aria-label={`Special date ${index + 1} date`}
-                                  onChange={(event) => updateSpecialDate(index, { date: event.target.value })}
+                                  ariaLabel={`Special date ${index + 1} date`}
+                                  onChange={(date) => updateSpecialDate(index, { date })}
                                 />
                               </td>
                               <td>

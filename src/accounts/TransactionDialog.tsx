@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
 import '../client-preview-dialog.css';
 
 type FieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'search';
@@ -280,7 +281,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
         <fieldset className="client-preview-fields" hidden={hasAccountStep && step !== 1}>
           <legend>{hasAccountStep ? 'Transaction details' : sections[0]}</legend>
           {fields.map((field) => (
-            <label key={field.key}>
+            <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
               {field.label}
               {field.type === 'textarea' ? (
                 <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
@@ -289,8 +290,10 @@ export default function TransactionDialog({ type, onClose }: Props) {
                   <option value="">Select option</option>
                   {field.options?.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                 </select>
+              ) : field.type === 'date' ? (
+                <DatePicker id={`transaction-field-${field.key}`} value={formValues[field.key] || ''} onChange={(value) => updateField(field.key, value)} disabled={field.disabled} />
               ) : (
-                <input type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
+                <input type={field.type === 'number' ? 'number' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} />
               )}
             </label>
           ))}

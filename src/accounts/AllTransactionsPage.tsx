@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
+import { DatePicker } from '../ui/DatePicker';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Date', 'Session Date', 'Member Name', 'Transaction Number', 'Account Number', 'Type', 'Amount (TSh minor units)', 'Transaction Status', 'Transaction Reference ID', 'Product Name', 'Source', 'Comment', 'User', 'Actions'] as const;
@@ -8,6 +9,8 @@ export default function AllTransactionsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
 
@@ -54,13 +57,13 @@ export default function AllTransactionsPage() {
               <option value="">All types</option>
             </select>
           </label>
-          <label>Start date
-            <input type="date" />
+          <label htmlFor="all-transactions-start-date">Start date
+            <DatePicker id="all-transactions-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label>End date
-            <input type="date" />
+          <label htmlFor="all-transactions-end-date">End date
+            <DatePicker id="all-transactions-end-date" value={endDate} onChange={setEndDate} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); setTypeFilter(''); }}>Clear filters</button>
+          <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); setTypeFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
