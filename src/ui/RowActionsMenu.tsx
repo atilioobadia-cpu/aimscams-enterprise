@@ -19,7 +19,7 @@ type RowActionsMenuProps = {
 
 const MENU_WIDTH = 184;
 
-export function RowActionsMenu({ ariaLabel, items, orientation = 'horizontal', triggerClassName }: RowActionsMenuProps) {
+export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', triggerClassName }: RowActionsMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);

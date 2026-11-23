@@ -7,6 +7,7 @@ type ModalProps = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
   /** Compatibility only: dialogs remain fixed in accordance with project UI rules. */
   movable?: boolean;
 };
@@ -17,7 +18,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Accessible modal dialog: labelled, modal, Escape closes, focus moves in on
  * open and returns to the trigger on close, and Tab stays inside the dialog.
  */
-export function Modal({ title, open, onClose, children, footer }: ModalProps) {
+export function Modal({ title, open, onClose, children, footer, className }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<Element | null>(null);
@@ -83,7 +84,7 @@ export function Modal({ title, open, onClose, children, footer }: ModalProps) {
     <div className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}>
       <div
         ref={panelRef}
-        className={`ui-modal${closing ? ' is-closing' : ''}`}
+        className={`ui-modal${className ? ` ${className}` : ''}${closing ? ' is-closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

@@ -331,6 +331,25 @@
   padding: 0;
 }
 
+.shell-main button.row-actions-trigger {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+
+.shell-main button.row-actions-trigger:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
 .row-actions-popover {
   position: fixed;
   z-index: 80;
