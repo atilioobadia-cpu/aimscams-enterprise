@@ -109,9 +109,9 @@
   max-height: calc(100vh - 2 * var(--space-4));
   display: flex;
   flex-direction: column;
-  border: 1px solid #777;
-  background: #2e2b2e;
-  color: #fff;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
   box-shadow: var(--shadow-menu);
 }
 
@@ -121,9 +121,9 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid #777;
-  background: #006da3;
-  color: #fff;
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-blue-panel);
+  color: var(--color-text);
 }
 
 .ui-modal-header h2 {
@@ -132,54 +132,19 @@
   font-weight: 500;
 }
 
-.ui-modal-header--movable {
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-.ui-modal-header--movable:active {
-  cursor: grabbing;
-}
-
 .ui-modal-header-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.ui-modal-move {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.ui-modal-move button {
-  min-width: 26px;
-  height: 26px;
-  padding: 0 4px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface-4);
-  color: var(--color-text);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.ui-modal-move button:hover {
-  background: var(--color-blue);
-  border-color: var(--color-blue);
-  color: #fff;
-}
-
 .ui-modal-close {
   width: 32px;
   height: 32px;
   min-height: 32px;
-  border: 1px solid #777;
-  background: #333033;
-  color: #ff4444;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-danger);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -189,11 +154,11 @@
 }
 
 .ui-modal-close:hover {
-  background: #442222;
+  background: var(--color-surface-4);
 }
 
 .ui-modal-close:focus-visible {
-  outline: 2px solid #e6bd66;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -250,10 +215,10 @@
 .form-error {
   margin: var(--space-3) 0 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-danger, #d32f2f);
+  border: 1px solid var(--color-danger);
   border-radius: var(--radius);
-  background: rgb(211 47 47 / 10%);
-  color: var(--color-danger, #d32f2f);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  color: var(--color-danger);
   font-size: var(--font-size-small);
 }
 
@@ -263,7 +228,7 @@
   padding: 4px 8px;
   border: 1px solid var(--color-blue);
   border-radius: var(--radius);
-  background: rgb(4 169 245 / 12%);
+  background: rgb(3 169 244 / 12%);
   color: var(--color-blue);
   font-size: var(--font-size-small);
   white-space: nowrap;
@@ -338,7 +303,125 @@
 .row-actions-item--danger:hover,
 .row-actions-item--danger:focus-visible {
   background: var(--color-danger);
-  color: var(--color-surface-1);
+  color: var(--color-app-bg);
+}
+
+/* Shared portal list and filter primitives. These styles belong to the
+   reusable components, not to the Client page that first introduced them. */
+.grid-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+
+.grid-toolbar h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.grid-toolbar p {
+  margin: 2px 0 0;
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.grid-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.grid-filters .input {
+  min-width: 220px;
+}
+
+.grid-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  background: var(--color-surface);
+}
+
+.data-grid {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: var(--font-size-base);
+  text-align: left;
+}
+
+.data-grid th {
+  height: var(--grid-header-height);
+  padding: 0 var(--space-3);
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.data-grid th:last-child {
+  border-right: 0;
+}
+
+.data-grid td {
+  height: var(--grid-row-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.data-grid tbody tr:hover {
+  background: var(--color-surface-4);
+}
+
+.data-grid tbody tr:hover td {
+  color: var(--color-text);
+}
+
+.data-grid-empty td {
+  height: auto;
+  padding: 0;
+  text-align: center;
+  white-space: normal;
+}
+
+.grid-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.grid-empty strong {
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.grid-empty p {
+  margin: 0;
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.grid-footer {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
 }
 
 .ui-pagination {
@@ -454,5 +537,22 @@
   .ui-pagination {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 700px) {
+  .grid-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .grid-filters,
+  .ui-filter-actions {
+    width: 100%;
+  }
+
+  .grid-filters .input {
+    min-width: 0;
+    width: 100%;
   }
 }

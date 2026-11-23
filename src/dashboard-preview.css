@@ -183,11 +183,7 @@
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
-  background-color: var(--color-app-bg);
-  background-image:
-    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background: var(--color-app-bg);
   color: var(--color-text);
   font-family: var(--font-family);
 }

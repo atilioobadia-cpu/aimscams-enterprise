@@ -6,6 +6,7 @@ type ModalProps = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** Compatibility only: dialogs remain fixed in accordance with project UI rules. */
   movable?: boolean;
 };
 

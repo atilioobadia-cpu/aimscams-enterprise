@@ -18,10 +18,6 @@ type DataGridProps<T> = {
 };
 
 export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer }: DataGridProps<T>) {
-  if (rows.length === 0 && empty) {
-    return <>{empty}</>;
-  }
-
   return (
     <>
       <div className="grid-wrap">
@@ -46,6 +42,11 @@ export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer }: D
                 ))}
               </tr>
             ))}
+            {rows.length === 0 && empty !== undefined && (
+              <tr className="data-grid-empty">
+                <td colSpan={Math.max(columns.length, 1)}>{empty}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
