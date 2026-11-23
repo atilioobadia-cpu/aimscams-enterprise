@@ -37,7 +37,6 @@ export default function LedgerEntriesPage() {
       </div>
       <section className="shell-panel" aria-label="Ledger entries">
         <div className="shell-panel-header">
-          <h2 id="ledger-entries-title">Ledger entries</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Export is unavailable until the ledger entries service is connected">Download</ActionButton>
           </div>
