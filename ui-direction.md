@@ -56,6 +56,9 @@ require switching to its underlying technology.
   lists too, and show 10 as the first option in the row-count menu. Preserve
   server-side pagination where required for scale and do not imply client-side
   slicing is server pagination.
+- Style shared Previous/Next pagination controls as compact rounded buttons with
+  directional icons and visible labels. Keep page status readable and preserve
+  keyboard focus and disabled states.
 - Use blue borders for editable fields and searchable selection controls while
   retaining distinct focus, error, and disabled states. Group and align labels,
   fields, and actions across screens.

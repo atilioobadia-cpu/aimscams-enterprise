@@ -464,6 +464,8 @@
 }
 .ui-page-size-label { color: var(--color-text-dim); white-space: nowrap; }
 
+.ui-pagination-controls :where(svg) { transition: transform 140ms ease; }
+
 .ui-popup-select { display: grid; gap: var(--space-1); min-width: 0; }
 .ui-popup-select-label { color: var(--color-text-muted); font-size: var(--font-size-small); }
 .ui-popup-select-control { position: relative; display: flex; min-width: 0; height: var(--control-height); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-surface); transition: border-color 120ms ease, box-shadow 120ms ease; }
@@ -559,20 +561,51 @@
 }
 
 .ui-pagination-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 104px;
   height: var(--button-height);
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--color-blue);
-  border-radius: var(--radius);
+  border-radius: 999px;
+  background: var(--color-blue-panel);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.ui-pagination-controls button:hover:not(:disabled) {
+  border-color: var(--color-blue-strong);
   background: var(--color-blue);
   color: #fff;
-  cursor: pointer;
+}
+
+.ui-pagination-controls button:first-child:hover:not(:disabled) svg { transform: translateX(-2px); }
+.ui-pagination-controls button:last-child:hover:not(:disabled) svg { transform: translateX(2px); }
+
+.ui-pagination-controls button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .ui-pagination-controls button:disabled {
   border-color: var(--color-border-strong);
-  background: var(--color-surface-3);
+  background: var(--color-surface-2);
   color: var(--color-text-muted);
   cursor: not-allowed;
+  opacity: 0.72;
+}
+
+@media (max-width: 520px) {
+  .ui-pagination { align-items: flex-start; flex-direction: column; }
+  .ui-pagination-controls { justify-content: space-between; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-pagination-controls button,
+  .ui-pagination-controls button svg { transition-duration: 1ms; }
 }
 
 .resource-form {

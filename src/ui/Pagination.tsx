@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PopupSelect } from './PopupSelect';
 
 export const PAGE_SIZE = 10;
@@ -47,9 +48,15 @@ export function Pagination({
         )}
       </div>
       <div className="ui-pagination-controls">
-        <button type="button" aria-label="Previous page" onClick={() => onPage(page - 1)} disabled={page <= 1}>Previous</button>
+        <button type="button" aria-label="Previous page" onClick={() => onPage(page - 1)} disabled={page <= 1}>
+          <ChevronLeft size={16} aria-hidden="true" />
+          <span>Previous</span>
+        </button>
         <span>Page {page} of {pageCount}</span>
-        <button type="button" aria-label="Next page" onClick={() => onPage(page + 1)} disabled={page >= pageCount}>Next</button>
+        <button type="button" aria-label="Next page" onClick={() => onPage(page + 1)} disabled={page >= pageCount}>
+          <span>Next</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
       </div>
     </nav>
   );
