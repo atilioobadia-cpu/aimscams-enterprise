@@ -5,18 +5,7 @@ import '../accounts/loan-applications.css';
 const assetTypeColumns = ['Name', 'Ledger', 'Actions'] as const;
 const assetAllocationColumns = ['External Asset ID', 'Name', 'Asset Type', 'Asset Status', 'Serial Number', 'Supplier Name', 'Supplier Address', 'Supplier Company', 'Entry Date', 'Department', 'User', 'Actions'] as const;
 
-const ledgerOptions = [
-  '[3401] Education Fund',
-  '[3401] Bad And Doubtful Debts Provision',
-  '[3402] Statutory Reserve Funds',
-  '[3403] Share Transfer Fund',
-  '[3404] Share Capital',
-  '[3405] Retained Earning',
-  '[3406] Grants',
-  '[3407] Insurance Fund',
-  '[3408] Revaluation Reserves',
-  '[5401] Current year depreciation',
-];
+
 
 export default function AssetTypesPage() {
   const [tab, setTab] = useState<'type' | 'allocation'>('type');
@@ -56,7 +45,7 @@ export default function AssetTypesPage() {
         <div className="shell-panel-header">
           <h2 id="asset-types-title">Assets</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add Asset Type</button>
+            <button type="button" className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>+ Asset Type</button>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
@@ -189,10 +178,9 @@ export default function AssetTypesPage() {
                 <label>Rate (%) *<input type="number" min="0" max="100" defaultValue="0" required placeholder="Enter rate percentage (0 to 100)" /></label>
                 <label>Ledger *<select required>
                   <option value="">Select ledger</option>
-                  {ledgerOptions.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                 </select></label>
                 <label>Depreciation ledger *<select required>
-                  <option value="[5401] Current year depreciation" selected>[5401] Current year depreciation</option>
+                  <option value="">Select ledger</option>
                 </select></label>
               </fieldset>
               <div className="loan-application-actions">
