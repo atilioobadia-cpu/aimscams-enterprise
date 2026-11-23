@@ -85,11 +85,11 @@ require switching to its underlying technology.
 - Apply these standards throughout Enterprise as pages are implemented or
   refined. A visual pattern does not establish that a workflow, save action,
   permission, or financial operation is complete or safe.
-- Style create/edit wizard and form dialogs after the page 19 reference: place
-  the title in black on a white block at upper left, with the AIMSCAMS blue
-  header continuing behind the white logo and close control at upper right.
-  Keep the form body plain and structured without a step banner or decorative
-  fieldset boxes, while retaining clear input focus states. Anchor a footer with
+- Style create/edit wizard and form dialogs after the page 19 reference: use a
+  compact, full-width AIMSCAMS blue header with the title, white logo, and close
+  control aligned in one row. Keep the form body plain and structured without a
+  step banner or decorative fieldset boxes, while retaining clear input focus
+  states. Anchor a footer with
   product copyright on the left and compact form actions on the right. Do not
   show a personal developer name or copy the reference portal's branding.
 

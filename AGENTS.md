@@ -78,9 +78,9 @@ considered complete without following this layout pattern.
   borders, no border radius, aligned labels and controls, Back/Next navigation
   for multi-section forms, shared dropdown menus, and a disabled Create/Save
   button when the backend is not connected.
-- Style wizard and form dialogs after the page 19 reference: show the title in
-  black on a white block at upper left, then continue the AIMSCAMS blue header
-  behind the white logo and close control at upper right. Keep the form body
+- Style wizard and form dialogs after the page 19 reference: use a compact,
+  full-width AIMSCAMS blue header with the title, white logo, and close control
+  aligned in one row. Keep the form body
   plain and structured without a step banner or decorative fieldset boxes;
   preserve clear focus states and an anchored footer with product copyright at
   lower left and compact actions at lower right. Keep forms responsive and do
