@@ -59,7 +59,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
 
   function getFilterOptions(field: string) {
     const values = [...new Set(records.map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types' : field === 'kycStatus' ? 'All verification statuses' : field === 'productName' ? 'All products' : 'All values';
+    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types' : field === 'kycStatus' ? 'All verification statuses' : field === 'productName' ? 'All products' : field === 'stage' ? 'All stages' : 'All values';
     return [{ value: '', label: allLabel }, ...values.map((value) => ({ value, label: value }))];
   }
 
