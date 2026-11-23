@@ -103,7 +103,7 @@ function ResourceWorkspaceInner({
       keys.some((key) => String(row[key] ?? '').toLowerCase().includes(term)));
   }, [rows, search, searchKeys, seed]);
 
-  const { setPage, visibleRows, pagination } = usePagedRows(filtered, title);
+  const { setPage, page, pageSize, visibleRows, pagination } = usePagedRows(filtered, title);
 
   function openCreate() {
     const next: Record<string, ResourceValue> = {};
@@ -203,6 +203,7 @@ function ResourceWorkspaceInner({
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {columns.map((column) => (
                       <th key={column.key} scope="col" style={{ textAlign: column.align ?? 'left' }}>{column.header}</th>
                     ))}
@@ -210,8 +211,9 @@ function ResourceWorkspaceInner({
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((row) => (
+                  {visibleRows.map((row, index) => (
                     <tr key={row.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                      <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                       {columns.map((column) => (
                         <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
                           {column.render ? column.render(row) : displayValue(row[column.key])}

@@ -21,7 +21,7 @@ export default function InterestRatePage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(items, 'Interest rates', 'rates');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(items, 'Interest rates', 'rates');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -71,6 +71,7 @@ export default function InterestRatePage() {
               <caption className="visually-hidden">Interest rates</caption>
               <thead>
                 <tr>
+                  <th scope="col" className="ui-serial-number">S/N</th>
                   <th scope="col">Name</th>
                   <th scope="col">Frequency type</th>
                   <th scope="col">Frequency</th>
@@ -80,8 +81,9 @@ export default function InterestRatePage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((r) => (
+                {visibleRows.map((r, index) => (
                   <tr key={r.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{r.name}</th>
                     <td>{r.frequencyType}</td>
                     <td>{r.frequency}</td>

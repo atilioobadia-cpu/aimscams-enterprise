@@ -61,6 +61,7 @@ export default function UsersPage() {
           <table className="loan-applications-table">
             <thead>
               <tr>
+                <th scope="col" className="ui-serial-number">S/N</th>
                 {ALL_COLUMNS.map((col) => (
                   colVisible(col) && <th key={col} scope="col">{col}</th>
                 ))}
@@ -68,7 +69,7 @@ export default function UsersPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                <td colSpan={ALL_COLUMNS.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
               </tr>
             </tbody>
           </table>

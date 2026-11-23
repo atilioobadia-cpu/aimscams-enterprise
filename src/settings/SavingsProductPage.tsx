@@ -25,7 +25,7 @@ export default function SavingsProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(products, 'Savings products', 'products');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(products, 'Savings products', 'products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -75,6 +75,7 @@ export default function SavingsProductPage() {
               <caption className="visually-hidden">Savings products</caption>
               <thead>
                 <tr>
+                  <th scope="col" className="ui-serial-number">S/N</th>
                   <th scope="col">Name</th>
                   <th scope="col">Type</th>
                   <th scope="col">Min balance</th>
@@ -85,8 +86,9 @@ export default function SavingsProductPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((p) => (
+                {visibleRows.map((p, index) => (
                   <tr key={p.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{p.name}</th>
                     <td>{p.type}</td>
                     <td>{p.minimumBalance.toLocaleString()}</td>

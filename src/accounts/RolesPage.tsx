@@ -81,14 +81,16 @@ export default function RolesPage() {
           <table className="loan-applications-table">
             <thead>
               <tr>
+                <th scope="col" className="ui-serial-number">S/N</th>
                 {ALL_COLUMNS.map((col) => (
                   colVisible(col) && <th key={col} scope="col">{col}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {roles.map((role) => (
+              {roles.map((role, index) => (
                 <tr key={role.name}>
+                  <td className="ui-serial-number">{index + 1}</td>
                   {colVisible('Role Name') && <td>{role.name}</td>}
                   {colVisible('Display Name') && <td>{role.displayName}</td>}
                   {colVisible('Actions') && <td><button type="button" className="button-secondary">Edit</button></td>}

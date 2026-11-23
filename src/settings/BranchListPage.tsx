@@ -84,7 +84,7 @@ export default function BranchListPage() {
     return true;
   });
   const hasFilters = Boolean(search.trim() || status);
-  const { visibleRows, pagination, setPage } = usePagedRows(filtered, 'Branches', 'branches');
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filtered, 'Branches', 'branches');
 
   function clearFilters() {
     setSearch('');
@@ -190,6 +190,7 @@ export default function BranchListPage() {
             caption="Branches"
             columns={columns}
             rows={visibleRows}
+            serialOffset={(page - 1) * pageSize}
             rowKey={(branch) => branch.id}
             empty={(
               <EmptyState

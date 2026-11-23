@@ -74,7 +74,7 @@ export default function SavingsPage() {
     if (productFilter && a.productName !== productFilter) return false;
     return matchesSearch;
   });
-  const { visibleRows, pagination, setPage } = usePagedRows(filteredAccounts, 'Savings accounts');
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredAccounts, 'Savings accounts');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -268,6 +268,7 @@ export default function SavingsPage() {
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {colVisible('Account number') && <th scope="col">Account number</th>}
                     {colVisible('Member ID') && <th scope="col">Member ID</th>}
                     {colVisible('Member name') && <th scope="col">Member name</th>}
@@ -281,11 +282,12 @@ export default function SavingsPage() {
                 <tbody>
                   {visibleRows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No savings accounts match the filters.</td>
+                      <td colSpan={9} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No savings accounts match the filters.</td>
                     </tr>
                   ) : (
-                    visibleRows.map((a) => (
+                    visibleRows.map((a, index) => (
                       <tr key={a.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                        <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{a.accountNumber}</td>}
                         {colVisible('Member ID') && <td>{a.clientId}</td>}
                         {colVisible('Member name') && <td>{a.memberName}</td>}

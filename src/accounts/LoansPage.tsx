@@ -52,7 +52,7 @@ export default function LoansPage() {
     if (statusFilter && l.status !== statusFilter) return false;
     return matchesSearch;
   });
-  const { visibleRows, pagination, setPage } = usePagedRows(filteredLoans, 'Loans', 'loans');
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredLoans, 'Loans', 'loans');
 
 
 
@@ -167,6 +167,7 @@ export default function LoansPage() {
                 <caption className="visually-hidden">Loans</caption>
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {colVisible('Account number') && <th scope="col">Account number</th>}
                     {colVisible('Member name') && <th scope="col">Member name</th>}
                     {colVisible('Product') && <th scope="col">Product</th>}
@@ -182,10 +183,11 @@ export default function LoansPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((l) => {
+                  {visibleRows.map((l, index) => {
                     const actions: RowAction[] = [];
                     return (
                       <tr key={l.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                        <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{l.accountNumber}</td>}
                         {colVisible('Member name') && <td>{l.memberName}</td>}
                         {colVisible('Product') && <td>{l.productName}</td>}

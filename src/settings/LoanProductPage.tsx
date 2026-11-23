@@ -24,7 +24,7 @@ export default function LoanProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(products, 'Loan products', 'products');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(products, 'Loan products', 'products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -74,6 +74,7 @@ export default function LoanProductPage() {
               <caption className="visually-hidden">Loan products</caption>
               <thead>
                 <tr>
+                  <th scope="col" className="ui-serial-number">S/N</th>
                   <th scope="col">Name</th>
                   <th scope="col">Loan type</th>
                   <th scope="col">Interest rate</th>
@@ -83,8 +84,9 @@ export default function LoanProductPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((p) => (
+                {visibleRows.map((p, index) => (
                   <tr key={p.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{p.name}</th>
                     <td>{p.loanType || 'N/A'}</td>
                     <td>{p.interestRate}% per {p.interestRateType}</td>

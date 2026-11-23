@@ -119,7 +119,7 @@ export default function LoanApplicationsPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
-  const { visibleRows, pagination, setPage } = usePagedRows(filteredApplications, 'Loan applications');
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredApplications, 'Loan applications');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -299,6 +299,7 @@ export default function LoanApplicationsPage() {
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {colVisible('Member name') && <th scope="col">Member name</th>}
                     {colVisible('Product') && <th scope="col">Product</th>}
                     {colVisible('Loan officer') && <th scope="col">Loan officer</th>}
@@ -312,13 +313,14 @@ export default function LoanApplicationsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((a) => {
+                  {visibleRows.map((a, index) => {
                     const actions: RowAction[] = a.status === 'Pending' ? [
                       { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
                     ] : [];
                     return (
                     <tr key={a.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                      <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                       {colVisible('Member name') && <td>{a.memberName}</td>}
                       {colVisible('Product') && <td>{a.productName}</td>}
                       {colVisible('Loan officer') && <td>{a.loanOfficerName}</td>}

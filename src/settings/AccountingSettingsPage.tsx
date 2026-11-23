@@ -358,7 +358,7 @@ function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
 }
 
 function FinancialYearTab({ years }: { years: FinancialYear[] }) {
-  const { visibleRows, pagination } = usePagedRows(years, 'Financial years', 'years');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(years, 'Financial years', 'years');
   if (years.length === 0) {
     return <EmptyState title="No financial years." description="No financial years are configured for this institution." />;
   }
@@ -369,6 +369,7 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
           <caption className="visually-hidden">Financial years</caption>
           <thead>
             <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
               <th scope="col">Label</th>
               <th scope="col">Prefix</th>
               <th scope="col">Financial year start</th>
@@ -378,8 +379,9 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((year) => (
+            {visibleRows.map((year, index) => (
               <tr key={year.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 <th scope="row">{year.label}</th>
                 <td>{year.prefix || 'N/A'}</td>
                 <td>{year.fyStart}</td>
@@ -397,7 +399,7 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
 }
 
 function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
-  const { visibleRows, pagination } = usePagedRows(categories, 'Accounting categories', 'categories');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(categories, 'Accounting categories', 'categories');
   if (categories.length === 0) {
     return <EmptyState title="No categories." description="No accounting categories are configured for this institution." />;
   }
@@ -408,14 +410,16 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
           <caption className="visually-hidden">Accounting categories</caption>
           <thead>
             <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
               <th scope="col">Name</th>
               <th scope="col">Parent category</th>
               <th scope="col">Code</th>
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((cat) => (
+            {visibleRows.map((cat, index) => (
               <tr key={cat.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 <th scope="row">{cat.name}</th>
                 <td>{cat.parentCategoryName || 'N/A'}</td>
                 <td>{cat.code || 'N/A'}</td>
@@ -430,7 +434,7 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
 }
 
 function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit: (acct: CashBankAccount) => void }) {
-  const { visibleRows, pagination } = usePagedRows(accounts, 'Cash and bank accounts', 'accounts');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(accounts, 'Cash and bank accounts', 'accounts');
   if (accounts.length === 0) {
     return <EmptyState title="No cash/bank accounts." description="No cash or bank accounts are configured for this institution." />;
   }
@@ -441,6 +445,7 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
           <caption className="visually-hidden">Cash and bank accounts</caption>
           <thead>
             <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
               <th scope="col">Account number</th>
               <th scope="col">Account name</th>
               <th scope="col">Type</th>
@@ -449,8 +454,9 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((acct) => (
+            {visibleRows.map((acct, index) => (
               <tr key={acct.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 <th scope="row">{acct.accountNumber}</th>
                 <td>{acct.name}</td>
                 <td>{acct.type}</td>
@@ -478,7 +484,7 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
 }
 
 function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => void }) {
-  const { visibleRows, pagination } = usePagedRows(taxRates, 'Tax rates', 'tax rates');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(taxRates, 'Tax rates', 'tax rates');
   if (taxRates.length === 0) {
     return (
       <>
@@ -496,6 +502,7 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
           <caption className="visually-hidden">Tax rates</caption>
           <thead>
             <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
               <th scope="col">Name</th>
               <th scope="col">Code</th>
               <th scope="col">Description</th>
@@ -503,8 +510,9 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((tr) => (
+            {visibleRows.map((tr, index) => (
               <tr key={tr.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                 <th scope="row">{tr.name}</th>
                 <td>{tr.code}</td>
                 <td>{tr.description || 'N/A'}</td>

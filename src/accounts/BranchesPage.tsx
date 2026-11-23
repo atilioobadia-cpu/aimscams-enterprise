@@ -67,14 +67,16 @@ export default function BranchesPage() {
           <table className="loan-applications-table">
             <thead>
               <tr>
+                <th scope="col" className="ui-serial-number">S/N</th>
                 {ALL_COLUMNS.map((col) => (
                   colVisible(col) && <th key={col} scope="col">{col}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {branches.map((branch) => (
+              {branches.map((branch, index) => (
                 <tr key={branch.name}>
+                  <td className="ui-serial-number">{index + 1}</td>
                   {colVisible('Branch Name') && <td>{branch.name}</td>}
                   {colVisible('Status') && <td>{branch.status}</td>}
                   {colVisible('Branch Code') && <td>{branch.code}</td>}

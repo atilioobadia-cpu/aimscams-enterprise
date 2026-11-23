@@ -43,7 +43,7 @@ export default function UserManagementPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { visibleRows, pagination } = usePagedRows(users, 'Users', 'users');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(users, 'Users', 'users');
 
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
@@ -286,6 +286,7 @@ export default function UserManagementPage() {
               <caption className="visually-hidden">Staff users</caption>
               <thead>
                 <tr>
+                  <th scope="col" className="ui-serial-number">S/N</th>
                   <th scope="col">Email address</th>
                   <th scope="col">Full name</th>
                   <th scope="col">Phone number</th>
@@ -295,8 +296,9 @@ export default function UserManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((u) => (
+                {visibleRows.map((u, index) => (
                   <tr key={u.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{u.email}</th>
                     <td>{u.fullName || 'N/A'}</td>
                     <td>{u.phoneNumber || 'N/A'}</td>

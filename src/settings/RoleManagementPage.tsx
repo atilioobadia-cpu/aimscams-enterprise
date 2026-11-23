@@ -124,7 +124,7 @@ export default function RoleManagementPage() {
 
   const [saving, setSaving] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(roles, 'Roles', 'roles');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(roles, 'Roles', 'roles');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -243,6 +243,7 @@ export default function RoleManagementPage() {
               <caption className="visually-hidden">Roles</caption>
               <thead>
                 <tr>
+                  <th scope="col" className="ui-serial-number">S/N</th>
                   <th scope="col">Role name</th>
                   <th scope="col">Display name</th>
                   <th scope="col">Permissions</th>
@@ -250,8 +251,9 @@ export default function RoleManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((r) => (
+                {visibleRows.map((r, index) => (
                   <tr key={r.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{r.name}</th>
                     <td>{r.displayName || r.name}</td>
                     <td>{r.permissions.length}</td>

@@ -93,3 +93,8 @@ considered complete without following this layout pattern.
   Keep motion short and respect reduced-motion preferences.
 - No explanatory preview copy or instructional text in the UI. Use concise
   status labels and disabled actions instead.
+
+- Keep a fixed, visible S/N column first in ordinary record lists, independent
+  of column visibility settings. Number rows continuously across pages. Preserve
+  meaningful leading columns in hierarchy, schedule, and report views when a
+  serial column would obscure their structure; Chart of Accounts is an example.

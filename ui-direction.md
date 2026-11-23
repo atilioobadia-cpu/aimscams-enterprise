@@ -40,9 +40,12 @@ require switching to its underlying technology.
   and distinguish expired sessions from service failures.
 - Keep one concise page title and omit redundant subtitles. For list pages,
   place a leading search icon and placeholder inside the search input; show an
-  S/N sequence first in the grid; keep pagination and the row-count selector
+  fixed S/N sequence first in ordinary record lists; keep pagination and the
+  row-count selector
   attached to the grid; open the record detail popup directly on row activation
-  when applicable; and use an unboxed vertical ellipsis for row actions.
+  when applicable; and use an unboxed vertical ellipsis for row actions. Keep
+  numbering continuous across pages, and preserve semantic columns in hierarchy,
+  schedule, and report views such as Chart of Accounts.
 - Use the shared `PopupSelect` for dropdowns in filters, table pagination and
   creation/edit wizards. The open menu shows the current selection, follows the
   AIMSCAMS palette, and supports keyboard selection and dismissal.

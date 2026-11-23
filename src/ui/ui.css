@@ -751,3 +751,11 @@
 @media (max-width: 440px) {
   .ui-form-select-row { grid-template-columns: 1fr; gap: var(--space-1); }
 }
+
+.ui-serial-number {
+  width: 3.5rem;
+  min-width: 3.5rem;
+  text-align: center !important;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
+}

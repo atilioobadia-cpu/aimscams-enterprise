@@ -71,6 +71,7 @@ export default function LedgerEntriesPage() {
           <table className="loan-applications-table">
             <thead>
               <tr>
+                <th scope="col" className="ui-serial-number">S/N</th>
                 {ALL_COLUMNS.map((col) => (
                   colVisible(col) && <th key={col} scope="col">{col}</th>
                 ))}
@@ -78,7 +79,7 @@ export default function LedgerEntriesPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No ledger entries match the filters.</td>
+                <td colSpan={ALL_COLUMNS.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No ledger entries match the filters.</td>
               </tr>
             </tbody>
           </table>

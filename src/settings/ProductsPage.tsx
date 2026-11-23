@@ -49,7 +49,7 @@ function LoanProductTab() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(products, 'Loan products');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(products, 'Loan products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -84,10 +84,11 @@ function LoanProductTab() {
         <>
           <div className="branch-table-wrap">
             <table className="branch-table">
-              <thead><tr><th scope="col">Name</th><th scope="col">Loan type</th><th scope="col">Interest rate</th><th scope="col">Loan amount</th><th scope="col">Tenure</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Loan type</th><th scope="col">Interest rate</th><th scope="col">Loan amount</th><th scope="col">Tenure</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
               <tbody>
-                {visibleRows.map((p) => (
+                {visibleRows.map((p, index) => (
                   <tr key={p.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{p.name}</th>
                     <td>{p.loanType || 'N/A'}</td>
                     <td>{p.interestRate}% per {p.interestRateType}</td>
@@ -125,7 +126,7 @@ function SavingsProductTab() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(products, 'Savings products');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(products, 'Savings products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -160,10 +161,11 @@ function SavingsProductTab() {
         <>
           <div className="branch-table-wrap">
             <table className="branch-table">
-              <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Min balance</th><th scope="col">Min txn</th><th scope="col">Max txn</th><th scope="col">Primary</th><th scope="col">Interest payout</th><th scope="col">Actions</th></tr></thead>
+              <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Min balance</th><th scope="col">Min txn</th><th scope="col">Max txn</th><th scope="col">Primary</th><th scope="col">Interest payout</th><th scope="col">Actions</th></tr></thead>
               <tbody>
-                {visibleRows.map((p) => (
+                {visibleRows.map((p, index) => (
                   <tr key={p.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     <th scope="row">{p.name}</th>
                     <td>{p.type}</td>
                     <td>{p.minimumBalance?.toLocaleString()}</td>
@@ -201,7 +203,7 @@ function InterestRateTab() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(items, 'Interest rates');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(items, 'Interest rates');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -230,10 +232,18 @@ function InterestRateTab() {
     <>
       <div className="branch-table-wrap">
         <table className="branch-table">
-          <thead><tr><th scope="col">Name</th><th scope="col">Frequency type</th><th scope="col">Frequency</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Type</th></tr></thead>
+          <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Frequency type</th><th scope="col">Frequency</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Type</th></tr></thead>
           <tbody>
-            {visibleRows.map((r) => (
-              <tr key={r.id}><th scope="row">{r.name}</th><td>{r.frequencyType}</td><td>{r.frequency}</td><td>{new Date(r.startDate).toLocaleDateString()}</td><td>{new Date(r.endDate).toLocaleDateString()}</td><td>{r.interestRateType}</td></tr>
+            {visibleRows.map((r, index) => (
+              <tr key={r.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                <th scope="row">{r.name}</th>
+                <td>{r.frequencyType}</td>
+                <td>{r.frequency}</td>
+                <td>{new Date(r.startDate).toLocaleDateString()}</td>
+                <td>{new Date(r.endDate).toLocaleDateString()}</td>
+                <td>{r.interestRateType}</td>
+              </tr>
             ))}
           </tbody>
         </table>
@@ -256,7 +266,7 @@ function FeePenaltiesTab() {
   const [generalLedger, setGeneralLedger] = useState('');
   const [taxRates, setTaxRates] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(charges, 'Charges');
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(charges, 'Charges');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -323,10 +333,16 @@ function FeePenaltiesTab() {
       ) : (
         <div className="branch-table-wrap">
           <table className="branch-table">
-            <thead><tr><th scope="col">Charge name</th><th scope="col">Charge type</th><th scope="col">General ledger code</th><th scope="col">Value</th></tr></thead>
+            <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Charge name</th><th scope="col">Charge type</th><th scope="col">General ledger code</th><th scope="col">Value</th></tr></thead>
             <tbody>
-              {visibleRows.map((c) => (
-                <tr key={c.id}><th scope="row">{c.chargeName}</th><td>{c.chargeFeeType}</td><td>{c.component}</td><td>{c.value}</td></tr>
+              {visibleRows.map((c, index) => (
+                <tr key={c.id}>
+                  <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                  <th scope="row">{c.chargeName}</th>
+                  <td>{c.chargeFeeType}</td>
+                  <td>{c.component}</td>
+                  <td>{c.value}</td>
+                </tr>
               ))}
             </tbody>
           </table>
