@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Search, TableColumnsSplit, RotateCcw } from 'lucide-react';
+import { Info, Search, TableColumnsSplit, RotateCcw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
+import './requests-page.css';
 
 const ALL_COLUMNS = ['Request by User', 'Request Type', 'Amount', 'Current Assignee', 'Approved by', 'Request Status', 'Approval Date', 'Created Date', 'Actions'] as const;
 
@@ -38,20 +39,12 @@ export default function RequestsPage() {
           <h2 id="requests-title">Requests</h2>
         </div>
 
-        {/* KPI cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--space-3)', padding: 'var(--space-3) var(--space-4)' }}>
-          {[
-            { label: 'Total Requests', value: '—' },
-            { label: 'Pending Requests', value: '—' },
-            { label: 'Approved Requests', value: '—' },
-            { label: 'Rejected Requests', value: '—' },
-            { label: 'Cancelled Requests', value: '—' },
-          ].map((kpi) => (
-            <div key={kpi.label} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius)', padding: 'var(--space-3)', textAlign: 'center', background: 'var(--color-surface-2)' }}>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-1)' }}>{kpi.label}</div>
-              <div style={{ fontSize: 'var(--font-size-large, 1.5rem)', fontWeight: 700 }}>{kpi.value}</div>
-            </div>
-          ))}
+        <div className="requests-service-note" role="status">
+          <Info size={18} aria-hidden="true" />
+          <div>
+            <strong>Request workflow is not connected</strong>
+            <p>Request records, approval activity, and summary totals will appear here when the request service is available.</p>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -87,7 +80,7 @@ export default function RequestsPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No requests available.</td>
+                    <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Request records will appear here when the workflow is connected.</td>
                   </tr>
                 </tbody>
               </table>
