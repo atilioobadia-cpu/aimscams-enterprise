@@ -7,13 +7,18 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .clients-filters label {
   display: grid;
   gap: var(--space-1);
   color: var(--color-text);
+  min-width: 150px;
+  font-size: var(--font-size-small);
 }
+
+.clients-filters .clients-search { flex: 1 1 240px; }
 
 .clients-filters input,
 .clients-filters select {
@@ -35,30 +40,28 @@
   cursor: pointer;
 }
 
-.clients-filters button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
 .clients-filters :is(input, select):focus-visible:not([data-pointer-focus]) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.clients-state {
-  padding: var(--space-4);
-}
-
-.shell-panel:has(#clients-title) .shell-panel-header {
+.clients-panel .shell-panel-header {
   background: var(--color-blue-panel);
   border-bottom: 1px solid var(--color-border-strong);
+  min-height: var(--panel-title-height);
 }
 
-.shell-panel:has(#clients-title) .data-grid th {
+.clients-panel .shell-panel-header h1 {
+  margin: 0;
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.clients-panel .data-grid th {
   background: var(--color-surface-3);
 }
 
-.shell-panel:has(#clients-title) .data-grid td {
+.clients-panel .data-grid td {
   border-right: 1px solid var(--color-border);
   white-space: nowrap;
 }
@@ -107,20 +110,20 @@
   cursor: pointer;
 }
 
-.client-row-clickable td {
-  cursor: pointer;
-}
-
-.client-row-clickable td {
-  text-decoration: none;
-}
-
 .client-row-clickable:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
+.client-row-clickable.is-selected,
+.client-row-clickable.is-selected:hover {
+  background: color-mix(in srgb, var(--color-blue-panel) 30%, var(--color-surface));
+}
+
 @media (max-width: 700px) {
+  .clients-filters { padding: var(--space-3); }
+  .clients-filters label { flex: 1 1 140px; }
+  .clients-filters .clients-search { flex-basis: 100%; }
   .shell-heading .button-primary {
     align-self: flex-start;
   }

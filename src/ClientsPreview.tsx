@@ -72,17 +72,13 @@ export default function ClientsPreview() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const visibleColumnCount = ALL_COLUMNS.filter(colVisible).length + 1;
 
   return (
     <>
-      <div className="shell-heading">
-        <div>
-          <h1>Clients</h1>
-        </div>
-      </div>
-      <section className="shell-panel" aria-labelledby="clients-title">
+      <section className="shell-panel clients-panel" aria-labelledby="clients-title">
         <div className="shell-panel-header">
-          <h2 id="clients-title">Clients register</h2>
+          <h1 id="clients-title">Clients</h1>
           <div className="panel-actions">
             {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
             {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
@@ -100,7 +96,7 @@ export default function ClientsPreview() {
         )}
         {!loading && !error && (
           <div className="clients-filters">
-            <label>Search loaded clients
+            <label className="clients-search">Search clients
               <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </label>
             <label>Type
@@ -121,13 +117,8 @@ export default function ClientsPreview() {
             </button>
           </div>
         )}
-        {loading && <p className="clients-state" role="status">Loading clients…</p>}
-        {error && <p className="clients-state" role="alert">{error}</p>}
-        {!loading && !error && clients.length === 0 && <p className="clients-state">No clients found.</p>}
-        {!loading && !error && clients.length > 0 && filteredClients.length === 0 && <p className="clients-state" role="status">No clients match the filters.</p>}
-        {!loading && !error && filteredClients.length > 0 && (
-          <div className="grid-wrap">
-            <table className="data-grid">
+        <div className="grid-wrap">
+          <table className="data-grid">
               <thead>
                 <tr>
                   {colVisible('Member ID') && <th scope="col">Member ID</th>}
@@ -145,13 +136,20 @@ export default function ClientsPreview() {
                 </tr>
               </thead>
               <tbody>
+                {(loading || error || filteredClients.length === 0) && (
+                  <tr>
+                    <td className="grid-empty" colSpan={visibleColumnCount} role={error ? 'alert' : 'status'}>
+                      {loading ? 'Loading clients…' : error ?? (clients.length === 0 ? 'No clients found.' : 'No clients match the filters.')}
+                    </td>
+                  </tr>
+                )}
                 {visibleRows.map((c) => {
                   const actions: RowAction[] = [
                     { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
                     { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
                   ];
                   return (
-                    <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setDetailClientId(c.id); }}>
+                    <tr key={c.id} className={`client-row-clickable${detailClientId === c.id ? ' is-selected' : ''}`} onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setDetailClientId(c.id); }}>
                       {colVisible('Member ID') && <td>Not displayed</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
@@ -163,15 +161,14 @@ export default function ClientsPreview() {
                       {colVisible('KYC status') && <td>Not displayed</td>}
                       {colVisible('Date of joining') && <td>Not displayed</td>}
                       {colVisible('Group name') && <td>Not displayed</td>}
-                      <td onClick={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} /></td>
+                      <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} /></td>
                     </tr>
                   );
                 })}
               </tbody>
-            </table>
-            {pagination}
-          </div>
-        )}
+          </table>
+          {pagination}
+        </div>
       </section>
       {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
       {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}

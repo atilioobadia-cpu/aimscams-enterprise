@@ -71,5 +71,5 @@ Treat the token file as the source of truth if values change. Avoid one-off colo
 
 1. Phase 0: record the reference, preserve the palette, map page patterns and establish an isolated redesign branch.
 2. Phase 1: shared shell and reusable UI presentation.
-3. Then redesign each page from the module map in the agreed order, reviewing each change before committing and pushing it separately.
-4. Finish with a responsive and cross-module consistency review.
+3. Redesign one module at a time, reviewing and committing each module before moving on. Start with Client, then Accounts, Transactions, Accounting, Requests, Messages, Campaigns, Reports, Import, Business account, and Settings.
+4. Redesign Dashboard last, after the module patterns are settled, then finish with a responsive and cross-module consistency review.

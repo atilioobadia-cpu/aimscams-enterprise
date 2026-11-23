@@ -60,7 +60,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-detail-title"
+    <dialog ref={dialogRef} className={`client-preview-dialog client-detail-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-detail-title"
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
@@ -75,7 +75,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
           <>
             <nav className="client-detail-tabs" aria-label="Client detail sections">
               {tabs.map((tab, index) => (
-                <button type="button" key={tab} className={activeTab === index ? 'is-active' : ''} onClick={() => setActiveTab(index)}>{tab}</button>
+                <button type="button" key={tab} className={activeTab === index ? 'is-active' : ''} aria-pressed={activeTab === index} onClick={() => setActiveTab(index)}>{tab}</button>
               ))}
             </nav>
             <div className="client-detail-content">

@@ -22,7 +22,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-preview-title"
+    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-preview-title"
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
@@ -83,7 +83,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         <div className="client-preview-actions">
           <button type="button" className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
           <button type="button" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</button>
-          <button type="button" className="button-primary" disabled>Create unavailable</button>
+          <button type="button" className="button-primary" disabled>Create</button>
         </div>
       </div>
     </dialog>
