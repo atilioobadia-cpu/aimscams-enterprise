@@ -50,6 +50,13 @@ const emptyDraft: SavingsDraft = {
 
 const ALL_COLUMNS = ['Account number', 'Member name', 'Product', 'Type', 'Creation date', 'Status', 'Actions'] as const;
 
+function formatDate(value: string, includeTime = false) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return includeTime ? date.toLocaleString() : date.toLocaleDateString();
+}
+
 export default function SavingsPage() {
   const { show } = useToast();
   const [accounts, setAccounts] = useState<SavingsAccountView[]>([]);
@@ -375,15 +382,28 @@ export default function SavingsPage() {
                     </tr>
                   ) : (
                     visibleRows.map((a, index) => (
-                      <tr key={a.id}>
+                      <tr
+                        key={a.id}
+                        className="client-row-clickable"
+                        tabIndex={0}
+                        aria-label={`Open savings account ${a.accountNumber}`}
+                        onClick={() => setViewing(a)}
+                        onKeyDown={(event) => {
+                          const fromAction = event.target instanceof HTMLElement && Boolean(event.target.closest('button'));
+                          if (!fromAction && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            setViewing(a);
+                          }
+                        }}
+                      >
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{a.accountNumber}</td>}
                         {colVisible('Member name') && <td>{a.memberName}</td>}
                         {colVisible('Product') && <td>{a.productName}</td>}
                         {colVisible('Type') && <td>{a.type}</td>}
-                        {colVisible('Creation date') && <td>{new Date(a.createdAt).toLocaleDateString()}</td>}
+                        {colVisible('Creation date') && <td>{formatDate(a.createdAt)}</td>}
                         {colVisible('Status') && <td>{a.status}</td>}
-                        {colVisible('Actions') && <td>
+                        {colVisible('Actions') && <td onClick={(event) => event.stopPropagation()}>
                           <RowActionsMenu
                             ariaLabel={`Actions for savings account ${a.accountNumber}`}
                             items={[
@@ -504,7 +524,7 @@ export default function SavingsPage() {
           <div><dt>Savings product</dt><dd>{viewing?.productName || '—'}</dd></div>
           <div><dt>Type</dt><dd>{viewing?.type}</dd></div>
           <div><dt>Status</dt><dd>{viewing?.status}</dd></div>
-          <div><dt>Created</dt><dd>{viewing ? new Date(viewing.createdAt).toLocaleString() : '—'}</dd></div>
+          <div><dt>Created</dt><dd>{viewing ? formatDate(viewing.createdAt, true) : '—'}</dd></div>
         </dl>
       </Modal>
 
