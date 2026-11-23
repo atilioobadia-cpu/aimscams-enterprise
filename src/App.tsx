@@ -18,6 +18,7 @@ import LoanEditPage from './accounts/LoanEditPage';
 import LoanApplicationsPage from './accounts/LoanApplicationsPage';
 import LoanApplicationEditPage from './accounts/LoanApplicationEditPage';
 import EntriesPage from './accounts/EntriesPage';
+import FixedAssetsPage from './accounts/FixedAssetsPage';
 import TellerPage from './accounts/TellerPage';
 import OnlineTransactionsPage from './accounts/OnlineTransactionsPage';
 import AllTransactionsPage from './accounts/AllTransactionsPage';
@@ -33,7 +34,6 @@ import {
   BusinessAccountWorkspace,
   CampaignsWorkspace,
   ClientReportsWorkspace,
-  FixedAssetsWorkspace,
   LoanReportsWorkspace,
   MemberImportWorkspace,
   MessagesWorkspace,
@@ -80,7 +80,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/accounting/entries': () => <EntriesPage />,
   '/accounting/ledger-entries': () => <LedgerEntriesPage />,
   '/accounting/assets': () => <AssetTypesPage />,
-  '/accounting/fixed-asset': () => <FixedAssetsWorkspace />,
+  '/accounting/fixed-asset': () => <FixedAssetsPage />,
   '/accounting/reports': () => <AccountingReportsWorkspace />,
 
   '/requests': () => <RequestsWorkspace />,
