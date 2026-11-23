@@ -15,15 +15,15 @@
   min-height: 64px;
   padding: var(--space-3);
   border: 1px solid #777;
-  background: var(--color-surface-2);
-  color: var(--color-text);
+  background: #000;
+  color: #fff;
   cursor: pointer;
   text-align: left;
   font-size: var(--font-size-base);
 }
 
 .teller-category:hover {
-  background: var(--color-surface-3);
+  background: #1a1a1a;
 }
 
 .teller-category:focus-visible {
@@ -49,19 +49,21 @@
 
 .teller-type {
   display: flex;
-  align-items: center;
-  min-height: 32px;
-  padding: var(--space-2) var(--space-3);
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: var(--space-3);
   border: 1px solid #777;
-  background: #333033;
+  background: #000;
   color: #fff;
   cursor: pointer;
   text-align: left;
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-base);
 }
 
 .teller-type:hover {
-  background: var(--color-surface-3);
+  background: #1a1a1a;
 }
 
 .teller-type:focus-visible {
