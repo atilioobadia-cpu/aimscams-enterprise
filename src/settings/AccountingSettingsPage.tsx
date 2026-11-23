@@ -1,16 +1,38 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, RotateCcw, Save, Search, TableColumnsSplit, X } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
+import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
+import './AccountingSettings.css';
 
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
+type AccountingColumn = { key: string; label: string };
+
+const FINANCIAL_YEAR_COLUMNS: AccountingColumn[] = [
+  { key: 'label', label: 'Label' }, { key: 'prefix', label: 'Prefix' },
+  { key: 'start', label: 'Financial year start' }, { key: 'end', label: 'Financial year end' },
+  { key: 'status', label: 'Status' }, { key: 'closed', label: 'Closed' },
+];
+const CATEGORY_COLUMNS: AccountingColumn[] = [
+  { key: 'name', label: 'Name' }, { key: 'parent', label: 'Parent category' }, { key: 'code', label: 'Code' },
+];
+const CASH_BANK_COLUMNS: AccountingColumn[] = [
+  { key: 'number', label: 'Account number' }, { key: 'name', label: 'Account name' },
+  { key: 'type', label: 'Type' }, { key: 'ledger', label: 'General ledger code' }, { key: 'actions', label: 'Actions' },
+];
+const TAX_RATE_COLUMNS: AccountingColumn[] = [
+  { key: 'name', label: 'Name' }, { key: 'code', label: 'Code' },
+  { key: 'description', label: 'Description' }, { key: 'active', label: 'Active' },
+];
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'interBranch', label: 'Inter branch setting' },
@@ -184,10 +206,8 @@ export default function AccountingSettingsPage() {
         onClose={() => setEditingAccount(null)}
         footer={(
           <>
-            <button type="button" className="button-secondary" onClick={() => setEditingAccount(null)}>Cancel</button>
-            <button type="button" className="button-primary" disabled={saving} onClick={() => void saveAccount()}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setEditingAccount(null)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving} onClick={() => void saveAccount()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
           </>
         )}
       >
@@ -223,10 +243,8 @@ export default function AccountingSettingsPage() {
         onClose={() => setShowTaxRateDialog(false)}
         footer={(
           <>
-            <button type="button" className="button-secondary" onClick={() => setShowTaxRateDialog(false)}>Cancel</button>
-            <button type="button" className="button-primary" disabled={saving || !taxRateName || !taxRateCode} onClick={() => void saveTaxRate()}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowTaxRateDialog(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !taxRateName || !taxRateCode} onClick={() => void saveTaxRate()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
           </>
         )}
       >
@@ -358,38 +376,39 @@ function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
 }
 
 function FinancialYearTab({ years }: { years: FinancialYear[] }) {
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(years, 'Financial years', 'years');
-  if (years.length === 0) {
-    return <EmptyState title="No financial years." description="No financial years are configured for this institution." />;
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(FINANCIAL_YEAR_COLUMNS.map((column) => column.key)));
+  const filtered = years.filter((year) => [year.label, year.prefix, year.fyStart, year.fyEnd, year.isActive ? 'active' : 'inactive', year.isClosed ? 'closed' : 'open'].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Financial years', 'years');
+  if (filtered.length === 0) {
+    return <div className="branch-section-body"><AccountingListTools label="financial years" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={FINANCIAL_YEAR_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="financial-years-columns" /><EmptyState title={years.length ? 'No matching financial years.' : 'No financial years.'} description={years.length ? 'Try another search term or clear the filter.' : 'No financial years are configured for this institution.'} /></div>;
   }
   return (
     <div className="branch-section-body">
+      <AccountingListTools label="financial years" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={FINANCIAL_YEAR_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="financial-years-columns" />
       <div className="branch-table-wrap">
         <table className="branch-table">
           <caption className="visually-hidden">Financial years</caption>
           <thead>
             <tr>
               <th scope="col" className="ui-serial-number">S/N</th>
-              <th scope="col">Label</th>
-              <th scope="col">Prefix</th>
-              <th scope="col">Financial year start</th>
-              <th scope="col">Financial year end</th>
-              <th scope="col">Status</th>
-              <th scope="col">Closed</th>
+              {FINANCIAL_YEAR_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
             </tr>
           </thead>
           <tbody>
             {visibleRows.map((year, index) => (
               <tr key={year.id}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                <th scope="row">{year.label}</th>
-                <td>{year.prefix || 'N/A'}</td>
-                <td>{year.fyStart}</td>
-                <td>{year.fyEnd}</td>
-                <td>{year.isActive ? 'Active' : 'Inactive'}</td>
-                <td>{year.isClosed ? 'Yes' : 'No'}</td>
+                {visibleColumns.has('label') && <th scope="row">{year.label}</th>}
+                {visibleColumns.has('prefix') && <td>{year.prefix || 'N/A'}</td>}
+                {visibleColumns.has('start') && <td>{year.fyStart}</td>}
+                {visibleColumns.has('end') && <td>{year.fyEnd}</td>}
+                {visibleColumns.has('status') && <td>{year.isActive ? 'Active' : 'Inactive'}</td>}
+                {visibleColumns.has('closed') && <td>{year.isClosed ? 'Yes' : 'No'}</td>}
               </tr>
             ))}
+            {visibleRows.length === 0 && <tr><td colSpan={FINANCIAL_YEAR_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No financial years match this search.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -399,32 +418,36 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
 }
 
 function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(categories, 'Accounting categories', 'categories');
-  if (categories.length === 0) {
-    return <EmptyState title="No categories." description="No accounting categories are configured for this institution." />;
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(CATEGORY_COLUMNS.map((column) => column.key)));
+  const filtered = categories.filter((category) => [category.name, category.parentCategoryName ?? '', category.code ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Accounting categories', 'categories');
+  if (filtered.length === 0) {
+    return <div className="branch-section-body"><AccountingListTools label="accounting categories" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CATEGORY_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="accounting-categories-columns" /><EmptyState title={categories.length ? 'No matching categories.' : 'No categories.'} description={categories.length ? 'Try another search term or clear the filter.' : 'No accounting categories are configured for this institution.'} /></div>;
   }
   return (
     <div className="branch-section-body">
+      <AccountingListTools label="accounting categories" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CATEGORY_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="accounting-categories-columns" />
       <div className="branch-table-wrap">
         <table className="branch-table">
           <caption className="visually-hidden">Accounting categories</caption>
           <thead>
             <tr>
               <th scope="col" className="ui-serial-number">S/N</th>
-              <th scope="col">Name</th>
-              <th scope="col">Parent category</th>
-              <th scope="col">Code</th>
+              {CATEGORY_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
             </tr>
           </thead>
           <tbody>
             {visibleRows.map((cat, index) => (
               <tr key={cat.id}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                <th scope="row">{cat.name}</th>
-                <td>{cat.parentCategoryName || 'N/A'}</td>
-                <td>{cat.code || 'N/A'}</td>
+                {visibleColumns.has('name') && <th scope="row">{cat.name}</th>}
+                {visibleColumns.has('parent') && <td>{cat.parentCategoryName || 'N/A'}</td>}
+                {visibleColumns.has('code') && <td>{cat.code || 'N/A'}</td>}
               </tr>
             ))}
+            {visibleRows.length === 0 && <tr><td colSpan={CATEGORY_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No categories match this search.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -434,34 +457,35 @@ function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
 }
 
 function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit: (acct: CashBankAccount) => void }) {
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(accounts, 'Cash and bank accounts', 'accounts');
-  if (accounts.length === 0) {
-    return <EmptyState title="No cash/bank accounts." description="No cash or bank accounts are configured for this institution." />;
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(CASH_BANK_COLUMNS.map((column) => column.key)));
+  const filtered = accounts.filter((account) => [account.accountNumber, account.name, account.type, account.accountCode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Cash and bank accounts', 'accounts');
+  if (filtered.length === 0) {
+    return <div className="branch-section-body"><AccountingListTools label="cash and bank accounts" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CASH_BANK_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="cash-bank-columns" /><EmptyState title={accounts.length ? 'No matching accounts.' : 'No cash/bank accounts.'} description={accounts.length ? 'Try another search term or clear the filter.' : 'No cash or bank accounts are configured for this institution.'} /></div>;
   }
   return (
     <div className="branch-section-body">
+      <AccountingListTools label="cash and bank accounts" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CASH_BANK_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="cash-bank-columns" />
       <div className="branch-table-wrap">
         <table className="branch-table">
           <caption className="visually-hidden">Cash and bank accounts</caption>
           <thead>
             <tr>
               <th scope="col" className="ui-serial-number">S/N</th>
-              <th scope="col">Account number</th>
-              <th scope="col">Account name</th>
-              <th scope="col">Type</th>
-              <th scope="col">General ledger code</th>
-              <th scope="col">Actions</th>
+              {CASH_BANK_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
             </tr>
           </thead>
           <tbody>
             {visibleRows.map((acct, index) => (
               <tr key={acct.id}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                <th scope="row">{acct.accountNumber}</th>
-                <td>{acct.name}</td>
-                <td>{acct.type}</td>
-                <td>{acct.accountCode}</td>
-                <td>
+                {visibleColumns.has('number') && <th scope="row">{acct.accountNumber}</th>}
+                {visibleColumns.has('name') && <td>{acct.name}</td>}
+                {visibleColumns.has('type') && <td>{acct.type}</td>}
+                {visibleColumns.has('ledger') && <td>{acct.accountCode}</td>}
+                {visibleColumns.has('actions') && <td>
                   <span className="resource-row-actions">
                     <RowActionsMenu
                       ariaLabel={`Actions for cash or bank account ${acct.accountNumber}`}
@@ -472,9 +496,10 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
                       }]}
                     />
                   </span>
-                </td>
+                </td>}
               </tr>
             ))}
+            {visibleRows.length === 0 && <tr><td colSpan={CASH_BANK_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No accounts match this search.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -484,39 +509,43 @@ function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit
 }
 
 function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => void }) {
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(taxRates, 'Tax rates', 'tax rates');
-  if (taxRates.length === 0) {
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(TAX_RATE_COLUMNS.map((column) => column.key)));
+  const filtered = taxRates.filter((rate) => [rate.name, rate.code, rate.description ?? '', rate.isActive ? 'active' : 'inactive', ...rate.components.flatMap((component) => [component.name, component.code, component.ledgerCode])].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Tax rates', 'tax rates');
+  if (filtered.length === 0) {
     return (
       <>
-        <EmptyState title="No tax rates." description="No tax rates are configured for this institution." />
-        <div style={{ marginTop: 'var(--space-3)' }}>
-          <button type="button" className="button-primary" onClick={onAdd}>Add tax rate</button>
-        </div>
+        <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
+        <EmptyState title={taxRates.length ? 'No matching tax rates.' : 'No tax rates.'} description={taxRates.length ? 'Try another search term or clear the filter.' : 'No tax rates are configured for this institution.'} />
+        <div style={{ marginTop: 'var(--space-3)' }}><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton></div>
       </>
     );
   }
   return (
     <div className="branch-section-body">
+      <div className="accounting-list-heading">
+        <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton>
+      </div>
       <div className="branch-table-wrap">
         <table className="branch-table">
           <caption className="visually-hidden">Tax rates</caption>
           <thead>
             <tr>
               <th scope="col" className="ui-serial-number">S/N</th>
-              <th scope="col">Name</th>
-              <th scope="col">Code</th>
-              <th scope="col">Description</th>
-              <th scope="col">Active</th>
+              {TAX_RATE_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
             </tr>
           </thead>
           <tbody>
             {visibleRows.map((tr, index) => (
               <tr key={tr.id}>
                 <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                <th scope="row">{tr.name}</th>
-                <td>{tr.code}</td>
-                <td>{tr.description || 'N/A'}</td>
-                <td>{tr.isActive ? 'Yes' : 'No'}</td>
+                {visibleColumns.has('name') && <th scope="row">{tr.name}</th>}
+                {visibleColumns.has('code') && <td>{tr.code}</td>}
+                {visibleColumns.has('description') && <td>{tr.description || 'N/A'}</td>}
+                {visibleColumns.has('active') && <td>{tr.isActive ? 'Yes' : 'No'}</td>}
               </tr>
             ))}
           </tbody>
@@ -553,6 +582,33 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
         )
       ))}
       {pagination}
+    </div>
+  );
+}
+
+function AccountingListTools({
+  label, search, onSearch, showColumns, onToggleColumns, columns, visibleColumns, onVisibleColumns, id,
+}: {
+  label: string;
+  search: string;
+  onSearch: (value: string) => void;
+  showColumns: boolean;
+  onToggleColumns: () => void;
+  columns: AccountingColumn[];
+  visibleColumns: Set<string>;
+  onVisibleColumns: (update: (current: Set<string>) => Set<string>) => void;
+  id: string;
+}) {
+  return (
+    <div className="accounting-list-tools-wrap">
+      <div className="clients-filters accounts-list-filters accounting-list-tools">
+        <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search ${label}`} onChange={(event) => onSearch(event.target.value)} /></span></label>
+        <button type="button" className="button-secondary" onClick={() => onSearch('')} disabled={!search}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
+        <button type="button" className="button-secondary accounts-columns-toggle" onClick={onToggleColumns} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={id}><TableColumnsSplit size={16} aria-hidden="true" /></button>
+      </div>
+      <ColumnVisibilityMenu open={showColumns} id={id}>
+        {columns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => onVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}
+      </ColumnVisibilityMenu>
     </div>
   );
 }
