@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
-import { TableColumnsSplit } from 'lucide-react';
+import { ChevronDown, Search, TableColumnsSplit } from 'lucide-react';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
@@ -17,6 +17,121 @@ type Client = {
   phone: string | null;
   email: string | null;
 };
+
+type ClientFilterSelectProps = {
+  label: string;
+  value: string;
+  placeholder: string;
+  options: string[];
+  onChange: (value: string) => void;
+};
+
+function ClientFilterSelect({ label, value, placeholder, options, onChange }: ClientFilterSelectProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const id = useId();
+  const labelId = `${id}-label`;
+  const listId = `${id}-list`;
+  const menuOptions = [{ value: '', label: placeholder }, ...options.map((option) => ({ value: option, label: option }))];
+  const selectedIndex = Math.max(0, menuOptions.findIndex((option) => option.value === value));
+
+  useEffect(() => {
+    if (!open) return;
+    optionRefs.current[selectedIndex]?.focus();
+    const closeOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open, selectedIndex]);
+
+  function focusOption(index: number) {
+    const boundedIndex = Math.max(0, Math.min(index, menuOptions.length - 1));
+    optionRefs.current[boundedIndex]?.focus();
+  }
+
+  function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setOpen(true);
+    }
+  }
+
+  function onListKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const activeIndex = optionRefs.current.indexOf(document.activeElement as HTMLDivElement);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusOption((activeIndex + 1) % menuOptions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      focusOption((activeIndex - 1 + menuOptions.length) % menuOptions.length);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      focusOption(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      focusOption(menuOptions.length - 1);
+    }
+  }
+
+  function choose(valueToSet: string) {
+    onChange(valueToSet);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  return (
+    <div className="clients-filter-select">
+      <span id={labelId} className="clients-filter-label">{label}</span>
+      <div ref={rootRef} className={`clients-select-field${open ? ' is-open' : ''}`}>
+        <button
+          ref={triggerRef}
+          type="button"
+          className="clients-select-trigger"
+          aria-labelledby={labelId}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((wasOpen) => !wasOpen)}
+          onKeyDown={onTriggerKeyDown}
+        >
+          <span>{menuOptions[selectedIndex]?.label ?? placeholder}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        {open && (
+          <div id={listId} className="clients-select-menu" role="listbox" aria-labelledby={labelId} onKeyDown={onListKeyDown}>
+            {menuOptions.map((option, index) => (
+              <div
+                key={option.value || 'all'}
+                ref={(node) => { optionRefs.current[index] = node; }}
+                className="clients-select-option"
+                role="option"
+                aria-selected={option.value === value}
+                tabIndex={option.value === value ? 0 : -1}
+                onClick={() => choose(option.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    choose(option.value);
+                  }
+                }}
+              >
+                <span>{option.label}</span>
+                {option.value === value && <span className="clients-select-check" aria-hidden="true">✓</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID', 'Type', 'Phone number', 'Email address', 'Status', 'KYC status', 'Date of joining', 'Group name'] as const;
 
@@ -86,21 +201,14 @@ export default function ClientsPreview() {
       <section className="shell-panel clients-panel" aria-labelledby="clients-title">
         {!loading && !error && (
           <div className="clients-filters">
-            <label className="clients-search">Search clients
-              <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            <label className="clients-search">
+              <span className="clients-search-field">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              </span>
             </label>
-            <label>Type
-              <select value={type} onChange={(event) => { setType(event.target.value); setPage(1); }}>
-                <option value="">All types</option>
-                {types.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-            <label>Status
-              <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
-                <option value="">All statuses</option>
-                {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
+            <ClientFilterSelect label="Type" value={type} placeholder="All types" options={types} onChange={(value) => { setType(value); setPage(1); }} />
+            <ClientFilterSelect label="Status" value={status} placeholder="All statuses" options={statuses} onChange={(value) => { setStatus(value); setPage(1); }} />
             <div className="clients-filter-actions">
               <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}>Clear filters</button>
               <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" aria-expanded={showColumnMenu} title="Columns">

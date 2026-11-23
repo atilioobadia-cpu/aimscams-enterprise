@@ -30,7 +30,8 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.clients-filters label {
+.clients-filters label,
+.clients-filter-select {
   display: grid;
   gap: var(--space-1);
   color: var(--color-text);
@@ -40,16 +41,123 @@
 
 .clients-filters .clients-search { min-width: 0; }
 
-.clients-filters input,
-.clients-filters select {
+.clients-filters input {
   box-sizing: border-box;
   height: var(--control-height);
+  width: 100%;
   max-width: 100%;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface);
   color: var(--color-text);
 }
+
+.clients-search-field,
+.clients-select-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--control-height);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.clients-search-field { padding: 0 var(--space-2); gap: var(--space-2); }
+.clients-search-field svg { flex: 0 0 auto; }
+
+.clients-filters .clients-search-field input {
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+
+.clients-filters .clients-search-field input::placeholder { color: var(--color-text-dim); opacity: 1; }
+.clients-search-field:focus-within,
+.clients-select-field:focus-within { border-color: var(--color-blue); box-shadow: 0 0 0 2px rgb(3 169 244 / 20%); }
+
+.clients-filter-label { color: var(--color-text-muted); }
+
+.clients-select-field {
+  border-radius: var(--radius);
+  z-index: 1;
+}
+
+.clients-select-field.is-open { border-color: var(--color-blue); box-shadow: 0 0 0 2px rgb(3 169 244 / 20%); z-index: 20; }
+
+.clients-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.clients-panel .clients-select-field .clients-select-trigger {
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.clients-panel .clients-select-field .clients-select-trigger:hover:not(:disabled) { background: var(--color-hover); }
+.clients-select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clients-select-trigger > svg { flex: 0 0 auto; color: var(--color-text-muted); transition: transform 120ms ease; }
+.clients-select-field.is-open .clients-select-trigger > svg { transform: rotate(180deg); }
+
+.clients-select-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: -1px;
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  width: calc(100% + 2px);
+  max-height: 240px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  box-shadow: var(--shadow-menu);
+}
+
+.clients-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.clients-select-option:hover,
+.clients-select-option:focus-visible,
+.clients-select-option[aria-selected="true"] {
+  outline: 0;
+  background: var(--color-surface-4);
+  color: var(--color-text);
+}
+
+.clients-select-option[aria-selected="true"] { box-shadow: inset 2px 0 var(--color-blue); }
+.clients-select-check { color: var(--color-blue); font-size: 15px; }
 
 .clients-panel .clients-filters button {
   height: var(--button-height);
@@ -73,10 +181,12 @@
 
 .clients-panel .clients-filters .clients-columns-toggle { display: inline-grid; place-items: center; width: var(--button-height); padding: 0; }
 
-.clients-filters :is(input, select):focus-visible:not([data-pointer-focus]) {
+.clients-filters input:focus-visible:not([data-pointer-focus]) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+.clients-filters .clients-search-field input:focus-visible { outline: 0; }
 
 .clients-panel .data-grid th {
   background: var(--color-surface-3);
@@ -128,7 +238,7 @@
   cursor: pointer;
 }
 
-.clients-column-option input {
+.clients-column-menu .clients-column-option input {
   margin: 0;
 }
 
