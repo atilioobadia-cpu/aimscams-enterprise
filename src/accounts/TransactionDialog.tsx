@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { DatePicker } from '../ui/DatePicker';
+import { apiGet, isApiError } from '../api/client';
 import '../client-preview-dialog.css';
 
 type FieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'search';
@@ -230,10 +232,53 @@ export default function TransactionDialog({ type, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(true);
+  const [accountOptions, setAccountOptions] = useState<SearchableOption[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [accountsError, setAccountsError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const sections = getSections(type);
   const fields = getFields(type);
   const hasAccountStep = sections.length > 1;
+
+  useEffect(() => {
+    if (!hasAccountStep) return;
+    const controller = new AbortController();
+    const endpoint = type.toLocaleLowerCase().includes('savings')
+      ? '/api/access/savings-accounts'
+      : type.toLocaleLowerCase().includes('loan') && !type.toLocaleLowerCase().includes('application fee')
+        ? '/api/access/loan-accounts'
+        : type === 'Loan Application Fee'
+          ? '/api/access/loan-applications'
+          : '/api/clients';
+    setAccountsLoading(true);
+    setAccountsError(null);
+    apiGet<unknown>(endpoint, controller.signal)
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error('Account choices could not be read.');
+        const options = data.flatMap((item): SearchableOption[] => {
+          if (typeof item?.id !== 'string') return [];
+          if (endpoint === '/api/clients') {
+            if (typeof item.fullName !== 'string') return [];
+            return [{ value: item.id, label: `${item.fullName}${item.referenceNo ? ` · ${item.referenceNo}` : ''}` }];
+          }
+          const owner = typeof item.memberName === 'string' ? item.memberName : 'Member';
+          const product = typeof item.productName === 'string' ? item.productName : '';
+          const number = typeof item.accountNumber === 'string' ? item.accountNumber : '';
+          const suffix = product ? ` · ${product}` : '';
+          return [{ value: item.id, label: `${owner}${number ? ` · ${number}` : ''}${suffix}` }];
+        });
+        setAccountOptions(options);
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted) return;
+        setAccountsError(isApiError(cause) && cause.status === 403
+          ? 'Your role cannot view the accounts needed for this transaction.'
+          : cause instanceof Error ? cause.message : 'Could not load accounts.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setAccountsLoading(false); });
+    return () => controller.abort();
+  }, [hasAccountStep, type]);
 
   const [formValues, setFormValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -258,6 +303,16 @@ export default function TransactionDialog({ type, onClose }: Props) {
 
   function updateField(key: string, value: string) {
     setFormValues((prev) => ({ ...prev, [key]: value }));
+    if (key === 'selectedAccount') setFormError(null);
+  }
+
+  function advanceStep() {
+    if (hasAccountStep && step === 0 && !formValues.selectedAccount) {
+      setFormError('Select an account before continuing.');
+      return;
+    }
+    setFormError(null);
+    setStep((current) => Math.min(current + 1, sections.length - 1));
   }
 
   return (
@@ -270,12 +325,22 @@ export default function TransactionDialog({ type, onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
         {hasAccountStep && (
           <fieldset className="client-preview-fields" hidden={step !== 0}>
             <legend>Account & client information</legend>
-            <label>Search account *<input type="search" value={formValues.searchAccount || ''} onChange={(e) => updateField('searchAccount', e.target.value)} placeholder="Search for an account" /></label>
-            <label>Selected account<input type="text" value={formValues.selectedAccount || ''} onChange={(e) => updateField('selectedAccount', e.target.value)} placeholder="Use the search field above to find and select an account" disabled /></label>
+            <label>Search account *
+              <SearchableSelect
+                aria-label="Search account"
+                value={formValues.selectedAccount || ''}
+                options={accountOptions}
+                onChange={(value) => updateField('selectedAccount', value)}
+                placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
+                disabled={accountsLoading || accountsError !== null || accountOptions.length === 0}
+              />
+            </label>
+            {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
+            {accountsError && <p className="client-preview-note" role="alert">{accountsError}</p>}
+            {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">No accounts are available for this transaction.</p>}
           </fieldset>
         )}
         <fieldset className="client-preview-fields" hidden={hasAccountStep && step !== 1}>
@@ -300,9 +365,10 @@ export default function TransactionDialog({ type, onClose }: Props) {
         </fieldset>
         <div className="client-preview-actions">
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-          <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create unavailable</ActionButton>
+          <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={advanceStep}>Next</ActionButton>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Transaction posting is not connected yet">Create unavailable</ActionButton>
         </div>
+        {formError && <p className="form-error" role="alert">{formError}</p>}
       </div>
     </dialog>
   );

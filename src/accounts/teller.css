@@ -13,28 +13,30 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 64px;
+  min-height: 78px;
   padding: var(--space-3);
-  border: 1px solid #777;
-  background: #fff;
-  color: #000;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-text);
   cursor: pointer;
   text-align: center;
   font-size: var(--font-size-base);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
 
-.teller-category:hover {
-  background: #e0e0e0;
-}
+.shell-main .teller-categories .teller-category { border-color: var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
+.shell-main .teller-categories .teller-category:hover { border-color: var(--color-blue); background: var(--color-hover); transform: translateY(-1px); }
+.shell-main .teller-categories .teller-category > svg { color: var(--color-blue); }
 
 .teller-category:focus-visible {
-  outline: 2px solid #006da3;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 .teller-category-name {
   font-weight: 600;
-  color: #000;
+  color: var(--color-text);
 }
 
 .teller-category-desc {
@@ -56,20 +58,22 @@
   gap: 6px;
   min-height: 64px;
   padding: var(--space-3);
-  border: 1px solid #777;
-  background: #fff;
-  color: #000;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-text);
   cursor: pointer;
   text-align: center;
   font-size: var(--font-size-base);
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
 
-.teller-type:hover {
-  background: #e0e0e0;
-}
+.shell-main .teller-types .teller-type { border-color: var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
+.shell-main .teller-types .teller-type:hover { border-color: var(--color-blue); background: var(--color-hover); transform: translateY(-1px); }
+.shell-main .teller-types .teller-type > svg { color: var(--color-blue); }
 
 .teller-type:focus-visible {
-  outline: 2px solid #006da3;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -105,4 +109,11 @@
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
+}
+
+.teller-list-filters { grid-template-columns: minmax(220px, 1fr) auto 36px; margin-bottom: 0; }
+
+@media (max-width: 640px) {
+  .teller-list-filters { grid-template-columns: minmax(0, 1fr) auto 36px; }
+  .teller-categories, .teller-types { grid-template-columns: 1fr; }
 }
