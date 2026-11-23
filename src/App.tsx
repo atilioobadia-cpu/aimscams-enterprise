@@ -26,6 +26,7 @@ import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
 import RequestsPage from './accounts/RequestsPage';
+import MessagesPage from './accounts/MessagesPage';
 import ReportsHubPage from './accounts/ReportsHubPage';
 import TrialBalanceReportPage from './accounts/TrialBalanceReportPage';
 import ComprehensiveTrialBalancePage from './accounts/ComprehensiveTrialBalancePage';
@@ -52,7 +53,6 @@ import {
   ClientReportsWorkspace,
   LoanReportsWorkspace,
   MemberImportWorkspace,
-  MessagesWorkspace,
   MspReportsWorkspace,
   PoliciesWorkspace,
   SavingsReportsWorkspace,
@@ -113,7 +113,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/accounting/reports/Reconciliation': () => <ReconciliationReportPage />,
   '/accounting/reports/CorporateTaxStatement': () => <CorporateTaxStatementPage />,
   '/requests': () => <RequestsPage />,
-  '/messages': () => <MessagesWorkspace />,
+  '/messages': () => <MessagesPage />,
   '/campaigns': () => <CampaignsWorkspace />,
   '/active-campaigns': () => <ActiveCampaignsWorkspace />,
 
