@@ -74,18 +74,6 @@ export default function DashboardPreview() {
           <h2 id="dashboard-title">Dashboard</h2>
         </div>
 
-        {/* Filter strip */}
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
-          <label>Branch
-            <select><option value="">Main Branch</option></select>
-          </label>
-          <button type="button" className="button-secondary">Filter by Gender</button>
-          <button type="button" className="button-secondary">Filter by Age</button>
-          <button type="button" className="button-secondary">Filter by ClientType</button>
-          <button type="button" className="button-secondary">Filter by Product</button>
-          <button type="button" className="button-secondary">Filter by Date</button>
-        </div>
-
         {/* Tabs */}
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
           {views.map((v) => (
