@@ -159,7 +159,17 @@ export default function FixedAssetsPage() {
               Upload an Excel file with the following columns: ASSET NAME, ASSET ENTRY DATE, USEFUL ECONOMIC LIFE, ASSET / INVOICE NUMBER, ASSET VALUE, ASSET TYPE, DEPRECIATION DURING THE YEAR, ACCUMULATED DEPRECIATION, FAIR / BOOK VALUE, ASSET STATUS, SUPPLIER NAME, SUPPLIER COMPANY, SUPPLIER ADDRESS, ASSET PURCHASE DATE
             </p>
             <div className="loan-application-actions">
-              <button type="button" className="button-secondary" onClick={() => setShowImportDialog(false)}>Cancel</button>
+              <button type="button" className="button-secondary" onClick={() => {
+                const headers = ['ASSET NAME', 'ASSET ENTRY DATE', 'USEFUL ECONOMIC LIFE', 'ASSET / INVOICE NUMBER', 'ASSET VALUE', 'ASSET TYPE', 'DEPRECIATION DURING THE YEAR', 'ACCUMULATED DEPRECIATION', 'FAIR / BOOK VALUE', 'ASSET STATUS', 'SUPPLIER NAME', 'SUPPLIER COMPANY', 'SUPPLIER ADDRESS', 'ASSET PURCHASE DATE'];
+                const csv = headers.join(',') + '\n';
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'fixed-asset-import-template.csv';
+                a.click();
+                URL.revokeObjectURL(url);
+              }}>Download template</button>
               <button type="button" className="button-primary" disabled>Import</button>
             </div>
           </div>
