@@ -16,6 +16,7 @@
 | Accounting: Chart of accounts | Group and ledger reads already existed. Added institution-scoped POST routes for group and ledger creation using existing database entities | Partial; update/delete, categories management, balances, and ledger statements need additional backend support |
 | Reports: Client List | Uses `/api/clients`, with columns mapped only to persisted client fields and working status/client-type filters | Connected; export remains unavailable |
 | Reports: Member Verification | Uses `/api/clients` and the stored KYC status; verifier identity and verification date are not stored | Partial; shows only persisted KYC fields |
+| Reports: All Loan | Uses `/api/access/loan-accounts`; shows account, member, product, status, tenure, amount, balance, overdue days, and created date | Connected to current loan-account fields; export remains unavailable |
 | Transactions: Teller, Online, All | No transaction journal/list/posting API or transaction entity is present in this backend route map | Not wired; current UI cannot persist financial transactions |
 | Accounting: Entries and Ledger entries | No journal-entry or posting endpoints/entities are present | Not wired; avoid simulating successful postings |
 | Accounting: Asset types and Fixed asset | No fixed-asset endpoints/entities are present | Not wired |
@@ -44,5 +45,7 @@
 - Visible Chrome at `http://127.0.0.1:4173/accounting/chart-of-accounts` showed database-backed COA hierarchy, the group and ledger dialogs, and the agreed footer/header pattern.
 - Visible Chrome at `http://127.0.0.1:4173/reports/client/ClientList` showed records from `/api/clients`; selecting `GROUP` and running the report returned only the matching group record. S/N numbering and the 10-row default were visible.
 - The Member Verification report is mapped to the persisted KYC status only. Verification date and verifier identity remain absent from the current client schema.
+- The All Loan Report maps only values present on loan-account records; it does not claim schedule-derived interest, arrears, or disbursement details.
+- In the current visible local session, `/api/access/loan-accounts` returned an empty list; the report displayed the empty state and left data-dependent filters unavailable.
 - `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (712.56 kB main JS before gzip).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.

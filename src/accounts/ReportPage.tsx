@@ -59,7 +59,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
 
   function getFilterOptions(field: string) {
     const values = [...new Set(records.map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types' : field === 'kycStatus' ? 'All verification statuses' : 'All values';
+    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types' : field === 'kycStatus' ? 'All verification statuses' : field === 'productName' ? 'All products' : 'All values';
     return [{ value: '', label: allLabel }, ...values.map((value) => ({ value, label: value }))];
   }
 
@@ -88,7 +88,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
           </div>
         </div>
-        <div className="report-period-note">{dataEndpoint ? (resultMessage ?? 'Client details are loaded from current institution records.') : 'Set the filters below, then run the report when reporting services are available.'}</div>
+        <div className="report-period-note">{dataEndpoint ? (resultMessage ?? 'Report records are loaded from the connected data service.') : 'Set the filters below, then run the report when reporting services are available.'}</div>
         <div className="clients-filters accounts-list-filters report-filters">
           {filters.filter((filter) => !/^(submit|clear|download|date range)$/i.test(filter.trim())).map((filter, index) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
@@ -124,7 +124,8 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
                         {cols.map((column) => {
                           if (!colVisible(column)) return null;
                           const value = record[columnFields[column]];
-                          const display = value === null || value === undefined || value === '' ? '—' : columnFields[column] === 'joinedAt' && typeof value === 'string' ? new Date(value).toLocaleDateString() : String(value);
+                          const field = columnFields[column] ?? '';
+                          const display = value === null || value === undefined || value === '' ? '—' : field.endsWith('At') && typeof value === 'string' ? new Date(value).toLocaleDateString() : String(value);
                           return <td key={column}>{display}</td>;
                         })}
                       </tr>)}
