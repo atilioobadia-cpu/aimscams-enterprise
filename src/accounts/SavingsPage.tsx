@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
+import { apiGet, isApiError } from '../api/client';
 import { Modal } from '../ui/Modal';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -35,6 +36,9 @@ type SavingsDraft = {
   status: string;
 };
 
+type ClientOption = { id: string; fullName: string; referenceNo: string; status: string };
+type SavingsProductOption = { id: string; name: string; type: string };
+
 const emptyDraft: SavingsDraft = {
   accountNumber: '',
   accountName: '',
@@ -59,6 +63,10 @@ export default function SavingsPage() {
   const [pendingDelete, setPendingDelete] = useState<SavingsAccountView | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
+  const [productOptions, setProductOptions] = useState<SavingsProductOption[]>([]);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -66,6 +74,7 @@ export default function SavingsPage() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
+  const optionsControllerRef = useRef<AbortController | null>(null);
   const query = search.trim().toLocaleLowerCase();
   const types = [...new Set(accounts.map((a) => a.type))].sort();
   const statuses = [...new Set(accounts.map((a) => a.status))].sort();
@@ -105,9 +114,41 @@ export default function SavingsPage() {
     }
   }, []);
 
+  const loadFormOptions = useCallback(async () => {
+    optionsControllerRef.current?.abort();
+    const controller = new AbortController();
+    optionsControllerRef.current = controller;
+    setOptionsLoading(true);
+    setOptionsError(null);
+    try {
+      const [clients, products] = await Promise.all([
+        apiGet<unknown>('/api/clients', controller.signal),
+        apiGet<unknown>('/api/settings/savings-products', controller.signal),
+      ]);
+      if (!Array.isArray(clients) || !Array.isArray(products)) {
+        throw new Error('Client and product options could not be read.');
+      }
+      setClientOptions(clients.filter((item): item is ClientOption =>
+        typeof item?.id === 'string' && typeof item?.fullName === 'string' &&
+        typeof item?.referenceNo === 'string' && typeof item?.status === 'string'));
+      setProductOptions(products.filter((item): item is SavingsProductOption =>
+        typeof item?.id === 'string' && typeof item?.name === 'string' && typeof item?.type === 'string'));
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setOptionsError(isApiError(cause) && cause.status === 403
+        ? 'Your role cannot load the client or savings product choices.'
+        : cause instanceof Error ? cause.message : 'Could not load client and product choices.');
+    } finally {
+      if (!controller.signal.aborted) setOptionsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-    return () => controllerRef.current?.abort();
+    return () => {
+      controllerRef.current?.abort();
+      optionsControllerRef.current?.abort();
+    };
   }, [load]);
 
   function openCreate() {
@@ -115,6 +156,7 @@ export default function SavingsPage() {
     setEditingId(null);
     setActionError(null);
     setFormOpen(true);
+    void loadFormOptions();
   }
 
   function openEdit(account: SavingsAccountView) {
@@ -129,9 +171,11 @@ export default function SavingsPage() {
     setEditingId(account.id);
     setActionError(null);
     setFormOpen(true);
+    void loadFormOptions();
   }
 
   function closeForm() {
+    optionsControllerRef.current?.abort();
     setFormOpen(false);
     setEditingId(null);
     setActionError(null);
@@ -208,6 +252,20 @@ export default function SavingsPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const clientSelectOptions = [
+    { value: '', label: 'Select a client' },
+    ...clientOptions.map((client) => ({ value: client.id, label: client.fullName + ' · ' + client.referenceNo })),
+    ...(editingId && draft.clientId && !clientOptions.some((client) => client.id === draft.clientId)
+      ? [{ value: draft.clientId, label: 'Current client · ' + draft.clientId }]
+      : []),
+  ];
+  const productSelectOptions = [
+    { value: '', label: 'Select a savings product' },
+    ...productOptions.map((product) => ({ value: product.id, label: product.name + ' · ' + product.type })),
+    ...(editingId && draft.productId && !productOptions.some((product) => product.id === draft.productId)
+      ? [{ value: draft.productId, label: 'Current product · ' + draft.productId }]
+      : []),
+  ];
 
   return (
     <>
@@ -370,7 +428,7 @@ export default function SavingsPage() {
         footer={
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeForm}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => void save()} disabled={saving}>
+            <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => void save()} disabled={saving || optionsLoading || optionsError !== null}>
               {saving ? 'Saving…' : 'Save account'}
             </ActionButton>
           </>
@@ -379,19 +437,33 @@ export default function SavingsPage() {
         <form className="resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <label className="resource-field">
             <span>Account number *</span>
-            <input className="input" value={draft.accountNumber} onChange={(event) => setDraft({ ...draft, accountNumber: event.target.value })} required />
+            <input className="input" value={draft.accountNumber} onChange={(event) => setDraft({ ...draft, accountNumber: event.target.value })} required disabled={editingId !== null} />
           </label>
           <label className="resource-field">
             <span>Account name</span>
             <input className="input" value={draft.accountName} onChange={(event) => setDraft({ ...draft, accountName: event.target.value })} />
           </label>
           <label className="resource-field">
-            <span>Client ID *</span>
-            <input className="input" value={draft.clientId} onChange={(event) => setDraft({ ...draft, clientId: event.target.value })} required />
+            <span>Client / member *</span>
+            <PopupSelect
+              ariaLabel="Client or member"
+              value={draft.clientId}
+              options={clientSelectOptions}
+              onChange={(value) => setDraft({ ...draft, clientId: value })}
+              disabled={optionsLoading || optionsError !== null || editingId !== null}
+              floatingMenu
+            />
           </label>
           <label className="resource-field">
-            <span>Product ID *</span>
-            <input className="input" value={draft.productId} onChange={(event) => setDraft({ ...draft, productId: event.target.value })} required />
+            <span>Savings product *</span>
+            <PopupSelect
+              ariaLabel="Savings product"
+              value={draft.productId}
+              options={productSelectOptions}
+              onChange={(value) => setDraft({ ...draft, productId: value })}
+              disabled={optionsLoading || optionsError !== null || editingId !== null}
+              floatingMenu
+            />
           </label>
           <label className="resource-field">
             <span>Type</span>
@@ -416,6 +488,8 @@ export default function SavingsPage() {
             />
           </label>
         </form>
+        {optionsLoading && <LoadingState label="Loading clients and savings products…" />}
+        {optionsError && <ErrorState message={optionsError} onRetry={() => void loadFormOptions()} />}
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
       </Modal>
 
