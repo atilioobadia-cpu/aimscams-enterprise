@@ -281,15 +281,15 @@ export default function ChartOfAccountsPage() {
             <form>
               <fieldset className="loan-application-fields">
                 <legend>Ledger details</legend>
-                <label>Name *<input type="text" defaultValue={editingNode.name} required /></label>
-                <label>Parent group<input type="text" defaultValue="" /></label>
-                <label>Code<input type="text" defaultValue={editingNode.code} /></label>
+                <label>Name *<input type="text" required /></label>
+                <label>Parent group<input type="text" /></label>
+                <label>Code<input type="text" /></label>
                 <label>Opening Balance<input type="number" defaultValue="0.00" /></label>
                 <label>Opening Balance DC<input type="text" /></label>
                 <label>Opening Date<input type="date" /></label>
                 <label>Bank or cash account<input type="text" /></label>
                 <label>Reconciliation<input type="text" /></label>
-                <label>Category<input type="text" defaultValue={editingNode.category} /></label>
+                <label>Category<input type="text" /></label>
                 <label>Maturity Date<input type="date" /></label>
                 <label>Notes<textarea></textarea></label>
               </fieldset>
