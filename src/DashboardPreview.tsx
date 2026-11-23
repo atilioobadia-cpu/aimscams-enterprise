@@ -59,6 +59,8 @@ const productInsights = [
   { product: 'Agricultural Loan', loans: '31', defaults: '1', avgPeriod: '9 months' },
 ];
 
+const chartColors = ['#04a9f5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+
 export default function DashboardPreview() {
   const [view, setView] = useState<View>('Overview');
 
@@ -75,9 +77,9 @@ export default function DashboardPreview() {
         </div>
 
         {/* Tabs */}
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-4)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--color-border)' }}>
           {views.map((v) => (
-            <button key={v} type="button" className={view === v ? 'button-primary' : 'button-secondary'} onClick={() => setView(v)}>
+            <button key={v} type="button" className={view === v ? 'button-primary' : 'button-secondary'} onClick={() => setView(v)} style={{ minWidth: '100px' }}>
               {v}
             </button>
           ))}
@@ -85,50 +87,69 @@ export default function DashboardPreview() {
 
         {/* Overview tab */}
         {view === 'Overview' && (
-          <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-3)', padding: '0 var(--space-4) var(--space-4)' }}>
+          <div style={{ padding: '0 var(--space-4) var(--space-4)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-3)', marginBottom: 'var(--space-4)' }}>
               {overviewKpis.map((kpi) => (
-                <div key={kpi.label} style={{ border: '1px solid #777', padding: 'var(--space-3)', textAlign: 'center' }}>
-                  <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-1)' }}>{kpi.label}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>{kpi.value}</div>
+                <div key={kpi.label} style={{ border: '1px solid var(--color-border)', padding: 'var(--space-4)', textAlign: 'center', background: 'var(--color-surface-2)' }}>
+                  <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', marginBottom: 'var(--space-2)' }}>{kpi.label}</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-text)' }}>{kpi.value}</div>
                 </div>
               ))}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 'var(--space-3)', padding: '0 var(--space-4) var(--space-4)' }}>
-              {overviewCharts.map((chart) => (
-                <div key={chart} style={{ border: '1px solid #777', padding: 'var(--space-3)', minHeight: '200px' }}>
-                  <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>{chart}</h3>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', textAlign: 'center', padding: 'var(--space-4)' }}>Chart placeholder</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-3)' }}>
+              {overviewCharts.map((chart, i) => (
+                <div key={chart} style={{ border: '1px solid var(--color-border)', padding: 'var(--space-3)', background: 'var(--color-surface-2)' }}>
+                  <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-3)', color: 'var(--color-text)' }}>{chart}</h3>
+                  <div style={{ height: '180px', display: 'flex', alignItems: 'flex-end', gap: '4px', padding: '0 var(--space-2)' }}>
+                    {[40, 65, 45, 80, 55, 70, 50, 85, 60, 75].map((h, j) => (
+                      <div key={j} style={{ flex: 1, height: `${h}%`, background: chartColors[i % chartColors.length], opacity: 0.8, borderRadius: 0, minHeight: '4px' }} />
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 'var(--space-2)', fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>
+                    <span>Jan</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Nov</span>
+                  </div>
                 </div>
               ))}
             </div>
-          </>
+          </div>
         )}
 
         {/* Members tab */}
         {view === 'Members' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)', padding: '0 var(--space-4) var(--space-4)' }}>
-            {membersCharts.map((chart) => (
-              <div key={chart} style={{ border: '1px solid #777', padding: 'var(--space-3)', minHeight: '180px' }}>
-                <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>{chart}</h3>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', textAlign: 'center', padding: 'var(--space-4)' }}>Chart placeholder</div>
-              </div>
-            ))}
+          <div style={{ padding: '0 var(--space-4) var(--space-4)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-3)' }}>
+              {membersCharts.map((chart, i) => (
+                <div key={chart} style={{ border: '1px solid var(--color-border)', padding: 'var(--space-3)', background: 'var(--color-surface-2)', minHeight: '160px' }}>
+                  <h3 style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, marginBottom: 'var(--space-3)', color: 'var(--color-text)' }}>{chart}</h3>
+                  <div style={{ height: '100px', display: 'flex', alignItems: 'flex-end', gap: '3px', padding: '0 var(--space-1)' }}>
+                    {[30, 50, 40, 65, 45, 70, 55, 80, 60, 75, 50, 85].map((h, j) => (
+                      <div key={j} style={{ flex: 1, height: `${h}%`, background: chartColors[(i + j) % chartColors.length], opacity: 0.7, minHeight: '2px' }} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
         {/* Loans tab */}
         {view === 'Loans' && (
           <div style={{ padding: '0 var(--space-4) var(--space-4)' }}>
-            {loansCharts.map((chart) => (
-              <div key={chart} style={{ border: '1px solid #777', padding: 'var(--space-3)', marginBottom: 'var(--space-3)', minHeight: '180px' }}>
-                <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>{chart}</h3>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', textAlign: 'center', padding: 'var(--space-4)' }}>Chart placeholder</div>
-              </div>
-            ))}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-3)', marginBottom: 'var(--space-4)' }}>
+              {loansCharts.map((chart, i) => (
+                <div key={chart} style={{ border: '1px solid var(--color-border)', padding: 'var(--space-3)', background: 'var(--color-surface-2)', minHeight: '160px' }}>
+                  <h3 style={{ fontSize: 'var(--font-size-small)', fontWeight: 600, marginBottom: 'var(--space-3)', color: 'var(--color-text)' }}>{chart}</h3>
+                  <div style={{ height: '100px', display: 'flex', alignItems: 'flex-end', gap: '3px', padding: '0 var(--space-1)' }}>
+                    {[50, 70, 45, 80, 60, 75, 55, 85, 65, 90].map((h, j) => (
+                      <div key={j} style={{ flex: 1, height: `${h}%`, background: chartColors[(i + 2) % chartColors.length], opacity: 0.7, minHeight: '2px' }} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
 
-            <div style={{ marginBottom: 'var(--space-3)' }}>
-              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>Product(s)</h3>
+            <div style={{ marginBottom: 'var(--space-4)' }}>
+              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)', color: 'var(--color-text)' }}>Product(s)</h3>
               <div className="loan-applications-table-wrap">
                 <table className="loan-applications-table">
                   <thead>
@@ -148,8 +169,8 @@ export default function DashboardPreview() {
               </div>
             </div>
 
-            <div style={{ marginBottom: 'var(--space-3)' }}>
-              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>Loan PAR Summary</h3>
+            <div style={{ marginBottom: 'var(--space-4)' }}>
+              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)', color: 'var(--color-text)' }}>Loan PAR Summary</h3>
               <div className="loan-applications-table-wrap">
                 <table className="loan-applications-table">
                   <thead>
@@ -171,9 +192,9 @@ export default function DashboardPreview() {
               </div>
             </div>
 
-            <div style={{ marginBottom: 'var(--space-3)' }}>
-              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>Loan Loss Ratios</h3>
-              <div className="loan-applications-table-wrap">
+            <div style={{ marginBottom: 'var(--space-4)' }}>
+              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)', color: 'var(--color-text)' }}>Loan Loss Ratios</h3>
+              <div className="loan-applications-table-wrap" style={{ maxWidth: '400px' }}>
                 <table className="loan-applications-table">
                   <thead>
                     <tr>{loanLossColumns.map((c) => <th key={c} scope="col">{c}</th>)}</tr>
@@ -190,11 +211,11 @@ export default function DashboardPreview() {
               </div>
             </div>
 
-            <div style={{ marginBottom: 'var(--space-3)' }}>
-              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>Loan Guarantor Exposure</h3>
+            <div style={{ marginBottom: 'var(--space-4)' }}>
+              <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)', color: 'var(--color-text)' }}>Loan Guarantor Exposure</h3>
               <div style={{ marginBottom: 'var(--space-2)' }}>
-                <label>Search guarantor name
-                  <input type="search" />
+                <label style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Search guarantor name
+                  <input type="search" style={{ marginLeft: 'var(--space-2)' }} />
                 </label>
               </div>
               <div className="loan-applications-table-wrap">
@@ -204,7 +225,7 @@ export default function DashboardPreview() {
                   </thead>
                   <tbody>
                     <tr>
-                      <td colSpan={guarantorColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                      <td colSpan={guarantorColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)', color: 'var(--color-text-muted)' }}>No data available</td>
                     </tr>
                   </tbody>
                 </table>
