@@ -1,38 +1,35 @@
 import { useState } from 'react';
+import { ArrowRight, Megaphone, RotateCcw, Search } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
 import '../accounts/loan-applications.css';
 
 export default function ActiveCampaignsPage() {
-  const [statusFilter, setStatusFilter] = useState('All statuses');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearch] = useState('');
 
   return (
     <>
-      <div className="shell-heading">
-        <div>
-          <h1>Active campaigns</h1>
-        </div>
-      </div>
+      <div className="shell-heading"><div><h1>Active campaigns</h1></div></div>
       <section className="shell-panel" aria-label="Active campaigns">
-        <div className="shell-panel-header">
-          <h2 id="active-campaigns-title">Active Campaigns</h2>
-        </div>
-        <div style={{ padding: 'var(--space-4)' }}>
-          <h2 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>Running campaigns</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginBottom: 'var(--space-3)' }}>Campaigns your cooperative has launched. Click one to view details, analytics, or pause it.</p>
-          <div style={{ marginBottom: 'var(--space-3)' }}>
-            <label>Status
-              <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); }}>
-                <option value="All statuses">All statuses</option>
-                <option value="Scheduled">Scheduled</option>
-                <option value="Active">Active</option>
-                <option value="Paused">Paused</option>
-                <option value="Cancelled">Cancelled</option>
-                <option value="Completed">Completed</option>
-              </select>
-            </label>
+        <div className="shell-panel-header"><h2 id="active-campaigns-title">Active campaigns</h2></div>
+        <div className="campaigns-page-content">
+          <div>
+            <h2>Running campaigns</h2>
+            <p>Review campaigns launched by your cooperative and monitor their progress.</p>
           </div>
-          <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
-            <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>No campaigns running yet</h3>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Launch your first campaign from the Recommended Campaigns section below.</p>
+          <div className="clients-filters accounts-list-filters active-campaign-filters">
+            <label className="clients-search accounts-search"><span className="visually-hidden">Search active campaigns</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search campaigns" onChange={(event) => setSearch(event.target.value)} /></span></label>
+            <PopupSelect ariaLabel="Campaign status" label="Status" value={statusFilter} options={[
+              { value: '', label: 'All statuses' }, { value: 'Scheduled', label: 'Scheduled' }, { value: 'Active', label: 'Active' }, { value: 'Paused', label: 'Paused' }, { value: 'Cancelled', label: 'Cancelled' }, { value: 'Completed', label: 'Completed' },
+            ]} onChange={setStatusFilter} floatingMenu />
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); }}>Clear filters</ActionButton>
+          </div>
+          <div className="campaigns-empty-state">
+            <span className="campaigns-empty-icon"><Megaphone size={22} aria-hidden="true" /></span>
+            <h3>No campaigns running yet</h3>
+            <p>Published campaigns will appear in Recommended campaigns before they are launched.</p>
+            <a href="/campaigns" className="campaigns-empty-link">Browse recommended campaigns <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </div>
       </section>
