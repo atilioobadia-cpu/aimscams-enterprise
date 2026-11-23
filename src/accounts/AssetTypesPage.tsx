@@ -53,17 +53,18 @@ export default function AssetTypesPage() {
       </div>
       <section className="shell-panel" aria-label="Asset types">
         <div className="shell-panel-header">
-          <h2 id="asset-types-title">Asset management</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add asset type</ActionButton>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
-          {(['type', 'allocation'] as const).map((t) => (
-          <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
-              {t === 'type' ? 'Asset Type' : 'Asset Allocation'}
-            </button>
-          ))}
+        <div className="loan-applications-toolbar">
+          <div className="loan-applications-tabs" role="tablist" aria-label="Asset management views">
+            {(['type', 'allocation'] as const).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
+                {t === 'type' ? 'Asset types' : 'Asset allocations'}
+              </button>
+            ))}
+          </div>
         </div>
 
         {tab === 'type' && (
