@@ -425,6 +425,10 @@
 .loan-application-body .ui-popup-select-trigger { min-height: 30px; }
 .loan-application-body .ui-popup-select-menu { z-index: 1000; }
 .loan-application-product-hint { grid-column: 1 / -1; margin: -2px 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.loan-account-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 0; }
+.loan-account-detail-grid > div { display: grid; grid-template-columns: minmax(115px, .8fr) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.loan-account-detail-grid dt { color: var(--color-text-muted); }
+.loan-account-detail-grid dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
 
 @media (max-width: 1024px) {
   .accounts-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -432,6 +436,7 @@
 }
 
 @media (max-width: 640px) {
+  .loan-account-detail-grid { grid-template-columns: 1fr; }
   .loan-applications-toolbar { align-items: stretch; flex-direction: column; padding: var(--space-3); }
   .loan-applications-toolbar > .ui-action-button { align-self: flex-start; }
   .loan-applications-tabs { display: flex; width: 100%; }

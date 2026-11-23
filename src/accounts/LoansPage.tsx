@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePagedRows } from '../ui/Pagination';
-import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { TableColumnsSplit, Search } from 'lucide-react';
+import { TableColumnsSplit, Search, X } from 'lucide-react';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { ActionButton } from '../ui/ActionButton';
+import { Modal } from '../ui/Modal';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -36,6 +38,7 @@ export default function LoansPage() {
   const [productFilter, setProductFilter] = useState('');
   const [officerFilter, setOfficerFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [viewing, setViewing] = useState<LoanView | null>(null);
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
@@ -74,7 +77,11 @@ export default function LoansPage() {
       }
       const data = await res.json();
       if (controller.signal.aborted) return;
-      setLoans(data);
+      if (!Array.isArray(data)) throw new Error('The loan account response was not a list.');
+      setLoans(data.map((item) => ({
+        ...item,
+        createdDate: item.createdDate ?? item.createdAt ?? '',
+      })));
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load loans.');
@@ -211,9 +218,8 @@ export default function LoansPage() {
                 </thead>
                 <tbody>
                   {visibleRows.map((l, index) => {
-                    const actions: RowAction[] = [];
                     return (
-                      <tr key={l.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                      <tr key={l.id} className="client-row-clickable" onClick={() => setViewing(l)}>
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{l.accountNumber}</td>}
                         {colVisible('Member name') && <td>{l.memberName}</td>}
@@ -221,13 +227,17 @@ export default function LoansPage() {
                         {colVisible('Loan officer') && <td>{l.loanOfficerName}</td>}
                         {colVisible('Status') && <td>{l.status}</td>}
                         {colVisible('Tenure') && <td>{l.tenure} {l.tenureUnit}</td>}
-                        {colVisible('Loan amount') && <td>{l.loanAmount?.toLocaleString()}</td>}
-                        {colVisible('Balance') && <td>{l.balance?.toLocaleString()}</td>}
-                        {colVisible('Created date') && <td>{new Date(l.createdDate).toLocaleDateString()}</td>}
+                        {colVisible('Loan amount') && <td>{`TSh ${l.loanAmount?.toLocaleString() ?? '0'}`}</td>}
+                        {colVisible('Balance') && <td>{`TSh ${l.balance?.toLocaleString() ?? '0'}`}</td>}
+                        {colVisible('Created date') && <td>{l.createdDate && !Number.isNaN(new Date(l.createdDate).getTime()) ? new Date(l.createdDate).toLocaleDateString() : '—'}</td>}
                         {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
                         {colVisible('Provisioning') && <td>{l.provisioningStatus || 'N/A'}</td>}
                         <td onClick={(e) => e.stopPropagation()}>
-                          <RowActionsMenu ariaLabel={`Actions for loan ${l.accountNumber}`} items={actions} />
+                          <RowActionsMenu
+                            ariaLabel={`Actions for loan ${l.accountNumber}`}
+                            orientation="vertical"
+                            items={[{ ariaLabel: `View loan ${l.accountNumber}`, label: 'View', onSelect: () => setViewing(l) }]}
+                          />
                         </td>
                       </tr>
                     );
@@ -240,21 +250,31 @@ export default function LoansPage() {
                 </div>
               )}
             </div>
-            {visibleRows.length === 0 ? (
-              <nav className="grid-footer ui-pagination" aria-label="Loans pages">
-                <div className="ui-page-size">
-                  <span role="status">0 of 0 loans</span>
-                </div>
-                <div className="ui-pagination-controls">
-                  <button type="button" aria-label="Previous page" disabled>Previous</button>
-                  <span>Page 1 of 1</span>
-                  <button type="button" aria-label="Next page" disabled>Next</button>
-                </div>
-              </nav>
-            ) : pagination}
+            {pagination}
           </>
         )}
       </section>
+      <Modal
+        title={viewing ? `Loan account ${viewing.accountNumber}` : 'Loan account'}
+        open={viewing !== null}
+        onClose={() => setViewing(null)}
+        footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setViewing(null)}>Close</ActionButton>}
+      >
+        {viewing && (
+          <dl className="loan-account-detail-grid">
+            <div><dt>Member name</dt><dd>{viewing.memberName || '—'}</dd></div>
+            <div><dt>Product</dt><dd>{viewing.productName || '—'}</dd></div>
+            <div><dt>Loan officer</dt><dd>{viewing.loanOfficerName || '—'}</dd></div>
+            <div><dt>Status</dt><dd>{viewing.status || '—'}</dd></div>
+            <div><dt>Loan amount</dt><dd>TSh {viewing.loanAmount?.toLocaleString() ?? '0'}</dd></div>
+            <div><dt>Balance</dt><dd>TSh {viewing.balance?.toLocaleString() ?? '0'}</dd></div>
+            <div><dt>Tenure</dt><dd>{viewing.tenure} {viewing.tenureUnit}</dd></div>
+            <div><dt>Created date</dt><dd>{viewing.createdDate && !Number.isNaN(new Date(viewing.createdDate).getTime()) ? new Date(viewing.createdDate).toLocaleDateString() : '—'}</dd></div>
+            <div><dt>Overdue days</dt><dd>{viewing.overdueDays}</dd></div>
+            <div><dt>Provisioning</dt><dd>{viewing.provisioningStatus || '—'}</dd></div>
+          </dl>
+        )}
+      </Modal>
     </>
   );
 }
