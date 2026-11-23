@@ -6,6 +6,9 @@ const ALL_COLUMNS = ['Entry', 'Date', 'Account', 'Debit (TSh)', 'Credit (TSh)', 
 
 export default function LedgerEntriesPage() {
   const [search, setSearch] = useState('');
+  const [accountFilter, setAccountFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
 
@@ -37,7 +40,18 @@ export default function LedgerEntriesPage() {
           <label>Search loaded entries
             <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
+          <label>Account
+            <select value={accountFilter} onChange={(event) => { setAccountFilter(event.target.value); }}>
+              <option value="">All accounts</option>
+            </select>
+          </label>
+          <label>Start date
+            <input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); }} />
+          </label>
+          <label>End date
+            <input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); }} />
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setAccountFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
