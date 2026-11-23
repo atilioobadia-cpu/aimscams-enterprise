@@ -119,6 +119,81 @@ const childRoutes: readonly { pattern: string; route: AppRoute; navPath?: string
     navPath: '/settings/products',
     route: { path: '/settings/products/savings/:id/edit', label: 'Edit savings product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.view' },
   },
+  {
+    pattern: '/accounting/reports/TrialBalanceReport',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/TrialBalanceReport', label: 'Trial Balance Report', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/ComprehensiveTrialBalance',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/ComprehensiveTrialBalance', label: 'Comprehensive Trial Balance', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/IncomeStatement',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/IncomeStatement', label: 'Income Statement Report', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/LedgerStatement',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/LedgerStatement', label: 'Ledger Statement Report', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/FinancialPosition',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/FinancialPosition', label: 'Financial Position Report', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/MonthlyTrialBalance',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/MonthlyTrialBalance', label: 'Monthly Trial Balance', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/NotesOfAccount',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/NotesOfAccount', label: 'Notes of Account', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/CashFlowStatement',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/CashFlowStatement', label: 'Cash Flow Statement', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/Assets',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/Assets', label: 'Assets', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/CashBook',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/CashBook', label: 'Cash Book', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/JournalBook',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/JournalBook', label: 'Journal Book', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/OwnersEquity',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/OwnersEquity', label: "Owner's-Equity", module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/GeneralLedgerBook',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/GeneralLedgerBook', label: 'General Ledger Book', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/Reconciliation',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/Reconciliation', label: 'Reconciliation', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
+    pattern: '/accounting/reports/CorporateTaxStatement',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/CorporateTaxStatement', label: 'Corporate Tax Statement', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
 ];
 
 type CompiledChildRoute = {
