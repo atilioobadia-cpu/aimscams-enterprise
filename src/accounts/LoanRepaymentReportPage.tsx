@@ -1,5 +1,37 @@
 import ReportPage from './ReportPage';
 export default function LoanRepaymentReportPage() {
-  return <ReportPage title="Loan Repayment Report" />;
+  return <ReportPage title="Loan Repayment Report" filters={[
+    "Date range",
+    "Start date",
+    "End date",
+    "Branch",
+    "Group",
+    "Loan Officer",
+    "Product Name",
+    "Region",
+    "Submit",
+    "Clear"
+  ]} columns={[
+    "Transaction Number",
+    "Repayment Date",
+    "Account Number",
+    "Client Name",
+    "Group",
+    "Branch",
+    "No Of Dependent",
+    "Person With Disability",
+    "Impairment Type",
+    "Loan Product",
+    "Loan Officer",
+    "Payment Method",
+    "Member Type",
+    "Membership Policy",
+    "Tenure Type",
+    "Tenure",
+    "Principal Amount Repaid",
+    "Interest Amount Repaid",
+    "Charges",
+    "Total Amount Repaid"
+  ]} />;
 }
 

@@ -1,5 +1,30 @@
 import ReportPage from './ReportPage';
 export default function ExpectedRepaymentReportPage() {
-  return <ReportPage title="Expected Repayment Report" />;
+  return <ReportPage title="Expected Repayment Report" filters={[
+    "Date range",
+    "Start date",
+    "End date",
+    "Loan Officer",
+    "Product Name",
+    "Branch",
+    "Region",
+    "Submit",
+    "Clear"
+  ]} columns={[
+    "Account Number",
+    "Client Name",
+    "Membership Policy",
+    "Phone Number",
+    "Branch",
+    "Number Of Dependents",
+    "Person With Disability",
+    "Impairment Type",
+    "Due Date",
+    "Principal Balance",
+    "Principal Due",
+    "Interest Due",
+    "Penalty Due",
+    "Total Due"
+  ]} />;
 }
 
