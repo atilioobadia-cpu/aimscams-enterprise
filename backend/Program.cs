@@ -590,6 +590,22 @@ app.MapGet("/api/accounting/ledgers", async (HttpContext context, string? search
     return Results.Ok(ledgers);
 }).RequireAuthorization();
 
+app.MapPost("/api/accounting/groups", async (HttpContext context, CreateCoaGroupRequest input, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (group, error) = await coa.CreateGroupAsync(user.InstitutionId, input, cancellationToken);
+    return group is null ? Results.BadRequest(new { message = error }) : Results.Created($"/api/accounting/groups/{group.Id}", group);
+}).RequireAuthorization();
+
+app.MapPost("/api/accounting/ledgers", async (HttpContext context, CreateCoaLedgerRequest input, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (ledger, error) = await coa.CreateLedgerAsync(user.InstitutionId, input, cancellationToken);
+    return ledger is null ? Results.BadRequest(new { message = error }) : Results.Created($"/api/accounting/ledgers/{ledger.Id}", ledger);
+}).RequireAuthorization();
+
 app.MapGet("/api/accounting/financial-years", async (HttpContext context, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);

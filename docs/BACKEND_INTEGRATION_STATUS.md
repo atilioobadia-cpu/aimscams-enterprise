@@ -1,0 +1,44 @@
+# AIMSCAMS backend integration status
+
+**Reviewed:** 23 November 2026  
+**Scope:** Frontend routes and backend endpoints present in this checkout. This is a source-level inventory, not a claim that every workflow has been exercised against a live database.
+
+## Current integration map
+
+| Module / pages | Current backend coverage | Status |
+| --- | --- | --- |
+| Clients | `/api/clients` list, details, create | Connected for current supported operations |
+| Accounts: Applications | `/api/access/loan-applications` list, details, create, update, approve, reject | Connected; confirm workflow permissions and lifecycle against business rules |
+| Accounts: Loans | `/api/access/loan-accounts` list, details, create, update, delete; `/api/loans` service routes also exist | Connected to existing models |
+| Accounts: Savings | `/api/access/savings-accounts` list, details, create, update, delete | Connected to existing models |
+| Settings: branches, users, roles, loan/savings products, charges, interest rates | Corresponding `/api/settings/...` endpoints exist | Connected where the page calls these endpoints |
+| Settings: general and accounting | Read endpoints for organisation and accounting configuration; accounting configuration includes financial years, categories, cash/bank accounts, tax rates, settings | Partial; write support varies by setting |
+| Accounting: Chart of accounts | Group and ledger reads already existed. Added institution-scoped POST routes for group and ledger creation using existing database entities | Partial; update/delete, categories management, balances, and ledger statements need additional backend support |
+| Transactions: Teller, Online, All | No transaction journal/list/posting API or transaction entity is present in this backend route map | Not wired; current UI cannot persist financial transactions |
+| Accounting: Entries and Ledger entries | No journal-entry or posting endpoints/entities are present | Not wired; avoid simulating successful postings |
+| Accounting: Asset types and Fixed asset | No fixed-asset endpoints/entities are present | Not wired |
+| Reports: Loan, Savings, Transactions, Client, MSP, Statement; Accounting reports | Dashboard summary endpoints exist, but no report-query/export endpoints for these report pages | Not wired to report results |
+| Operations: Requests, Messages, Run campaign, Active campaigns, Business account | No matching API endpoints/entities are present | Not wired |
+| Import: Member, Account, Transaction | No import template, upload, validation, batch, or posting endpoints are present | Not wired |
+| Settings: Policies, Auto debit, Services | No corresponding endpoints/entities are present | Not wired |
+| Dashboard | Dashboard member and report summary endpoints exist | Deferred per the agreed page order |
+
+## Chart of accounts change in progress
+
+- The chart view now reads groups and ledgers from the existing accounting endpoints and displays hierarchy from the returned parent/group IDs.
+- It avoids fabricated opening/closing balances and reports the missing ledger-statement service honestly.
+- Add Group and Add Ledger dialogs use the shared compact AIMSCAMS modal treatment and submit to the new POST routes. Those dialogs were reviewed in the visible Chrome session; no records were submitted during the review.
+- The backend service validates required fields, institution ownership, parent/group availability, and basic field lengths before saving.
+- Frontend production build passed. Backend compilation remains unverified: `global.json` requires .NET SDK `10.0.404`, while `dotnet --list-sdks` returned no installed SDKs in this environment.
+
+## Safe integration sequence
+
+1. Finish the frontend workflows that map cleanly to existing entities and routes; verify list, detail, and form behavior against the visible local app.
+2. For missing financial or operational domains, agree the entity lifecycle, permissions, validation, audit trail, and posting rules before adding API/database schemas. In particular, do not invent transaction posting, balances, or import behavior from UI mockups.
+3. Revisit each partial/unwired page when those domain contracts and backend routes are available, and mark the result only after live API behavior is confirmed.
+
+## Verification notes
+
+- Visible Chrome at `http://127.0.0.1:4173/accounting/chart-of-accounts` showed database-backed COA hierarchy, the group and ledger dialogs, and the agreed footer/header pattern.
+- `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (712.56 kB main JS before gzip).
+- Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.

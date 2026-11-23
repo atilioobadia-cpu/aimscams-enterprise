@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft, Save } from 'lucide-react';
-import { coaSeedData } from './coa-data';
-import { DatePicker } from '../ui/DatePicker';
+import { useEffect, useState } from 'react';
+import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft } from 'lucide-react';
+import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
+import './coa.css';
 import CoaDialog from './CoaDialog';
+
+type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number };
+type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean };
 
 type CoaNode = {
   id: string;
@@ -18,100 +21,30 @@ type CoaNode = {
   children: CoaNode[];
 };
 
-function buildTree(data: typeof coaSeedData): CoaNode[] {
-  const topLevelNames = ['Assets', 'Liabilities and Owners Equity', 'Capital Account', 'Incomes', 'Expenses'];
-  const result: CoaNode[] = [];
-
-  for (const name of topLevelNames) {
-    const group: CoaNode = {
-      id: `group-${name}`,
-      name,
-      code: '',
-      type: 'Group',
-      category: name === 'Assets' ? 'Asset' : name === 'Liabilities and Owners Equity' ? 'Liability' : name === 'Capital Account' ? 'Equity' : name === 'Incomes' ? 'Income' : 'Expense',
-      openingBalance: 'Dr 0.00',
-      closingBalance: 'Dr 0.00',
-      children: [],
-    };
-
-    const categoryMap: Record<string, string> = {
-      'Assets': 'Asset',
-      'Liabilities and Owners Equity': 'Liability',
-      'Capital Account': 'Equity',
-      'Incomes': 'Income',
-      'Expenses': 'Expense',
-    };
-    const cat = categoryMap[name];
-
-    const items = data.filter((d) => d.category === cat && d.name !== name);
-    const subGroups = items.filter((i) => i.type === 'Group');
-    const ledgers = items.filter((i) => i.type === 'Ledger');
-
-    for (const sg of subGroups) {
-      const sgNode: CoaNode = {
-        id: sg.id,
-        name: sg.name,
-        code: sg.code,
-        type: 'Group',
-        category: cat,
-        openingBalance: 'Dr 0.00',
-        closingBalance: 'Dr 0.00',
-        children: [],
-      };
-      const sgLedgers = ledgers.filter((l) => {
-        if (!l.code || !sg.code) return false;
-        const prefix = sg.code.substring(0, 2);
-        return l.code.startsWith(prefix) && l.code !== sg.code;
-      });
-      for (const ledger of sgLedgers) {
-        sgNode.children.push({
-          id: ledger.id,
-          name: ledger.name,
-          code: ledger.code,
-          type: 'Ledger',
-          category: cat,
-          openingBalance: 'Dr 0.00',
-          closingBalance: 'Dr 0.00',
-          children: [],
-        });
-      }
-      group.children.push(sgNode);
-    }
-
-    const claimedIds = new Set(subGroups.flatMap((sg) =>
-      ledgers.filter((l) => l.code.startsWith(sg.code.substring(0, 2)) && l.code !== sg.code).map((l) => l.id)
-    ));
-    for (const ledger of ledgers) {
-      if (!claimedIds.has(ledger.id)) {
-        let claimed = false;
-        for (const sg of subGroups) {
-          if (ledger.code.startsWith(sg.code.substring(0, 2)) && ledger.code !== sg.code) {
-            claimed = true;
-            break;
-          }
-        }
-        if (!claimed) {
-          group.children.push({
-            id: ledger.id,
-            name: ledger.name,
-            code: ledger.code,
-            type: 'Ledger',
-            category: cat,
-            openingBalance: 'Dr 0.00',
-            closingBalance: 'Dr 0.00',
-            children: [],
-          });
-        }
-      }
-    }
-
-    result.push(group);
+function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNode[] {
+  const nodes = new Map<string, CoaNode>();
+  for (const group of groups) {
+    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: group.groupType, openingBalance: '—', closingBalance: '—', children: [] });
   }
 
-  return result;
+  const roots: CoaNode[] = [];
+  for (const group of groups) {
+    const node = nodes.get(group.id)!;
+    const parent = group.parentGroupId ? nodes.get(group.parentGroupId) : undefined;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+
+  for (const ledger of ledgers) {
+    const parent = nodes.get(ledger.groupId);
+    if (!parent) continue;
+    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: '—', closingBalance: '—', children: [] });
+  }
+
+  return roots;
 }
 
-function TreeNode({ node, depth = 0, onSelect, onEdit }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void; onEdit: (node: CoaNode) => void }) {
+function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void }) {
   const [expanded, setExpanded] = useState(depth === 0 ? false : false);
   const hasChildren = node.children.length > 0;
 
@@ -128,45 +61,75 @@ function TreeNode({ node, depth = 0, onSelect, onEdit }: { node: CoaNode; depth?
           background: depth === 0 ? 'var(--color-surface-3)' : 'transparent',
           minHeight: '32px',
         }}
-        onClick={() => hasChildren && setExpanded(!expanded)}
       >
         <span style={{ width: 20, flexShrink: 0, paddingLeft: depth * 16 }}>
           {hasChildren ? (
-            expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />
+            <button
+              type="button"
+              className="coa-tree-toggle"
+              aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.name}`}
+              aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
           ) : null}
         </span>
-        <span
-          style={{ flex: 1, fontWeight: depth === 0 ? 600 : 400, color: 'var(--color-text)', cursor: 'pointer', textDecoration: 'none' }}
-          onClick={(e) => { e.stopPropagation(); if (depth > 0) onSelect(node); }}
-        >
-          {node.name}
-        </span>
+        {depth > 0 ? (
+          <button type="button" className="coa-tree-entry" aria-label={`Open statement for ${node.name}`} onClick={() => onSelect(node)}>{node.name}</button>
+        ) : (
+          <span className="coa-tree-root">{node.name}</span>
+        )}
         <span style={{ width: 80, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0, paddingRight: 8 }}>{node.code}</span>
         <span style={{ width: 80, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.type}</span>
         <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.openingBalance}</span>
         <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.closingBalance}</span>
-        {node.type === 'Ledger' && (
-          <span style={{ width: 90, textAlign: 'center', flexShrink: 0 }}>
-            <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" title={`Edit ${node.name}`} onClick={(e) => { e.stopPropagation(); onEdit(node); }}>Edit</ActionButton>
-          </span>
-        )}
-        {node.type === 'Group' && <span style={{ width: 90, flexShrink: 0 }} />}
       </div>
       {expanded && node.children.map((child) => (
-        <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} onEdit={onEdit} />
+        <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />
       ))}
     </div>
   );
 }
 
 export default function ChartOfAccountsPage() {
+  const [groups, setGroups] = useState<CoaGroupRecord[]>([]);
+  const [ledgers, setLedgers] = useState<CoaLedgerRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [period, setPeriod] = useState('2026');
   const [selectedNode, setSelectedNode] = useState<CoaNode | null>(null);
   const [view, setView] = useState<'tree' | 'statement'>('tree');
-  const [editingNode, setEditingNode] = useState<CoaNode | null>(null);
   const [showAddGroup, setShowAddGroup] = useState(false);
   const [showAddLedger, setShowAddLedger] = useState(false);
-  const tree = buildTree(coaSeedData);
+  const tree = buildTree(groups, ledgers);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    Promise.all([
+      apiGet<CoaGroupRecord[]>('/api/accounting/groups', controller.signal),
+      apiGet<CoaLedgerRecord[]>('/api/accounting/ledgers', controller.signal),
+    ])
+      .then(([groupRows, ledgerRows]) => {
+        if (controller.signal.aborted) return;
+        setGroups(groupRows);
+        setLedgers(ledgerRows);
+        setError(null);
+        setForbidden(false);
+      })
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted) return;
+        if (isApiError(failure) && failure.status === 403) setForbidden(true);
+        else setError(isApiError(failure) ? failure.message : 'Could not load the chart of accounts.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [refreshKey]);
 
   function handleSelect(node: CoaNode) {
     setSelectedNode(node);
@@ -178,13 +141,9 @@ export default function ChartOfAccountsPage() {
     setSelectedNode(null);
   }
 
-  function handleEdit(node: CoaNode) {
-    setEditingNode(node);
-  }
-
-  function closeEdit() {
-    setEditingNode(null);
-  }
+  if (forbidden) return <ForbiddenState message="Your role cannot view the chart of accounts." />;
+  if (error) return <ErrorState message={error} />;
+  if (loading) return <LoadingState label="Loading chart of accounts…" />;
 
   if (view === 'statement' && selectedNode) {
     return (
@@ -203,35 +162,9 @@ export default function ChartOfAccountsPage() {
           </div>
           <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
             <p style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, margin: '0 0 var(--space-3)' }}>
-              {selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement for [{selectedNode.code || selectedNode.name}] {selectedNode.name} from Jan 1, 2026 to Nov 23, 2026
+              {selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement for [{selectedNode.code || selectedNode.name}] {selectedNode.name}
             </p>
-            <div className="loan-applications-table-wrap">
-              <table className="loan-applications-table">
-                <thead>
-                  <tr>
-                    <th scope="col" className="ui-serial-number">S/N</th>
-                    <th scope="col">Date</th>
-                    <th scope="col">Number</th>
-                    <th scope="col">Ledger</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Debit Amount (TSh)</th>
-                    <th scope="col">Credit Amount (TSh)</th>
-                    <th scope="col">Balance Amount (TSh)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Opening Balance: Dr 0.00</td>
-                  </tr>
-                  <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions found.</td>
-                  </tr>
-                  <tr>
-                    <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Closing Balance: Dr 0.00</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <EmptyState title="Ledger statements are not connected yet." description="The backend currently provides chart groups and ledgers. Transaction-level ledger balances and statements need a journal/ledger service." />
           </div>
         </section>
       </>
@@ -250,7 +183,7 @@ export default function ChartOfAccountsPage() {
           <h2 id="coa-title">Chart of accounts</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<FolderPlus />} className="button-secondary" onClick={() => setShowAddGroup(true)}>Add group</ActionButton>
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddLedger(true)}>Add ledger</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddLedger(true)} disabled={groups.length === 0} title={groups.length === 0 ? 'Add a group before adding a ledger.' : undefined}>Add ledger</ActionButton>
             <ActionButton type="button" icon={<Pencil />} className="button-secondary" disabled title="Category management is unavailable until the chart of accounts API is connected">Manage categories</ActionButton>
           </div>
         </div>
@@ -268,43 +201,14 @@ export default function ChartOfAccountsPage() {
             <span style={{ width: 80, textAlign: 'center' }}>Type</span>
             <span style={{ width: 120, textAlign: 'right' }}>O/P Balance (TSh)</span>
             <span style={{ width: 120, textAlign: 'right' }}>C/L Balance (TSh)</span>
-            <span style={{ width: 90, textAlign: 'center' }}>Actions</span>
           </div>
-          {tree.map((node) => (
-            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} onEdit={handleEdit} />
+          {tree.length === 0 ? <EmptyState title="No chart accounts are configured." description="Groups and ledger accounts will appear here when configured in the backend." /> : tree.map((node) => (
+            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} />
           ))}
         </div>
       </section>
-
-      {showAddGroup && <CoaDialog mode="group" onClose={() => setShowAddGroup(false)} />}
-      {showAddLedger && <CoaDialog mode="ledger" onClose={() => setShowAddLedger(false)} />}
-
-      <Modal
-        title="Ledger details"
-        open={Boolean(editingNode)}
-        onClose={closeEdit}
-        footer={(
-          <>
-            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeEdit}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until the chart of accounts API is connected">Update unavailable</ActionButton>
-          </>
-        )}
-      >
-        {editingNode && <fieldset className="loan-application-fields">
-          <legend>Ledger details</legend>
-          <label>Name *<input type="text" required defaultValue={editingNode.name} /></label>
-          <label>Parent group<input type="text" defaultValue={editingNode.category} /></label>
-          <label>Code<input type="text" defaultValue={editingNode.code} /></label>
-          <label>Opening Balance<input type="number" defaultValue="0.00" /></label>
-          <label>Opening Balance DC<input type="text" /></label>
-          <label htmlFor="ledger-opening-date">Opening Date<DatePicker id="ledger-opening-date" /></label>
-          <label>Bank or cash account<input type="text" /></label>
-          <label>Reconciliation<input type="text" /></label>
-          <label>Category<input type="text" defaultValue={editingNode.category} /></label>
-          <label htmlFor="ledger-maturity-date">Maturity Date<DatePicker id="ledger-maturity-date" /></label>
-          <label>Notes<textarea></textarea></label>
-        </fieldset>}
-      </Modal>
+      {showAddGroup && <CoaDialog mode="group" groups={groups} onClose={() => setShowAddGroup(false)} onCreated={() => { setShowAddGroup(false); setRefreshKey((key) => key + 1); }} />}
+      {showAddLedger && <CoaDialog mode="ledger" groups={groups} onClose={() => setShowAddLedger(false)} onCreated={() => { setShowAddLedger(false); setRefreshKey((key) => key + 1); }} />}
     </>
   );
 }
