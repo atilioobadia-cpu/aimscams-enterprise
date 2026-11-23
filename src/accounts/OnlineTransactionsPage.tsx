@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus, Search, Send, RefreshCw, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Paperclip, Plus, Search, Send, RefreshCw, RotateCcw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
 import { DatePicker } from '../ui/DatePicker';
@@ -86,7 +86,6 @@ export default function OnlineTransactionsPage() {
       </div>
       <section className="shell-panel" aria-label="Online transactions">
         <div className="shell-panel-header">
-          <h2 id="online-transactions-title">Online transactions</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowInitiate(true)}>Initiate Online Transaction</ActionButton>
             <ActionButton type="button" icon={<RefreshCw />} className="button-secondary" onClick={() => setShowReconciliation(true)}>Online Transaction Reconciliation</ActionButton>
@@ -213,9 +212,7 @@ export default function OnlineTransactionsPage() {
               </label>
               <input type="file" style={{ display: 'none' }} id="recon-attach" />
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-2)', alignSelf: 'flex-end' }}>
-                <button type="button" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach document" title="Attach" style={{ width: '32px', height: '32px', minWidth: '32px', padding: 0, border: '1px solid #04a9f5', borderRadius: '50%', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
-                </button>
+                <ActionButton type="button" icon={<Paperclip />} className="button-secondary" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach provider statement" title="Attach provider statement" />
                 <span className="online-transaction-attach-note">Attach a provider statement to reconcile.</span>
               </div>
             </div>
