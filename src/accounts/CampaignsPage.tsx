@@ -16,12 +16,12 @@ export default function CampaignsPage() {
         <div className="campaigns-page-content">
           <div>
             <h2>Recommended campaigns</h2>
-            <p>Campaigns made available to your cooperative will appear here, ready for review and launch.</p>
+            <p>Review campaigns available to your cooperative and launch an approved campaign from this page.</p>
           </div>
           <div className="campaigns-empty-state">
             <span className="campaigns-empty-icon"><Megaphone size={22} aria-hidden="true" /></span>
-            <h3>No campaigns available</h3>
-            <p>There are no published campaigns for your cooperative yet. Check again later.</p>
+            <h3>Campaign service is not connected</h3>
+            <p>The campaign catalogue and launch workflow will appear here when the campaign service is available.</p>
             <a href="/active-campaigns" className="campaigns-empty-link">View active campaigns <ArrowRight size={16} aria-hidden="true" /></a>
           </div>
         </div>
