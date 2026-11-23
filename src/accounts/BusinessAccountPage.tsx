@@ -340,6 +340,8 @@ export default function BusinessAccountPage() {
                 <label>Payer *<input type="text" required /></label>
                 <label>Provider *<select required>
                   <option value="">select a provider</option>
+                  <option value="MIX_BY_YAS">MIX BY YAS</option>
+                  <option value="AIRTEL">AIRTEL</option>
                 </select></label>
                 <label>Message<textarea></textarea></label>
               </fieldset>
