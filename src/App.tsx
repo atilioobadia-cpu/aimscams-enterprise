@@ -26,6 +26,7 @@ import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
 import RequestsPage from './accounts/RequestsPage';
+import BusinessAccountPage from './accounts/BusinessAccountPage';
 import MemberImportPage from './accounts/MemberImportPage';
 import AccountImportPage from './accounts/AccountImportPage';
 import TransactionImportPage from './accounts/TransactionImportPage';
@@ -112,7 +113,6 @@ import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
 import StaffAccess from './StaffAccess';
 import {
   AutoDebitWorkspace,
-  BusinessAccountWorkspace,
   PoliciesWorkspace,
   ServicesWorkspace,
 } from './ui/systemWorkspaces';
@@ -238,7 +238,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/import/member': () => <MemberImportPage />,
   '/import/account': () => <AccountImportPage />,
   '/import/transaction': () => <TransactionImportPage />,
-  '/core/wba/business-account': () => <BusinessAccountWorkspace />,
+  '/core/wba/business-account': () => <BusinessAccountPage />,
 
   '/settings/products/loan/new': () => <LoanProductFormPage />,
   '/settings/products/loan/:id/edit': (params) => <LoanProductFormPage productId={params.id} />,
