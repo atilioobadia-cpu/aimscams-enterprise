@@ -6,6 +6,7 @@ import { Modal } from '../ui/Modal';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
+import { ProductSelectField } from './ProductSelectField';
 import './ProductSettings.css';
 
 type LoanProductFormPageProps = { productId?: string };
@@ -222,13 +223,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
           <fieldset>
             <legend>Basic</legend>
             <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-            <label>Status
-              <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                {!['Active', 'Inactive'].includes(status) && <option value={status}>{status}</option>}
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </label>
+            <ProductSelectField label="Status" value={status} options={['Active', 'Inactive']} onChange={setStatus} />
             <label>Loan Type<input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
           </fieldset>
 
@@ -238,11 +233,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <label>Maximum Loan Amount<input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
             <label>Tenure Min<input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
             <label>Tenure Max<input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
-            <label>Tenure Unit
-              <select value={tenureUnit} onChange={(e) => setTenureUnit(e.target.value)}>
-                {TENURE_UNITS.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Tenure Unit" value={tenureUnit} options={TENURE_UNITS} onChange={setTenureUnit} />
             <label>Grace Period<input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
             <label><input type="checkbox" checked={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.checked)} /> Interest On Grace Period</label>
             <label>Multiplier On Savings<input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
@@ -266,44 +257,20 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
           <fieldset>
             <legend>Interest</legend>
             <label>Interest Rate<input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
-            <label>Interest Rate Type
-              <select value={interestRateType} onChange={(e) => setInterestRateType(e.target.value)}>
-                {INTEREST_RATE_TYPES.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
-            <label>Interest Rate Calculation Method
-              <select value={interestCalcMethod} onChange={(e) => setInterestCalcMethod(e.target.value)}>
-                {INTEREST_CALC_METHODS.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
+            <ProductSelectField label="Interest Rate Calculation Method" value={interestCalcMethod} options={INTEREST_CALC_METHODS} onChange={setInterestCalcMethod} />
             <label><input type="checkbox" checked={fixedYearlyInterest} onChange={(e) => setFixedYearlyInterest(e.target.checked)} /> Fixed Yearly Interest</label>
-            <label>Configure Type
-              <select value={configureType} onChange={(e) => setConfigureType(e.target.value)}>
-                {CONFIGURE_TYPES.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
-            <label>Accrual Interest Calculation Term
-              <select value={accrualTerm} onChange={(e) => setAccrualTerm(e.target.value)}>
-                {ACCRUAL_TERMS.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Configure Type" value={configureType} options={CONFIGURE_TYPES} onChange={setConfigureType} />
+            <ProductSelectField label="Accrual Interest Calculation Term" value={accrualTerm} options={ACCRUAL_TERMS} onChange={setAccrualTerm} />
             <label><input type="checkbox" checked={accrueAfterMaturity} onChange={(e) => setAccrueAfterMaturity(e.target.checked)} /> Accrue interest after maturity</label>
             <label>% cap on principal<input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Repayments</legend>
-            <label>Repayment Strategy
-              <select value={repaymentStrategy} onChange={(e) => setRepaymentStrategy(e.target.value)}>
-                {REPAYMENT_STRATEGIES.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Repayment Strategy" value={repaymentStrategy} options={REPAYMENT_STRATEGIES} onChange={setRepaymentStrategy} />
             <label>Advance Payment Strategy<input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
-            <label>Advance Payments Adjustment
-              <select value={advancePaymentsAdjustment} onChange={(e) => setAdvancePaymentsAdjustment(e.target.value)}>
-                {ADVANCE_ADJUSTMENTS.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Advance Payments Adjustment" value={advancePaymentsAdjustment} options={ADVANCE_ADJUSTMENTS} onChange={setAdvancePaymentsAdjustment} />
             <label>Pre-closure Interest Calculation<input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
             <label><input type="checkbox" checked={recalcOnRepayment} onChange={(e) => setRecalcOnRepayment(e.target.checked)} /> Recalculate Interest On Repayment</label>
             <label><input type="checkbox" checked={recalcOnAccrual} onChange={(e) => setRecalcOnAccrual(e.target.checked)} /> Recalculate Interest On Accrual</label>
@@ -312,17 +279,9 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
           <fieldset>
             <legend>Guarantors and Collateral</legend>
-            <label>Guarantors
-              <select value={guarantors} onChange={(e) => setGuarantors(e.target.value)}>
-                {GUARANTORS.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Guarantors" value={guarantors} options={GUARANTORS} onChange={setGuarantors} />
             <label>Minimum Number Of Guarantors<input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
-            <label>Collateral Type
-              <select value={collateralType} onChange={(e) => setCollateralType(e.target.value)}>
-                {COLLATERAL_TYPES.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Collateral Type" value={collateralType} options={COLLATERAL_TYPES} onChange={setCollateralType} />
             <label>Collateral Ratio<input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
           </fieldset>
 

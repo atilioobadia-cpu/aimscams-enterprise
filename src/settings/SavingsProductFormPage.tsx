@@ -7,6 +7,7 @@ import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { SearchableSelect } from '../ui/SearchableSelect';
+import { ProductSelectField } from './ProductSelectField';
 import './ProductSettings.css';
 
 type SavingsProductFormPageProps = { productId?: string };
@@ -114,11 +115,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
           <fieldset>
             <legend>Details</legend>
             <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-            <label>Type *
-              <select value={type} onChange={(e) => setType(e.target.value)}>
-                {SAVINGS_TYPES.map((t) => (<option key={t} value={t}>{t}</option>))}
-              </select>
-            </label>
+            <ProductSelectField label="Type *" value={type} options={SAVINGS_TYPES} onChange={setType} />
             <label>Description<textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
           </fieldset>
           <fieldset>

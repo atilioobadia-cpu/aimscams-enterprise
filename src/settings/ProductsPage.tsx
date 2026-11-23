@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw, Search } from 'lucide-react';
+import { Plus, RotateCcw, Search, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { Link, useRouter } from '../routing/router';
 import { PageHeader } from '../ui/PageHeader';
@@ -8,6 +8,9 @@ import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
+import { ActionButton } from '../ui/ActionButton';
+import { Modal } from '../ui/Modal';
+import { PopupSelect } from '../ui/PopupSelect';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
 import './ProductSettings.css';
 
@@ -83,7 +86,7 @@ function LoanProductTab() {
       <div className="products-toolbar">
         <label className="clients-search accounts-search"><span className="visually-hidden">Search loan products</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search loan products" onChange={(event) => setSearch(event.target.value)} /></span></label>
         {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
-        <Link className="button-primary" to="/settings/products/loan/new">New loan product</Link>
+        <Link className="button-primary" to="/settings/products/loan/new"><Plus size={15} aria-hidden="true" />New loan product</Link>
       </div>
       {filteredProducts.length === 0 ? (
         <EmptyState title={products.length ? 'No matching loan products.' : 'No loan products.'} description={products.length ? 'Try another search term or clear the filter.' : 'No loan products are configured.'} />
@@ -164,7 +167,7 @@ function SavingsProductTab() {
       <div className="products-toolbar">
         <label className="clients-search accounts-search"><span className="visually-hidden">Search savings products</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search savings products" onChange={(event) => setSearch(event.target.value)} /></span></label>
         {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
-        <Link className="button-primary" to="/settings/products/savings/new">New savings product</Link>
+        <Link className="button-primary" to="/settings/products/savings/new"><Plus size={15} aria-hidden="true" />New savings product</Link>
       </div>
       {filteredProducts.length === 0 ? (
         <EmptyState title={products.length ? 'No matching savings products.' : 'No savings products.'} description={products.length ? 'Try another search term or clear the filter.' : 'No savings products are configured.'} />
@@ -313,6 +316,7 @@ function FeePenaltiesTab() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!chargeType) { show('Select a charge type.', 'error'); return; }
     setSaving(true);
     try {
       const body = { chargeName, chargeFeeType: chargeType, generalLedgerCode: generalLedger, taxRates, taxInclusive: false };
@@ -344,7 +348,7 @@ function FeePenaltiesTab() {
       <div className="products-toolbar">
         <ProductSearch value={search} onChange={setSearch} label="charges" />
         {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
-        <button type="button" className="button-primary" onClick={() => setShowForm(true)}>Add charge</button>
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowForm(true)}>Add charge</ActionButton>
       </div>
       {filteredCharges.length === 0 ? (
         <EmptyState title={charges.length ? 'No matching charges.' : 'No charges.'} description={charges.length ? 'Try another search term or clear the filter.' : 'No charges are configured.'} />
@@ -367,34 +371,23 @@ function FeePenaltiesTab() {
         </div>
       )}
       {pagination}
-      {showForm && (
-        <div className="modal-backdrop">
-          <div className="modal" style={{ maxWidth: 520, maxHeight: '90vh', overflow: 'auto' }}>
-            <h2>Add charge</h2>
-            <form onSubmit={handleSubmit}>
-              <fieldset>
-                <legend>Charge details</legend>
-                <label>Charge Name *<input value={chargeName} onChange={(e) => setChargeName(e.target.value)} required /></label>
-                <label>Charge Type *
-                  <select value={chargeType} onChange={(e) => setChargeType(e.target.value)} required>
-                    <option value="">Select an option</option>
-                    <option value="Percentage">Percentage</option>
-                    <option value="Fixed">Fixed</option>
-                  </select>
-                </label>
-                <label>General Ledger Code *<input value={generalLedger} onChange={(e) => setGeneralLedger(e.target.value)} required /></label>
-                <label>Tax Rates<input value={taxRates} onChange={(e) => setTaxRates(e.target.value)} /></label>
-              </fieldset>
-              <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-                <button type="button" className="button-secondary" onClick={() => setShowForm(false)}>Cancel</button>
-                <button type="submit" className="button-primary" disabled={saving}>
-                  {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving�</> : 'Create'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <Modal
+        title="Add charge"
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        className="product-wizard product-charge-editor"
+        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowForm(false)}>Cancel</ActionButton><ActionButton type="submit" form="charge-form" icon={<Plus />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Create charge'}</ActionButton></>}
+      >
+        <form id="charge-form" className="product-form" onSubmit={handleSubmit}>
+          <fieldset>
+            <legend>Charge details</legend>
+            <label>Charge Name *<input value={chargeName} onChange={(e) => setChargeName(e.target.value)} required /></label>
+            <div className="product-form-field"><PopupSelect ariaLabel="Charge Type" label="Charge Type *" value={chargeType} options={[{ value: '', label: 'Select an option' }, { value: 'Percentage', label: 'Percentage' }, { value: 'Fixed', label: 'Fixed' }]} onChange={setChargeType} floatingMenu /></div>
+            <label>General Ledger Code *<input value={generalLedger} onChange={(e) => setGeneralLedger(e.target.value)} required /></label>
+            <label>Tax Rates<input value={taxRates} onChange={(e) => setTaxRates(e.target.value)} /></label>
+          </fieldset>
+        </form>
+      </Modal>
     </>
   );
 }

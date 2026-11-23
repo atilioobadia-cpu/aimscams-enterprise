@@ -49,6 +49,8 @@
   width: min(1120px, 100%);
 }
 
+.product-charge-editor { width: min(560px, 100%); }
+
 .product-wizard .ui-modal-body {
   padding: var(--space-4);
 }
@@ -99,6 +101,10 @@
 .product-form-field > *:last-child {
   min-width: 0;
 }
+
+.product-form-field .ui-popup-select { width: 100%; }
+.product-form-field .ui-popup-select-control { width: 100%; min-height: 36px; }
+.product-form-field .ui-popup-select-trigger { min-height: 34px; }
 
 .product-form > fieldset > label:has(input[type="checkbox"]) {
   display: flex;
