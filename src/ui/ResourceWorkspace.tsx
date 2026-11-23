@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Modal } from './Modal';
 import { RowActionsMenu } from './RowActionsMenu';
 import { usePagedRows } from './Pagination';
-import { PageHeader, type Crumb } from './PageHeader';
+
 import { EmptyState } from './States';
+import type { Crumb } from './PageHeader';
 import { ToastProvider, useToast } from './Toast';
 import './ui.css';
+import '../accounts/loan-applications.css';
 
 export type ResourceValue = string | number | boolean | undefined;
 
@@ -64,14 +66,12 @@ function readRows(storageKey: string, seed: readonly ResourceRow[]): ResourceRow
 
 function ResourceWorkspaceInner({
   title,
-  trail,
   storageKey,
   columns,
   fields,
   seed,
   searchKeys,
   readOnly = false,
-  sourceLabel = 'Synthetic development data',
   newLabel = 'New record',
   emptyTitle = 'No records yet.',
 }: ResourceWorkspaceProps) {
@@ -174,38 +174,30 @@ function ResourceWorkspaceInner({
 
   return (
     <>
-      <PageHeader
-        title={title}
-        trail={trail}
-        meta={<span className="ui-data-source">{sourceLabel}</span>}
-        actions={!readOnly ? <button type="button" className="button-primary" onClick={openCreate}>{newLabel}</button> : undefined}
-      />
+      <div className="shell-heading">
+        <div>
+          <h1>{title}</h1>
+        </div>
+      </div>
       <section className="shell-panel" aria-label={`${title} records`}>
-        <div className="grid-toolbar ui-filter-bar">
-          <div className="grid-filters">
-            <label className="ui-field" htmlFor={`${storageKey}-search`}>
-              <span className="visually-hidden">Search {title}</span>
-              <input
-                id={`${storageKey}-search`}
-                className="input"
-                type="search"
-                value={search}
-                placeholder="Search"
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-              />
-            </label>
+        <div className="shell-panel-header">
+          <h2 id={`${storageKey}-title`}>{title}</h2>
+          <div className="panel-actions">
+            {!readOnly && <button type="button" className="button-primary" onClick={openCreate}>{newLabel}</button>}
           </div>
+        </div>
+        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
+          <label>Search loaded records
+            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
         </div>
         {filtered.length === 0 ? (
           <EmptyState title={search ? 'No matching records.' : emptyTitle} description={search ? 'Try a different search term.' : undefined} />
         ) : (
           <>
-            <div className="grid-wrap">
-              <table className="data-grid">
-                <caption className="visually-hidden">{title}</caption>
+            <div className="loan-applications-table-wrap">
+              <table className="loan-applications-table">
                 <thead>
                   <tr>
                     {columns.map((column) => (
@@ -216,19 +208,35 @@ function ResourceWorkspaceInner({
                 </thead>
                 <tbody>
                   {visibleRows.map((row) => (
-                    <tr key={row.id}>
+                    <tr key={row.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
                       {columns.map((column) => (
                         <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
                           {column.render ? column.render(row) : displayValue(row[column.key])}
                         </td>
                       ))}
-                      <td>{actions(row)}</td>
+                      <td onClick={(e) => e.stopPropagation()}>{actions(row)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {visibleRows.length === 0 && (
+                <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
+                  <p className="clients-state" role="status" style={{ textAlign: 'center' }}>No records match the filters.</p>
+                </div>
+              )}
             </div>
-            {pagination}
+            {visibleRows.length === 0 ? (
+              <nav className="grid-footer ui-pagination" aria-label={`${title} pages`}>
+                <div className="ui-page-size">
+                  <span role="status">0 of 0 records</span>
+                </div>
+                <div className="ui-pagination-controls">
+                  <button type="button" aria-label="Previous page" disabled>Previous</button>
+                  <span>Page 1 of 1</span>
+                  <button type="button" aria-label="Next page" disabled>Next</button>
+                </div>
+              </nav>
+            ) : pagination}
           </>
         )}
       </section>
@@ -241,10 +249,7 @@ function ResourceWorkspaceInner({
         footer={viewing ? (
           <button type="button" className="button-primary" onClick={() => setViewing(null)}>Close</button>
         ) : (
-          <>
-            <button type="button" className="button-secondary" onClick={() => { setFormOpen(false); setEditingId(null); }}>Cancel</button>
-            <button type="button" className="button-primary" onClick={save}>Save</button>
-          </>
+          <button type="button" className="button-primary" onClick={save}>Save</button>
         )}
       >
         {viewing ? (
