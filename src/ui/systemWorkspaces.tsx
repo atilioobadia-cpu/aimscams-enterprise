@@ -4,6 +4,7 @@ import {
   type ResourceValue,
   type ResourceWorkspaceProps,
 } from './ResourceWorkspace';
+import { coaSeedData } from '../accounts/coa-data';
 
 type WorkspaceConfig = Omit<ResourceWorkspaceProps, 'storageKey'>;
 
@@ -45,14 +46,15 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'closingBalanceMinor', label: 'C/L Balance (TSh minor units)', type: 'number' },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
     ],
-    seed: seedRows('coa', 11, (index) => ({
-      code: `GL-${pad(index)}`,
-      name: `Synthetic ledger ${index + 1}`,
-      category: ['Asset', 'Liability', 'Equity', 'Income', 'Expense'][index % 5],
-      type: index % 3 === 0 ? 'Control' : 'Detail',
-      openingBalanceMinor: 1000000 + index * 2500,
-      closingBalanceMinor: 1250000 + index * 2500,
-      status: index === 10 ? 'Inactive' : 'Active',
+    seed: coaSeedData.map((row) => ({
+      id: row.id,
+      name: row.name,
+      code: row.code,
+      type: row.type,
+      openingBalanceMinor: row.openingBalanceMinor,
+      closingBalanceMinor: row.closingBalanceMinor,
+      category: row.category,
+      status: row.status,
     })),
     searchKeys: ['code', 'name', 'category', 'type'],
   },
