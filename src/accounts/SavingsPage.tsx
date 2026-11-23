@@ -48,7 +48,7 @@ const emptyDraft: SavingsDraft = {
   status: 'Active',
 };
 
-const ALL_COLUMNS = ['Account number', 'Member ID', 'Member name', 'Product', 'Type', 'Creation date', 'Status', 'Actions'] as const;
+const ALL_COLUMNS = ['Account number', 'Member name', 'Product', 'Type', 'Creation date', 'Status', 'Actions'] as const;
 
 export default function SavingsPage() {
   const { show } = useToast();
@@ -80,7 +80,7 @@ export default function SavingsPage() {
   const statuses = [...new Set(accounts.map((a) => a.status))].sort();
   const products = [...new Set(accounts.map((a) => a.productName))].sort();
   const filteredAccounts = accounts.filter((a) => {
-    const matchesSearch = [a.accountNumber, a.memberName, a.accountName, a.type, a.status, a.clientId, a.productId]
+    const matchesSearch = [a.accountNumber, a.memberName, a.accountName, a.type, a.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
     if (typeFilter && a.type !== typeFilter) return false;
     if (statusFilter && a.status !== statusFilter) return false;
@@ -97,18 +97,28 @@ export default function SavingsPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/access/savings-accounts', { credentials: 'include', signal: controller.signal });
-      if (!res.ok) {
-        if (res.status === 403) setForbidden(true);
-        else setError('Could not load savings accounts.');
-        return;
-      }
-      const data = await res.json();
+      const data = await apiGet<unknown>('/api/access/savings-accounts', controller.signal);
+      if (!Array.isArray(data)) throw new Error('Savings accounts could not be read.');
+      const [clientsResult, productsResult] = await Promise.allSettled([
+        apiGet<unknown>('/api/clients', controller.signal),
+        apiGet<unknown>('/api/settings/savings-products', controller.signal),
+      ]);
       if (controller.signal.aborted) return;
-      setAccounts(data);
-    } catch {
+      const clients = clientsResult.status === 'fulfilled' && Array.isArray(clientsResult.value) ? clientsResult.value : [];
+      const products = productsResult.status === 'fulfilled' && Array.isArray(productsResult.value) ? productsResult.value : [];
+      const clientNames = new Map(clients.flatMap((client): [string, string][] =>
+        typeof client?.id === 'string' && typeof client?.fullName === 'string' ? [[client.id, client.fullName]] : []));
+      const productNames = new Map(products.flatMap((product): [string, string][] =>
+        typeof product?.id === 'string' && typeof product?.name === 'string' ? [[product.id, product.name]] : []));
+      setAccounts(data.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null).map((item) => ({
+        ...item,
+        memberName: clientNames.get(typeof item.clientId === 'string' ? item.clientId : '') ?? (typeof item.memberName === 'string' ? item.memberName : ''),
+        productName: productNames.get(typeof item.productId === 'string' ? item.productId : '') ?? (typeof item.productName === 'string' ? item.productName : ''),
+      })) as SavingsAccountView[]);
+    } catch (cause) {
       if (controller.signal.aborted) return;
-      setError('Could not load savings accounts.');
+      if (isApiError(cause) && cause.status === 403) setForbidden(true);
+      else setError(cause instanceof Error ? cause.message : 'Could not load savings accounts.');
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -182,8 +192,8 @@ export default function SavingsPage() {
   }
 
   async function save() {
-    if (!draft.accountNumber.trim() || !draft.clientId.trim() || !draft.productId.trim()) {
-      setActionError('Account number, client ID and product ID are required.');
+    if (!draft.clientId.trim() || !draft.productId.trim()) {
+      setActionError('Select a client and savings product before saving.');
       return;
     }
     setSaving(true);
@@ -350,32 +360,30 @@ export default function SavingsPage() {
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>
                     {colVisible('Account number') && <th scope="col">Account number</th>}
-                    {colVisible('Member ID') && <th scope="col">Member ID</th>}
                     {colVisible('Member name') && <th scope="col">Member name</th>}
                     {colVisible('Product') && <th scope="col">Product</th>}
                     {colVisible('Type') && <th scope="col">Type</th>}
                     {colVisible('Creation date') && <th scope="col">Creation date</th>}
                     {colVisible('Status') && <th scope="col">Status</th>}
-                    <th scope="col">Actions</th>
+                    {colVisible('Actions') && <th scope="col">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.length === 0 ? (
                     <tr>
-                      <td colSpan={9} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No savings accounts match the filters.</td>
+                      <td colSpan={1 + ALL_COLUMNS.filter((column) => colVisible(column)).length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No savings accounts match the filters.</td>
                     </tr>
                   ) : (
                     visibleRows.map((a, index) => (
-                      <tr key={a.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                      <tr key={a.id}>
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{a.accountNumber}</td>}
-                        {colVisible('Member ID') && <td>{a.clientId}</td>}
                         {colVisible('Member name') && <td>{a.memberName}</td>}
                         {colVisible('Product') && <td>{a.productName}</td>}
                         {colVisible('Type') && <td>{a.type}</td>}
                         {colVisible('Creation date') && <td>{new Date(a.createdAt).toLocaleDateString()}</td>}
                         {colVisible('Status') && <td>{a.status}</td>}
-                        <td onClick={(e) => e.stopPropagation()}>
+                        {colVisible('Actions') && <td>
                           <RowActionsMenu
                             ariaLabel={`Actions for savings account ${a.accountNumber}`}
                             items={[
@@ -397,25 +405,14 @@ export default function SavingsPage() {
                               },
                             ]}
                           />
-                        </td>
+                        </td>}
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
             </div>
-            {visibleRows.length === 0 ? (
-              <nav className="grid-footer ui-pagination" aria-label="Savings accounts pages">
-                <div className="ui-page-size">
-                  <span role="status">0 of 0 savings accounts</span>
-                </div>
-                <div className="ui-pagination-controls">
-                  <button type="button" aria-label="Previous page" disabled>Previous</button>
-                  <span>Page 1 of 1</span>
-                  <button type="button" aria-label="Next page" disabled>Next</button>
-                </div>
-              </nav>
-            ) : pagination}
+            {pagination}
           </>
         )}
       </section>
@@ -436,8 +433,8 @@ export default function SavingsPage() {
       >
         <form className="resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <label className="resource-field">
-            <span>Account number *</span>
-            <input className="input" value={draft.accountNumber} onChange={(event) => setDraft({ ...draft, accountNumber: event.target.value })} required disabled={editingId !== null} />
+            <span>Account number{editingId ? ' *' : ' (optional)'}</span>
+            <input className="input" value={draft.accountNumber} placeholder={editingId ? undefined : 'Generated automatically if left blank'} onChange={(event) => setDraft({ ...draft, accountNumber: event.target.value })} required={editingId !== null} disabled={editingId !== null} />
           </label>
           <label className="resource-field">
             <span>Account name</span>
@@ -503,8 +500,8 @@ export default function SavingsPage() {
         <dl className="resource-details">
           <div><dt>Account number</dt><dd>{viewing?.accountNumber}</dd></div>
           <div><dt>Account name</dt><dd>{viewing?.accountName || '—'}</dd></div>
-          <div><dt>Client ID</dt><dd>{viewing?.clientId}</dd></div>
-          <div><dt>Product ID</dt><dd>{viewing?.productId}</dd></div>
+          <div><dt>Member name</dt><dd>{viewing?.memberName || '—'}</dd></div>
+          <div><dt>Savings product</dt><dd>{viewing?.productName || '—'}</dd></div>
           <div><dt>Type</dt><dd>{viewing?.type}</dd></div>
           <div><dt>Status</dt><dd>{viewing?.status}</dd></div>
           <div><dt>Created</dt><dd>{viewing ? new Date(viewing.createdAt).toLocaleString() : '—'}</dd></div>
