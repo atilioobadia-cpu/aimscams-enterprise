@@ -107,7 +107,7 @@ function buildTree(data: typeof coaSeedData): CoaNode[] {
   return result;
 }
 
-function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void }) {
+function TreeNode({ node, depth = 0, onSelect, onEdit }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void; onEdit: (node: CoaNode) => void }) {
   const [expanded, setExpanded] = useState(depth === 0 ? false : false);
   const hasChildren = node.children.length > 0;
 
@@ -143,7 +143,7 @@ function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number
         <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.closingBalance}</span>
         {node.type === 'Ledger' && (
           <span style={{ width: 90, textAlign: 'center', flexShrink: 0 }}>
-            <button type="button" style={{ border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', padding: '2px 8px', fontSize: 'var(--font-size-small)' }} onClick={(e) => { e.stopPropagation(); onSelect(node); }}>
+            <button type="button" style={{ border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', padding: '2px 8px', fontSize: 'var(--font-size-small)' }} onClick={(e) => { e.stopPropagation(); onEdit(node); }}>
               Edit ledger
             </button>
           </span>
@@ -151,7 +151,7 @@ function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number
         {node.type === 'Group' && <span style={{ width: 90, flexShrink: 0 }} />}
       </div>
       {expanded && node.children.map((child) => (
-        <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />
+        <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} onEdit={onEdit} />
       ))}
     </div>
   );
@@ -161,6 +161,7 @@ export default function ChartOfAccountsPage() {
   const [period, setPeriod] = useState('2026');
   const [selectedNode, setSelectedNode] = useState<CoaNode | null>(null);
   const [view, setView] = useState<'tree' | 'statement'>('tree');
+  const [editingNode, setEditingNode] = useState<CoaNode | null>(null);
   const tree = buildTree(coaSeedData);
 
   function handleSelect(node: CoaNode) {
@@ -171,6 +172,14 @@ export default function ChartOfAccountsPage() {
   function handleBack() {
     setView('tree');
     setSelectedNode(null);
+  }
+
+  function handleEdit(node: CoaNode) {
+    setEditingNode(node);
+  }
+
+  function closeEdit() {
+    setEditingNode(null);
   }
 
   if (view === 'statement' && selectedNode) {
@@ -257,10 +266,40 @@ export default function ChartOfAccountsPage() {
             <span style={{ width: 90, textAlign: 'center' }}>Actions</span>
           </div>
           {tree.map((node) => (
-            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} />
+            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} onEdit={handleEdit} />
           ))}
         </div>
       </section>
+
+      {editingNode && (
+        <dialog className="loan-application-dialog" open>
+          <div className="loan-application-header">
+            <h2>Ledger Details</h2>
+            <button type="button" className="loan-application-close" onClick={closeEdit} aria-label="Close" title="Close">&times;</button>
+          </div>
+          <div className="loan-application-body">
+            <form>
+              <fieldset className="loan-application-fields">
+                <legend>Ledger details</legend>
+                <label>Name *<input type="text" defaultValue={editingNode.name} required /></label>
+                <label>Parent group<input type="text" defaultValue="" /></label>
+                <label>Code<input type="text" defaultValue={editingNode.code} /></label>
+                <label>Opening Balance<input type="number" defaultValue="0.00" /></label>
+                <label>Opening Balance DC<input type="text" /></label>
+                <label>Opening Date<input type="date" /></label>
+                <label>Bank or cash account<input type="text" /></label>
+                <label>Reconciliation<input type="text" /></label>
+                <label>Category<input type="text" defaultValue={editingNode.category} /></label>
+                <label>Maturity Date<input type="date" /></label>
+                <label>Notes<textarea></textarea></label>
+              </fieldset>
+              <div className="loan-application-actions">
+                <button type="button" className="button-primary" disabled>Update</button>
+              </div>
+            </form>
+          </div>
+        </dialog>
+      )}
     </>
   );
 }
