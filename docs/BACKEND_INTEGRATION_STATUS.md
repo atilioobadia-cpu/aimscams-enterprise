@@ -17,6 +17,7 @@
 | Reports: Client List | Uses `/api/clients`, with columns mapped only to persisted client fields and working status/client-type filters | Connected; export remains unavailable |
 | Reports: Member Verification | Uses `/api/clients` and the stored KYC status; verifier identity and verification date are not stored | Partial; shows only persisted KYC fields |
 | Reports: All Loan | Uses `/api/access/loan-accounts`; shows account, member, product, status, tenure, amount, balance, overdue days, and created date | Connected to current loan-account fields; export remains unavailable |
+| Reports: Loan Outstanding and Loan Arrears | Uses `/api/access/loan-accounts`; filters positive saved balances or persisted overdue-day counts | Partial; interest, repayment, charge, and arrears breakdowns are not stored |
 | Reports: Pending Loan Applications | Uses `/api/access/loan-applications`; filters status, stage, and product from saved application fields | Connected; export remains unavailable |
 | Reports: Savings account register | Uses `/api/access/savings-accounts`; member and product names are joined from existing client and savings-product endpoints; date, status, and product filters use persisted fields | Partial; current savings-account model does not store balances or history |
 | Transactions: Teller, Online, All | No transaction journal/list/posting API or transaction entity is present in this backend route map | Not wired; current UI cannot persist financial transactions |
@@ -50,6 +51,7 @@
 - The All Loan Report maps only values present on loan-account records; it does not claim schedule-derived interest, arrears, or disbursement details.
 - In the current visible local session, `/api/access/loan-accounts` returned an empty list; the report displayed the empty state and left data-dependent filters unavailable.
 - Pending loan application reporting uses only persisted application fields; loan schedule, group, branch, and verification audit details are not inferred.
+- Loan Outstanding filters to saved positive balances; Loan Arrears filters to saved overdue-day counts. Neither report calculates repayment schedules or arrears components.
 - The Savings account register reads only stored account fields, with member/product names resolved from their existing endpoints. Opening, closing, reserved, and historical balances are not in the savings-account model.
 - `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (712.56 kB main JS before gzip).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.

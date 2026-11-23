@@ -1,47 +1,25 @@
 import ReportPage from './ReportPage';
+const hasOutstandingBalance = (record: Record<string, unknown>) => Number(record.balance) > 0;
+
 export default function LoanOutstandingReportPage() {
-  return <ReportPage title="Loan Outstanding Report" filters={[
-    "End Date",
-    "Loan Officer",
-    "Product Name",
-    "Branch",
-    "Group",
-    "Region",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "Loan Number",
-    "Account Number",
-    "Client Name",
-    "Reference ID",
-    "Member ID",
-    "Membership Policy",
-    "Phone Number",
-    "National ID Number",
-    "Branch",
-    "No Of Dependent",
-    "Person With Disability",
-    "Impairment Type",
-    "Group",
-    "Tenure Type",
-    "Tenure",
-    "Disbursement Date",
-    "Expiry Date",
-    "Loan Officer",
-    "Loan Product",
-    "Member Type",
-    "Principal Amount",
-    "Opening Balance",
-    "Interest Amount",
-    "Charges",
-    "Total Repaid Principal Amount",
-    "Total Repaid Interest Amount",
-    "Total Repaid Charges",
-    "Total Outstanding Principal Amount",
-    "Total Outstanding Interest Amount",
-    "Total Outstanding Charges",
-    "Total Outstanding Amount",
-    "Total In Arrears"
-  ]} />;
+  return <ReportPage
+    title="Loan Outstanding Report"
+    dataEndpoint="/api/access/loan-accounts"
+    filters={["Status", "Product name"]}
+    columns={["Account number", "Client name", "Product name", "Status", "Loan amount", "Outstanding balance", "Overdue days", "Created date"]}
+    columnFields={{
+      'Account number': 'accountNumber',
+      'Client name': 'memberName',
+      'Product name': 'productName',
+      Status: 'status',
+      'Loan amount': 'loanAmount',
+      'Outstanding balance': 'balance',
+      'Overdue days': 'overdueDays',
+      'Created date': 'createdAt',
+    }}
+    filterFields={{ Status: 'status', 'Product name': 'productName' }}
+    recordPredicate={hasOutstandingBalance}
+    resultMessage="This report filters saved loan accounts to positive current balances. Repayment, interest, and charge breakdowns are not stored on the current loan-account model."
+  />;
 }
 

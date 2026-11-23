@@ -19,13 +19,14 @@ interface ReportPageProps {
   resultMessage?: string;
   relatedLookups?: ReportLookup[];
   dateField?: string;
+  recordPredicate?: (record: ReportRecord) => boolean;
 }
 
 type ReportRecord = Record<string, unknown>;
 type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
 const EMPTY_LOOKUPS: ReportLookup[] = [];
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, resultMessage, relatedLookups = EMPTY_LOOKUPS, dateField }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, resultMessage, relatedLookups = EMPTY_LOOKUPS, dateField, recordPredicate }: ReportPageProps) {
   const cols = columns.length ? columns : ['Report data'];
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(cols));
@@ -40,11 +41,12 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   const [appliedStartDate, setAppliedStartDate] = useState('');
   const [appliedEndDate, setAppliedEndDate] = useState('');
   const filteredRecords = useMemo(() => records.filter((record) => {
+    if (recordPredicate && !recordPredicate(record)) return false;
     if (!Object.entries(appliedFilters).every(([field, value]) => !value || String(record[field] ?? '') === value)) return false;
     if (!dateField || (!appliedStartDate && !appliedEndDate)) return true;
     const recordDate = String(record[dateField] ?? '').slice(0, 10);
     return Boolean(recordDate) && (!appliedStartDate || recordDate >= appliedStartDate) && (!appliedEndDate || recordDate <= appliedEndDate);
-  }), [records, appliedFilters, appliedStartDate, appliedEndDate, dateField]);
+  }), [records, appliedFilters, appliedStartDate, appliedEndDate, dateField, recordPredicate]);
   const { pagination, visibleRows, page, pageSize } = usePagedRows(filteredRecords, title, 'report rows');
   const colVisible = (name: string) => visibleColumns.has(name);
 
