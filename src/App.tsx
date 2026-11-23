@@ -26,6 +26,7 @@ import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
 import RequestsPage from './accounts/RequestsPage';
+import AutoDebitPage from './accounts/AutoDebitPage';
 import BusinessAccountPage from './accounts/BusinessAccountPage';
 import MemberImportPage from './accounts/MemberImportPage';
 import AccountImportPage from './accounts/AccountImportPage';
@@ -112,7 +113,6 @@ import ReconciliationReportPage from './accounts/ReconciliationReportPage';
 import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
 import StaffAccess from './StaffAccess';
 import {
-  AutoDebitWorkspace,
   PoliciesWorkspace,
   ServicesWorkspace,
 } from './ui/systemWorkspaces';
@@ -246,7 +246,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/settings/products/savings/:id/edit': (params) => <SavingsProductFormPage productId={params.id} />,
   '/settings/products': () => <ProductsPage />,
   '/settings/policies': () => <PoliciesWorkspace />,
-  '/settings/auto-debit': () => <AutoDebitWorkspace />,
+  '/settings/auto-debit': () => <AutoDebitPage />,
   '/settings/service-provider': () => <ServicesWorkspace />,
   '/settings/role': () => <RoleManagementPage />,
   '/settings/branch/add': () => <BranchWizardPage />,
