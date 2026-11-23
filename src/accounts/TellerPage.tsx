@@ -95,9 +95,9 @@ export default function TellerPage() {
       </div>
       <section className="shell-panel" aria-label="Teller transactions">
         <div className="loan-applications-toolbar">
-          <div className="loan-applications-tabs" role="tablist" aria-label="Teller workspace">
+          <div className="loan-applications-tabs" role="group" aria-label="Teller workspace">
             {(['new', 'history', 'requests'] as const).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setExpandedCategory(null); }}>
+              <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setExpandedCategory(null); }}>
                 {t === 'new' ? 'New Transaction' : t === 'history' ? 'History' : 'Requests'}
               </button>
             ))}
