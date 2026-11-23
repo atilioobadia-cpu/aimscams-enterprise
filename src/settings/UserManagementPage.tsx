@@ -330,6 +330,7 @@ export default function UserManagementPage() {
               <h2 id="user-editor-title">{editingId ? 'Edit user' : 'New user'}</h2>
               <p>Fields marked * are required.</p>
             </div>
+            <button type="button" className="user-editor-close" onClick={() => { if (!saving) { setShowForm(false); resetForm(); } }} aria-label="Close dialog" title="Close">&times;</button>
           </div>
           <div className="user-editor-body">
             <form onSubmit={handleSubmit}>

@@ -119,14 +119,15 @@
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
   width: min(720px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 0;
-  border: 1px solid #777;
-  background: #2e2b2e;
-  color: #fff;
-  overflow: auto;
+  border: 1px solid var(--color-border-strong);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow: hidden;
   margin: 0;
   opacity: 1;
   transform: translate(-50%, -50%) perspective(900px) rotateX(0) scale(1);
@@ -147,25 +148,28 @@
 
 .loan-application-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: #006da3;
-  color: #fff;
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
 }
 
-.loan-application-header h2 { margin: 0; font-size: 18px; }
+.loan-application-header h2 { order: 0; flex: 1 1 140px; min-width: 0; margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.loan-application-header::after { order: 1; flex: 0 0 112px; width: 112px; height: 28px; margin-left: auto; content: ''; background: url('../assets/mfsl_logo_systm.png') center / contain no-repeat; }
 
 .loan-application-close {
+  order: 2;
   box-sizing: border-box;
   width: 32px;
   height: 32px;
   min-height: 32px;
   padding: 0;
-  border: 1px solid #777;
-  background: #333033;
-  color: #ff4444;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-danger);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -174,13 +178,13 @@
   justify-content: center;
 }
 
-.loan-application-close:hover { background: #442222; }
-.loan-application-close:focus-visible { outline: 2px solid #e6bd66; outline-offset: 2px; }
+.loan-application-close:hover { background: var(--color-surface-4); }
+.loan-application-close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.loan-application-body { padding: 12px; }
+.loan-application-body { min-height: 0; padding: 12px; overflow-y: auto; }
 
 .loan-application-body fieldset {
-  border: 1px solid #656165;
+  border: 1px solid var(--color-border);
   margin-bottom: 12px;
   padding: 8px 12px 12px;
 }
@@ -188,14 +192,16 @@
 .loan-application-body legend {
   padding: 0 6px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text);
 }
 
 .loan-application-body label {
   display: grid;
+  grid-template-columns: minmax(120px, .7fr) minmax(0, 1fr);
+  align-items: center;
   gap: 5px;
   margin-bottom: 8px;
-  color: #fff;
+  color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
 
@@ -205,7 +211,8 @@
   gap: 8px 12px;
   margin: 0 0 12px;
   padding: 8px 12px 12px;
-  border: 1px solid #656165;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
 }
 
 .loan-application-fields[hidden] { display: none; }
@@ -213,7 +220,7 @@
 .loan-application-fields legend {
   padding: 0 6px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text);
   grid-column: 1 / -1;
 }
 
@@ -225,9 +232,9 @@
   min-width: 0;
   height: 32px;
   padding: 4px 6px;
-  border: 1px solid #777;
-  background: #333033;
-  color: #fff;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-input);
+  color: var(--color-text);
   color-scheme: dark;
   font-size: var(--font-size-small);
 }
@@ -239,12 +246,12 @@
 
 .loan-application-body input:disabled,
 .loan-application-body select:disabled {
-  color: #c1bdc1;
-  border-color: #777;
+  color: var(--color-text-dim);
+  border-color: var(--color-border);
 }
 
 .loan-application-body :is(input, select, textarea):focus-visible:not([data-pointer-focus]) {
-  outline: 2px solid #e6bd66;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -257,12 +264,19 @@
 }
 
 .loan-application-actions {
+  position: sticky;
+  bottom: -12px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 12px;
+  margin: 12px -12px -12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-3);
 }
+.loan-application-actions::before { margin-right: auto; content: '© Alpha Integrated Management System | Developer: Atilio Obadia'; color: var(--color-text-muted); font-size: 10px; font-weight: 600; }
 
 .loan-application-dialog button {
   box-sizing: border-box;
@@ -271,5 +285,6 @@
 }
 
 @media (max-width: 600px) {
-  .loan-application-body label { grid-template-columns: 1fr; }
+  .loan-application-body label { grid-template-columns: 1fr; gap: 4px; }
+  .loan-application-header::after { flex-basis: 84px; width: 84px; height: 24px; }
 }

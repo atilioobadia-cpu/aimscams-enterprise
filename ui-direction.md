@@ -85,6 +85,12 @@ require switching to its underlying technology.
 - Apply these standards throughout Enterprise as pages are implemented or
   refined. A visual pattern does not establish that a workflow, save action,
   permission, or financial operation is complete or safe.
+- Style create/edit wizard and form dialogs after the page 19 reference: place
+  the form title at upper left and the current AIMSCAMS logo plus close control
+  at upper right; keep the form body structured and scrollable; anchor an action
+  footer with the copyright/developer line on the left and compact form actions
+  on the right. Use AIMSCAMS color tokens and responsive sizing without adopting
+  the reference portal's colors or branding.
 
 Keep the agreed stack: React, TypeScript and Vite on the frontend, ASP.NET Core
 and Entity Framework Core on the backend, and PostgreSQL for the database.
