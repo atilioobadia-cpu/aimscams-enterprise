@@ -44,7 +44,7 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table">
           <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{columns.map((column) => visibleColumns.has(column) && <th scope="col" key={column}>{column}</th>)}</tr></thead>
-          <tbody><tr><td colSpan={visibleCount + 1} className="import-empty-state">No {singular.toLowerCase()} import batches are available.</td></tr></tbody>
+          <tbody><tr><td colSpan={visibleCount + 1} className="import-empty-state">{singular} import batches will appear here when the import service is connected.</td></tr></tbody>
         </table>
         {pagination}
       </div>
