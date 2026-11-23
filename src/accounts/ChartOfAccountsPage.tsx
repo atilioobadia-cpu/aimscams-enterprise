@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './coa.css';
@@ -188,9 +189,12 @@ export default function ChartOfAccountsPage() {
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--color-border)' }}>
           <span style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Period:</span>
-          <select value={period} onChange={(e) => setPeriod(e.target.value)} style={{ height: '32px', border: '1px solid #777', background: 'var(--color-surface)', color: 'var(--color-text)', padding: '0 var(--space-2)' }}>
-            <option value="2026">01-Jan-2026 to 31-Dec-2026</option>
-          </select>
+          <PopupSelect
+            ariaLabel="Accounting period"
+            value={period}
+            onChange={setPeriod}
+            options={[{ value: '2026', label: '01-Jan-2026 to 31-Dec-2026' }]}
+          />
         </div>
         <div style={{ overflowX: 'auto' }}>
           <div style={{ display: 'flex', padding: 'var(--space-2) var(--space-4)', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', fontWeight: 500, fontSize: 'var(--font-size-small)', color: 'var(--color-text)' }}>

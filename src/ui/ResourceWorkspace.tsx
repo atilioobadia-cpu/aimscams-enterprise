@@ -7,6 +7,7 @@ import { usePagedRows } from './Pagination';
 
 import { EmptyState } from './States';
 import { DatePicker } from './DatePicker';
+import { PopupSelect } from './PopupSelect';
 import type { Crumb } from './PageHeader';
 import { ToastProvider, useToast } from './Toast';
 import './ui.css';
@@ -289,16 +290,15 @@ function ResourceWorkspaceInner({
                       onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.checked }))}
                     />
                   ) : field.type === 'select' ? (
-                    <select
-                      id={controlId}
-                      className="input"
+                    <PopupSelect
+                      ariaLabel={field.label}
                       value={String(draft[field.key] ?? '')}
-                      onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
-                      required={field.required}
-                    >
-                      <option value="">Select</option>
-                      {field.options?.map((option) => <option key={option} value={option}>{option}</option>)}
-                    </select>
+                      onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                      options={[
+                        { value: '', label: 'Select' },
+                        ...(field.options ?? []).map((option) => ({ value: option, label: option })),
+                      ]}
+                    />
                   ) : field.type === 'date' ? (
                     <DatePicker
                       id={controlId}

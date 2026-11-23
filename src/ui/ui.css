@@ -75,6 +75,25 @@
   min-width: 0;
 }
 
+.ui-search-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ui-search-input > svg {
+  position: absolute;
+  left: 10px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.ui-search-input > .input {
+  width: 100%;
+  padding-left: 34px;
+}
+
 .button-secondary {
   height: var(--button-height);
   padding: 0 var(--space-3);

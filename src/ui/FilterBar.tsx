@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Search } from 'lucide-react';
+import { PopupSelect } from './PopupSelect';
 
 type FilterBarProps = {
   children: ReactNode;
@@ -33,13 +35,16 @@ export function SearchInput({ label, value, onChange, placeholder }: SearchInput
   return (
     <label className="ui-field">
       <span className="visually-hidden">{label}</span>
-      <input
-        className="input"
-        type="search"
-        value={value}
-        placeholder={placeholder ?? label}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <span className="ui-search-input">
+        <Search size={16} aria-hidden="true" />
+        <input
+          className="input"
+          type="search"
+          value={value}
+          placeholder={placeholder ?? label}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </span>
     </label>
   );
 }
@@ -55,11 +60,7 @@ export function SelectFilter({ label, value, onChange, options }: SelectFilterPr
   return (
     <label className="ui-field">
       <span className="visually-hidden">{label}</span>
-      <select className="input" value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
-        ))}
-      </select>
+      <PopupSelect ariaLabel={label} value={value} onChange={onChange} options={options} />
     </label>
   );
 }
