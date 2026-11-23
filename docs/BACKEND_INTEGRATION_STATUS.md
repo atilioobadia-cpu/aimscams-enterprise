@@ -1,6 +1,6 @@
 # AIMSCAMS backend integration status
 
-**Reviewed:** 23 November 2026  
+**Reviewed:** 24 November 2026  
 **Scope:** Frontend routes and backend endpoints present in this checkout. This is a source-level inventory, not a claim that every workflow has been exercised against a live database.
 
 ## Current integration map
@@ -17,6 +17,7 @@
 | Reports: Client List | Uses `/api/clients`, with columns mapped only to persisted client fields and working status/client-type filters | Connected; export remains unavailable |
 | Reports: Member Verification | Uses `/api/clients` and the stored KYC status; verifier identity and verification date are not stored | Partial; shows only persisted KYC fields |
 | Reports: All Loan | Uses `/api/access/loan-accounts`; shows account, member, product, status, tenure, amount, balance, overdue days, and created date | Connected to current loan-account fields; export remains unavailable |
+| Reports: Active Loan | Uses `/api/access/loan-accounts`; filters to the active lifecycle statuses documented in the source database mapping | Partial; uses saved fields only, without schedule-derived values |
 | Reports: Loan Outstanding and Loan Arrears | Uses `/api/access/loan-accounts`; filters positive saved balances or persisted overdue-day counts | Partial; interest, repayment, charge, and arrears breakdowns are not stored |
 | Reports: Pending Loan Applications | Uses `/api/access/loan-applications`; filters status, stage, and product from saved application fields | Connected; export remains unavailable |
 | Reports: Savings account register | Uses `/api/access/savings-accounts`; member and product names are joined from existing client and savings-product endpoints; date, status, and product filters use persisted fields | Partial; current savings-account model does not store balances or history |
@@ -53,7 +54,8 @@
 - Pending loan application reporting uses only persisted application fields; loan schedule, group, branch, and verification audit details are not inferred.
 - Loan Outstanding filters to saved positive balances; Loan Arrears filters to saved overdue-day counts. Neither report calculates repayment schedules or arrears components.
 - The Savings account register reads only stored account fields, with member/product names resolved from their existing endpoints. Opening, closing, reserved, and historical balances are not in the savings-account model.
-- Loan Outstanding and Loan Arrears reports use only saved balance and overdue-day fields; no arrears amount is inferred from them.
+- Active Loan uses the source-mapped active statuses `DISBURSED`, `ACTIVE`, `DELINQUENT`, `NPA`, and `RESCHEDULED`; it does not infer schedule or repayment values.
+- Visible Chrome review of Applications, Loans, and Savings showed S/N numbering and the 10-row default. Applications displayed its saved pending record; Loans and Savings returned empty lists in the local session. The loan application and savings account forms opened with the shared modal treatment; no record was submitted.
 - Visible Chrome review covered the Requests, Messages/template, campaign, Business Account/add-funds, Member Import/upload, Policies, Auto debit, Services, and product form states. Unavailable operations are labeled; no files, funds, or records were submitted.
 - `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (719.13 kB main JS before gzip).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.

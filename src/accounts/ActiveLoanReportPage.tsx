@@ -1,42 +1,28 @@
 import ReportPage from './ReportPage';
+const activeLoanStatuses = new Set(['DISBURSED', 'ACTIVE', 'DELINQUENT', 'NPA', 'RESCHEDULED']);
+const isActiveLoanAccount = (record: Record<string, unknown>) => activeLoanStatuses.has(String(record.status ?? '').trim().toUpperCase());
+
 export default function ActiveLoanReportPage() {
-  return <ReportPage title="Active Loan Report" filters={[
-    "End Date",
-    "Group",
-    "Branch",
-    "Region",
-    "Loan Officer",
-    "Product Name",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "Account Number",
-    "Client Name",
-    "Reference Number",
-    "Loan Product",
-    "Group",
-    "Member Type",
-    "Membership Policy",
-    "Gender",
-    "Age",
-    "Branch",
-    "Number Of Dependents",
-    "Person With Disability",
-    "Impairment Type",
-    "Loan Officer",
-    "Tenure Type",
-    "Tenure",
-    "Creation Date",
-    "Disbursement Date",
-    "Expiry Date",
-    "Total Principal Amount",
-    "Total Interest Amount",
-    "DueDate",
-    "Outstanding Charges",
-    "Outstanding Principal",
-    "Outstanding Interest",
-    "Original Disbursed Amount",
-    "Overdue Days"
-  ]} />;
+  return <ReportPage
+    title="Active Loan Report"
+    dataEndpoint="/api/access/loan-accounts"
+    filters={["Status", "Product name"]}
+    columns={["Account number", "Client name", "Product name", "Status", "Tenure", "Tenure unit", "Loan amount", "Current balance", "Overdue days", "Created date"]}
+    columnFields={{
+      'Account number': 'accountNumber',
+      'Client name': 'memberName',
+      'Product name': 'productName',
+      Status: 'status',
+      Tenure: 'tenure',
+      'Tenure unit': 'tenureUnit',
+      'Loan amount': 'loanAmount',
+      'Current balance': 'balance',
+      'Overdue days': 'overdueDays',
+      'Created date': 'createdAt',
+    }}
+    filterFields={{ Status: 'status', 'Product name': 'productName' }}
+    recordPredicate={isActiveLoanAccount}
+    resultMessage="This report includes saved loans in the active lifecycle statuses: disbursed, active, delinquent, non-performing, or rescheduled. Schedule-derived fields are not included."
+  />;
 }
 
