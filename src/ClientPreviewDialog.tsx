@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
 import './client-preview-dialog.css';
+import { ActionButton } from './ui/ActionButton';
 import { FormPopupSelect } from './ui/FormPopupSelect';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 
@@ -82,9 +84,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <label>Monthly income<input inputMode="decimal" autoComplete="off" /></label>
         </fieldset>
         <div className="client-preview-actions">
-          <button type="button" className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-          <button type="button" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</button>
-          <button type="button" className="button-primary" disabled>Create</button>
+          <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
+          <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create</ActionButton>
         </div>
       </div>
     </dialog>

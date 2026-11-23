@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Save, X } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import { csrfHeaders } from '../api/csrf';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, LoadingState } from '../ui/States';
@@ -313,10 +315,10 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
           </fieldset>
 
           <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-            <button type="button" className="button-secondary" onClick={() => window.history.back()}>Cancel</button>
-            <button type="submit" className="button-primary" disabled={saving}>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => window.history.back()}>Cancel</ActionButton>
+            <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
               {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-            </button>
+            </ActionButton>
           </div>
         </form>
       </section>

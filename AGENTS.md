@@ -57,6 +57,11 @@ considered complete without following this layout pattern.
   beside a visible text label. Keep the primary action filled and the secondary
   action surface-based with a blue accent, using consistent spacing, shape,
   hover, pressed, disabled and keyboard-focus states.
+- Use the shared `ActionButton` for labeled create, save, cancel, submit and
+  wizard navigation actions. Keep standard action buttons compact at the 32px
+  control height, use a relevant 15px icon with a visible text label, and retain
+  AIMSCAMS colors and accessible focus/disabled states. Use icon-only controls
+  only for familiar single-purpose actions with an accessible name.
 - For lists with a record detail view, activating a row opens its detail popup
   directly over a dimmed, blurred backdrop. Row actions use the vertical
   ellipsis icon with no filled button background.

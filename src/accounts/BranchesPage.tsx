@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
 
@@ -36,7 +38,7 @@ export default function BranchesPage() {
         <div className="shell-panel-header">
           <h2 id="branches-title">Branches</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary">New Branch</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary">New Branch</ActionButton>
           </div>
         </div>
         <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>

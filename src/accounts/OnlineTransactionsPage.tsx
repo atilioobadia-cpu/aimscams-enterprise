@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ArrowLeft, ArrowRight, Plus, Send } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
 
@@ -60,7 +62,7 @@ export default function OnlineTransactionsPage() {
         <div className="shell-panel-header">
           <h2 id="online-transactions-title">Online transactions</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary" onClick={() => setShowInitiate(true)}>Initiate Online Transaction</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowInitiate(true)}>Initiate Online Transaction</ActionButton>
             <button type="button" className="button-secondary" onClick={() => setShowReconciliation(true)}>Online Transaction Reconciliation</button>
           </div>
         </div>
@@ -186,9 +188,9 @@ export default function OnlineTransactionsPage() {
               </fieldset>
             )}
             <div className="loan-application-actions">
-              <button type="button" className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep(initiateStep - 1)}>Back</button>
-              <button type="button" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={() => setInitiateStep(initiateStep + 1)}>Next</button>
-              <button type="button" className="button-primary" disabled>Create unavailable</button>
+              <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep(initiateStep - 1)}>Back</ActionButton>
+              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={() => setInitiateStep(initiateStep + 1)}>Next</ActionButton>
+              <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create unavailable</ActionButton>
             </div>
           </div>
         </dialog>
@@ -217,7 +219,7 @@ export default function OnlineTransactionsPage() {
                 <button type="button" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach document" title="Attach" style={{ width: '32px', height: '32px', minWidth: '32px', padding: 0, border: '1px solid #04a9f5', borderRadius: '50%', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
                 </button>
-                <button type="button" className="button-primary" disabled style={{ height: 'var(--control-height)' }}>Submit</button>
+                <ActionButton type="button" icon={<Send />} className="button-primary" disabled>Submit</ActionButton>
               </div>
             </div>
             <div className="loan-applications-table-wrap">

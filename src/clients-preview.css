@@ -14,28 +14,28 @@
 .clients-page-heading .panel-actions { gap: var(--space-2); }
 
 .clients-page-heading .panel-actions button {
-  min-height: 40px;
+  min-height: 32px;
 }
 
 .clients-page-heading .panel-actions .client-create-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  height: 40px;
-  padding: 0 var(--space-4);
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--color-blue-strong);
-  border-radius: 7px;
-  font-size: var(--font-size-base);
+  border-radius: 5px;
+  font-size: var(--font-size-small);
   font-weight: 600;
-  letter-spacing: 0.01em;
-  box-shadow: 0 2px 7px rgb(0 0 0 / 22%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
   transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .clients-page-heading .panel-actions .client-create-action:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgb(0 0 0 / 28%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
 }
 
 .clients-page-heading .panel-actions .client-create-action:active:not(:disabled) {

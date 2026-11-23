@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Save, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
+import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
@@ -222,9 +224,9 @@ export default function RoleManagementPage() {
       <PageHeader title="Roles" trail={[{ label: 'Settings' }, { label: 'Roles' }]} />
       <section className="shell-panel" aria-label="Role management">
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
-          <button type="button" className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
             New role
-          </button>
+          </ActionButton>
         </div>
 
         {forbidden ? (
@@ -281,10 +283,10 @@ export default function RoleManagementPage() {
         onClose={() => { setShowForm(false); resetForm(); }}
         footer={
           <>
-            <button type="button" className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</button>
-            <button type="submit" form="role-form" className="button-primary" disabled={saving}>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
+            <ActionButton type="submit" icon={<Save />} form="role-form" className="button-primary" disabled={saving}>
               {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-            </button>
+            </ActionButton>
           </>
         }
       >

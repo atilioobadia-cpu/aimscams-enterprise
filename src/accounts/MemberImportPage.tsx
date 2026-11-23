@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { ArrowRight, TableColumnsSplit, Upload, X } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Id', 'File', 'Batch Reference Id', 'Date', 'Status', 'Total Records', 'Uploaded Records', 'Uploaded By', 'Actions'] as const;
@@ -33,7 +34,7 @@ export default function MemberImportPage() {
           <h2 id="member-import-title">Members</h2>
           <p style={{ margin: 0, fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Import credit union members with user relationships</p>
           <div className="panel-actions">
-            <button type="button" className="button-primary" onClick={() => setShowUploadWizard(true)}>Upload Member</button>
+            <ActionButton type="button" icon={<Upload />} className="button-primary" onClick={() => setShowUploadWizard(true)}>Upload Member</ActionButton>
             <button type="button" className="button-secondary">Member Template</button>
           </div>
         </div>
@@ -125,8 +126,8 @@ export default function MemberImportPage() {
               <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: 'var(--space-2)' }}>Supported formats: CSV, Excel (.xlsx, .xls). Maximum file size: 10MB.</p>
             </div>
             <div className="loan-application-actions">
-              <button type="button" className="button-secondary" onClick={() => setShowUploadWizard(false)}>Cancel</button>
-              <button type="button" className="button-primary" disabled>Next</button>
+              <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowUploadWizard(false)}>Cancel</ActionButton>
+              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled>Next</ActionButton>
             </div>
           </div>
         </dialog>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { Plus, TableColumnsSplit } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import '../accounts/loan-applications.css';
 
 const assetTypeColumns = ['Name', 'Ledger', 'Actions'] as const;
@@ -45,7 +46,7 @@ export default function AssetTypesPage() {
         <div className="shell-panel-header">
           <h2 id="asset-types-title">Assets</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>+ Asset Type</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Asset Type</ActionButton>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>

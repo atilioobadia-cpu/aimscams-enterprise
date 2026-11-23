@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Plus, Save, X, Trash2 } from 'lucide-react';
 import { Modal } from './Modal';
+import { ActionButton } from './ActionButton';
 import { RowActionsMenu } from './RowActionsMenu';
 import { usePagedRows } from './Pagination';
 
@@ -183,7 +185,7 @@ function ResourceWorkspaceInner({
         <div className="shell-panel-header">
           <h2 id={`${storageKey}-title`}>{title}</h2>
           <div className="panel-actions">
-            {!readOnly && <button type="button" className="button-primary" onClick={openCreate}>{newLabel}</button>}
+            {!readOnly && <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>{newLabel}</ActionButton>}
           </div>
         </div>
         <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
@@ -247,9 +249,9 @@ function ResourceWorkspaceInner({
         movable
         onClose={() => { setViewing(null); setFormOpen(false); setEditingId(null); }}
         footer={viewing ? (
-          <button type="button" className="button-primary" onClick={() => setViewing(null)}>Close</button>
+          <ActionButton type="button" icon={<X />} className="button-primary" onClick={() => setViewing(null)}>Close</ActionButton>
         ) : (
-          <button type="button" className="button-primary" onClick={save}>Save</button>
+          <ActionButton type="button" icon={<Save />} className="button-primary" onClick={save}>Save</ActionButton>
         )}
       >
         {viewing ? (
@@ -321,8 +323,8 @@ function ResourceWorkspaceInner({
         onClose={() => setPendingDelete(null)}
         footer={
           <>
-            <button type="button" className="button-secondary" onClick={() => setPendingDelete(null)}>Cancel</button>
-            <button type="button" className="button-primary" onClick={confirmDelete}>Delete record</button>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setPendingDelete(null)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Trash2 />} className="button-primary" onClick={confirmDelete}>Delete record</ActionButton>
           </>
         }
       >

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
+import { ArrowLeft, ArrowRight, Plus, Save } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
+import { ActionButton } from '../ui/ActionButton';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
@@ -237,7 +239,7 @@ export default function LoanApplicationsPage() {
       <section className="shell-panel" aria-label="Loan applications">
         <div className="shell-panel-header">
           <div className="panel-actions" style={{ marginLeft: 'auto' }}>
-            <button type="button" className="button-primary" onClick={() => setShowForm(true)}>New loan application</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowForm(true)}>New loan application</ActionButton>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
@@ -449,11 +451,11 @@ export default function LoanApplicationsPage() {
               </fieldset>
 
               <div className="loan-application-actions">
-                <button type="button" className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-                <button type="button" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</button>
-                <button type="submit" className="button-primary" disabled={saving}>
+                <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
+                <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
+                <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
                   {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-                </button>
+                </ActionButton>
               </div>
             </form>
           </div>

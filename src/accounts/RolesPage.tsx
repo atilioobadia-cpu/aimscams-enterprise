@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
 
@@ -50,7 +52,7 @@ export default function RolesPage() {
         <div className="shell-panel-header">
           <h2 id="roles-title">Role Management</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary">New Role</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary">New Role</ActionButton>
           </div>
         </div>
         <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>

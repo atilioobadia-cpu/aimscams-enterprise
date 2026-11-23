@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Save, X } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
+import { ActionButton } from '../ui/ActionButton';
 import { csrfHeaders } from '../api/csrf';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
@@ -265,9 +267,9 @@ export default function UserManagementPage() {
       <section className="shell-panel" aria-label="User management">
         <div className="user-toolbar">
           <h2>Staff users</h2>
-          <button type="button" className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
             New user
-          </button>
+          </ActionButton>
         </div>
 
         {forbidden ? (
@@ -407,8 +409,8 @@ export default function UserManagementPage() {
               </fieldset>
 
               <div className="user-form-actions">
-                <button type="button" className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</button>
-                <button type="submit" className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</button>
+                <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
+                <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
               </div>
             </form>
           </div>

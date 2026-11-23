@@ -70,6 +70,10 @@ require switching to its underlying technology.
 - Give prominent page actions a relevant icon beside a visible label. Keep the
   primary action filled and the secondary action surface-based with a blue
   border or accent, using consistent spacing, shape and focus states.
+- Use the shared compact `ActionButton` pattern for create/save/cancel/submit
+  and wizard navigation. Keep action buttons at 32px with a relevant icon and
+  visible label; reserve icon-only buttons for familiar controls with an
+  accessible name.
 - Open applicable create and edit forms in a clearly titled popup, with cancel
   and save actions. Make popups movable by dragging their headers, with
   keyboard-accessible and single-pointer movement and recenter controls. Keep

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { ArrowDownToLine, Plus, Save, TableColumnsSplit, X } from 'lucide-react';
+import { ActionButton } from '../ui/ActionButton';
 import '../accounts/loan-applications.css';
 
 const collectionColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TSh)', 'Actions'] as const;
@@ -48,8 +49,8 @@ export default function BusinessAccountPage() {
         <div className="shell-panel-header">
           <h2 id="business-account-title">Business Account</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary" onClick={() => setShowAddFundsDialog(true)}>Add Funds</button>
-            <button type="button" className="button-secondary">Statement Download</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddFundsDialog(true)}>Add Funds</ActionButton>
+            <ActionButton type="button" icon={<ArrowDownToLine />} className="button-secondary">Statement Download</ActionButton>
           </div>
         </div>
 
@@ -346,8 +347,8 @@ export default function BusinessAccountPage() {
                 <label>Message<textarea></textarea></label>
               </fieldset>
               <div className="loan-application-actions">
-                <button type="button" className="button-secondary" onClick={() => setShowAddFundsDialog(false)}>Cancel</button>
-                <button type="button" className="button-primary" disabled>Save</button>
+                <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowAddFundsDialog(false)}>Cancel</ActionButton>
+                <ActionButton type="button" icon={<Save />} className="button-primary" disabled>Save</ActionButton>
               </div>
             </form>
           </div>
