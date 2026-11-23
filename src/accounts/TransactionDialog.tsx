@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-
 import '../client-preview-dialog.css';
 
 type FieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'search';
