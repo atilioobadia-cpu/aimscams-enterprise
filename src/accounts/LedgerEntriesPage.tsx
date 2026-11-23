@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { Search, TableColumnsSplit, RotateCcw, Download } from 'lucide-react';
 import { DatePicker } from '../ui/DatePicker';
+import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Entry', 'Date', 'Account', 'Debit (TSh)', 'Credit (TSh)', 'Actions'] as const;
@@ -22,6 +26,7 @@ export default function LedgerEntriesPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const { pagination } = usePagedRows([], 'Ledger entries', 'ledger entries');
 
   return (
     <>
@@ -34,39 +39,29 @@ export default function LedgerEntriesPage() {
         <div className="shell-panel-header">
           <h2 id="ledger-entries-title">Ledger entries</h2>
           <div className="panel-actions">
-            <button type="button" className="button-secondary">Download</button>
+            <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Export is unavailable until the ledger entries service is connected">Download</ActionButton>
           </div>
         </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded entries
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
+        <div className="clients-filters accounts-list-filters">
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search ledger entries</span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search ledger entries" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
-          <label>Account
-            <select value={accountFilter} onChange={(event) => { setAccountFilter(event.target.value); }}>
-              <option value="">All accounts</option>
-            </select>
-          </label>
+          <PopupSelect ariaLabel="Account filter" label="Account" value={accountFilter} options={[{ value: '', label: 'Account options unavailable' }]} onChange={setAccountFilter} floatingMenu disabled />
           <label htmlFor="ledger-entries-start-date">Start date
             <DatePicker id="ledger-entries-start-date" value={startDate} onChange={setStartDate} />
           </label>
           <label htmlFor="ledger-entries-end-date">End date
             <DatePicker id="ledger-entries-end-date" value={endDate} onChange={setEndDate} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setAccountFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setAccountFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="ledger-entry-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="ledger-entry-columns">
+          {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
+        </ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
             <thead>
@@ -79,20 +74,11 @@ export default function LedgerEntriesPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No ledger entries match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No ledger entries match the filters.</td>
               </tr>
             </tbody>
           </table>
-          <nav className="grid-footer ui-pagination" aria-label="Ledger entries pages">
-            <div className="ui-page-size">
-              <span role="status">0 of 0 ledger entries</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
+          {pagination}
         </div>
       </section>
     </>
