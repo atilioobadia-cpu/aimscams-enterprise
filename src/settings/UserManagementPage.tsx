@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Save, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
+import { Modal } from '../ui/Modal';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { csrfHeaders } from '../api/csrf';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { useToast } from '../ui/Toast';
 import './branches.css';
@@ -25,6 +28,14 @@ type UserView = {
 type RoleOption = { value: string; label: string };
 type BranchOption = { value: string; label: string };
 type LedgerOption = { value: string; label: string };
+const USER_COLUMNS = [
+  { key: 'email', label: 'Email address' },
+  { key: 'fullName', label: 'Full name' },
+  { key: 'phone', label: 'Phone number' },
+  { key: 'status', label: 'Status' },
+  { key: 'roles', label: 'Roles' },
+  { key: 'actions', label: 'Actions' },
+] as const;
 
 const COUNTRY_CODES = [{ value: '+255', label: '+255 (Tanzania)' }];
 
@@ -37,13 +48,24 @@ const BACKDATED_OPTIONS = ['Today', 'Within X days', 'Current month', 'Current y
 export default function UserManagementPage() {
   const { show } = useToast();
   const [users, setUsers] = useState<UserView[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(USER_COLUMNS.map((column) => column.key)));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(users, 'Users', 'users');
+  const filteredUsers = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return users.filter((user) => {
+      const matchesStatus = !statusFilter || (statusFilter === 'active' ? user.isActive : !user.isActive);
+      const text = [user.email, user.fullName ?? '', user.phoneNumber ?? '', ...user.roleNames].join(' ').toLowerCase();
+      return matchesStatus && (!term || text.includes(term));
+    });
+  }, [users, search, statusFilter]);
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredUsers, 'Users', 'users');
 
   const [firstName, setFirstName] = useState('');
   const [middleName, setMiddleName] = useState('');
@@ -104,18 +126,6 @@ export default function UserManagementPage() {
     void load();
     return () => controllerRef.current?.abort();
   }, [load]);
-
-  useEffect(() => {
-    if (!showForm) return;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const previousFocus = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
-    };
-  }, [showForm]);
 
   useEffect(() => {
     fetch('/api/settings/roles', { credentials: 'include' })
@@ -272,14 +282,22 @@ export default function UserManagementPage() {
           </ActionButton>
         </div>
 
+        {!forbidden && !error && !loading && <>
+          <div className="clients-filters accounts-list-filters user-list-filters">
+            <label className="clients-search accounts-search"><span className="visually-hidden">Search users</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search users" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+            <PopupSelect ariaLabel="User status filter" label="Status" value={statusFilter} options={[{ value: '', label: 'All statuses' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} onChange={(value) => { setStatusFilter(value); setPage(1); }} floatingMenu />
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setPage(1); }}>Clear filters</ActionButton>
+            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="users-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+          </div>
+          <ColumnVisibilityMenu open={showColumnMenu} id="users-columns">{USER_COLUMNS.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
+        </>}
+
         {forbidden ? (
           <ForbiddenState message="Your role cannot view users. Ask an administrator for the user view permission." />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (
           <LoadingState label="Loading users…" />
-        ) : users.length === 0 ? (
-          <EmptyState title="No users." description="No staff users are configured for this institution." />
         ) : (
           <div className="branch-table-wrap">
             <table className="branch-table">
@@ -287,24 +305,19 @@ export default function UserManagementPage() {
               <thead>
                 <tr>
                   <th scope="col" className="ui-serial-number">S/N</th>
-                  <th scope="col">Email address</th>
-                  <th scope="col">Full name</th>
-                  <th scope="col">Phone number</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Roles</th>
-                  <th scope="col">Actions</th>
+                  {USER_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.map((u, index) => (
                   <tr key={u.id}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                    <th scope="row">{u.email}</th>
-                    <td>{u.fullName || 'N/A'}</td>
-                    <td>{u.phoneNumber || 'N/A'}</td>
-                    <td>{u.isActive ? 'Active' : 'Inactive'}</td>
-                    <td>{u.roleNames.join(', ')}</td>
-                    <td>
+                    {visibleColumns.has('email') && <th scope="row">{u.email}</th>}
+                    {visibleColumns.has('fullName') && <td>{u.fullName || 'N/A'}</td>}
+                    {visibleColumns.has('phone') && <td>{u.phoneNumber || 'N/A'}</td>}
+                    {visibleColumns.has('status') && <td>{u.isActive ? 'Active' : 'Inactive'}</td>}
+                    {visibleColumns.has('roles') && <td>{u.roleNames.join(', ')}</td>}
+                    {visibleColumns.has('actions') && <td>
                       <span className="resource-row-actions">
                         <RowActionsMenu
                           ariaLabel={`Actions for user ${u.email}`}
@@ -315,9 +328,10 @@ export default function UserManagementPage() {
                           }]}
                         />
                       </span>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
+                {visibleRows.length === 0 && <tr><td colSpan={USER_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="user-empty-cell">{search || statusFilter ? 'No users match these filters.' : 'No staff users are configured for this institution.'}</td></tr>}
               </tbody>
             </table>
             {pagination}
@@ -325,17 +339,21 @@ export default function UserManagementPage() {
         )}
       </section>
 
-      {showForm && (
-        <dialog ref={dialogRef} className="user-editor" aria-labelledby="user-editor-title" onCancel={(event) => { event.preventDefault(); if (!saving) { setShowForm(false); resetForm(); } }}>
-          <div className="user-editor-header">
-            <div>
-              <h2 id="user-editor-title">{editingId ? 'Edit user' : 'New user'}</h2>
-              <p>Fields marked * are required.</p>
-            </div>
-            <button type="button" className="user-editor-close" onClick={() => { if (!saving) { setShowForm(false); resetForm(); } }} aria-label="Close dialog" title="Close">&times;</button>
-          </div>
+      <Modal
+        title={editingId ? 'Edit user' : 'New user'}
+        open={showForm}
+        className="user-editor"
+        onClose={() => { if (!saving) { setShowForm(false); resetForm(); } }}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
+            <ActionButton type="submit" icon={<Save />} form="user-form" className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
+          </>
+        )}
+      >
           <div className="user-editor-body">
-            <form onSubmit={handleSubmit}>
+            <p className="user-editor-note">Fields marked * are required.</p>
+            <form id="user-form" onSubmit={handleSubmit}>
               <fieldset className="user-details">
                 <legend>User details</legend>
                 <label>Name *<input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
@@ -411,14 +429,9 @@ export default function UserManagementPage() {
                 )}
               </fieldset>
 
-              <div className="user-form-actions">
-                <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
-                <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
-              </div>
             </form>
           </div>
-        </dialog>
-      )}
+      </Modal>
     </>
   );
 }
