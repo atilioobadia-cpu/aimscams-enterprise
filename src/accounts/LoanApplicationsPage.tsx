@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
-import { ArrowLeft, ArrowRight, Plus, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, Save, Search, X } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
 import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { closeDialogWithMotion } from '../ui/dialogMotion';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
@@ -93,6 +96,7 @@ export default function LoanApplicationsPage() {
   const [remarks, setRemarks] = useState('');
 
   const controllerRef = useRef<AbortController | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const ALL_COLUMNS = ['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
 
   const query = search.trim().toLocaleLowerCase();
@@ -151,6 +155,32 @@ export default function LoanApplicationsPage() {
     return () => controllerRef.current?.abort();
   }, [load]);
 
+  useEffect(() => {
+    if (showForm && dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+    }
+  }, [showForm]);
+
+  function closeApplicationForm() {
+    closeDialogWithMotion(dialogRef.current, () => {
+      setShowForm(false);
+      resetForm();
+    });
+  }
+
+  function advanceStep() {
+    const activeStep = dialogRef.current?.querySelectorAll<HTMLFieldSetElement>('fieldset')[step];
+    const invalidField = activeStep?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      'input:invalid, select:invalid, textarea:invalid',
+    );
+    if (invalidField) {
+      invalidField.focus();
+      invalidField.reportValidity();
+      return;
+    }
+    setStep((current) => Math.min(current + 1, sections.length - 1));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -194,8 +224,7 @@ export default function LoanApplicationsPage() {
         throw new Error(err?.error || 'Failed to create application.');
       }
       show('Application created.', 'success');
-      setShowForm(false);
-      resetForm();
+      closeApplicationForm();
       void load();
     } catch (err) {
       show(err instanceof Error ? err.message : 'Failed to create application.', 'error');
@@ -237,55 +266,83 @@ export default function LoanApplicationsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Loan applications">
-        <div className="shell-panel-header">
-          <div className="panel-actions" style={{ marginLeft: 'auto' }}>
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowForm(true)}>New loan application</ActionButton>
+        <div className="loan-applications-toolbar">
+          <div className="loan-applications-tabs" role="tablist" aria-label="Application status">
+            {(['pending', 'approved', 'all'] as const).map((t) => {
+              const label = t === 'pending' ? 'Pending' : t === 'approved' ? 'Approved' : 'All';
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  className={tab === t ? 'is-active' : ''}
+                  onClick={() => { setTab(t); setPage(1); }}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowForm(true)}>
+            New application
+          </ActionButton>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
-          {(['pending', 'approved', 'all'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setPage(1); }}>
-              {t === 'pending' ? 'Pending' : t === 'approved' ? 'Approved' : 'All'}
-            </button>
-          ))}
-        </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded applications
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+        <div className="clients-filters accounts-list-filters">
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search loan applications</span>
+            <div className="clients-search-field">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" value={search} placeholder="Search applications" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </div>
           </label>
-          <label>Product
-            <select value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setPage(1); }}>
-              <option value="">All products</option>
-              {products.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>Loan officer
-            <select value={officerFilter} onChange={(event) => { setOfficerFilter(event.target.value); setPage(1); }}>
-              <option value="">All officers</option>
-              {officers.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>Stage
-            <select value={stageFilter} onChange={(event) => { setStageFilter(event.target.value); setPage(1); }}>
-              <option value="">All stages</option>
-              {stages.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <button type="button" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStageFilter(''); setPage(1); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <PopupSelect
+            ariaLabel="Product filter"
+            label="Product"
+            value={productFilter}
+            options={[{ value: '', label: 'All products' }, ...products.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setProductFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <PopupSelect
+            ariaLabel="Loan officer filter"
+            label="Loan officer"
+            value={officerFilter}
+            options={[{ value: '', label: 'All officers' }, ...officers.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setOfficerFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <PopupSelect
+            ariaLabel="Stage filter"
+            label="Stage"
+            value={stageFilter}
+            options={[{ value: '', label: 'All stages' }, ...stages.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setStageFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <button type="button" className="button-secondary" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStageFilter(''); setPage(1); }}>
+            Clear filters
+          </button>
+          <button
+            type="button"
+            className="button-secondary accounts-columns-toggle"
+            onClick={() => setShowColumnMenu((v) => !v)}
+            aria-label="Show or hide columns"
+            title="Columns"
+            aria-expanded={showColumnMenu}
+            aria-controls="loan-application-columns"
+          >
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="loan-application-columns">
+          {ALL_COLUMNS.map((column) => (
+            <label key={column} className="clients-column-option">
+              <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+              {column}
+            </label>
+          ))}
+        </ColumnVisibilityMenu>
 
         {forbidden ? (
           <ForbiddenState message="Your role cannot view loan applications." />
@@ -365,14 +422,17 @@ export default function LoanApplicationsPage() {
       </section>
 
       {showForm && (
-        <dialog className="loan-application-dialog" open>
+        <dialog
+          ref={dialogRef}
+          className="loan-application-dialog"
+          onCancel={(event) => { event.preventDefault(); closeApplicationForm(); }}
+        >
           <div className="loan-application-header">
             <h2>New loan application</h2>
-            <button type="button" className="loan-application-close" onClick={() => setShowForm(false)} aria-label="Close" title="Close">&times;</button>
+            <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
           </div>
           <div className="loan-application-body">
-            <form onSubmit={handleSubmit}>
-              <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
+            <form id="loan-application-form" onSubmit={handleSubmit}>
               <fieldset className="loan-application-fields" hidden={step !== 0}>
                 <legend>Application details</legend>
                 <label>Client/Member *<input value={memberName} onChange={(e) => setMemberName(e.target.value)} required /></label>
@@ -380,27 +440,23 @@ export default function LoanApplicationsPage() {
                 <label>Principal Amount (TSh) *<input type="number" value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
                 <label>Tenure *<input type="number" value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <label>Tenure period
-                  <select value={tenurePeriod} onChange={(e) => setTenurePeriod(e.target.value)}>
-                    {TENURE_PERIODS.map((t) => (<option key={t.value} value={t.value}>{t.label}</option>))}
-                  </select>
+                  <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} />
                 </label>
                 <label>Interest Rate *<input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} required /></label>
-                <label>Interest Rate Period
-                  <select value={interestRatePeriod} onChange={(e) => setInterestRatePeriod(e.target.value)}>
-                    {INTEREST_RATE_PERIODS.map((t) => (<option key={t.value} value={t.value}>{t.label}</option>))}
-                  </select>
+                <label>Interest rate period
+                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
                 </label>
-                <label>Interest Calculation Method
-                  <select value={calcMethod} onChange={(e) => setCalcMethod(e.target.value)}>
-                    {INTEREST_METHODS.map((t) => (<option key={t.value} value={t.value}>{t.label}</option>))}
-                  </select>
+                <label>Interest calculation method
+                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} />
                 </label>
                 <label>Grace Period<input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
-                <label>Interest On Grace Period
-                  <select value={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.value)}>
-                    <option value="False">False</option>
-                    <option value="True">True</option>
-                  </select>
+                <label>Interest on grace period
+                  <PopupSelect
+                    ariaLabel="Interest on grace period"
+                    value={interestOnGrace}
+                    options={[{ value: 'False', label: 'No' }, { value: 'True', label: 'Yes' }]}
+                    onChange={setInterestOnGrace}
+                  />
                 </label>
               </fieldset>
 
@@ -424,11 +480,16 @@ export default function LoanApplicationsPage() {
               <fieldset className="loan-application-fields" hidden={step !== 3}>
                 <legend>Payment destination</legend>
                 <label>Destination
-                  <select value={paymentDestination} onChange={(e) => setPaymentDestination(e.target.value)}>
-                    <option value="CASH">Cash at branch</option>
-                    <option value="BANK">Bank transfer</option>
-                    <option value="MNO">Mobile money</option>
-                  </select>
+                  <PopupSelect
+                    ariaLabel="Payment destination"
+                    value={paymentDestination}
+                    options={[
+                      { value: 'CASH', label: 'Cash at branch' },
+                      { value: 'BANK', label: 'Bank transfer' },
+                      { value: 'MNO', label: 'Mobile money' },
+                    ]}
+                    onChange={setPaymentDestination}
+                  />
                 </label>
                 {paymentDestination === 'BANK' && (
                   <>
@@ -453,11 +514,15 @@ export default function LoanApplicationsPage() {
               </fieldset>
 
               <div className="loan-application-actions">
+                <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeApplicationForm}>Cancel</ActionButton>
                 <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-                <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
-                <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
-                  {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-                </ActionButton>
+                {step < sections.length - 1 ? (
+                  <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
+                ) : (
+                  <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving}>
+                    {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save application'}
+                  </ActionButton>
+                )}
               </div>
             </form>
           </div>

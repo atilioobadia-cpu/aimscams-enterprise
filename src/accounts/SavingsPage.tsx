@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { Modal } from '../ui/Modal';
+import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -216,46 +220,64 @@ export default function SavingsPage() {
         <div className="shell-panel-header">
           <h2 id="savings-title">Savings accounts</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary" onClick={openCreate}>New savings account</button>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
           </div>
         </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded accounts
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+        <div className="clients-filters accounts-list-filters">
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search savings accounts</span>
+            <div className="clients-search-field">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </div>
           </label>
-          <label>Type
-            <select value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }}>
-              <option value="">All types</option>
-              {types.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>Status
-            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
-              <option value="">All statuses</option>
-              {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>Product
-            <select value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setPage(1); }}>
-              <option value="">All products</option>
-              {products.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setStatusFilter(''); setProductFilter(''); setPage(1); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <PopupSelect
+            ariaLabel="Account type filter"
+            label="Type"
+            value={typeFilter}
+            options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setTypeFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <PopupSelect
+            ariaLabel="Account status filter"
+            label="Status"
+            value={statusFilter}
+            options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setStatusFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <PopupSelect
+            ariaLabel="Savings product filter"
+            label="Product"
+            value={productFilter}
+            options={[{ value: '', label: 'All products' }, ...products.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setProductFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <button type="button" className="button-secondary" onClick={() => { setSearch(''); setTypeFilter(''); setStatusFilter(''); setProductFilter(''); setPage(1); }}>
+            Clear filters
+          </button>
+          <button
+            type="button"
+            className="button-secondary accounts-columns-toggle"
+            onClick={() => setShowColumnMenu((v) => !v)}
+            aria-label="Show or hide columns"
+            title="Columns"
+            aria-expanded={showColumnMenu}
+            aria-controls="savings-columns"
+          >
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="savings-columns">
+          {ALL_COLUMNS.map((column) => (
+            <label key={column} className="clients-column-option">
+              <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+              {column}
+            </label>
+          ))}
+        </ColumnVisibilityMenu>
         {forbidden ? (
           <ForbiddenState message="Your role cannot view savings accounts." />
         ) : error ? (
@@ -346,9 +368,12 @@ export default function SavingsPage() {
         movable
         onClose={closeForm}
         footer={
-          <button type="button" className="button-primary" onClick={() => void save()} disabled={saving}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeForm}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => void save()} disabled={saving}>
+              {saving ? 'Saving…' : 'Save account'}
+            </ActionButton>
+          </>
         }
       >
         <form className="resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -370,18 +395,25 @@ export default function SavingsPage() {
           </label>
           <label className="resource-field">
             <span>Type</span>
-            <select className="input" value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value })}>
-              <option value="Savings">Savings</option>
-              <option value="Current">Current</option>
-              <option value="Deposit">Deposit</option>
-            </select>
+            <PopupSelect
+              ariaLabel="Account type"
+              value={draft.type}
+              options={[
+                { value: 'Savings', label: 'Savings' },
+                { value: 'Current', label: 'Current' },
+                { value: 'Deposit', label: 'Deposit' },
+              ]}
+              onChange={(value) => setDraft({ ...draft, type: value })}
+            />
           </label>
           <label className="resource-field">
             <span>Status</span>
-            <select className="input" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
+            <PopupSelect
+              ariaLabel="Account status"
+              value={draft.status}
+              options={[{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]}
+              onChange={(value) => setDraft({ ...draft, status: value })}
+            />
           </label>
         </form>
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
@@ -392,7 +424,7 @@ export default function SavingsPage() {
         open={viewing !== null}
         movable
         onClose={() => setViewing(null)}
-        footer={<button type="button" className="button-primary" onClick={() => setViewing(null)}>Close</button>}
+        footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setViewing(null)}>Close</ActionButton>}
       >
         <dl className="resource-details">
           <div><dt>Account number</dt><dd>{viewing?.accountNumber}</dd></div>
@@ -412,12 +444,12 @@ export default function SavingsPage() {
         onClose={() => setPendingDelete(null)}
         footer={
           <>
-            <button type="button" className="button-secondary" onClick={() => setPendingDelete(null)}>Cancel</button>
-            <button type="button" className="button-primary" onClick={() => void confirmDelete()} disabled={saving}>Delete account</button>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setPendingDelete(null)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Trash2 />} className="button-primary" onClick={() => void confirmDelete()} disabled={saving}>Delete account</ActionButton>
           </>
         }
       >
-        <p>Delete {pendingDelete?.accountNumber}? This uses the connected savings account endpoint.</p>
+        <p>Delete savings account {pendingDelete?.accountNumber}? This action cannot be undone.</p>
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
       </Modal>
     </>

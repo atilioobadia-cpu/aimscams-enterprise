@@ -310,3 +310,162 @@
   .loan-application-header::after { flex-basis: 76px; width: 76px; height: 20px; }
   .loan-application-close { width: 26px; height: 26px; min-height: 26px; }
 }
+
+/* Accounts: shared list and wizard polish. */
+.loan-applications-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+
+.loan-applications-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.loan-applications-tabs button {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.loan-applications-tabs button:hover { background: var(--color-hover); color: var(--color-text); }
+.loan-applications-tabs button.is-active { border-color: var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
+.loan-applications-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.accounts-list-filters {
+  display: grid;
+  align-items: end;
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+  grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(132px, 1fr)) auto 36px;
+  gap: var(--space-2);
+  margin: 0 !important;
+  padding: var(--space-3) var(--space-4);
+}
+
+.accounts-list-filters > label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+.accounts-list-filters .ui-popup-select { min-width: 0; font-size: var(--font-size-small); }
+.accounts-list-filters .ui-popup-select-label { color: var(--color-text-muted); }
+.accounts-list-filters .ui-popup-select-control { width: 100%; }
+.accounts-list-filters .clients-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+.accounts-list-filters .clients-search-field:focus-within {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent);
+}
+.accounts-list-filters .clients-search-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+.accounts-list-filters .clients-search-field input::placeholder { color: var(--color-text-dim); opacity: 1; }
+.accounts-list-filters .clients-search-field input:focus-visible { outline: 0; }
+.accounts-search { min-width: 0; }
+.accounts-search .clients-search-field { width: 100%; }
+.accounts-list-filters .accounts-columns-toggle { width: 36px; min-width: 36px; padding: 0; }
+
+.loan-application-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.loan-application-body fieldset,
+.loan-application-fields {
+  margin: 0;
+  padding: 8px 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+}
+
+.loan-application-fields { gap: 10px 16px; }
+.loan-application-fields:focus-within { background: transparent; }
+.loan-application-body legend { padding: 0 0 2px; }
+.loan-application-body legend::before { content: none; }
+.loan-application-body label { gap: var(--space-2); }
+.loan-application-body .ui-popup-select { width: 100%; min-width: 0; }
+.loan-application-body .ui-popup-select-control { width: 100%; height: 32px; }
+.loan-application-body .ui-popup-select-trigger { min-height: 30px; }
+.loan-application-body .ui-popup-select-menu { z-index: 1000; }
+
+@media (max-width: 1024px) {
+  .accounts-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .accounts-list-filters .accounts-search { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .loan-applications-toolbar { align-items: stretch; flex-direction: column; padding: var(--space-3); }
+  .loan-applications-toolbar > .ui-action-button { align-self: flex-start; }
+  .loan-applications-tabs { display: flex; width: 100%; }
+  .loan-applications-tabs button { flex: 1; padding: 0 var(--space-2); }
+  .accounts-list-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--space-3); }
+  .accounts-list-filters .accounts-search { grid-column: 1 / -1; }
+  .loan-application-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .loan-application-fields { grid-template-columns: 1fr; }
+  .loan-application-actions { justify-content: flex-start; }
+  .loan-application-actions::before { flex-basis: 100%; }
+}
+
+/* Keep account status tabs and secondary filters distinct from primary actions. */
+.shell-main .loan-applications-toolbar .loan-applications-tabs button:not(.is-active) {
+  border-color: var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+}
+.shell-main .loan-applications-toolbar .loan-applications-tabs button:not(.is-active):hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-4);
+  color: var(--color-text);
+}
+.shell-main .loan-applications-toolbar .loan-applications-tabs button.is-active {
+  border-color: var(--color-blue-strong);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+}
+.shell-main .accounts-list-filters button.button-secondary {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+.shell-main .accounts-list-filters button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue);
+  background: var(--color-surface-4);
+  color: var(--color-text);
+}

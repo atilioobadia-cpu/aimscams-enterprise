@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { TableColumnsSplit } from 'lucide-react';
+import { TableColumnsSplit, Search } from 'lucide-react';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -104,55 +106,80 @@ export default function LoansPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Loans">
-        <div className="shell-panel-header">
-          <h2 id="loans-title">Loans</h2>
-          <div className="panel-actions">
+        <div className="loan-applications-toolbar">
+          <div className="loan-applications-tabs" role="tablist" aria-label="Loan status">
+            {(['active', 'new', 'closed'] as const).map((t) => {
+              const label = t === 'active' ? 'Active' : t === 'new' ? 'New' : 'Closed';
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  className={tab === t ? 'is-active' : ''}
+                  onClick={() => { setTab(t); setPage(1); }}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
-          {(['active', 'new', 'closed'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setPage(1); }}>
-              {t === 'active' ? 'Active' : t === 'new' ? 'New' : 'Closed'}
-            </button>
-          ))}
-        </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded loans
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+        <div className="clients-filters accounts-list-filters">
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search loans</span>
+            <div className="clients-search-field">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" value={search} placeholder="Search loans" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </div>
           </label>
-          <label>Product
-            <select value={productFilter} onChange={(event) => { setProductFilter(event.target.value); setPage(1); }}>
-              <option value="">All products</option>
-              {products.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>Loan officer
-            <select value={officerFilter} onChange={(event) => { setOfficerFilter(event.target.value); setPage(1); }}>
-              <option value="">All officers</option>
-              {officers.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>Status
-            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
-              <option value="">All statuses</option>
-              {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-          <button type="button" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStatusFilter(''); setPage(1); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <PopupSelect
+            ariaLabel="Product filter"
+            label="Product"
+            value={productFilter}
+            options={[{ value: '', label: 'All products' }, ...products.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setProductFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <PopupSelect
+            ariaLabel="Loan officer filter"
+            label="Loan officer"
+            value={officerFilter}
+            options={[{ value: '', label: 'All officers' }, ...officers.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setOfficerFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <PopupSelect
+            ariaLabel="Status filter"
+            label="Status"
+            value={statusFilter}
+            options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setStatusFilter(value); setPage(1); }}
+            floatingMenu
+          />
+          <button type="button" className="button-secondary" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStatusFilter(''); setPage(1); }}>
+            Clear filters
+          </button>
+          <button
+            type="button"
+            className="button-secondary accounts-columns-toggle"
+            onClick={() => setShowColumnMenu((v) => !v)}
+            aria-label="Show or hide columns"
+            title="Columns"
+            aria-expanded={showColumnMenu}
+            aria-controls="loan-columns"
+          >
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="loan-columns">
+          {ALL_COLUMNS.map((column) => (
+            <label key={column} className="clients-column-option">
+              <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+              {column}
+            </label>
+          ))}
+        </ColumnVisibilityMenu>
 
         {forbidden ? (
           <ForbiddenState message="Your role cannot view loans." />
