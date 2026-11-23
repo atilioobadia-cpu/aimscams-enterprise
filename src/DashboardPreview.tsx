@@ -348,14 +348,13 @@ export default function DashboardPreview() {
     <>
       <div className="shell-heading">
         <div>
-          <h1>Dashboard</h1>
+          <h1 id="dashboard-title">Dashboard</h1>
           <p>Live activity from your permitted branch scope</p>
         </div>
       </div>
       <section className="shell-panel dashboard-home" aria-labelledby="dashboard-title">
         <div className="shell-panel-header dashboard-home-header">
           <div>
-            <h2 id="dashboard-title">Dashboard</h2>
             <p>{formattedUpdated ? 'Last updated ' + formattedUpdated : 'Current branch summary'}</p>
           </div>
           <button type="button" className="button-secondary dashboard-refresh" onClick={() => void loadReport()} disabled={loading}>
@@ -365,15 +364,26 @@ export default function DashboardPreview() {
         </div>
         <div className="dashboard-tabs" role="tablist" aria-label="Dashboard views">
           {views.map((item) => (
-            <button key={item} type="button" role="tab" aria-selected={view === item} aria-pressed={view === item}
+            <button key={item} id={`dashboard-tab-${item.toLowerCase()}`} type="button" role="tab"
+              aria-selected={view === item} aria-controls={`dashboard-panel-${item.toLowerCase()}`} tabIndex={view === item ? 0 : -1}
               className={'dashboard-tab' + (view === item ? ' is-active' : '')}
-              onClick={() => setView(item)}>{item}</button>
+              onClick={() => setView(item)}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                event.preventDefault();
+                const currentIndex = views.indexOf(item);
+                const offset = event.key === 'ArrowRight' ? 1 : -1;
+                const nextIndex = (currentIndex + offset + views.length) % views.length;
+                setView(views[nextIndex]);
+                document.getElementById(`dashboard-tab-${views[nextIndex].toLowerCase()}`)?.focus();
+              }}>{item}</button>
           ))}
         </div>
-        {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
-          forbidden && !report ? <ForbiddenState message="Your role does not grant access to dashboard data." /> :
-            error && !report ? <ErrorState title="Dashboard unavailable" message={error} onRetry={() => void loadReport()} /> :
-              <div className="dashboard-content">
+        <div id={`dashboard-panel-${view.toLowerCase()}`} role="tabpanel" aria-labelledby={`dashboard-tab-${view.toLowerCase()}`} tabIndex={0}>
+          {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
+            forbidden && !report ? <ForbiddenState message="Your role does not grant access to dashboard data." /> :
+              error && !report ? <ErrorState title="Dashboard unavailable" message={error} onRetry={() => void loadReport()} /> :
+                <div className="dashboard-content">
                 {error && report && <p className="dashboard-inline-error" role="status">{error} Showing the last successfully loaded report.</p>}
                 {!error && <p className="dashboard-scope-note" role="status">
                   {report?.metrics.totalMembers.value === '0' ? 'No records in your current branch scope.' : 'Showing records in your permitted branch scope.'}
@@ -404,7 +414,8 @@ export default function DashboardPreview() {
                     );
                   })}
                 </div>
-              </div>}
+                </div>}
+        </div>
       </section>
     </>
   );

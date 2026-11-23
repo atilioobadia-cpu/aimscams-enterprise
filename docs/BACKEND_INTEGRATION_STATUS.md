@@ -28,7 +28,7 @@
 | Operations: Requests, Messages, Run campaign, Active campaigns, Business account | No matching API endpoints/entities are present | Not wired |
 | Import: Member, Account, Transaction | No import template, upload, validation, batch, or posting endpoints are present | Not wired |
 | Settings: Policies, Auto debit, Services | No corresponding endpoints/entities are present | Not wired |
-| Dashboard | Dashboard member and report summary endpoints exist | Deferred per the agreed page order |
+| Dashboard | Uses `/api/dashboard/reports` for supported member/loan summary values; the Overview, Members, and Loans views reuse the returned scope data | Connected for available summary data; collections, savings/share balances, defaults, and PAR remain unavailable until their source records and calculation rules exist |
 
 ## Chart of accounts change in progress
 
@@ -47,6 +47,13 @@
 - Migration `20261124090000_AddInterBranchLedgerSetting` adds the nullable UUID field. Apply this migration before exercising the new route against a database. This environment has no installed .NET SDK, so backend compilation and migration execution could not be verified here.
 - Visible Chrome at `/settings/accounting-settings` showed the ledger selector populated from active COA records and the new institution-level persistence label. The selector was opened for review; no ledger was selected or saved.
 - Policies, Auto debit, and Services still have no corresponding API/entity support; their list and create controls remain clearly unavailable rather than saving browser-only data.
+
+## Dashboard review
+
+- The duplicate Dashboard heading inside the summary panel was removed; the page now has one h1.
+- Overview, Members, and Loans are keyboard-operable tabs with a linked content panel. The dashboard has no search or filter controls; it presents branch-scoped summary metrics and charts.
+- Visible Chrome at `/dashboard` confirmed the three tabs and the available database-backed values. Unavailable funds-in/out, savings/share balances, default classifications, and PAR panels explain their missing data or unapproved calculation basis.
+- The supplied TRA manual does not include a comparable analytics dashboard screen, so dashboard presentation is checked against AIMSCAMS tokens and the shared compact page/card patterns; dashboard parity with the PDF remains unscored.
 
 ## Safe integration sequence
 
