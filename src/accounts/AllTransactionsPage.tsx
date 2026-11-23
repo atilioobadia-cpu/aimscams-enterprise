@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { Search, TableColumnsSplit, RotateCcw } from 'lucide-react';
 import { DatePicker } from '../ui/DatePicker';
+import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Date', 'Session Date', 'Member Name', 'Transaction Number', 'Account Number', 'Type', 'Amount (TSh minor units)', 'Transaction Status', 'Transaction Reference ID', 'Product Name', 'Source', 'Comment', 'User', 'Actions'] as const;
@@ -23,6 +27,7 @@ export default function AllTransactionsPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const { pagination } = usePagedRows([], 'All transactions', 'transactions');
 
   return (
     <>
@@ -37,47 +42,29 @@ export default function AllTransactionsPage() {
           <div className="panel-actions">
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
-        </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search loaded transactions
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
+        <div className="clients-filters accounts-list-filters all-transaction-filters">
+          <label className="clients-search accounts-search">
+            <span className="visually-hidden">Search all transactions</span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
-          <label>Status
-            <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); }}>
-              <option value="">All statuses</option>
-              <option value="POSTED">Posted</option>
-              <option value="PENDING">Pending</option>
-              <option value="FAILED">Failed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-          </label>
-          <label>Type
-            <select value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); }}>
-              <option value="">All types</option>
-            </select>
-          </label>
+          <PopupSelect ariaLabel="Status filter" label="Status" value={statusFilter} options={[
+            { value: '', label: 'All statuses' }, { value: 'POSTED', label: 'Posted' }, { value: 'PENDING', label: 'Pending' }, { value: 'FAILED', label: 'Failed' }, { value: 'CANCELLED', label: 'Cancelled' },
+          ]} onChange={setStatusFilter} floatingMenu />
+          <PopupSelect ariaLabel="Transaction type filter" label="Type" value={typeFilter} options={[{ value: '', label: 'All types' }]} onChange={setTypeFilter} floatingMenu />
           <label htmlFor="all-transactions-start-date">Start date
             <DatePicker id="all-transactions-start-date" value={startDate} onChange={setStartDate} />
           </label>
           <label htmlFor="all-transactions-end-date">End date
             <DatePicker id="all-transactions-end-date" value={endDate} onChange={setEndDate} />
           </label>
-          <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); setTypeFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setTypeFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="all-transaction-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
+        <ColumnVisibilityMenu open={showColumnMenu} id="all-transaction-columns">
+          {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
+        </ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
             <thead>
@@ -90,20 +77,11 @@ export default function AllTransactionsPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions match the filters.</td>
               </tr>
             </tbody>
           </table>
-          <nav className="grid-footer ui-pagination" aria-label="All transactions pages">
-            <div className="ui-page-size">
-              <span role="status">0 of 0 transactions</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
+          {pagination}
         </div>
       </section>
     </>
