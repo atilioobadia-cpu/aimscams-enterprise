@@ -6,6 +6,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import '../accounts/loan-applications.css';
+import './business-account-page.css';
 
 const collectionColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TSh)', 'Actions'] as const;
 const quickLoanColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TSh)', 'Actions'] as const;
@@ -71,7 +72,7 @@ export default function BusinessAccountPage() {
             <span>Status: <strong>—</strong></span>
           </div>
           <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginBottom: 'var(--space-1)' }}>
-            Wallet status and balances will appear when the Business Account service is connected.
+            The Business Account service is not connected. Account details, balances, settlements, and transaction history will appear here when it is available.
           </div>
           <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>
             Settlement details will appear here when available.
@@ -122,7 +123,7 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={collectionColumns.filter((column) => colVisible(visibleCollectionColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions available.</td>
+                    <td colSpan={collectionColumns.filter((column) => colVisible(visibleCollectionColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Collections and disbursements will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -154,7 +155,7 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={quickLoanColumns.filter((column) => colVisible(visibleQuickLoanColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions available.</td>
+                    <td colSpan={quickLoanColumns.filter((column) => colVisible(visibleQuickLoanColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Quick loan transactions will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -190,7 +191,7 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={expenditureColumns.filter((column) => colVisible(visibleExpenditureColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No expenditure records available.</td>
+                    <td colSpan={expenditureColumns.filter((column) => colVisible(visibleExpenditureColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Expenditure records will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -222,7 +223,7 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={transactionColumns.filter((column) => colVisible(visibleTransactionColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions available.</td>
+                    <td colSpan={transactionColumns.filter((column) => colVisible(visibleTransactionColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Business account transactions will appear when the service is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -278,7 +279,7 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={invoiceColumns.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No invoices available.</td>
+                    <td colSpan={invoiceColumns.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Invoices will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -295,11 +296,12 @@ export default function BusinessAccountPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowAddFundsDialog(false)}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Adding funds is unavailable until the Business Account API is connected">Save unavailable</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Adding funds is unavailable until the Business Account API is connected">Add funds</ActionButton>
           </>
         )}
       >
-              <fieldset className="loan-application-fields">
+              <p className="business-account-service-note" role="status">Adding funds is unavailable until the Business Account API is connected. This form will not submit or move money.</p>
+              <fieldset className="loan-application-fields business-account-fund-fields">
                 <legend>Add funds</legend>
                 <PopupSelect ariaLabel="Transaction type" label="Transaction type *" value={fundType} options={[
                   { value: 'TOP_UP', label: 'Top up' }, { value: 'DEPOSIT', label: 'Deposit' }, { value: 'QUICK_LOAN_TOP_UP', label: 'Quick loan top up' },
