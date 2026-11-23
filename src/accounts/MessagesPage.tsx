@@ -54,7 +54,6 @@ export default function MessagesPage() {
       <div className="shell-heading"><div><h1>Message service</h1></div></div>
       <section className="shell-panel" aria-label="Message service">
         <div className="shell-panel-header">
-          <h2 id="messages-title">Message service</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<RefreshCw />} className="button-secondary" disabled title="Refresh is unavailable until the messaging service is connected">Refresh</ActionButton>
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowCreateTemplateDialog(true)}>Create template</ActionButton>
@@ -70,9 +69,9 @@ export default function MessagesPage() {
             <small>Message logs, templates, delivery status, and credit balances will appear when the messaging service is connected.</small>
         </div>
 
-        <div className="message-tabs" role="tablist" aria-label="Message service views">
+        <div className="message-tabs" role="group" aria-label="Message service views">
           {(Object.keys(tabLabels) as MessageTab[]).map((key) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(key); setShowColumnMenu(false); clearFilters(); }}>
+            <button key={key} type="button" aria-pressed={tab === key} className={tab === key ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(key); setShowColumnMenu(false); clearFilters(); }}>
               {tabLabels[key]}
             </button>
           ))}
