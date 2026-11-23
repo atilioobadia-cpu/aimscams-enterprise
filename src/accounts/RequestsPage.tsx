@@ -35,10 +35,6 @@ export default function RequestsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Requests">
-        <div className="shell-panel-header">
-          <h2 id="requests-title">Requests</h2>
-        </div>
-
         <div className="requests-service-note" role="status">
           <Info size={18} aria-hidden="true" />
           <div>
@@ -47,13 +43,14 @@ export default function RequestsPage() {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
-          {(['assigned', 'active', 'all'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
-              {t === 'assigned' ? 'Assigned Requests' : t === 'active' ? 'Active Requests' : 'All Requests'}
-            </button>
-          ))}
+        <div className="loan-applications-toolbar">
+          <div className="loan-applications-tabs" role="group" aria-label="Request views">
+            {(['assigned', 'active', 'all'] as const).map((t) => (
+              <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
+                {t === 'assigned' ? 'Assigned requests' : t === 'active' ? 'Active requests' : 'All requests'}
+              </button>
+            ))}
+          </div>
         </div>
 
             <div className="clients-filters accounts-list-filters">
