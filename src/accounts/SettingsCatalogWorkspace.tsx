@@ -35,20 +35,20 @@ export function SettingsCatalogWorkspace({ id, title, description, columns = [],
         {tabs.map((tab) => <button type="button" role="tab" aria-selected={activeTab === tab.id} className={activeTab === tab.id ? 'is-active' : ''} key={tab.id} onClick={() => { setActiveTab(tab.id); setSearch(''); setShowColumns(false); }}>{tab.label}</button>)}
       </div>}
       <div className="clients-filters accounts-list-filters settings-catalog-filters">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search {title.toLowerCase()}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search ${title.toLowerCase()}`} onChange={(event) => setSearch(event.target.value)} /></span></label>
+        <label className="clients-search accounts-search"><span className="visually-hidden">Search {title.toLowerCase()}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search unavailable until ${title.toLowerCase()} service is connected`} onChange={(event) => setSearch(event.target.value)} disabled /></span></label>
         <PopupSelect ariaLabel={`${title} status filter`} label="Status" value="" options={[{ value: '', label: 'All statuses' }]} onChange={() => undefined} floatingMenu disabled />
-        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clear}>Clear filters</ActionButton>
+        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clear} disabled>Clear filters</ActionButton>
         <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumns((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={columnMenuId}><TableColumnsSplit size={16} aria-hidden="true" /></button>
       </div>
       <ColumnVisibilityMenu open={showColumns} id={columnMenuId}>{activeColumns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table">
           <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{activeColumns.filter((column) => visibleColumns.has(column.key)).map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead>
-          <tbody><tr><td colSpan={count + 1} className="settings-catalog-empty">{search ? 'No records match this search.' : `No ${title.toLowerCase()} records are available yet.`}</td></tr></tbody>
+          <tbody><tr><td colSpan={count + 1} className="settings-catalog-empty">{title} records will appear here when the backend service is connected.</td></tr></tbody>
         </table>
         {pagination}
       </div>
-      <p className="settings-catalog-source">Backend integration pending</p>
+      <p className="settings-catalog-source">This workspace is read-only until its backend service is connected. Changes are not saved here yet.</p>
     </section>
   </>;
 }
