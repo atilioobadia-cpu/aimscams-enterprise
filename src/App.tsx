@@ -17,6 +17,7 @@ import SavingsProductFormPage from './settings/SavingsProductFormPage';
 import LoanEditPage from './accounts/LoanEditPage';
 import LoanApplicationsPage from './accounts/LoanApplicationsPage';
 import LoanApplicationEditPage from './accounts/LoanApplicationEditPage';
+import TellerPage from './accounts/TellerPage';
 import StaffAccess from './StaffAccess';
 import {
   AccountingReportsWorkspace,
@@ -42,7 +43,6 @@ import {
   SavingsReportsWorkspace,
   ServicesWorkspace,
   StatementReportsWorkspace,
-  TellerTransactionsWorkspace,
   TransactionImportWorkspace,
   TransactionReportsWorkspace,
 } from './ui/systemWorkspaces';
@@ -72,7 +72,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/loan-application': () => <LoanApplicationsPage />,
   '/account/saving': () => <SavingsPage />,
 
-  '/transaction/teller-transaction': () => <TellerTransactionsWorkspace />,
+  '/transaction/teller-transaction': () => <TellerPage />,
   '/transaction/online-transaction': () => <OnlineTransactionsWorkspace />,
   '/transaction/all-transaction': () => <AllTransactionsWorkspace />,
 
