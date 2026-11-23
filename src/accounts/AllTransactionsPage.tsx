@@ -77,7 +77,7 @@ export default function AllTransactionsPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Transaction records will appear when the transaction service is connected.</td>
               </tr>
             </tbody>
           </table>
