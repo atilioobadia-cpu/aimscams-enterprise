@@ -180,7 +180,6 @@ export default function ChartOfAccountsPage() {
       </div>
       <section className="shell-panel" aria-label="Chart of accounts">
         <div className="shell-panel-header">
-          <h2 id="coa-title">Chart of accounts</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<FolderPlus />} className="button-secondary" onClick={() => setShowAddGroup(true)}>Add group</ActionButton>
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddLedger(true)} disabled={groups.length === 0} title={groups.length === 0 ? 'Add a group before adding a ledger.' : undefined}>Add ledger</ActionButton>
