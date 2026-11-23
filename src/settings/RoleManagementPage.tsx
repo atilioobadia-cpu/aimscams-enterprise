@@ -1,14 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Save, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import './branches.css';
+import './users.css';
+import './roles.css';
+
+const ROLE_COLUMNS = [
+  { key: 'name', label: 'Role name' },
+  { key: 'displayName', label: 'Display name' },
+  { key: 'permissions', label: 'Permissions' },
+  { key: 'actions', label: 'Actions' },
+] as const;
 
 type RoleView = {
   id: string;
@@ -110,6 +120,9 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
 export default function RoleManagementPage() {
   const { show } = useToast();
   const [roles, setRoles] = useState<RoleView[]>([]);
+  const [search, setSearch] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ROLE_COLUMNS.map((column) => column.key)));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -124,7 +137,12 @@ export default function RoleManagementPage() {
 
   const [saving, setSaving] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(roles, 'Roles', 'roles');
+  const filteredRoles = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return roles;
+    return roles.filter((role) => [role.name, role.displayName ?? '', role.description ?? '', ...role.permissions].join(' ').toLowerCase().includes(term));
+  }, [roles, search]);
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredRoles, 'Roles', 'roles');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -223,11 +241,21 @@ export default function RoleManagementPage() {
     <>
       <PageHeader title="Roles" trail={[{ label: 'Settings' }, { label: 'Roles' }]} />
       <section className="shell-panel" aria-label="Role management">
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
+        <div className="user-toolbar">
+          <h2>Role register</h2>
           <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
             New role
           </ActionButton>
         </div>
+
+        {!forbidden && !error && !loading && <>
+          <div className="clients-filters accounts-list-filters role-list-filters">
+            <label className="clients-search accounts-search"><span className="visually-hidden">Search roles</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</ActionButton>
+            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="roles-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+          </div>
+          <ColumnVisibilityMenu open={showColumnMenu} id="roles-columns">{ROLE_COLUMNS.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
+        </>}
 
         {forbidden ? (
           <ForbiddenState message="Your role cannot view roles. Ask an administrator for the role view permission." />
@@ -235,8 +263,6 @@ export default function RoleManagementPage() {
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (
           <LoadingState label="Loading roles…" />
-        ) : roles.length === 0 ? (
-          <EmptyState title="No roles." description="No roles are configured." />
         ) : (
           <div className="branch-table-wrap">
             <table className="branch-table">
@@ -244,20 +270,17 @@ export default function RoleManagementPage() {
               <thead>
                 <tr>
                   <th scope="col" className="ui-serial-number">S/N</th>
-                  <th scope="col">Role name</th>
-                  <th scope="col">Display name</th>
-                  <th scope="col">Permissions</th>
-                  <th scope="col">Actions</th>
+                  {ROLE_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {visibleRows.map((r, index) => (
                   <tr key={r.id}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                    <th scope="row">{r.name}</th>
-                    <td>{r.displayName || r.name}</td>
-                    <td>{r.permissions.length}</td>
-                    <td>
+                    {visibleColumns.has('name') && <th scope="row">{r.name}</th>}
+                    {visibleColumns.has('displayName') && <td>{r.displayName || r.name}</td>}
+                    {visibleColumns.has('permissions') && <td>{r.permissions.length}</td>}
+                    {visibleColumns.has('actions') && <td>
                       <span className="resource-row-actions">
                         <RowActionsMenu
                           ariaLabel={`Actions for role ${r.name}`}
@@ -268,9 +291,10 @@ export default function RoleManagementPage() {
                           }]}
                         />
                       </span>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
+                {visibleRows.length === 0 && <tr><td colSpan={ROLE_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="role-empty-cell">{search ? 'No roles match this search.' : 'No roles are configured.'}</td></tr>}
               </tbody>
             </table>
             {pagination}
@@ -293,20 +317,20 @@ export default function RoleManagementPage() {
         }
       >
         <div className="role-modal-tabs">
-          <button type="button" className={tab === 'details' ? 'button-primary' : 'button-secondary'} onClick={() => setTab('details')}>Details</button>
-          <button type="button" className={tab === 'permissions' ? 'button-primary' : 'button-secondary'} onClick={() => setTab('permissions')}>Permissions</button>
+          <button type="button" className={tab === 'details' ? 'is-active' : ''} onClick={() => setTab('details')}>Details</button>
+          <button type="button" className={tab === 'permissions' ? 'is-active' : ''} onClick={() => setTab('permissions')}>Permissions</button>
         </div>
         <form id="role-form" onSubmit={handleSubmit}>
           {tab === 'details' && (
-            <fieldset>
+            <fieldset className="role-form-details">
               <legend>Details</legend>
-              <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
-              <label>Display Name *<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
-              <label>Role description<textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+              <label>Name *<input className="input" value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
+              <label>Display Name *<input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
+              <label className="role-field-full">Role description<textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
             </fieldset>
           )}
           {tab === 'permissions' && (
-            <fieldset>
+            <fieldset className="role-form-permissions">
               <legend>Permissions</legend>
               <label><input type="checkbox" checked={permissions.length === PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.code)).length} onChange={toggleAll} /> Select All</label>
               {PERMISSION_GROUPS.map((group) => (
