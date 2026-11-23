@@ -47,9 +47,6 @@ export default function ReportsHubPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Accounting reports">
-        <div className="shell-panel-header">
-          <h2 id="reports-title">Accounting Reports</h2>
-        </div>
         <div className="accounting-report-grid">
           {reports.map((r) => {
             const Icon = reportIcons[r.title] || FileText;
