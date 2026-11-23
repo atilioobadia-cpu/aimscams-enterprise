@@ -12,7 +12,7 @@
 | Accounts: Loans | `/api/access/loan-accounts` list, details, create, update, delete; `/api/loans` service routes also exist | Connected to existing models |
 | Accounts: Savings | `/api/access/savings-accounts` list, details, create, update, delete | Connected to existing models |
 | Settings: branches, users, roles, loan/savings products, charges, interest rates | Corresponding `/api/settings/...` endpoints exist | Connected where the page calls these endpoints |
-| Settings: general and accounting | Read endpoints for organisation and accounting configuration; accounting configuration includes financial years, categories, cash/bank accounts, tax rates, settings | Partial; write support varies by setting |
+| Settings: general and accounting | Organisation and accounting reads; accounting configuration includes financial years, categories, cash/bank accounts, tax rates, and settings. Inter-branch ledger selection now has an institution-scoped update route and nullable persisted ledger reference | Partial; write support varies by setting; the new migration and .NET backend build remain unverified in this environment |
 | Accounting: Chart of accounts | Group and ledger reads already existed. Added institution-scoped POST routes for group and ledger creation using existing database entities | Partial; update/delete, categories management, balances, and ledger statements need additional backend support |
 | Reports: Client List | Uses `/api/clients`, with columns mapped only to persisted client fields and working status/client-type filters | Connected; export remains unavailable |
 | Reports: Member Verification | Uses `/api/clients` and the stored KYC status; verifier identity and verification date are not stored | Partial; shows only persisted KYC fields |
@@ -37,6 +37,16 @@
 - Add Group and Add Ledger dialogs use the shared compact AIMSCAMS modal treatment and submit to the new POST routes. Those dialogs were reviewed in the visible Chrome session; no records were submitted during the review.
 - The backend service validates required fields, institution ownership, parent/group availability, and basic field lengths before saving.
 - Frontend production build passed. Backend compilation remains unverified: `global.json` requires .NET SDK `10.0.404`, while `dotnet --list-sdks` returned no installed SDKs in this environment.
+
+## Settings integration update
+
+- The General Appearance page now displays the centrally managed AIMSCAMS palette; it no longer advertises browser-local theme controls that were not applied to the interface.
+- Product creation dropdowns use the shared accessible popup control. The Add charge form now uses the common branded modal, backdrop, and footer.
+- The Inter-branch ledger setting now reads its selected ledger ID from `AccountingSettings.InterBranchLedgerId` and saves through `PUT /api/accounting/settings/inter-branch-ledger`.
+- The update service accepts a clear (`null`) value and validates any selected ledger as active and institution-owned before saving. It does not post transactions or change balances.
+- Migration `20261124090000_AddInterBranchLedgerSetting` adds the nullable UUID field. Apply this migration before exercising the new route against a database. This environment has no installed .NET SDK, so backend compilation and migration execution could not be verified here.
+- Visible Chrome at `/settings/accounting-settings` showed the ledger selector populated from active COA records and the new institution-level persistence label. The selector was opened for review; no ledger was selected or saved.
+- Policies, Auto debit, and Services still have no corresponding API/entity support; their list and create controls remain clearly unavailable rather than saving browser-only data.
 
 ## Safe integration sequence
 

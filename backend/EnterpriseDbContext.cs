@@ -375,6 +375,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(s => s.CurrencyFormat).HasMaxLength(32);
             entity.Property(s => s.DateFormat).HasMaxLength(32);
             entity.Property(s => s.Timezone).HasMaxLength(64);
+            entity.Property(s => s.InterBranchLedgerId);
         });
     }
 }

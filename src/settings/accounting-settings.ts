@@ -34,7 +34,7 @@ export type FinancialYear = {
 };
 
 export type AccountingSettings = {
-  id: number;
+  institutionId: string;
   name: string;
   address: string | null;
   email: string | null;
@@ -46,6 +46,7 @@ export type AccountingSettings = {
   taxPercentage: number;
   taxAmount: number;
   countryId: number | null;
+  interBranchLedgerId: string | null;
 };
 
 export type AccountingCategory = {
@@ -106,6 +107,10 @@ export function listAccountingCategories(signal?: AbortSignal): Promise<Accounti
 
 export function getAccountingSettings(signal?: AbortSignal): Promise<AccountingSettings> {
   return apiGet<AccountingSettings>('/api/accounting/settings', signal);
+}
+
+export function updateInterBranchLedger(ledgerId: string | null): Promise<AccountingSettings> {
+  return apiSend<AccountingSettings>('PUT', '/api/accounting/settings/inter-branch-ledger', { ledgerId });
 }
 
 export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {

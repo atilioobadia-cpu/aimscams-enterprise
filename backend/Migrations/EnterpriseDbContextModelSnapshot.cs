@@ -1069,6 +1069,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<int?>("CountryId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("InterBranchLedgerId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

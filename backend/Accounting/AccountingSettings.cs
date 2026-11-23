@@ -14,6 +14,7 @@ public sealed class AccountingSettings
     public int TaxPercentage { get; set; }
     public long TaxAmount { get; set; }
     public int? CountryId { get; set; }
+    public Guid? InterBranchLedgerId { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

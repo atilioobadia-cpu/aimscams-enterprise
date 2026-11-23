@@ -10,7 +10,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 import './AccountingSettings.css';
 
@@ -150,6 +150,19 @@ export default function AccountingSettingsPage() {
     }
   }
 
+  async function saveInterBranchLedger(ledgerId: string | null) {
+    setSaving(true);
+    try {
+      const updated = await updateInterBranchLedger(ledgerId);
+      setAccountingSettings(updated);
+      show('Inter-branch ledger saved.', 'success');
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not save the inter-branch ledger.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <>
       <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} />
@@ -176,7 +189,7 @@ export default function AccountingSettingsPage() {
         ) : loading ? (
           <LoadingState label="Loading accounting settings…" />
         ) : tab === 'interBranch' ? (
-          <InterBranchTab ledgers={ledgers} />
+          <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} saving={saving} onSave={saveInterBranchLedger} />
         ) : tab === 'general' ? (
           <GeneralSettingsTab settings={accountingSettings} />
         ) : tab === 'financialYear' ? (
@@ -311,45 +324,18 @@ function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null 
   );
 }
 
-const interBranchLedgerKey = 'aimscams-enterprise:inter-branch-ledger';
-
-function savedInterBranchLedger() {
-  try {
-    return window.localStorage.getItem(interBranchLedgerKey) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
-  const { show } = useToast();
-  const [selected, setSelected] = useState(savedInterBranchLedger);
+function InterBranchTab({ ledgers, savedLedgerId, saving, onSave }: { ledgers: CoaLedger[]; savedLedgerId: string | null; saving: boolean; onSave: (ledgerId: string | null) => void }) {
+  const [selected, setSelected] = useState(savedLedgerId ?? '');
+  useEffect(() => setSelected(savedLedgerId ?? ''), [savedLedgerId]);
   const options: SearchableOption[] = ledgers.map((ledger) => ({
-    value: ledger.code,
+    value: ledger.id,
     label: `${ledger.code} ${ledger.name}`,
   }));
-
-  function reset() {
-    setSelected('');
-    try {
-      window.localStorage.removeItem(interBranchLedgerKey);
-    } catch {
-      // The in-memory value still resets when browser storage is blocked.
-    }
-  }
-
-  function save() {
-    try {
-      window.localStorage.setItem(interBranchLedgerKey, selected);
-      show('Inter-branch ledger saved for this browser.', 'success');
-    } catch {
-      show('Inter-branch ledger could not be saved in this browser.', 'error');
-    }
-  }
+  const isChanged = selected !== (savedLedgerId ?? '');
 
   return (
     <div className="branch-section-body">
-      <p className="ui-data-source">Local browser preference</p>
+      <p className="ui-data-source">Institution accounting setting</p>
       <p className="branch-section-note">
         Select the ledger code used to post inter-branch transactions.
       </p>
@@ -365,10 +351,10 @@ function InterBranchTab({ ledgers }: { ledgers: CoaLedger[] }) {
       </div>
       <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
         <div className="branch-form-footer-start">
-          <button type="button" className="button-secondary" onClick={reset}>Reset</button>
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSelected('')} disabled={!selected || saving}>Reset</ActionButton>
         </div>
         <div className="branch-form-footer-end">
-          <button type="button" className="button-primary" onClick={save} disabled={!selected}>Save</button>
+          <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => onSave(selected || null)} disabled={!isChanged || saving}>{saving ? 'Saving…' : 'Save'}</ActionButton>
         </div>
       </div>
     </div>
