@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePagedRows } from '../ui/Pagination';
-import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../settings/branches.css';
+import '../accounts/loan-applications.css';
 
 type LoanCharge = {
   id: string;
@@ -130,7 +130,11 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
 
   return (
     <>
-      <PageHeader title={loan.accountNumber} trail={[{ label: 'Accounts' }, { label: 'Loans' }, { label: loan.accountNumber }]} />
+      <div className="shell-heading">
+        <div>
+          <h1>{loan.accountNumber}</h1>
+        </div>
+      </div>
       <section className="shell-panel" aria-label="Loan details">
         <div style={{ marginBottom: 'var(--space-3)' }}>
           <h2 style={{ margin: 0 }}>{loan.memberName}</h2>
@@ -190,8 +194,8 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
         </>)}
 
         {loan.charges && loan.charges.length > 0 && section('Loan Product Charges', (
-          <div className="branch-table-wrap">
-            <table className="branch-table">
+          <div className="loan-applications-table-wrap">
+            <table className="loan-applications-table">
               <thead>
                 <tr>
                   <th scope="col">Payment Mode</th>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
-import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
+import '../accounts/loan-applications.css';
 
 type LoanEditPageProps = { loanId?: string };
 
@@ -91,7 +91,11 @@ export default function LoanEditPage({ loanId }: LoanEditPageProps) {
 
   return (
     <>
-      <PageHeader title="Edit loan" trail={[{ label: 'Accounts' }, { label: 'Loans' }, { label: 'Edit' }]} />
+      <div className="shell-heading">
+        <div>
+          <h1>Edit loan</h1>
+        </div>
+      </div>
       <section className="shell-panel" aria-label="Edit loan">
         <form onSubmit={handleSubmit}>
           <fieldset>
