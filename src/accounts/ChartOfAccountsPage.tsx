@@ -44,7 +44,6 @@ function buildTree(data: typeof coaSeedData): CoaNode[] {
     const subGroups = items.filter((i) => i.type === 'Group');
     const ledgers = items.filter((i) => i.type === 'Ledger');
 
-    // For each sub-group, find its ledgers
     for (const sg of subGroups) {
       const sgNode: CoaNode = {
         id: sg.id,
@@ -76,7 +75,6 @@ function buildTree(data: typeof coaSeedData): CoaNode[] {
       group.children.push(sgNode);
     }
 
-    // Add top-level ledgers (those without a parent group)
     const claimedIds = new Set(subGroups.flatMap((sg) =>
       ledgers.filter((l) => l.code.startsWith(sg.code.substring(0, 2)) && l.code !== sg.code).map((l) => l.id)
     ));
@@ -110,9 +108,8 @@ function buildTree(data: typeof coaSeedData): CoaNode[] {
   return result;
 }
 
-function TreeNode({ node, depth = 0 }: { node: CoaNode; depth?: number }) {
+function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void }) {
   const [expanded, setExpanded] = useState(depth === 0 ? false : false);
-
   const hasChildren = node.children.length > 0;
 
   return (
@@ -135,19 +132,24 @@ function TreeNode({ node, depth = 0 }: { node: CoaNode; depth?: number }) {
         ) : (
           <span style={{ width: 14 }} />
         )}
-        <span style={{ flex: 1, fontWeight: depth === 0 ? 600 : 400, color: 'var(--color-text)' }}>{node.name}</span>
+        <span
+          style={{ flex: 1, fontWeight: depth === 0 ? 600 : 400, color: 'var(--color-text)', cursor: 'pointer', textDecoration: 'none' }}
+          onClick={(e) => { e.stopPropagation(); onSelect(node); }}
+        >
+          {node.name}
+        </span>
         <span style={{ width: 80, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.code}</span>
         <span style={{ width: 80, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.type}</span>
         <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.openingBalance}</span>
         <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{node.closingBalance}</span>
         {node.type === 'Ledger' && (
-          <button type="button" style={{ width: 32, height: 32, border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} aria-label={`View ${node.name}`}>
+          <button type="button" style={{ width: 32, height: 32, border: '1px solid #777', background: 'transparent', color: '#04a9f5', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }} aria-label={`View ${node.name}`} onClick={(e) => { e.stopPropagation(); onSelect(node); }}>
             <Eye size={14} />
           </button>
         )}
       </div>
       {expanded && node.children.map((child) => (
-        <TreeNode key={child.id} node={child} depth={depth + 1} />
+        <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />
       ))}
     </div>
   );
@@ -155,7 +157,70 @@ function TreeNode({ node, depth = 0 }: { node: CoaNode; depth?: number }) {
 
 export default function ChartOfAccountsPage() {
   const [period, setPeriod] = useState('2026');
+  const [selectedNode, setSelectedNode] = useState<CoaNode | null>(null);
+  const [view, setView] = useState<'tree' | 'statement'>('tree');
   const tree = buildTree(coaSeedData);
+
+  function handleSelect(node: CoaNode) {
+    setSelectedNode(node);
+    setView('statement');
+  }
+
+  function handleBack() {
+    setView('tree');
+    setSelectedNode(null);
+  }
+
+  if (view === 'statement' && selectedNode) {
+    return (
+      <>
+        <div className="shell-heading">
+          <div>
+            <h1>Chart of accounts</h1>
+          </div>
+        </div>
+        <section className="shell-panel" aria-label="Ledger statement">
+          <div className="shell-panel-header">
+            <h2 id="coa-statement-title">{selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement</h2>
+            <div className="panel-actions">
+              <button type="button" className="button-secondary" onClick={handleBack}>Back to chart</button>
+            </div>
+          </div>
+          <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
+            <p style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, margin: '0 0 var(--space-3)' }}>
+              {selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement for [{selectedNode.code || selectedNode.name}] {selectedNode.name} from Jan 1, 2026 to Nov 23, 2026
+            </p>
+            <div className="loan-applications-table-wrap">
+              <table className="loan-applications-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Number</th>
+                    <th scope="col">Ledger</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Debit Amount (TSh)</th>
+                    <th scope="col">Credit Amount (TSh)</th>
+                    <th scope="col">Balance Amount (TSh)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Opening Balance: Dr 0.00</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions found.</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-2)' }}>Closing Balance: Dr 0.00</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
@@ -189,7 +254,7 @@ export default function ChartOfAccountsPage() {
             <span style={{ width: 32 }}>Actions</span>
           </div>
           {tree.map((node) => (
-            <TreeNode key={node.id} node={node} depth={0} />
+            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} />
           ))}
         </div>
       </section>
