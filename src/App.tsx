@@ -27,6 +27,8 @@ import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
 import RequestsPage from './accounts/RequestsPage';
 import MessagesPage from './accounts/MessagesPage';
+import CampaignsPage from './accounts/CampaignsPage';
+import ActiveCampaignsPage from './accounts/ActiveCampaignsPage';
 import ReportsHubPage from './accounts/ReportsHubPage';
 import TrialBalanceReportPage from './accounts/TrialBalanceReportPage';
 import ComprehensiveTrialBalancePage from './accounts/ComprehensiveTrialBalancePage';
@@ -46,10 +48,8 @@ import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
 import StaffAccess from './StaffAccess';
 import {
   AccountImportWorkspace,
-  ActiveCampaignsWorkspace,
   AutoDebitWorkspace,
   BusinessAccountWorkspace,
-  CampaignsWorkspace,
   ClientReportsWorkspace,
   LoanReportsWorkspace,
   MemberImportWorkspace,
@@ -114,8 +114,8 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/accounting/reports/CorporateTaxStatement': () => <CorporateTaxStatementPage />,
   '/requests': () => <RequestsPage />,
   '/messages': () => <MessagesPage />,
-  '/campaigns': () => <CampaignsWorkspace />,
-  '/active-campaigns': () => <ActiveCampaignsWorkspace />,
+  '/campaigns': () => <CampaignsPage />,
+  '/active-campaigns': () => <ActiveCampaignsPage />,
 
   '/reports/loan': () => <LoanReportsWorkspace />,
   '/reports/saving': () => <SavingsReportsWorkspace />,
