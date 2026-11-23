@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { csrfHeaders } from '../api/csrf';
-import { PageHeader } from '../ui/PageHeader';
+import { Modal } from '../ui/Modal';
+import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
-import '../settings/branches.css';
+import './ProductSettings.css';
 
 type LoanProductFormPageProps = { productId?: string };
 
@@ -20,6 +21,7 @@ const GUARANTORS = ['Others', 'Members', 'None'];
 const COLLATERAL_TYPES = ['Others', 'Property', 'Vehicle', 'None'];
 
 export default function LoanProductFormPage({ productId }: LoanProductFormPageProps) {
+  const { navigate } = useRouter();
   const { show } = useToast();
   const editing = Boolean(productId);
   const [loading, setLoading] = useState(editing);
@@ -209,10 +211,14 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-    <>
-      <PageHeader title={editing ? 'Edit loan product' : 'Create loan product'} trail={[{ label: 'Settings' }, { label: 'Products' }, { label: 'Loan product' }]} />
-      <section className="shell-panel" aria-label="Loan product form">
-        <form onSubmit={handleSubmit}>
+      <Modal
+        title={editing ? 'Edit loan product' : 'Create loan product'}
+        open
+        onClose={() => navigate('/settings/products')}
+        className="product-wizard"
+        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="loan-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
+      >
+        <form id="loan-product-form" className="product-form" onSubmit={handleSubmit}>
           <fieldset>
             <legend>Basic</legend>
             <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
@@ -314,14 +320,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <label>Collateral Ratio<input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
           </fieldset>
 
-          <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => window.history.back()}>Cancel</ActionButton>
-            <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
-              {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-            </ActionButton>
-          </div>
         </form>
-      </section>
-    </>
+      </Modal>
   );
 }

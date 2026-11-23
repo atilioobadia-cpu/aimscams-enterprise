@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RotateCcw, Search } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { Link, useRouter } from '../routing/router';
 import { PageHeader } from '../ui/PageHeader';
@@ -8,7 +9,7 @@ import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
-import './branches.css';
+import './ProductSettings.css';
 
 type Tab = 'loan' | 'savings' | 'interest' | 'fees' | 'provisioning';
 
@@ -19,12 +20,14 @@ export default function ProductsPage() {
     <>
       <PageHeader title="Product setup" trail={[{ label: 'Settings' }, { label: 'Products' }]} />
       <section className="shell-panel" aria-label="Product setup">
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
+        <div className="products-tabs" role="tablist" aria-label="Product settings">
           {(['loan', 'savings', 'interest', 'fees', 'provisioning'] as Tab[]).map((t) => (
             <button
               key={t}
               type="button"
-              className={tab === t ? 'button-primary' : 'button-secondary'}
+              className={tab === t ? 'is-active' : ''}
+              role="tab"
+              aria-selected={tab === t}
               onClick={() => setTab(t)}
             >
               {t === 'loan' ? 'Loan product' : t === 'savings' ? 'Savings product' : t === 'interest' ? 'Interest rate' : t === 'fees' ? 'Fee & penalties' : 'Loan provisioning'}
@@ -48,8 +51,10 @@ function LoanProductTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [search, setSearch] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(products, 'Loan products');
+  const filteredProducts = products.filter((product) => JSON.stringify(product).toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredProducts, 'Loan products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -75,11 +80,13 @@ function LoanProductTab() {
   if (loading) return <LoadingState label="Loading loan products…" />;
   return (
     <>
-      <div className="grid-toolbar">
+      <div className="products-toolbar">
+        <label className="clients-search accounts-search"><span className="visually-hidden">Search loan products</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search loan products" onChange={(event) => setSearch(event.target.value)} /></span></label>
+        {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
         <Link className="button-primary" to="/settings/products/loan/new">New loan product</Link>
       </div>
-      {products.length === 0 ? (
-        <EmptyState title="No loan products." description="No loan products are configured." />
+      {filteredProducts.length === 0 ? (
+        <EmptyState title={products.length ? 'No matching loan products.' : 'No loan products.'} description={products.length ? 'Try another search term or clear the filter.' : 'No loan products are configured.'} />
       ) : (
         <>
           <div className="branch-table-wrap">
@@ -125,8 +132,10 @@ function SavingsProductTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [search, setSearch] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(products, 'Savings products');
+  const filteredProducts = products.filter((product) => JSON.stringify(product).toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredProducts, 'Savings products');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -152,11 +161,13 @@ function SavingsProductTab() {
   if (loading) return <LoadingState label="Loading savings products…" />;
   return (
     <>
-      <div className="grid-toolbar">
+      <div className="products-toolbar">
+        <label className="clients-search accounts-search"><span className="visually-hidden">Search savings products</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search savings products" onChange={(event) => setSearch(event.target.value)} /></span></label>
+        {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
         <Link className="button-primary" to="/settings/products/savings/new">New savings product</Link>
       </div>
-      {products.length === 0 ? (
-        <EmptyState title="No savings products." description="No savings products are configured." />
+      {filteredProducts.length === 0 ? (
+        <EmptyState title={products.length ? 'No matching savings products.' : 'No savings products.'} description={products.length ? 'Try another search term or clear the filter.' : 'No savings products are configured.'} />
       ) : (
         <>
           <div className="branch-table-wrap">
@@ -202,8 +213,10 @@ function InterestRateTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [search, setSearch] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(items, 'Interest rates');
+  const filteredItems = items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredItems, 'Interest rates');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -227,9 +240,10 @@ function InterestRateTab() {
   if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
   if (loading) return <LoadingState label="Loading interest rates…" />;
-  if (items.length === 0) return <EmptyState title="No interest rates." description="No interest rates are configured." />;
+  if (filteredItems.length === 0) return <><div className="products-toolbar"><ProductSearch value={search} onChange={setSearch} label="interest rates" />{search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}</div><EmptyState title={items.length ? 'No matching interest rates.' : 'No interest rates.'} description={items.length ? 'Try another search term or clear the filter.' : 'No interest rates are configured.'} /></>;
   return (
     <>
+      <div className="products-toolbar"><ProductSearch value={search} onChange={setSearch} label="interest rates" />{search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}</div>
       <div className="branch-table-wrap">
         <table className="branch-table">
           <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Frequency type</th><th scope="col">Frequency</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Type</th></tr></thead>
@@ -259,6 +273,7 @@ function FeePenaltiesTab() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [chargeName, setChargeName] = useState('');
@@ -266,7 +281,8 @@ function FeePenaltiesTab() {
   const [generalLedger, setGeneralLedger] = useState('');
   const [taxRates, setTaxRates] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(charges, 'Charges');
+  const filteredCharges = charges.filter((charge) => JSON.stringify(charge).toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredCharges, 'Charges');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -325,11 +341,13 @@ function FeePenaltiesTab() {
   if (loading) return <LoadingState label="Loading charges�" />;
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>
+      <div className="products-toolbar">
+        <ProductSearch value={search} onChange={setSearch} label="charges" />
+        {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
         <button type="button" className="button-primary" onClick={() => setShowForm(true)}>Add charge</button>
       </div>
-      {charges.length === 0 ? (
-        <EmptyState title="No charges." description="No charges are configured." />
+      {filteredCharges.length === 0 ? (
+        <EmptyState title={charges.length ? 'No matching charges.' : 'No charges.'} description={charges.length ? 'Try another search term or clear the filter.' : 'No charges are configured.'} />
       ) : (
         <div className="branch-table-wrap">
           <table className="branch-table">
@@ -379,6 +397,10 @@ function FeePenaltiesTab() {
       )}
     </>
   );
+}
+
+function ProductSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  return <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span></label>;
 }
 function LoanProvisioningTab() {
   return <LoanProvisioningWorkspace />;

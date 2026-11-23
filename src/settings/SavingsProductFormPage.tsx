@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
-import { PageHeader } from '../ui/PageHeader';
+import { Modal } from '../ui/Modal';
+import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { SearchableSelect } from '../ui/SearchableSelect';
-import '../settings/branches.css';
+import './ProductSettings.css';
 
 type SavingsProductFormPageProps = { productId?: string };
 
@@ -14,6 +15,7 @@ const SAVINGS_TYPES = ['Savings', 'Current', 'Deposits', 'Fixed Deposits', 'Recu
 const PERMISSION_OPTIONS = ['Group.Member.Edit', 'Group.Member.View', 'Accountant', 'Admin', 'Auditor', 'Client', 'Teller'];
 
 export default function SavingsProductFormPage({ productId }: SavingsProductFormPageProps) {
+  const { navigate } = useRouter();
   const { show } = useToast();
   const editing = Boolean(productId);
   const [loading, setLoading] = useState(editing);
@@ -101,10 +103,14 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-    <>
-      <PageHeader title={editing ? 'Edit savings product' : 'Create savings product'} trail={[{ label: 'Settings' }, { label: 'Products' }, { label: 'Savings product' }]} />
-      <section className="shell-panel" aria-label="Savings product form">
-        <form onSubmit={handleSubmit}>
+      <Modal
+        title={editing ? 'Edit savings product' : 'Create savings product'}
+        open
+        onClose={() => navigate('/settings/products')}
+        className="product-wizard"
+        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="savings-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
+      >
+        <form id="savings-product-form" className="product-form" onSubmit={handleSubmit}>
           <fieldset>
             <legend>Details</legend>
             <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
@@ -128,14 +134,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
             <label><input type="checkbox" checked={allowedMultipleAccounts} onChange={(e) => setAllowedMultipleAccounts(e.target.checked)} /> Allowed Multiple Accounts</label>
             <label><input type="checkbox" checked={allowInterestPayout} onChange={(e) => setAllowInterestPayout(e.target.checked)} /> Allow Interest Payout</label>
           </fieldset>
-          <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => window.history.back()}>Cancel</ActionButton>
-            <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
-              {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-            </ActionButton>
-          </div>
         </form>
-      </section>
-    </>
+      </Modal>
   );
 }
