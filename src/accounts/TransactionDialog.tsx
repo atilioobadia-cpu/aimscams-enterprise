@@ -366,7 +366,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
         <div className="client-preview-actions">
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
           <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={advanceStep}>Next</ActionButton>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Transaction posting is not connected yet">Create unavailable</ActionButton>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Transaction posting is unavailable until the transaction service is connected.">Post transaction</ActionButton>
         </div>
         {formError && <p className="form-error" role="alert">{formError}</p>}
       </div>

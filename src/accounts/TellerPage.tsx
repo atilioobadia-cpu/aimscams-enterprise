@@ -176,7 +176,7 @@ export default function TellerPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={historyColumns.filter(historyColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions match the filters.</td>
+                    <td colSpan={historyColumns.filter(historyColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Transaction history will appear here when transaction posting is connected.</td>
                   </tr>
                 </tbody>
               </table>
@@ -212,7 +212,7 @@ export default function TellerPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={requestColumns.filter(requestColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No requests match the filters.</td>
+                    <td colSpan={requestColumns.filter(requestColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Transaction requests will appear here when the request workflow is connected.</td>
                   </tr>
                 </tbody>
               </table>
