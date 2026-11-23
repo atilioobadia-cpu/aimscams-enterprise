@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
 import { getOrganisationSettings, getOnlineCollectionSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings } from './account';
 import './branches.css';
 
@@ -135,131 +134,16 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
   );
 }
 
-type AppearanceState = {
-  preset: string;
-  darkMode: boolean;
-  primaryColor: string;
-  uiScale: number;
-};
-
-const appearanceKey = 'aimscams-enterprise:appearance';
-const defaultAppearance: AppearanceState = {
-  preset: 'Wakandi',
-  darkMode: false,
-  primaryColor: 'Teal',
-  uiScale: 2,
-};
-
-function loadAppearance(): AppearanceState {
-  try {
-    const stored = window.localStorage.getItem(appearanceKey);
-    if (stored) return { ...defaultAppearance, ...JSON.parse(stored) };
-  } catch {
-    // Keep defaults when browser storage is blocked or holds stale data.
-  }
-  return defaultAppearance;
-}
-
 function AppearanceTab() {
-  const { show } = useToast();
-  const [appearance, setAppearance] = useState<AppearanceState>(loadAppearance);
-
-  const colors = ['Teal', 'Blue', 'Purple', 'Red', 'Orange', 'Yellow', 'Green', 'Pink', 'Indigo', 'Emerald'];
-
-  function resetDefaults() {
-    setAppearance(defaultAppearance);
-  }
-
-  function save() {
-    try {
-      window.localStorage.setItem(appearanceKey, JSON.stringify(appearance));
-      show('Appearance saved for this browser.', 'success');
-    } catch {
-      show('Appearance could not be saved in this browser.', 'error');
-    }
-  }
-
   return (
-    <div className="branch-section-body">
-      <p className="ui-data-source">Local browser preference</p>
-      <section className="shell-panel branch-section" style={{ marginBottom: 'var(--space-3)' }}>
-        <header className="shell-panel-header"><h2>Appearance style</h2></header>
-        <div className="branch-section-body">
-          <p className="branch-section-note">Choose a preset that matches your organization.</p>
-          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            {['Wakandi', 'Modern', 'Classic'].map((preset) => (
-              <label key={preset} className="branch-check">
-                <input
-                  type="radio"
-                  name="appearance-style"
-                  checked={appearance.preset === preset}
-                  onChange={() => setAppearance((current) => ({ ...current, preset }))}
-                />
-                <span><strong>{preset}</strong></span>
-              </label>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="shell-panel branch-section" style={{ marginBottom: 'var(--space-3)' }}>
-        <header className="shell-panel-header"><h2>Appearance</h2></header>
-        <div className="branch-section-body">
-          <p className="branch-section-note">Dark mode, accent color, and interface density.</p>
-          <label className="branch-check" style={{ marginBottom: 'var(--space-3)' }}>
-            <input
-              type="checkbox"
-              checked={appearance.darkMode}
-              onChange={(event) => setAppearance((current) => ({ ...current, darkMode: event.target.checked }))}
-            />
-            <span>
-              <strong>Dark mode</strong>
-              <small>Reduces brightness for low-light environments</small>
-            </span>
-          </label>
-
-          <div className="branch-field" style={{ marginBottom: 'var(--space-3)' }}>
-            <span>Primary color</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
-              {colors.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className={appearance.primaryColor === color ? 'button-primary' : 'button-secondary'}
-                  onClick={() => setAppearance((current) => ({ ...current, primaryColor: color }))}
-                >
-                  {color}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="branch-field">
-            <span>UI scale</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
-              <span className="branch-field-hint">Compact</span>
-              <input
-                type="range"
-                min={2}
-                max={20}
-                value={appearance.uiScale}
-                onChange={(event) => setAppearance((current) => ({ ...current, uiScale: Number(event.target.value) }))}
-              />
-              <span className="branch-field-hint">Comfortable</span>
-              <span className="branch-field-hint">{appearance.uiScale - 2} · {appearance.uiScale} / 20</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="branch-form-footer">
-        <div className="branch-form-footer-start">
-          <button type="button" className="button-secondary" onClick={resetDefaults}>Reset to defaults</button>
-        </div>
-        <div className="branch-form-footer-end">
-          <button type="button" className="button-primary" onClick={save}>Save settings</button>
-        </div>
+    <section className="branch-section-body settings-appearance" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">Current appearance</h2>
+      <p className="branch-section-note">AIMSCAMS uses one shared palette and layout across all modules so the system stays consistent. Appearance changes are managed centrally.</p>
+      <div className="settings-palette-preview" aria-label="Current AIMSCAMS palette">
+        <div><i className="settings-palette-swatch settings-palette-primary" aria-hidden="true" /><span><strong>Primary blue</strong><small>Actions and active states</small></span></div>
+        <div><i className="settings-palette-swatch settings-palette-surface" aria-hidden="true" /><span><strong>Charcoal surfaces</strong><small>Panels and navigation</small></span></div>
+        <div><i className="settings-palette-swatch settings-palette-text" aria-hidden="true" /><span><strong>High contrast text</strong><small>Content and labels</small></span></div>
       </div>
-    </div>
+    </section>
   );
 }

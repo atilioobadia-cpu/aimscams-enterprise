@@ -4,6 +4,17 @@
   margin-top: var(--space-3);
 }
 
+.settings-appearance > h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-base); }
+.settings-palette-preview { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.settings-palette-preview > div { display: flex; align-items: center; gap: var(--space-2); min-width: 200px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-2); }
+.settings-palette-preview span { display: grid; gap: 2px; }
+.settings-palette-preview strong { color: var(--color-text); font-size: var(--font-size-small); font-weight: 600; }
+.settings-palette-preview small { color: var(--color-text-muted); font-size: var(--font-size-small); }
+.settings-palette-swatch { width: 26px; height: 26px; flex: 0 0 26px; border: 1px solid var(--color-border-strong); border-radius: var(--radius); }
+.settings-palette-primary { background: var(--color-blue); }
+.settings-palette-surface { background: var(--color-surface-2); }
+.settings-palette-text { background: var(--color-text); }
+
 .branches-panel .grid-toolbar {
   align-items: center;
 }
