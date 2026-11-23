@@ -52,8 +52,31 @@ export default function TellerPage() {
   const [tab, setTab] = useState<'new' | 'history' | 'requests'>('new');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<string | null>(null);
+  const [showHistoryColumns, setShowHistoryColumns] = useState(false);
+  const [showRequestColumns, setShowRequestColumns] = useState(false);
+  const [visibleHistoryColumns, setVisibleHistoryColumns] = useState<Set<string>>(new Set(historyColumns));
+  const [visibleRequestColumns, setVisibleRequestColumns] = useState<Set<string>>(new Set(requestColumns));
 
   const expanded = categories.find((c) => c.name === expandedCategory);
+
+  function toggleHistoryColumn(column: string) {
+    setVisibleHistoryColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  function toggleRequestColumn(column: string) {
+    setVisibleRequestColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  const historyColVisible = (name: string) => visibleHistoryColumns.has(name);
+  const requestColVisible = (name: string) => visibleRequestColumns.has(name);
 
   return (
     <>
@@ -130,22 +153,32 @@ export default function TellerPage() {
                 <input type="search" />
               </label>
               <button type="button" onClick={() => {}}>Clear filters</button>
-              <button type="button" className="button-secondary" aria-label="Show or hide columns" title="Columns">
+              <button type="button" className="button-secondary" onClick={() => setShowHistoryColumns((v) => !v)} aria-label="Show or hide columns" title="Columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
+            {showHistoryColumns && (
+              <div className="clients-column-menu">
+                {historyColumns.map((column) => (
+                  <label key={column} className="clients-column-option">
+                    <input type="checkbox" checked={visibleHistoryColumns.has(column)} onChange={() => toggleHistoryColumn(column)} />
+                    {column}
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
                     {historyColumns.map((col) => (
-                      <th key={col} scope="col">{col}</th>
+                      historyColVisible(col) && <th key={col} scope="col">{col}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={historyColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions match the filters.</td>
+                    <td colSpan={historyColumns.filter(historyColVisible).length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No transactions match the filters.</td>
                   </tr>
                 </tbody>
               </table>
@@ -170,22 +203,32 @@ export default function TellerPage() {
                 <input type="search" />
               </label>
               <button type="button" onClick={() => {}}>Clear filters</button>
-              <button type="button" className="button-secondary" aria-label="Show or hide columns" title="Columns">
+              <button type="button" className="button-secondary" onClick={() => setShowRequestColumns((v) => !v)} aria-label="Show or hide columns" title="Columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
+            {showRequestColumns && (
+              <div className="clients-column-menu">
+                {requestColumns.map((column) => (
+                  <label key={column} className="clients-column-option">
+                    <input type="checkbox" checked={visibleRequestColumns.has(column)} onChange={() => toggleRequestColumn(column)} />
+                    {column}
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
                     {requestColumns.map((col) => (
-                      <th key={col} scope="col">{col}</th>
+                      requestColVisible(col) && <th key={col} scope="col">{col}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={requestColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No requests match the filters.</td>
+                    <td colSpan={requestColumns.filter(requestColVisible).length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No requests match the filters.</td>
                   </tr>
                 </tbody>
               </table>
