@@ -109,9 +109,9 @@
   max-height: calc(100vh - 2 * var(--space-4));
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
-  background: var(--color-surface);
+  border: 1px solid #777;
+  background: #2e2b2e;
+  color: #fff;
   box-shadow: var(--shadow-menu);
 }
 
@@ -121,8 +121,9 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-3);
+  border-bottom: 1px solid #777;
+  background: #006da3;
+  color: #fff;
 }
 
 .ui-modal-header h2 {
@@ -173,20 +174,27 @@
 }
 
 .ui-modal-close {
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: 20px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border: 1px solid #777;
+  background: #333033;
+  color: #ff4444;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ui-modal-close:hover {
-  background: var(--color-hover);
-  color: var(--color-text);
+  background: #442222;
+}
+
+.ui-modal-close:focus-visible {
+  outline: 2px solid #e6bd66;
+  outline-offset: 2px;
 }
 
 .ui-modal-body {

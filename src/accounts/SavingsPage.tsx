@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
-import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
+import { TableColumnsSplit } from 'lucide-react';
 import '../settings/branches.css';
+import '../accounts/loan-applications.css';
 
 type SavingsAccountView = {
   id: string;
@@ -14,6 +15,8 @@ type SavingsAccountView = {
   accountName: string | null;
   clientId: string;
   productId: string;
+  memberName: string;
+  productName: string;
   type: string;
   status: string;
   createdAt: string;
@@ -37,6 +40,8 @@ const emptyDraft: SavingsDraft = {
   status: 'Active',
 };
 
+const ALL_COLUMNS = ['Account number', 'Member ID', 'Member name', 'Product', 'Type', 'Creation date', 'Status', 'Actions'] as const;
+
 export default function SavingsPage() {
   const { show } = useToast();
   const [accounts, setAccounts] = useState<SavingsAccountView[]>([]);
@@ -50,8 +55,17 @@ export default function SavingsPage() {
   const [pendingDelete, setPendingDelete] = useState<SavingsAccountView | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
-  const { visibleRows, pagination } = usePagedRows(accounts, 'Savings accounts');
+  const query = search.trim().toLocaleLowerCase();
+  const filteredAccounts = accounts.filter((a) => {
+    const matchesSearch = [a.accountNumber, a.memberName, a.accountName, a.type, a.status, a.clientId, a.productId]
+      .some((value) => value?.toLocaleLowerCase().includes(query));
+    return matchesSearch;
+  });
+  const { visibleRows, pagination, setPage } = usePagedRows(filteredAccounts, 'Savings accounts');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -172,48 +186,87 @@ export default function SavingsPage() {
     }
   }
 
+  function toggleColumn(column: string) {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  const colVisible = (name: string) => visibleColumns.has(name);
+
   return (
     <>
-      <PageHeader
-        title="Savings"
-        trail={[{ label: 'Accounts' }, { label: 'Savings' }]}
-        meta={<span className="ui-data-source">Connected data</span>}
-        actions={<button type="button" className="button-primary" onClick={openCreate}>New savings account</button>}
-      />
+      <div className="shell-heading">
+        <div>
+          <h1>Savings</h1>
+        </div>
+      </div>
       <section className="shell-panel" aria-label="Savings accounts">
+        <div className="shell-panel-header">
+          <h2 id="savings-title">Savings accounts</h2>
+          <div className="panel-actions">
+            <button type="button" className="button-primary" onClick={openCreate}>New savings account</button>
+          </div>
+        </div>
+        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
+          <label>Search loaded accounts
+            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <TableColumnsSplit size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {showColumnMenu && (
+          <div className="clients-column-menu">
+            {ALL_COLUMNS.map((column) => (
+              <label key={column} className="clients-column-option">
+                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+                {column}
+              </label>
+            ))}
+          </div>
+        )}
         {forbidden ? (
           <ForbiddenState message="Your role cannot view savings accounts." />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (
           <LoadingState label="Loading savings accounts…" />
-        ) : accounts.length === 0 ? (
-          <EmptyState title="No savings accounts." description="No savings accounts are configured." />
         ) : (
           <>
-            <div className="branch-table-wrap">
-              <table className="branch-table">
-                <caption className="visually-hidden">Savings accounts</caption>
+            <div className="loan-applications-table-wrap">
+              <table className="loan-applications-table">
                 <thead>
                   <tr>
-                    <th scope="col">Account number</th>
-                    <th scope="col">Account name</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Created</th>
+                    {colVisible('Account number') && <th scope="col">Account number</th>}
+                    {colVisible('Member ID') && <th scope="col">Member ID</th>}
+                    {colVisible('Member name') && <th scope="col">Member name</th>}
+                    {colVisible('Product') && <th scope="col">Product</th>}
+                    {colVisible('Type') && <th scope="col">Type</th>}
+                    {colVisible('Creation date') && <th scope="col">Creation date</th>}
+                    {colVisible('Status') && <th scope="col">Status</th>}
                     <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((a) => (
-                    <tr key={a.id}>
-                      <th scope="row">{a.accountNumber}</th>
-                      <td>{a.accountName || 'N/A'}</td>
-                      <td>{a.type}</td>
-                      <td>{a.status}</td>
-                      <td>{new Date(a.createdAt).toLocaleDateString()}</td>
-                      <td>
-                        <span className="resource-row-actions">
+                  {visibleRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No savings accounts match the filters.</td>
+                    </tr>
+                  ) : (
+                    visibleRows.map((a) => (
+                      <tr key={a.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                        {colVisible('Account number') && <td>{a.accountNumber}</td>}
+                        {colVisible('Member ID') && <td>{a.clientId}</td>}
+                        {colVisible('Member name') && <td>{a.memberName}</td>}
+                        {colVisible('Product') && <td>{a.productName}</td>}
+                        {colVisible('Type') && <td>{a.type}</td>}
+                        {colVisible('Creation date') && <td>{new Date(a.createdAt).toLocaleDateString()}</td>}
+                        {colVisible('Status') && <td>{a.status}</td>}
+                        <td onClick={(e) => e.stopPropagation()}>
                           <RowActionsMenu
                             ariaLabel={`Actions for savings account ${a.accountNumber}`}
                             items={[
@@ -235,14 +288,25 @@ export default function SavingsPage() {
                               },
                             ]}
                           />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
-            {pagination}
+            {visibleRows.length === 0 ? (
+              <nav className="grid-footer ui-pagination" aria-label="Savings accounts pages">
+                <div className="ui-page-size">
+                  <span role="status">0 of 0 savings accounts</span>
+                </div>
+                <div className="ui-pagination-controls">
+                  <button type="button" aria-label="Previous page" disabled>Previous</button>
+                  <span>Page 1 of 1</span>
+                  <button type="button" aria-label="Next page" disabled>Next</button>
+                </div>
+              </nav>
+            ) : pagination}
           </>
         )}
       </section>
@@ -253,12 +317,9 @@ export default function SavingsPage() {
         movable
         onClose={closeForm}
         footer={
-          <>
-            <button type="button" className="button-secondary" onClick={closeForm}>Cancel</button>
-            <button type="button" className="button-primary" onClick={() => void save()} disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          </>
+          <button type="button" className="button-primary" onClick={() => void save()} disabled={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
         }
       >
         <form className="resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
