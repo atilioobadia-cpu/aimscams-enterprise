@@ -23,12 +23,12 @@ import OnlineTransactionsPage from './accounts/OnlineTransactionsPage';
 import AllTransactionsPage from './accounts/AllTransactionsPage';
 import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
+import AssetTypesPage from './accounts/AssetTypesPage';
 import StaffAccess from './StaffAccess';
 import {
   AccountingReportsWorkspace,
   AccountImportWorkspace,
   ActiveCampaignsWorkspace,
-  AssetTypesWorkspace,
   AutoDebitWorkspace,
   BusinessAccountWorkspace,
   CampaignsWorkspace,
@@ -79,7 +79,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/accounting/chart-of-accounts': () => <ChartOfAccountsPage />,
   '/accounting/entries': () => <EntriesPage />,
   '/accounting/ledger-entries': () => <LedgerEntriesPage />,
-  '/accounting/assets': () => <AssetTypesWorkspace />,
+  '/accounting/assets': () => <AssetTypesPage />,
   '/accounting/fixed-asset': () => <FixedAssetsWorkspace />,
   '/accounting/reports': () => <AccountingReportsWorkspace />,
 
