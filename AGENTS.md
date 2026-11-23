@@ -46,7 +46,9 @@ considered complete without following this layout pattern.
   selected option, use AIMSCAMS tokens, and support keyboard interaction.
 - Column-visibility menus across all lists use the shared interactive checkbox
   treatment: clearly checked/unchecked states, hover and keyboard focus feedback,
-  and a concise "Visible columns" heading. Keep the options easy to scan.
+  while keeping each column label unboxed and omitting a visible chooser heading.
+  Open and close the chooser with a short, smooth animation and respect reduced
+  motion preferences. Keep the options easy to scan.
 - Keep list pagination visible with the grid, including empty states. Start at
   10 rows per page by default; show 10 as the first visible page-size option in
   every open menu, followed by larger sizes.

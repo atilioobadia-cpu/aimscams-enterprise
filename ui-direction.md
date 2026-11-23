@@ -47,8 +47,9 @@ require switching to its underlying technology.
   creation/edit wizards. The open menu shows the current selection, follows the
   AIMSCAMS palette, and supports keyboard selection and dismissal.
 - Keep the column visibility menu consistent across lists, with distinct checked
-  and unchecked checkbox states, hover and keyboard focus feedback, and a clear
-  "Visible columns" heading.
+  and unchecked checkbox states and hover and keyboard focus feedback. Keep each
+  column label unboxed and omit a visible chooser heading. Animate opening and
+  closing smoothly while respecting reduced motion.
 - Use compact, consistently aligned data grids with clear headings and row
   separation. Show all fields established by the relevant page inspection.
   Paginate applicable lists at 10 entries per page by default, with a count and
