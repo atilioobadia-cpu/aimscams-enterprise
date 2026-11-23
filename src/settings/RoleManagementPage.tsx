@@ -239,15 +239,12 @@ export default function RoleManagementPage() {
 
   return (
     <>
-      <PageHeader title="Roles" trail={[{ label: 'Settings' }, { label: 'Roles' }]} />
+      <PageHeader
+        title="Roles"
+        trail={[{ label: 'Settings' }, { label: 'Roles' }]}
+        actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New role</ActionButton>}
+      />
       <section className="shell-panel" aria-label="Role management">
-        <div className="user-toolbar">
-          <h2>Role register</h2>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>
-            New role
-          </ActionButton>
-        </div>
-
         {!forbidden && !error && !loading && <>
           <div className="clients-filters accounts-list-filters role-list-filters">
             <label className="clients-search accounts-search"><span className="visually-hidden">Search roles</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
