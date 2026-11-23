@@ -15,8 +15,8 @@
   min-height: 64px;
   padding: var(--space-3);
   border: 1px solid #777;
-  background: #000;
-  color: #fff;
+  background: #fff;
+  color: #000;
   cursor: pointer;
   text-align: left;
   font-size: var(--font-size-base);
@@ -33,12 +33,12 @@
 
 .teller-category-name {
   font-weight: 600;
-  color: #fff;
+  color: #000;
 }
 
 .teller-category-desc {
   font-size: var(--font-size-small);
-  color: #bdbdbd;
+  color: #555;
 }
 
 .teller-types {
@@ -54,19 +54,19 @@
   min-height: 64px;
   padding: var(--space-3);
   border: 1px solid #777;
-  background: #000;
-  color: #fff;
+  background: #fff;
+  color: #000;
   cursor: pointer;
   text-align: left;
   font-size: var(--font-size-base);
 }
 
 .teller-type:hover {
-  background: #1a1a1a;
+  background: #e0e0e0;
 }
 
 .teller-type:focus-visible {
-  outline: 2px solid #e6bd66;
+  outline: 2px solid #006da3;
   outline-offset: 2px;
 }
 
