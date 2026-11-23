@@ -25,9 +25,24 @@ import AllTransactionsPage from './accounts/AllTransactionsPage';
 import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
 import LedgerEntriesPage from './accounts/LedgerEntriesPage';
 import AssetTypesPage from './accounts/AssetTypesPage';
+import ReportsHubPage from './accounts/ReportsHubPage';
+import TrialBalanceReportPage from './accounts/TrialBalanceReportPage';
+import ComprehensiveTrialBalancePage from './accounts/ComprehensiveTrialBalancePage';
+import IncomeStatementPage from './accounts/IncomeStatementPage';
+import LedgerStatementReportPage from './accounts/LedgerStatementReportPage';
+import FinancialPositionPage from './accounts/FinancialPositionPage';
+import MonthlyTrialBalancePage from './accounts/MonthlyTrialBalancePage';
+import NotesOfAccountPage from './accounts/NotesOfAccountPage';
+import CashFlowStatementPage from './accounts/CashFlowStatementPage';
+import AssetsReportPage from './accounts/AssetsReportPage';
+import CashBookPage from './accounts/CashBookPage';
+import JournalBookPage from './accounts/JournalBookPage';
+import OwnersEquityPage from './accounts/OwnersEquityPage';
+import GeneralLedgerBookPage from './accounts/GeneralLedgerBookPage';
+import ReconciliationReportPage from './accounts/ReconciliationReportPage';
+import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
 import StaffAccess from './StaffAccess';
 import {
-  AccountingReportsWorkspace,
   AccountImportWorkspace,
   ActiveCampaignsWorkspace,
   AutoDebitWorkspace,
@@ -81,8 +96,22 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/accounting/ledger-entries': () => <LedgerEntriesPage />,
   '/accounting/assets': () => <AssetTypesPage />,
   '/accounting/fixed-asset': () => <FixedAssetsPage />,
-  '/accounting/reports': () => <AccountingReportsWorkspace />,
-
+  '/accounting/reports': () => <ReportsHubPage />,
+  '/accounting/reports/TrialBalanceReport': () => <TrialBalanceReportPage />,
+  '/accounting/reports/ComprehensiveTrialBalance': () => <ComprehensiveTrialBalancePage />,
+  '/accounting/reports/IncomeStatement': () => <IncomeStatementPage />,
+  '/accounting/reports/LedgerStatement': () => <LedgerStatementReportPage />,
+  '/accounting/reports/FinancialPosition': () => <FinancialPositionPage />,
+  '/accounting/reports/MonthlyTrialBalance': () => <MonthlyTrialBalancePage />,
+  '/accounting/reports/NotesOfAccount': () => <NotesOfAccountPage />,
+  '/accounting/reports/CashFlowStatement': () => <CashFlowStatementPage />,
+  '/accounting/reports/Assets': () => <AssetsReportPage />,
+  '/accounting/reports/CashBook': () => <CashBookPage />,
+  '/accounting/reports/JournalBook': () => <JournalBookPage />,
+  '/accounting/reports/OwnersEquity': () => <OwnersEquityPage />,
+  '/accounting/reports/GeneralLedgerBook': () => <GeneralLedgerBookPage />,
+  '/accounting/reports/Reconciliation': () => <ReconciliationReportPage />,
+  '/accounting/reports/CorporateTaxStatement': () => <CorporateTaxStatementPage />,
   '/requests': () => <RequestsWorkspace />,
   '/messages': () => <MessagesWorkspace />,
   '/campaigns': () => <CampaignsWorkspace />,
