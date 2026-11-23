@@ -1,31 +1,35 @@
 # User interface direction
 
-## Primary UI reference
+## Primary layout and interaction reference
 
-For all AIMSCAMS Enterprise UI design and development, use the user-provided
-image at `C:\Users\atili\Downloads\system_reference_UI.png` as the primary
-visual reference. Apply its overall visual language across screens, including
-colors, compact spacing, typography, grid density, headers, buttons, borders and
-interaction styling where applicable. This local path may not exist on other
-machines; obtain the reference image before visual comparison if unavailable.
+For the current AIMSCAMS Enterprise UI redesign, use the user-provided PDF
+`C:\Users\atili\Downloads\Return_Filing_and_Payment_User_Manual_(1)_New.pdf`
+as the primary reference for page structure, navigation, lists, forms, dialogs,
+notifications and document previews. Match its layout and component presentation
+where a comparable screen exists, while preserving AIMSCAMS terminology,
+workflow meaning and product identity. The PDF is an external reference and
+should not be copied into this repository.
 
-The Ext JS screenshot uses dark charcoal surfaces with bright blue headers and
-actions. The interface should
-feel compact and data-dense, including tables and grouped rows where appropriate.
-Use readable light text on dark surfaces and clear visual separation between grid
-rows, headers and controls.
+Use the existing color tokens in `src/tokens.css` as the authoritative AIMSCAMS
+palette. Do not adopt the reference portal's yellow/black colors, logo, names or
+domain-specific content. For screens that the manual does not show, use the
+closest layout pattern from the manual and the current AIMSCAMS route semantics.
+The manual shows desktop screens only; adapt those layouts for mobile while
+preserving their hierarchy and workflow.
 
-Approximate samples from large areas of the supplied JPEG are bright blue
-`#04a9f5`, grid surface `#333033`, group header `#444144` and background
-`#2e2b2e`. JPEG compression creates color variation; these samples are starting
-points, not exact original design tokens. Verify contrast and rendered appearance
-before finalizing shared color tokens.
+This owner-directed reference supersedes the earlier screenshot choice as the
+layout reference for this redesign. The earlier screenshot may inform the
+current palette only where its values agree with `src/tokens.css`.
 
 ## Layout and technology
 
-Use the old AIMSCAMS system as the reference for page structure, arrangement and
-navigation. Apply the screenshot's visual language to that structure rather than
-copying unrelated demo content or assuming every demo panel belongs in CAMS.
+Use the supplied PDF identified above as the layout reference for page structure,
+arrangement and navigation. Use existing AIMSCAMS routes and page meaning for
+product content. Apply the current AIMSCAMS palette from `src/tokens.css`; do not
+copy the reference portal's colors, logo or unrelated content. Keep the agreed
+stack: React, TypeScript and Vite on the frontend, ASP.NET Core and Entity
+Framework Core on the backend, and PostgreSQL for the database. The PDF does not
+require switching to its underlying technology.
 
 ## System-wide interaction standards
 

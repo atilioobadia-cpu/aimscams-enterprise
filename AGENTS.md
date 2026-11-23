@@ -3,11 +3,18 @@
 Read `CONSTRAINTS.md` before changing this project. Do not weaken its checks to
 make work pass. Keep enterprise work separate from the original system.
 
-Before designing or changing any user interface, read `ui-direction.md` and use
-the specified screenshot as the primary visual reference, alongside the old-system
-layout and navigation reference and the agreed technology stack. Load the
-`aimscams-enterprise-ui` skill for all Enterprise UI work, including lists,
-forms, dialogs, and shared controls.
+Before designing or changing any user interface, read `CONSTRAINTS.md` and
+`ui-direction.md`. Use the owner-directed PDF reference documented there for
+layout and component presentation, and the existing `src/tokens.css` values for
+AIMSCAMS colors. Preserve AIMSCAMS route semantics and follow the agreed
+technology stack. Load the `aimscams-enterprise-ui` skill for Enterprise UI
+work, including lists, forms, dialogs and shared controls.
+
+For the current PDF-led redesign, that documented reference supersedes the
+previous screenshot as the primary layout reference and supersedes the Clients
+register as the universal visual template for lists. Keep the remaining project
+correctness, accessibility, text, sizing and security requirements unless the
+owner explicitly changes them.
 
 ## UI text rules
 
