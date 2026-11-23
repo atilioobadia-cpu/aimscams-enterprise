@@ -36,7 +36,6 @@ export default function EntriesPage() {
       </div>
       <section className="shell-panel" aria-label="Entries">
         <div className="shell-panel-header">
-          <h2 id="entries-title">Entries</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Export is unavailable until the accounting entries service is connected">Download</ActionButton>
           </div>
