@@ -1,4 +1,24 @@
+import { FileText, BarChart3, TrendingUp, DollarSign, BookOpen, Calculator, Building2, Wallet, ClipboardList, Users, Scale, Percent } from 'lucide-react';
 import '../accounts/loan-applications.css';
+import '../accounts/teller.css';
+
+const reportIcons: Record<string, React.ComponentType<{ size?: number }>> = {
+  'Trial Balance Report': BarChart3,
+  'Comprehensive Trial Balance': BarChart3,
+  'Income Statement Report': TrendingUp,
+  'Ledger Statement Report': BookOpen,
+  'Financial Position Report': DollarSign,
+  'Monthly Trial Balance': Calculator,
+  'Notes of Account': FileText,
+  'Cash Flow Statement': Wallet,
+  'Assets': Building2,
+  'Cash Book': Wallet,
+  'Journal Book': ClipboardList,
+  "Owner's-Equity": Users,
+  'General Ledger Book': BookOpen,
+  'Reconciliation': Scale,
+  'Corporate Tax Statement': Percent,
+};
 
 const reports = [
   { title: 'Trial Balance Report', desc: 'Summarizes the credit and debit balance of each account in your chart of accounts at a specific point in time.', route: '/accounting/reports/TrialBalanceReport' },
@@ -30,16 +50,17 @@ export default function ReportsHubPage() {
         <div className="shell-panel-header">
           <h2 id="reports-title">Accounting Reports</h2>
         </div>
-        <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
-          {reports.map((r) => (
-            <div key={r.title} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--space-2) 0', borderBottom: '1px solid var(--color-border)' }}>
-              <div>
-                <h4 style={{ margin: 0, fontSize: 'var(--font-size-base)', fontWeight: 600 }}>{r.title}</h4>
-                <p style={{ margin: 0, fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>{r.desc}</p>
+        <div className="teller-categories" style={{ padding: 'var(--space-4)' }}>
+          {reports.map((r) => {
+            const Icon = reportIcons[r.title] || FileText;
+            return (
+              <div key={r.title} className="teller-category" onClick={() => { window.location.href = r.route; }}>
+                <Icon size={24} />
+                <span className="teller-category-name">{r.title}</span>
+                <span style={{ fontSize: 'var(--font-size-small)', color: '#555' }}>{r.desc}</span>
               </div>
-              <button type="button" className="button-secondary" onClick={() => { window.location.href = r.route; }}>Open</button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </>
