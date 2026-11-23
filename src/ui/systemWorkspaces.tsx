@@ -33,10 +33,8 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'name', header: 'Account Name' },
       { key: 'code', header: 'Code' },
       { key: 'type', header: 'Type' },
-      { key: 'openingBalanceMinor', header: 'O/P Balance (TSh minor units)', align: 'right' },
-      { key: 'closingBalanceMinor', header: 'C/L Balance (TSh minor units)', align: 'right' },
-      { key: 'category', header: 'Category' },
-      { key: 'status', header: 'Status' },
+      { key: 'openingBalanceMinor', header: 'O/P Balance (TSh)', align: 'right' },
+      { key: 'closingBalanceMinor', header: 'C/L Balance (TSh)', align: 'right' },
     ],
     fields: [
       { key: 'code', label: 'Ledger code', required: true },
