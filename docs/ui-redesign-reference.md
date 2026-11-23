@@ -17,6 +17,7 @@ Use the manual's screenshots as the visual blueprint for the application shell a
 - Persistent top application header and left-side module navigation.
 - Compact, task-oriented content areas, with a clear relationship between page title, controls, data and actions.
 - Dense but legible list and table screens, including selection, status and row-level actions where shown.
+- For the Client register, use the page 20 Bill Management pattern: a separate page heading, filters above a horizontally scrollable list, paging controls attached to the list, and a selected-record detail area below it. Keep the full profile available as a deliberate action.
 - Grouped, aligned form fields and section-based workflows; follow the reference's placement of actions and supporting panels when a comparable screen exists.
 - Consistent modal/confirmation treatment, notification affordances and document/print previews where applicable.
 - Reuse the nearest reference pattern for AIMSCAMS screens that are not pictured. Do not invent a new visual system for individual modules.
@@ -53,7 +54,7 @@ Treat the token file as the source of truth if values change. Avoid one-off colo
 | AIMSCAMS module | Reference pattern to apply |
 | --- | --- |
 | Dashboard | Portal landing/dashboard composition, summary panels, charts and clear module entry points; retain AIMSCAMS metrics and labels. |
-| Client | Register/list pattern, filters, row selection/actions, preview/detail and create/edit form presentation. |
+| Client | Page 20 register/list pattern, filters, row selection with inline details, full profile and create/edit form presentation. |
 | Accounts: Applications | Work queue/list plus application review and grouped form/detail workflow. |
 | Accounts: Loans | Loan register, status/context presentation, loan detail and relevant forms. |
 | Accounts: Savings | Savings register, account detail and relevant forms. |
