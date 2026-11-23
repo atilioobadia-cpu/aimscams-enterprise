@@ -37,11 +37,6 @@ export default function AllTransactionsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="All transactions">
-        <div className="shell-panel-header">
-          <h2 id="all-transactions-title">All transactions</h2>
-          <div className="panel-actions">
-          </div>
-        </div>
         <div className="clients-filters accounts-list-filters all-transaction-filters">
           <label className="clients-search accounts-search">
             <span className="visually-hidden">Search all transactions</span>
