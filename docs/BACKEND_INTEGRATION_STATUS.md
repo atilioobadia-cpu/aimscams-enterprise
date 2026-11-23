@@ -53,5 +53,7 @@
 - Pending loan application reporting uses only persisted application fields; loan schedule, group, branch, and verification audit details are not inferred.
 - Loan Outstanding filters to saved positive balances; Loan Arrears filters to saved overdue-day counts. Neither report calculates repayment schedules or arrears components.
 - The Savings account register reads only stored account fields, with member/product names resolved from their existing endpoints. Opening, closing, reserved, and historical balances are not in the savings-account model.
-- `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (712.56 kB main JS before gzip).
+- Loan Outstanding and Loan Arrears reports use only saved balance and overdue-day fields; no arrears amount is inferred from them.
+- Visible Chrome review covered the Requests, Messages/template, campaign, Business Account/add-funds, Member Import/upload, Policies, Auto debit, Services, and product form states. Unavailable operations are labeled; no files, funds, or records were submitted.
+- `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (719.13 kB main JS before gzip).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.
