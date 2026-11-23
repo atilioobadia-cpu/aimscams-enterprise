@@ -32,7 +32,8 @@ export default function ClientsPreview() {
   const [showPreview, setShowPreview] = useState(false);
   const [showGroupPreview, setShowGroupPreview] = useState(false);
   const [detailClientId, setDetailClientId] = useState<string | null>(null);
-  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [columnMenuState, setColumnMenuState] = useState<'closed' | 'open' | 'closing'>('closed');
+  const showColumnMenu = columnMenuState === 'open';
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const query = search.trim().toLocaleLowerCase();
   const filteredClients = clients.filter((client) => {
@@ -112,15 +113,22 @@ export default function ClientsPreview() {
             />
             <div className="clients-filter-actions">
               <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}>Clear filters</button>
-              <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" aria-expanded={showColumnMenu} title="Columns">
+              <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setColumnMenuState((state) => state === 'open' ? 'closing' : 'open')} aria-label="Show or hide columns" aria-expanded={showColumnMenu} title="Columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
         )}
-        {showColumnMenu && !loading && !error && (
-          <fieldset className="clients-column-menu">
-            <legend>Visible table columns</legend>
+        {columnMenuState !== 'closed' && !loading && !error && (
+          <fieldset
+            className={`clients-column-menu${columnMenuState === 'closing' ? ' is-closing' : ' is-opening'}`}
+            aria-label="Client table columns"
+            aria-hidden={columnMenuState !== 'open'}
+            disabled={columnMenuState !== 'open'}
+            onAnimationEnd={(event) => {
+              if (event.animationName === 'column-chooser-exit') setColumnMenuState('closed');
+            }}
+          >
             {ALL_COLUMNS.map((column) => (
               <label key={column} className="clients-column-option">
                 <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
