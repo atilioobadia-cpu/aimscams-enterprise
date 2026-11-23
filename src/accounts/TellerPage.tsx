@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TableColumnsSplit, Users, BookOpen, Wallet, Layers, ArrowDownToLine, ArrowUpFromLine, PiggyBank, Banknote, Receipt, Undo2, FileText, Settings, ArrowLeftRight, DollarSign, Package } from 'lucide-react';
 import '../accounts/loan-applications.css';
 import '../accounts/teller.css';
-import SharesDepositDialog from './SharesDepositDialog';
+import TransactionDialog from './TransactionDialog';
 
 const historyColumns = ['Transaction Id', 'Date', 'Type', 'Account', 'Debit', 'Credit', 'Amount', 'Currency', 'Payment', 'Reference No.', 'Payment Method', 'Status'] as const;
 const requestColumns = ['Date', 'Request', 'Status', 'Requester', 'Current Assignee', 'Approved by'] as const;
@@ -52,8 +52,8 @@ const categories = [
 export default function TellerPage() {
   const [tab, setTab] = useState<'new' | 'history' | 'requests'>('new');
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
-  const [selectedType, setSelectedType] = useState<string | null>(null);
-  const [showSharesDeposit, setShowSharesDeposit] = useState(false);
+  const [showTransaction, setShowTransaction] = useState(false);
+  const [transactionType, setTransactionType] = useState<string | null>(null);
   const [showHistoryColumns, setShowHistoryColumns] = useState(false);
   const [showRequestColumns, setShowRequestColumns] = useState(false);
   const [visibleHistoryColumns, setVisibleHistoryColumns] = useState<Set<string>>(new Set(historyColumns));
@@ -95,7 +95,7 @@ export default function TellerPage() {
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
           {(['new', 'history', 'requests'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setExpandedCategory(null); setSelectedType(null); }}>
+            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setExpandedCategory(null); }}>
               {t === 'new' ? 'New Transaction' : t === 'history' ? 'History' : 'Requests'}
             </button>
           ))}
@@ -121,34 +121,23 @@ export default function TellerPage() {
             ) : (
               <>
                 <div className="teller-back-bar">
-                  <button type="button" className="button-secondary" onClick={() => { setExpandedCategory(null); setSelectedType(null); }}>Back to categories</button>
+                  <button type="button" className="button-secondary" onClick={() => { setExpandedCategory(null); }}>Back to categories</button>
                   <h3>{expanded?.name}</h3>
                 </div>
-                {!selectedType ? (
-                  <div className="teller-types">
-                    {expanded?.types.map((type) => {
-                      const Icon = typeIcons[type];
-                      return (
-                        <button key={type} type="button" className="teller-type" onClick={() => {
-                          if (type === 'Shares Deposit') {
-                            setShowSharesDeposit(true);
-                          } else {
-                            setSelectedType(type);
-                          }
-                        }}>
-                          {Icon && <Icon size={20} />}
-                          <span className="teller-type-name">{type}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="teller-form-placeholder">
-                    <h4>{selectedType}</h4>
-                    <p>Transaction form for {selectedType} will be available when backend is connected.</p>
-                    <button type="button" className="button-secondary" onClick={() => setSelectedType(null)}>Back to types</button>
-                  </div>
-                )}
+                <div className="teller-types">
+                  {expanded?.types.map((type) => {
+                    const Icon = typeIcons[type];
+                    return (
+                      <button key={type} type="button" className="teller-type" onClick={() => {
+                        setTransactionType(type);
+                        setShowTransaction(true);
+                      }}>
+                        {Icon && <Icon size={20} />}
+                        <span className="teller-type-name">{type}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </>
             )}
           </div>
@@ -254,7 +243,7 @@ export default function TellerPage() {
           </>
         )}
       </section>
-      {showSharesDeposit && <SharesDepositDialog onClose={() => setShowSharesDeposit(false)} />}
+      {showTransaction && transactionType && <TransactionDialog type={transactionType} onClose={() => { setShowTransaction(false); setTransactionType(null); }} />}
     </>
   );
 }
