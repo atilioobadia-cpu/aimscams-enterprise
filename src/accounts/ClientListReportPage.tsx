@@ -1,60 +1,34 @@
 import ReportPage from './ReportPage';
-export default function ClientListReportPage() {
-  return <ReportPage title="Client List Report" filters={[
-    "Status",
-    "Branch",
-    "Group",
-    "Region",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "Ref Id",
-    "User Id",
-    "First Name",
-    "Middle Name",
-    "Surname",
-    "Mobile No",
-    "Email Address",
-    "Branch Name",
-    "Status",
-    "Region",
-    "District",
-    "Ward",
-    "House Number",
-    "Address Line1",
-    "Address Line2",
-    "Address Line3",
-    "Zip",
-    "Country",
-    "DOB",
-    "Joining Date",
-    "Gender",
-    "Marital Status",
-    "Member Joining Fee",
-    "Membership Policy Name",
-    "Member Type",
-    "Group Name",
-    "Group Member Type",
-    "Relationship Manager Name",
-    "National ID Number",
-    "Tax Number",
-    "Father Name",
-    "Spouse Name",
-    "Nominee1 Name",
-    "Nominee1 DOB",
-    "Nominee1 Tax Number",
-    "Nominee1 ID Number",
-    "Nominee1 Relation",
-    "Nominee1 Percentage",
-    "Nominee2 Name",
-    "Nominee2 DOB",
-    "Nominee2 Tax Number",
-    "Nominee2 ID Number",
-    "Nominee2 Relation",
-    "Nominee2 Percentage",
-    "Income Type",
-    "Company Name",
-    "Company Address"
-  ]} />;
-}
 
+export default function ClientListReportPage() {
+  return <ReportPage
+    title="Client List Report"
+    dataEndpoint="/api/clients"
+    filters={["Status", "Client type", "Submit", "Clear"]}
+    columns={[
+      "Reference ID",
+      "Member ID",
+      "Client name",
+      "Phone",
+      "Email",
+      "Status",
+      "KYC status",
+      "Client type",
+      "National ID",
+      "Joining date",
+    ]}
+    columnFields={{
+      "Reference ID": "referenceNo",
+      "Member ID": "memberNo",
+      "Client name": "fullName",
+      "Phone": "phone",
+      "Email": "email",
+      "Status": "status",
+      "KYC status": "kycStatus",
+      "Client type": "clientType",
+      "National ID": "nationalId",
+      "Joining date": "joinedAt",
+    }}
+    filterFields={{ Status: "status", "Client type": "clientType" }}
+  />;
+}
