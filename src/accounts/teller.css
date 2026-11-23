@@ -49,17 +49,16 @@
 
 .teller-type {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  min-height: 64px;
-  padding: var(--space-3);
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid #777;
   background: #000;
   color: #fff;
   cursor: pointer;
   text-align: left;
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-small);
 }
 
 .teller-type:hover {

@@ -1,10 +1,45 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { TableColumnsSplit, Users, BookOpen, Wallet, Layers, ArrowDownToLine, ArrowUpFromLine, PiggyBank, Banknote, Receipt, Undo2, FileText, Settings, ArrowLeftRight, DollarSign, Package } from 'lucide-react';
 import '../accounts/loan-applications.css';
 import '../accounts/teller.css';
 
 const historyColumns = ['Transaction Id', 'Date', 'Type', 'Account', 'Debit', 'Credit', 'Amount', 'Currency', 'Payment', 'Reference No.', 'Payment Method', 'Status'] as const;
 const requestColumns = ['Date', 'Request', 'Status', 'Requester', 'Current Assignee', 'Approved by'] as const;
+
+const categoryIcons: Record<string, React.ComponentType<{ size?: number }>> = {
+  'Client Transaction': Users,
+  'General Ledger': BookOpen,
+  'Till Administration': Wallet,
+  'Bulk Transaction': Layers,
+};
+
+const typeIcons: Record<string, React.ComponentType<{ size?: number }>> = {
+  'Shares Deposit': ArrowDownToLine,
+  'Shares Withdrawal': ArrowUpFromLine,
+  'Savings Deposit': PiggyBank,
+  'Savings Withdrawal': ArrowUpFromLine,
+  'Loan Repayment': Banknote,
+  'Disburse Loan': DollarSign,
+  'Apply Fee / Penalty': Receipt,
+  'Reverse Fee/Penalty': Undo2,
+  'Loan Application Fee': FileText,
+  'Error Correction': Settings,
+  'Journal Entry': BookOpen,
+  'Expense Posting': ArrowUpFromLine,
+  'Income Posting': ArrowDownToLine,
+  'Fee Application': Receipt,
+  'Penalty Application': Receipt,
+  'Reversal': Undo2,
+  'Adjustment': Settings,
+  'Correction': Settings,
+  'Till Opening': Wallet,
+  'Till Closing': Wallet,
+  'Till Transfer': ArrowLeftRight,
+  'Cash Deposit': ArrowDownToLine,
+  'Cash Withdrawal': ArrowUpFromLine,
+  'Bulk Savings Deposit': Package,
+  'Bulk Loan Repayment': Package,
+};
 
 const categories = [
   { name: 'Client Transaction', description: 'Record transactions related to an individual client.', types: ['Shares Deposit', 'Shares Withdrawal', 'Savings Deposit', 'Savings Withdrawal', 'Loan Repayment', 'Disburse Loan', 'Apply Fee / Penalty', 'Reverse Fee/Penalty', 'Loan Application Fee', 'Error Correction'] },
@@ -47,12 +82,18 @@ export default function TellerPage() {
               <>
                 <h3 style={{ margin: '0 0 var(--space-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600 }}>Choose Category</h3>
                 <div className="teller-categories">
-                  {categories.map((cat) => (
-                    <button key={cat.name} type="button" className="teller-category" onClick={() => setExpandedCategory(cat.name)}>
-                      <span className="teller-category-name">{cat.name}</span>
-                      <span className="teller-category-desc">{cat.description}</span>
-                    </button>
-                  ))}
+                  {categories.map((cat) => {
+                    const Icon = categoryIcons[cat.name];
+                    return (
+                      <button key={cat.name} type="button" className="teller-category" onClick={() => setExpandedCategory(cat.name)}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {Icon && <Icon size={20} />}
+                          <span className="teller-category-name">{cat.name}</span>
+                        </span>
+                        <span className="teller-category-desc">{cat.description}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </>
             ) : (
@@ -63,11 +104,15 @@ export default function TellerPage() {
                 </div>
                 {!selectedType ? (
                   <div className="teller-types">
-                    {expanded?.types.map((type) => (
-                      <button key={type} type="button" className="teller-type" onClick={() => setSelectedType(type)}>
-                        {type}
-                      </button>
-                    ))}
+                    {expanded?.types.map((type) => {
+                      const Icon = typeIcons[type];
+                      return (
+                        <button key={type} type="button" className="teller-type" onClick={() => setSelectedType(type)}>
+                          {Icon && <Icon size={16} />}
+                          <span>{type}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="teller-form-placeholder">
