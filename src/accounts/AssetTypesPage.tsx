@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { Plus, TableColumnsSplit } from 'lucide-react';
+import { Plus, TableColumnsSplit, Search, RotateCcw, ArrowLeft, Save } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { usePagedRows } from '../ui/Pagination';
+import { Modal } from '../ui/Modal';
 import '../accounts/loan-applications.css';
 
 const assetTypeColumns = ['Name', 'Ledger', 'Actions'] as const;
@@ -15,6 +19,10 @@ export default function AssetTypesPage() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleTypeColumns, setVisibleTypeColumns] = useState<Set<string>>(new Set(assetTypeColumns));
   const [visibleAllocationColumns, setVisibleAllocationColumns] = useState<Set<string>>(new Set(assetAllocationColumns));
+  const [allocationName, setAllocationName] = useState('');
+  const [allocationType, setAllocationType] = useState('');
+  const { pagination: typePagination } = usePagedRows([], 'Asset types', 'asset types');
+  const { pagination: allocationPagination } = usePagedRows([], 'Asset allocations', 'allocations');
 
   function toggleTypeColumn(column: string) {
     setVisibleTypeColumns((prev) => {
@@ -46,12 +54,12 @@ export default function AssetTypesPage() {
         <div className="shell-panel-header">
           <h2 id="asset-types-title">Assets</h2>
           <div className="panel-actions">
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Asset Type</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add asset type</ActionButton>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
           {(['type', 'allocation'] as const).map((t) => (
-            <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => setTab(t)}>
+          <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
               {t === 'type' ? 'Asset Type' : 'Asset Allocation'}
             </button>
           ))}
@@ -59,29 +67,19 @@ export default function AssetTypesPage() {
 
         {tab === 'type' && (
           <>
-            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-              <label>Search loaded asset types
-                <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
-              </label>
-              <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
-              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <div className="clients-filters accounts-list-filters">
+              <label className="clients-search accounts-search"><span className="visually-hidden">Search asset types</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search asset types" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
+              <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-type-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
-            {showColumnMenu && (
-              <div className="clients-column-menu">
-                {assetTypeColumns.map((column) => (
-                  <label key={column} className="clients-column-option">
-                    <input type="checkbox" checked={visibleTypeColumns.has(column)} onChange={() => toggleTypeColumn(column)} />
-                    {column}
-                  </label>
-                ))}
-              </div>
-            )}
+            <ColumnVisibilityMenu open={showColumnMenu} id="asset-type-columns">{assetTypeColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleTypeColumns.has(column)} onChange={() => toggleTypeColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {assetTypeColumns.map((col) => (
                       typeColVisible(col) && <th key={col} scope="col">{col}</th>
                     ))}
@@ -89,55 +87,32 @@ export default function AssetTypesPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={assetTypeColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                    <td colSpan={assetTypeColumns.filter(typeColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No asset types available.</td>
                   </tr>
                 </tbody>
               </table>
-              <nav className="grid-footer ui-pagination" aria-label="Asset types pages">
-                <div className="ui-page-size">
-                  <span role="status">0 of 0 asset types</span>
-                </div>
-                <div className="ui-pagination-controls">
-                  <button type="button" aria-label="Previous page" disabled>Previous</button>
-                  <span>Page 1 of 1</span>
-                  <button type="button" aria-label="Next page" disabled>Next</button>
-                </div>
-              </nav>
+              {typePagination}
             </div>
           </>
         )}
 
         {tab === 'allocation' && (
           <>
-            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-              <label>Search loaded allocations
-                <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
-              </label>
-              <label>Filter by name
-                <input type="search" />
-              </label>
-              <label>Filter by asset type
-                <select><option value="">All types</option></select>
-              </label>
-              <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
-              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <div className="clients-filters accounts-list-filters">
+              <label className="clients-search accounts-search"><span className="visually-hidden">Search asset allocations</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search allocations" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <label>Filter by name<input type="search" value={allocationName} placeholder="Name" onChange={(event) => setAllocationName(event.target.value)} /></label>
+              <PopupSelect ariaLabel="Asset type filter" label="Asset type" value={allocationType} options={[{ value: '', label: 'Asset types unavailable' }]} onChange={setAllocationType} floatingMenu disabled />
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setAllocationName(''); setAllocationType(''); }}>Clear filters</ActionButton>
+              <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-allocation-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
-            {showColumnMenu && (
-              <div className="clients-column-menu">
-                {assetAllocationColumns.map((column) => (
-                  <label key={column} className="clients-column-option">
-                    <input type="checkbox" checked={visibleAllocationColumns.has(column)} onChange={() => toggleAllocationColumn(column)} />
-                    {column}
-                  </label>
-                ))}
-              </div>
-            )}
+            <ColumnVisibilityMenu open={showColumnMenu} id="asset-allocation-columns">{assetAllocationColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleAllocationColumns.has(column)} onChange={() => toggleAllocationColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="ui-serial-number">S/N</th>
                     {assetAllocationColumns.map((col) => (
                       allocColVisible(col) && <th key={col} scope="col">{col}</th>
                     ))}
@@ -145,52 +120,36 @@ export default function AssetTypesPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={assetAllocationColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                    <td colSpan={assetAllocationColumns.filter(allocColVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No allocations available.</td>
                   </tr>
                 </tbody>
               </table>
-              <nav className="grid-footer ui-pagination" aria-label="Asset allocations pages">
-                <div className="ui-page-size">
-                  <span role="status">0 of 0 allocations</span>
-                </div>
-                <div className="ui-pagination-controls">
-                  <button type="button" aria-label="Previous page" disabled>Previous</button>
-                  <span>Page 1 of 1</span>
-                  <button type="button" aria-label="Next page" disabled>Next</button>
-                </div>
-              </nav>
+              {allocationPagination}
             </div>
           </>
         )}
       </section>
 
-      {showAssetTypeDialog && (
-        <dialog className="loan-application-dialog" open>
-          <div className="loan-application-header">
-            <h2>Details</h2>
-            <button type="button" className="loan-application-close" onClick={() => setShowAssetTypeDialog(false)} aria-label="Close" title="Close">&times;</button>
-          </div>
-          <div className="loan-application-body">
-            <form>
-              <fieldset className="loan-application-fields">
-                <legend>Asset type details</legend>
-                <label>Asset name *<input type="text" required placeholder="Enter asset type name" /></label>
-                <label>Residual value<input type="number" defaultValue="0" /></label>
-                <label>Rate (%) *<input type="number" min="0" max="100" defaultValue="0" required placeholder="Enter rate percentage (0 to 100)" /></label>
-                <label>Ledger *<select required>
-                  <option value="">Select ledger</option>
-                </select></label>
-                <label>Depreciation ledger *<select required>
-                  <option value="">Select ledger</option>
-                </select></label>
-              </fieldset>
-              <div className="loan-application-actions">
-                <button type="button" className="button-primary" disabled>Create unavailable</button>
-              </div>
-            </form>
-          </div>
-        </dialog>
-      )}
+      <Modal
+        title="Add asset type"
+        open={showAssetTypeDialog}
+        onClose={() => setShowAssetTypeDialog(false)}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowAssetTypeDialog(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled title="Saving is unavailable until asset type services are connected">Create unavailable</ActionButton>
+          </>
+        )}
+      >
+        <fieldset className="loan-application-fields">
+          <legend>Asset type details</legend>
+          <label>Asset name *<input type="text" required placeholder="Enter asset type name" /></label>
+          <label>Residual value<input type="number" defaultValue="0" /></label>
+          <label>Rate (%) *<input type="number" min="0" max="100" defaultValue="0" required placeholder="Enter rate percentage (0 to 100)" /></label>
+          <PopupSelect ariaLabel="Ledger" label="Ledger *" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
+          <PopupSelect ariaLabel="Depreciation ledger" label="Depreciation ledger *" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
+        </fieldset>
+      </Modal>
     </>
   );
 }
