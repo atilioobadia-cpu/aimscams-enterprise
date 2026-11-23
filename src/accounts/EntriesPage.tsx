@@ -11,6 +11,7 @@ export default function EntriesPage() {
   const [archivedFilter, setArchivedFilter] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
+  const [selectedEntry, setSelectedEntry] = useState<string | null>(null);
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {
@@ -99,6 +100,67 @@ export default function EntriesPage() {
           </nav>
         </div>
       </section>
+
+      {selectedEntry && (
+        <dialog className="loan-application-dialog" open>
+          <div className="loan-application-header">
+            <h2>Entry Details - {selectedEntry}</h2>
+            <button type="button" className="loan-application-close" onClick={() => setSelectedEntry(null)} aria-label="Close" title="Close">&times;</button>
+          </div>
+          <div className="loan-application-body">
+            <div className="client-detail-section">
+              <h3>Entry information</h3>
+              <dl>
+                <dt>Entry number</dt><dd>{selectedEntry}</dd>
+                <dt>Date</dt><dd>03-Nov-2026</dd>
+                <dt>Entry type</dt><dd>Receipt</dd>
+                <dt>Status</dt><dd>posted</dd>
+              </dl>
+            </div>
+            <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+              <h3>Ledger entries</h3>
+              <div className="loan-applications-table-wrap">
+                <table className="loan-applications-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Dr/Cr</th>
+                      <th scope="col">Code</th>
+                      <th scope="col">Ledger</th>
+                      <th scope="col">Debit Amount (TSh)</th>
+                      <th scope="col">Credit Amount (TSh)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Cr</td><td>1205</td><td>STAFF LOAN</td><td>—</td><td>149,794.18</td>
+                    </tr>
+                    <tr>
+                      <td>Cr</td><td>1505</td><td>Interest Receivable</td><td>—</td><td>12,183.44</td>
+                    </tr>
+                    <tr>
+                      <td>Cr</td><td>4005</td><td>INTEREST INCOME ON STAFF LOAN</td><td>—</td><td>5,242.80</td>
+                    </tr>
+                    <tr>
+                      <td>Dr</td><td>1005</td><td>BANK NMB</td><td>167,220.42</td><td>—</td>
+                    </tr>
+                    <tr>
+                      <td colSpan={3} style={{ fontWeight: 600 }}>Total</td>
+                      <td style={{ fontWeight: 600 }}>Dr 167,220.42</td>
+                      <td style={{ fontWeight: 600 }}>Cr 167,220.42</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+              <dl>
+                <dt>Narration</dt><dd>ATILIO OBADIA MTOKOMA [953230000113] | Teller - Bank - Repayment</dd>
+                <dt>Comment</dt><dd>Being Loan repayments for the Month of November</dd>
+              </dl>
+            </div>
+          </div>
+        </dialog>
+      )}
     </>
   );
 }
