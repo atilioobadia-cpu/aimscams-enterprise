@@ -86,7 +86,7 @@ require switching to its underlying technology.
   refined. A visual pattern does not establish that a workflow, save action,
   permission, or financial operation is complete or safe.
 - Style create/edit wizard and form dialogs after the page 19 reference: place
-  the form title at upper left and the current AIMSCAMS logo plus close control
+  the form title in black at upper left on a white header and the current AIMSCAMS logo plus close control
   at upper right; keep the form body structured and scrollable; anchor an action
   footer with product copyright on the left and compact form actions on the
   right. Use subtle AIMSCAMS blue accents for section markers, hover and focus

@@ -79,7 +79,7 @@ considered complete without following this layout pattern.
   for multi-section forms, shared dropdown menus, and a disabled Create/Save
   button when the backend is not connected.
 - Style wizard and form dialogs after the page 19 reference: form title at upper
-  left; the current AIMSCAMS logo and close control at upper right; a structured,
+  left in black on a white header; the current AIMSCAMS logo and close control at upper right; a structured,
   scrollable form body; and an anchored footer with the product copyright at
   lower left and compact actions at lower right. Use AIMSCAMS palette tokens,
   use subtle blue section, hover, and focus states with distinct primary and

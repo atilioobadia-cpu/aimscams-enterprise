@@ -138,8 +138,8 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border-strong);
-  background: var(--color-blue);
-  color: var(--color-ink-on-blue);
+  background: #fff;
+  color: #111;
 }
 
 .ui-modal-header h2 {
@@ -160,6 +160,7 @@
   margin-left: auto;
   content: '';
   background: url('../assets/mfsl_logo_systm.png') center / contain no-repeat;
+  filter: brightness(0);
 }
 
 .ui-modal-header-actions {
