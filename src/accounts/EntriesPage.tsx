@@ -73,7 +73,7 @@ export default function EntriesPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No accounting entries match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Journal entries will appear here when the accounting entries service is connected.</td>
               </tr>
             </tbody>
           </table>
