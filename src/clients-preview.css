@@ -14,8 +14,50 @@
 .clients-page-heading .panel-actions { gap: var(--space-2); }
 
 .clients-page-heading .panel-actions button {
-  min-height: 36px;
-  padding: 0 var(--space-3);
+  min-height: 40px;
+}
+
+.clients-page-heading .panel-actions .client-create-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-blue-strong);
+  border-radius: 7px;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 22%);
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.clients-page-heading .panel-actions .client-create-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 28%);
+}
+
+.clients-page-heading .panel-actions .client-create-action:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+}
+
+.clients-page-heading .panel-actions .client-create-action-secondary {
+  border-color: var(--color-blue);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px rgb(3 169 244 / 10%);
+}
+
+.clients-page-heading .panel-actions .client-create-action-secondary:hover:not(:disabled) {
+  background: var(--color-blue-panel);
+  color: #fff;
+}
+
+.clients-page-heading .panel-actions .client-create-action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .clients-panel { overflow: hidden; }

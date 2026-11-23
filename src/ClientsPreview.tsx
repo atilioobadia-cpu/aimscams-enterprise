@@ -3,7 +3,7 @@ import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
-import { Search, TableColumnsSplit } from 'lucide-react';
+import { Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
@@ -80,8 +80,8 @@ export default function ClientsPreview() {
       <div className="shell-heading clients-page-heading">
         <h1 id="clients-title">Clients</h1>
         <div className="panel-actions">
-          {!loading && !error && <button type="button" className="button-primary" onClick={() => setShowPreview(true)}>Add Client</button>}
-          {!loading && !error && <button type="button" className="button-secondary" onClick={() => setShowGroupPreview(true)}>Add Group</button>}
+          {!loading && !error && <button type="button" className="button-primary client-create-action" onClick={() => setShowPreview(true)}><UserPlus size={17} aria-hidden="true" /><span>Add Client</span></button>}
+          {!loading && !error && <button type="button" className="button-secondary client-create-action client-create-action-secondary" onClick={() => setShowGroupPreview(true)}><UsersRound size={17} aria-hidden="true" /><span>Add Group</span></button>}
         </div>
       </div>
       <section className="shell-panel clients-panel" aria-labelledby="clients-title">

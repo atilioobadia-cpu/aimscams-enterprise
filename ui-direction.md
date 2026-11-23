@@ -67,6 +67,9 @@ require switching to its underlying technology.
 - Use the Enterprise blue for action buttons throughout the system, including
   secondary actions. Keep disabled and keyboard-focus states recognizable, and
   clearly label destructive actions instead of relying on color alone.
+- Give prominent page actions a relevant icon beside a visible label. Keep the
+  primary action filled and the secondary action surface-based with a blue
+  border or accent, using consistent spacing, shape and focus states.
 - Open applicable create and edit forms in a clearly titled popup, with cancel
   and save actions. Make popups movable by dragging their headers, with
   keyboard-accessible and single-pointer movement and recenter controls. Keep

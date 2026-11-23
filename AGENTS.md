@@ -53,6 +53,10 @@ considered complete without following this layout pattern.
 - Give pagination controls clear icon-led Previous/Next buttons with visible
   labels, a compact rounded shape, and keyboard-focus and disabled states.
   Preserve accessible names when adapting the controls for narrow screens.
+- Give prominent page actions such as Add Client and Add Group a relevant icon
+  beside a visible text label. Keep the primary action filled and the secondary
+  action surface-based with a blue accent, using consistent spacing, shape,
+  hover, pressed, disabled and keyboard-focus states.
 - For lists with a record detail view, activating a row opens its detail popup
   directly over a dimmed, blurred backdrop. Row actions use the vertical
   ellipsis icon with no filled button background.
