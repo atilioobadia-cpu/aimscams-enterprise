@@ -15,8 +15,8 @@
   min-height: 64px;
   padding: var(--space-3);
   border: 1px solid #777;
-  background: #fff;
-  color: #000;
+  background: #000;
+  color: #fff;
   cursor: pointer;
   text-align: left;
   font-size: var(--font-size-base);
@@ -33,12 +33,12 @@
 
 .teller-category-name {
   font-weight: 600;
-  color: #000;
+  color: #fff;
 }
 
 .teller-category-desc {
   font-size: var(--font-size-small);
-  color: #555;
+  color: #bdbdbd;
 }
 
 .teller-types {
@@ -54,19 +54,19 @@
   min-height: 64px;
   padding: var(--space-3);
   border: 1px solid #777;
-  background: #fff;
-  color: #000;
+  background: #000;
+  color: #fff;
   cursor: pointer;
   text-align: left;
   font-size: var(--font-size-base);
 }
 
 .teller-type:hover {
-  background: #e0e0e0;
+  background: #1a1a1a;
 }
 
 .teller-type:focus-visible {
-  outline: 2px solid #006da3;
+  outline: 2px solid #e6bd66;
   outline-offset: 2px;
 }
 
@@ -79,7 +79,7 @@
 
 .teller-back-bar h3 {
   margin: 0;
-  color: #000;
+  color: var(--color-text);
   font-size: var(--font-size-base);
   font-weight: 600;
 }
@@ -87,19 +87,19 @@
 .teller-form-placeholder {
   border: 1px solid #777;
   padding: var(--space-3);
-  background: #fff;
+  background: var(--color-surface-2);
   margin-bottom: var(--space-3);
 }
 
 .teller-form-placeholder h4 {
   margin: 0 0 var(--space-2);
-  color: #000;
+  color: var(--color-text);
   font-size: var(--font-size-base);
   font-weight: 600;
 }
 
 .teller-form-placeholder p {
   margin: 0 0 var(--space-3);
-  color: #555;
+  color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
