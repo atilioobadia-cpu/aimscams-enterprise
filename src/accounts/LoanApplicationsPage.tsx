@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
+import { apiGet, isApiError } from '../api/client';
+import { DatePicker } from '../ui/DatePicker';
 import { ArrowLeft, ArrowRight, Plus, Save, Search, X } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
 import { ActionButton } from '../ui/ActionButton';
@@ -13,6 +15,13 @@ import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
+
+type ClientOption = { id: string; fullName: string; referenceNo: string; status: string };
+type LoanProductOption = {
+  id: string; name: string; status: string; interestRate: number; interestRateCalculationMethod: string;
+  minimumLoanAmount: number; maximumLoanAmount: number; tenureMin: number; tenureMax: number;
+  tenureUnit: string; gracePeriod: number; interestOnGracePeriod: boolean;
+};
 
 type LoanApplicationView = {
   id: string;
@@ -45,7 +54,7 @@ const INTEREST_RATE_PERIODS = [
   { value: 'Week', label: 'Per Week' },
 ];
 
-const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Loan documents'];
+const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Review and notes'];
 
 export default function LoanApplicationsPage() {
   const { show } = useToast();
@@ -65,7 +74,14 @@ export default function LoanApplicationsPage() {
   const [step, setStep] = useState(0);
 
   const [memberName, setMemberName] = useState('');
+  const [clientId, setClientId] = useState('');
   const [productName, setProductName] = useState('');
+  const [productId, setProductId] = useState('');
+  const [clientOptions, setClientOptions] = useState<ClientOption[]>([]);
+  const [productOptions, setProductOptions] = useState<LoanProductOption[]>([]);
+  const [formOptionsLoading, setFormOptionsLoading] = useState(false);
+  const [formOptionsError, setFormOptionsError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [principalAmount, setPrincipalAmount] = useState('');
   const [tenure, setTenure] = useState('');
   const [tenurePeriod, setTenurePeriod] = useState('Months');
@@ -94,9 +110,11 @@ export default function LoanApplicationsPage() {
   const [mnoWalletNumber, setMnoWalletNumber] = useState('');
 
   const [remarks, setRemarks] = useState('');
+  const [installmentStartDate, setInstallmentStartDate] = useState('');
 
   const controllerRef = useRef<AbortController | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const optionsControllerRef = useRef<AbortController | null>(null);
   const ALL_COLUMNS = ['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
 
   const query = search.trim().toLocaleLowerCase();
@@ -123,6 +141,21 @@ export default function LoanApplicationsPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const clientSelectOptions = [
+    { value: '', label: 'Select a client' },
+    ...clientOptions.map((client) => ({ value: client.id, label: client.fullName + ' · ' + client.referenceNo })),
+  ];
+  const productSelectOptions = [
+    { value: '', label: 'Select a loan product' },
+    ...productOptions.map((product) => ({ value: product.id, label: product.name + (product.status ? ' · ' + product.status : '') })),
+  ];
+  const selectedProduct = productOptions.find((product) => product.id === productId) ?? null;
+  const hasProductLimits = !!selectedProduct && [
+    selectedProduct.minimumLoanAmount,
+    selectedProduct.maximumLoanAmount,
+    selectedProduct.tenureMin,
+    selectedProduct.tenureMax,
+  ].some((limit) => limit > 0);
   const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredApplications, 'Loan applications');
 
   const load = useCallback(async () => {
@@ -141,7 +174,12 @@ export default function LoanApplicationsPage() {
       }
       const data = await res.json();
       if (controller.signal.aborted) return;
-      setApplications(data);
+      if (!Array.isArray(data)) throw new Error('The loan application response was not a list.');
+      setApplications(data.map((item) => ({
+        ...item,
+        createdDate: item.createdDate ?? item.createdAt ?? '',
+        loanAmount: item.loanAmount ?? item.principalAmount ?? 0,
+      })));
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load loan applications.');
@@ -150,9 +188,41 @@ export default function LoanApplicationsPage() {
     }
   }, []);
 
+  const loadFormOptions = useCallback(async () => {
+    optionsControllerRef.current?.abort();
+    const controller = new AbortController();
+    optionsControllerRef.current = controller;
+    setFormOptionsLoading(true);
+    setFormOptionsError(null);
+    try {
+      const [clients, products] = await Promise.all([
+        apiGet<unknown>('/api/clients', controller.signal),
+        apiGet<unknown>('/api/settings/loan-products', controller.signal),
+      ]);
+      if (!Array.isArray(clients) || !Array.isArray(products)) {
+        throw new Error('Client and loan product choices could not be read.');
+      }
+      setClientOptions(clients.filter((item): item is ClientOption =>
+        typeof item?.id === 'string' && typeof item?.fullName === 'string' &&
+        typeof item?.referenceNo === 'string' && typeof item?.status === 'string'));
+      setProductOptions(products.filter((item): item is LoanProductOption =>
+        typeof item?.id === 'string' && typeof item?.name === 'string'));
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      setFormOptionsError(isApiError(cause) && cause.status === 403
+        ? 'Your role cannot load the client or loan product choices.'
+        : cause instanceof Error ? cause.message : 'Could not load client and loan product choices.');
+    } finally {
+      if (!controller.signal.aborted) setFormOptionsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-    return () => controllerRef.current?.abort();
+    return () => {
+      controllerRef.current?.abort();
+      optionsControllerRef.current?.abort();
+    };
   }, [load]);
 
   useEffect(() => {
@@ -161,7 +231,16 @@ export default function LoanApplicationsPage() {
     }
   }, [showForm]);
 
+  function openApplicationForm() {
+    resetForm();
+    setShowForm(true);
+    setFormOptionsError(null);
+    setFormError(null);
+    void loadFormOptions();
+  }
+
   function closeApplicationForm() {
+    optionsControllerRef.current?.abort();
     closeDialogWithMotion(dialogRef.current, () => {
       setShowForm(false);
       resetForm();
@@ -169,6 +248,15 @@ export default function LoanApplicationsPage() {
   }
 
   function advanceStep() {
+    setFormError(null);
+    if (step === 0 && (!clientId || !productId)) {
+      setFormError('Select both a client and a loan product before continuing.');
+      return;
+    }
+    if (step === 0 && (formOptionsLoading || formOptionsError)) {
+      setFormError('Wait for the client and product choices to finish loading.');
+      return;
+    }
     const activeStep = dialogRef.current?.querySelectorAll<HTMLFieldSetElement>('fieldset')[step];
     const invalidField = activeStep?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       'input:invalid, select:invalid, textarea:invalid',
@@ -185,9 +273,16 @@ export default function LoanApplicationsPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      if (!clientId || !productId) {
+        setFormError('Select both a client and a loan product before saving.');
+        setSaving(false);
+        return;
+      }
       const body = {
+        clientId,
         memberName,
-        productName: '',
+        productId,
+        productName,
         principalAmount: Number(principalAmount),
         tenure: Number(tenure),
         tenurePeriod,
@@ -196,6 +291,7 @@ export default function LoanApplicationsPage() {
         interestCalculationMethod: calcMethod,
         gracePeriod: Number(gracePeriod),
         interestOnGrace: interestOnGrace === 'True',
+        installmentStartDate: installmentStartDate ? new Date(installmentStartDate + 'T00:00:00').toISOString() : null,
         debtCapacity: debtCapacity ? Number(debtCapacity) : null,
         insiderRelationship,
         economicSector: economicSector || null,
@@ -234,13 +330,14 @@ export default function LoanApplicationsPage() {
   }
 
   function resetForm() {
-    setMemberName(''); setProductName(''); setPrincipalAmount(''); setTenure('');
+    setMemberName(''); setClientId(''); setProductName(''); setProductId(''); setPrincipalAmount(''); setTenure('');
     setTenurePeriod('Months'); setInterestRate(''); setInterestRatePeriod('Month');
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setDescription(''); setPurpose('');
     setNomineeName(''); setNomineePhone(''); setNomineeRelation(''); setNomineeIdNumber('');
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
-    setMnoProvider(''); setMnoWalletNumber(''); setRemarks('');
+    setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
+    setFormError(null);
     setStep(0);
   }
 
@@ -284,7 +381,7 @@ export default function LoanApplicationsPage() {
               );
             })}
           </div>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowForm(true)}>
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openApplicationForm}>
             New application
           </ActionButton>
         </div>
@@ -385,8 +482,8 @@ export default function LoanApplicationsPage() {
                       {colVisible('Status') && <td>{a.status}</td>}
                       {colVisible('Tenure') && <td>{a.tenure}</td>}
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
-                      {colVisible('Created date') && <td>{new Date(a.createdDate).toLocaleDateString()}</td>}
-                      {colVisible('Loan amount') && <td>{a.loanAmount?.toLocaleString()}</td>}
+                      {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : '—'}</td>}
+                      {colVisible('Loan amount') && <td>{`TSh ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       <td onClick={(e) => e.stopPropagation()}>
                         {a.status === 'Pending' ? (
                           <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
@@ -435,10 +532,48 @@ export default function LoanApplicationsPage() {
             <form id="loan-application-form" onSubmit={handleSubmit}>
               <fieldset className="loan-application-fields" hidden={step !== 0}>
                 <legend>Application details</legend>
-                <label>Client/Member *<input value={memberName} onChange={(e) => setMemberName(e.target.value)} required /></label>
-                <label>Product *<input value={productName} onChange={(e) => setProductName(e.target.value)} required /></label>
-                <label>Principal Amount (TSh) *<input type="number" value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
-                <label>Tenure *<input type="number" value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
+                <label>Client/Member *
+                  <PopupSelect
+                    ariaLabel="Client or member"
+                    value={clientId}
+                    options={clientSelectOptions}
+                    onChange={(value) => {
+                      setClientId(value);
+                      const client = clientOptions.find((option) => option.id === value);
+                      setMemberName(client?.fullName ?? '');
+                      setFormError(null);
+                    }}
+                    disabled={formOptionsLoading || formOptionsError !== null}
+                    floatingMenu
+                  />
+                </label>
+                <label>Product *
+                  <PopupSelect
+                    ariaLabel="Loan product"
+                    value={productId}
+                    options={productSelectOptions}
+                    onChange={(value) => {
+                      const product = productOptions.find((option) => option.id === value);
+                      setProductId(value);
+                      setProductName(product?.name ?? '');
+                      if (product) {
+                        setInterestRate(String(product.interestRate ?? ''));
+                        setGracePeriod(String(product.gracePeriod ?? 0));
+                        setInterestOnGrace(product.interestOnGracePeriod ? 'True' : 'False');
+                        const method = INTEREST_METHODS.find((option) => option.label.toLocaleLowerCase() === product.interestRateCalculationMethod?.toLocaleLowerCase());
+                        if (method) setCalcMethod(method.value);
+                        const period = TENURE_PERIODS.find((option) => option.value.toLocaleLowerCase() === product.tenureUnit?.toLocaleLowerCase());
+                        if (period) setTenurePeriod(period.value);
+                      }
+                      setFormError(null);
+                    }}
+                    disabled={formOptionsLoading || formOptionsError !== null}
+                    floatingMenu
+                  />
+                </label>
+                {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TSh {selectedProduct.minimumLoanAmount.toLocaleString()}–{selectedProduct.maximumLoanAmount.toLocaleString()} · {selectedProduct.tenureMin}–{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLocaleLowerCase()}</p>}
+                <label>Principal Amount (TSh) *<input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
+                <label>Tenure *<input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <label>Tenure period
                   <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} />
                 </label>
@@ -450,6 +585,9 @@ export default function LoanApplicationsPage() {
                   <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} />
                 </label>
                 <label>Grace Period<input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
+                <label>Installment start date
+                  <DatePicker value={installmentStartDate} onChange={setInstallmentStartDate} ariaLabel="Installment start date" placeholder="Select a date" />
+                </label>
                 <label>Interest on grace period
                   <PopupSelect
                     ariaLabel="Interest on grace period"
@@ -507,19 +645,21 @@ export default function LoanApplicationsPage() {
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 4}>
-                <legend>Loan documents</legend>
-                <label>Document type<input autoComplete="off" /></label>
-                <label>Document reference<input autoComplete="off" /></label>
-                <label>Notes<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
+                <legend>Review and notes</legend>
+                <p>Check the information entered above before saving this application.</p>
+                <label>Application notes<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
+              {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}
+              {formOptionsError && <ErrorState message={formOptionsError} onRetry={() => void loadFormOptions()} />}
+              {formError && <p className="form-error" role="alert">{formError}</p>}
               <div className="loan-application-actions">
                 <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeApplicationForm}>Cancel</ActionButton>
                 <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
                 {step < sections.length - 1 ? (
                   <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
                 ) : (
-                  <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving}>
+                  <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
                     {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save application'}
                   </ActionButton>
                 )}

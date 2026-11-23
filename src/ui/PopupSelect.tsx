@@ -46,7 +46,14 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
       const height = Math.min(240, options.length * 36 + 10);
       let top = placement === 'top' ? rect.top - height - 5 : rect.bottom + 5;
       if (top + height > window.innerHeight - 8) top = rect.top - height - 5;
-      setMenuStyle({ top: Math.max(8, top), left: rect.left, width: Math.max(rect.width, 150), maxHeight: Math.min(240, window.innerHeight - 16) });
+      const dialog = rootRef.current?.closest('dialog');
+      const dialogRect = dialog?.getBoundingClientRect();
+      setMenuStyle({
+        top: Math.max(8, top) - (dialogRect?.top ?? 0),
+        left: rect.left - (dialogRect?.left ?? 0),
+        width: Math.max(rect.width, 150),
+        maxHeight: Math.min(240, window.innerHeight - 16),
+      });
     };
     positionMenu();
     window.addEventListener('resize', positionMenu);
@@ -150,7 +157,11 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
             ))}
           </div>
           );
-          return floatingMenu ? createPortal(menu, document.body) : menu;
+          // Native dialogs render in the browser's top layer. A menu portaled
+          // to document.body sits underneath that layer and cannot receive
+          // pointer input. Keep floating menus inside their nearest dialog.
+          const portalTarget = rootRef.current?.closest('dialog') ?? document.body;
+          return floatingMenu ? createPortal(menu, portalTarget) : menu;
         })()}
       </div>
     </div>

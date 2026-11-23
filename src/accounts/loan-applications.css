@@ -424,6 +424,7 @@
 .loan-application-body .ui-popup-select-control { width: 100%; height: 32px; }
 .loan-application-body .ui-popup-select-trigger { min-height: 30px; }
 .loan-application-body .ui-popup-select-menu { z-index: 1000; }
+.loan-application-product-hint { grid-column: 1 / -1; margin: -2px 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
 
 @media (max-width: 1024px) {
   .accounts-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
