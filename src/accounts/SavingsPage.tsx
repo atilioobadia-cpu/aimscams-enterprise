@@ -293,7 +293,6 @@ export default function SavingsPage() {
       </div>
       <section className="shell-panel" aria-label="Savings accounts">
         <div className="shell-panel-header">
-          <h2 id="savings-title">Savings accounts</h2>
           <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
           </div>
