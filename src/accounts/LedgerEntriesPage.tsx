@@ -74,7 +74,7 @@ export default function LedgerEntriesPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No ledger entries match the filters.</td>
+                <td colSpan={ALL_COLUMNS.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Ledger entries will appear here when journal posting is connected.</td>
               </tr>
             </tbody>
           </table>
