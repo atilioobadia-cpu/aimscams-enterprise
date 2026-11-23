@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from 'react';
+import '../client-preview-dialog.css';
+
+type Props = { onClose: () => void };
+
+const sections = ['Account & client information', 'Transaction details'];
+
+export default function SharesDepositDialog({ onClose }: Props) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [step, setStep] = useState(0);
+  const [keyboardFocus, setKeyboardFocus] = useState(true);
+
+  // Step 1 fields
+  const [searchAccount, setSearchAccount] = useState('');
+  const [selectedAccount, setSelectedAccount] = useState('');
+
+  // Step 2 fields
+  const [amount, setAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
+  const [referenceNo, setReferenceNo] = useState('');
+  const [transactionDate, setTransactionDate] = useState('');
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  function closePreview() {
+    dialogRef.current?.close();
+    onClose();
+  }
+
+  return (
+    <dialog ref={dialogRef} className={`client-preview-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="shares-deposit-title"
+      onPointerDownCapture={() => setKeyboardFocus(false)}
+      onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
+      onCancel={(event) => { event.preventDefault(); closePreview(); }}>
+      <div className="client-preview-header">
+        <h2 id="shares-deposit-title">Shares deposit</h2>
+        <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
+      </div>
+      <div className="client-preview-body">
+        <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
+        <fieldset className="client-preview-fields" hidden={step !== 0}>
+          <legend>Account & client information</legend>
+          <label>Search account *<input type="search" value={searchAccount} onChange={(e) => setSearchAccount(e.target.value)} placeholder="Search for an account" /></label>
+          <label>Selected account<input type="text" value={selectedAccount} onChange={(e) => setSelectedAccount(e.target.value)} placeholder="Use the search field above to find and select an account" disabled /></label>
+        </fieldset>
+        <fieldset className="client-preview-fields" hidden={step !== 1}>
+          <legend>Transaction details</legend>
+          <label>Amount *<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+          <label>Payment method *<select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} required>
+            <option value="">Select option</option>
+            <option value="CASH">Cash</option>
+            <option value="BANK">Bank transfer</option>
+            <option value="MNO">Mobile money</option>
+          </select></label>
+          <label>Reference number<input type="text" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} /></label>
+          <label>Transaction date<input type="date" value={transactionDate} onChange={(e) => setTransactionDate(e.target.value)} /></label>
+        </fieldset>
+        <div className="client-preview-actions">
+          <button type="button" className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+          <button type="button" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</button>
+          <button type="button" className="button-primary" disabled>Create unavailable</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
