@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePagedRows } from '../ui/Pagination';
-import { PageHeader } from '../ui/PageHeader';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { TableColumnsSplit } from 'lucide-react';
 import '../settings/branches.css';
+import '../accounts/loan-applications.css';
 
 type LoanView = {
   id: string;
@@ -20,19 +22,29 @@ type LoanView = {
   provisioningStatus: string | null;
 };
 
+const ALL_COLUMNS = ['Account number', 'Member name', 'Product', 'Loan officer', 'Status', 'Tenure', 'Loan amount', 'Balance', 'Created date', 'Overdue days', 'Provisioning', 'Actions'] as const;
+
 export default function LoansPage() {
   const [loans, setLoans] = useState<LoanView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [tab, setTab] = useState<'active' | 'new' | 'closed'>('active');
+  const [search, setSearch] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
+  const query = search.trim().toLocaleLowerCase();
   const filteredLoans = loans.filter((l) => {
-    if (tab === 'active') return l.status !== 'Closed' && l.status !== 'New';
-    if (tab === 'new') return l.status === 'New';
-    return l.status === 'Closed';
+    const matchesSearch = [l.accountNumber, l.memberName, l.productName, l.loanOfficerName, l.status]
+      .some((value) => value?.toLocaleLowerCase().includes(query));
+    if (tab === 'active') return matchesSearch && l.status !== 'Closed' && l.status !== 'New';
+    if (tab === 'new') return matchesSearch && l.status === 'New';
+    return matchesSearch && l.status === 'Closed';
   });
   const { visibleRows, pagination, setPage } = usePagedRows(filteredLoans, 'Loans', 'loans');
+
+
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -64,64 +76,126 @@ export default function LoansPage() {
     return () => controllerRef.current?.abort();
   }, [load]);
 
+  function toggleColumn(column: string) {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  const colVisible = (name: string) => visibleColumns.has(name);
+
   return (
     <>
-      <PageHeader title="Loans" trail={[{ label: 'Accounts' }, { label: 'Loans' }]} />
+      <div className="shell-heading">
+        <div>
+          <h1>Loans</h1>
+        </div>
+      </div>
       <section className="shell-panel" aria-label="Loans">
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap' }}>
+        <div className="shell-panel-header">
+          <h2 id="loans-title">Loans</h2>
+          <div className="panel-actions">
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-3) var(--space-4)' }}>
           {(['active', 'new', 'closed'] as const).map((t) => (
             <button key={t} type="button" className={tab === t ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t); setPage(1); }}>
               {t === 'active' ? 'Active' : t === 'new' ? 'New' : 'Closed'}
             </button>
           ))}
         </div>
+        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
+          <label>Search loaded loans
+            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+          </label>
+          <button type="button" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</button>
+          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <TableColumnsSplit size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {showColumnMenu && (
+          <div className="clients-column-menu">
+            {ALL_COLUMNS.map((column) => (
+              <label key={column} className="clients-column-option">
+                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+                {column}
+              </label>
+            ))}
+          </div>
+        )}
+
         {forbidden ? (
           <ForbiddenState message="Your role cannot view loans." />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (
           <LoadingState label="Loading loans…" />
-        ) : filteredLoans.length === 0 ? (
-          <EmptyState title="No loans." description="No loans match this filter." />
         ) : (
-          <div className="branch-table-wrap">
-            <table className="branch-table">
-              <caption className="visually-hidden">Loans</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Account number</th>
-                  <th scope="col">Member name</th>
-                  <th scope="col">Product</th>
-                  <th scope="col">Loan officer</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Tenure</th>
-                  <th scope="col">Loan amount</th>
-                  <th scope="col">Balance</th>
-                  <th scope="col">Created date</th>
-                  <th scope="col">Overdue days</th>
-                  <th scope="col">Provisioning</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((l) => (
-                  <tr key={l.id}>
-                    <th scope="row">{l.accountNumber}</th>
-                    <td>{l.memberName}</td>
-                    <td>{l.productName}</td>
-                    <td>{l.loanOfficerName}</td>
-                    <td>{l.status}</td>
-                    <td>{l.tenure} {l.tenureUnit}</td>
-                    <td>{l.loanAmount?.toLocaleString()}</td>
-                    <td>{l.balance?.toLocaleString()}</td>
-                    <td>{new Date(l.createdDate).toLocaleDateString()}</td>
-                    <td>{l.overdueDays}</td>
-                    <td>{l.provisioningStatus || 'N/A'}</td>
+          <>
+            <div className="loan-applications-table-wrap">
+              <table className="loan-applications-table">
+                <caption className="visually-hidden">Loans</caption>
+                <thead>
+                  <tr>
+                    {colVisible('Account number') && <th scope="col">Account number</th>}
+                    {colVisible('Member name') && <th scope="col">Member name</th>}
+                    {colVisible('Product') && <th scope="col">Product</th>}
+                    {colVisible('Loan officer') && <th scope="col">Loan officer</th>}
+                    {colVisible('Status') && <th scope="col">Status</th>}
+                    {colVisible('Tenure') && <th scope="col">Tenure</th>}
+                    {colVisible('Loan amount') && <th scope="col">Loan amount</th>}
+                    {colVisible('Balance') && <th scope="col">Balance</th>}
+                    {colVisible('Created date') && <th scope="col">Created date</th>}
+                    {colVisible('Overdue days') && <th scope="col">Overdue days</th>}
+                    {colVisible('Provisioning') && <th scope="col">Provisioning</th>}
+                    <th scope="col">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {pagination}
-          </div>
+                </thead>
+                <tbody>
+                  {visibleRows.map((l) => {
+                    const actions: RowAction[] = [];
+                    return (
+                      <tr key={l.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                        {colVisible('Account number') && <td>{l.accountNumber}</td>}
+                        {colVisible('Member name') && <td>{l.memberName}</td>}
+                        {colVisible('Product') && <td>{l.productName}</td>}
+                        {colVisible('Loan officer') && <td>{l.loanOfficerName}</td>}
+                        {colVisible('Status') && <td>{l.status}</td>}
+                        {colVisible('Tenure') && <td>{l.tenure} {l.tenureUnit}</td>}
+                        {colVisible('Loan amount') && <td>{l.loanAmount?.toLocaleString()}</td>}
+                        {colVisible('Balance') && <td>{l.balance?.toLocaleString()}</td>}
+                        {colVisible('Created date') && <td>{new Date(l.createdDate).toLocaleDateString()}</td>}
+                        {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
+                        {colVisible('Provisioning') && <td>{l.provisioningStatus || 'N/A'}</td>}
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <RowActionsMenu ariaLabel={`Actions for loan ${l.accountNumber}`} items={actions} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {visibleRows.length === 0 && (
+                <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
+                  <p className="clients-state" role="status" style={{ textAlign: 'center' }}>No loans match the filters.</p>
+                </div>
+              )}
+            </div>
+            {visibleRows.length === 0 ? (
+              <nav className="grid-footer ui-pagination" aria-label="Loans pages">
+                <div className="ui-page-size">
+                  <span role="status">0 of 0 loans</span>
+                </div>
+                <div className="ui-pagination-controls">
+                  <button type="button" aria-label="Previous page" disabled>Previous</button>
+                  <span>Page 1 of 1</span>
+                  <button type="button" aria-label="Next page" disabled>Next</button>
+                </div>
+              </nav>
+            ) : pagination}
+          </>
         )}
       </section>
     </>

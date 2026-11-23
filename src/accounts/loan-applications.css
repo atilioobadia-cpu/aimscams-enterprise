@@ -1,8 +1,18 @@
 /* Loan applications �?" clean styling matching system standards */
 
-.shell-panel:has(#loan-applications-title) .shell-panel-header {
+.shell-panel:has(#loan-applications-title) .shell-panel-header,
+.shell-panel:has(#loans-title) .shell-panel-header {
   background: #006da3;
   border-bottom: 1px solid #777;
+}
+
+.shell-panel:has(#loans-title) .loan-applications-table th {
+  background: #333033;
+}
+
+.shell-panel:has(#loans-title) .loan-applications-table td {
+  border-right: 1px solid var(--color-border);
+  white-space: nowrap;
 }
 
 .shell-panel:has(#loan-applications-title) .loan-applications-table th {
