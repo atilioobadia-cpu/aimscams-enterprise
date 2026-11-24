@@ -1,6 +1,6 @@
 # Wakandi-to-Enterprise permission mapping
 
-This document maps the 97 granular permissions observed in the Wakandi role-management dialog to the Enterprise grant codes. Enterprise codes follow the pattern `<module>.<entity>.<action>` derived from the source permission names.
+This document maps the 97 source entries captured in the Wakandi role-management dialog to Enterprise grant codes. The source catalogue mixes role labels and permission controls; it is not a list of 97 Enterprise-enforced permission codes. Enterprise codes follow the pattern `<module>.<entity>.<action>` derived from source permission names.
 
 ## Legend
 - **Implemented**: The Enterprise permission code exists and is enforced.
@@ -120,3 +120,29 @@ This document maps the 97 granular permissions observed in the Wakandi role-mana
 - The roles page frontend currently shows only Enterprise's permission codes, not Wakandi's.
 - As each page is implemented, its permission codes should be added to the roles page permission list.
 - Role names (Accountant, Admin, Auditor, etc.) are not permissions in Enterprise; they are role names assigned to users.
+
+## Source role catalogue
+
+The archived role register shows these 17 role names:
+
+1. Accountant
+2. Admin
+3. Auditor
+4. Board Member
+5. Board Member Representative
+6. Branch Manager
+7. CEO
+8. Client
+9. Client Manager
+10. Credit Committee
+11. Credit Officer
+12. Director
+13. General Manager
+14. Loan Officer
+15. Managing Director
+16. Support
+17. Teller
+
+The Enterprise user form already supports selecting one or more stored role names, and its API persists those assignments. The current local Roles page contains `Admin` and `Local development super admin`; it does not yet contain the 17-role source catalogue.
+
+The source inspection records the role names and the permission catalogue, but does not record which permissions belong to each role. The 97-row source map also marks 47 entries as N/A, including role labels and source-only capabilities. A role-to-permission matrix must be agreed before assigning defaults; otherwise the resulting access would be an invented authorization policy.
