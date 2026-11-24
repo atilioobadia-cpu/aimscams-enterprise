@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
+import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit, ShieldCheck, Trash2 } from 'lucide-react';
+import { STANDARD_ROLE_TEMPLATES } from './roleTemplates';
+import { useAuth } from '../session/AuthProvider';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
@@ -38,6 +40,7 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
     { code: 'settings.branch.view', label: 'Settings Branch: Read' },
     { code: 'settings.branch.create', label: 'Settings Branch: Create' },
     { code: 'settings.branch.edit', label: 'Settings Branch: Edit' },
+    { code: 'settings.branch.delete', label: 'Settings Branch: Delete' },
     { code: 'settings.user.view', label: 'Settings Users: Read' },
     { code: 'settings.user.create', label: 'Settings Users: Create' },
     { code: 'settings.user.edit', label: 'Settings Users: Edit' },
@@ -46,6 +49,7 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
     { code: 'settings.role.view', label: 'Role: View' },
     { code: 'settings.role.create', label: 'Role: Create' },
     { code: 'settings.role.edit', label: 'Role: Edit' },
+    { code: 'settings.role.delete', label: 'Role: Delete' },
     { code: 'settings.policy.view', label: 'Settings Policy: Read' },
     { code: 'settings.policy.edit', label: 'Settings Policy: Edit' },
     { code: 'settings.policy.delete', label: 'Settings Policy: Delete' },
@@ -119,6 +123,8 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
 
 export default function RoleManagementPage() {
   const { show } = useToast();
+  const { can } = useAuth();
+  const canDeleteRoles = can('settings.role.delete');
   const [roles, setRoles] = useState<RoleView[]>([]);
   const [search, setSearch] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
@@ -127,6 +133,10 @@ export default function RoleManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [showTemplateConfirm, setShowTemplateConfirm] = useState(false);
+  const [seedingRoles, setSeedingRoles] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<RoleView | null>(null);
+  const [deletingRole, setDeletingRole] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tab, setTab] = useState<'details' | 'permissions'>('details');
 
@@ -219,6 +229,76 @@ export default function RoleManagementPage() {
     }
   }
 
+  async function confirmDeleteRole() {
+    if (!pendingDelete) return;
+    setDeletingRole(true);
+    try {
+      const res = await fetch('/api/settings/roles/' + encodeURIComponent(pendingDelete.id), {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: await csrfHeaders(),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error || 'Could not delete role.');
+      }
+      show('Role deleted.', 'success');
+      setPendingDelete(null);
+      await load();
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Could not delete role.', 'error');
+    } finally {
+      setDeletingRole(false);
+    }
+  }
+
+  async function addMissingStandardRoles() {
+    const knownNames = new Set(roles.map((role) => role.name.trim().toLowerCase()));
+    const missing = STANDARD_ROLE_TEMPLATES.filter((template) => !knownNames.has(template.name.toLowerCase()));
+    setShowTemplateConfirm(false);
+    if (missing.length === 0) {
+      show('All 17 standard roles already exist.', 'success');
+      return;
+    }
+
+    setSeedingRoles(true);
+    let created = 0;
+    let failure: string | null = null;
+    try {
+      for (const template of missing) {
+        const res = await fetch('/api/settings/roles', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+          body: JSON.stringify({
+            name: template.name,
+            displayName: template.name,
+            description: 'Least-privilege standard role template.',
+            permissions: template.permissions,
+          }),
+        });
+        if (res.status === 409) continue;
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          failure = err?.error || ('Could not create ' + template.name + '.');
+          break;
+        }
+        created += 1;
+      }
+      if (created > 0) await load();
+      if (failure) {
+        show(created ? (created + ' roles added; stopped at an error: ' + failure) : failure, 'error');
+      } else {
+        show(created ? (created + ' missing standard roles added. Existing roles were left unchanged.') : 'No new roles were needed.', 'success');
+      }
+    } catch {
+      if (created > 0) await load();
+      show(created ? (created + ' roles added before the request failed.') : 'Could not add standard roles.', 'error');
+    } finally {
+      setSeedingRoles(false);
+    }
+  }
+
   function resetForm() {
     setName(''); setDisplayName(''); setDescription(''); setPermissions([]);
     setEditingId(null); setTab('details');
@@ -242,7 +322,7 @@ export default function RoleManagementPage() {
       <PageHeader
         title="Roles"
         trail={[{ label: 'Settings' }, { label: 'Roles' }]}
-        actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New role</ActionButton>}
+        actions={<><ActionButton type="button" icon={<ShieldCheck />} className="button-secondary" disabled={loading || !!error || forbidden || seedingRoles} onClick={() => setShowTemplateConfirm(true)}>Add standard roles</ActionButton><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New role</ActionButton></>}
       />
       <section className="shell-panel" aria-label="Role management">
         {!forbidden && !error && !loading && <>
@@ -285,7 +365,11 @@ export default function RoleManagementPage() {
                             ariaLabel: `Edit role ${r.name}`,
                             label: 'Edit',
                             onSelect: () => { void openEdit(r.id); },
-                          }]}
+                          }, ...(canDeleteRoles ? [{
+                            ariaLabel: 'Delete role ' + r.name,
+                            label: 'Delete',
+                            onSelect: () => setPendingDelete(r),
+                          }] : [])]}
                         />
                       </span>
                     </td>}
@@ -302,7 +386,6 @@ export default function RoleManagementPage() {
       <Modal
         title={editingId ? 'Edit role' : 'Create new role'}
         open={showForm}
-        movable
         onClose={() => { setShowForm(false); resetForm(); }}
         footer={
           <>
@@ -341,6 +424,34 @@ export default function RoleManagementPage() {
             </fieldset>
           )}
         </form>
+      </Modal>
+      <Modal
+        title="Add standard roles"
+        open={showTemplateConfirm}
+        onClose={() => { if (!seedingRoles) setShowTemplateConfirm(false); }}
+        footer={
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={seedingRoles} onClick={() => setShowTemplateConfirm(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<ShieldCheck />} className="button-primary" disabled={seedingRoles} onClick={() => void addMissingStandardRoles()}>
+              {seedingRoles ? <><span className="ui-spinner" aria-hidden="true" /> Adding…</> : 'Add missing roles'}
+            </ActionButton>
+          </>
+        }
+      >
+        <p>Creates the 17 recommended role templates with least-privilege grants. Existing roles and permissions remain unchanged.</p>
+      </Modal>
+      <Modal
+        title="Delete role"
+        open={pendingDelete !== null}
+        onClose={() => { if (!deletingRole) setPendingDelete(null); }}
+        footer={
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={deletingRole} onClick={() => setPendingDelete(null)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={deletingRole} onClick={() => void confirmDeleteRole()}>{deletingRole ? 'Deleting…' : 'Delete role'}</ActionButton>
+          </>
+        }
+      >
+        <p>Delete role {pendingDelete?.name}? A role assigned to a user cannot be deleted.</p>
       </Modal>
     </>
   );

@@ -101,6 +101,10 @@ export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[
   return apiGet<FinancialYear[]>('/api/accounting/financial-years', signal);
 }
 
+export function createFinancialYear(input: { label: string; prefix: string | null; fyStart: string; fyEnd: string; isActive: boolean }): Promise<FinancialYear> {
+  return apiSend<FinancialYear>('POST', '/api/accounting/financial-years', input);
+}
+
 export function listAccountingCategories(signal?: AbortSignal): Promise<AccountingCategory[]> {
   return apiGet<AccountingCategory[]>('/api/accounting/categories', signal);
 }

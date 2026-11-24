@@ -6,7 +6,6 @@ This document maps the 97 source entries captured in the Wakandi role-management
 - **Implemented**: The Enterprise permission code exists and is enforced.
 - **Planned**: The code is defined but the page is not yet implemented.
 - **N/A**: No Enterprise equivalent exists yet.
-
 ## Mapping table
 
 | Wakandi permission | Enterprise grant code | Status |
@@ -111,13 +110,13 @@ This document maps the 97 source entries captured in the Wakandi role-management
 
 ## Summary
 
-- **Implemented**: 8 permission codes (settings.user.view/create/edit, settings.role.view/create/edit, settings.branch.view/create/edit, settings.accounting.view, clients.view)
-- **Planned**: 42 permission codes (will be added as their pages are implemented)
-- **N/A**: 47 entries (role names, Wakandi-specific concepts, or no Enterprise equivalent)
+- **Implemented**: 8 source rows covering 7 unique grant codes.
+- **Planned**: 52 source rows that need enforcement or page implementation.
+- **N/A**: 37 source rows, including role names and concepts without an Enterprise equivalent.
 
 ## Notes
-- Enterprise uses fewer, broader permission codes than Wakandi's 97 granular permissions.
-- The roles page frontend currently shows only Enterprise's permission codes, not Wakandi's.
+- The source archive has 97 catalogue rows; it does not contain 97 distinct Enterprise-grantable permissions.
+- The Roles page shows the Enterprise grant catalogue. Source-only and N/A rows are documented here instead of being presented as grantable Enterprise permissions.
 - As each page is implemented, its permission codes should be added to the roles page permission list.
 - Role names (Accountant, Admin, Auditor, etc.) are not permissions in Enterprise; they are role names assigned to users.
 
@@ -145,4 +144,30 @@ The archived role register shows these 17 role names:
 
 The Enterprise user form already supports selecting one or more stored role names, and its API persists those assignments. The current local Roles page contains `Admin` and `Local development super admin`; it does not yet contain the 17-role source catalogue.
 
-The source inspection records the role names and the permission catalogue, but does not record which permissions belong to each role. The 97-row source map also marks 47 entries as N/A, including role labels and source-only capabilities. A role-to-permission matrix must be agreed before assigning defaults; otherwise the resulting access would be an invented authorization policy.
+The source inspection records 17 role names and 97 source catalogue rows; those rows mix roles and permission controls and are not 97 distinct grantable permissions. The current Enterprise role editor exposes 66 grant codes, including the role-delete permission used by the API. Some codes remain planned and do not yet have complete endpoint enforcement. The recommended templates below are least-privilege defaults; review endpoint enforcement before production use.
+
+## Least-privilege standard role templates
+
+Use the Roles page action Add standard roles to create missing templates. It skips any existing role name and never replaces existing grants. The user editor already supports assigning one or more stored roles.
+
+| Role | Recommended default grants |
+|---|---|
+| Accountant | accounting.view, accounting.entries.create, transactions.view, reports.view, reports.download |
+| Admin | Organisation and accounting settings view/edit; branch view/create/edit; users view/create/edit; roles view/create/edit; policy/product/service/auto-debit view/edit; dashboard and report view. No transaction, approval, reversal, or delete grants by default. |
+| Auditor | Dashboard, client, loan, savings, transaction, accounting and report view; report download |
+| Board Member | Dashboard and report view/download |
+| Board Member Representative | Dashboard and report view/download |
+| Branch Manager | Dashboard, branch view, client view/edit, loan view/edit, savings/transaction/request/report view |
+| CEO | Dashboard and read-only client, loan, savings, transaction, accounting and report access |
+| Client | No staff permissions by default |
+| Client Manager | Client view/edit and report view |
+| Credit Committee | Client and loan view, loan approval, report view |
+| Credit Officer | Client view/edit, loan view/edit, savings view, report view |
+| Director | Dashboard and read-only client, loan, savings, transaction, accounting and report access |
+| General Manager | Dashboard, branch view and read-only operational, accounting and report access |
+| Loan Officer | Client view, loan view/edit and savings view |
+| Managing Director | Dashboard and read-only client, loan, savings, transaction, accounting and report access |
+| Support | Client, request and message view |
+| Teller | Client, loan, savings and transaction view; teller access. No reversal or transaction approval grants. |
+
+The matrix is a recommended starting point rather than a replica of the source system's undocumented role-to-permission assignments. This catalogue is not a substitute for endpoint authorization: planned grants must not be treated as enforced until their corresponding backend checks are implemented.

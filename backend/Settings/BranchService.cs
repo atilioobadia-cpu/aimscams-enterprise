@@ -535,4 +535,27 @@ public sealed partial class BranchService(EnterpriseDbContext db, TimeProvider c
 
     private sealed record ValidatedSpecialDate(
         DateOnly Date, string Name, bool IsClosed, int? OpenMinute, int? CloseMinute);
+
+    public async Task<bool> DeleteAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
+    {
+        var branch = await db.Branches
+            .Include(item => item.WeeklySchedule)
+            .Include(item => item.SpecialDates)
+            .FirstOrDefaultAsync(item => item.InstitutionId == institutionId && item.Id == id, cancellationToken);
+        if (branch is null) return false;
+        if (branch.IsDefault)
+            throw new BranchConflictException("The default branch cannot be deleted.");
+
+        var inUse =
+            await db.Clients.AnyAsync(item => item.InstitutionId == institutionId && item.BranchId == id, cancellationToken) ||
+            await db.Loans.AnyAsync(item => item.InstitutionId == institutionId && item.BranchId == id, cancellationToken) ||
+            await db.UserBranchAccesses.AnyAsync(item => item.BranchId == id, cancellationToken) ||
+            await db.TellerInfos.AnyAsync(item => item.BranchId == id, cancellationToken);
+        if (inUse)
+            throw new BranchConflictException("This branch is assigned to users, tellers, clients, or loans and cannot be deleted.");
+
+        db.Branches.Remove(branch);
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }

@@ -26,7 +26,7 @@ type ReportRecord = Record<string, unknown>;
 type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
 const EMPTY_LOOKUPS: ReportLookup[] = [];
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, resultMessage, relatedLookups = EMPTY_LOOKUPS, dateField, recordPredicate }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, dateField, recordPredicate }: ReportPageProps) {
   const cols = columns.length ? columns : ['Report data'];
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(cols));
@@ -111,11 +111,10 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       <div className="shell-heading"><div><h1>{title}</h1></div></div>
       <section className="shell-panel" aria-label={title}>
         <div className="shell-panel-header">
-          <div className="panel-actions">
+          <div className="panel-actions report-panel-actions">
             <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
           </div>
         </div>
-        <div className="report-period-note" role="status">{dataEndpoint ? (resultMessage ?? 'Report records are loaded from the connected data service.') : 'This report is not connected to a reporting service yet. Report filters, results, and downloads will be available when its query is implemented.'}</div>
         <div className="clients-filters accounts-list-filters report-filters">
           {filters.filter((filter) => !/^(submit|clear|download|date range)$/i.test(filter.trim())).map((filter, index) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();

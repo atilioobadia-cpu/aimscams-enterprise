@@ -524,3 +524,7 @@
   background: var(--color-surface-4);
   color: var(--color-text);
 }
+
+.shell-panel-header > .panel-actions { width: 100%; margin-left: auto; justify-content: flex-end; }
+.report-filters > .button-primary { margin-left: auto; }
+.panel-actions svg { color: #fff; background: transparent; box-shadow: none; }

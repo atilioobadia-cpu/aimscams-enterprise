@@ -866,7 +866,6 @@ const definitions: Record<string, WorkspaceConfig> = {
   loanProvisioning: {
     title: 'Loan provisioning',
     trail: [{ label: 'Settings' }, { label: 'Products' }, { label: 'Loan provisioning' }],
-    sourceLabel: localSource,
     newLabel: 'New provisioning rule',
     columns: [
       { key: 'name', header: 'Rule' },

@@ -10,7 +10,7 @@ import './import-workspace.css';
 
 type Props = { title: string; singular: string; description: string; columns: readonly string[] };
 
-export function ImportWorkspace({ title, singular, description, columns }: Props) {
+export function ImportWorkspace({ title, singular, columns }: Props) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [showColumns, setShowColumns] = useState(false);
@@ -28,7 +28,6 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
     <div className="shell-heading"><div><h1>{title} import</h1></div></div>
     <section className="shell-panel" aria-label={`${title} import`}>
       <div className="shell-panel-header">
-        <div><p className="import-workspace-description">{description}</p></div>
         <div className="panel-actions">
           <ActionButton type="button" icon={<Upload />} className="button-primary" onClick={() => setShowUpload(true)}>Upload {singular}</ActionButton>
           <ActionButton type="button" icon={<FileSpreadsheet />} className="button-secondary" disabled title="A verified import template is not available yet">{singular} template</ActionButton>

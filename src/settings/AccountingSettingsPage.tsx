@@ -8,9 +8,10 @@ import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
+import { DatePicker } from '../ui/DatePicker';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 import './AccountingSettings.css';
 
@@ -58,6 +59,12 @@ export default function AccountingSettingsPage() {
   const [editLedgerCode, setEditLedgerCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [showTaxRateDialog, setShowTaxRateDialog] = useState(false);
+  const [showFinancialYearDialog, setShowFinancialYearDialog] = useState(false);
+  const [yearLabel, setYearLabel] = useState('');
+  const [yearPrefix, setYearPrefix] = useState('');
+  const [yearStart, setYearStart] = useState('');
+  const [yearEnd, setYearEnd] = useState('');
+  const [yearIsActive, setYearIsActive] = useState(false);
   const [taxRateName, setTaxRateName] = useState('');
   const [taxRateCode, setTaxRateCode] = useState('');
   const [taxRateDescription, setTaxRateDescription] = useState('');
@@ -127,6 +134,31 @@ export default function AccountingSettingsPage() {
     }
   }
 
+  async function saveFinancialYear() {
+    setSaving(true);
+    try {
+      await createFinancialYear({
+        label: yearLabel.trim(),
+        prefix: yearPrefix.trim() || null,
+        fyStart: yearStart,
+        fyEnd: yearEnd,
+        isActive: yearIsActive,
+      });
+      show('Financial year created.', 'success');
+      setShowFinancialYearDialog(false);
+      setYearLabel('');
+      setYearPrefix('');
+      setYearStart('');
+      setYearEnd('');
+      setYearIsActive(false);
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not create the financial year.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function saveTaxRate() {
     setSaving(true);
     try {
@@ -165,7 +197,7 @@ export default function AccountingSettingsPage() {
 
   return (
     <>
-      <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} />
+      <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} actions={tab === 'financialYear' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowFinancialYearDialog(true)}>Add financial year</ActionButton> : undefined} />
       <section className="shell-panel" aria-label="Accounting settings">
         <div className="branch-stepper" role="tablist" aria-label="Accounting settings tabs">
           {TABS.map((t) => (
@@ -212,6 +244,26 @@ export default function AccountingSettingsPage() {
           />
         )}
       </section>
+
+      <Modal
+        title="Create financial year"
+        open={showFinancialYearDialog}
+        onClose={() => { if (!saving) setShowFinancialYearDialog(false); }}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setShowFinancialYearDialog(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !yearLabel.trim() || !yearStart || !yearEnd || yearStart > yearEnd} onClick={() => void saveFinancialYear()}>{saving ? 'Saving…' : 'Create fiscal year'}</ActionButton>
+          </>
+        )}
+      >
+        <div className="branch-section-body">
+          <label className="branch-field">Label *<input className="input" maxLength={64} value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} /></label>
+          <label className="branch-field">Prefix<input className="input" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
+          <label className="branch-field">Start date *<DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></label>
+          <label className="branch-field">End date *<DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></label>
+          <label className="branch-check"><input type="checkbox" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
+        </div>
+      </Modal>
 
       <Modal
         title="Update account"

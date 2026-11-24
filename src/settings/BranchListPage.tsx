@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Building2, Plus, RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
+import { Building2, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { isApiError } from '../api/client';
+import { csrfHeaders } from '../api/csrf';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { DataGrid, type Column } from '../ui/DataGrid';
@@ -12,6 +13,8 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { listBranches, type Branch } from './branches';
+import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toast';
 import './branches.css';
 
 type BranchStatusFilter = '' | 'open' | 'closed';
@@ -24,9 +27,11 @@ const statusOptions = [
 
 export default function BranchListPage() {
   const { navigate } = useRouter();
+  const { show } = useToast();
   const { can } = useAuth();
   const canCreate = can('settings.branch.create');
   const canEdit = can('settings.branch.edit');
+  const canDelete = can('settings.branch.delete');
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,6 +40,9 @@ export default function BranchListPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<BranchStatusFilter>('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [viewingBranch, setViewingBranch] = useState<Branch | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Branch | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(['name', 'code', 'address', 'region', 'district', 'ward', 'actions']));
   const controllerRef = useRef<AbortController | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -89,6 +97,29 @@ export default function BranchListPage() {
   const hasFilters = Boolean(search.trim() || status);
   const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filtered, 'Branches', 'branches');
 
+  async function confirmDeleteBranch() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      const response = await fetch('/api/settings/branches/' + encodeURIComponent(pendingDelete.id), {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: await csrfHeaders(),
+      });
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        throw new Error(errorBody?.error || 'Could not delete this branch.');
+      }
+      show('Branch deleted.', 'success');
+      setPendingDelete(null);
+      void loadBranches(search);
+    } catch (failure) {
+      show(failure instanceof Error ? failure.message : 'Could not delete this branch.', 'error');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function clearFilters() {
     setSearch('');
     setStatus('');
@@ -102,7 +133,7 @@ export default function BranchListPage() {
       width: '22%',
       render: (branch) => (
         <span className="branch-name-cell">
-          <span>{branch.name}</span>
+          <button type='button' className='branch-detail-link' onClick={() => setViewingBranch(branch)}>{branch.name}</button>
           {branch.isDefault && <span className="branch-default-badge">(default)</span>}
         </span>
       ),
@@ -112,18 +143,22 @@ export default function BranchListPage() {
     { key: 'region', header: 'Region', render: (branch) => branch.regionName || 'N/A' },
     { key: 'district', header: 'District', render: (branch) => branch.districtName || 'N/A' },
     { key: 'ward', header: 'Ward', render: (branch) => branch.wardName || 'N/A' },
-    ...(canEdit ? [{
+    ...(canEdit || canDelete ? [{
       key: 'actions',
       header: 'Actions',
       render: (branch: Branch) => (
         <span className="resource-row-actions">
           <RowActionsMenu
             ariaLabel={`Actions for branch ${branch.name}`}
-            items={[{
+            items={[...(canEdit ? [{
               ariaLabel: `Edit ${branch.name}`,
               label: 'Edit',
               onSelect: () => navigate(`/settings/branch/edit/${encodeURIComponent(branch.id)}`),
-            }]}
+            }] : []), ...(canDelete && !branch.isDefault ? [{
+              ariaLabel: 'Delete branch ' + branch.name,
+              label: 'Delete',
+              onSelect: () => setPendingDelete(branch),
+            }] : [])]}
           />
         </span>
       ),
@@ -189,6 +224,43 @@ export default function BranchListPage() {
           </Link>
         </p>
       )}
+
+      <Modal
+        title="Branch details"
+        open={viewingBranch !== null}
+        onClose={() => setViewingBranch(null)}
+      >
+        {viewingBranch && <dl className="resource-details">
+          <div><dt>Branch name</dt><dd>{viewingBranch.name}</dd></div>
+          <div><dt>Branch code</dt><dd>{viewingBranch.code || '—'}</dd></div>
+          <div><dt>Address</dt><dd>{viewingBranch.address || '—'}</dd></div>
+          <div><dt>Region</dt><dd>{viewingBranch.regionName || '—'}</dd></div>
+          <div><dt>District</dt><dd>{viewingBranch.districtName || '—'}</dd></div>
+          <div><dt>Ward</dt><dd>{viewingBranch.wardName || '—'}</dd></div>
+          <div><dt>Employees</dt><dd>{viewingBranch.numberOfEmployees}</dd></div>
+          <div><dt>Status</dt><dd>{viewingBranch.isActive ? 'Active' : 'Inactive'}</dd></div>
+          <div><dt>Default branch</dt><dd>{viewingBranch.isDefault ? 'Yes' : 'No'}</dd></div>
+          <div><dt>Ledger code</dt><dd>{viewingBranch.ledgerCode || '—'}</dd></div>
+        </dl>}
+        {viewingBranch && <>
+          <h3 className="branch-detail-section-title">Weekly schedule</h3>
+          <dl className="resource-details branch-schedule-details">
+            {viewingBranch.weeklySchedule.map((day) => <div key={day.day}><dt>{day.day}</dt><dd>{day.isOpen ? (day.open || '') + '–' + (day.close || '') : 'Closed'}</dd></div>)}
+          </dl>
+          <h3 className="branch-detail-section-title">Special dates</h3>
+          {viewingBranch.specialDates.length ? <dl className="resource-details branch-schedule-details">
+            {viewingBranch.specialDates.map((date) => <div key={date.date}><dt>{date.date}</dt><dd>{date.name} · {date.isClosed ? 'Closed' : (date.open || '') + '–' + (date.close || '')}</dd></div>)}
+          </dl> : <p>No special dates configured.</p>}
+        </>}
+      </Modal>
+      <Modal
+        title="Delete branch"
+        open={pendingDelete !== null}
+        onClose={() => { if (!deleting) setPendingDelete(null); }}
+        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={deleting} onClick={() => setPendingDelete(null)}>Cancel</ActionButton><ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={deleting} onClick={() => void confirmDeleteBranch()}>{deleting ? 'Deleting…' : 'Delete branch'}</ActionButton></>}
+      >
+        <p>Delete branch {pendingDelete?.name}? The default branch cannot be deleted, and branches linked to users, clients, tellers, or loans are protected.</p>
+      </Modal>
 
       <p className="branch-hint">
         <Building2 size={14} aria-hidden="true" />

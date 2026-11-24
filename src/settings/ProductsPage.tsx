@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RotateCcw, Search, X } from 'lucide-react';
+import { Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { Link, useRouter } from '../routing/router';
 import { PageHeader } from '../ui/PageHeader';
@@ -77,6 +77,7 @@ function LoanProductTab() {
   }, []);
 
   useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
+  const deletion = useProductDelete('/api/settings/loan-products', 'loan product', load);
 
   if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
@@ -113,7 +114,7 @@ function LoanProductTab() {
                             ariaLabel: `Edit loan product ${p.name}`,
                             label: 'Edit',
                             onSelect: () => navigate(`/settings/products/loan/${p.id}/edit`),
-                          }]}
+                          }, { ariaLabel: 'Delete loan product ' + p.name, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
                         />
                       </span>
                     </td>
@@ -125,6 +126,7 @@ function LoanProductTab() {
           {pagination}
         </>
       )}
+      {deletion.dialog}
     </>
   );
 }
@@ -158,6 +160,7 @@ function SavingsProductTab() {
   }, []);
 
   useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
+  const deletion = useProductDelete('/api/settings/savings-products', 'savings product', load);
 
   if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
@@ -195,7 +198,7 @@ function SavingsProductTab() {
                             ariaLabel: `Edit savings product ${p.name}`,
                             label: 'Edit',
                             onSelect: () => navigate(`/settings/products/savings/${p.id}/edit`),
-                          }]}
+                          }, { ariaLabel: 'Delete savings product ' + p.name, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
                         />
                       </span>
                     </td>
@@ -207,6 +210,7 @@ function SavingsProductTab() {
           {pagination}
         </>
       )}
+      {deletion.dialog}
     </>
   );
 }
@@ -239,6 +243,7 @@ function InterestRateTab() {
   }, []);
 
   useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
+  const deletion = useProductDelete('/api/settings/interest-rates', 'interest rate', load);
 
   if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
@@ -249,7 +254,7 @@ function InterestRateTab() {
       <div className="products-toolbar"><ProductSearch value={search} onChange={setSearch} label="interest rates" />{search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}</div>
       <div className="branch-table-wrap">
         <table className="branch-table">
-          <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Frequency type</th><th scope="col">Frequency</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Type</th></tr></thead>
+          <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Frequency type</th><th scope="col">Frequency</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Type</th><th scope="col">Actions</th></tr></thead>
           <tbody>
             {visibleRows.map((r, index) => (
               <tr key={r.id}>
@@ -259,13 +264,14 @@ function InterestRateTab() {
                 <td>{r.frequency}</td>
                 <td>{new Date(r.startDate).toLocaleDateString()}</td>
                 <td>{new Date(r.endDate).toLocaleDateString()}</td>
-                <td>{r.interestRateType}</td>
+                <td>{r.interestRateType}</td><td><RowActionsMenu ariaLabel={'Actions for interest rate ' + r.name} items={[{ ariaLabel: 'Delete interest rate ' + r.name, label: 'Delete', onSelect: () => deletion.open(r.id, r.name) }]} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {pagination}
+      {deletion.dialog}
     </>
   );
 }
@@ -313,6 +319,7 @@ function FeePenaltiesTab() {
   }, []);
 
   useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
+  const deletion = useProductDelete('/api/settings/charges', 'fee or penalty', load);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -355,7 +362,7 @@ function FeePenaltiesTab() {
       ) : (
         <div className="branch-table-wrap">
           <table className="branch-table">
-            <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Charge name</th><th scope="col">Charge type</th><th scope="col">General ledger code</th><th scope="col">Value</th></tr></thead>
+            <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Charge name</th><th scope="col">Charge type</th><th scope="col">General ledger code</th><th scope="col">Value</th><th scope="col">Actions</th></tr></thead>
             <tbody>
               {visibleRows.map((c, index) => (
                 <tr key={c.id}>
@@ -363,7 +370,7 @@ function FeePenaltiesTab() {
                   <th scope="row">{c.chargeName}</th>
                   <td>{c.chargeFeeType}</td>
                   <td>{c.component}</td>
-                  <td>{c.value}</td>
+                  <td>{c.value}</td><td><RowActionsMenu ariaLabel={'Actions for charge ' + c.chargeName} items={[{ ariaLabel: 'Delete charge ' + c.chargeName, label: 'Delete', onSelect: () => deletion.open(c.id, c.chargeName) }]} /></td>
                 </tr>
               ))}
             </tbody>
@@ -388,16 +395,50 @@ function FeePenaltiesTab() {
           </fieldset>
         </form>
       </Modal>
+      {deletion.dialog}
     </>
   );
 }
 
+
+function useProductDelete(endpoint: string, label: string, onDeleted: () => Promise<void> | void) {
+  const { show } = useToast();
+  const [pending, setPending] = useState<{ id: string; name: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function confirm() {
+    if (!pending) return;
+    setSaving(true);
+    try {
+      const response = await fetch(endpoint + '/' + encodeURIComponent(pending.id), {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { ...(await csrfHeaders()) },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body?.error || ('Could not delete ' + label + '.'));
+      }
+      show('Deleted ' + pending.name + '.', 'success');
+      setPending(null);
+      await onDeleted();
+    } catch (error) {
+      show(error instanceof Error ? error.message : ('Could not delete ' + label + '.'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return {
+    open: (id: string, name: string) => setPending({ id, name }),
+    dialog: <Modal title={'Delete ' + label} open={pending !== null} onClose={() => { if (!saving) setPending(null); }} footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton><ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton></>}>
+      <p>Delete {pending?.name}? Existing references may prevent deletion.</p>
+    </Modal>,
+  };
+}
 function ProductSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
   return <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span></label>;
 }
 function LoanProvisioningTab() {
   return <LoanProvisioningWorkspace />;
 }
-
-
-

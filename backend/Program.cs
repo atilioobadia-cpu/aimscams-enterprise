@@ -544,6 +544,20 @@ app.MapPut("/api/settings/branches/{id:guid}", async (HttpContext context, Guid 
     }
 }).RequireAuthorization();
 
+app.MapDelete("/api/settings/branches/{id:guid}", async (HttpContext context, Guid id, BranchService branches, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.branch.delete", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var deleted = await branches.DeleteAsync(user.InstitutionId, id, cancellationToken);
+        return deleted ? Results.NoContent() : Results.NotFound();
+    }
+    catch (BranchConflictException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
 app.MapGet("/api/settings/account", async (HttpContext context, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
@@ -614,6 +628,24 @@ app.MapGet("/api/accounting/financial-years", async (HttpContext context, Financ
     return Results.Ok(years);
 }).RequireAuthorization();
 
+app.MapPost("/api/accounting/financial-years", async (HttpContext context, CreateFinancialYearInput input, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var year = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
+        return Results.Created($"/api/accounting/financial-years/{year.Id}", year);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
 app.MapGet("/api/accounting/categories", async (HttpContext context, AccountingCategoryService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
@@ -1480,10 +1512,3 @@ public sealed record PasswordResetVerifyRequest(Guid ChallengeId, string Code);
 public sealed record PasswordResetCompleteRequest(string ResetToken, string NewPassword);
 
 public partial class Program;
-
-
-
-
-
-
-

@@ -476,3 +476,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.branch-detail-link { display: inline; padding: 0; border: 0; background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+.branch-detail-link:hover { color: var(--color-blue); text-decoration: underline; }
+.branch-detail-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.branch-detail-section-title { margin: var(--space-4) 0 var(--space-2); font-size: var(--font-size-base); font-weight: 600; }
+.branch-schedule-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
