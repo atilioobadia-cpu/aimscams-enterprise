@@ -6,8 +6,8 @@ import {
 } from './helpers/expectations';
 import { mockSignedIn } from './helpers/session';
 
-function heading(page: import('@playwright/test').Page, title: string) {
-  return page.getByRole('heading', { name: title, level: 1, exact: true });
+function heading(page: import('@playwright/test').Page, title: string, level: number = 1) {
+  return page.getByRole('heading', { name: title, level, exact: true });
 }
 
 async function expandNavigationIfCollapsed(page: import('@playwright/test').Page) {
@@ -126,8 +126,8 @@ test.describe('System route coverage', () => {
       // Open each child URL directly and verify its heading and identifying region.
       await page.goto(child.path);
       expect(new URL(page.url()).pathname).toBe(child.path);
-      await expect(heading(page, child.title)).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator(`[aria-label="${child.section}"]`).first()).toBeVisible();
+      await expect(heading(page, child.title, child.level ?? 1)).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole(child.sectionRole ?? 'region', { name: child.section }).first()).toBeVisible();
     }
   });
 });

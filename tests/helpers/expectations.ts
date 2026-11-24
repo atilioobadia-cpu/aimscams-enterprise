@@ -18,11 +18,11 @@ export const routeExpectations: readonly RouteExpectation[] = [
   { path: '/accounting/entries', title: 'Entries', permission: 'accounting.view' },
   { path: '/accounting/ledger-entries', title: 'Ledger entries', permission: 'accounting.view' },
   { path: '/accounting/assets', title: 'Asset types', permission: 'accounting.view' },
-  { path: '/accounting/fixed-asset', title: 'Fixed asset', permission: 'accounting.view' },
+  { path: '/accounting/fixed-asset', title: 'Fixed assets', permission: 'accounting.view' },
   { path: '/accounting/reports', title: 'Accounting reports', permission: 'accounting.view' },
   { path: '/requests', title: 'Requests', permission: 'transactions.view' },
-  { path: '/messages', title: 'Messages', permission: 'messages.view' },
-  { path: '/campaigns', title: 'Run campaign', permission: 'messages.view' },
+  { path: '/messages', title: 'Message service', permission: 'messages.view' },
+  { path: '/campaigns', title: 'Campaigns', permission: 'messages.view' },
   { path: '/active-campaigns', title: 'Active campaigns', permission: 'messages.view' },
   { path: '/reports/loan', title: 'Loan reports', permission: 'reports.view' },
   { path: '/reports/saving', title: 'Savings reports', permission: 'reports.view' },
@@ -94,20 +94,22 @@ export const navTargetExpectations: readonly NavTargetExpectation[] = [
 export type ChildRouteExpectation = {
   path: string;
   title: string;
+  level?: number;
   section: string;
+  sectionRole?: 'dialog' | 'group' | 'list' | 'region';
 };
 
 /** The nine registered child screens that are intentionally absent from the sidebar. */
 export const childRouteExpectations: readonly ChildRouteExpectation[] = [
-  { path: '/settings/branch/add', title: 'Add branch', section: 'Branch steps' },
-  { path: '/settings/branch/edit/branch-1', title: 'Synthetic branch', section: 'Branch steps' },
-  { path: '/account/loan/loan-1', title: 'LN-001', section: 'Loan details' },
-  { path: '/account/loan/edit/loan-1', title: 'Edit loan', section: 'Edit loan' },
-  { path: '/account/loan-application/edit/application-1', title: 'Edit loan application', section: 'Edit loan application' },
-  { path: '/settings/products/loan/new', title: 'Create loan product', section: 'Loan product form' },
-  { path: '/settings/products/loan/loan-product-1/edit', title: 'Edit loan product', section: 'Loan product form' },
-  { path: '/settings/products/savings/new', title: 'Create savings product', section: 'Savings product form' },
-  { path: '/settings/products/savings/savings-product-1/edit', title: 'Edit savings product', section: 'Savings product form' },
+  { path: '/settings/branch/add', title: 'Add branch', level: 2, sectionRole: 'list', section: 'Branch steps' },
+  { path: '/settings/branch/edit/branch-1', title: 'Synthetic branch', level: 2, sectionRole: 'list', section: 'Branch steps' },
+  { path: '/account/loan/loan-1', title: 'LN-001', sectionRole: 'region', section: 'Loan details' },
+  { path: '/account/loan/edit/loan-1', title: 'Edit loan', sectionRole: 'region', section: 'Edit loan' },
+  { path: '/account/loan-application/edit/application-1', title: 'Edit loan application', sectionRole: 'region', section: 'Edit loan application' },
+  { path: '/settings/products/loan/new', title: 'Create loan product', level: 2, sectionRole: 'dialog', section: 'Create loan product' },
+  { path: '/settings/products/loan/loan-product-1/edit', title: 'Edit loan product', level: 2, sectionRole: 'dialog', section: 'Edit loan product' },
+  { path: '/settings/products/savings/new', title: 'Create savings product', level: 2, sectionRole: 'dialog', section: 'Create savings product' },
+  { path: '/settings/products/savings/savings-product-1/edit', title: 'Edit savings product', level: 2, sectionRole: 'dialog', section: 'Edit savings product' },
 ];
 
 export type WorkspaceExpectation = {
@@ -123,7 +125,7 @@ export const workspaceExpectations: readonly WorkspaceExpectation[] = [
   { path: '/accounting/entries', title: 'Entries', source: 'readOnly' },
   { path: '/accounting/ledger-entries', title: 'Ledger entries', source: 'readOnly' },
   { path: '/accounting/assets', title: 'Asset types', source: 'local', newLabel: 'New asset type' },
-  { path: '/accounting/fixed-asset', title: 'Fixed asset', source: 'readOnly' },
+  { path: '/accounting/fixed-asset', title: 'Fixed assets', source: 'readOnly' },
   { path: '/accounting/reports', title: 'Accounting reports', source: 'readOnly' },
   { path: '/requests', title: 'Requests', source: 'local', newLabel: 'New request' },
   { path: '/messages', title: 'Messages', source: 'local', newLabel: 'New message' },
