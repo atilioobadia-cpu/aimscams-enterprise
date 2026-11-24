@@ -462,34 +462,6 @@
   padding: 0 var(--space-6) var(--space-6);
 }
 
-.shell-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-dim);
-  font-size: var(--font-size-small);
-  font-weight: 500;
-}
-
-.shell-breadcrumb a {
-  color: var(--color-blue);
-  text-decoration: none;
-}
-
-.shell-breadcrumb a:hover {
-  color: var(--color-blue-strong);
-}
-
-.shell-breadcrumb span[aria-hidden] {
-  color: var(--color-text-dim);
-}
-
-.shell-breadcrumb-current {
-  color: var(--color-text);
-}
-
 .shell-heading {
   display: flex;
   justify-content: space-between;

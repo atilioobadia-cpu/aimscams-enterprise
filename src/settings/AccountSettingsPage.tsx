@@ -53,7 +53,7 @@ export default function AccountSettingsPage() {
   return (
     <>
       <PageHeader title="General" trail={[{ label: 'Settings' }, { label: 'General' }]} />
-      <section className="shell-panel" aria-label="General settings">
+      <section className="shell-panel settings-general-panel" aria-label="General settings">
         <div className="branch-stepper" role="tablist" aria-label="General settings tabs">
           <button
             type="button"
@@ -112,24 +112,34 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
   ];
 
   return (
-    <div className="branch-section-body">
-      <dl className="branch-grid branch-grid--two">
+    <div className="settings-general-body">
+      <dl className="settings-general-info-grid">
         {rows.map(([label, value]) => (
-          <div key={label} className="branch-field">
-            <span>{label}</span>
-            <p className="branch-field-hint" style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)' }}>{value}</p>
+          <div key={label} className="settings-general-info-item">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>
 
-      <h3 style={{ marginTop: 'var(--space-4)' }}>Online collections</h3>
-      <p className="branch-section-note">
-        Preferred savings product for online payments:{' '}
-        {onlineCollection?.preferredSavingProductName || 'Not configured (default routing: loan first, then savings)'}
-      </p>
-      <p className="branch-section-note">
-        Online payments whose reference is not an account number (for example a National ID) are credited to the member's account in this savings product. If the member has no account in it, the payment goes to Need Attention.
-      </p>
+      <section className="settings-general-collections" aria-labelledby="online-collections-heading">
+        <h2 id="online-collections-heading">Online collections</h2>
+        <dl className="settings-general-collection-grid">
+          <div className="settings-general-info-item">
+            <dt>Preferred savings product</dt>
+            <dd>{onlineCollection?.preferredSavingProductName || 'Not configured'}</dd>
+          </div>
+          <div className="settings-general-info-item">
+            <dt>Default routing</dt>
+            <dd>Loan first, then savings</dd>
+          </div>
+          <div className="settings-general-info-item">
+            <dt>Unmatched payment reference</dt>
+            <dd>Need Attention</dd>
+          </div>
+        </dl>
+        <p>Payments with a non-account reference use the preferred product; if no matching account exists, they go to Need Attention.</p>
+      </section>
     </div>
   );
 }
