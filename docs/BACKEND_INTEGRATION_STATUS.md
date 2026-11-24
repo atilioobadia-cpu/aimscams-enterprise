@@ -77,3 +77,11 @@
 - The Import review was completed across `/import/member`, `/import/account`, and `/import/transaction`. Each route visibly uses the shared S/N column, custom search/status controls, 10-row default pagination, and a clear service-availability empty state. Upload actions open an explicit unavailable-service explanation; no file was selected or uploaded.
 - `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (716.43 kB main JS before gzip in the 24 November 2026 build).
 - Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.
+
+## Synthetic test-fixture cleanup
+
+- Removed the 27 generic workspace seed fixtures, including the unused COA seed file. The affected workspaces now start empty when no persisted records exist.
+- At app startup, generic workspace caches remove only the known fixture IDs (`<seed-prefix>-<number>`). Custom/local user-created IDs and API-backed records are preserved.
+- No server-side seed job or identifiable synthetic database record was removed. Database-backed records remain as-is because their provenance cannot be verified from the frontend fixture definitions alone.
+- Dashboard active-client counts now match the documented case-insensitive `ACTIVE` status rule. Donut segments and line points expose keyboard focus and values; unsupported funds, savings/share, default, and PAR metrics continue to show documented unavailable states.
+- The COA tree uses the supplied hierarchy pattern with a restrained hover state and the five requested columns. Opening/closing balance values remain unavailable until ledger balance APIs exist.

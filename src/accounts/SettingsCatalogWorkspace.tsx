@@ -4,14 +4,15 @@ import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
+import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './settings-catalog.css';
 
 type Column = { key: string; label: string };
 type Tab = { id: string; label: string; columns: readonly Column[] };
-type Props = { id: string; title: string; description: string; columns?: readonly Column[]; tabs?: readonly Tab[]; createLabel?: string };
+type Props = { id: string; title: string; description?: string; columns?: readonly Column[]; tabs?: readonly Tab[]; createLabel?: string };
 
-export function SettingsCatalogWorkspace({ id, title, description, columns = [], tabs, createLabel = 'Add new' }: Props) {
+export function SettingsCatalogWorkspace({ id, title, columns = [], tabs, createLabel = 'Add new' }: Props) {
   const [activeTab, setActiveTab] = useState(tabs?.[0]?.id ?? 'all');
   const activeColumns = tabs?.find((tab) => tab.id === activeTab)?.columns ?? columns;
   const [search, setSearch] = useState('');
@@ -19,7 +20,7 @@ export function SettingsCatalogWorkspace({ id, title, description, columns = [],
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(activeColumns.map((column) => column.key)));
   const { pagination } = usePagedRows([], title, 'records');
 
-  useEffect(() => setVisibleColumns(new Set(activeColumns.map((column) => column.key))), [activeTab]);
+  useEffect(() => setVisibleColumns(new Set(activeColumns.map((column) => column.key))), [activeColumns]);
   const clear = () => setSearch('');
   const count = activeColumns.filter((column) => visibleColumns.has(column.key)).length;
   const columnMenuId = `${id}-columns`;
@@ -28,12 +29,11 @@ export function SettingsCatalogWorkspace({ id, title, description, columns = [],
     <div className="shell-heading"><div><h1>{title}</h1></div></div>
     <section className="shell-panel" aria-label={title}>
       <div className="shell-panel-header">
-        <div>{tabs && <h2>{tabs.find((tab) => tab.id === activeTab)?.label}</h2>}<p className="settings-catalog-description">{description}</p></div>
+        <div>{tabs && <h2>{tabs.find((tab) => tab.id === activeTab)?.label}</h2>}</div>
         <div className="panel-actions"><ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="This workflow is not connected to a backend service yet">{createLabel}</ActionButton></div>
       </div>
-      {tabs && <div className="settings-catalog-tabs" role="group" aria-label={`${title} sections`}>
-        {tabs.map((tab) => <button type="button" aria-pressed={activeTab === tab.id} className={activeTab === tab.id ? 'is-active' : ''} key={tab.id} onClick={() => { setActiveTab(tab.id); setSearch(''); setShowColumns(false); }}>{tab.label}</button>)}
-      </div>}
+      {tabs && <PageTabs idPrefix={`${id}-sections`} ariaLabel={`${title} sections`} options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeTab} onChange={(next) => { setActiveTab(next); setSearch(''); setShowColumns(false); }} className="settings-catalog-tabs" />}
+      <div id={`${id}-sections-panel`} role={tabs ? 'tabpanel' : undefined} aria-labelledby={tabs ? `${id}-sections-tab-${activeTab}` : undefined}>
       <div className="clients-filters accounts-list-filters settings-catalog-filters">
         <label className="clients-search accounts-search"><span className="visually-hidden">Search {title.toLowerCase()}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search unavailable until ${title.toLowerCase()} service is connected`} onChange={(event) => setSearch(event.target.value)} disabled /></span></label>
         <PopupSelect ariaLabel={`${title} status filter`} label="Status" value="" options={[{ value: '', label: 'All statuses' }]} onChange={() => undefined} floatingMenu disabled />
@@ -48,7 +48,7 @@ export function SettingsCatalogWorkspace({ id, title, description, columns = [],
         </table>
         {pagination}
       </div>
-      <p className="settings-catalog-source">This workspace is read-only until its backend service is connected. Changes are not saved here yet.</p>
+      </div>
     </section>
   </>;
 }

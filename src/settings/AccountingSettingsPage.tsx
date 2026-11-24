@@ -9,6 +9,7 @@ import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { DatePicker } from '../ui/DatePicker';
+import { PageTabs } from '../ui/PageTabs';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
@@ -199,21 +200,9 @@ export default function AccountingSettingsPage() {
     <>
       <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} actions={tab === 'financialYear' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowFinancialYearDialog(true)}>Add financial year</ActionButton> : undefined} />
       <section className="shell-panel" aria-label="Accounting settings">
-        <div className="branch-stepper" role="tablist" aria-label="Accounting settings tabs">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              className={tab === t.id ? 'is-current' : undefined}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs idPrefix="accounting-settings" ariaLabel="Accounting settings sections" options={TABS.map((t) => ({ value: t.id, label: t.label }))} value={tab} onChange={setTab} />
 
+        <div id="accounting-settings-panel" aria-labelledby={`accounting-settings-tab-${tab}`} role="tabpanel">
         {forbidden ? (
           <ForbiddenState message="Your role cannot view accounting settings. Ask an administrator for the accounting view permission." />
         ) : error ? (
@@ -243,6 +232,7 @@ export default function AccountingSettingsPage() {
             description="Select a tab above to view its settings."
           />
         )}
+        </div>
       </section>
 
       <Modal

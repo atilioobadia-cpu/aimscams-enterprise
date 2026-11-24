@@ -1,34 +1,13 @@
 import {
   ResourceWorkspace,
-  type ResourceRow,
-  type ResourceValue,
   type ResourceWorkspaceProps,
 } from './ResourceWorkspace';
-import { coaSeedData } from '../accounts/coa-data';
 
 type WorkspaceConfig = Omit<ResourceWorkspaceProps, 'storageKey'>;
-
-const readOnlySource = 'Synthetic development data · read-only';
-const localSource = 'Synthetic development data · local';
-
-function seedRows(
-  prefix: string,
-  count: number,
-  build: (index: number) => Record<string, ResourceValue>,
-): ResourceRow[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `${prefix}-${index + 1}`,
-    ...build(index),
-  }));
-}
-
-const pad = (index: number) => String(index + 1).padStart(3, '0');
-
 const definitions: Record<string, WorkspaceConfig> = {
   chartOfAccounts: {
     title: 'Chart of accounts',
     trail: [{ label: 'Accounting' }, { label: 'Chart of accounts' }],
-    sourceLabel: localSource,
     newLabel: 'New ledger',
     columns: [
       { key: 'name', header: 'Account Name' },
@@ -46,22 +25,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'closingBalanceMinor', label: 'C/L Balance (TSh minor units)', type: 'number' },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
     ],
-    seed: coaSeedData.map((row) => ({
-      id: row.id,
-      name: row.name,
-      code: row.code,
-      type: row.type,
-      openingBalanceMinor: row.openingBalanceMinor,
-      closingBalanceMinor: row.closingBalanceMinor,
-      category: row.category,
-      status: row.status,
-    })),
     searchKeys: ['code', 'name', 'category', 'type'],
   },
   entries: {
     title: 'Entries',
     trail: [{ label: 'Accounting' }, { label: 'Entries' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No accounting entries.',
     columns: [
@@ -86,23 +54,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'debitMinor', label: 'Debit (TSh minor units)', type: 'number' },
       { key: 'creditMinor', label: 'Credit (TSh minor units)', type: 'number' },
     ],
-    seed: seedRows('entry', 11, (index) => ({
-      date: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      entryId: `JE-${pad(index)}`,
-      details: 'Synthetic development entry',
-      entryType: ['Journal', 'Payment', 'Receipt'][index % 3],
-      status: index === 10 ? 'Review' : 'Posted',
-      ledgerCode: `GL-${pad(index % 5)}`,
-      ledgerName: `Synthetic ledger ${(index % 5) + 1}`,
-      debitMinor: index % 2 === 0 ? 250000 + index : 0,
-      creditMinor: index % 2 === 0 ? 0 : 250000 + index,
-    })),
     searchKeys: ['entryId', 'ledgerCode', 'ledgerName', 'details'],
   },
   ledgerEntries: {
     title: 'Ledger entries',
     trail: [{ label: 'Accounting' }, { label: 'Ledger entries' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No ledger entries.',
     columns: [
@@ -119,19 +75,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'debitMinor', label: 'Debit (minor units)', type: 'number' },
       { key: 'creditMinor', label: 'Credit (minor units)', type: 'number' },
     ],
-    seed: seedRows('ledger-entry', 11, (index) => ({
-      entry: `LE-${pad(index)}`,
-      date: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      account: `Synthetic account ${(index % 4) + 1}`,
-      debitMinor: index % 2 === 0 ? 125000 + index : 0,
-      creditMinor: index % 2 === 0 ? 0 : 125000 + index,
-    })),
     searchKeys: ['entry', 'account'],
   },
   assetTypes: {
     title: 'Asset types',
     trail: [{ label: 'Accounting' }, { label: 'Asset types' }],
-    sourceLabel: localSource,
     newLabel: 'New asset type',
     columns: [
       { key: 'code', header: 'Code' },
@@ -145,18 +93,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'method', label: 'Method', type: 'select', options: ['Straight line', 'Declining balance', 'None'] },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
     ],
-    seed: seedRows('asset-type', 11, (index) => ({
-      code: `AT-${pad(index)}`,
-      name: `Synthetic asset type ${index + 1}`,
-      method: ['Straight line', 'Declining balance', 'None'][index % 3],
-      status: 'Active',
-    })),
     searchKeys: ['code', 'name'],
   },
   fixedAssets: {
     title: 'Fixed asset',
     trail: [{ label: 'Accounting' }, { label: 'Fixed asset' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No fixed assets.',
     columns: [
@@ -174,20 +115,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'costMinor', label: 'Cost (minor units)', type: 'number' },
       { key: 'status', label: 'Status' },
     ],
-    seed: seedRows('asset', 11, (index) => ({
-      assetNo: `FA-${pad(index)}`,
-      name: `Synthetic fixed asset ${index + 1}`,
-      type: ['Furniture', 'Equipment', 'Vehicle'][index % 3],
-      purchaseDate: `2026-01-${String(index + 1).padStart(2, '0')}`,
-      costMinor: 1500000 + index * 1000,
-      status: index === 10 ? 'Disposed' : 'Registered',
-    })),
     searchKeys: ['assetNo', 'name', 'type'],
   },
   accountingReports: {
     title: 'Accounting reports',
     trail: [{ label: 'Accounting' }, { label: 'Reports' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No accounting reports.',
     columns: [
@@ -204,19 +136,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'generatedAt', label: 'Generated' },
       { key: 'status', label: 'Status' },
     ],
-    seed: seedRows('accounting-report', 11, (index) => ({
-      name: `Synthetic accounting report ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV', 'XLSX'][index % 3],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-    })),
     searchKeys: ['name', 'period', 'format'],
   },
   requests: {
     title: 'Requests',
     trail: [{ label: 'Requests' }],
-    sourceLabel: localSource,
     newLabel: 'New request',
     columns: [
       { key: 'reference', header: 'Reference' },
@@ -233,20 +157,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'submitted', label: 'Submitted', type: 'date' },
       { key: 'notes', label: 'Notes', type: 'textarea' },
     ],
-    seed: seedRows('request', 11, (index) => ({
-      reference: `REQ-${pad(index)}`,
-      member: `Synthetic member ${index + 1}`,
-      type: ['Statement', 'Account change', 'Card replacement', 'Other'][index % 4],
-      status: ['Open', 'In review', 'Closed'][index % 3],
-      submitted: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      notes: 'Synthetic development request',
-    })),
     searchKeys: ['reference', 'member', 'type'],
   },
   messages: {
     title: 'Messages',
     trail: [{ label: 'Messages' }],
-    sourceLabel: localSource,
     newLabel: 'New message',
     columns: [
       { key: 'subject', header: 'Subject' },
@@ -263,20 +178,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'sent', label: 'Sent', type: 'date' },
       { key: 'body', label: 'Message', type: 'textarea' },
     ],
-    seed: seedRows('message', 11, (index) => ({
-      subject: `Synthetic message ${index + 1}`,
-      recipient: `synthetic${index + 1}@example.invalid`,
-      channel: ['SMS', 'Email', 'In-app'][index % 3],
-      status: ['Draft', 'Queued', 'Sent'][index % 3],
-      sent: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      body: 'Synthetic development message body',
-    })),
     searchKeys: ['subject', 'recipient', 'channel'],
   },
   campaigns: {
     title: 'Run campaign',
     trail: [{ label: 'Campaigns' }, { label: 'Run campaign' }],
-    sourceLabel: localSource,
     newLabel: 'New campaign',
     columns: [
       { key: 'name', header: 'Campaign' },
@@ -292,19 +198,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'schedule', label: 'Scheduled', type: 'date' },
       { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Scheduled', 'Running', 'Completed'] },
     ],
-    seed: seedRows('campaign', 11, (index) => ({
-      name: `Synthetic campaign ${index + 1}`,
-      channel: ['SMS', 'Email', 'In-app'][index % 3],
-      audience: `Synthetic segment ${(index % 4) + 1}`,
-      schedule: `2026-12-${String(index + 1).padStart(2, '0')}`,
-      status: ['Draft', 'Scheduled', 'Running'][index % 3],
-    })),
     searchKeys: ['name', 'channel', 'audience'],
   },
   activeCampaigns: {
     title: 'Active campaigns',
     trail: [{ label: 'Campaigns' }, { label: 'Active campaigns' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No active campaigns.',
     columns: [
@@ -321,19 +219,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'failed', label: 'Failed', type: 'number' },
       { key: 'status', label: 'Status' },
     ],
-    seed: seedRows('active-campaign', 11, (index) => ({
-      name: `Synthetic active campaign ${index + 1}`,
-      audience: `Synthetic segment ${(index % 4) + 1}`,
-      delivered: 900 + index,
-      failed: index % 5,
-      status: index === 10 ? 'Paused' : 'Running',
-    })),
     searchKeys: ['name', 'audience'],
   },
   loanReports: {
     title: 'Loan reports',
     trail: [{ label: 'Reports' }, { label: 'Loan' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No loan reports.',
     columns: [
@@ -351,20 +241,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status' },
       { key: 'parameters', label: 'Parameters', type: 'textarea' },
     ],
-    seed: seedRows('loan-report', 11, (index) => ({
-      name: `Synthetic loan report ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV', 'XLSX'][index % 3],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-      parameters: 'Synthetic development parameters',
-    })),
     searchKeys: ['name', 'period', 'format'],
   },
   savingsReports: {
     title: 'Savings reports',
     trail: [{ label: 'Reports' }, { label: 'Savings' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No savings reports.',
     columns: [
@@ -382,20 +263,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status' },
       { key: 'parameters', label: 'Parameters', type: 'textarea' },
     ],
-    seed: seedRows('savings-report', 11, (index) => ({
-      name: `Synthetic savings report ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV', 'XLSX'][index % 3],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-      parameters: 'Synthetic development parameters',
-    })),
     searchKeys: ['name', 'period', 'format'],
   },
   transactionReports: {
     title: 'Transaction reports',
     trail: [{ label: 'Reports' }, { label: 'Transactions' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No transaction reports.',
     columns: [
@@ -413,20 +285,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status' },
       { key: 'parameters', label: 'Parameters', type: 'textarea' },
     ],
-    seed: seedRows('transaction-report', 11, (index) => ({
-      name: `Synthetic transaction report ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV', 'XLSX'][index % 3],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-      parameters: 'Synthetic development parameters',
-    })),
     searchKeys: ['name', 'period', 'format'],
   },
   clientReports: {
     title: 'Client reports',
     trail: [{ label: 'Reports' }, { label: 'Client' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No client reports.',
     columns: [
@@ -444,20 +307,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status' },
       { key: 'parameters', label: 'Parameters', type: 'textarea' },
     ],
-    seed: seedRows('client-report', 11, (index) => ({
-      name: `Synthetic client report ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV', 'XLSX'][index % 3],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-      parameters: 'Synthetic development parameters',
-    })),
     searchKeys: ['name', 'period', 'format'],
   },
   mspReports: {
     title: 'MSP reports',
     trail: [{ label: 'Reports' }, { label: 'MSP' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No MSP reports.',
     columns: [
@@ -475,20 +329,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status' },
       { key: 'parameters', label: 'Parameters', type: 'textarea' },
     ],
-    seed: seedRows('msp-report', 11, (index) => ({
-      name: `Synthetic MSP report ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV', 'XLSX'][index % 3],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-      parameters: 'Synthetic development parameters',
-    })),
     searchKeys: ['name', 'period', 'format'],
   },
   statementReports: {
     title: 'Statement reports',
     trail: [{ label: 'Reports' }, { label: 'Statement' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No statements.',
     columns: [
@@ -506,20 +351,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'generatedAt', label: 'Generated' },
       { key: 'status', label: 'Status' },
     ],
-    seed: seedRows('statement', 11, (index) => ({
-      account: `ACC-${pad(index)}`,
-      client: `Synthetic client ${index + 1}`,
-      period: `2026-${String((index % 12) + 1).padStart(2, '0')}`,
-      format: ['PDF', 'CSV'][index % 2],
-      generatedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: 'Ready',
-    })),
     searchKeys: ['account', 'client', 'period'],
   },
   memberImport: {
     title: 'Member import',
     trail: [{ label: 'Import' }, { label: 'Member' }],
-    sourceLabel: localSource,
     newLabel: 'New member import',
     columns: [
       { key: 'batch', header: 'Batch' },
@@ -535,19 +371,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status', type: 'select', options: ['Staged', 'Validated', 'Imported', 'Rejected'] },
       { key: 'importedAt', label: 'Imported', type: 'date' },
     ],
-    seed: seedRows('member-import', 11, (index) => ({
-      batch: `MIM-${pad(index)}`,
-      fileName: `synthetic-members-${index + 1}.csv`,
-      records: 20 + index,
-      status: ['Staged', 'Validated', 'Imported'][index % 3],
-      importedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-    })),
     searchKeys: ['batch', 'fileName', 'status'],
   },
   accountImport: {
     title: 'Account import',
     trail: [{ label: 'Import' }, { label: 'Account' }],
-    sourceLabel: localSource,
     newLabel: 'New account import',
     columns: [
       { key: 'batch', header: 'Batch' },
@@ -563,19 +391,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status', type: 'select', options: ['Staged', 'Validated', 'Imported', 'Rejected'] },
       { key: 'importedAt', label: 'Imported', type: 'date' },
     ],
-    seed: seedRows('account-import', 11, (index) => ({
-      batch: `AIM-${pad(index)}`,
-      fileName: `synthetic-accounts-${index + 1}.csv`,
-      records: 25 + index,
-      status: ['Staged', 'Validated', 'Imported'][index % 3],
-      importedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-    })),
     searchKeys: ['batch', 'fileName', 'status'],
   },
   transactionImport: {
     title: 'Transaction import',
     trail: [{ label: 'Import' }, { label: 'Transaction' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     columns: [
       { key: 'batch', header: 'Batch' },
@@ -591,19 +411,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status' },
       { key: 'importedAt', label: 'Imported' },
     ],
-    seed: seedRows('transaction-import', 11, (index) => ({
-      batch: `TIM-${pad(index)}`,
-      fileName: `synthetic-transactions-${index + 1}.csv`,
-      records: 30 + index,
-      status: ['Staged', 'Validated', 'Imported'][index % 3],
-      importedAt: `2026-11-${String(index + 1).padStart(2, '0')}`,
-    })),
     searchKeys: ['batch', 'fileName', 'status'],
   },
   businessAccount: {
     title: 'Business account',
     trail: [{ label: 'Business account' }],
-    sourceLabel: localSource,
     newLabel: 'New business account',
     columns: [
       { key: 'accountNumber', header: 'Account number' },
@@ -619,19 +431,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
       { key: 'opened', label: 'Opened', type: 'date' },
     ],
-    seed: seedRows('business-account', 11, (index) => ({
-      accountNumber: `BA-${pad(index)}`,
-      client: `Synthetic business ${index + 1}`,
-      type: ['Current', 'Savings', 'Deposit'][index % 3],
-      status: index === 10 ? 'Inactive' : 'Active',
-      opened: `2026-02-${String(index + 1).padStart(2, '0')}`,
-    })),
     searchKeys: ['accountNumber', 'client', 'type'],
   },
   tellerTransactions: {
     title: 'Teller transactions',
     trail: [{ label: 'Transactions' }, { label: 'Teller' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No teller transactions.',
     columns: [
@@ -662,26 +466,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'balanceMinor', label: 'Balance (TSh minor units)', type: 'number' },
       { key: 'status', label: 'Status' },
     ],
-    seed: seedRows('teller', 11, (index) => ({
-      transactionId: `TEL-${pad(index)}`,
-      transactionDate: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      transactionType: ['Deposit', 'Withdrawal', 'Transfer', 'Journal'][index % 4],
-      productName: ['Savings', 'Share', 'Loan'][index % 3],
-      clientName: `Synthetic client ${index + 1}`,
-      accountName: `Synthetic account ${index + 1}`,
-      accountNumber: `ACC-${pad(index)}`,
-      ledger: ['Cash', 'Bank', 'Member ledger'][index % 3],
-      debitMinor: index % 2 === 0 ? 100000 + index * 500 : 0,
-      creditMinor: index % 2 === 0 ? 0 : 100000 + index * 500,
-      balanceMinor: 500000 + index * 1000,
-      status: index === 10 ? 'Review' : 'Posted',
-    })),
     searchKeys: ['transactionId', 'transactionType', 'clientName', 'accountNumber', 'ledger'],
   },
   onlineTransactions: {
     title: 'Online transactions',
     trail: [{ label: 'Transactions' }, { label: 'Online' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No online transactions.',
     columns: [
@@ -708,24 +497,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'reconciled', label: 'Reconciled' },
       { key: 'amountMinor', label: 'Amount (TSh minor units)', type: 'number' },
     ],
-    seed: seedRows('online', 11, (index) => ({
-      creationDate: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      clientName: `Synthetic client ${index + 1}`,
-      accountNumber: `ACC-${pad(index)}`,
-      transactionReferenceId: `ONL-${pad(index)}`,
-      externalId: `EXT-${pad(index)}`,
-      paymentProvider: ['Mobile money', 'Bank transfer', 'Card'][index % 3],
-      transactionType: ['Deposit', 'Withdrawal', 'Transfer'][index % 3],
-      status: ['Posted', 'Pending', 'Reversed'][index % 3],
-      reconciled: index % 3 === 0 ? 'Yes' : 'No',
-      amountMinor: 200000 + index * 750,
-    })),
     searchKeys: ['transactionReferenceId', 'externalId', 'clientName', 'accountNumber', 'paymentProvider'],
   },
   allTransactions: {
     title: 'All transactions',
     trail: [{ label: 'Transactions' }, { label: 'All' }],
-    sourceLabel: readOnlySource,
     readOnly: true,
     emptyTitle: 'No transactions.',
     columns: [
@@ -758,27 +534,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'comment', label: 'Comment' },
       { key: 'user', label: 'User' },
     ],
-    seed: seedRows('all-txn', 11, (index) => ({
-      date: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      sessionDate: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      memberName: `Synthetic member ${index + 1}`,
-      transactionNumber: `TXN-${pad(index)}`,
-      accountNumber: `ACC-${pad(index)}`,
-      type: ['Deposit', 'Withdrawal', 'Transfer', 'Fee'][index % 4],
-      amountMinor: 150000 + index * 600,
-      transactionStatus: index === 10 ? 'Review' : 'Posted',
-      reference: `TXNREF-${pad(index)}`,
-      productName: ['Savings', 'Share', 'Loan'][index % 3],
-      source: ['Teller', 'Online', 'Import', 'System'][index % 4],
-      comment: index === 10 ? 'Synthetic review item' : 'Synthetic posting sample',
-      user: 'Synthetic user',
-    })),
     searchKeys: ['transactionNumber', 'memberName', 'accountNumber', 'type', 'source'],
   },
   policies: {
     title: 'Policies',
     trail: [{ label: 'Settings' }, { label: 'Policies' }],
-    sourceLabel: localSource,
     newLabel: 'New policy',
     columns: [
       { key: 'name', header: 'Policy' },
@@ -795,20 +555,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'status', label: 'Status', type: 'select', options: ['Draft', 'Active', 'Superseded'] },
       { key: 'summary', label: 'Summary', type: 'textarea' },
     ],
-    seed: seedRows('policy', 11, (index) => ({
-      name: `Synthetic policy ${index + 1}`,
-      category: ['Loan', 'Savings', 'Client', 'Operations'][index % 4],
-      effectiveDate: `2026-01-${String(index + 1).padStart(2, '0')}`,
-      owner: `Synthetic owner ${(index % 3) + 1}`,
-      status: index === 10 ? 'Draft' : 'Active',
-      summary: 'Synthetic development policy summary',
-    })),
     searchKeys: ['name', 'category', 'owner'],
   },
   autoDebit: {
     title: 'Auto debit',
     trail: [{ label: 'Settings' }, { label: 'Auto debit' }],
-    sourceLabel: localSource,
     newLabel: 'New auto debit rule',
     columns: [
       { key: 'name', header: 'Rule' },
@@ -825,20 +576,11 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'nextRun', label: 'Next run', type: 'date' },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Paused'] },
     ],
-    seed: seedRows('auto-debit', 11, (index) => ({
-      name: `Synthetic auto debit rule ${index + 1}`,
-      account: `ACC-${pad(index)}`,
-      frequency: ['Daily', 'Weekly', 'Monthly'][index % 3],
-      amountMinor: 50000 + index * 100,
-      nextRun: `2026-12-${String(index + 1).padStart(2, '0')}`,
-      status: index === 10 ? 'Paused' : 'Active',
-    })),
     searchKeys: ['name', 'account', 'frequency'],
   },
   services: {
     title: 'Services',
     trail: [{ label: 'Settings' }, { label: 'Services' }],
-    sourceLabel: localSource,
     newLabel: 'New service',
     columns: [
       { key: 'name', header: 'Service' },
@@ -854,13 +596,6 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'updated', label: 'Updated', type: 'date' },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
     ],
-    seed: seedRows('service', 11, (index) => ({
-      name: `Synthetic service ${index + 1}`,
-      category: ['Collections', 'Messaging', 'Reporting', 'Identity'][index % 4],
-      provider: `Synthetic provider ${(index % 3) + 1}`,
-      updated: `2026-11-${String(index + 1).padStart(2, '0')}`,
-      status: index === 10 ? 'Inactive' : 'Active',
-    })),
     searchKeys: ['name', 'category', 'provider'],
   },
   loanProvisioning: {
@@ -881,13 +616,6 @@ const definitions: Record<string, WorkspaceConfig> = {
       { key: 'rateMinor', label: 'Rate (minor units)', type: 'number' },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
     ],
-    seed: seedRows('provisioning', 11, (index) => ({
-      name: `Synthetic provisioning rule ${index + 1}`,
-      product: `Synthetic loan product ${(index % 4) + 1}`,
-      triggerDays: 30 + index * 5,
-      rateMinor: 100 + index,
-      status: index === 10 ? 'Inactive' : 'Active',
-    })),
     searchKeys: ['name', 'product'],
   },
 };

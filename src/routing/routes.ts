@@ -5,7 +5,7 @@
  *
  * - `ready`: the page has passed its acceptance gate.
  * - `interactive`: the page is reachable and usable with clearly labeled
- *   synthetic development data, but it has not passed the acceptance gate.
+ *   data is unavailable, but it has not passed the acceptance gate.
  * - `planned`: reserved for work that is not exposed in the UI. No planned
  *   route is registered in the current navigation.
  *

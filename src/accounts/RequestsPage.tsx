@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Info, Search, TableColumnsSplit, RotateCcw } from 'lucide-react';
+import { Search, TableColumnsSplit, RotateCcw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
+import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './requests-page.css';
 
@@ -35,24 +36,11 @@ export default function RequestsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Requests">
-        <div className="requests-service-note" role="status">
-          <Info size={18} aria-hidden="true" />
-          <div>
-            <strong>Request workflow is not connected</strong>
-            <p>Request records, approval activity, and summary totals will appear here when the request service is available.</p>
-          </div>
-        </div>
+        <PageTabs idPrefix="request-views" ariaLabel="Request sections" options={[
+          { value: 'assigned', label: 'Assigned requests' }, { value: 'active', label: 'Active requests' }, { value: 'all', label: 'All requests' },
+        ]} value={tab} onChange={(next) => { setTab(next); setShowColumnMenu(false); }} />
 
-        <div className="loan-applications-toolbar">
-          <div className="loan-applications-tabs" role="group" aria-label="Request views">
-            {(['assigned', 'active', 'all'] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
-                {t === 'assigned' ? 'Assigned requests' : t === 'active' ? 'Active requests' : 'All requests'}
-              </button>
-            ))}
-          </div>
-        </div>
-
+        <div id="request-views-panel" aria-labelledby={`request-views-tab-${tab}`} role="tabpanel">
             <div className="clients-filters accounts-list-filters">
               <label className="clients-search accounts-search"><span className="visually-hidden">Search requests</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search requests" onChange={(event) => setSearch(event.target.value)} /></span></label>
               <PopupSelect ariaLabel="Request status filter" label="Status" value={statusFilter} options={[
@@ -82,6 +70,7 @@ export default function RequestsPage() {
                 </tbody>
               </table>
               {pagination}
+        </div>
         </div>
       </section>
 

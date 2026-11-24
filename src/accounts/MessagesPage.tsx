@@ -6,6 +6,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
+import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './messages-page.css';
 
@@ -66,17 +67,11 @@ export default function MessagesPage() {
         <div className="message-credit-summary">
           <span>SMS credits <strong>—</strong></span>
           <span>Email credits <strong>—</strong></span>
-            <small>Message logs, templates, delivery status, and credit balances will appear when the messaging service is connected.</small>
         </div>
 
-        <div className="message-tabs" role="group" aria-label="Message service views">
-          {(Object.keys(tabLabels) as MessageTab[]).map((key) => (
-            <button key={key} type="button" aria-pressed={tab === key} className={tab === key ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(key); setShowColumnMenu(false); clearFilters(); }}>
-              {tabLabels[key]}
-            </button>
-          ))}
-        </div>
+        <PageTabs idPrefix="message-service" ariaLabel="Message service sections" options={(Object.keys(tabLabels) as MessageTab[]).map((key) => ({ value: key, label: tabLabels[key] }))} value={tab} onChange={(key) => { setTab(key); setShowColumnMenu(false); clearFilters(); }} />
 
+        <div id="message-service-panel" aria-labelledby={`message-service-tab-${tab}`} role="tabpanel">
         <div className="clients-filters accounts-list-filters message-filters">
           <label className="clients-search accounts-search"><span className="visually-hidden">Search {tabEmptyLabels[tab]}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search ${tabEmptyLabels[tab]}`} onChange={(event) => setSearch(event.target.value)} /></span></label>
           {(tab === 'logs' || tab === 'messages' || tab === 'segments') && <label htmlFor="messages-start-date">Start date<DatePicker id="messages-start-date" value={startDate} onChange={setStartDate} /></label>}
@@ -97,6 +92,7 @@ export default function MessagesPage() {
             <tbody><tr><td colSpan={columns.filter((column) => visible.has(column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{tabEmptyLabels[tab]} will appear here when the messaging service is connected.</td></tr></tbody>
           </table>
           {pagination}
+        </div>
         </div>
       </section>
 

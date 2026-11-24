@@ -525,6 +525,7 @@
   color: var(--color-text);
 }
 
-.shell-panel-header > .panel-actions { width: 100%; margin-left: auto; justify-content: flex-end; }
+.shell-panel-header > .panel-actions { margin-left: auto; justify-content: flex-end; }
 .report-filters > .button-primary { margin-left: auto; }
-.panel-actions svg { color: #fff; background: transparent; box-shadow: none; }
+.report-panel-actions svg { color: #fff; background: transparent; box-shadow: none; }
+.accounting-report-icon { display: inline-flex; align-items: center; justify-content: center; width: auto; height: auto; flex: 0 0 auto; border-radius: 0; background: transparent; color: #fff; }

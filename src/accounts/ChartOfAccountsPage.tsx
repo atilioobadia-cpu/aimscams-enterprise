@@ -30,7 +30,8 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
 
   const roots: CoaNode[] = [];
   for (const group of groups) {
-    const node = nodes.get(group.id)!;
+    const node = nodes.get(group.id);
+    if (!node) continue;
     const parent = group.parentGroupId ? nodes.get(group.parentGroupId) : undefined;
     if (parent) parent.children.push(node);
     else roots.push(node);
@@ -46,45 +47,36 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
 }
 
 function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void }) {
-  const [expanded, setExpanded] = useState(depth === 0 ? false : false);
+  const [expanded, setExpanded] = useState(false);
   const hasChildren = node.children.length > 0;
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '4px 8px',
-          borderBottom: '1px solid var(--color-border)',
-          cursor: hasChildren ? 'pointer' : 'default',
-          background: depth === 0 ? 'var(--color-surface-3)' : 'transparent',
-          minHeight: '32px',
-        }}
-      >
-        <span style={{ width: 20, flexShrink: 0, paddingLeft: depth * 16 }}>
-          {hasChildren ? (
-            <button
-              type="button"
-              className="coa-tree-toggle"
-              aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.name}`}
-              aria-expanded={expanded}
-              onClick={() => setExpanded((open) => !open)}
-            >
-              {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            </button>
-          ) : null}
-        </span>
-        {depth > 0 ? (
-          <button type="button" className="coa-tree-entry" aria-label={`Open statement for ${node.name}`} onClick={() => onSelect(node)}>{node.name}</button>
-        ) : (
-          <span className="coa-tree-root">{node.name}</span>
-        )}
-        <span style={{ width: 80, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0, paddingRight: 8 }}>{node.code}</span>
-        <span style={{ width: 80, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.type}</span>
-        <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.openingBalance}</span>
-        <span style={{ width: 120, textAlign: 'right', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', flexShrink: 0 }}>{node.closingBalance}</span>
+      <div className={`coa-tree-row${depth === 0 ? ' is-root' : ''}`}>
+        <div className="coa-tree-account" style={{ paddingLeft: depth * 20 }}>
+          <span className="coa-tree-toggle-slot">
+            {hasChildren && (
+              <button
+                type="button"
+                className="coa-tree-toggle"
+                aria-label={`${expanded ? 'Collapse' : 'Expand'} ${node.name}`}
+                aria-expanded={expanded}
+                onClick={() => setExpanded((open) => !open)}
+              >
+                {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+            )}
+          </span>
+          {depth > 0 ? (
+            <button type="button" className="coa-tree-entry" aria-label={`Open statement for ${node.name}`} onClick={() => onSelect(node)}>{node.name}</button>
+          ) : (
+            <span className="coa-tree-root">{node.name}</span>
+          )}
+        </div>
+        <span className="coa-tree-code">{node.code || '—'}</span>
+        <span className="coa-tree-type">{node.type}</span>
+        <span className="coa-tree-balance">{node.openingBalance}</span>
+        <span className="coa-tree-balance">{node.closingBalance}</span>
       </div>
       {expanded && node.children.map((child) => (
         <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />
@@ -107,6 +99,7 @@ export default function ChartOfAccountsPage() {
   const [showAddLedger, setShowAddLedger] = useState(false);
   const tree = buildTree(groups, ledgers);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey intentionally reloads the COA after save.
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -196,14 +189,13 @@ export default function ChartOfAccountsPage() {
             options={[{ value: '2026', label: '01-Jan-2026 to 31-Dec-2026' }]}
           />
         </div>
-        <div style={{ overflowX: 'auto' }}>
-          <div style={{ display: 'flex', padding: 'var(--space-2) var(--space-4)', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', fontWeight: 500, fontSize: 'var(--font-size-small)', color: 'var(--color-text)' }}>
-            <span style={{ width: 20, flexShrink: 0 }} />
-            <span style={{ flex: 1 }}>Account Name</span>
-            <span style={{ width: 80, textAlign: 'right', paddingRight: 8 }}>Code</span>
-            <span style={{ width: 80, textAlign: 'center' }}>Type</span>
-            <span style={{ width: 120, textAlign: 'right' }}>O/P Balance (TSh)</span>
-            <span style={{ width: 120, textAlign: 'right' }}>C/L Balance (TSh)</span>
+        <div className="coa-tree-scroll">
+          <div className="coa-table-header">
+            <span>Account Name</span>
+            <span>Code</span>
+            <span>Type</span>
+            <span>O/P Balance (TSh)</span>
+            <span>C/L Balance (TSh)</span>
           </div>
           {tree.length === 0 ? <EmptyState title="No chart accounts are configured." description="Groups and ledger accounts will appear here when configured in the backend." /> : tree.map((node) => (
             <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} />

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
+import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 
 const loanProductColumns = ['Name', 'Interest Rate', 'Loan Amount', 'Tenure', 'Status', 'Actions'] as const;
@@ -56,14 +57,9 @@ export default function ProductsPage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
-          {tabs.map((t) => (
-            <button key={t.key} type="button" className={tab === t.key ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t.key); setVisibleColumns(new Set(columnsMap[t.key])); }}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs idPrefix="account-products" ariaLabel="Product sections" options={tabs.map((t) => ({ value: t.key, label: t.label }))} value={tab} onChange={(next) => { setTab(next); setVisibleColumns(new Set(columnsMap[next])); }} />
 
+        <div id="account-products-panel" aria-labelledby={`account-products-tab-${tab}`} role="tabpanel">
         <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
           <label>Search
             <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
@@ -98,6 +94,7 @@ export default function ProductsPage() {
               </tr>
             </tbody>
           </table>
+        </div>
         </div>
       </section>
     </>

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Aimscams.Enterprise.Api.Access;
 using Microsoft.EntityFrameworkCore;
 
@@ -162,7 +162,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
     }
 
     private static bool IsActiveClient(string? status) =>
-        status == "ACTIVE";
+        string.Equals(status, "ACTIVE", StringComparison.OrdinalIgnoreCase);
 
     private static DashboardMetric ReadyCount(long value) => Ready(value, "count");
     private static DashboardMetric Ready(long value, string format) => new("ready", Digits(value), format, null);

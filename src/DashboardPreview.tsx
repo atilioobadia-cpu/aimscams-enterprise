@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Banknote, CircleAlert, RefreshCw, UserCheck, UserPlus, Users } from 'lucide-react';
 import { apiGet, isApiError } from './api/client';
 import { ErrorState, ForbiddenState, LoadingState } from './ui/States';
+import { PageTabs } from './ui/PageTabs';
 import './accounts/loan-applications.css';
 
 const views = ['Overview', 'Members', 'Loans'] as const;
@@ -184,7 +185,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
                 const segment = total === 0n ? 0 : Number(amount * 10000n / total) / 10000 * circumference;
                 const circle = (
                   <circle key={label} cx="60" cy="60" r="42" fill="none"
-                    stroke={chartPalette[index % chartPalette.length]} strokeWidth="16"
+                    stroke={chartPalette[index % chartPalette.length]} strokeWidth="16" tabIndex={0} aria-label={`${label}: ${formatInteger(values[index] ?? '0')}`}
                     strokeDasharray={segment + ' ' + (circumference - segment)}
                     strokeDashoffset={-offset} transform="rotate(-90 60 60)">
                     <title>{label}: {formatInteger(values[index] ?? '0')}</title>
@@ -194,7 +195,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
                 return circle;
               })}
               <text x="60" y="57" textAnchor="middle" className="dashboard-donut-total">{formatInteger(total.toString())}</text>
-              <text x="60" y="72" textAnchor="middle" className="dashboard-donut-caption">members</text>
+              <text x="60" y="72" textAnchor="middle" className="dashboard-donut-caption">{chart.series[0]?.label ?? 'Total'}</text>
             </svg>
             <ul className="dashboard-donut-legend">
               {chart.labels.map((label, index) => (
@@ -243,7 +244,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
                     <polyline points={points.map((point) => point.x + ',' + point.y).join(' ')}
                       fill="none" stroke={chartPalette[seriesIndex % chartPalette.length]} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                     {points.map((point, index) => (
-                      <circle key={chart.labels[index]} cx={point.x} cy={point.y} r="4" fill={chartPalette[seriesIndex % chartPalette.length]}>
+                      <circle key={chart.labels[index]} cx={point.x} cy={point.y} r="4" tabIndex={0} aria-label={`${series.label}, ${chart.labels[index]}: ${formatInteger(point.value)}`} fill={chartPalette[seriesIndex % chartPalette.length]}>
                         <title>{chart.labels[index]}: {formatInteger(point.value)}</title>
                       </circle>
                     ))}
@@ -349,7 +350,7 @@ export default function DashboardPreview() {
       <div className="shell-heading">
         <div>
           <h1 id="dashboard-title">Dashboard</h1>
-          <p>Live activity from your permitted branch scope</p>
+          <p>Member and portfolio activity</p>
         </div>
       </div>
       <section className="shell-panel dashboard-home" aria-labelledby="dashboard-title">
@@ -362,32 +363,14 @@ export default function DashboardPreview() {
             Refresh
           </button>
         </div>
-        <div className="dashboard-tabs" role="tablist" aria-label="Dashboard views">
-          {views.map((item) => (
-            <button key={item} id={`dashboard-tab-${item.toLowerCase()}`} type="button" role="tab"
-              aria-selected={view === item} aria-controls={`dashboard-panel-${item.toLowerCase()}`} tabIndex={view === item ? 0 : -1}
-              className={'dashboard-tab' + (view === item ? ' is-active' : '')}
-              onClick={() => setView(item)}
-              onKeyDown={(event) => {
-                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-                event.preventDefault();
-                const currentIndex = views.indexOf(item);
-                const offset = event.key === 'ArrowRight' ? 1 : -1;
-                const nextIndex = (currentIndex + offset + views.length) % views.length;
-                setView(views[nextIndex]);
-                document.getElementById(`dashboard-tab-${views[nextIndex].toLowerCase()}`)?.focus();
-              }}>{item}</button>
-          ))}
-        </div>
-        <div id={`dashboard-panel-${view.toLowerCase()}`} role="tabpanel" aria-labelledby={`dashboard-tab-${view.toLowerCase()}`} tabIndex={0}>
+        <PageTabs ariaLabel="Dashboard views" options={views.map((item) => ({ value: item, label: item }))} value={view} onChange={setView} idPrefix="dashboard" />
+        <div id="dashboard-panel" aria-labelledby={`dashboard-tab-${view}`} role="tabpanel">
           {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
             forbidden && !report ? <ForbiddenState message="Your role does not grant access to dashboard data." /> :
               error && !report ? <ErrorState title="Dashboard unavailable" message={error} onRetry={() => void loadReport()} /> :
                 <div className="dashboard-content">
                 {error && report && <p className="dashboard-inline-error" role="status">{error} Showing the last successfully loaded report.</p>}
-                {!error && <p className="dashboard-scope-note" role="status">
-                  {report?.metrics.totalMembers.value === '0' ? 'No records in your current branch scope.' : 'Showing records in your permitted branch scope.'}
-                </p>}
+                {!error && report?.metrics.totalMembers.value === '0' && <p className="dashboard-scope-note" role="status">No records in the current branch scope.</p>}
                 <div className="dashboard-metrics">
                   {content.metrics.map(({ key, label, icon: Icon }) => {
                     const metric = report?.metrics[key];

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
+import { PageTabs } from '../ui/PageTabs';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { getOrganisationSettings, getOnlineCollectionSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings } from './account';
 import './branches.css';
@@ -54,27 +55,9 @@ export default function AccountSettingsPage() {
     <>
       <PageHeader title="General" trail={[{ label: 'Settings' }, { label: 'General' }]} />
       <section className="shell-panel settings-general-panel" aria-label="General settings">
-        <div className="branch-stepper" role="tablist" aria-label="General settings tabs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'info'}
-            className={tab === 'info' ? 'is-current' : undefined}
-            onClick={() => setTab('info')}
-          >
-            Info
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'appearance'}
-            className={tab === 'appearance' ? 'is-current' : undefined}
-            onClick={() => setTab('appearance')}
-          >
-            Appearance
-          </button>
-        </div>
+        <PageTabs idPrefix="general-settings" ariaLabel="General settings sections" options={[{ value: 'info', label: 'Info' }, { value: 'appearance', label: 'Appearance' }]} value={tab} onChange={setTab} />
 
+        <div id="general-settings-panel" aria-labelledby={`general-settings-tab-${tab}`} role="tabpanel">
         {forbidden ? (
           <ForbiddenState message="Your role cannot view general settings. Ask an administrator for the organisation view permission." />
         ) : error ? (
@@ -86,6 +69,7 @@ export default function AccountSettingsPage() {
         ) : (
           <AppearanceTab />
         )}
+        </div>
       </section>
     </>
   );
@@ -149,7 +133,7 @@ function AppearanceTab() {
     <section className="branch-section-body settings-appearance" aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">Current appearance</h2>
       <p className="branch-section-note">AIMSCAMS uses one shared palette and layout across all modules so the system stays consistent. Appearance changes are managed centrally.</p>
-      <div className="settings-palette-preview" aria-label="Current AIMSCAMS palette">
+      <div className="settings-palette-preview">
         <div><i className="settings-palette-swatch settings-palette-primary" aria-hidden="true" /><span><strong>Primary blue</strong><small>Actions and active states</small></span></div>
         <div><i className="settings-palette-swatch settings-palette-surface" aria-hidden="true" /><span><strong>Charcoal surfaces</strong><small>Panels and navigation</small></span></div>
         <div><i className="settings-palette-swatch settings-palette-text" aria-hidden="true" /><span><strong>High contrast text</strong><small>Content and labels</small></span></div>

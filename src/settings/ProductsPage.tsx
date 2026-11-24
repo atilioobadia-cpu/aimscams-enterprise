@@ -11,6 +11,7 @@ import { useToast } from '../ui/Toast';
 import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
+import { PageTabs } from '../ui/PageTabs';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
 import './ProductSettings.css';
 
@@ -23,26 +24,17 @@ export default function ProductsPage() {
     <>
       <PageHeader title="Product setup" trail={[{ label: 'Settings' }, { label: 'Products' }]} />
       <section className="shell-panel" aria-label="Product setup">
-        <div className="products-tabs" role="tablist" aria-label="Product settings">
-          {(['loan', 'savings', 'interest', 'fees', 'provisioning'] as Tab[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={tab === t ? 'is-active' : ''}
-              role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
-            >
-              {t === 'loan' ? 'Loan product' : t === 'savings' ? 'Savings product' : t === 'interest' ? 'Interest rate' : t === 'fees' ? 'Fee & penalties' : 'Loan provisioning'}
-            </button>
-          ))}
-        </div>
+        <PageTabs idPrefix="product-settings" ariaLabel="Product setup sections" options={[
+          { value: 'loan', label: 'Loan product' }, { value: 'savings', label: 'Savings product' }, { value: 'interest', label: 'Interest rate' }, { value: 'fees', label: 'Fee & penalties' }, { value: 'provisioning', label: 'Loan provisioning' },
+        ]} value={tab} onChange={setTab} className="products-tabs" />
 
+        <div id="product-settings-panel" aria-labelledby={`product-settings-tab-${tab}`} role="tabpanel">
         {tab === 'loan' && <LoanProductTab />}
         {tab === 'savings' && <SavingsProductTab />}
         {tab === 'interest' && <InterestRateTab />}
         {tab === 'fees' && <FeePenaltiesTab />}
         {tab === 'provisioning' && <LoanProvisioningTab />}
+        </div>
       </section>
     </>
   );

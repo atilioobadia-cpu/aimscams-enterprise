@@ -7,5 +7,5 @@ const POLICY_TABS = [
 ] as const;
 
 export default function PoliciesPage() {
-  return <SettingsCatalogWorkspace id="policies" title="Policies" description="Browse membership, credit product and holiday policies." tabs={POLICY_TABS} createLabel="Add policy" />;
+  return <SettingsCatalogWorkspace id="policies" title="Policies" tabs={POLICY_TABS} createLabel="Add policy" />;
 }

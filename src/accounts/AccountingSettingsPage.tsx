@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
+import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 
 const financialYearColumns = ['Label', 'Financial Year Start', 'Financial Year End', 'Status', 'Actions'] as const;
@@ -51,14 +52,9 @@ export default function AccountingSettingsPage() {
           <h2 id="accounting-settings-title">Accounting</h2>
         </div>
 
-        <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)', flexWrap: 'wrap', padding: '0 var(--space-4)' }}>
-          {tabs.map((t) => (
-            <button key={t.key} type="button" className={tab === t.key ? 'button-primary' : 'button-secondary'} onClick={() => { setTab(t.key); if (columnsMap[t.key]) setVisibleColumns(new Set(columnsMap[t.key])); }}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs idPrefix="accounting-workspace" ariaLabel="Accounting sections" options={tabs.map((t) => ({ value: t.key, label: t.label }))} value={tab} onChange={(next) => { setTab(next); setShowColumnMenu(false); if (columnsMap[next]) setVisibleColumns(new Set(columnsMap[next])); }} />
 
+        <div id="accounting-workspace-panel" aria-labelledby={`accounting-workspace-tab-${tab}`} role="tabpanel">
         {tab === 'interbranch' && (
           <div style={{ padding: 'var(--space-4)' }}>
             <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 600, marginBottom: 'var(--space-2)' }}>Inter Branch Setting</h3>
@@ -117,6 +113,7 @@ export default function AccountingSettingsPage() {
         {tab === 'general' && (
           <div style={{ padding: 'var(--space-4)', textAlign: 'center', color: 'var(--color-text-muted)' }}>No data available</div>
         )}
+        </div>
       </section>
     </>
   );

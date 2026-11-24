@@ -14,5 +14,5 @@ const COLUMNS = [
 ] as const;
 
 export default function AutoDebitPage() {
-  return <SettingsCatalogWorkspace id="auto-debit" title="Auto debit" description="Review automatic debit rules and their processing status." columns={COLUMNS} createLabel="Add rule" />;
+  return <SettingsCatalogWorkspace id="auto-debit" title="Auto debit" columns={COLUMNS} createLabel="Add rule" />;
 }

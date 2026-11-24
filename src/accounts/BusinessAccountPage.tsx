@@ -5,6 +5,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
+import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './business-account-page.css';
 
@@ -70,9 +71,6 @@ export default function BusinessAccountPage() {
             <span>Due amount (TSh): <strong>—</strong></span>
             <span>Status: <strong>—</strong></span>
           </div>
-          <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginBottom: 'var(--space-1)' }}>
-            The Business Account service is not connected. Account details, balances, settlements, and transaction history will appear here when it is available.
-          </div>
         </div>
 
         {/* Summary cards */}
@@ -87,13 +85,7 @@ export default function BusinessAccountPage() {
           </div>
         </div>
 
-        <div className="business-account-tabs" role="group" aria-label="Business account views">
-          {tabs.map((t) => (
-            <button key={t.key} type="button" aria-pressed={tab === t.key} className={tab === t.key ? 'is-active' : ''} onClick={() => { setTab(t.key); setShowColumnMenu(false); setSearch(''); }}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <PageTabs idPrefix="business-account" ariaLabel="Business account sections" options={tabs.map((t) => ({ value: t.key, label: t.label }))} value={tab} onChange={(next) => { setTab(next); setShowColumnMenu(false); setSearch(''); }} className="business-account-tabs" />
 
         {/* Collection and Disbursements tab */}
         {tab === 'collection' && (

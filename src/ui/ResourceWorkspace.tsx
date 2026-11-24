@@ -42,10 +42,9 @@ export type ResourceWorkspaceProps = {
   storageKey: string;
   columns: readonly ResourceColumn[];
   fields: readonly ResourceField[];
-  seed: readonly ResourceRow[];
+  seed?: readonly ResourceRow[];
   searchKeys?: readonly string[];
   readOnly?: boolean;
-  sourceLabel?: string;
   newLabel?: string;
   emptyTitle?: string;
 };
@@ -56,15 +55,37 @@ function displayValue(value: ResourceValue): ReactNode {
   return String(value);
 }
 
-function readRows(storageKey: string, seed: readonly ResourceRow[]): ResourceRow[] {
+const syntheticSeedId = /^(?:coa|entry|ledger-entry|asset-type|asset|accounting-report|request|message|campaign|active-campaign|loan-report|savings-report|transaction-report|client-report|msp-report|statement|member-import|account-import|transaction-import|business-account|teller|online|all-txn|policy|auto-debit|service|provisioning)-\d+$/;
+
+export function clearSyntheticWorkspaceCache() {
+  if (typeof window === 'undefined') return;
+  for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+    const key = window.localStorage.key(index);
+    if (!key?.startsWith('aimscams-enterprise:')) continue;
+    try {
+      const stored = window.localStorage.getItem(key);
+      const parsed: unknown = stored ? JSON.parse(stored) : null;
+      if (!Array.isArray(parsed)) continue;
+      const rows = (parsed as ResourceRow[]).filter((row) => !syntheticSeedId.test(row.id));
+      if (rows.length !== parsed.length) window.localStorage.setItem(key, JSON.stringify(rows));
+    } catch {
+      // Leave unrelated or unreadable browser storage untouched.
+    }
+  }
+}
+function readRows(storageKey: string, seed: readonly ResourceRow[] = []): ResourceRow[] {
   try {
     const stored = window.localStorage.getItem(storageKey);
     if (stored) {
       const parsed: unknown = JSON.parse(stored);
-      if (Array.isArray(parsed)) return parsed as ResourceRow[];
+      if (Array.isArray(parsed)) {
+        const rows = (parsed as ResourceRow[]).filter((row) => !syntheticSeedId.test(row.id));
+        if (rows.length !== parsed.length) window.localStorage.setItem(storageKey, JSON.stringify(rows));
+        return rows;
+      }
     }
   } catch {
-    // Keep the seed when browser storage is blocked or holds stale data.
+    // Keep the workspace available if browser storage is blocked or holds invalid data.
   }
   return [...seed];
 }
@@ -74,8 +95,7 @@ function ResourceWorkspaceInner({
   storageKey,
   columns,
   fields,
-  seed,
-  sourceLabel,
+  seed = [],
   searchKeys,
   readOnly = false,
   newLabel = 'New record',
@@ -205,7 +225,6 @@ function ResourceWorkspaceInner({
             {!readOnly && <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>{newLabel}</ActionButton>}
           </div>
         </div>
-        {sourceLabel && <p className="resource-source-label">{sourceLabel}</p>}
         <div className="clients-filters accounts-list-filters" style={{ marginBottom: 'var(--space-3)' }}>
           <label className="clients-search accounts-search">
             <span className="visually-hidden">Search {title.toLowerCase()}</span>
@@ -252,14 +271,14 @@ function ResourceWorkspaceInner({
                 </thead>
                 <tbody>
                   {visibleRows.map((row, index) => (
-                    <tr key={row.id} className="client-row-clickable" onClick={() => {}} style={{ cursor: 'default' }}>
+                    <tr key={row.id}>
                       <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                       {columns.map((column) => colVisible(column.key) && (
                         <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
                           {column.render ? column.render(row) : displayValue(row[column.key])}
                         </td>
                       ))}
-                      {colVisible('Actions') && <td onClick={(e) => e.stopPropagation()}>{actions(row)}</td>}
+                      {colVisible('Actions') && <td>{actions(row)}</td>}
                     </tr>
                   ))}
                 </tbody>

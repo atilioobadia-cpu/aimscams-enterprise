@@ -116,9 +116,8 @@ export const navigation: readonly NavItem[] = [
 
 /**
  * Every registered page is visible in the navigation. Permissions still gate
- * access, and the API remains the authorization boundary. Synthetic pages are
- * labeled on the page itself so a reachable route is never mistaken for an
- * accepted workflow.
+ * access, and the API remains the authorization boundary. Pages without backend
+ * support display explicit unavailable states.
  */
 export function isNavTargetVisible(route: AppRoute | undefined, can: (permission: string) => boolean) {
   if (!route) return false;

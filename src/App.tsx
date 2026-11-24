@@ -121,11 +121,12 @@ import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
 import { ToastProvider } from './ui/Toast';
+import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 
 /**
- * Every registered system page is rendered. Routes backed by synthetic data
- * label that data on the page; the acceptance gate is tracked separately in
- * `docs/replication/PAGE_BY_PAGE_TRACKER.md`.
+ * Every registered system page is rendered. Pages without an API-backed
+ * workflow present an explicit empty or unavailable state; acceptance is tracked
+ * separately in `docs/replication/PAGE_BY_PAGE_TRACKER.md`.
  */
 const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactNode> = {
   '/dashboard': () => <DashboardPreview />,
@@ -369,6 +370,7 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => { clearSyntheticWorkspaceCache(); }, []);
   return (
     <RouterProvider>
       <AuthProvider>

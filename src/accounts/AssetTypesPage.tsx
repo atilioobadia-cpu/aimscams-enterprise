@@ -4,6 +4,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
+import { PageTabs } from '../ui/PageTabs';
 import { Modal } from '../ui/Modal';
 import '../accounts/loan-applications.css';
 import './asset-forms.css';
@@ -57,16 +58,9 @@ export default function AssetTypesPage() {
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add asset type</ActionButton>
           </div>
         </div>
-        <div className="loan-applications-toolbar">
-          <div className="loan-applications-tabs" role="group" aria-label="Asset management views">
-            {(['type', 'allocation'] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setShowColumnMenu(false); }}>
-                {t === 'type' ? 'Asset types' : 'Asset allocations'}
-              </button>
-            ))}
-          </div>
-        </div>
+        <PageTabs idPrefix="asset-management" ariaLabel="Asset management sections" options={[{ value: 'type', label: 'Asset types' }, { value: 'allocation', label: 'Asset allocations' }]} value={tab} onChange={(next) => { setTab(next); setShowColumnMenu(false); }} />
 
+        <div id="asset-management-panel" aria-labelledby={`asset-management-tab-${tab}`} role="tabpanel">
         {tab === 'type' && (
           <>
             <div className="clients-filters accounts-list-filters">
@@ -130,6 +124,7 @@ export default function AssetTypesPage() {
             </div>
           </>
         )}
+        </div>
       </section>
 
       <Modal
