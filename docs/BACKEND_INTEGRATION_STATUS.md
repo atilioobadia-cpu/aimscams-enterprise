@@ -12,7 +12,8 @@
 | Accounts: Loans | `/api/access/loan-accounts` list, details, create, update, delete; `/api/loans` service routes also exist | Connected to existing models |
 | Accounts: Savings | `/api/access/savings-accounts` list, details, create, update, delete | Connected to existing models |
 | Settings: branches, users, roles, loan/savings products, charges, interest rates | Corresponding `/api/settings/...` endpoints exist | Connected where the page calls these endpoints |
-| Settings: general and accounting | Organisation and accounting reads; accounting configuration includes financial years, categories, cash/bank accounts, tax rates, and settings. Inter-branch ledger selection now has an institution-scoped update route and nullable persisted ledger reference | Partial; write support varies by setting; the new migration and .NET backend build remain unverified in this environment |
+| Settings: Products > Loan provisioning | No provisioning endpoint or persisted entity is present; the current workspace writes to browser `localStorage` | Not database-connected; records are local to the browser |
+| Settings: general and accounting | Organisation and accounting reads; accounting configuration includes financial years, categories, cash/bank accounts, tax rates, and settings. Inter-branch ledger selection now has an institution-scoped update route and nullable persisted ledger reference | Partial; write support varies by setting; unit tests pass, while migration application and live database behavior remain unverified |
 | Accounting: Chart of accounts | Group and ledger reads already existed. Added institution-scoped POST routes for group and ledger creation using existing database entities | Partial; update/delete, categories management, balances, and ledger statements need additional backend support |
 | Reports: Client List | Uses `/api/clients`, with columns mapped only to persisted client fields and working status/client-type filters | Connected; export remains unavailable |
 | Reports: Member Verification | Uses `/api/clients` and the stored KYC status; verifier identity and verification date are not stored | Partial; shows only persisted KYC fields |
@@ -36,7 +37,7 @@
 - It avoids fabricated opening/closing balances and reports the missing ledger-statement service honestly.
 - Add Group and Add Ledger dialogs use the shared compact AIMSCAMS modal treatment and submit to the new POST routes. Those dialogs were reviewed in the visible Chrome session; no records were submitted during the review.
 - The backend service validates required fields, institution ownership, parent/group availability, and basic field lengths before saving.
-- Frontend production build passed. Backend compilation remains unverified: `global.json` requires .NET SDK `10.0.404`, while `dotnet --list-sdks` returned no installed SDKs in this environment.
+- Frontend production build passed. Backend unit tests passed (119 tests); the new migration has not been applied to the local database, so live route and schema behavior remain unverified.
 
 ## Settings integration update
 
@@ -44,7 +45,7 @@
 - Product creation dropdowns use the shared accessible popup control. The Add charge form now uses the common branded modal, backdrop, and footer.
 - The Inter-branch ledger setting now reads its selected ledger ID from `AccountingSettings.InterBranchLedgerId` and saves through `PUT /api/accounting/settings/inter-branch-ledger`.
 - The update service accepts a clear (`null`) value and validates any selected ledger as active and institution-owned before saving. It does not post transactions or change balances.
-- Migration `20261124090000_AddInterBranchLedgerSetting` adds the nullable UUID field. Apply this migration before exercising the new route against a database. This environment has no installed .NET SDK, so backend compilation and migration execution could not be verified here.
+- Migration `20261124090000_AddInterBranchLedgerSetting` adds the nullable UUID field. Backend unit tests passed (119 tests); apply this migration before exercising the route against a database.
 - Visible Chrome at `/settings/accounting-settings` showed the ledger selector populated from active COA records and the new institution-level persistence label. The selector was opened for review; no ledger was selected or saved.
 - Policies, Auto debit, and Services still have no corresponding API/entity support; their list and create controls remain clearly unavailable rather than saving browser-only data.
 
@@ -84,9 +85,24 @@
 
 - Removed the 27 generic workspace seed fixtures, including the unused COA seed file. The affected workspaces now start empty when no persisted records exist.
 - At app startup, generic workspace caches remove only the known fixture IDs (`<seed-prefix>-<number>`). Custom/local user-created IDs and API-backed records are preserved.
-- A verified cleanup was performed only against the isolated local `aimscams_enterprise_dev` database after a pre-cleanup custom-format `pg_dump` backup was created under `the protected local AIMSCAMS Enterprise backup folder
+- A verified cleanup was performed only against the isolated local `aimscams_enterprise_dev` database after a pre-cleanup custom-format `pg_dump` backup was created under the protected local AIMSCAMS Enterprise backup folder.
 - The cleanup removed 3 known sample clients (`REF-001`–`REF-003`), 1 linked sample loan application, 4 loan products marked with explicit Verify/Test/Demo/Sample/mwl0 markers, and 4 similarly marked savings products. The transaction asserted expected counts and absence of account/product references before commit.
 - A read-only post-cleanup query verified `Clients=0`, `LoanApplications=0`, `LoanProducts=0`, and `SavingsProducts=0` in the isolated dev database. Remaining institution configuration and records without explicit test markers were preserved. No production database was targeted.
 - A broader read-only marker scan found one AspNetUsers identity containing synthetic/test markers. It is referenced by two role assignments, twelve staff sessions, and a BootstrapRecords row with ON DELETE RESTRICT. The account was preserved because deleting or replacing it could affect the bootstrap administrator and login path; synthetic cleanup is therefore not complete for identity records and needs a safe bootstrap-account replacement plan.
 - Dashboard active-client counts now match the documented case-insensitive `ACTIVE` status rule. Donut segments and line points expose keyboard focus and values; unsupported funds, savings/share, default, and PAR metrics continue to show documented unavailable states.
 - The COA tree uses the supplied hierarchy pattern with a restrained hover state and the five requested columns. Opening/closing balance values remain unavailable until ledger balance APIs exist.
+
+
+## Branch and product setup follow-up
+
+- Branch names remain semantic buttons for keyboard and screen-reader access, but their visual treatment is now plain inline text rather than filled button controls. The branch details dialog uses an unboxed two-column label/value layout, with the schedule adapting to one column on narrow screens.
+- Loan and savings product search now share an integrated full-width search control with a search icon and flexible input sizing. Loan provisioning no longer repeats its own page heading inside the Product setup tab.
+- The product list routes use the existing `/api/settings/loan-products` and `/api/settings/savings-products` calls. Loan provisioning is still a browser-local workspace and is explicitly not synchronized to the database.
+- Browser visual verification was blocked because the local preview redirected to Login. No credentials or data were entered. The targeted frontend lint and production build passed.
+
+## System-wide integration audit status
+
+- This checkout is **not fully connected to the backend**. The route inventory above is the current source-level coverage map; it does not claim end-to-end synchronization for every page.
+- Backend route coverage includes clients, branch and institution configuration, product catalogs, role/user management, loan applications, loan and savings account records, COA groups/ledgers, selected accounting settings, and a limited dashboard/reporting data set.
+- The frontend still contains browser-local `ResourceWorkspace` pages. The unmapped areas in the table above (transactions and posting, journal/ledger entries, fixed assets, operational requests and messaging, campaigns, business-account activity, imports, multiple report datasets, policies, auto debit, services, and provisioning) need domain APIs and persisted entities before they can synchronize.
+- A production build and lint establish frontend integrity only. They do not establish runtime API connectivity or database synchronization. Live end-to-end verification remains pending for routes that require an authenticated session and a migrated database.

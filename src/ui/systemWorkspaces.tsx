@@ -620,8 +620,8 @@ const definitions: Record<string, WorkspaceConfig> = {
   },
 };
 
-function SystemWorkspace({ name }: { name: keyof typeof definitions }) {
-  return <ResourceWorkspace storageKey={`aimscams-enterprise:${name}:v2`} {...definitions[name]} />;
+function SystemWorkspace({ name, embedded = false }: { name: keyof typeof definitions; embedded?: boolean }) {
+  return <ResourceWorkspace storageKey={`aimscams-enterprise:${name}:v2`} {...definitions[name]} embedded={embedded} />;
 }
 
 export function ChartOfAccountsWorkspace() { return <SystemWorkspace name="chartOfAccounts" />; }
@@ -650,4 +650,4 @@ export function AllTransactionsWorkspace() { return <SystemWorkspace name="allTr
 export function PoliciesWorkspace() { return <SystemWorkspace name="policies" />; }
 export function AutoDebitWorkspace() { return <SystemWorkspace name="autoDebit" />; }
 export function ServicesWorkspace() { return <SystemWorkspace name="services" />; }
-export function LoanProvisioningWorkspace() { return <SystemWorkspace name="loanProvisioning" />; }
+export function LoanProvisioningWorkspace() { return <SystemWorkspace name="loanProvisioning" embedded />; }

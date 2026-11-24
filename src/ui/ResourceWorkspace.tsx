@@ -47,6 +47,7 @@ export type ResourceWorkspaceProps = {
   readOnly?: boolean;
   newLabel?: string;
   emptyTitle?: string;
+  embedded?: boolean;
 };
 
 function displayValue(value: ResourceValue): ReactNode {
@@ -100,6 +101,7 @@ function ResourceWorkspaceInner({
   readOnly = false,
   newLabel = 'New record',
   emptyTitle = 'No records yet.',
+  embedded = false,
 }: ResourceWorkspaceProps) {
   const { show } = useToast();
   const [rows, setRows] = useState<ResourceRow[]>(() => readRows(storageKey, seed));
@@ -214,12 +216,12 @@ function ResourceWorkspaceInner({
 
   return (
     <>
-      <div className="shell-heading">
+      {!embedded && <div className="shell-heading">
         <div>
           <h1>{title}</h1>
         </div>
-      </div>
-      <section className="shell-panel" aria-label={`${title} records`}>
+      </div>}
+      <section className={`shell-panel${embedded ? ' resource-workspace--embedded' : ''}`} aria-label={`${title} records`}>
         <div className="shell-panel-header">
           <div className="panel-actions">
             {!readOnly && <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>{newLabel}</ActionButton>}

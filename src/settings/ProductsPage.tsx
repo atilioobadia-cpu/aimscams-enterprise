@@ -77,7 +77,7 @@ function LoanProductTab() {
   return (
     <>
       <div className="products-toolbar">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search loan products</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search loan products" onChange={(event) => setSearch(event.target.value)} /></span></label>
+        <ProductSearch value={search} onChange={setSearch} label="loan products" />
         {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
         <Link className="button-primary" to="/settings/products/loan/new"><Plus size={15} aria-hidden="true" />New loan product</Link>
       </div>
@@ -160,7 +160,7 @@ function SavingsProductTab() {
   return (
     <>
       <div className="products-toolbar">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search savings products</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search savings products" onChange={(event) => setSearch(event.target.value)} /></span></label>
+        <ProductSearch value={search} onChange={setSearch} label="savings products" />
         {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
         <Link className="button-primary" to="/settings/products/savings/new"><Plus size={15} aria-hidden="true" />New savings product</Link>
       </div>
@@ -429,7 +429,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
   };
 }
 function ProductSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  return <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span></label>;
+  return <label className="product-search"><span className="visually-hidden">Search {label}</span><span className="product-search-control"><Search size={16} aria-hidden="true" /><input type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span></label>;
 }
 function LoanProvisioningTab() {
   return <LoanProvisioningWorkspace />;

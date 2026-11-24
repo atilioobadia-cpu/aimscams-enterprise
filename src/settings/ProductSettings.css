@@ -36,13 +36,50 @@
   margin-bottom: var(--space-3);
 }
 
-.products-toolbar .clients-search {
-  flex: 1 1 320px;
-  max-width: 560px;
+.products-toolbar .product-search {
+  flex: 1 1 360px;
+  min-width: min(100%, 260px);
+  max-width: none;
 }
 
+.products-toolbar .product-search-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-input);
+  color: var(--color-text-muted);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.products-toolbar .product-search-control:focus-within {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent);
+}
+
+.products-toolbar .product-search-control > svg { flex: 0 0 auto; }
+.products-toolbar .product-search-control input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--control-height) - 2px);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+.products-toolbar .product-search-control input:focus-visible { outline: 0; }
 .products-toolbar > .button-primary {
+  flex: 0 0 auto;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .product-wizard {
@@ -157,10 +194,7 @@
     flex-wrap: wrap;
   }
 
-  .products-toolbar .clients-search {
-    flex-basis: 100%;
-    max-width: none;
-  }
+  .products-toolbar .product-search { flex-basis: 100%; }
 
   .products-toolbar > .button-primary {
     margin-left: 0;
@@ -176,8 +210,3 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-.products-toolbar .clients-search { flex: 1 1 360px; max-width: none; }
-.products-toolbar .clients-search-field { min-height: var(--control-height); border: 1px solid var(--color-border-strong); background: var(--color-input); transition: border-color 140ms ease, box-shadow 140ms ease; }
-.products-toolbar .clients-search-field:focus-within { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent); }
-.products-toolbar .clients-search-field > svg { flex: 0 0 auto; color: var(--color-text-muted); }

@@ -230,7 +230,7 @@ export default function BranchListPage() {
         open={viewingBranch !== null}
         onClose={() => setViewingBranch(null)}
       >
-        {viewingBranch && <dl className="resource-details">
+        {viewingBranch && <dl className="branch-detail-list">
           <div><dt>Branch name</dt><dd>{viewingBranch.name}</dd></div>
           <div><dt>Branch code</dt><dd>{viewingBranch.code || '—'}</dd></div>
           <div><dt>Address</dt><dd>{viewingBranch.address || '—'}</dd></div>
@@ -244,11 +244,11 @@ export default function BranchListPage() {
         </dl>}
         {viewingBranch && <>
           <h3 className="branch-detail-section-title">Weekly schedule</h3>
-          <dl className="resource-details branch-schedule-details">
+          <dl className="branch-detail-list branch-schedule-details">
             {viewingBranch.weeklySchedule.map((day) => <div key={day.day}><dt>{day.day}</dt><dd>{day.isOpen ? `${day.open || ''}–${day.close || ''}` : 'Closed'}</dd></div>)}
           </dl>
           <h3 className="branch-detail-section-title">Special dates</h3>
-          {viewingBranch.specialDates.length ? <dl className="resource-details branch-schedule-details">
+          {viewingBranch.specialDates.length ? <dl className="branch-detail-list branch-schedule-details">
             {viewingBranch.specialDates.map((date) => <div key={date.date}><dt>{date.date}</dt><dd>{date.name} · {date.isClosed ? 'Closed' : `${date.open || ''}–${date.close || ''}`}</dd></div>)}
           </dl> : <p>No special dates configured.</p>}
         </>}
