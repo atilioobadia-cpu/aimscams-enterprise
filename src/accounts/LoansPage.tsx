@@ -247,7 +247,7 @@ export default function LoansPage() {
                         {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
                         {colVisible('Provisioning') && <td>{l.provisioningStatus || 'N/A'}</td>}
                         {colVisible('Actions') && (
-                          <td onClick={(e) => e.stopPropagation()}>
+                          <td>
                             <RowActionsMenu
                               ariaLabel={`Actions for loan ${l.accountNumber}`}
                               orientation="vertical"

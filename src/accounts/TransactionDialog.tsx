@@ -334,7 +334,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
         {hasAccountStep && (
           <fieldset className="client-preview-fields" hidden={step !== 0}>
             <legend>Account & client information</legend>
-            <label>Search account *
+            <div className="client-preview-field"><span>Search account *</span>
               <SearchableSelect
                 aria-label="Search account"
                 value={formValues.selectedAccount || ''}
@@ -343,7 +343,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
                 placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
                 disabled={accountsLoading || accountsError !== null || accountOptions.length === 0}
               />
-            </label>
+            </div>
             {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
             {accountsError && <p className="client-preview-note" role="alert">{accountsError}</p>}
             {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">No accounts are available for this transaction.</p>}

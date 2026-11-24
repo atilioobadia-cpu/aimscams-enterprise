@@ -44,15 +44,15 @@
 /* Keep expand and account-name controls visually distinct from action buttons. */
 .shell-main .coa-tree-row .coa-tree-toggle,
 .shell-main .coa-tree-row .coa-tree-entry {
-  min-height: 0 !important;
+  min-height: 0;
   padding: 0;
-  border: 0 !important;
-  background-color: transparent !important;
+  border: 0;
+  background-color: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
 }
 .shell-main .coa-tree-row .coa-tree-toggle { width: 20px; height: 24px; border-radius: 4px; }
-.shell-main .coa-tree-row .coa-tree-toggle:hover:not(:disabled) { background-color: var(--color-surface-3) !important; color: var(--color-blue); }
+.shell-main .coa-tree-row .coa-tree-toggle:hover:not(:disabled) { background-color: var(--color-surface-3); color: var(--color-blue); }
 .shell-main .coa-tree-row .coa-tree-entry { justify-content: flex-start; color: var(--color-text); text-align: left; }
 .shell-main .coa-tree-row .coa-tree-entry:hover:not(:disabled) { color: var(--color-blue); text-decoration: underline; text-underline-offset: 3px; }
 .shell-main .coa-tree-row .coa-tree-toggle:focus-visible,

@@ -92,7 +92,7 @@ export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', tri
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={(event) => { event.stopPropagation(); setOpen((value) => !value); }}
       >
         {orientation === 'vertical'
           ? <MoreVertical size={16} aria-hidden="true" />
@@ -116,7 +116,8 @@ export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', tri
               role="menuitem"
               className={item.danger ? 'row-actions-item row-actions-item--danger' : 'row-actions-item'}
               aria-label={item.ariaLabel}
-              onClick={() => {
+              onClick={(event) => {
+                event.stopPropagation();
                 setOpen(false);
                 triggerRef.current?.focus();
                 item.onSelect();

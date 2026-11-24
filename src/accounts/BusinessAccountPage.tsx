@@ -253,8 +253,7 @@ export default function BusinessAccountPage() {
 
         {/* Invoices tab */}
         {tab === 'invoices' && (
-          <>
-            <div className="loan-applications-table-wrap">
+          <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -272,7 +271,6 @@ export default function BusinessAccountPage() {
               </table>
               {pagination}
             </div>
-          </>
         )}
       </section>
 

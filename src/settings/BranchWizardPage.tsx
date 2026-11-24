@@ -207,8 +207,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadBranch()} />
       ) : (
-        <>
-          <Modal
+        <Modal
             title={title}
             open
             onClose={() => navigate('/settings/branch')}
@@ -553,7 +552,6 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
 
           </form>
           </Modal>
-        </>
       )}
     </>
   );

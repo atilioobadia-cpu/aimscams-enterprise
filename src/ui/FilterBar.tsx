@@ -33,7 +33,7 @@ type SearchInputProps = {
 
 export function SearchInput({ label, value, onChange, placeholder }: SearchInputProps) {
   return (
-    <label className="ui-field">
+    <div className="ui-field">
       <span className="visually-hidden">{label}</span>
       <span className="ui-search-input">
         <Search size={16} aria-hidden="true" />
@@ -45,7 +45,7 @@ export function SearchInput({ label, value, onChange, placeholder }: SearchInput
           onChange={(event) => onChange(event.target.value)}
         />
       </span>
-    </label>
+    </div>
   );
 }
 
@@ -58,9 +58,9 @@ type SelectFilterProps = {
 
 export function SelectFilter({ label, value, onChange, options }: SelectFilterProps) {
   return (
-    <label className="ui-field">
+    <div className="ui-field">
       <span className="visually-hidden">{label}</span>
       <PopupSelect ariaLabel={label} value={value} onChange={onChange} options={options} />
-    </label>
+    </div>
   );
 }

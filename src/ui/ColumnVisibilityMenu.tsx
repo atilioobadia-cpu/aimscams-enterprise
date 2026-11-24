@@ -30,14 +30,14 @@ export function ColumnVisibilityMenu({ open, id, children }: Props) {
 
   if (!mounted) return null;
   return (
-    <div
+    <fieldset
       id={id}
       className={`clients-column-menu is-${phase}`}
-      role="group"
       aria-label="Table columns"
       aria-hidden={!open}
     >
+      <legend className="visually-hidden">Table columns</legend>
       {children}
-    </div>
+    </fieldset>
   );
 }

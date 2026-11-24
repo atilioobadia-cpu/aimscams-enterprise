@@ -271,16 +271,16 @@ export default function SavingsPage() {
   const colVisible = (name: string) => visibleColumns.has(name);
   const clientSelectOptions = [
     { value: '', label: 'Select a client' },
-    ...clientOptions.map((client) => ({ value: client.id, label: client.fullName + ' · ' + client.referenceNo })),
+    ...clientOptions.map((client) => ({ value: client.id, label: `${client.fullName} · ${client.referenceNo}` })),
     ...(editingId && draft.clientId && !clientOptions.some((client) => client.id === draft.clientId)
-      ? [{ value: draft.clientId, label: 'Current client · ' + draft.clientId }]
+      ? [{ value: draft.clientId, label: `Current client · ${draft.clientId}` }]
       : []),
   ];
   const productSelectOptions = [
     { value: '', label: 'Select a savings product' },
-    ...productOptions.map((product) => ({ value: product.id, label: product.name + ' · ' + product.type })),
+    ...productOptions.map((product) => ({ value: product.id, label: `${product.name} · ${product.type}` })),
     ...(editingId && draft.productId && !productOptions.some((product) => product.id === draft.productId)
-      ? [{ value: draft.productId, label: 'Current product · ' + draft.productId }]
+      ? [{ value: draft.productId, label: `Current product · ${draft.productId}` }]
       : []),
   ];
 
@@ -402,7 +402,7 @@ export default function SavingsPage() {
                         {colVisible('Type') && <td>{a.type}</td>}
                         {colVisible('Creation date') && <td>{formatDate(a.createdAt)}</td>}
                         {colVisible('Status') && <td>{a.status}</td>}
-                        {colVisible('Actions') && <td onClick={(event) => event.stopPropagation()}>
+                        {colVisible('Actions') && <td>
                           <RowActionsMenu
                             ariaLabel={`Actions for savings account ${a.accountNumber}`}
                             items={[
@@ -459,7 +459,7 @@ export default function SavingsPage() {
             <span>Account name</span>
             <input className="input" value={draft.accountName} onChange={(event) => setDraft({ ...draft, accountName: event.target.value })} />
           </label>
-          <label className="resource-field">
+          <div className="resource-field">
             <span>Client / member *</span>
             <PopupSelect
               ariaLabel="Client or member"
@@ -469,8 +469,8 @@ export default function SavingsPage() {
               disabled={optionsLoading || optionsError !== null || editingId !== null}
               floatingMenu
             />
-          </label>
-          <label className="resource-field">
+          </div>
+          <div className="resource-field">
             <span>Savings product *</span>
             <PopupSelect
               ariaLabel="Savings product"
@@ -480,8 +480,8 @@ export default function SavingsPage() {
               disabled={optionsLoading || optionsError !== null || editingId !== null}
               floatingMenu
             />
-          </label>
-          <label className="resource-field">
+          </div>
+          <div className="resource-field">
             <span>Type</span>
             <PopupSelect
               ariaLabel="Account type"
@@ -493,8 +493,8 @@ export default function SavingsPage() {
               ]}
               onChange={(value) => setDraft({ ...draft, type: value })}
             />
-          </label>
-          <label className="resource-field">
+          </div>
+          <div className="resource-field">
             <span>Status</span>
             <PopupSelect
               ariaLabel="Account status"
@@ -502,7 +502,7 @@ export default function SavingsPage() {
               options={[{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]}
               onChange={(value) => setDraft({ ...draft, status: value })}
             />
-          </label>
+          </div>
         </form>
         {optionsLoading && <LoadingState label="Loading clients and savings products…" />}
         {optionsError && <ErrorState message={optionsError} onRetry={() => void loadFormOptions()} />}

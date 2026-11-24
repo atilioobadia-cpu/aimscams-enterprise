@@ -101,7 +101,7 @@ export default function BranchListPage() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      const response = await fetch('/api/settings/branches/' + encodeURIComponent(pendingDelete.id), {
+      const response = await fetch(`/api/settings/branches/${encodeURIComponent(pendingDelete.id)}`, {
         method: 'DELETE',
         credentials: 'include',
         headers: await csrfHeaders(),
@@ -155,7 +155,7 @@ export default function BranchListPage() {
               label: 'Edit',
               onSelect: () => navigate(`/settings/branch/edit/${encodeURIComponent(branch.id)}`),
             }] : []), ...(canDelete && !branch.isDefault ? [{
-              ariaLabel: 'Delete branch ' + branch.name,
+              ariaLabel: `Delete branch ${branch.name}`,
               label: 'Delete',
               onSelect: () => setPendingDelete(branch),
             }] : [])]}
@@ -245,11 +245,11 @@ export default function BranchListPage() {
         {viewingBranch && <>
           <h3 className="branch-detail-section-title">Weekly schedule</h3>
           <dl className="resource-details branch-schedule-details">
-            {viewingBranch.weeklySchedule.map((day) => <div key={day.day}><dt>{day.day}</dt><dd>{day.isOpen ? (day.open || '') + '–' + (day.close || '') : 'Closed'}</dd></div>)}
+            {viewingBranch.weeklySchedule.map((day) => <div key={day.day}><dt>{day.day}</dt><dd>{day.isOpen ? `${day.open || ''}–${day.close || ''}` : 'Closed'}</dd></div>)}
           </dl>
           <h3 className="branch-detail-section-title">Special dates</h3>
           {viewingBranch.specialDates.length ? <dl className="resource-details branch-schedule-details">
-            {viewingBranch.specialDates.map((date) => <div key={date.date}><dt>{date.date}</dt><dd>{date.name} · {date.isClosed ? 'Closed' : (date.open || '') + '–' + (date.close || '')}</dd></div>)}
+            {viewingBranch.specialDates.map((date) => <div key={date.date}><dt>{date.date}</dt><dd>{date.name} · {date.isClosed ? 'Closed' : `${date.open || ''}–${date.close || ''}`}</dd></div>)}
           </dl> : <p>No special dates configured.</p>}
         </>}
       </Modal>

@@ -106,7 +106,7 @@ function LoanProductTab() {
                             ariaLabel: `Edit loan product ${p.name}`,
                             label: 'Edit',
                             onSelect: () => navigate(`/settings/products/loan/${p.id}/edit`),
-                          }, { ariaLabel: 'Delete loan product ' + p.name, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
+                          }, { ariaLabel: `Delete loan product ${p.name}`, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
                         />
                       </span>
                     </td>
@@ -190,7 +190,7 @@ function SavingsProductTab() {
                             ariaLabel: `Edit savings product ${p.name}`,
                             label: 'Edit',
                             onSelect: () => navigate(`/settings/products/savings/${p.id}/edit`),
-                          }, { ariaLabel: 'Delete savings product ' + p.name, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
+                          }, { ariaLabel: `Delete savings product ${p.name}`, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
                         />
                       </span>
                     </td>
@@ -256,7 +256,7 @@ function InterestRateTab() {
                 <td>{r.frequency}</td>
                 <td>{new Date(r.startDate).toLocaleDateString()}</td>
                 <td>{new Date(r.endDate).toLocaleDateString()}</td>
-                <td>{r.interestRateType}</td><td><RowActionsMenu ariaLabel={'Actions for interest rate ' + r.name} items={[{ ariaLabel: 'Delete interest rate ' + r.name, label: 'Delete', onSelect: () => deletion.open(r.id, r.name) }]} /></td>
+                <td>{r.interestRateType}</td><td><RowActionsMenu ariaLabel={`Actions for interest rate ${r.name}`} items={[{ ariaLabel: `Delete interest rate ${r.name}`, label: 'Delete', onSelect: () => deletion.open(r.id, r.name) }]} /></td>
               </tr>
             ))}
           </tbody>
@@ -362,7 +362,7 @@ function FeePenaltiesTab() {
                   <th scope="row">{c.chargeName}</th>
                   <td>{c.chargeFeeType}</td>
                   <td>{c.component}</td>
-                  <td>{c.value}</td><td><RowActionsMenu ariaLabel={'Actions for charge ' + c.chargeName} items={[{ ariaLabel: 'Delete charge ' + c.chargeName, label: 'Delete', onSelect: () => deletion.open(c.id, c.chargeName) }]} /></td>
+                  <td>{c.value}</td><td><RowActionsMenu ariaLabel={`Actions for charge ${c.chargeName}`} items={[{ ariaLabel: `Delete charge ${c.chargeName}`, label: 'Delete', onSelect: () => deletion.open(c.id, c.chargeName) }]} /></td>
                 </tr>
               ))}
             </tbody>
@@ -402,20 +402,20 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
     if (!pending) return;
     setSaving(true);
     try {
-      const response = await fetch(endpoint + '/' + encodeURIComponent(pending.id), {
+      const response = await fetch(`${endpoint}/${encodeURIComponent(pending.id)}`, {
         method: 'DELETE',
         credentials: 'include',
         headers: { ...(await csrfHeaders()) },
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.error || ('Could not delete ' + label + '.'));
+        throw new Error(body?.error || (`Could not delete ${label}.`));
       }
-      show('Deleted ' + pending.name + '.', 'success');
+      show(`Deleted ${pending.name}.`, 'success');
       setPending(null);
       await onDeleted();
     } catch (error) {
-      show(error instanceof Error ? error.message : ('Could not delete ' + label + '.'), 'error');
+      show(error instanceof Error ? error.message : (`Could not delete ${label}.`), 'error');
     } finally {
       setSaving(false);
     }
@@ -423,7 +423,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
 
   return {
     open: (id: string, name: string) => setPending({ id, name }),
-    dialog: <Modal title={'Delete ' + label} open={pending !== null} onClose={() => { if (!saving) setPending(null); }} footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton><ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton></>}>
+    dialog: <Modal title={`Delete ${label}`} open={pending !== null} onClose={() => { if (!saving) setPending(null); }} footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton><ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton></>}>
       <p>Delete {pending?.name}? Existing references may prevent deletion.</p>
     </Modal>,
   };

@@ -233,7 +233,7 @@ export default function RoleManagementPage() {
     if (!pendingDelete) return;
     setDeletingRole(true);
     try {
-      const res = await fetch('/api/settings/roles/' + encodeURIComponent(pendingDelete.id), {
+      const res = await fetch(`/api/settings/roles/${encodeURIComponent(pendingDelete.id)}`, {
         method: 'DELETE',
         credentials: 'include',
         headers: await csrfHeaders(),
@@ -280,20 +280,20 @@ export default function RoleManagementPage() {
         if (res.status === 409) continue;
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          failure = err?.error || ('Could not create ' + template.name + '.');
+          failure = err?.error || (`Could not create ${template.name}.`);
           break;
         }
         created += 1;
       }
       if (created > 0) await load();
       if (failure) {
-        show(created ? (created + ' roles added; stopped at an error: ' + failure) : failure, 'error');
+        show(created ? (`${created} roles added; stopped at an error: ${failure}`) : failure, 'error');
       } else {
-        show(created ? (created + ' missing standard roles added. Existing roles were left unchanged.') : 'No new roles were needed.', 'success');
+        show(created ? (`${created} missing standard roles added. Existing roles were left unchanged.`) : 'No new roles were needed.', 'success');
       }
     } catch {
       if (created > 0) await load();
-      show(created ? (created + ' roles added before the request failed.') : 'Could not add standard roles.', 'error');
+      show(created ? (`${created} roles added before the request failed.`) : 'Could not add standard roles.', 'error');
     } finally {
       setSeedingRoles(false);
     }
@@ -366,7 +366,7 @@ export default function RoleManagementPage() {
                             label: 'Edit',
                             onSelect: () => { void openEdit(r.id); },
                           }, ...(canDeleteRoles ? [{
-                            ariaLabel: 'Delete role ' + r.name,
+                            ariaLabel: `Delete role ${r.name}`,
                             label: 'Delete',
                             onSelect: () => setPendingDelete(r),
                           }] : [])]}

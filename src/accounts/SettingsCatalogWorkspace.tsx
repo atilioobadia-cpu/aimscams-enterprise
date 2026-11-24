@@ -24,6 +24,7 @@ export function SettingsCatalogWorkspace({ id, title, columns = [], tabs, create
   const clear = () => setSearch('');
   const count = activeColumns.filter((column) => visibleColumns.has(column.key)).length;
   const columnMenuId = `${id}-columns`;
+  const tabPanelProps = tabs ? { role: 'tabpanel' as const, 'aria-labelledby': `${id}-sections-tab-${activeTab}` } : {};
 
   return <>
     <div className="shell-heading"><div><h1>{title}</h1></div></div>
@@ -33,7 +34,7 @@ export function SettingsCatalogWorkspace({ id, title, columns = [], tabs, create
         <div className="panel-actions"><ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="This workflow is not connected to a backend service yet">{createLabel}</ActionButton></div>
       </div>
       {tabs && <PageTabs idPrefix={`${id}-sections`} ariaLabel={`${title} sections`} options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeTab} onChange={(next) => { setActiveTab(next); setSearch(''); setShowColumns(false); }} className="settings-catalog-tabs" />}
-      <div id={`${id}-sections-panel`} role={tabs ? 'tabpanel' : undefined} aria-labelledby={tabs ? `${id}-sections-tab-${activeTab}` : undefined}>
+      <div id={`${id}-sections-panel`} {...tabPanelProps}>
       <div className="clients-filters accounts-list-filters settings-catalog-filters">
         <label className="clients-search accounts-search"><span className="visually-hidden">Search {title.toLowerCase()}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search unavailable until ${title.toLowerCase()} service is connected`} onChange={(event) => setSearch(event.target.value)} disabled /></span></label>
         <PopupSelect ariaLabel={`${title} status filter`} label="Status" value="" options={[{ value: '', label: 'All statuses' }]} onChange={() => undefined} floatingMenu disabled />

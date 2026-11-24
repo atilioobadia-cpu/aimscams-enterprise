@@ -233,6 +233,11 @@
   overflow-y: auto;
 }
 
+.resource-field label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
 .ui-modal .resource-field label { transition: color 140ms ease; }
 .ui-modal .resource-field:focus-within label { color: var(--color-blue); }
 .ui-modal :is(input.input, select.input, textarea.input):hover:not(:disabled) { border-color: var(--color-blue); }
@@ -725,11 +730,6 @@
   min-width: 0;
 }
 
-.resource-field label {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
-
 .resource-field .input,
 .resource-field select,
 .resource-field textarea {
@@ -802,7 +802,7 @@
 .ui-serial-number {
   width: 3.5rem;
   min-width: 3.5rem;
-  text-align: center !important;
+  text-align: center;
   color: var(--color-text-dim);
   font-variant-numeric: tabular-nums;
 }

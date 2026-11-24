@@ -63,6 +63,7 @@
 
 ## Verification notes
 
+- After the approved dev-data cleanup, visible Chrome at `/dashboard` showed interactive Overview, Members, and Loans tabs; all available branch-scoped totals were zero, ready charts used `No activity to chart`, and metrics without a source/calculation rule remained explicitly unavailable. The Members view showed empty-state messages for the donut datasets because there were no records to chart.
 - Visible Chrome at `http://127.0.0.1:4173/accounting/chart-of-accounts` showed database-backed COA hierarchy, the group and ledger dialogs, and the agreed footer/header pattern.
 - Visible Chrome at `http://127.0.0.1:4173/reports/client/ClientList` showed records from `/api/clients`; selecting `GROUP` and running the report returned only the matching group record. S/N numbering and the 10-row default were visible.
 - The Member Verification report is mapped to the persisted KYC status only. Verification date and verifier identity remain absent from the current client schema.
@@ -75,13 +76,16 @@
 - Visible Chrome review of Applications, Loans, and Savings showed S/N numbering and the 10-row default. Applications displayed its saved pending record; Loans and Savings returned empty lists in the local session. The loan application and savings account forms opened with the shared modal treatment; no record was submitted.
 - Visible Chrome review covered the Requests, Messages/template, campaign, Business Account/add-funds, Member Import/upload, Policies, Auto debit, Services, and product form states. Unavailable operations are labeled; no files, funds, or records were submitted.
 - The Import review was completed across `/import/member`, `/import/account`, and `/import/transaction`. Each route visibly uses the shared S/N column, custom search/status controls, 10-row default pagination, and a clear service-availability empty state. Upload actions open an explicit unavailable-service explanation; no file was selected or uploaded.
-- `npm run build` completed successfully. Vite emitted its existing large-chunk advisory (716.43 kB main JS before gzip in the 24 November 2026 build).
-- Backend build was not possible in this environment because the pinned SDK is absent. The new COA POST implementation therefore remains source-reviewed but not compiler-verified.
+- `npm run lint` passed across 228 files, and `npm run build` passed on 24 November 2026. Vite emitted its existing large-chunk advisory (700.76 kB main JS before gzip).
+- Backend unit tests were run with the pinned .NET SDK 10.0.404 and isolated temporary outputs: all 119 unit tests passed. Compilation emitted two existing nullable-reference warnings in `UserManagementService.cs` and `UserInvitationService.cs`. The COA migration was not applied, and the GitHub Actions-only destructive PostgreSQL integration suites were not run locally.
+- The full Playwright run was started but interrupted after 77 of 166 tests while route-coverage checks spent up to 60–180 seconds on stale assertions. Captured failures include the Fixed asset test title while the rendered h1 is Fixed assets, old checks for synthetic fixture rows/source labels, and controls previously expected to be native selects. The suite has no aggregate pass/fail summary; treat browser automation as incomplete until those expectations are updated and rerun.
 
 ## Synthetic test-fixture cleanup
 
 - Removed the 27 generic workspace seed fixtures, including the unused COA seed file. The affected workspaces now start empty when no persisted records exist.
 - At app startup, generic workspace caches remove only the known fixture IDs (`<seed-prefix>-<number>`). Custom/local user-created IDs and API-backed records are preserved.
-- No server-side seed job or identifiable synthetic database record was removed. Database-backed records remain as-is because their provenance cannot be verified from the frontend fixture definitions alone.
+- A verified cleanup was performed only against the isolated local `aimscams_enterprise_dev` database after a pre-cleanup custom-format `pg_dump` backup was created under `%LOCALAPPDATA%\AIMSCAMS-Enterprise\backups\`.
+- The cleanup removed 3 known sample clients (`REF-001`–`REF-003`), 1 linked sample loan application, 4 loan products marked with explicit Verify/Test/Demo/Sample/mwl0 markers, and 4 similarly marked savings products. The transaction asserted expected counts and absence of account/product references before commit.
+- A read-only post-cleanup query verified `Clients=0`, `LoanApplications=0`, `LoanProducts=0`, and `SavingsProducts=0` in the isolated dev database. Remaining institution configuration and records without explicit test markers were preserved. No production database was targeted.
 - Dashboard active-client counts now match the documented case-insensitive `ACTIVE` status rule. Donut segments and line points expose keyboard focus and values; unsupported funds, savings/share, default, and PAR metrics continue to show documented unavailable states.
 - The COA tree uses the supplied hierarchy pattern with a restrained hover state and the five requested columns. Opening/closing balance values remain unavailable until ledger balance APIs exist.

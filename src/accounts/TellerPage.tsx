@@ -5,6 +5,7 @@ import '../accounts/teller.css';
 import TransactionDialog from './TransactionDialog';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
+import { PageTabs } from '../ui/PageTabs';
 
 const historyColumns = ['Transaction Id', 'Date', 'Type', 'Account', 'Debit', 'Credit', 'Amount', 'Currency', 'Payment', 'Reference No.', 'Payment Method', 'Status'] as const;
 const requestColumns = ['Date', 'Request', 'Status', 'Requester', 'Current Assignee', 'Approved by'] as const;
@@ -95,13 +96,12 @@ export default function TellerPage() {
       </div>
       <section className="shell-panel" aria-label="Teller transactions">
         <div className="loan-applications-toolbar">
-          <div className="loan-applications-tabs" role="group" aria-label="Teller workspace">
-            {(['new', 'history', 'requests'] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={tab === t} className={tab === t ? 'is-active' : ''} onClick={() => { setTab(t); setExpandedCategory(null); }}>
-                {t === 'new' ? 'New Transaction' : t === 'history' ? 'History' : 'Requests'}
-              </button>
-            ))}
-          </div>
+          <PageTabs
+            ariaLabel="Teller workspace"
+            options={[{ value: 'new', label: 'New Transaction' }, { value: 'history', label: 'History' }, { value: 'requests', label: 'Requests' }]}
+            value={tab}
+            onChange={(next) => { setTab(next); setExpandedCategory(null); }}
+          />
         </div>
 
         {tab === 'new' && (

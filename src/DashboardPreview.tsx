@@ -147,6 +147,11 @@ function parseReport(value: unknown): DashboardReport | null {
 function formatInteger(value: string) {
   return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
+function maxBigInt(left: bigint, right: bigint) {
+  if (left > right) return left;
+  return right;
+}
+
 function scaledValue(value: string, max: bigint) {
   return max === 0n ? 0 : Number((BigInt(value) * 10000n) / max) / 100;
 }
@@ -162,6 +167,20 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
             <CircleAlert className="dashboard-chart-empty-icon" size={22} aria-hidden="true" />
             <strong>{unavailable ? 'Not available yet' : (chart.emptyMessage ?? 'No data available yet')}</strong>
             {unavailable && chart.reason && <p>{chart.reason}</p>}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const hasChartData = chart.series.some((series) => series.values.some((value) => BigInt(value) !== 0n));
+  if (!hasChartData) {
+    return (
+      <section className="dashboard-panel dashboard-chart-panel">
+        <h3 className="dashboard-panel-title">{title}</h3>
+        <div className="dashboard-panel-body">
+          <div className="dashboard-chart-empty" role="status">
+            <strong>No activity to chart</strong>
           </div>
         </div>
       </section>
@@ -186,7 +205,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
                 const circle = (
                   <circle key={label} cx="60" cy="60" r="42" fill="none"
                     stroke={chartPalette[index % chartPalette.length]} strokeWidth="16" tabIndex={0} aria-label={`${label}: ${formatInteger(values[index] ?? '0')}`}
-                    strokeDasharray={segment + ' ' + (circumference - segment)}
+                    strokeDasharray={`${segment} ${circumference - segment}`}
                     strokeDashoffset={-offset} transform="rotate(-90 60 60)">
                     <title>{label}: {formatInteger(values[index] ?? '0')}</title>
                   </circle>
@@ -211,10 +230,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
     );
   }
 
-  const max = chart.series.flatMap((series) => series.values).reduce((current, value) => {
-    const parsed = BigInt(value);
-    return parsed > current ? parsed : current;
-  }, 0n);
+  const max = chart.series.flatMap((series) => series.values).reduce((current, value) => maxBigInt(current, BigInt(value)), 0n);
   if (chart.kind === 'line') {
     const width = Math.max(420, chart.labels.length * 48);
     const height = 220;
@@ -232,7 +248,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
           <div className="dashboard-line-scroll">
-            <svg className="dashboard-line-svg" viewBox={'0 0 ' + width + ' ' + height} role="img" aria-label={title}>
+            <svg className="dashboard-line-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
               {[0, 1, 2, 3].map((line) => {
                 const y = plotTop + line * (plotBottom - plotTop) / 3;
                 return <line key={line} x1={plotLeft} x2={plotRight} y1={y} y2={y} className="dashboard-chart-gridline" />;
@@ -241,7 +257,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
                 const points = pointsFor(series.values);
                 return (
                   <g key={series.label}>
-                    <polyline points={points.map((point) => point.x + ',' + point.y).join(' ')}
+                    <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')}
                       fill="none" stroke={chartPalette[seriesIndex % chartPalette.length]} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                     {points.map((point, index) => (
                       <circle key={chart.labels[index]} cx={point.x} cy={point.y} r="4" tabIndex={0} aria-label={`${series.label}, ${chart.labels[index]}: ${formatInteger(point.value)}`} fill={chartPalette[seriesIndex % chartPalette.length]}>
@@ -276,7 +292,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
                   <div className="dashboard-value-series-row" key={series.label}>
                     <span>{series.label}</span>
                     <div className="dashboard-value-track">
-                      <i style={{ width: scaledValue(series.values[index] ?? '0', max) + '%', background: chartPalette[seriesIndex % chartPalette.length] }} />
+                      <i style={{ width: `${scaledValue(series.values[index] ?? '0', max)}%`, background: chartPalette[seriesIndex % chartPalette.length] }} />
                     </div>
                     <strong>{formatInteger(series.values[index] ?? '0')}</strong>
                   </div>
@@ -356,7 +372,7 @@ export default function DashboardPreview() {
       <section className="shell-panel dashboard-home" aria-labelledby="dashboard-title">
         <div className="shell-panel-header dashboard-home-header">
           <div>
-            <p>{formattedUpdated ? 'Last updated ' + formattedUpdated : 'Current branch summary'}</p>
+            <p>{formattedUpdated ? `Last updated ${formattedUpdated}` : 'Current branch summary'}</p>
           </div>
           <button type="button" className="button-secondary dashboard-refresh" onClick={() => void loadReport()} disabled={loading}>
             <RefreshCw size={15} aria-hidden="true" className={loading ? 'dashboard-refresh-icon is-spinning' : 'dashboard-refresh-icon'} />

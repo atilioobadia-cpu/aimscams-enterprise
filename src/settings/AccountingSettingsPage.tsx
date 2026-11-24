@@ -249,8 +249,8 @@ export default function AccountingSettingsPage() {
         <div className="branch-section-body">
           <label className="branch-field">Label *<input className="input" maxLength={64} value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} /></label>
           <label className="branch-field">Prefix<input className="input" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
-          <label className="branch-field">Start date *<DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></label>
-          <label className="branch-field">End date *<DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></label>
+          <div className="branch-field"><span>Start date *</span><DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></div>
+          <div className="branch-field"><span>End date *</span><DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></div>
           <label className="branch-check"><input type="checkbox" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
         </div>
       </Modal>
