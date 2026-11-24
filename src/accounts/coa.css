@@ -27,13 +27,12 @@
 .coa-table-header > span:not(:first-child) { text-align: right; }
 .coa-table-header > span:nth-child(3) { text-align: center; }
 .coa-tree-row {
+  position: relative;
   min-height: 44px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
-  transition: background-color 120ms ease;
 }
-.coa-tree-row:hover { background: color-mix(in srgb, var(--color-surface-3) 68%, transparent); }
-.coa-tree-row.is-root { font-weight: 600; }
+.coa-tree-row.is-root { background: var(--color-surface-2); font-weight: 600; }
 .coa-tree-account { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
 .coa-tree-toggle-slot { display: inline-flex; width: 20px; flex: 0 0 20px; justify-content: center; }
 .coa-tree-entry, .coa-tree-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -51,10 +50,15 @@
   color: var(--color-text-muted);
   cursor: pointer;
 }
-.shell-main .coa-tree-row .coa-tree-toggle { width: 20px; height: 24px; border-radius: 4px; }
-.shell-main .coa-tree-row .coa-tree-toggle:hover:not(:disabled) { background-color: var(--color-surface-3); color: var(--color-blue); }
+.shell-main .coa-tree-row .coa-tree-toggle { width: 20px; height: 24px; border-radius: 0; }
+.shell-main .coa-tree-row .coa-tree-toggle:hover:not(:disabled),
+.shell-main .coa-tree-row .coa-tree-entry:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: transparent;
+  color: inherit;
+  text-decoration: none;
+}
 .shell-main .coa-tree-row .coa-tree-entry { justify-content: flex-start; color: var(--color-text); text-align: left; }
-.shell-main .coa-tree-row .coa-tree-entry:hover:not(:disabled) { color: var(--color-blue); text-decoration: underline; text-underline-offset: 3px; }
 .shell-main .coa-tree-row .coa-tree-toggle:focus-visible,
 .shell-main .coa-tree-row .coa-tree-entry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
@@ -63,4 +67,38 @@
   .coa-form fieldset { grid-template-columns: 1fr; }
   .coa-form .coa-field-full { grid-column: 1; }
 }
+.coa-tree-node { position: relative; }
+.coa-tree-children {
+  position: relative;
+  margin-left: 28px;
+}
+.coa-tree-children::before {
+  position: absolute;
+  top: -22px;
+  bottom: 22px;
+  left: 0;
+  border-left: 1px solid var(--color-border-strong);
+  content: '';
+  pointer-events: none;
+}
+.coa-tree-children > .coa-tree-node::before {
+  position: absolute;
+  top: 22px;
+  left: 0;
+  width: 15px;
+  border-top: 1px solid var(--color-border-strong);
+  content: '';
+  pointer-events: none;
+}
+.coa-tree-children > .coa-tree-node:last-child::after {
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  left: -1px;
+  border-left: 1px solid var(--color-surface);
+  content: '';
+  pointer-events: none;
+}
+.coa-tree-children .coa-tree-account { padding-left: 12px; }
+.coa-tree-children .coa-tree-row .coa-tree-entry { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .coa-tree-row { transition: none; } }

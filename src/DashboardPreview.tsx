@@ -98,7 +98,7 @@ const viewsContent: Record<View, ViewContent> = {
     ],
   },
 };
-const chartPalette = ['var(--color-blue)', 'var(--color-success, #16a085)', 'var(--color-warning, #e5a823)', 'var(--color-danger, #d9534f)'];
+const chartPalette = ['var(--color-blue)', 'var(--color-success)', 'var(--color-warning)', 'var(--color-danger)'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -160,13 +160,12 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
   if (chart.state !== 'ready') {
     const unavailable = chart.state === 'unavailable';
     return (
-      <section className="dashboard-panel dashboard-chart-panel">
+      <section className="dashboard-panel dashboard-chart-panel dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
-          <div className="dashboard-chart-empty">
-            <CircleAlert className="dashboard-chart-empty-icon" size={22} aria-hidden="true" />
-            <strong>{unavailable ? 'Not available yet' : (chart.emptyMessage ?? 'No data available yet')}</strong>
-            {unavailable && chart.reason && <p>{chart.reason}</p>}
+          <div className="dashboard-chart-empty" role="status">
+            <CircleAlert size={18} aria-hidden="true" />
+            <strong>{unavailable ? 'Unavailable' : 'No data yet'}</strong>
           </div>
         </div>
       </section>
@@ -176,11 +175,11 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
   const hasChartData = chart.series.some((series) => series.values.some((value) => BigInt(value) !== 0n));
   if (!hasChartData) {
     return (
-      <section className="dashboard-panel dashboard-chart-panel">
+      <section className="dashboard-panel dashboard-chart-panel dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
           <div className="dashboard-chart-empty" role="status">
-            <strong>No activity to chart</strong>
+            <strong>No activity yet</strong>
           </div>
         </div>
       </section>
@@ -363,51 +362,45 @@ export default function DashboardPreview() {
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading dashboard-heading">
         <div>
           <h1 id="dashboard-title">Dashboard</h1>
-          <p>Member and portfolio activity</p>
+          {formattedUpdated && <p className="dashboard-updated">Updated {formattedUpdated}</p>}
         </div>
+        <button type="button" className="button-secondary dashboard-refresh" onClick={() => void loadReport()} disabled={loading}>
+          <RefreshCw size={15} aria-hidden="true" className={loading ? 'dashboard-refresh-icon is-spinning' : 'dashboard-refresh-icon'} />
+          Refresh
+        </button>
       </div>
-      <section className="shell-panel dashboard-home" aria-labelledby="dashboard-title">
-        <div className="shell-panel-header dashboard-home-header">
-          <div>
-            <p>{formattedUpdated ? `Last updated ${formattedUpdated}` : 'Current branch summary'}</p>
-          </div>
-          <button type="button" className="button-secondary dashboard-refresh" onClick={() => void loadReport()} disabled={loading}>
-            <RefreshCw size={15} aria-hidden="true" className={loading ? 'dashboard-refresh-icon is-spinning' : 'dashboard-refresh-icon'} />
-            Refresh
-          </button>
-        </div>
-        <PageTabs ariaLabel="Dashboard views" options={views.map((item) => ({ value: item, label: item }))} value={view} onChange={setView} idPrefix="dashboard" />
+      <section className="dashboard-home" aria-labelledby="dashboard-title">
+        <PageTabs ariaLabel="Dashboard views" options={views.map((item) => ({ value: item, label: item }))} value={view} onChange={setView} idPrefix="dashboard" className="dashboard-tabs" />
         <div id="dashboard-panel" aria-labelledby={`dashboard-tab-${view}`} role="tabpanel">
           {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
             forbidden && !report ? <ForbiddenState message="Your role does not grant access to dashboard data." /> :
               error && !report ? <ErrorState title="Dashboard unavailable" message={error} onRetry={() => void loadReport()} /> :
                 <div className="dashboard-content">
                 {error && report && <p className="dashboard-inline-error" role="status">{error} Showing the last successfully loaded report.</p>}
-                {!error && report?.metrics.totalMembers.value === '0' && <p className="dashboard-scope-note" role="status">No records in the current branch scope.</p>}
                 <div className="dashboard-metrics">
                   {content.metrics.map(({ key, label, icon: Icon }) => {
                     const metric = report?.metrics[key];
-                    const minorUnits = metric?.format === 'minor-units';
                     return (
                       <article className="dashboard-metric-card" key={key}>
-                        <span className="dashboard-metric-icon"><Icon size={18} aria-hidden="true" /></span>
-                        <p className="dashboard-metric-label">{label}</p>
-                        <strong className="dashboard-metric-value">{metric ? formatInteger(metric.value) : '—'}</strong>
-                        {minorUnits && <small>Minor units; no conversion applied</small>}
+                        <span className="dashboard-metric-icon"><Icon size={17} aria-hidden="true" /></span>
+                        <div className="dashboard-metric-copy">
+                          <p className="dashboard-metric-label">{label}</p>
+                          <strong className="dashboard-metric-value">{metric ? formatInteger(metric.value) : '—'}</strong>
+                        </div>
                       </article>
                     );
                   })}
                 </div>
                 <div className="dashboard-charts-grid">
-                  {content.charts.map(({ key, title }, index) => {
+                  {content.charts.map(({ key, title }) => {
                     const chart = report?.charts[key];
                     return (
-                      <div className={index === 0 && chart?.kind === 'line' ? 'dashboard-chart-slot-full' : 'dashboard-chart-slot-half'} key={key}>
+                      <div className="dashboard-chart-slot-half" key={key}>
                         {chart ? <DashboardChartCard title={title} chart={chart} /> : (
-                          <section className="dashboard-panel dashboard-chart-panel"><h3 className="dashboard-panel-title">{title}</h3><div className="dashboard-panel-body"><LoadingState label="Loading chart…" /></div></section>
+                          <section className="dashboard-panel dashboard-chart-panel dashboard-chart-empty-panel"><h3 className="dashboard-panel-title">{title}</h3><div className="dashboard-panel-body"><LoadingState label="Loading chart…" /></div></section>
                         )}
                       </div>
                     );

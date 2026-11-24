@@ -106,3 +106,11 @@
 - Backend route coverage includes clients, branch and institution configuration, product catalogs, role/user management, loan applications, loan and savings account records, COA groups/ledgers, selected accounting settings, and a limited dashboard/reporting data set.
 - The frontend still contains browser-local `ResourceWorkspace` pages. The unmapped areas in the table above (transactions and posting, journal/ledger entries, fixed assets, operational requests and messaging, campaigns, business-account activity, imports, multiple report datasets, policies, auto debit, services, and provisioning) need domain APIs and persisted entities before they can synchronize.
 - A production build and lint establish frontend integrity only. They do not establish runtime API connectivity or database synchronization. Live end-to-end verification remains pending for routes that require an authenticated session and a migrated database.
+
+
+## Dashboard and COA visual follow-up
+
+- Dashboard source remains connected to `GET /api/dashboard/reports`; the layout change did not add synthetic values or alter report calculations. The no-records note, redundant subtitle, minor-unit developer note, and schema explanations were removed from the page. Metric values remain as returned, including disbursed amounts explicitly labeled in minor units.
+- Empty and unsupported chart panels now use compact status treatment, with the underlying data gaps retained in `docs/discovery/dashboard-data-gaps.md`. Available line and donut charts remain interactive and data-backed.
+- COA retains the existing groups/ledgers API and the five requested columns. Row and label hover highlighting were removed; expanded groups now show subtle hierarchy connector lines. This is a presentation update and does not create ledger balance or statement APIs.
+- System integration coverage was rechecked against source API route literals. Pages whose backend domain routes/entities are absent remain listed as not wired above; the local-only `ResourceWorkspace` pages have not been misrepresented as database-connected.

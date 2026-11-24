@@ -1108,3 +1108,83 @@ input[type="checkbox"] {
 .dashboard-donut-svg circle[tabindex="0"], .dashboard-line-svg circle[tabindex="0"] { cursor: help; transition: stroke-width 140ms ease, r 140ms ease, filter 140ms ease; }
 .dashboard-donut-svg circle[tabindex="0"]:hover, .dashboard-donut-svg circle[tabindex="0"]:focus-visible { stroke-width: 20; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-blue) 35%, transparent)); outline: none; }
 .dashboard-line-svg circle[tabindex="0"]:hover, .dashboard-line-svg circle[tabindex="0"]:focus-visible { r: 6; outline: none; }
+
+
+/* Compact dashboard layout aligned with the AIMSCAMS register and panel patterns. */
+.dashboard-heading { align-items: center; margin-bottom: var(--space-3); }
+.dashboard-heading > div { min-width: 0; }
+.dashboard-heading h1 { margin: 0; }
+.dashboard-updated { margin: var(--space-1) 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.dashboard-heading .dashboard-refresh { flex: 0 0 auto; min-width: 92px; }
+.dashboard-home { display: grid; gap: var(--space-3); min-width: 0; }
+.dashboard-tabs { margin: 0; padding: 0 var(--space-1); border-bottom: 1px solid var(--color-border); }
+.dashboard-content { display: grid; gap: var(--space-3); min-width: 0; }
+.dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.dashboard-metric-card {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  min-height: 82px;
+  padding: var(--space-3);
+  gap: var(--space-3);
+  border-radius: var(--radius);
+}
+.dashboard-metric-icon {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-blue) 12%, var(--color-surface));
+}
+.dashboard-metric-copy { display: grid; gap: var(--space-1); min-width: 0; }
+.dashboard-metric-label { font-size: var(--font-size-small); }
+.dashboard-metric-value { font-size: clamp(22px, 2vw, 28px); }
+.dashboard-charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.dashboard-chart-slot-half,
+.dashboard-chart-slot-full { min-width: 0; grid-column: auto; }
+.dashboard-chart-panel { min-height: 270px; border-radius: var(--radius); }
+.dashboard-panel-title { padding: var(--space-3) var(--space-4) 0; font-size: var(--font-size-base); }
+.dashboard-home .dashboard-chart-panel .dashboard-panel-body { padding: var(--space-2) var(--space-4) var(--space-3); }
+.dashboard-chart-empty-panel { min-height: 160px; }
+.dashboard-home .dashboard-chart-empty-panel .dashboard-panel-body { display: grid; place-items: center; }
+.dashboard-chart-empty {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 68px;
+  height: auto;
+  padding: var(--space-2);
+  gap: var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+.dashboard-chart-empty > svg { color: var(--color-text-dim); }
+.dashboard-chart-empty strong { color: var(--color-text-muted); font-size: var(--font-size-small); font-weight: 500; }
+.dashboard-donut-wrap { grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); min-height: 205px; gap: var(--space-3); }
+.dashboard-donut-svg { height: 210px; }
+.dashboard-line-svg { height: 210px; }
+.dashboard-chart-empty p { display: none; }
+@media (max-width: 1050px) {
+  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dashboard-charts-grid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-chart-panel { min-height: 235px; }
+  .dashboard-chart-empty-panel { min-height: 140px; }
+}
+@media (max-width: 560px) {
+  .dashboard-heading { align-items: flex-start; flex-direction: row; }
+  .dashboard-heading .dashboard-refresh { min-width: 36px; width: 36px; padding: 0; font-size: 0; }
+  .dashboard-heading .dashboard-refresh svg { width: 16px; height: 16px; }
+  .dashboard-metrics { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-metric-card { min-height: 70px; }
+  .dashboard-donut-wrap { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-panel-title { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .dashboard-panel-body { padding-left: var(--space-3); padding-right: var(--space-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-refresh-icon.is-spinning { animation: none; }
+}
