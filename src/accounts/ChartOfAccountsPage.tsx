@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -49,9 +49,14 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
 function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void }) {
   const [expanded, setExpanded] = useState(false);
   const hasChildren = node.children.length > 0;
+  const treeNodeStyle = {
+    '--coa-row-indent': `${depth * 28}px`,
+    '--coa-guide-position': `${depth * 28}px`,
+    '--coa-child-guide': `${(depth + 1) * 28}px`,
+  } as CSSProperties;
 
   return (
-    <div className="coa-tree-node" data-depth={depth}>
+    <div className="coa-tree-node" data-depth={depth} style={treeNodeStyle}>
       <div className={`coa-tree-row${depth === 0 ? ' is-root' : ''}`}>
         <div className="coa-tree-account">
           <span className="coa-tree-toggle-slot">

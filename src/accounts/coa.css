@@ -34,7 +34,7 @@
   color: var(--color-text);
 }
 .coa-tree-row.is-root { background: var(--color-surface-2); font-weight: 600; }
-.coa-tree-account { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
+.coa-tree-account { display: flex; min-width: 0; align-items: center; gap: var(--space-1); padding-left: var(--coa-row-indent, 0px); }
 .coa-tree-toggle-slot { display: inline-flex; width: 20px; flex: 0 0 20px; justify-content: center; }
 .coa-tree-entry, .coa-tree-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coa-tree-root { color: var(--color-text); font-weight: 600; }
@@ -72,13 +72,13 @@
 .coa-tree-node { position: relative; }
 .coa-tree-children {
   position: relative;
-  margin-left: 28px;
+  margin-left: 0;
 }
 .coa-tree-children::before {
   position: absolute;
   top: -22px;
   bottom: 22px;
-  left: 0;
+  left: var(--coa-child-guide, 28px);
   border-left: 1px solid var(--color-border-strong);
   content: '';
   pointer-events: none;
@@ -86,8 +86,8 @@
 .coa-tree-children > .coa-tree-node::before {
   position: absolute;
   top: 22px;
-  left: 0;
-  width: 15px;
+  left: var(--coa-guide-position, 28px);
+  width: var(--space-3);
   border-top: 1px solid var(--color-border-strong);
   content: '';
   pointer-events: none;
@@ -96,11 +96,11 @@
   position: absolute;
   top: 22px;
   bottom: 0;
-  left: -1px;
+  left: calc(var(--coa-guide-position, 28px) - 1px);
   border-left: 1px solid var(--color-surface);
   content: '';
   pointer-events: none;
 }
-.coa-tree-children .coa-tree-account { padding-left: 12px; }
+.coa-tree-children .coa-tree-account { padding-left: calc(var(--coa-row-indent, 0px) + var(--space-3)); }
 .coa-tree-children .coa-tree-row .coa-tree-entry { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .coa-tree-row { transition: none; } }
