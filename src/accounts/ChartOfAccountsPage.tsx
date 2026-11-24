@@ -75,8 +75,8 @@ function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number
         </div>
         <span className="coa-tree-code">{node.code || '—'}</span>
         <span className="coa-tree-type">{node.type}</span>
-        <span className="coa-tree-balance">{node.openingBalance}</span>
-        <span className="coa-tree-balance">{node.closingBalance}</span>
+        <span className={`coa-tree-balance${node.openingBalance === '—' ? ' is-empty' : ''}`}>{node.openingBalance}</span>
+        <span className={`coa-tree-balance${node.closingBalance === '—' ? ' is-empty' : ''}`}>{node.closingBalance}</span>
       </div>
       {expanded && hasChildren && <div className="coa-tree-children">
         {node.children.map((child) => <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />)}

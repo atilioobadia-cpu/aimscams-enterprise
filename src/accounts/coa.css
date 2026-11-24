@@ -11,9 +11,9 @@
 .coa-tree-scroll { overflow-x: auto; }
 .coa-table-header, .coa-tree-row {
   display: grid;
-  grid-template-columns: minmax(340px, 1fr) 100px 92px minmax(150px, 180px) minmax(150px, 180px);
+  grid-template-columns: minmax(380px, 2.2fr) minmax(82px, 0.55fr) minmax(92px, 0.65fr) minmax(150px, 1fr) minmax(150px, 1fr);
   align-items: center;
-  min-width: 920px;
+  min-width: 950px;
   padding: 0 var(--space-4);
 }
 .coa-table-header {
@@ -24,7 +24,8 @@
   font-size: var(--font-size-small);
   font-weight: 600;
 }
-.coa-table-header > span:not(:first-child) { text-align: right; }
+.coa-table-header > span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.coa-table-header > span:nth-child(2), .coa-tree-code { text-align: center; font-variant-numeric: tabular-nums; }
 .coa-table-header > span:nth-child(3) { text-align: center; }
 .coa-tree-row {
   position: relative;
@@ -39,6 +40,7 @@
 .coa-tree-root { color: var(--color-text); font-weight: 600; }
 .coa-tree-code, .coa-tree-type, .coa-tree-balance { color: var(--color-text-muted); font-size: var(--font-size-small); text-align: right; }
 .coa-tree-type { text-align: center; }
+.coa-tree-balance.is-empty { text-align: center; }
 
 /* Keep expand and account-name controls visually distinct from action buttons. */
 .shell-main .coa-tree-row .coa-tree-toggle,

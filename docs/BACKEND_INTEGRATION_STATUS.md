@@ -108,9 +108,30 @@
 - A production build and lint establish frontend integrity only. They do not establish runtime API connectivity or database synchronization. Live end-to-end verification remains pending for routes that require an authenticated session and a migrated database.
 
 
+
+## Root causes and safe backend path
+
+The remaining UI pages are not disconnected because of a frontend wiring omission: the corresponding backend domain models, routes, or approved workflows do not exist in this checkout. The replication records were checked before deciding whether to add them. A generic JSON/local-workspace endpoint would only persist mock-shaped payloads and would not provide domain validation, auditability, or financial integrity, so it is not used as a substitute.
+
+| Page area | Cause found | Safe implementation path |
+| --- | --- | --- |
+| Teller, Online, All Transactions | No transaction entity, posting endpoint, ledger write path, idempotency boundary, or captured source lifecycle. See `docs/replication/A02_TRANSACTION_LIFECYCLE.md` and B-007/Q-009. | Obtain source examples and finance approval for states, maker-checker, debit/credit mapping, fees, reversals, balances, permissions, and audit events; then implement transactional posting and rejection-path tests. |
+| Entries, Ledger entries, statements, accounting reports | COA is only partly supported; authoritative account hierarchy, opening/closing balances, financial-year/category/tax mappings, and journal rules have not been approved. See A-04 and Q-004/Q-009. | Approve the COA and period model, then add journal/ledger persistence and reporting projections from posted entries. Keep balances unavailable until then. |
+| Asset types and Fixed assets | No fixed-asset entity or accepted acquisition, capitalization, depreciation, impairment, disposal, or audit rules were found. | Define and approve those accounting policies before adding the asset schema, service, and reports. |
+| Requests | No request entity, request kinds, state transitions, approver authority, or branch-scope rules exist in the API. | Approve request types, allowed transitions, role grants, branch visibility, and audit requirements; implement the request lifecycle and tests. |
+| Messages, campaigns | No persisted templates/campaigns, delivery log, consent model, provider adapter, or production provider configuration is available. See A-05. | Approve message types, consent/opt-out behavior, provider/sender, delivery states, and cost handling; persist drafts first, and enable sending only through a configured provider. |
+| Business account | No persisted business-account balance/statement service or underlying posting model exists. | Define the account ownership, balance source, ledger mapping, statement scope, and posting/audit rules, then read balances from that ledger source. |
+| Member, account, transaction imports | No batch or file-processing API exists; source format, duplicate/idempotency, validation, partial failure, and commit semantics are unknown. See A-06/Q-005. | Approve templates and batch semantics, then implement staged upload, validation preview, explicit commit, idempotency, and audit history. Keep transaction import read-only meanwhile. |
+| Savings, transaction, MSP, statement, and accounting report datasets | Required balances, schedules, source transactions, taxonomy, or formula definitions are absent or unapproved. | Map each report to authoritative persisted fields and owner-approved formulas; publish only reports whose source and calculation can be tested. |
+| Policies, Auto debit, loan provisioning | No persisted rule/mandate entities or lifecycle exist. Auto debit can move funds; provisioning and PAR classifications affect financial reporting. | Approve the policy schemas, member mandate/consent, execution/cancellation controls, provisioning categories, and calculation basis before implementing APIs or scheduled work. |
+| Services | No provider registry or credential lifecycle exists; provider secrets/configuration are not represented. | Define provider interfaces and secret-management/rotation requirements; store only non-secret provider metadata in the application database. |
+
+This audit leaves no safe posting or approval endpoint to connect on the frontend. The dashboard and existing client, account, configuration, COA group/ledger, and supported report routes remain wired to their current APIs. The blocked modules above stay visibly unavailable rather than reporting false synchronization.
+
+
 ## Dashboard and COA visual follow-up
 
-- Dashboard source remains connected to `GET /api/dashboard/reports`; the layout change did not add synthetic values or alter report calculations. The no-records note, redundant subtitle, minor-unit developer note, and schema explanations were removed from the page. Metric values remain as returned, including disbursed amounts explicitly labeled in minor units.
+- Dashboard source remains connected to `GET /api/dashboard/reports`; the layout change did not add synthetic values or alter report calculations. The no-records note, redundant subtitle, minor-unit developer note, and schema explanations were removed from the page. The API continues to provide metric values; disbursed amounts are formatted as TZS for display without changing report calculations.
 - Empty and unsupported chart panels now use compact status treatment, with the underlying data gaps retained in `docs/discovery/dashboard-data-gaps.md`. Available line and donut charts remain interactive and data-backed.
 - COA retains the existing groups/ledgers API and the five requested columns. Row and label hover highlighting were removed; expanded groups now show subtle hierarchy connector lines. This is a presentation update and does not create ledger balance or statement APIs.
 - System integration coverage was rechecked against source API route literals. Pages whose backend domain routes/entities are absent remain listed as not wired above; the local-only `ResourceWorkspace` pages have not been misrepresented as database-connected.

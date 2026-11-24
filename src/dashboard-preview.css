@@ -1188,3 +1188,10 @@ input[type="checkbox"] {
 @media (prefers-reduced-motion: reduce) {
   .dashboard-refresh-icon.is-spinning { animation: none; }
 }
+
+.dashboard-chart-count { color: var(--color-text-muted); font-size: var(--font-size-small); text-align: center; }
+.dashboard-chart-bar-wrap[role=img] { cursor: help; }
+
+.dashboard-tabs[role=tablist] > [role=tab][aria-selected=true] { border-color: var(--color-blue); background: var(--color-blue); color: var(--color-ink-on-blue); font-weight: 600; }
+
+.dashboard-page .dashboard-tabs.page-tabs[role="tablist"] > [role="tab"].is-active { color: var(--color-ink-on-blue); }
