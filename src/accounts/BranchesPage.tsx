@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
-import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
-import { useState as useRowState } from 'react';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Branch Name', 'Status', 'Branch Code', 'Address', 'Region', 'District', 'Ward', 'Actions'] as const;
@@ -17,7 +14,6 @@ export default function BranchesPage() {
   const [search, setSearch] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
-  const [openMenuIndex, setOpenMenuIndex] = useRowState<number | null>(null);
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {
@@ -40,7 +36,7 @@ export default function BranchesPage() {
         <div className="shell-panel-header">
           <h2 id="branches-title">Branches</h2>
           <div className="panel-actions">
-            <ActionButton type="button" icon={<Plus />} className="button-primary">New Branch</ActionButton>
+            <button type="button" className="button-primary">New Branch</button>
           </div>
         </div>
         <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
@@ -69,16 +65,14 @@ export default function BranchesPage() {
           <table className="loan-applications-table">
             <thead>
               <tr>
-                <th scope="col" className="ui-serial-number">S/N</th>
                 {ALL_COLUMNS.map((col) => (
                   colVisible(col) && <th key={col} scope="col">{col}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {branches.map((branch, index) => (
+              {branches.map((branch) => (
                 <tr key={branch.name}>
-                  <td className="ui-serial-number">{index + 1}</td>
                   {colVisible('Branch Name') && <td>{branch.name}</td>}
                   {colVisible('Status') && <td>{branch.status}</td>}
                   {colVisible('Branch Code') && <td>{branch.code}</td>}
@@ -86,15 +80,7 @@ export default function BranchesPage() {
                   {colVisible('Region') && <td>{branch.region}</td>}
                   {colVisible('District') && <td>{branch.district}</td>}
                   {colVisible('Ward') && <td>{branch.ward}</td>}
-                  {colVisible('Actions') && <td style={{ position: 'relative' }}>
-                    <button type="button" onClick={() => setOpenMenuIndex(openMenuIndex === index ? null : index)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }} aria-label="Branch actions">&#8942;</button>
-                    {openMenuIndex === index && (
-                      <div style={{ position: 'absolute', top: '100%', right: 0, background: '#fff', border: '1px solid #ccc', borderRadius: '4px', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', zIndex: 100, minWidth: '120px' }}>
-                        <button type="button" onClick={() => setOpenMenuIndex(null)} style={{ display: 'block', width: '100%', padding: '8px 12px', border: 'none', background: 'none', textAlign: 'left', cursor: 'pointer' }}>Edit</button>
-                        <button type="button" onClick={() => setOpenMenuIndex(null)} style={{ display: 'block', width: '100%', padding: '8px 12px', border: 'none', background: 'none', textAlign: 'left', cursor: 'pointer', color: 'red' }}>Delete</button>
-                      </div>
-                    )}
-                  </td>}
+                  {colVisible('Actions') && <td><button type="button" className="button-secondary">Edit</button> <button type="button" className="button-secondary">Delete</button></td>}
                 </tr>
               ))}
             </tbody>
