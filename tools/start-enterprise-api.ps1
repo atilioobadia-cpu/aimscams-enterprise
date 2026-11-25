@@ -39,7 +39,24 @@ try {
         -U $role -d $db -w -t -A -v ON_ERROR_STOP=1 `
         -c 'SELECT 1' | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "Role '$role' cannot connect to $db. Run tools/start-enterprise-db.ps1 to restore runtime grants."
+        throw "Role '$role' cannot connect to $db. Start it with tools/start-enterprise-db.ps1."
+    }
+
+    # format(%I) preserves the quoted mixed-case EF table names without relying
+    # on native command-line quote escaping for psql on Windows.
+    $privilegeSql = @'
+SELECT has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'SELECT')
+   AND has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'INSERT')
+   AND has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'UPDATE')
+   AND has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'DELETE')
+   AND has_table_privilege(format('%I.%I', 'public', 'Branches'), 'SELECT')
+   AND has_table_privilege(format('%I.%I', 'public', 'Clients'), 'SELECT')
+'@
+    $grants = & (Join-Path $bin 'psql.exe') -h 127.0.0.1 -p 55440 `
+        -U $role -d $db -w -t -A -v ON_ERROR_STOP=1 `
+        -c $privilegeSql
+    if ($LASTEXITCODE -ne 0 -or (($grants | Out-String).Trim()) -ne 't') {
+        throw "Role '$role' lacks required runtime privileges on $db. Run tools/start-enterprise-db.ps1 to restore grants."
     }
 }
 finally {
@@ -69,8 +86,8 @@ $env:ConnectionStrings__Enterprise = $conn
 $env:EmailChallenge__VerifierKey = $verifierKey
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:DOTNET_ENVIRONMENT = 'Development'
-# Persist to user scope so future processes inherit the non-secret connection shape
-# is intentionally NOT stored with the password; the password stays in DPAPI only.
+# These variables are process-scope only. The runtime password is loaded from
+# DPAPI and held only in this process for the dotnet run child process.
 
 Push-Location $root
 try {
