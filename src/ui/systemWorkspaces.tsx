@@ -601,22 +601,16 @@ const definitions: Record<string, WorkspaceConfig> = {
   loanProvisioning: {
     title: 'Loan provisioning',
     trail: [{ label: 'Settings' }, { label: 'Products' }, { label: 'Loan provisioning' }],
-    newLabel: 'New provisioning rule',
+    newLabel: 'Add new',
     columns: [
-      { key: 'name', header: 'Rule' },
-      { key: 'product', header: 'Product' },
-      { key: 'triggerDays', header: 'Trigger days', align: 'right' },
-      { key: 'rateMinor', header: 'Rate (minor units)', align: 'right' },
+      { key: 'name', header: 'Name' },
       { key: 'status', header: 'Status' },
     ],
     fields: [
-      { key: 'name', label: 'Rule', required: true },
-      { key: 'product', label: 'Product', required: true },
-      { key: 'triggerDays', label: 'Trigger days', type: 'number' },
-      { key: 'rateMinor', label: 'Rate (minor units)', type: 'number' },
+      { key: 'name', label: 'Provisioning name', required: true },
       { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
     ],
-    searchKeys: ['name', 'product'],
+    searchKeys: ['name'],
   },
 };
 

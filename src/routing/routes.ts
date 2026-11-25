@@ -102,22 +102,22 @@ const childRoutes: readonly { pattern: string; route: AppRoute; navPath?: string
   {
     pattern: '/settings/products/loan/new',
     navPath: '/settings/products',
-    route: { path: '/settings/products/loan/new', label: 'New loan product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.view' },
+    route: { path: '/settings/products/loan/new', label: 'New loan product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.create' },
   },
   {
     pattern: '/settings/products/loan/:id/edit',
     navPath: '/settings/products',
-    route: { path: '/settings/products/loan/:id/edit', label: 'Edit loan product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.view' },
+    route: { path: '/settings/products/loan/:id/edit', label: 'Edit loan product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.edit' },
   },
   {
     pattern: '/settings/products/savings/new',
     navPath: '/settings/products',
-    route: { path: '/settings/products/savings/new', label: 'New savings product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.view' },
+    route: { path: '/settings/products/savings/new', label: 'New savings product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.create' },
   },
   {
     pattern: '/settings/products/savings/:id/edit',
     navPath: '/settings/products',
-    route: { path: '/settings/products/savings/:id/edit', label: 'Edit savings product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.view' },
+    route: { path: '/settings/products/savings/:id/edit', label: 'Edit savings product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.edit' },
   },
   {
     pattern: '/accounting/reports/TrialBalanceReport',

@@ -1,34 +1,4 @@
-/* Product setup tabs, search filters, and responsive editor modal. */
-.products-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-bottom: var(--space-3);
-  padding: 4px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.shell-main .products-tabs[role="tablist"] button {
-  min-height: 34px;
-  padding: 0 var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--color-text-muted);
-}
-
-.shell-main .products-tabs[role="tablist"] button:hover:not(:disabled) {
-  background: var(--color-hover);
-  color: var(--color-text);
-}
-
-.shell-main .products-tabs[role="tablist"] button.is-active {
-  border-color: var(--color-blue-strong);
-  background: var(--color-blue);
-  color: var(--color-ink-on-blue);
-  font-weight: 600;
-}
-
+/* Product setup tabs use the shared PageTabs navigation treatment. */
 .products-toolbar {
   display: flex;
   align-items: center;
@@ -82,11 +52,11 @@
   white-space: nowrap;
 }
 
-.product-wizard {
-  width: min(1120px, 100%);
+.products-toolbar .accounts-columns-toggle {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
 }
-
-.product-charge-editor { width: min(560px, 100%); }
 
 .product-wizard .ui-modal-body {
   padding: var(--space-4);
@@ -140,14 +110,14 @@
 }
 
 .product-form-field .ui-popup-select { width: 100%; }
-.product-form-field .ui-popup-select-control { width: 100%; min-height: 36px; }
-.product-form-field .ui-popup-select-trigger { min-height: 34px; }
+.product-form-field .ui-popup-select-control { width: 100%; height: var(--control-height); min-height: var(--control-height); }
+.product-form-field .ui-popup-select-trigger { min-height: calc(var(--control-height) - 2px); }
 
 .product-form > fieldset > label:has(input[type="checkbox"]) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
+  min-height: var(--control-height);
   color: var(--color-text);
 }
 
@@ -156,8 +126,9 @@
 .product-form textarea {
   width: 100%;
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 10px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface-2);
@@ -166,7 +137,9 @@
 }
 
 .product-form textarea {
+  height: auto;
   min-height: 82px;
+  padding: var(--space-2);
   resize: vertical;
 }
 
@@ -187,7 +160,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
 @media (max-width: 640px) {
   .products-toolbar {
     align-items: stretch;

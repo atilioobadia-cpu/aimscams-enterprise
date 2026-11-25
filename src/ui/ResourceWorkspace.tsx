@@ -232,7 +232,7 @@ function ResourceWorkspaceInner({
             <span className="visually-hidden">Search {title.toLowerCase()}</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" value={search} placeholder={`Search ${title.toLowerCase()}`} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name={`${storageKey}-search`} value={search} placeholder={`Search ${title.toLowerCase()}`} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</ActionButton>
@@ -251,60 +251,56 @@ function ResourceWorkspaceInner({
         <ColumnVisibilityMenu open={showColumnMenu} id={`${storageKey}-columns`}>
           {[...columns.map((column) => ({ key: column.key, label: column.header })), { key: 'Actions', label: 'Actions' }].map((column) => (
             <label key={column.key} className="clients-column-option">
-              <input type="checkbox" checked={colVisible(column.key)} onChange={() => toggleColumn(column.key)} />
+              <input type="checkbox" name={`${storageKey}-column-${column.key}`} checked={colVisible(column.key)} onChange={() => toggleColumn(column.key)} />
               {column.label}
             </label>
           ))}
         </ColumnVisibilityMenu>
-        {filtered.length === 0 ? (
-          <EmptyState title={search ? 'No matching records.' : emptyTitle} description={search ? 'Try a different search term.' : undefined} />
-        ) : (
-          <>
-            <div className="loan-applications-table-wrap">
-              <table className="loan-applications-table">
-                <thead>
-                  <tr>
-                    <th scope="col" className="ui-serial-number">S/N</th>
-                    {columns.map((column) => colVisible(column.key) && (
-                      <th key={column.key} scope="col" style={{ textAlign: column.align ?? 'left' }}>{column.header}</th>
-                    ))}
-                    {colVisible('Actions') && <th scope="col">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleRows.map((row, index) => (
-                    <tr key={row.id}>
-                      <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                      {columns.map((column) => colVisible(column.key) && (
-                        <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
-                          {column.render ? column.render(row) : displayValue(row[column.key])}
-                        </td>
-                      ))}
-                      {colVisible('Actions') && <td>{actions(row)}</td>}
-                    </tr>
+        <div className="loan-applications-table-wrap">
+          <table className="loan-applications-table">
+            <thead>
+              <tr>
+                <th scope="col" className="ui-serial-number">S/N</th>
+                {columns.map((column) => colVisible(column.key) && (
+                  <th key={column.key} scope="col" style={{ textAlign: column.align ?? 'left' }}>{column.header}</th>
+                ))}
+                {colVisible('Actions') && <th scope="col">Actions</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row, index) => (
+                <tr key={row.id}>
+                  <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                  {columns.map((column) => colVisible(column.key) && (
+                    <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
+                      {column.render ? column.render(row) : displayValue(row[column.key])}
+                    </td>
                   ))}
-                </tbody>
-              </table>
-              {visibleRows.length === 0 && (
-                <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
-                  <p className="clients-state" role="status" style={{ textAlign: 'center' }}>No records match the filters.</p>
-                </div>
-              )}
+                  {colVisible('Actions') && <td>{actions(row)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filtered.length === 0 ? (
+            <EmptyState title={search ? 'No matching records.' : emptyTitle} description={search ? 'Try a different search term.' : undefined} />
+          ) : visibleRows.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
+              <p className="clients-state" role="status" style={{ textAlign: 'center' }}>No records match the filters.</p>
             </div>
-            {visibleRows.length === 0 ? (
-              <nav className="grid-footer ui-pagination" aria-label={`${title} pages`}>
-                <div className="ui-page-size">
-                  <span role="status">0 of 0 records</span>
-                </div>
-                <div className="ui-pagination-controls">
-                  <button type="button" aria-label="Previous page" disabled>Previous</button>
-                  <span>Page 1 of 1</span>
-                  <button type="button" aria-label="Next page" disabled>Next</button>
-                </div>
-              </nav>
-            ) : pagination}
-          </>
-        )}
+          ) : null}
+        </div>
+        {visibleRows.length === 0 ? (
+          <nav className="grid-footer ui-pagination" aria-label={`${title} pages`}>
+            <div className="ui-page-size">
+              <span role="status">0 of 0 records</span>
+            </div>
+            <div className="ui-pagination-controls">
+              <button type="button" aria-label="Previous page" disabled>Previous</button>
+              <span>Page 1 of 1</span>
+              <button type="button" aria-label="Next page" disabled>Next</button>
+            </div>
+          </nav>
+        ) : pagination}
       </section>
 
       <Modal

@@ -1,55 +1,109 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
-import { Link, useRouter } from '../routing/router';
+import { useRouter } from '../routing/router';
+import { useAuth } from '../session/AuthProvider';
+import { ActionButton } from '../ui/ActionButton';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { DataGrid, type Column } from '../ui/DataGrid';
+import { Modal } from '../ui/Modal';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
-import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { PageTabs } from '../ui/PageTabs';
+import { PopupSelect } from '../ui/PopupSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
-import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
-import { PopupSelect } from '../ui/PopupSelect';
-import { PageTabs } from '../ui/PageTabs';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import './ProductSettings.css';
 
 type Tab = 'loan' | 'savings' | 'interest' | 'fees' | 'provisioning';
+type ProductRow = { id: string };
+type ProductPermissions = {
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+type ProductRegister<T extends ProductRow> = {
+  rows: T[];
+  loading: boolean;
+  error: string | null;
+  forbidden: boolean;
+  search: string;
+  page: number;
+  pageSize: number;
+  visibleRows: T[];
+  pagination: ReactNode;
+  updateSearch: (value: string) => void;
+  clearSearch: () => void;
+  reload: () => Promise<void>;
+  openDelete: (id: string, name: string) => void;
+  dialog: ReactNode;
+};
+
+function displayValue(value: unknown): string {
+  if (value === undefined || value === null || value === '') return 'N/A';
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  return String(value);
+}
+
+function money(value: unknown): string {
+  return typeof value === 'number'
+    ? value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : 'N/A';
+}
+
+function dateValue(value: unknown): string {
+  if (!value) return 'N/A';
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString();
+}
 
 export default function ProductsPage() {
   const [tab, setTab] = useState<Tab>('loan');
+  const { can } = useAuth();
+  const { navigate } = useRouter();
+  const permissions: ProductPermissions = {
+    canCreate: can('settings.product.create'),
+    canEdit: can('settings.product.edit'),
+    canDelete: can('settings.product.delete'),
+  };
 
   return (
     <>
       <PageHeader title="Product setup" trail={[{ label: 'Settings' }, { label: 'Products' }]} />
-      <section className="shell-panel" aria-label="Product setup">
+      <section className="shell-panel products-panel" aria-label="Product setup">
         <PageTabs idPrefix="product-settings" ariaLabel="Product setup sections" options={[
           { value: 'loan', label: 'Loan product' }, { value: 'savings', label: 'Savings product' }, { value: 'interest', label: 'Interest rate' }, { value: 'fees', label: 'Fee & penalties' }, { value: 'provisioning', label: 'Loan provisioning' },
         ]} value={tab} onChange={setTab} className="products-tabs" />
 
         <div id="product-settings-panel" aria-labelledby={`product-settings-tab-${tab}`} role="tabpanel">
-        {tab === 'loan' && <LoanProductTab />}
-        {tab === 'savings' && <SavingsProductTab />}
-        {tab === 'interest' && <InterestRateTab />}
-        {tab === 'fees' && <FeePenaltiesTab />}
-        {tab === 'provisioning' && <LoanProvisioningTab />}
+          {tab === 'loan' && <LoanProductTab permissions={permissions} onCreate={() => navigate('/settings/products/loan/new')} />}
+          {tab === 'savings' && <SavingsProductTab permissions={permissions} onCreate={() => navigate('/settings/products/savings/new')} />}
+          {tab === 'interest' && <InterestRateTab permissions={permissions} />}
+          {tab === 'fees' && <FeePenaltiesTab permissions={permissions} />}
+          {tab === 'provisioning' && <LoanProvisioningWorkspace />}
         </div>
       </section>
     </>
   );
 }
 
-function LoanProductTab() {
-  const { navigate } = useRouter();
-  const [products, setProducts] = useState<any[]>([]);
+function useProductList<T extends ProductRow>(endpoint: string, label: string) {
+  const [rows, setRows] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [search, setSearch] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
-  const filteredProducts = products.filter((product) => JSON.stringify(product).toLowerCase().includes(search.trim().toLowerCase()));
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredProducts, 'Loan products');
+
+  const filtered = useMemo(
+    () => rows.filter((row) => JSON.stringify(row).toLowerCase().includes(search.trim().toLowerCase())),
+    [rows, search],
+  );
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filtered, label);
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -59,339 +113,381 @@ function LoanProductTab() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/settings/loan-products', { credentials: 'include', signal: controller.signal });
-      if (!res.ok) { if (res.status === 403) setForbidden(true); else setError('Could not load loan products.'); return; }
-      const data = await res.json();
+      const response = await fetch(endpoint, { credentials: 'include', signal: controller.signal });
+      if (!response.ok) {
+        if (response.status === 403) setForbidden(true);
+        else setError(`Could not load ${label.toLowerCase()}.`);
+        return;
+      }
+      const data: T[] = await response.json();
       if (controller.signal.aborted) return;
-      setProducts(data);
-    } catch { if (controller.signal.aborted) return; setError('Could not load loan products.'); }
-    finally { if (!controller.signal.aborted) setLoading(false); }
-  }, []);
+      setRows(data);
+    } catch {
+      if (!controller.signal.aborted) setError(`Could not load ${label.toLowerCase()}.`);
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [endpoint, label]);
 
-  useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
-  const deletion = useProductDelete('/api/settings/loan-products', 'loan product', load);
+  useEffect(() => {
+    void load();
+    return () => controllerRef.current?.abort();
+  }, [load]);
 
-  if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (loading) return <LoadingState label="Loading loan products…" />;
+  return {
+    rows,
+    loading,
+    error,
+    forbidden,
+    search,
+    page,
+    pageSize,
+    visibleRows,
+    pagination,
+    updateSearch: (value: string) => { setSearch(value); setPage(1); },
+    clearSearch: () => { setSearch(''); setPage(1); },
+    reload: load,
+  };
+}
+
+function useProductRegister<T extends ProductRow>(endpoint: string, label: string, deleteLabel: string): ProductRegister<T> {
+  const list = useProductList<T>(endpoint, label);
+  const deletion = useProductDelete(endpoint, deleteLabel, list.reload);
+  return { ...list, openDelete: deletion.open, dialog: deletion.dialog };
+}
+
+function ProductListPanel<T extends ProductRow>({
+  register,
+  columns,
+  searchLabel,
+  emptyHint,
+  permissions,
+  createLabel,
+  onCreate,
+  columnMenuId,
+}: {
+  register: ProductRegister<T>;
+  columns: Column<T>[];
+  searchLabel: string;
+  emptyHint: string;
+  permissions: ProductPermissions;
+  createLabel?: string;
+  onCreate?: () => void;
+  columnMenuId: string;
+}) {
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(
+    () => new Set(columns.map((column) => column.key)),
+  );
+  const hasFilters = Boolean(register.search.trim());
+  const displayedColumns = columns.filter((column) => visibleColumns.has(column.key));
+
+  if (register.forbidden) {
+    return <ForbiddenState message="Your role cannot view products." />;
+  }
+
   return (
     <>
       <div className="products-toolbar">
-        <ProductSearch value={search} onChange={setSearch} label="loan products" />
-        {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
-        <Link className="button-primary" to="/settings/products/loan/new"><Plus size={15} aria-hidden="true" />New loan product</Link>
+        <ProductSearch value={register.search} onChange={register.updateSearch} label={searchLabel} />
+        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={register.clearSearch} disabled={!hasFilters}>Clear filters</ActionButton>
+        {columns.length > 1 && (
+          <button
+            type="button"
+            className="button-secondary accounts-columns-toggle"
+            onClick={() => setShowColumnMenu((current) => !current)}
+            aria-label="Show or hide columns"
+            title="Columns"
+            aria-expanded={showColumnMenu}
+            aria-controls={columnMenuId}
+          >
+            <TableColumnsSplit size={16} aria-hidden="true" />
+          </button>
+        )}
+        {permissions.canCreate && createLabel && onCreate && (
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onCreate}>{createLabel}</ActionButton>
+        )}
       </div>
-      {filteredProducts.length === 0 ? (
-        <EmptyState title={products.length ? 'No matching loan products.' : 'No loan products.'} description={products.length ? 'Try another search term or clear the filter.' : 'No loan products are configured.'} />
+      <ColumnVisibilityMenu open={showColumnMenu} id={columnMenuId}>
+        {columns.map((column) => (
+          <label key={column.key} className="clients-column-option">
+            <input
+              type="checkbox"
+              checked={visibleColumns.has(column.key)}
+              onChange={() => setVisibleColumns((current) => {
+                const next = new Set(current);
+                if (next.has(column.key)) next.delete(column.key);
+                else next.add(column.key);
+                return next;
+              })}
+            />
+            {column.header}
+          </label>
+        ))}
+      </ColumnVisibilityMenu>
+      {register.error ? (
+        <ErrorState message={register.error} onRetry={() => void register.reload()} />
+      ) : register.loading ? (
+        <LoadingState label={`Loading ${searchLabel}…`} />
       ) : (
-        <>
-          <div className="branch-table-wrap">
-            <table className="branch-table">
-              <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Loan type</th><th scope="col">Interest rate</th><th scope="col">Loan amount</th><th scope="col">Tenure</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
-              <tbody>
-                {visibleRows.map((p, index) => (
-                  <tr key={p.id}>
-                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                    <th scope="row">{p.name}</th>
-                    <td>{p.loanType || 'N/A'}</td>
-                    <td>{p.interestRate}% per {p.interestRateType}</td>
-                    <td>{p.minimumLoanAmount?.toLocaleString()} to {p.maximumLoanAmount?.toLocaleString()}</td>
-                    <td>{p.tenureMin} - {p.tenureMax} {p.tenureUnit}</td>
-                    <td>{p.status}</td>
-                    <td>
-                      <span className="resource-row-actions">
-                        <RowActionsMenu
-                          ariaLabel={`Actions for loan product ${p.name}`}
-                          items={[{
-                            ariaLabel: `Edit loan product ${p.name}`,
-                            label: 'Edit',
-                            onSelect: () => navigate(`/settings/products/loan/${p.id}/edit`),
-                          }, { ariaLabel: `Delete loan product ${p.name}`, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
-                        />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {pagination}
-        </>
+        <DataGrid
+          caption={searchLabel}
+          columns={displayedColumns}
+          rows={register.visibleRows}
+          serialOffset={(register.page - 1) * register.pageSize}
+          rowKey={(row) => row.id}
+          empty={(
+            <EmptyState
+              title={hasFilters ? `No matching ${searchLabel}.` : `No ${searchLabel}.`}
+              description={hasFilters ? 'Change the search term to see other products.' : emptyHint}
+            />
+          )}
+          footer={register.pagination}
+        />
       )}
-      {deletion.dialog}
+      {register.dialog}
     </>
   );
 }
 
-function SavingsProductTab() {
+function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermissions; onCreate: () => void }) {
+  const register = useProductRegister<any>('/api/settings/loan-products', 'Loan products', 'loan product');
   const { navigate } = useRouter();
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [forbidden, setForbidden] = useState(false);
-  const [search, setSearch] = useState('');
-  const controllerRef = useRef<AbortController | null>(null);
-  const filteredProducts = products.filter((product) => JSON.stringify(product).toLowerCase().includes(search.trim().toLowerCase()));
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredProducts, 'Savings products');
+  const columns: Column<any>[] = [
+    { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
+    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% per ${product.interestRateType}` },
+    { key: 'minimumLoanAmount', header: 'Loan amount', render: (product) => `${money(product.minimumLoanAmount)} to ${money(product.maximumLoanAmount)}` },
+    { key: 'tenureMin', header: 'Tenure', render: (product) => product.tenureMin == null || product.tenureMax == null || !product.tenureUnit ? 'N/A' : `${product.tenureUnit} ${product.tenureMin} to ${product.tenureMax}` },
+    { key: 'status', header: 'Status', render: (product) => displayValue(product.status) },
+  ];
+  if (permissions.canEdit || permissions.canDelete) {
+    columns.push({
+      key: 'actions',
+      header: 'Actions',
+      render: (product) => (
+        <span className="resource-row-actions">
+          <RowActionsMenu
+            ariaLabel={`Actions for loan product ${product.name}`}
+            items={[
+              ...(permissions.canEdit ? [{
+                ariaLabel: `Edit loan product ${product.name}`,
+                label: 'Edit',
+                onSelect: () => navigate(`/settings/products/loan/${product.id}/edit`),
+              }] : []),
+              ...(permissions.canDelete ? [{
+                ariaLabel: `Delete loan product ${product.name}`,
+                label: 'Delete',
+                onSelect: () => register.openDelete(product.id, product.name),
+              }] : []),
+            ]}
+          />
+        </span>
+      ),
+    });
+  }
 
-  const load = useCallback(async () => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    setLoading(true);
-    setError(null);
-    setForbidden(false);
-    try {
-      const res = await fetch('/api/settings/savings-products', { credentials: 'include', signal: controller.signal });
-      if (!res.ok) { if (res.status === 403) setForbidden(true); else setError('Could not load savings products.'); return; }
-      const data = await res.json();
-      if (controller.signal.aborted) return;
-      setProducts(data);
-    } catch { if (controller.signal.aborted) return; setError('Could not load savings products.'); }
-    finally { if (!controller.signal.aborted) setLoading(false); }
-  }, []);
-
-  useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
-  const deletion = useProductDelete('/api/settings/savings-products', 'savings product', load);
-
-  if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (loading) return <LoadingState label="Loading savings products…" />;
   return (
-    <>
-      <div className="products-toolbar">
-        <ProductSearch value={search} onChange={setSearch} label="savings products" />
-        {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
-        <Link className="button-primary" to="/settings/products/savings/new"><Plus size={15} aria-hidden="true" />New savings product</Link>
-      </div>
-      {filteredProducts.length === 0 ? (
-        <EmptyState title={products.length ? 'No matching savings products.' : 'No savings products.'} description={products.length ? 'Try another search term or clear the filter.' : 'No savings products are configured.'} />
-      ) : (
-        <>
-          <div className="branch-table-wrap">
-            <table className="branch-table">
-              <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Min balance</th><th scope="col">Min txn</th><th scope="col">Max txn</th><th scope="col">Primary</th><th scope="col">Interest payout</th><th scope="col">Actions</th></tr></thead>
-              <tbody>
-                {visibleRows.map((p, index) => (
-                  <tr key={p.id}>
-                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                    <th scope="row">{p.name}</th>
-                    <td>{p.type}</td>
-                    <td>{p.minimumBalance?.toLocaleString()}</td>
-                    <td>{p.minimumTransactionAmount?.toLocaleString()}</td>
-                    <td>{p.maximumTransactionAmount?.toLocaleString()}</td>
-                    <td>{p.primaryAccount ? 'Yes' : 'No'}</td>
-                    <td>{p.allowInterestPayout ? 'Yes' : 'No'}</td>
-                    <td>
-                      <span className="resource-row-actions">
-                        <RowActionsMenu
-                          ariaLabel={`Actions for savings product ${p.name}`}
-                          items={[{
-                            ariaLabel: `Edit savings product ${p.name}`,
-                            label: 'Edit',
-                            onSelect: () => navigate(`/settings/products/savings/${p.id}/edit`),
-                          }, { ariaLabel: `Delete savings product ${p.name}`, label: 'Delete', onSelect: () => deletion.open(p.id, p.name) }]}
-                        />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {pagination}
-        </>
-      )}
-      {deletion.dialog}
-    </>
+    <ProductListPanel
+      register={register}
+      columns={columns}
+      searchLabel="loan products"
+      emptyHint="No loan products are configured."
+      permissions={permissions}
+      createLabel="New loan product"
+      onCreate={onCreate}
+      columnMenuId="loan-product-columns"
+    />
   );
 }
 
-function InterestRateTab() {
-  const [items, setItems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [forbidden, setForbidden] = useState(false);
-  const [search, setSearch] = useState('');
-  const controllerRef = useRef<AbortController | null>(null);
-  const filteredItems = items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.trim().toLowerCase()));
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredItems, 'Interest rates');
+function SavingsProductTab({ permissions, onCreate }: { permissions: ProductPermissions; onCreate: () => void }) {
+  const register = useProductRegister<any>('/api/settings/savings-products', 'Savings products', 'savings product');
+  const { navigate } = useRouter();
+  const columns: Column<any>[] = [
+    { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
+    { key: 'type', header: 'Type', render: (product) => displayValue(product.type) },
+    { key: 'accountNumber', header: 'Account number', render: (product) => displayValue(product.accountNumber) },
+    { key: 'generalLedgerCode', header: 'General ledger code', render: (product) => displayValue(product.generalLedgerCode) },
+    { key: 'description', header: 'Description', render: (product) => displayValue(product.description) },
+  ];
+  if (permissions.canEdit || permissions.canDelete) {
+    columns.push({
+      key: 'actions',
+      header: 'Actions',
+      render: (product) => (
+        <span className="resource-row-actions">
+          <RowActionsMenu
+            ariaLabel={`Actions for savings product ${product.name}`}
+            items={[
+              ...(permissions.canEdit ? [{
+                ariaLabel: `Edit savings product ${product.name}`,
+                label: 'Edit',
+                onSelect: () => navigate(`/settings/products/savings/${product.id}/edit`),
+              }] : []),
+              ...(permissions.canDelete ? [{
+                ariaLabel: `Delete savings product ${product.name}`,
+                label: 'Delete',
+                onSelect: () => register.openDelete(product.id, product.name),
+              }] : []),
+            ]}
+          />
+        </span>
+      ),
+    });
+  }
 
-  const load = useCallback(async () => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    setLoading(true);
-    setError(null);
-    setForbidden(false);
-    try {
-      const res = await fetch('/api/settings/interest-rates', { credentials: 'include', signal: controller.signal });
-      if (!res.ok) { if (res.status === 403) setForbidden(true); else setError('Could not load interest rates.'); return; }
-      const data = await res.json();
-      if (controller.signal.aborted) return;
-      setItems(data);
-    } catch { if (controller.signal.aborted) return; setError('Could not load interest rates.'); }
-    finally { if (!controller.signal.aborted) setLoading(false); }
-  }, []);
-
-  useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
-  const deletion = useProductDelete('/api/settings/interest-rates', 'interest rate', load);
-
-  if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (loading) return <LoadingState label="Loading interest rates…" />;
-  if (filteredItems.length === 0) return <><div className="products-toolbar"><ProductSearch value={search} onChange={setSearch} label="interest rates" />{search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}</div><EmptyState title={items.length ? 'No matching interest rates.' : 'No interest rates.'} description={items.length ? 'Try another search term or clear the filter.' : 'No interest rates are configured.'} /></>;
   return (
-    <>
-      <div className="products-toolbar"><ProductSearch value={search} onChange={setSearch} label="interest rates" />{search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}</div>
-      <div className="branch-table-wrap">
-        <table className="branch-table">
-          <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Name</th><th scope="col">Frequency type</th><th scope="col">Frequency</th><th scope="col">Start date</th><th scope="col">End date</th><th scope="col">Type</th><th scope="col">Actions</th></tr></thead>
-          <tbody>
-            {visibleRows.map((r, index) => (
-              <tr key={r.id}>
-                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                <th scope="row">{r.name}</th>
-                <td>{r.frequencyType}</td>
-                <td>{r.frequency}</td>
-                <td>{new Date(r.startDate).toLocaleDateString()}</td>
-                <td>{new Date(r.endDate).toLocaleDateString()}</td>
-                <td>{r.interestRateType}</td><td><RowActionsMenu ariaLabel={`Actions for interest rate ${r.name}`} items={[{ ariaLabel: `Delete interest rate ${r.name}`, label: 'Delete', onSelect: () => deletion.open(r.id, r.name) }]} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {pagination}
-      {deletion.dialog}
-    </>
+    <ProductListPanel
+      register={register}
+      columns={columns}
+      searchLabel="savings products"
+      emptyHint="No savings products are configured."
+      permissions={permissions}
+      createLabel="New savings product"
+      onCreate={onCreate}
+      columnMenuId="savings-product-columns"
+    />
   );
 }
 
-function FeePenaltiesTab() {
+function InterestRateTab({ permissions }: { permissions: ProductPermissions }) {
+  const register = useProductRegister<any>('/api/settings/interest-rates', 'Interest rates', 'interest rate');
+  const columns: Column<any>[] = [
+    { key: 'name', header: 'Name', render: (rate) => displayValue(rate.name) },
+    { key: 'startDate', header: 'Start date', render: (rate) => dateValue(rate.startDate) },
+    { key: 'endDate', header: 'End date', render: (rate) => dateValue(rate.endDate) },
+    { key: 'interestRateType', header: 'Type', render: (rate) => displayValue(rate.interestRateType) },
+  ];
+  if (permissions.canDelete) {
+    columns.push({
+      key: 'actions',
+      header: 'Actions',
+      render: (rate) => (
+        <span className="resource-row-actions">
+          <RowActionsMenu
+            ariaLabel={`Actions for interest rate ${rate.name}`}
+            items={[{
+              ariaLabel: `Delete interest rate ${rate.name}`,
+              label: 'Delete',
+              onSelect: () => register.openDelete(rate.id, rate.name),
+            }]}
+          />
+        </span>
+      ),
+    });
+  }
+
+  return (
+    <ProductListPanel
+      register={register}
+      columns={columns}
+      searchLabel="interest rates"
+      emptyHint="No interest rates are configured."
+      permissions={permissions}
+      columnMenuId="interest-rate-columns"
+    />
+  );
+}
+
+function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   const { show } = useToast();
-  const [charges, setCharges] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [forbidden, setForbidden] = useState(false);
-  const [search, setSearch] = useState('');
+  const register = useProductRegister<any>('/api/settings/charges', 'Charges', 'fee or penalty');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [chargeName, setChargeName] = useState('');
   const [chargeType, setChargeType] = useState('');
   const [generalLedger, setGeneralLedger] = useState('');
   const [taxRates, setTaxRates] = useState('');
-  const controllerRef = useRef<AbortController | null>(null);
-  const filteredCharges = charges.filter((charge) => JSON.stringify(charge).toLowerCase().includes(search.trim().toLowerCase()));
-  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredCharges, 'Charges');
 
-  const load = useCallback(async () => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    setLoading(true);
-    setError(null);
-    setForbidden(false);
-    try {
-      const res = await fetch('/api/settings/charges', { credentials: 'include', signal: controller.signal });
-      if (!res.ok) {
-        if (res.status === 403) setForbidden(true);
-        else setError('Could not load charges.');
-        return;
-      }
-      const data = await res.json();
-      if (controller.signal.aborted) return;
-      setCharges(data);
-    } catch {
-      if (controller.signal.aborted) return;
-      setError('Could not load charges.');
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
-    }
-  }, []);
+  const columns: Column<any>[] = [
+    { key: 'accountNumber', header: 'Account number', render: (charge) => displayValue(charge.accountNumber) },
+    { key: 'chargeName', header: 'Charge name', render: (charge) => displayValue(charge.chargeName) },
+    { key: 'chargeType', header: 'Charge type', render: (charge) => displayValue(charge.chargeType ?? charge.type) },
+    { key: 'generalLedgerCode', header: 'General ledger code', render: (charge) => displayValue(charge.generalLedgerCode) },
+    { key: 'taxRates', header: 'Tax rates', render: (charge) => displayValue(charge.taxRates) },
+    { key: 'taxInclusive', header: 'Tax inclusive', render: (charge) => displayValue(charge.taxInclusive) },
+  ];
+  if (permissions.canDelete) {
+    columns.push({
+      key: 'actions',
+      header: 'Actions',
+      render: (charge) => (
+        <span className="resource-row-actions">
+          <RowActionsMenu
+            ariaLabel={`Actions for charge ${charge.chargeName}`}
+            items={[{
+              ariaLabel: `Delete charge ${charge.chargeName}`,
+              label: 'Delete',
+              onSelect: () => register.openDelete(charge.id, charge.chargeName),
+            }]}
+          />
+        </span>
+      ),
+    });
+  }
 
-  useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
-  const deletion = useProductDelete('/api/settings/charges', 'fee or penalty', load);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     if (!chargeType) { show('Select a charge type.', 'error'); return; }
     setSaving(true);
     try {
       const body = { chargeName, chargeFeeType: chargeType, generalLedgerCode: generalLedger, taxRates, taxInclusive: false };
-      const res = await fetch('/api/settings/charges', {
-        method: 'POST', credentials: 'include',
+      const response = await fetch('/api/settings/charges', {
+        method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to create charge.');
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error?.error || 'Failed to create charge.');
       }
       show('Charge created.', 'success');
       setShowForm(false);
       setChargeName(''); setChargeType(''); setGeneralLedger(''); setTaxRates('');
-      void load();
-    } catch (err) {
-      show(err instanceof Error ? err.message : 'Failed to create charge.', 'error');
+      void register.reload();
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Failed to create charge.', 'error');
     } finally {
       setSaving(false);
     }
   }
 
-  if (forbidden) return <ForbiddenState message="Your role cannot view products." />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (loading) return <LoadingState label="Loading charges�" />;
   return (
     <>
-      <div className="products-toolbar">
-        <ProductSearch value={search} onChange={setSearch} label="charges" />
-        {search && <button type="button" className="button-secondary" onClick={() => setSearch('')}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>}
-        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowForm(true)}>Add charge</ActionButton>
-      </div>
-      {filteredCharges.length === 0 ? (
-        <EmptyState title={charges.length ? 'No matching charges.' : 'No charges.'} description={charges.length ? 'Try another search term or clear the filter.' : 'No charges are configured.'} />
-      ) : (
-        <div className="branch-table-wrap">
-          <table className="branch-table">
-            <thead><tr><th scope="col" className="ui-serial-number">S/N</th><th scope="col">Charge name</th><th scope="col">Charge type</th><th scope="col">General ledger code</th><th scope="col">Value</th><th scope="col">Actions</th></tr></thead>
-            <tbody>
-              {visibleRows.map((c, index) => (
-                <tr key={c.id}>
-                  <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                  <th scope="row">{c.chargeName}</th>
-                  <td>{c.chargeFeeType}</td>
-                  <td>{c.component}</td>
-                  <td>{c.value}</td><td><RowActionsMenu ariaLabel={`Actions for charge ${c.chargeName}`} items={[{ ariaLabel: `Delete charge ${c.chargeName}`, label: 'Delete', onSelect: () => deletion.open(c.id, c.chargeName) }]} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {pagination}
+      <ProductListPanel
+        register={register}
+        columns={columns}
+        searchLabel="charges"
+        emptyHint="No charges are configured."
+        permissions={permissions}
+        createLabel="Add charge"
+        onCreate={() => setShowForm(true)}
+        columnMenuId="charge-columns"
+      />
       <Modal
         title="Add charge"
         open={showForm}
-        onClose={() => setShowForm(false)}
+        onClose={() => { if (!saving) setShowForm(false); }}
         className="product-wizard product-charge-editor"
-        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowForm(false)}>Cancel</ActionButton><ActionButton type="submit" form="charge-form" icon={<Plus />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Create charge'}</ActionButton></>}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setShowForm(false)}>Cancel</ActionButton>
+          <ActionButton key={saving ? 'saving' : 'create'} type="submit" form="charge-form" icon={<Plus />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Create charge'}</ActionButton>
+        </>}
       >
-        <form id="charge-form" className="product-form" onSubmit={handleSubmit}>
+        <form id="charge-form" className="product-form" onSubmit={(event) => void handleSubmit(event)}>
           <fieldset>
             <legend>Charge details</legend>
-            <label>Charge Name *<input value={chargeName} onChange={(e) => setChargeName(e.target.value)} required /></label>
+            <label><span className="required-label-text">Charge Name <span className="required-marker" aria-hidden="true">*</span></span><input value={chargeName} onChange={(event) => setChargeName(event.target.value)} required /></label>
             <div className="product-form-field"><PopupSelect ariaLabel="Charge Type" label="Charge Type *" value={chargeType} options={[{ value: '', label: 'Select an option' }, { value: 'Percentage', label: 'Percentage' }, { value: 'Fixed', label: 'Fixed' }]} onChange={setChargeType} floatingMenu /></div>
-            <label>General Ledger Code *<input value={generalLedger} onChange={(e) => setGeneralLedger(e.target.value)} required /></label>
-            <label>Tax Rates<input value={taxRates} onChange={(e) => setTaxRates(e.target.value)} /></label>
+            <label><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span><input value={generalLedger} onChange={(event) => setGeneralLedger(event.target.value)} required /></label>
+            <label>Tax Rates<input value={taxRates} onChange={(event) => setTaxRates(event.target.value)} /></label>
           </fieldset>
         </form>
       </Modal>
-      {deletion.dialog}
     </>
   );
 }
-
 
 function useProductDelete(endpoint: string, label: string, onDeleted: () => Promise<void> | void) {
   const { show } = useToast();
@@ -409,13 +505,13 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body?.error || (`Could not delete ${label}.`));
+        throw new Error(body?.error || `Could not delete ${label}.`);
       }
       show(`Deleted ${pending.name}.`, 'success');
       setPending(null);
       await onDeleted();
     } catch (error) {
-      show(error instanceof Error ? error.message : (`Could not delete ${label}.`), 'error');
+      show(error instanceof Error ? error.message : `Could not delete ${label}.`, 'error');
     } finally {
       setSaving(false);
     }
@@ -423,14 +519,27 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
 
   return {
     open: (id: string, name: string) => setPending({ id, name }),
-    dialog: <Modal title={`Delete ${label}`} open={pending !== null} onClose={() => { if (!saving) setPending(null); }} footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton><ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton></>}>
-      <p>Delete {pending?.name}? Existing references may prevent deletion.</p>
-    </Modal>,
+    dialog: (
+      <Modal
+        title={`Delete ${label}`}
+        open={pending !== null}
+        onClose={() => { if (!saving) setPending(null); }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton>
+        </>}
+      >
+        <p>Delete {pending?.name}? Existing references may prevent deletion.</p>
+      </Modal>
+    ),
   };
 }
+
 function ProductSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  return <label className="product-search"><span className="visually-hidden">Search {label}</span><span className="product-search-control"><Search size={16} aria-hidden="true" /><input type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span></label>;
-}
-function LoanProvisioningTab() {
-  return <LoanProvisioningWorkspace />;
+  return (
+    <label className="product-search">
+      <span className="visually-hidden">Search {label}</span>
+      <span className="product-search-control"><Search size={16} aria-hidden="true" /><input id={`search-${label.replace(/\s+/g, '-')}`} name={`search-${label.replace(/\s+/g, '-')}`} type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span>
+    </label>
+  );
 }

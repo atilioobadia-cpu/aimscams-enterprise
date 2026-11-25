@@ -114,7 +114,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
         <form id="savings-product-form" className="product-form" onSubmit={handleSubmit}>
           <fieldset>
             <legend>Details</legend>
-            <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+            <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
             <ProductSelectField label="Type *" value={type} options={SAVINGS_TYPES} onChange={setType} />
             <label>Description<textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
           </fieldset>

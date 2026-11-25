@@ -222,7 +222,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         <form id="loan-product-form" className="product-form" onSubmit={handleSubmit}>
           <fieldset>
             <legend>Basic</legend>
-            <label>Name *<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+            <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
             <ProductSelectField label="Status" value={status} options={['Active', 'Inactive']} onChange={setStatus} />
             <label>Loan Type<input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
           </fieldset>
