@@ -5,12 +5,12 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:5042',
+      '/api': 'http://127.0.0.1:5042',
     },
   },
   preview: {
     proxy: {
-      '/api': 'http://localhost:5042',
+      '/api': 'http://127.0.0.1:5042',
     },
   },
 });
