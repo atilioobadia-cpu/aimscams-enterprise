@@ -336,21 +336,26 @@
   width: 100%;
   min-width: 520px;
   border-collapse: collapse;
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-base);
 }
 
 .branch-table th,
 .branch-table td {
-  padding: var(--space-2);
+  height: var(--grid-row-height);
+  padding: 0 var(--space-2);
   border-bottom: 1px solid var(--color-border);
   text-align: left;
+  white-space: nowrap;
 }
 
 .branch-table thead th {
   height: var(--grid-header-height);
+  padding: 0 var(--space-2);
+  border-right: 1px solid var(--color-border);
   background: var(--color-surface-3);
-  color: var(--color-text-muted);
-  font-weight: 500;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
 }
 
 .branch-table tbody th {
@@ -402,10 +407,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.branch-wizard-modal {
-  width: min(1040px, 100%);
 }
 
 .branch-wizard-modal .branch-stepper {
@@ -500,6 +501,81 @@
 .shell-main .branch-name-cell > button.branch-detail-link:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
+}
+
+.branch-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.shell-main .branch-row-actions button.branch-actions-trigger {
+  box-sizing: border-box;
+  width: 30px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+
+.shell-main .branch-row-actions button.branch-actions-trigger:hover:not(:disabled) {
+  border: 0;
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.shell-main .branch-row-actions button.branch-actions-trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.branch-actions-menu {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+.branch-actions-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.branch-actions-menu-item:hover,
+.branch-actions-menu-item:focus-visible {
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  outline: none;
+}
+
+.branch-actions-menu-item--danger {
+  color: var(--color-danger);
+}
+
+.branch-actions-menu-item--danger:hover,
+.branch-actions-menu-item--danger:focus-visible {
+  background: var(--color-danger);
+  color: var(--color-app-bg);
 }
 
 .branch-detail-list {

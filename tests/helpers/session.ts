@@ -5,7 +5,7 @@ export const ALL_PERMISSIONS = [
   'savings.view', 'savings.create', 'savings.edit', 'savings.delete',
   'transactions.view', 'accounting.view', 'messages.view', 'reports.view',
   'imports.view', 'settings.organisation.view', 'settings.accounting.view',
-  'settings.branch.view', 'settings.branch.create', 'settings.branch.edit',
+  'settings.branch.view', 'settings.branch.create', 'settings.branch.edit', 'settings.branch.delete',
   'settings.product.view', 'settings.product.create', 'settings.product.edit',
   'settings.product.delete', 'settings.policy.view', 'settings.autodebit.view',
   'settings.user.view', 'settings.role.view',

@@ -69,6 +69,7 @@ public sealed class FirstAdministrator(
             "settings.branch.view",
             "settings.branch.create",
             "settings.branch.edit",
+            "settings.branch.delete",
             "settings.user.view",
             "settings.user.create",
             "settings.user.edit",

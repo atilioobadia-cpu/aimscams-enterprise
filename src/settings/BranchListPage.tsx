@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Building2, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { Building2, MoreVertical, Pencil, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { isApiError } from '../api/client';
-import { csrfHeaders } from '../api/csrf';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
-import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { listBranches, type Branch } from './branches';
+import { deleteBranch, listBranches, type Branch } from './branches';
 import { Modal } from '../ui/Modal';
 import { useToast } from '../ui/Toast';
 import './branches.css';
@@ -24,6 +23,160 @@ const statusOptions = [
   { value: 'open', label: 'Open' },
   { value: 'closed', label: 'Closed' },
 ] as const;
+
+type BranchRowAction = {
+  id: 'edit' | 'delete';
+  label: string;
+  ariaLabel: string;
+  onSelect: () => void;
+};
+
+const BRANCH_ACTION_MENU_WIDTH = 176;
+
+function BranchActionsMenu({
+  branch,
+  canEdit,
+  canDelete,
+  onEdit,
+  onDelete,
+}: {
+  branch: Branch;
+  canEdit: boolean;
+  canDelete: boolean;
+  onEdit: (branch: Branch) => void;
+  onDelete: (branch: Branch) => void;
+}) {
+  const actions: BranchRowAction[] = [];
+  if (canEdit) {
+    actions.push({
+      id: 'edit',
+      label: 'Edit',
+      ariaLabel: `Edit ${branch.name}`,
+      onSelect: () => onEdit(branch),
+    });
+  }
+  if (canDelete && !branch.isDefault) {
+    actions.push({
+      id: 'delete',
+      label: 'Delete',
+      ariaLabel: `Delete branch ${branch.name}`,
+      onSelect: () => onDelete(branch),
+    });
+  }
+
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const menuId = useId();
+  const menuLabel = `Actions for branch ${branch.name}`;
+
+  const place = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    const viewportHeight = document.documentElement.clientHeight;
+    const menuHeight = actions.length * 32 + 8;
+    const left = Math.max(8, Math.min(rect.right - BRANCH_ACTION_MENU_WIDTH, viewportWidth - BRANCH_ACTION_MENU_WIDTH - 8));
+    const below = rect.bottom + 4;
+    const top = below + menuHeight > viewportHeight && rect.top - menuHeight - 4 > 0
+      ? rect.top - menuHeight - 4
+      : below;
+    setPosition({ top, left });
+  }, [actions.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, place]);
+
+  useEffect(() => {
+    if (open) itemRefs.current[0]?.focus();
+  }, [open]);
+
+  function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const current = itemRefs.current.indexOf(document.activeElement as HTMLButtonElement | null);
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    const next = current === -1 ? 0 : (current + step + actions.length) % actions.length;
+    itemRefs.current[next]?.focus();
+  }
+
+  if (actions.length === 0) return null;
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="branch-actions-trigger"
+        aria-label={menuLabel}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={(event) => { event.stopPropagation(); setOpen((value) => !value); }}
+      >
+        <MoreVertical size={16} aria-hidden="true" />
+      </button>
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          className="branch-actions-menu"
+          role="menu"
+          aria-label={menuLabel}
+          style={{ top: position.top, left: position.left, width: BRANCH_ACTION_MENU_WIDTH }}
+          onKeyDown={onMenuKeyDown}
+        >
+          {actions.map((action, index) => (
+            <button
+              key={action.id}
+              ref={(node) => { itemRefs.current[index] = node; }}
+              type="button"
+              role="menuitem"
+              className={`branch-actions-menu-item${action.id === 'delete' ? ' branch-actions-menu-item--danger' : ''}`}
+              aria-label={action.ariaLabel}
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpen(false);
+                triggerRef.current?.focus();
+                action.onSelect();
+              }}
+            >
+              {action.id === 'edit' ? <Pencil size={14} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />}
+              {action.label}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 export default function BranchListPage() {
   const { navigate } = useRouter();
@@ -101,20 +254,12 @@ export default function BranchListPage() {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      const response = await fetch(`/api/settings/branches/${encodeURIComponent(pendingDelete.id)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: await csrfHeaders(),
-      });
-      if (!response.ok) {
-        const errorBody = await response.json().catch(() => ({}));
-        throw new Error(errorBody?.error || 'Could not delete this branch.');
-      }
+      await deleteBranch(pendingDelete.id);
       show('Branch deleted.', 'success');
       setPendingDelete(null);
       void loadBranches(search);
     } catch (failure) {
-      show(failure instanceof Error ? failure.message : 'Could not delete this branch.', 'error');
+      show(isApiError(failure) ? failure.message : 'Could not delete this branch.', 'error');
     } finally {
       setDeleting(false);
     }
@@ -147,18 +292,13 @@ export default function BranchListPage() {
       key: 'actions',
       header: 'Actions',
       render: (branch: Branch) => (
-        <span className="resource-row-actions">
-          <RowActionsMenu
-            ariaLabel={`Actions for branch ${branch.name}`}
-            items={[...(canEdit ? [{
-              ariaLabel: `Edit ${branch.name}`,
-              label: 'Edit',
-              onSelect: () => navigate(`/settings/branch/edit/${encodeURIComponent(branch.id)}`),
-            }] : []), ...(canDelete && !branch.isDefault ? [{
-              ariaLabel: `Delete branch ${branch.name}`,
-              label: 'Delete',
-              onSelect: () => setPendingDelete(branch),
-            }] : [])]}
+        <span className="branch-row-actions">
+          <BranchActionsMenu
+            branch={branch}
+            canEdit={canEdit}
+            canDelete={canDelete}
+            onEdit={(target) => navigate(`/settings/branch/edit/${encodeURIComponent(target.id)}`)}
+            onDelete={setPendingDelete}
           />
         </span>
       ),

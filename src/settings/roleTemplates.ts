@@ -9,7 +9,7 @@ export const STANDARD_ROLE_TEMPLATES: StandardRoleTemplate[] = [
   { name: 'Admin', permissions: [
     'settings.organisation.view',
     'settings.accounting.view', 'settings.accounting.edit',
-    'settings.branch.view', 'settings.branch.create', 'settings.branch.edit',
+    'settings.branch.view', 'settings.branch.create', 'settings.branch.edit', 'settings.branch.delete',
     'settings.user.view', 'settings.user.create', 'settings.user.edit',
     'settings.role.view', 'settings.role.create', 'settings.role.edit', 'settings.role.delete',
     'settings.policy.view', 'settings.policy.edit',

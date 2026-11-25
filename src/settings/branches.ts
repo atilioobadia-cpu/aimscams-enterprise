@@ -308,6 +308,10 @@ export function updateBranch(id: string, payload: BranchPayload): Promise<Branch
   return apiSend<Branch>('PUT', `/api/settings/branches/${encodeURIComponent(id)}`, payload);
 }
 
+export function deleteBranch(id: string): Promise<void> {
+  return apiSend<void>('DELETE', `/api/settings/branches/${encodeURIComponent(id)}`);
+}
+
 function optional(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
