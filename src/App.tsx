@@ -4,7 +4,7 @@ import DashboardPreview from './DashboardPreview';
 import AccountSettingsPage from './settings/AccountSettingsPage';
 import UserManagementPage from './settings/UserManagementPage';
 import AccountingSettingsPage from './settings/AccountingSettingsPage';
-import BranchListPage from './accounts/BranchesPage';
+import BranchListPage from './settings/BranchListPage';
 import BranchWizardPage from './settings/BranchWizardPage';
 import ProductsPage from './settings/ProductsPage';
 import RoleManagementPage from './settings/RoleManagementPage';
