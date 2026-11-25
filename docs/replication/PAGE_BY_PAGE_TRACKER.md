@@ -273,7 +273,7 @@ disposition and human visual review remain owner-gated.
 | Phase 1 | Settings | /settings-auto-debit | /settings/auto-debit | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-branch | /settings/branch | Yes | Yes | Yes | Done | PASS | PASS | PASS | PASS | PASS | PASS | PASS | edbac71 + this commit |
 | Phase 1 | Settings | /settings-policies | /settings/policies | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
-| Phase 1 | Settings | /settings-products | /settings/products | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
+| Phase 1 | Settings | /settings-products | /settings/products | Yes | No | Yes | Partial (source columns aligned; missing API fields show N/A) | PASS | NOT_STARTED | NOT_STARTED | PASS | NOT_STARTED | NOT_STARTED | PASS (owner accepted 2026-11-25) | eac99af |
 | Phase 1 | Settings | /settings-role | /settings/role | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 1 | Settings | /settings-service-provider | /settings/service-provider | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |
 | Phase 12 | System logs | /system-logs | unverified | No | No | No | Pending | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | NOT_STARTED | - |

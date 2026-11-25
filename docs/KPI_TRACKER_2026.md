@@ -175,7 +175,7 @@ Deliver AIMSCams Enterprise as a production-ready cooperative and microfinance m
 | 13 | Import (Member, Account, Transaction) | ✅ | ❌ Not connected | ❌ Not started | ❌ None | ❌ | Not Started |
 | 14 | Campaigns | ✅ | ❌ Not connected | ❌ Not started | ❌ None | ❌ | Not Started |
 | 15 | Messages | ✅ | ❌ Not connected | ❌ Not started | ❌ None | ❌ | Not Started |
-| 16 | Settings (Branches, Products, Roles, Users, Policies, Accounting) | ✅ | 🔄 Partial | ❌ Not started | ❌ None | ❌ | Not Started |
+| 16 | Settings (Branches, Products, Roles, Users, Policies, Accounting) | ✅ | 🔄 Partial | ❌ Not started | ❌ None | 🔄 Partial (Branches and Products browser-verified and owner-accepted; other settings pages pending) | In Progress |
 | 17 | Authentication & Session | ✅ | ✅ Connected | ✅ Reviewed | ✅ | ✅ | Complete |
 | 18 | Shell & Navigation | ✅ | ✅ Connected | ✅ Reviewed | ✅ | ✅ | Complete |
 

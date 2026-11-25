@@ -358,3 +358,25 @@ disposable PostgreSQL cluster. Bootstrap integration remains a remote-CI gate
 because this Windows environment has no usable Linux pseudo-terminal. No push,
 merge, deployment, production change, real financial transaction or real
 notification was performed. The NO-GO decision is unchanged.
+
+## Settings Products alignment, 2026-11-25
+
+Commit: `eac99af` on `codex/aimscams-ui-redesign`, pushed to
+`origin/codex/aimscams-ui-redesign`. Owner accepted the focused Products work
+after browser review at `http://127.0.0.1:5173/settings/products`.
+
+| Gate | Command / evidence | Result |
+|---|---|---|
+| Types | `npm run typecheck` | Pass |
+| Focused lint | `npx biome lint src/settings/ProductsPage.tsx src/ui/systemWorkspaces.tsx src/ui/ResourceWorkspace.tsx --error-on-warnings` | Pass. Full `npm run lint` still reports 21 errors and 10 warnings in unrelated `DashboardPreview.tsx` and `CoaDialog.tsx`; no Products diagnostics. |
+| Build | `npm run build` | Pass with the known Vite chunk-size warning |
+| Whitespace | `git diff --check` on focused files | Pass; only known LF/CRLF warnings |
+| Browser | All five Products tabs after hard reload | Expected headers, centered empty states and visible pagination. Loan provisioning shows `S/N`, `Name`, `Status`, `Actions`, `No records yet.` and `0 of 0 records`. Console clean after reload and tab interaction. |
+| Independent audit | `aimscams-evidence-auditor`, read-only | YES, no blocking findings |
+| Data safety | API read-only observation | No product data created, edited or deleted. No reference-system or real data transferred. |
+
+Source evidence: `v3-settings-products.md`. Source fields absent from the local
+API render `N/A`. The no-match search wording was verified in source but not
+typed during the read-only audit. Source-empty-state wording and the Interest
+rate `Add new` action were not changed because they were outside the agreed
+column-definition scope.
