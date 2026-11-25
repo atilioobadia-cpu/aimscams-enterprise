@@ -137,8 +137,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
     setStep((current) => Math.min(current + 1, STEPS.length - 1));
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function save() {
     if (saving) return;
 
     const nextErrors = validateBranch(draft);
@@ -165,6 +164,15 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
     } finally {
       setSaving(false);
     }
+  }
+
+  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step < STEPS.length - 1) {
+      continueStep();
+      return;
+    }
+    void save();
   }
 
   const title = editing ? (branch?.name ?? 'Edit branch') : 'Add branch';
@@ -217,9 +225,9 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                 <Link className="button-secondary" to="/settings/branch">Cancel</Link>
                 {step > 0 && <button type="button" className="button-secondary" onClick={() => setStep((current) => current - 1)}><ArrowLeft size={14} aria-hidden="true" />Back</button>}
                 {step < STEPS.length - 1 ? (
-                  <button type="button" className="button-primary" onClick={continueStep}>Continue<ArrowRight size={14} aria-hidden="true" /></button>
+                  <button key="continue" type="button" className="button-primary" onClick={continueStep}>Continue<ArrowRight size={14} aria-hidden="true" /></button>
                 ) : (
-                  <button type="submit" form="branch-wizard-form" className="button-primary" disabled={saving}><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : editing ? 'Save branch' : 'Create branch'}</button>
+                  <button key="save" type="button" className="button-primary" disabled={saving} onClick={() => void save()}><Save size={14} aria-hidden="true" />{saving ? 'Saving…' : editing ? 'Save branch' : 'Create branch'}</button>
                 )}
               </>
             )}
@@ -237,7 +245,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
             ))}
           </ol>
 
-          <form id="branch-wizard-form" className="branch-form" noValidate onSubmit={(event) => void save(event)}>
+          <form id="branch-wizard-form" className="branch-form" noValidate onSubmit={handleFormSubmit}>
             {Object.keys(errors).length > 0 && (
               <div className="branch-error-summary" role="alert">
                 <strong>Check the highlighted fields.</strong>
@@ -262,7 +270,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                 </header>
                 <div className="branch-section-body branch-grid branch-grid--two">
                   <label className="branch-field">
-                    <span>Branch name <span className="branch-required" aria-hidden="true">*</span></span>
+                    <span>Branch name <span className="branch-required" aria-hidden="true">{'*'}</span></span>
                     <input
                       className="input"
                       value={draft.name}
@@ -304,7 +312,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                   </label>
 
                   <label className="branch-field">
-                    <span>Region <span className="branch-required" aria-hidden="true">*</span></span>
+                    <span>Region <span className="branch-required" aria-hidden="true">{'*'}</span></span>
                     <input
                       className="input"
                       value={draft.region}
@@ -317,7 +325,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                   </label>
 
                   <label className="branch-field">
-                    <span>District <span className="branch-required" aria-hidden="true">*</span></span>
+                    <span>District <span className="branch-required" aria-hidden="true">{'*'}</span></span>
                     <input
                       className="input"
                       value={draft.district}

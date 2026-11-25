@@ -215,24 +215,69 @@ public sealed partial class BranchService(EnterpriseDbContext db, TimeProvider c
 
         if (input.WeeklySchedule is not null)
         {
-            var schedule = ValidateSchedule(input.WeeklySchedule);
-            db.BranchScheduleDays.RemoveRange(branch.WeeklySchedule);
-            branch.WeeklySchedule = schedule.Select(day => new BranchScheduleDay
+            ReconcileSchedule(branch, ValidateSchedule(input.WeeklySchedule));
+        }
+
+        if (input.SpecialDates is not null)
+        {
+            ReconcileSpecialDates(branch, ValidateSpecialDates(input.SpecialDates));
+        }
+
+        branch.UpdatedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        return ToView(branch);
+    }
+
+    private void ReconcileSchedule(Branch branch, IReadOnlyList<ValidatedScheduleDay> schedule)
+    {
+        var existing = branch.WeeklySchedule.ToDictionary(row => row.Day);
+        foreach (var day in schedule)
+        {
+            if (existing.TryGetValue(day.Day, out var row))
+            {
+                row.IsOpen = day.IsOpen;
+                row.OpenMinute = day.OpenMinute;
+                row.CloseMinute = day.CloseMinute;
+                continue;
+            }
+
+            var added = new BranchScheduleDay
             {
                 Id = Guid.NewGuid(),
                 BranchId = branch.Id,
                 Day = day.Day,
                 IsOpen = day.IsOpen,
                 OpenMinute = day.OpenMinute,
-                CloseMinute = day.CloseMinute
-            }).ToList();
+                CloseMinute = day.CloseMinute,
+            };
+            db.BranchScheduleDays.Add(added);
+            branch.WeeklySchedule.Add(added);
         }
 
-        if (input.SpecialDates is not null)
+        var keptDays = schedule.Select(day => day.Day).ToHashSet();
+        var stale = branch.WeeklySchedule.Where(row => !keptDays.Contains(row.Day)).ToList();
+        db.BranchScheduleDays.RemoveRange(stale);
+        foreach (var row in stale)
         {
-            var specialDates = ValidateSpecialDates(input.SpecialDates);
-            db.BranchSpecialDates.RemoveRange(branch.SpecialDates);
-            branch.SpecialDates = specialDates.Select(date => new BranchSpecialDate
+            branch.WeeklySchedule.Remove(row);
+        }
+    }
+
+    private void ReconcileSpecialDates(Branch branch, IReadOnlyList<ValidatedSpecialDate> specialDates)
+    {
+        var existing = branch.SpecialDates.ToDictionary(row => row.Date);
+        foreach (var date in specialDates)
+        {
+            if (existing.TryGetValue(date.Date, out var row))
+            {
+                row.Name = date.Name;
+                row.IsClosed = date.IsClosed;
+                row.OpenMinute = date.OpenMinute;
+                row.CloseMinute = date.CloseMinute;
+                continue;
+            }
+
+            var added = new BranchSpecialDate
             {
                 Id = Guid.NewGuid(),
                 BranchId = branch.Id,
@@ -240,13 +285,19 @@ public sealed partial class BranchService(EnterpriseDbContext db, TimeProvider c
                 Name = date.Name,
                 IsClosed = date.IsClosed,
                 OpenMinute = date.OpenMinute,
-                CloseMinute = date.CloseMinute
-            }).ToList();
+                CloseMinute = date.CloseMinute,
+            };
+            db.BranchSpecialDates.Add(added);
+            branch.SpecialDates.Add(added);
         }
 
-        branch.UpdatedAt = clock.GetUtcNow();
-        await db.SaveChangesAsync(cancellationToken);
-        return ToView(branch);
+        var keptDates = specialDates.Select(date => date.Date).ToHashSet();
+        var stale = branch.SpecialDates.Where(row => !keptDates.Contains(row.Date)).ToList();
+        db.BranchSpecialDates.RemoveRange(stale);
+        foreach (var row in stale)
+        {
+            branch.SpecialDates.Remove(row);
+        }
     }
 
     private Task<Branch?> LoadAsync(Guid institutionId, Guid id, CancellationToken cancellationToken) =>

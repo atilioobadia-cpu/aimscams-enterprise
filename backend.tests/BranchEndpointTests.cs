@@ -196,6 +196,83 @@ public class BranchEndpointTests
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Edit_branch_updates_child_rows_without_replacing_them()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var role = Guid.NewGuid();
+        var mondayId = Guid.NewGuid();
+        var specialDateId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
+            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.branch.edit" });
+            db.Branches.Add(new Branch
+            {
+                Id = branchId,
+                InstitutionId = institution,
+                Name = "Existing",
+                Code = "EX",
+                Region = "Region",
+                District = "District",
+                NumberOfEmployees = 1,
+                IsDefault = false,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+                WeeklySchedule =
+                [
+                    new BranchScheduleDay { Id = mondayId, BranchId = branchId, Day = DayOfWeek.Monday, IsOpen = true, OpenMinute = 8 * 60, CloseMinute = 17 * 60 },
+                ],
+                SpecialDates =
+                [
+                    new BranchSpecialDate { Id = specialDateId, BranchId = branchId, Date = new DateOnly(2026, 12, 25), Name = "Christmas", IsClosed = true },
+                ],
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var schedule = new List<BranchScheduleInput>
+        {
+            new("Monday", true, "09:00", "16:00"),
+            new("Tuesday", true, "09:00", "16:00"),
+            new("Wednesday", true, "09:00", "16:00"),
+            new("Thursday", true, "09:00", "16:00"),
+            new("Friday", true, "09:00", "16:00"),
+            new("Saturday", false, null, null),
+            new("Sunday", false, null, null),
+        };
+        var specialDates = new List<BranchSpecialDateInput>
+        {
+            new("2026-12-25", "Christmas", true, null, null),
+            new("2026-12-26", "Synthetic closure", true, null, null),
+        };
+        var input = new BranchInput("Existing", "EX", null, "Region", "District", null, 1, null, false, schedule, specialDates);
+        var response = await client.PutAsJsonAsync($"/api/settings/branches/{branchId}", input);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var branch = await db.Branches
+                .Include(item => item.WeeklySchedule)
+                .Include(item => item.SpecialDates)
+                .SingleAsync(item => item.Id == branchId);
+            Assert.Contains(mondayId, branch.WeeklySchedule.Select(row => row.Id));
+            Assert.Contains(specialDateId, branch.SpecialDates.Select(row => row.Id));
+            Assert.Equal(2, branch.SpecialDates.Count);
+            Assert.Contains(branch.SpecialDates, row => row.Date == new DateOnly(2026, 12, 26) && row.Name == "Synthetic closure");
+            Assert.Equal(9 * 60, branch.WeeklySchedule.Single(row => row.Day == DayOfWeek.Monday).OpenMinute);
+        }
+    }
+
     private static WebApplicationFactory<Program> CreateApp(string database) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
