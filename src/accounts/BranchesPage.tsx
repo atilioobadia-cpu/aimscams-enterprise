@@ -84,7 +84,7 @@ export default function BranchesPage() {
                   {colVisible('Region') && <td>{branch.region}</td>}
                   {colVisible('District') && <td>{branch.district}</td>}
                   {colVisible('Ward') && <td>{branch.ward}</td>}
-                  {colVisible('Actions') && <td><button type="button" className="button-secondary">Edit</button></td>}
+                  {colVisible('Actions') && <td><button type="button" className="button-secondary">Edit</button> <button type="button" className="button-secondary">Delete</button></td>}
                 </tr>
               ))}
             </tbody>
