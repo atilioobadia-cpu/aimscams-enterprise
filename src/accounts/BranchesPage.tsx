@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { TableColumnsSplit } from 'lucide-react';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Branch Name', 'Status', 'Branch Code', 'Address', 'Region', 'District', 'Ward', 'Actions'] as const;
@@ -84,7 +85,7 @@ export default function BranchesPage() {
                   {colVisible('Region') && <td>{branch.region}</td>}
                   {colVisible('District') && <td>{branch.district}</td>}
                   {colVisible('Ward') && <td>{branch.ward}</td>}
-                  {colVisible('Actions') && <td><button type="button" className="button-secondary">Edit</button> <button type="button" className="button-secondary">Delete</button></td>}
+                  {colVisible('Actions') && <td><RowActionsMenu ariaLabel="Branch actions" items={[{ ariaLabel: 'Edit branch', label: 'Edit', onSelect: () => {} }, { ariaLabel: 'Delete branch', label: 'Delete', onSelect: () => {}, danger: true }]} /></td>}
                 </tr>
               ))}
             </tbody>
