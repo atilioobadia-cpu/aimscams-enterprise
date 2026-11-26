@@ -106,3 +106,8 @@ and its tests. `npm test` includes desktop and mobile accessibility smoke
 checks. The GitHub Actions workflow runs frontend and backend checks without
 deploying or using local databases. Check the actual GitHub Actions run for
 the branch before reporting its result.
+
+CodeRabbit is an advisory reviewer for this repository. Its comments do not
+gate merges; the GitHub Actions checks remain the required gates. The
+configuration is in [.coderabbit.yaml](.coderabbit.yaml), with setup and
+evaluation notes in [docs/coderabbit.md](docs/coderabbit.md).
