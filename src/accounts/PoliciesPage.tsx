@@ -51,6 +51,21 @@ const TABS: { value: Tab; label: string }[] = [
   { value: 'credit', label: 'Credit Product Policy' },
   { value: 'holidays', label: 'Holidays' },
 ];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function dateKeyOf(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function formatHolidayDate(value: string) {
+  const key = value.slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return value;
+  const year = Number(match[1]); const month = Number(match[2]); const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return value;
+  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
 
 function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: MembershipPolicy; onBack: () => void; onEdit: () => void }) {
   const bool = (value: boolean) => value ? 'Yes' : 'No';
@@ -441,9 +456,22 @@ function HolidayCalendar({ holidays, onAdd }: { holidays: Holiday[]; onAdd: () =
   const [monthDate, setMonthDate] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1); });
   const year = monthDate.getFullYear(); const month = monthDate.getMonth();
   const firstWeekday = new Date(year, month, 1).getDay();
-  const days = Array.from({ length: 42 }, (_, index) => new Date(year, month, index - firstWeekday + 1));
-  const weeks = Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7));
+  const dayCount = new Date(year, month + 1, 0).getDate();
+  const cellCount = Math.ceil((firstWeekday + dayCount) / 7) * 7;
+  const days = Array.from({ length: cellCount }, (_, index) => new Date(year, month, index - firstWeekday + 1));
+  const weeks = Array.from({ length: cellCount / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
   const monthLabel = monthDate.toLocaleString(undefined, { month: 'long' });
+  const todayKey = dateKeyOf(new Date());
+  const holidaysByDate = useMemo(() => {
+    const grouped = new Map<string, Holiday[]>();
+    for (const holiday of holidays) {
+      const key = holiday.holidayDate.slice(0, 10);
+      const entries = grouped.get(key) ?? [];
+      entries.push(holiday);
+      grouped.set(key, entries);
+    }
+    return grouped;
+  }, [holidays]);
   const changeMonth = (delta: number) => setMonthDate(new Date(year, month + delta, 1));
   const selectMonth = (value: string) => setMonthDate(new Date(year, Number(value), 1));
   const selectYear = (value: string) => setMonthDate(new Date(Number(value), month, 1));
@@ -451,12 +479,16 @@ function HolidayCalendar({ holidays, onAdd }: { holidays: Holiday[]; onAdd: () =
   return <section className="holiday-calendar-layout" aria-label="Holiday calendar">
     <article className="holiday-calendar-card">
       <header className="holiday-calendar-toolbar"><div><h2>{monthLabel} {year}</h2><p>Institution holidays by date</p></div><div className="holiday-calendar-controls"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}><ChevronLeft size={18} /></button><select name="calendarMonth" aria-label="Calendar month" value={month} onChange={(event) => selectMonth(event.target.value)}>{Array.from({ length: 12 }, (_, index) => { const monthName = new Date(2000, index, 1).toLocaleString(undefined, { month: 'long' }); return <option key={monthName} value={index}>{monthName}</option>; })}</select><select name="calendarYear" aria-label="Calendar year" value={year} onChange={(event) => selectYear(event.target.value)}>{years.map((option) => <option key={option} value={option}>{option}</option>)}</select><button type="button" aria-label="Next month" onClick={() => changeMonth(1)}><ChevronRight size={18} /></button><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add Holiday</ActionButton></div></header>
-      <table className="holiday-calendar-grid" aria-label={`${monthLabel} ${year}`}>
-        <thead><tr>{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((weekday) => <th key={weekday} scope="col" className="holiday-weekday">{weekday}</th>)}</tr></thead>
-        <tbody>{weeks.map((week) => <tr key={week[0]?.toISOString() ?? 'holiday-week'}>{week.map((date) => {
-          const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-          const matches = holidays.filter((holiday) => holiday.holidayDate.slice(0, 10) === dateKey);
-          return <td key={dateKey} className={`holiday-day${date.getMonth() === month ? '' : ' is-outside-month'}`} aria-label={`${dateKey}${matches.length ? `, ${matches.map((holiday) => holiday.name).join(', ')}` : ''}`}><span>{date.getDate()}</span>{matches.map((holiday) => <span key={holiday.id} className="holiday-day-event" title={holiday.name}>{holiday.name}</span>)}</td>;
+      <table className="holiday-calendar-grid" aria-label={`${monthLabel} ${year} holiday dates`}>
+        <colgroup>{WEEKDAYS.map((weekday) => <col key={weekday} />)}</colgroup>
+        <thead><tr>{WEEKDAYS.map((weekday) => <th key={weekday} scope="col" className="holiday-weekday">{weekday}</th>)}</tr></thead>
+        <tbody>{weeks.map((week) => <tr key={week[0] ? dateKeyOf(week[0]) : 'holiday-week'}>{week.map((date) => {
+          const dateKey = dateKeyOf(date);
+          const matches = holidaysByDate.get(dateKey) ?? [];
+          const classes = ['holiday-day'];
+          if (date.getMonth() !== month) classes.push('is-outside-month');
+          if (dateKey === todayKey) classes.push('is-today');
+          return <td key={dateKey} className={classes.join(' ')} aria-label={`${dateKey}${matches.length ? `, ${matches.map((holiday) => holiday.name).join(', ')}` : ''}`}><span className="holiday-day-number">{date.getDate()}</span>{matches.map((holiday) => <span key={holiday.id} className="holiday-day-event" title={holiday.name}>{holiday.name}</span>)}</td>;
         })}</tr>)}</tbody>
       </table>
     </article>
@@ -508,7 +540,8 @@ export default function PoliciesPage() {
     return () => controller.abort();
   }, [tab, branches.length]);
   const current = tab === 'membership' ? membership : tab === 'credit' ? credit : holidays;
-  const sourceRows = tab === 'membership' ? membership.rows : tab === 'credit' ? credit.rows : holidays.rows;
+  const sortedHolidayRows = useMemo(() => [...holidays.rows].sort((left, right) => left.holidayDate.localeCompare(right.holidayDate) || left.name.localeCompare(right.name)), [holidays.rows]);
+  const sourceRows = tab === 'membership' ? membership.rows : tab === 'credit' ? credit.rows : sortedHolidayRows;
   const filtered = useMemo(() => sourceRows.filter((row) => {
     const value = row as MembershipPolicy & CreditPolicy & Holiday;
     const needle = search.trim().toLowerCase();
@@ -557,7 +590,7 @@ export default function PoliciesPage() {
               const serial = (page - 1) * pageSize + index + 1;
               if (tab === 'membership') { const item = row as MembershipPolicy; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{item.memberType}</td><td>{item.isSavings ? 'Yes' : 'No'}</td><td>{item.isShares ? 'Yes' : 'No'}</td><td>{item.isFees ? 'Yes' : 'No'}</td><td>{item.isMemberActivation ? 'Yes' : 'No'}</td><td>{item.selfOnboardingPolicy ? 'Yes' : 'No'}</td><td>{item.status}</td><td><RowActionsMenu ariaLabel={`Actions for ${item.name}`} orientation="vertical" items={[{ ariaLabel: `View ${item.name}`, label: 'View', onSelect: () => setViewingMembership(item) }, { ariaLabel: `Edit ${item.name}`, label: 'Edit', onSelect: () => setEditingMembership(item) }]} /></td></tr>; }
               if (tab === 'credit') { const item = row as CreditPolicy; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{policyValue(item.content, ['loanType', 'settings.loanType'])}</td><td>{policyValue(item.content, ['interestRate', 'interest.interestRate', 'interest.rate'])}</td><td>{policyAmountRange(item.content)}</td><td>{policyValue(item.content, ['tenurePeriod', 'terms.tenurePeriod', 'maximumTenure', 'terms.maximumTenure', 'terms.tenure'])}</td><td>{item.status}</td><td><RowActionsMenu ariaLabel={`Actions for ${item.name}`} orientation="vertical" items={[{ ariaLabel: `View ${item.name}`, label: 'View', onSelect: () => setViewingCredit(item) }, { ariaLabel: `Edit ${item.name}`, label: 'Edit', onSelect: () => setEditingCredit(item) }]} /></td></tr>; }
-              const item = row as Holiday; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{item.holidayDate.slice(0, 10)}</td><td>{branches.find((branch) => branch.id === item.branchId)?.name ?? (item.branchId ? 'Branch' : 'All branches')}</td></tr>;
+              const item = row as Holiday; const holidayKey = item.holidayDate.slice(0, 10); return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td><time dateTime={holidayKey} title={holidayKey}>{formatHolidayDate(item.holidayDate)}</time></td><td>{branches.find((branch) => branch.id === item.branchId)?.name ?? (item.branchId ? 'Branch' : 'All branches')}</td></tr>;
             })}
           </tbody></table>
       </div>
