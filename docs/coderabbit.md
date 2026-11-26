@@ -13,6 +13,7 @@ The root [.coderabbit.yaml](../.coderabbit.yaml) uses the V2 schema and sets:
 - a balanced `chill` profile with concise, line-specific comments;
 - no automatic approvals, no request-changes review and no `CodeRabbit` status
   check that a branch rule could require;
+- summaries in review comments only, with no edits to pull request descriptions;
 - no one-click fixes, CI fixes, unit-test generation, simplification or merge
   conflict commits — all changes stay human-reviewed;
 - exclusions for evidence, screenshots, logs and temporary SQL, while keeping
@@ -74,7 +75,9 @@ On 26 November 2026, repository settings showed no classic branch protection
 rules. The only ruleset, `protect`, targets the default branch and all branches,
 has **Require status checks to pass** unchecked, and GitHub showed rulesets as
 not enforced on this private repository. No `CodeRabbit` check is required.
-Recheck this after installation and before the first merge.
+Rechecked after the GitHub App installation and before merge on the same date:
+the result was unchanged, with no classic protections, no required status checks
+and no `CodeRabbit` check.
 
 ## Evaluation
 
@@ -82,6 +85,14 @@ Run the advisory setup for two to three weeks. Track actionable findings
 separately from false positives and noise. Decide then whether to keep it,
 narrow the path instructions or profile, or remove the App from the repository.
 Do not promote CodeRabbit to a merge gate without an explicit owner decision.
+
+## Pilot log
+
+| Date | Pull request | Actionable findings | False positives or noise | Advisory behavior |
+| --- | --- | --- | --- | --- |
+| 26 November 2026 | #11 config PR | None; review occurred before the configuration was active on the default branch | None | No approval, required check or fix commit observed |
+| 26 November 2026 | #12 verification PR | None; CodeRabbit reported no actionable comments | None; the generated summary was factual | No approval, required check or fix commit, but `high_level_summary` edited the PR description; move the summary to the walkthrough |
+| 26 November 2026 | #12 config-fix review | One valid minor finding: the walkthrough switch needs the summary switch enabled | None | Comment only, no approval, required check or fix commit; correction applied |
 
 ## Changing the configuration
 
