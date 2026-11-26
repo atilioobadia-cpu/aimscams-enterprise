@@ -1,0 +1,132 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit is advisory only here. CI in .github/workflows/ci.yml is the gate.
+# See docs/coderabbit.md before changing this file.
+
+language: en-US
+tone_instructions: >-
+  Be concise and specific. Point to the exact line and explain the risk.
+  Treat CONSTRAINTS.md as authoritative. Never suggest weakening a check,
+  deleting a test or adding an unfinished stub to make a review pass.
+
+reviews:
+  profile: chill
+
+  # No approval, no request-changes review, no required status check.
+  auto_approvals:
+    enabled: false
+  review_progress: false
+  commit_status: false
+  fail_commit_status: false
+
+  high_level_summary: true
+  review_status: true
+  review_info: true
+  review_details: false
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  auto_apply_labels: false
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+  in_progress_fortune: false
+  poem: false
+  enable_prompt_for_ai_agents: false
+  slop_detection:
+    enabled: false
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+
+  # Exclusions only: an include pattern would become an allowlist and would
+  # stop review of package.json, workflows and other changed files.
+  path_filters:
+    - "!test-results/**"
+    - "!.playwright-mcp/**"
+    - "!ui-evidence/**"
+    - "!evidence/**"
+    - "!.tmp_pdf_review/**"
+    - "!.tmp-*.sql"
+
+  merge_risk_instructions: >-
+    Higher risk: changes to authentication, authorization, data isolation,
+    concurrency, idempotency, money as integer minor units, migrations,
+    CI gates in .github/workflows/ci.yml, or deployment settings. Lower risk:
+    docs-only and test-only changes that do not weaken a check.
+
+  security_risk_instructions: >-
+    Use synthetic data only. Real customer information, private audit evidence
+    and credentials must never enter this repository. Flag any change that
+    would introduce them or bypass the isolated enterprise database rules.
+
+  path_instructions:
+    - path: "src/**"
+      instructions: |-
+        Follow AGENTS.md and ui-direction.md for layout and shared controls.
+        Preserve AIMSCAMS route semantics, 32px fields and buttons, visible
+        keyboard focus, and concise sentence-case text. Flag new explanatory
+        preview copy, draggable dialogs, or bypasses of ActionButton,
+        PopupSelect and the shared calendar picker.
+    - path: "backend/**"
+      instructions: |-
+        Keep financial and authorization rules independent of HTTP, database
+        and UI frameworks. The API owns mutations; check transactions,
+        isolation, concurrency and idempotency. Money stays in integer minor
+        units. Do not invent financial, regulatory or authorization rules;
+        flag unresolved decisions instead of proposing an implementation.
+    - path: "backend.tests/**"
+      instructions: |-
+        Tests must grow with behavior and cover rejected access and failure
+        paths. Flag skipped, deleted or weakened tests, silenced checks and
+        unfinished stubs used to make a check pass.
+    - path: "tests/**"
+      instructions: |-
+        Preserve desktop and 320px Chromium coverage and the selected axe
+        rules. Flag any removal or weakening of an accessibility or smoke
+        assertion.
+    - path: ".github/workflows/**"
+      instructions: |-
+        These checks are required gates. Flag any removed or weakened check,
+        added deployment, production database access, or committed
+        credentials. CodeRabbit comments are advisory and must not be added
+        as a required status check.
+
+  # One-off agentic changes are disabled: all changes need human review.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+
+  # Warnings here would duplicate the required CI gates; keep them off.
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: "off"
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: "CONSTRAINTS.md"
+        applyTo: "src/**,backend/**,backend.tests/**,backend.integration/**,backend.reporting.integration/**,tests/**,.github/workflows/**"
+      - files: "ui-direction.md"
+        applyTo: "src/**,tests/**"
