@@ -9,6 +9,11 @@ export default function ShellHeader() {
   const { navigate } = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
+  const branchNames = user?.branchNames ?? [];
+  const branchLabel = branchNames.length
+    ? branchNames.length === 1 ? branchNames[0] : `${branchNames.length} assigned branches`
+    : user?.hasAccessToAllBranches ? 'All branches' : 'No branch assigned';
+  const branchTitle = branchNames.length > 1 ? branchNames.join(', ') : branchLabel;
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -38,7 +43,7 @@ export default function ShellHeader() {
           </svg>
           English
         </span>
-        <span className="shell-branch"><Building2 size={16} aria-hidden="true" /><span><span>Branch</span><br /><small>Default branch</small></span></span>
+        {user && <span className="shell-branch" title={branchTitle}><Building2 size={16} aria-hidden="true" /><span><span>Branch</span><br /><small>{branchLabel}</small></span></span>}
         {status === 'authenticated' && user ? (
           <details className="shell-profile" onKeyDown={(event) => {
             if (event.key === 'Escape') {

@@ -13,6 +13,12 @@ export const ALL_PERMISSIONS = [
 
 type SignedInOptions = { name?: string; email?: string | null; permissions?: readonly string[] };
 
+/** Match client list/detail APIs without swallowing the registration-options endpoint. */
+export function isClientRecordUrl(url: URL) {
+  const path = url.pathname;
+  return path === '/api/clients' || (/^\/api\/clients\/[^/]+$/.test(path) && path !== '/api/clients/registration-options');
+}
+
 const organisationSettings = {
   name: 'Synthetic credit union', description: 'Synthetic development data', address: '1 Synthetic street',
   registrationNumber: 'REG-001', licenceNumber: 'LIC-001', taxNumber: 'TIN-001',
@@ -25,9 +31,18 @@ const savingsProductDetail = { id: 'savings-product-1', name: 'Synthetic savings
 const loanAccountDetail = { id: 'loan-1', accountNumber: 'LN-001', clientId: 'client-1', productId: 'loan-product-1', principalMinor: 500000, outstandingMinor: 450000, status: 'Active', createdAt: '2026-11-01T08:00:00Z' };
 const loanApplicationDetail = { id: 'application-1', memberName: 'Synthetic member', productName: 'Synthetic loan product', loanOfficerName: 'Synthetic officer', stage: 'Review', status: 'Pending', tenure: 12, tenurePeriod: 'Months', createdDate: '2026-11-01T08:00:00Z', loanAmount: 500000 };
 
+type DashboardChartFixture = {
+  kind: 'bar' | 'line' | 'donut';
+  state: 'empty' | 'ready' | 'unavailable';
+  labels: string[];
+  series: { label: string; values: string[]; format: 'count' | 'minor-units'; color?: string | null }[];
+  emptyMessage: string | null;
+  reason?: string | null;
+};
+
 export function emptyDashboardReport() {
-  const zeroMetric = (format: 'count' | 'minor-units' = 'count') => ({ state: 'ready', value: '0', format, reason: null });
-  const emptyChart = (kind: 'bar' | 'line' | 'donut') => ({ kind, state: 'empty', labels: [], series: [], emptyMessage: 'No data available yet' });
+  const zeroMetric = (format: 'count' | 'minor-units' = 'count') => ({ state: 'ready' as const, value: '0', format, reason: null });
+  const emptyChart = (kind: 'bar' | 'line' | 'donut'): DashboardChartFixture => ({ kind, state: 'empty', labels: [], series: [], emptyMessage: '0' });
   return {
     generatedAtUtc: '2026-01-01T00:00:00.000Z',
     metrics: {
@@ -48,6 +63,9 @@ export function emptyDashboardReport() {
       memberActivity: emptyChart('donut'),
       loanParticipation: emptyChart('donut'),
       loanDisbursementTrends: emptyChart('bar'),
+      loanDisbursementsByProduct: emptyChart('bar'),
+      loanApplicationsByStage: emptyChart('bar'),
+      loanTransactionsAmount: emptyChart('bar'),
       defaultsByLoanProduct: emptyChart('bar'),
       portfolioAtRisk: emptyChart('bar'),
     },
@@ -56,6 +74,16 @@ export function emptyDashboardReport() {
 
 function syntheticResponse(pathname: string): unknown {
   if (pathname === '/api/auth/me') return { authenticated: true, userId: 'synthetic-user', name: 'Synthetic staff', email: 'staff@example.invalid', permissions: [...ALL_PERMISSIONS] };
+  if (pathname === '/api/clients/registration-options') return {
+    branches: [
+      { id: 'branch-1', name: 'Main Branch', isDefault: true },
+      { id: 'branch-2', name: 'Arusha Branch', isDefault: false },
+    ],
+    membershipPolicies: [
+      { id: 'policy-individual', name: 'Synthetic individual policy', memberType: 'Individual', status: 'Active' },
+      { id: 'policy-group', name: 'Synthetic group policy', memberType: 'Group', status: 'Active' },
+    ],
+  };
   if (pathname === '/api/dashboard/members') return { totalMembers: '0', activeMembers: '0' };
   if (pathname === '/api/dashboard/reports') return emptyDashboardReport();
   if (pathname === '/api/settings/account') return organisationSettings;

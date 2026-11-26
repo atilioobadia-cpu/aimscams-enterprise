@@ -35,7 +35,7 @@ export default function SharesDepositDialog({ onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="shares-deposit-title"
+    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="shares-deposit-title"
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
@@ -47,13 +47,13 @@ export default function SharesDepositDialog({ onClose }: Props) {
         <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Account & client information</legend>
-          <label>Search account *<input type="search" value={searchAccount} onChange={(e) => setSearchAccount(e.target.value)} placeholder="Search for an account" /></label>
+          <label><span className="required-label-text">Search account <span className="required-marker" aria-hidden="true">*</span></span><input type="search" value={searchAccount} onChange={(e) => setSearchAccount(e.target.value)} placeholder="Search for an account" /></label>
           <label>Selected account<input type="text" value={selectedAccount} onChange={(e) => setSelectedAccount(e.target.value)} placeholder="Use the search field above to find and select an account" disabled /></label>
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 1}>
           <legend>Transaction details</legend>
-          <label>Amount *<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
-          <label>Payment method *<select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} required>
+          <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+          <label><span className="required-label-text">Payment method <span className="required-marker" aria-hidden="true">*</span></span><select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} required>
             <option value="">Select option</option>
             <option value="CASH">Cash</option>
             <option value="BANK">Bank transfer</option>

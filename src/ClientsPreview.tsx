@@ -3,7 +3,7 @@ import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
-import { Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
+import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
 import { ActionButton } from './ui/ActionButton';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
@@ -41,9 +41,10 @@ export default function ClientsPreview() {
       .some((value) => value?.toLocaleLowerCase().includes(query));
     return matchesSearch && (!type || client.clientType === type) && (!status || client.status === status);
   });
-  const { visibleRows, pagination, setPage, page, pageSize } = usePagedRows(filteredClients, 'Clients', 'clients');
+  const { visibleRows, pagination, setPage, page, pageSize } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
   const types = [...new Set(clients.map((client) => client.clientType))].sort();
   const statuses = [...new Set(clients.map((client) => client.status))].sort();
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -89,7 +90,8 @@ export default function ClientsPreview() {
       <section className="shell-panel clients-panel" aria-labelledby="clients-title">
         {!loading && !error && (
           <div className="clients-filters">
-            <label className="clients-search">
+            <label className="clients-filter-search">
+              <span className="clients-filter-label">Search</span>
               <span className="clients-search-field">
                 <Search size={16} aria-hidden="true" />
                 <input type="search" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
@@ -100,6 +102,9 @@ export default function ClientsPreview() {
               ariaLabel="Type"
               value={type}
               className="clients-filter-select"
+              floatingMenu
+              menuMaxHeight={360}
+              menuClassName="clients-filter-menu"
               options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: value }))]}
               onChange={(value) => { setType(value); setPage(1); }}
             />
@@ -108,11 +113,14 @@ export default function ClientsPreview() {
               ariaLabel="Status"
               value={status}
               className="clients-filter-select"
+              floatingMenu
+              menuMaxHeight={360}
+              menuClassName="clients-filter-menu"
               options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: value }))]}
               onChange={(value) => { setStatus(value); setPage(1); }}
             />
             <div className="clients-filter-actions">
-              <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}>Clear filters</button>
+              <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
               <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setColumnMenuState((state) => state === 'open' ? 'closing' : 'open')} aria-label="Show or hide columns" aria-expanded={showColumnMenu} title="Columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
@@ -137,7 +145,8 @@ export default function ClientsPreview() {
             ))}
           </fieldset>
         )}
-        <div className="grid-wrap">
+        <div className="clients-grid-area">
+          <div className="grid-wrap clients-table-scroll">
           <table className="data-grid">
               <thead>
                 <tr>
@@ -189,6 +198,7 @@ export default function ClientsPreview() {
                 })}
               </tbody>
           </table>
+          </div>
           {pagination}
         </div>
       </section>

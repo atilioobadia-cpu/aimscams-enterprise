@@ -28,7 +28,7 @@
   transition: color 140ms ease, border-color 140ms ease;
 }
 
-.page-tabs[role="tablist"] > [role="tab"]:hover:not(:disabled) {
+.page-tabs[role="tablist"] > [role="tab"]:hover:not(:disabled):not(.is-active) {
   color: var(--color-text);
 }
 

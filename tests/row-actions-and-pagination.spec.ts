@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { choosePopupOption, choosePopupOptionWithKeyboard, openPopupSelect, popupTrigger } from './helpers/popup-select';
 import { mockSignedIn } from './helpers/session';
 
 type SavingsAccount = {
@@ -8,6 +9,8 @@ type SavingsAccount = {
   accountName: string | null;
   clientId: string;
   productId: string;
+  memberName: string;
+  productName: string;
   type: string;
   status: string;
   createdAt: string;
@@ -20,6 +23,8 @@ function syntheticAccounts(count: number): SavingsAccount[] {
     accountName: `Synthetic savings ${index + 1}`,
     clientId: `client-${index + 1}`,
     productId: 'savings-product-1',
+    memberName: `Member ${index + 1}`,
+    productName: 'Synthetic savings product',
     type: 'Savings',
     status: 'Active',
     createdAt: '2026-11-01T08:00:00Z',
@@ -72,7 +77,10 @@ test('row action menus open with options, support the keyboard, and close safely
   await expect(secondMenu.getByRole('menuitem', { name: 'View savings account SV-002' })).toBeVisible();
   await expect(secondMenu.getByRole('menuitem', { name: 'View savings account SV-001' })).toHaveCount(0);
   await secondMenu.getByRole('menuitem', { name: 'View savings account SV-002' }).click();
-  await expect(page.getByRole('dialog', { name: 'Savings account details' })).toContainText('client-2');
+  const details = page.getByRole('dialog', { name: 'Savings account details' });
+  await expect(details).toContainText('SV-002');
+  await expect(details).toContainText('Member 2');
+  await expect(details).toContainText('Synthetic savings product');
 });
 
 test('an open row action menu has no serious or critical automated accessibility violations', async ({ page }) => {
@@ -95,27 +103,33 @@ test('paginated lists expose the required page sizes and update their rows and c
   await page.goto('/account/saving');
 
   const records = page.locator('section[aria-label="Savings accounts"]');
-  const sizeSelect = page.getByRole('combobox', { name: 'Rows per page for Savings accounts' });
-  await expect(sizeSelect).toBeVisible();
-  await expect(sizeSelect.locator('option')).toHaveText(['10 per page', '20 per page', '50 per page', '100 per page', '500 per page']);
+  const pageSizeLabel = 'Rows per page for Savings accounts';
+  const sizeTrigger = popupTrigger(page, pageSizeLabel);
+  await expect(sizeTrigger).toBeVisible();
+  const { menu } = await openPopupSelect(page, pageSizeLabel);
+  await expect(menu.getByRole('option')).toHaveText(['10 per page', '20 per page', '50 per page', '100 per page', '500 per page']);
+  await expect(menu.getByRole('option', { name: '10 per page', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(sizeTrigger).toHaveAttribute('aria-expanded', 'false');
+
   await expect(records.locator('tbody tr')).toHaveCount(10);
   await expect(page.getByText('1–10 of 12')).toBeVisible();
 
-  await sizeSelect.selectOption('20');
+  await choosePopupOptionWithKeyboard(page, pageSizeLabel, '20 per page');
   await expect(records.locator('tbody tr')).toHaveCount(12);
   await expect(page.getByText('1–12 of 12')).toBeVisible();
 
-  await sizeSelect.selectOption('50');
+  await choosePopupOption(page, pageSizeLabel, '50 per page');
   await expect(records.locator('tbody tr')).toHaveCount(12);
-  await expect(sizeSelect).toHaveValue('50');
+  await expect(sizeTrigger).toContainText('50 per page');
 
-  await sizeSelect.selectOption('100');
-  await expect(sizeSelect).toHaveValue('100');
+  await choosePopupOption(page, pageSizeLabel, '100 per page');
+  await expect(sizeTrigger).toContainText('100 per page');
 
-  await sizeSelect.selectOption('500');
-  await expect(sizeSelect).toHaveValue('500');
+  await choosePopupOption(page, pageSizeLabel, '500 per page');
+  await expect(sizeTrigger).toContainText('500 per page');
 
-  await sizeSelect.selectOption('10');
+  await choosePopupOption(page, pageSizeLabel, '10 per page');
   await expect(records.locator('tbody tr')).toHaveCount(10);
   await expect(page.getByText('1–10 of 12')).toBeVisible();
 });

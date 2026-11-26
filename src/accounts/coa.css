@@ -2,16 +2,17 @@
 .coa-editor .ui-modal-body { padding: var(--space-4); }
 .coa-form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
 .coa-form legend { grid-column: 1 / -1; width: 100%; margin-bottom: var(--space-1); padding: 0 0 var(--space-2); border-bottom: 1px solid var(--color-border); color: var(--color-text); font-weight: 600; }
-.coa-form label { display: grid; align-content: start; gap: var(--space-1); min-width: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
-.coa-form input, .coa-form textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-input); color: var(--color-text); }
+.coa-form label, .coa-form .coa-field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.coa-form input:not([type="checkbox"]), .coa-form textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-input); color: var(--color-text); }
 .coa-form textarea { min-height: 84px; padding: var(--space-2); resize: vertical; }
 .coa-form .coa-field-full { grid-column: 1 / -1; }
+.coa-form .coa-check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); }
 .coa-form-error { grid-column: 1 / -1; margin: 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-danger); color: var(--color-danger); }
 
 .coa-tree-scroll { overflow-x: auto; }
 .coa-table-header, .coa-tree-row {
   display: grid;
-  grid-template-columns: minmax(380px, 2.2fr) minmax(82px, 0.55fr) minmax(92px, 0.65fr) minmax(150px, 1fr) minmax(150px, 1fr);
+  grid-template-columns: minmax(380px, 2.2fr) minmax(82px, 0.55fr) minmax(92px, 0.65fr) minmax(150px, 1fr) minmax(150px, 1fr) 44px;
   align-items: center;
   min-width: 950px;
   padding: 0 var(--space-4);
@@ -41,6 +42,7 @@
 .coa-tree-code, .coa-tree-type, .coa-tree-balance { color: var(--color-text-muted); font-size: var(--font-size-small); text-align: right; }
 .coa-tree-type { text-align: center; }
 .coa-tree-balance.is-empty { text-align: center; }
+.coa-tree-actions { display: flex; justify-content: center; }
 
 /* Keep expand and account-name controls visually distinct from action buttons. */
 .shell-main .coa-tree-row .coa-tree-toggle,

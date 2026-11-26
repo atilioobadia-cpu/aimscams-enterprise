@@ -18,6 +18,9 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<PasswordResetGrant> PasswordResetGrants => Set<PasswordResetGrant>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<MembershipPolicy> MembershipPolicies => Set<MembershipPolicy>();
+    public DbSet<CreditProductPolicy> CreditProductPolicies => Set<CreditProductPolicy>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<SavingsAccount> SavingsAccounts => Set<SavingsAccount>();
     public DbSet<Loan> Loans => Set<Loan>();
     public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
@@ -224,6 +227,37 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(c => new { c.InstitutionId, c.ReferenceNo }).IsUnique();
             entity.HasIndex(c => new { c.InstitutionId, c.Status });
             entity.HasIndex(c => new { c.InstitutionId, c.ClientType });
+            entity.HasOne<MembershipPolicy>().WithMany().HasForeignKey(c => c.MembershipPolicyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<MembershipPolicy>(entity =>
+        {
+            entity.HasKey(policy => policy.Id);
+            entity.Property(policy => policy.Name).HasMaxLength(128).IsRequired();
+            entity.Property(policy => policy.Code).HasMaxLength(64).IsRequired();
+            entity.Property(policy => policy.Description).HasMaxLength(512);
+            entity.Property(policy => policy.Status).HasMaxLength(16).IsRequired();
+            entity.Property(policy => policy.MemberType).HasMaxLength(24).IsRequired();
+            entity.Property(policy => policy.VerificationType).HasMaxLength(64);
+            entity.HasIndex(policy => new { policy.InstitutionId, policy.Code }).IsUnique();
+            entity.HasIndex(policy => new { policy.InstitutionId, policy.Name }).IsUnique();
+        });
+        builder.Entity<CreditProductPolicy>(entity =>
+        {
+            entity.HasKey(policy => policy.Id);
+            entity.Property(policy => policy.Code).HasMaxLength(64).IsRequired();
+            entity.Property(policy => policy.Name).HasMaxLength(128).IsRequired();
+            entity.Property(policy => policy.Status).HasMaxLength(16).IsRequired();
+            entity.Property(policy => policy.Description).HasMaxLength(512);
+            entity.Property(policy => policy.ContentJson).HasColumnType("jsonb");
+            entity.HasIndex(policy => new { policy.InstitutionId, policy.Code }).IsUnique();
+            entity.HasIndex(policy => new { policy.InstitutionId, policy.Status });
+        });
+        builder.Entity<Holiday>(entity =>
+        {
+            entity.HasKey(holiday => holiday.Id);
+            entity.Property(holiday => holiday.Name).HasMaxLength(128).IsRequired();
+            entity.HasIndex(holiday => new { holiday.InstitutionId, holiday.HolidayDate });
+            entity.HasOne<Branch>().WithMany().HasForeignKey(holiday => holiday.BranchId).OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<AuditEvent>(entity =>
         {
@@ -315,10 +349,16 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(ledger => ledger.Name).HasMaxLength(128).IsRequired();
             entity.Property(ledger => ledger.Code).HasMaxLength(32).IsRequired();
             entity.Property(ledger => ledger.Description).HasMaxLength(512);
+            entity.Property(ledger => ledger.OpeningBalanceDc).HasMaxLength(8).IsRequired();
+            entity.Property(ledger => ledger.Notes).HasMaxLength(2048);
             entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.Code });
             entity.HasIndex(ledger => new { ledger.InstitutionId, ledger.GroupId });
             entity.HasOne<CoaGroup>().WithMany().HasForeignKey(ledger => ledger.GroupId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CashBankAccount>().WithMany().HasForeignKey(ledger => ledger.BankCashAccountId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<AccountingCategory>().WithMany().HasForeignKey(ledger => ledger.CategoryId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
         builder.Entity<FinancialYear>(entity =>
         {

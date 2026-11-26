@@ -39,14 +39,16 @@ test('dashboard renders clean layout without banned text', async ({ page }, test
   await expect(page.locator('.dashboard-metric-card')).toHaveCount(4);
 
   await page.getByRole('tab', { name: 'Members' }).click();
-  await expect(page.getByRole('heading', { name: 'Member Growth' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Member Activity' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Loan Participation' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Members Growth (Cumulative)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New vs Recurring Members' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Registered Users Over Time' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Churned Members by Gender' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Loans' }).click();
-  await expect(page.getByRole('heading', { name: 'Loan Disbursement Trends' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Defaults by Loan Product' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Portfolio at Risk (PAR)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Disbursements by Product' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan Application Stages' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan Transactions Amount: Disbursements vs Repayments' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan Product Insights' })).toBeVisible();
 
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-clean.png'), fullPage: true });
@@ -71,21 +73,11 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
       ],
       emptyMessage: null,
     };
-    draft.charts.memberActivity = {
-      kind: 'donut', state: 'ready', labels: ['Active', 'Inactive'],
-      series: [{ label: 'Members', values: ['9', '3'], format: 'count', color: '#0F766E,#C45B45' }],
-      emptyMessage: null,
-    };
-    draft.charts.loanParticipation = {
-      kind: 'donut', state: 'ready', labels: ['With active loans', 'Without active loans'],
-      series: [{ label: 'Members', values: ['4', '8'], format: 'count', color: '#0F766E,#334155' }],
-      emptyMessage: null,
-    };
-    draft.charts.loanDisbursementTrends = {
+    draft.charts.loanTransactionsAmount = {
       kind: 'bar', state: 'ready', labels: ['Dec', 'Jan', 'Feb'],
       series: [
-        { label: 'Disbursed amount', values: ['10000000', '25000000', '5000000'], format: 'minor-units', color: '#0F766E' },
-        { label: 'Disbursement count', values: ['1', '2', '0'], format: 'count', color: '#C45B45' },
+        { label: 'Disbursements', values: ['10000000', '25000000', '5000000'], format: 'minor-units', color: '#0F766E' },
+        { label: 'Repayments', values: ['1', '2', '0'], format: 'count', color: '#C45B45' },
       ],
       emptyMessage: null,
     };
@@ -94,17 +86,19 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
   await page.goto('/dashboard');
 
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' }).locator('.dashboard-metric-value')).toHaveText('12');
-  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Loans disbursed' }).locator('.dashboard-metric-value')).toHaveText('3');
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Clients in arrears' }).locator('.dashboard-metric-value')).toHaveText('0');
 
   await page.getByRole('tab', { name: 'Members' }).click();
-  await expect(page.locator('[aria-label="Member Growth chart"]')).toBeVisible();
-  await expect(page.locator('[aria-label="Member Activity chart"]')).toBeVisible();
-  await expect(page.locator('[aria-label="Loan Participation chart"]')).toBeVisible();
+  await expect(page.locator('[aria-label="Registered Users Over Time chart"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New vs Recurring Members' })).toBeVisible();
+  await expect(page.locator('.dashboard-chart-panel').filter({ has: page.getByRole('heading', { name: 'New vs Recurring Members' }) })).toContainText('Data unavailable');
 
   await page.getByRole('tab', { name: 'Loans' }).click();
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Loans disbursed' }).locator('.dashboard-metric-value')).toHaveText('3');
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Amount disbursed' }).locator('.dashboard-metric-value')).toHaveText('TZS 1,234,567');
-  await expect(page.locator('[aria-label="Loan Disbursement Trends chart"]')).toBeVisible();
-  const chart = page.getByRole('img', { name: 'Loan Disbursement Trends chart' });
+  const chartTitle = 'Loan Transactions Amount: Disbursements vs Repayments chart';
+  await expect(page.locator(`[aria-label="${chartTitle}"]`)).toBeVisible();
+  const chart = page.getByRole('img', { name: chartTitle });
   const groups = chart.locator('.dashboard-chart-group');
   await expect(groups).toHaveCount(3);
   for (const [index, period, amount, compact, count] of [
@@ -115,14 +109,14 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
     const group = groups.nth(index);
     await expect(group.locator('.dashboard-chart-bar-wrap')).toHaveCount(1);
     await expect(group.locator('.dashboard-chart-bar-wrap')).toHaveAttribute(
-      'title', `${period} · Disbursed amount: TZS ${amount} · Disbursement count: ${count}`,
+      'title', `${period} · Disbursements: TZS ${amount} · Repayments: ${count}`,
     );
     await expect(group.locator('.dashboard-chart-bar-value')).toHaveText(compact);
-    await expect(group.getByText(`Disbursement count: ${count}`, { exact: true })).toBeVisible();
+    await expect(group.getByText(`Repayments: ${count}`, { exact: true })).toBeVisible();
   }
-  const values = page.getByRole('table', { name: 'Loan Disbursement Trends values' });
+  const values = page.getByRole('table', { name: 'Loan Transactions Amount: Disbursements vs Repayments values' });
   await expect(values).toContainText('TZS 100,000');
-  await expect(values).toContainText('Disbursement count');
+  await expect(values).toContainText('Repayments');
 
   await page.getByRole('tab', { name: 'Overview' }).click();
   await expect(page.getByRole('heading', { name: 'Funds In vs Funds Out' })).toBeVisible();
@@ -141,7 +135,7 @@ test('distinguishes unavailable charts from an empty scoped report', async ({ pa
   const report = emptyDashboardReport();
   const unavailable = {
     kind: 'bar', state: 'unavailable', labels: [], series: [],
-    emptyMessage: 'No data available yet', reason: 'Synthetic unavailable reason',
+    emptyMessage: 'Data unavailable', reason: 'Synthetic unavailable reason',
   };
   Object.assign(report.charts.fundsInVsFundsOut, unavailable);
   await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
@@ -149,8 +143,9 @@ test('distinguishes unavailable charts from an empty scoped report', async ({ pa
   const unavailablePanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Funds In vs Funds Out' }) });
   const emptyPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Total Savings, Shares & Loans' }) });
   await expect(unavailablePanel).toContainText('Data unavailable');
-  await expect(unavailablePanel).not.toContainText('No data available yet');
-  await expect(emptyPanel).toContainText('No data available yet');
+  await expect(unavailablePanel).not.toContainText('0');
+  await expect(emptyPanel).toContainText('0');
+  await expect(emptyPanel.getByRole('status', { name: '0 records' })).toBeVisible();
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' })).toContainText('0');
 });
 
@@ -185,7 +180,7 @@ for (const [status, message] of [
     await page.goto('/dashboard');
     await expect(page.getByText(message)).toBeVisible();
     await expect(page.locator('.dashboard-metric-value').filter({ hasText: '0' })).toHaveCount(0);
-    await expect(page.getByText('No data available yet')).toHaveCount(0);
+    await expect(page.locator('.dashboard-chart-empty')).toHaveCount(0);
   });
 }
 

@@ -19,6 +19,7 @@ const ROLE_COLUMNS = [
   { key: 'name', label: 'Role name' },
   { key: 'displayName', label: 'Display name' },
   { key: 'permissions', label: 'Permissions' },
+  { key: 'source', label: 'Status' },
   { key: 'actions', label: 'Actions' },
 ] as const;
 
@@ -28,6 +29,7 @@ type RoleView = {
   displayName: string | null;
   description: string | null;
   permissions: string[];
+  isTemplate?: boolean;
 };
 
 const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: string }[] }[] = [
@@ -147,12 +149,27 @@ export default function RoleManagementPage() {
 
   const [saving, setSaving] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const visibleRoleCatalog = useMemo<RoleView[]>(() => {
+    const savedNames = new Set(roles.map((role) => role.name.trim().toLowerCase()));
+    const saved = roles.map((role) => ({ ...role, isTemplate: false }));
+    const templates = STANDARD_ROLE_TEMPLATES
+      .filter((template) => !savedNames.has(template.name.toLowerCase()))
+      .map((template) => ({
+        id: `template:${template.name}`,
+        name: template.name,
+        displayName: template.name,
+        description: 'Recommended least-privilege role template; not yet saved.',
+        permissions: template.permissions,
+        isTemplate: true,
+      }));
+    return [...saved, ...templates].sort((a, b) => a.name.localeCompare(b.name));
+  }, [roles]);
   const filteredRoles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return roles;
-    return roles.filter((role) => [role.name, role.displayName ?? '', role.description ?? '', ...role.permissions].join(' ').toLowerCase().includes(term));
-  }, [roles, search]);
-  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredRoles, 'Roles', 'roles');
+    if (!term) return visibleRoleCatalog;
+    return visibleRoleCatalog.filter((role) => [role.name, role.displayName ?? '', role.description ?? '', role.isTemplate ? 'template not saved' : 'saved', ...role.permissions].join(' ').toLowerCase().includes(term));
+  }, [visibleRoleCatalog, search]);
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredRoles, 'Roles', 'roles', { showBoundaryControls: true });
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -324,12 +341,20 @@ export default function RoleManagementPage() {
         trail={[{ label: 'Settings' }, { label: 'Roles' }]}
         actions={<><ActionButton type="button" icon={<ShieldCheck />} className="button-secondary" disabled={loading || !!error || forbidden || seedingRoles} onClick={() => setShowTemplateConfirm(true)}>Add standard roles</ActionButton><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New role</ActionButton></>}
       />
-      <section className="shell-panel" aria-label="Role management">
+      <section className="shell-panel clients-panel role-panel" aria-label="Role management">
         {!forbidden && !error && !loading && <>
-          <div className="clients-filters accounts-list-filters role-list-filters">
-            <label className="clients-search accounts-search"><span className="visually-hidden">Search roles</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
-            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</ActionButton>
-            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="roles-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+          <div className="clients-filters role-list-filters">
+            <label className="clients-filter-search">
+              <span className="clients-filter-label">Search</span>
+              <span className="clients-search-field">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" aria-label="Search roles" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              </span>
+            </label>
+            <div className="clients-filter-actions">
+              <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setPage(1); }}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
+              <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="roles-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+            </div>
           </div>
           <ColumnVisibilityMenu open={showColumnMenu} id="roles-columns">{ROLE_COLUMNS.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
         </>}
@@ -341,24 +366,28 @@ export default function RoleManagementPage() {
         ) : loading ? (
           <LoadingState label="Loading roles…" />
         ) : (
-          <div className="branch-table-wrap">
-            <table className="branch-table">
-              <caption className="visually-hidden">Roles</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="ui-serial-number">S/N</th>
-                  {ROLE_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRows.map((r, index) => (
-                  <tr key={r.id}>
-                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+          <div className="clients-grid-area role-grid-area">
+            <div className="grid-wrap clients-table-scroll">
+              <table className="data-grid role-list-table">
+                <caption className="visually-hidden">Roles</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="clients-serial-heading">S/N</th>
+                    {ROLE_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((r, index) => (
+                    <tr key={r.id}>
+                      <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
                     {visibleColumns.has('name') && <th scope="row">{r.name}</th>}
                     {visibleColumns.has('displayName') && <td>{r.displayName || r.name}</td>}
-                    {visibleColumns.has('permissions') && <td>{r.permissions.length}</td>}
+                    {visibleColumns.has('permissions') && <td>
+                      {r.permissions.length ? <details className="role-permissions-preview"><summary>{r.permissions.length} grants</summary><ul>{r.permissions.map((permission) => <li key={permission}><code>{permission}</code></li>)}</ul></details> : <span className="role-no-permissions">No staff permissions</span>}
+                    </td>}
+                    {visibleColumns.has('source') && <td><span className={r.isTemplate ? 'role-source role-source-template' : 'role-source'}>{r.isTemplate ? 'Not created' : 'Active'}</span></td>}
                     {visibleColumns.has('actions') && <td>
-                      <span className="resource-row-actions">
+                      {r.isTemplate ? <span className="role-template-hint">Add standard roles to activate</span> : <span className="resource-row-actions">
                         <RowActionsMenu
                           ariaLabel={`Actions for role ${r.name}`}
                           items={[{
@@ -371,13 +400,14 @@ export default function RoleManagementPage() {
                             onSelect: () => setPendingDelete(r),
                           }] : [])]}
                         />
-                      </span>
+                      </span>}
                     </td>}
                   </tr>
                 ))}
-                {visibleRows.length === 0 && <tr><td colSpan={ROLE_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="role-empty-cell">{search ? 'No roles match this search.' : 'No roles are configured.'}</td></tr>}
-              </tbody>
-            </table>
+                  {visibleRows.length === 0 && <tr><td colSpan={ROLE_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="grid-empty role-empty-cell">{search ? 'No roles match this search.' : 'No roles or standard templates are available.'}</td></tr>}
+                </tbody>
+              </table>
+            </div>
             {pagination}
           </div>
         )}
@@ -404,8 +434,8 @@ export default function RoleManagementPage() {
           {tab === 'details' && (
             <fieldset className="role-form-details">
               <legend>Details</legend>
-              <label>Name *<input className="input" value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
-              <label>Display Name *<input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
+              <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input className="input" value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
+              <label><span className="required-label-text">Display Name <span className="required-marker" aria-hidden="true">*</span></span><input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
               <label className="role-field-full">Role description<textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
             </fieldset>
           )}

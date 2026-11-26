@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './staff-access.css';
 import { clearCsrfToken, csrfHeaders } from './api/csrf';
-import logo from './assets/mfsl_logo.png';
 import { useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
 
@@ -520,7 +519,7 @@ export default function StaffAccess() {
       <main className="access-main">
         <div className="access-shell">
           <div className="access-banner access-banner--centered">
-            <a className="access-brand" href="/"><img src={logo} alt="MFSL" className="access-logo access-logo--large" /></a>
+            <a className="access-brand" href="/" aria-label="Mafanikio home"><span role="img" aria-label="Mafanikio" className="access-logo access-logo--large" /></a>
           </div>
           <section className="access-card" aria-labelledby="access-title">
             <h1 id="access-title" style={{ textAlign: 'center' }}>Login</h1>

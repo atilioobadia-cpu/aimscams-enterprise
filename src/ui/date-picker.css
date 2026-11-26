@@ -55,6 +55,9 @@
 
 .ui-date-picker-heading { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; gap: 8px; margin-bottom: 10px; }
 .ui-date-picker-heading strong { text-align: center; font-size: 14px; font-weight: 600; }
+.ui-date-picker-month-year { display: grid; grid-template-columns: minmax(0, 1fr) 82px; min-width: 0; gap: 4px; }
+.ui-date-picker-month-year select { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; padding: 0 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius, 0); background: var(--color-surface-2); color: var(--color-text); font: inherit; font-size: var(--font-size-small); }
+.ui-date-picker-month-year select:focus-visible { border-color: var(--color-blue); outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .ui-date-picker-popover .ui-date-picker-nav { display: grid; width: 32px; height: 32px; min-height: 32px; place-items: center; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--color-text); cursor: pointer; }
 .ui-date-picker-popover .ui-date-picker-nav:hover { border-color: var(--color-border); background: var(--color-hover); color: var(--color-blue); }
 .ui-date-picker-weekdays,
@@ -74,6 +77,16 @@
 .ui-date-picker-footer { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-border); }
 .ui-date-picker-popover .ui-date-picker-text-action { min-height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 0; background: transparent; color: var(--color-blue); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .ui-date-picker-popover .ui-date-picker-text-action:hover { border-color: var(--color-border); background: var(--color-hover); color: var(--color-blue); }
+
+.ui-date-picker .ui-date-picker-trigger { height: 32px; font-size: var(--font-size-small); }
+.ui-date-picker-popover { width: min(288px, calc(100vw - 16px)); padding: 10px; color-scheme: light; }
+.ui-date-picker-heading { grid-template-columns: 28px 1fr 28px; gap: 6px; margin-bottom: 8px; }
+.ui-date-picker-month-year { grid-template-columns: minmax(0, 1fr) 72px; }
+.ui-date-picker-month-year select,
+.ui-date-picker-popover .ui-date-picker-nav { height: 32px; min-height: 32px; }
+.ui-date-picker-weekdays span { height: 24px; }
+.ui-date-picker-days { gap: 2px; }
+.ui-date-picker-popover .ui-date-picker-day { height: 29px; min-height: 29px; }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-date-picker-popover { animation-duration: 1ms; }

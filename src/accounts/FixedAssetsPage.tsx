@@ -89,11 +89,11 @@ export default function FixedAssetsPage() {
       >
         <fieldset className="asset-editor-form">
                 <legend>Asset details</legend>
-                <label>Asset name *<input type="text" required placeholder="Enter asset name" /></label>
-                <label>Asset / invoice number *<input type="text" required placeholder="FA-0001" /></label>
-                <label htmlFor="asset-purchase-date">Asset purchase date *<DatePicker id="asset-purchase-date" required /></label>
-                <label htmlFor="asset-entry-date">Asset entry date *<DatePicker id="asset-entry-date" required /></label>
-                <label>Asset value *<input type="number" defaultValue="0" required placeholder="Enter asset value" /></label>
+                <label><span className="required-label-text">Asset name <span className="required-marker" aria-hidden="true">*</span></span><input type="text" required placeholder="Enter asset name" /></label>
+                <label><span className="required-label-text">Asset / invoice number <span className="required-marker" aria-hidden="true">*</span></span><input type="text" required placeholder="FA-0001" /></label>
+                <label htmlFor="asset-purchase-date"><span className="required-label-text">Asset purchase date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker id="asset-purchase-date" required /></label>
+                <label htmlFor="asset-entry-date"><span className="required-label-text">Asset entry date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker id="asset-entry-date" required /></label>
+                <label><span className="required-label-text">Asset value <span className="required-marker" aria-hidden="true">*</span></span><input type="number" defaultValue="0" required placeholder="Enter asset value" /></label>
                 <PopupSelect ariaLabel="Asset type" label="Asset type *" value="" options={[{ value: '', label: 'Asset type options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
                 <PopupSelect ariaLabel="Asset status" label="Asset status *" value={assetStatus} options={[
                   { value: '', label: 'Select asset status' },

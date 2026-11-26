@@ -580,7 +580,7 @@ export default function LoanApplicationsPage() {
             <form id="loan-application-form" onSubmit={handleSubmit}>
               <fieldset className="loan-application-fields" hidden={step !== 0}>
                 <legend>Application details</legend>
-                <div className="loan-application-field"><span>Client/Member *</span>
+                <div className="loan-application-field"><span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect
                     ariaLabel="Client or member"
                     value={clientId}
@@ -595,7 +595,7 @@ export default function LoanApplicationsPage() {
                     floatingMenu
                   />
                 </div>
-                <div className="loan-application-field"><span>Product *</span>
+                <div className="loan-application-field"><span>Product <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect
                     ariaLabel="Loan product"
                     value={productId}
@@ -620,12 +620,12 @@ export default function LoanApplicationsPage() {
                   />
                 </div>
                 {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TSh {selectedProduct.minimumLoanAmount.toLocaleString()}–{selectedProduct.maximumLoanAmount.toLocaleString()} · {selectedProduct.tenureMin}–{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLocaleLowerCase()}</p>}
-                <label>Principal Amount (TSh) *<input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
-                <label>Tenure *<input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
+                <label><span className="required-label-text">Principal Amount (TSh) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
+                <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Tenure period</span>
                   <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} />
                 </div>
-                <label>Interest Rate *<input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} required /></label>
+                <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Interest rate period</span>
                   <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
                 </div>
@@ -701,19 +701,19 @@ export default function LoanApplicationsPage() {
               {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}
               {formOptionsError && <ErrorState message={formOptionsError} onRetry={() => void loadFormOptions()} />}
               {formError && <p className="form-error" role="alert">{formError}</p>}
-              <div className="loan-application-actions">
-                <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeApplicationForm}>Cancel</ActionButton>
-                <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-                {step < sections.length - 1 ? (
-                  <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
-                ) : (
-                  <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
-                    {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save application'}
-                  </ActionButton>
-                )}
-              </div>
             </form>
           </div>
+          <footer className="loan-wizard-footer">
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeApplicationForm}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
+            {step < sections.length - 1 ? (
+              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
+            ) : (
+              <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
+                {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save application'}
+              </ActionButton>
+            )}
+          </footer>
         </dialog>
       )}
     </>

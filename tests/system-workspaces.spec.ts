@@ -1,65 +1,84 @@
-import { expect, test } from '@playwright/test';
-import {
-  localSourceLabel,
-  readOnlySourceLabel,
-  workspaceExpectations,
-} from './helpers/expectations';
+import { expect, test, type Page } from '@playwright/test';
+import { workspaceExpectations } from './helpers/expectations';
+import { choosePopupOption, popupTrigger } from './helpers/popup-select';
 import { chooseRowAction } from './helpers/row-actions';
 import { mockSignedIn } from './helpers/session';
 
+type CoaGroup = {
+  id: string;
+  name: string;
+  code: string;
+  groupType: string;
+  parentGroupId: string | null;
+  sortOrder: number;
+};
+
+type CoaLedger = {
+  id: string;
+  name: string;
+  code: string;
+  groupId: string;
+  description: string | null;
+  isActive: boolean;
+  openingBalanceMinorUnits?: number | null;
+  openingBalanceDc?: string;
+};
+
+const assetGroup: CoaGroup = {
+  id: 'group-assets',
+  name: 'Assets',
+  code: '1000',
+  groupType: 'Asset',
+  parentGroupId: null,
+  sortOrder: 1,
+};
+
+const cashLedger: CoaLedger = {
+  id: 'ledger-cash',
+  name: 'Synthetic ledger',
+  code: 'GL-001',
+  groupId: 'group-assets',
+  description: null,
+  isActive: true,
+  openingBalanceMinorUnits: 100000,
+  openingBalanceDc: 'Debit',
+};
+
+async function mockChartGet(page: Page, groups: CoaGroup[], ledgers: CoaLedger[]) {
+  await page.route((url) => url.pathname === '/api/accounting/groups', (route) =>
+    route.fulfill({ json: groups }));
+  await page.route((url) => url.pathname === '/api/accounting/ledgers', (route) =>
+    route.fulfill({ json: ledgers }));
+}
+
 test.describe('System workspace coverage', () => {
-  test('synthetic workspaces label their data source and expose the right controls', async ({ page }) => {
+  test('system pages render their current surfaces without stale source labels', async ({ page }) => {
     test.setTimeout(120_000);
     expect(workspaceExpectations).toHaveLength(26);
     await mockSignedIn(page);
 
     for (const workspace of workspaceExpectations) {
-      // Open each workspace and verify its page title and synthetic data label.
       await page.goto(workspace.path);
       await expect(page.getByRole('heading', { name: workspace.title, level: 1, exact: true })).toBeVisible({ timeout: 20_000 });
-      await expect(page.locator('.ui-data-source')).toHaveText(
-        workspace.source === 'local' ? localSourceLabel : readOnlySourceLabel,
-      );
+      await expect(page.locator('.ui-data-source')).toHaveCount(0);
+      await expect(page.locator('main section, main [role="region"]').first()).toBeVisible();
 
-      // Every workspace renders its seeded records in a labelled section.
-      const records = page.locator(`section[aria-label="${workspace.title} records"]`);
-      await expect(records).toBeVisible();
-      await expect(records.locator('tbody tr').first()).toBeVisible();
-
-      // Every grid exposes row actions through a three-dot trigger. Read-only
-      // grids only offer View when that menu is opened.
-      const trigger = records.locator('button[aria-label^="Actions for "]').first();
-      await expect(trigger).toBeVisible();
-      await trigger.click();
-      const menu = page.getByRole('menu', { name: await trigger.getAttribute('aria-label') ?? '' });
-      await expect(menu.getByRole('menuitem', { name: /^View / })).toBeVisible();
-
-      if (workspace.source === 'readOnly' || !workspace.newLabel) {
-        await expect(page.locator('.ui-page-actions button')).toHaveCount(0);
-        await expect(menu.getByRole('menuitem', { name: /^Edit / })).toHaveCount(0);
-        await expect(menu.getByRole('menuitem', { name: /^Delete / })).toHaveCount(0);
-      } else {
-        // Editable local workspaces expose their specific create action and row actions.
-        await expect(page.getByRole('button', { name: workspace.newLabel, exact: true })).toBeVisible();
-        await expect(menu.getByRole('menuitem', { name: /^Edit / })).toBeVisible();
-        await expect(menu.getByRole('menuitem', { name: /^Delete / })).toBeVisible();
+      if (workspace.path === '/transaction/teller-transaction') {
+        await expect(page.getByRole('tab', { name: 'New Transaction' })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('button', { name: 'Client Transaction' })).toBeVisible();
       }
-      await page.keyboard.press('Escape');
+      if (workspace.path === '/accounting/chart-of-accounts') {
+        await expect(page.getByRole('button', { name: 'Add group' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add ledger' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Manage categories' })).toBeDisabled();
+      }
     }
   });
 
-  test('read-only transaction grids expose source-aligned headers', async ({ page }) => {
+  test('transaction and accounting registers expose current column labels', async ({ page }) => {
     await mockSignedIn(page);
-    const cases = [
-      {
-        path: '/transaction/teller-transaction',
-        title: 'Teller transactions',
-        headers: [
-          'Transaction Id', 'Transaction Date', 'Transaction Type', 'Product Name',
-          'Client Name', 'Account Name', 'Account Number', 'Ledger',
-          'Debit (TSh minor units)', 'Credit (TSh minor units)', 'Balance (TSh minor units)', 'Status',
-        ],
-      },
+
+    const tableCases = [
       {
         path: '/transaction/all-transaction',
         title: 'All transactions',
@@ -73,17 +92,9 @@ test.describe('System workspace coverage', () => {
         path: '/transaction/online-transaction',
         title: 'Online transactions',
         headers: [
-          'Creation Date', 'Client Name', 'Account Number', 'TransactionReferenceID',
+          'Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID',
           'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled',
-          'Amount (TSh minor units)',
-        ],
-      },
-      {
-        path: '/accounting/chart-of-accounts',
-        title: 'Chart of accounts',
-        headers: [
-          'Account Name', 'Code', 'Type', 'O/P Balance (TSh minor units)',
-          'C/L Balance (TSh minor units)', 'Category', 'Status',
+          'Amount (TSh)',
         ],
       },
       {
@@ -91,102 +102,145 @@ test.describe('System workspace coverage', () => {
         title: 'Entries',
         headers: [
           'Date', 'Entry ID', 'Details', 'Entry Type', 'Status', 'Ledger Code',
-          'Ledger Name', 'Debit (TSh minor units)', 'Credit (TSh minor units)',
+          'Ledger Name', 'Debit (TSh)', 'Credit (TSh)',
         ],
       },
     ];
 
-    for (const item of cases) {
+    for (const item of tableCases) {
       await page.goto(item.path);
       await expect(page.getByRole('heading', { name: item.title, level: 1, exact: true })).toBeVisible({ timeout: 20_000 });
       for (const header of item.headers) {
         await expect(page.getByRole('columnheader', { name: header, exact: true })).toHaveCount(1);
       }
     }
+
+    await page.goto('/transaction/teller-transaction');
+    await expect(page.getByRole('heading', { name: 'Teller transactions', level: 1 })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Teller workspace' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'New Transaction' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'History' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Requests' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose Category', level: 3 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Client Transaction' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'General Ledger' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Till Administration' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bulk Transaction' })).toBeVisible();
+
+    await page.goto('/accounting/chart-of-accounts');
+    await expect(page.locator('.coa-table-header span')).toHaveText([
+      'Account Name', 'Code', 'Type', 'O/P Balance (TSh)', 'C/L Balance (TSh)', 'Actions',
+    ]);
   });
 
-  test('chart of accounts paginates its eleven seeded records', async ({ page }) => {
+  test('chart of accounts renders the API-backed hierarchy and ledger statements', async ({ page }) => {
     await mockSignedIn(page);
+    await mockChartGet(page, [assetGroup], [cashLedger]);
 
-    // Open the chart of accounts and inspect the first page of seeded rows.
     await page.goto('/accounting/chart-of-accounts');
-    const records = page.locator('section[aria-label="Chart of accounts records"]');
-    const rows = records.locator('tbody tr');
-    await expect(rows).toHaveCount(10);
-    await expect(rows.first()).toContainText('GL-001');
-    await expect(page.getByText('1–10 of 11')).toBeVisible();
+    const chart = page.getByRole('region', { name: 'Chart of accounts' });
+    await expect(chart).toBeVisible();
+    await expect(popupTrigger(page, 'Accounting period')).toContainText('01-Jan-2026 to 31-Dec-2026');
+    await expect(chart.getByText('Assets', { exact: true })).toBeVisible();
+    await expect(chart.getByRole('button', { name: 'Expand Assets' })).toBeVisible();
 
-    // Move to the second page and verify the remaining record and disabled Next.
-    const pages = page.getByRole('navigation', { name: 'Chart of accounts pages' });
-    await pages.getByRole('button', { name: 'Next' }).click();
-    await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText('GL-011');
-    await expect(page.getByText('11–11 of 11')).toBeVisible();
-    await expect(pages.getByRole('button', { name: 'Previous' })).toBeEnabled();
-    await expect(pages.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await chart.getByRole('button', { name: 'Expand Assets' }).click();
+    await expect(chart.getByRole('button', { name: 'Open statement for Synthetic ledger' })).toBeVisible();
+    await expect(chart.getByText('GL-001')).toBeVisible();
+    await expect(chart.getByText('Ledger', { exact: true })).toBeVisible();
+    await expect(chart.getByText('TSh 1,000.00 Dr')).toBeVisible();
 
-    // Filtering resets pagination to the single matching record.
-    await page.getByRole('searchbox', { name: 'Search Chart of accounts' }).fill('GL-011');
-    await expect(rows).toHaveCount(1);
-    await expect(page.getByText('1–1 of 1')).toBeVisible();
+    await chart.getByRole('button', { name: 'Open statement for Synthetic ledger' }).click();
+    const statement = page.getByRole('region', { name: 'Ledger statement' });
+    await expect(statement.getByRole('heading', { name: 'Ledger Statement' })).toBeVisible();
+    await expect(statement).toContainText('Ledger Statement for [GL-001] Synthetic ledger');
+    await expect(statement.getByText('Ledger statements are not connected yet.')).toBeVisible();
+    await statement.getByRole('button', { name: 'Back to chart' }).click();
+    await expect(chart).toBeVisible();
   });
 
-  test('local workspace records support create, view, edit, delete and persistence', async ({ page }) => {
+  test('chart dialogs create and edit API-backed groups and ledgers', async ({ page }) => {
+    let groups: CoaGroup[] = [assetGroup];
+    let ledgers: CoaLedger[] = [cashLedger];
+    const groupPosts: Record<string, unknown>[] = [];
+    const ledgerPosts: Record<string, unknown>[] = [];
+    const ledgerPuts: { id: string; body: Record<string, unknown> }[] = [];
+
     await mockSignedIn(page);
-    const records = page.locator('section[aria-label="Chart of accounts records"]');
-    const storageKey = 'aimscams-enterprise:chartOfAccounts';
+    await page.route((url) => url.pathname === '/api/accounting/groups', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: groups });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      groupPosts.push(body);
+      groups = [...groups, { ...assetGroup, id: 'group-liabilities', name: String(body.name), code: String(body.code), groupType: String(body.groupType), parentGroupId: null, sortOrder: Number(body.sortOrder) }];
+      return route.fulfill({ status: 201, json: groups[groups.length - 1] });
+    });
+    await page.route((url) => url.pathname === '/api/accounting/ledgers', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: ledgers });
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      ledgerPosts.push(body);
+      ledgers = [...ledgers, {
+        ...cashLedger,
+        id: 'ledger-900',
+        name: String(body.name),
+        code: String(body.code),
+        groupId: String(body.groupId),
+        openingBalanceMinorUnits: body.openingBalanceMinorUnits as number | null,
+        openingBalanceDc: body.openingBalanceDc as string,
+      }];
+      return route.fulfill({ status: 201, json: ledgers[ledgers.length - 1] });
+    });
+    await page.route((url) => /^\/api\/accounting\/ledgers\/[^/]+$/.test(url.pathname), async (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      ledgerPuts.push({ id, body });
+      ledgers = ledgers.map((item) => item.id === id ? { ...item, ...body } as CoaLedger : item);
+      return route.fulfill({ json: ledgers.find((item) => item.id === id) });
+    });
 
-    // Create a local ledger through the workspace dialog.
     await page.goto('/accounting/chart-of-accounts');
-    await page.getByRole('button', { name: 'New ledger', exact: true }).click();
-    const createDialog = page.getByRole('dialog', { name: 'New ledger' });
-    await expect(createDialog).toBeVisible();
-    await createDialog.getByLabel('Ledger code *').fill('GL-900');
-    await createDialog.getByLabel('Ledger name *').fill('Synthetic new ledger');
-    await createDialog.getByLabel('Category *').selectOption('Asset');
-    await createDialog.getByLabel('Type').selectOption('Control');
-    await createDialog.getByLabel('Status').selectOption('Active');
-    await createDialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Record created.')).toBeVisible();
-    await expect(records.locator('tbody tr').first()).toContainText('GL-900');
+    await page.getByRole('button', { name: 'Add group' }).click();
+    const groupDialog = page.getByRole('dialog', { name: 'Add group' });
+    await expect(groupDialog).toBeVisible();
+    await groupDialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic liabilities');
+    await groupDialog.getByRole('textbox', { name: 'Code', exact: true }).fill('2000');
+    await choosePopupOption(page, 'Group type', 'Liability');
+    await groupDialog.getByRole('button', { name: 'Create group' }).click();
+    await expect(groupDialog).not.toBeVisible();
+    await expect.poll(() => groupPosts.length).toBe(1);
+    expect(groupPosts[0]).toMatchObject({ name: 'Synthetic liabilities', code: '2000', groupType: 'Liability', parentGroupId: null, sortOrder: 0 });
+    await expect(page.getByText('Synthetic liabilities', { exact: true })).toBeVisible();
 
-    // The created record is written to the named localStorage key.
-    await expect.poll(() => page.evaluate((key) => {
-      const stored = window.localStorage.getItem(key) ?? '[]';
-      return JSON.parse(stored) as { code: string }[];
-    }, storageKey)).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'GL-900' })]));
+    await page.getByRole('button', { name: 'Add ledger' }).click();
+    const ledgerDialog = page.getByRole('dialog', { name: 'Add ledger' });
+    await expect(ledgerDialog).toBeVisible();
+    await ledgerDialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic new ledger');
+    await ledgerDialog.getByRole('textbox', { name: 'Code', exact: true }).fill('GL-900');
+    const parent = ledgerDialog.getByRole('combobox', { name: 'Parent group' });
+    await parent.click();
+    const parentOption = page.locator('li').filter({ hasText: '2000 · Synthetic liabilities' });
+    await expect(parentOption).toBeVisible();
+    await parentOption.click();
+    await expect(parent).toHaveValue('2000 · Synthetic liabilities');
+    await choosePopupOption(page, 'Opening Balance DC', 'Credit');
+    await ledgerDialog.getByRole('button', { name: 'Create ledger' }).click();
+    await expect(ledgerDialog).not.toBeVisible();
+    await expect.poll(() => ledgerPosts.length).toBe(1);
+    expect(ledgerPosts[0]).toMatchObject({ name: 'Synthetic new ledger', code: 'GL-900', groupId: 'group-liabilities', openingBalanceMinorUnits: null, openingBalanceDc: 'Credit' });
 
-    // Reload to prove the local record survives a fresh mount.
-    await page.reload();
-    await expect(records.locator('tbody tr').first()).toContainText('Synthetic new ledger');
+    await page.getByRole('button', { name: 'Expand Synthetic liabilities' }).click();
+    await expect(page.getByRole('button', { name: 'Open statement for Synthetic new ledger' })).toBeVisible();
 
-    // Inspect the record through the View dialog.
-    await chooseRowAction(page, 'Actions for Chart of accounts Synthetic new ledger', 'View Chart of accounts Synthetic new ledger');
-    const detailsDialog = page.getByRole('dialog', { name: 'Chart of accounts details' });
-    await expect(detailsDialog).toBeVisible();
-    await expect(detailsDialog.getByText('GL-900')).toBeVisible();
-    await detailsDialog.getByRole('button', { name: 'Close', exact: true }).click();
-
-    // Edit the local record and confirm the updated name persists.
-    await chooseRowAction(page, 'Actions for Chart of accounts Synthetic new ledger', 'Edit Chart of accounts Synthetic new ledger');
-    const editDialog = page.getByRole('dialog', { name: 'Edit Chart of accounts' });
+    await chooseRowAction(page, 'Actions for Synthetic new ledger', 'Edit ledger Synthetic new ledger');
+    const editDialog = page.getByRole('dialog', { name: 'Edit ledger' });
     await expect(editDialog).toBeVisible();
-    await editDialog.getByLabel('Ledger name *').fill('Synthetic edited ledger');
-    await editDialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Record updated.')).toBeVisible();
-    await expect(records.locator('tbody tr').first()).toContainText('Synthetic edited ledger');
-
-    // Delete the edited record and verify it is removed from the grid and storage.
-    await chooseRowAction(page, 'Actions for Chart of accounts Synthetic edited ledger', 'Delete Chart of accounts Synthetic edited ledger');
-    const deleteDialog = page.getByRole('dialog', { name: 'Delete record' });
-    await expect(deleteDialog).toBeVisible();
-    await expect(deleteDialog).toContainText('Synthetic edited ledger');
-    await deleteDialog.getByRole('button', { name: 'Delete record', exact: true }).click();
-    await expect(page.getByText('Record deleted.')).toBeVisible();
-    await expect(records.locator('tbody tr')).toHaveCount(10);
-    await expect.poll(() => page.evaluate((key) => {
-      const stored = window.localStorage.getItem(key) ?? '[]';
-      return JSON.parse(stored) as { code: string }[];
-    }, storageKey)).not.toEqual(expect.arrayContaining([expect.objectContaining({ code: 'GL-900' })]));
+    await expect(editDialog.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Synthetic new ledger');
+    await editDialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic edited ledger');
+    await editDialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(editDialog).not.toBeVisible();
+    await expect.poll(() => ledgerPuts.length).toBe(1);
+    expect(ledgerPuts[0].id).toBe('ledger-900');
+    expect(ledgerPuts[0].body).toMatchObject({ name: 'Synthetic edited ledger', code: 'GL-900', groupId: 'group-liabilities', openingBalanceMinorUnits: null, openingBalanceDc: 'Credit' });
+    await page.getByRole('button', { name: 'Expand Synthetic liabilities' }).click();
+    await expect(page.getByRole('button', { name: 'Open statement for Synthetic edited ledger' })).toBeVisible();
   });
 });

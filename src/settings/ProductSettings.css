@@ -45,7 +45,6 @@
   color: var(--color-text);
   font: inherit;
 }
-.products-toolbar .product-search-control input:focus-visible { outline: 0; }
 .products-toolbar > .button-primary {
   flex: 0 0 auto;
   margin-left: auto;

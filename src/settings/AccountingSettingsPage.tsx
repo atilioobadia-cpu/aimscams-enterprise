@@ -247,11 +247,11 @@ export default function AccountingSettingsPage() {
         )}
       >
         <div className="branch-section-body">
-          <label className="branch-field">Label *<input className="input" maxLength={64} value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} /></label>
-          <label className="branch-field">Prefix<input className="input" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
-          <div className="branch-field"><span>Start date *</span><DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></div>
-          <div className="branch-field"><span>End date *</span><DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></div>
-          <label className="branch-check"><input type="checkbox" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
+          <label className="branch-field"><span className="required-label-text">Label <span className="required-marker" aria-hidden="true">*</span></span><input className="input" name="financialYearLabel" maxLength={64} value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} /></label>
+          <label className="branch-field">Prefix<input className="input" name="financialYearPrefix" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
+          <div className="branch-field"><span>Start date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></div>
+          <div className="branch-field"><span>End date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></div>
+          <label className="branch-check"><input type="checkbox" name="financialYearActive" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
         </div>
       </Modal>
 
@@ -268,11 +268,11 @@ export default function AccountingSettingsPage() {
       >
         <div className="branch-section-body">
           <div className="branch-field">
-            <span>Name *</span>
-            <input className="input" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
+            <input className="input" name="cashBankAccountName" value={editName} onChange={(e) => setEditName(e.target.value)} />
           </div>
           <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
-            <span>Type *</span>
+            <span>Type <span className="required-marker" aria-hidden="true">*</span></span>
             <SearchableSelect
               options={[{ value: 'Cash', label: 'Cash' }, { value: 'Bank', label: 'Bank' }]}
               value={editType}
@@ -281,7 +281,7 @@ export default function AccountingSettingsPage() {
             />
           </div>
           <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
-            <span>General ledger code *</span>
+            <span>General ledger code <span className="required-marker" aria-hidden="true">*</span></span>
             <SearchableSelect
               options={ledgers.map((l) => ({ value: l.code, label: `${l.code} ${l.name}` }))}
               value={editLedgerCode}
@@ -305,19 +305,19 @@ export default function AccountingSettingsPage() {
       >
         <div className="branch-section-body">
           <div className="branch-field">
-            <span>Name *</span>
-            <input className="input" value={taxRateName} onChange={(e) => setTaxRateName(e.target.value)} />
+            <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
+            <input className="input" name="taxRateName" value={taxRateName} onChange={(e) => setTaxRateName(e.target.value)} />
           </div>
           <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
-            <span>Code *</span>
-            <input className="input" value={taxRateCode} onChange={(e) => setTaxRateCode(e.target.value)} />
+            <span>Code <span className="required-marker" aria-hidden="true">*</span></span>
+            <input className="input" name="taxRateCode" value={taxRateCode} onChange={(e) => setTaxRateCode(e.target.value)} />
           </div>
           <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
             <span>Description</span>
-            <input className="input" value={taxRateDescription} onChange={(e) => setTaxRateDescription(e.target.value)} />
+            <input className="input" name="taxRateDescription" value={taxRateDescription} onChange={(e) => setTaxRateDescription(e.target.value)} />
           </div>
           <label className="branch-check" style={{ marginTop: 'var(--space-3)' }}>
-            <input type="checkbox" checked={taxRateActive} onChange={(e) => setTaxRateActive(e.target.checked)} />
+            <input type="checkbox" name="taxRateActive" checked={taxRateActive} onChange={(e) => setTaxRateActive(e.target.checked)} />
             <span><strong>Active</strong></span>
           </label>
           <p className="branch-section-note" style={{ marginTop: 'var(--space-3)' }}>
@@ -389,6 +389,7 @@ function InterBranchTab({ ledgers, savedLedgerId, saving, onSave }: { ledgers: C
           onChange={setSelected}
           placeholder="Select or type to search"
           aria-label="Inter-branch ledger code"
+          name="interBranchLedgerCode"
         />
       </div>
       <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
@@ -544,11 +545,13 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
   const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Tax rates', 'tax rates');
   if (filtered.length === 0) {
     return (
-      <>
+      <div className="branch-section-body">
+        <div className="accounting-list-heading">
         <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton>
+        </div>
         <EmptyState title={taxRates.length ? 'No matching tax rates.' : 'No tax rates.'} description={taxRates.length ? 'Try another search term or clear the filter.' : 'No tax rates are configured for this institution.'} />
-        <div style={{ marginTop: 'var(--space-3)' }}><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton></div>
-      </>
+      </div>
     );
   }
   return (
@@ -630,12 +633,12 @@ function AccountingListTools({
   return (
     <div className="accounting-list-tools-wrap">
       <div className="clients-filters accounts-list-filters accounting-list-tools">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search ${label}`} onChange={(event) => onSearch(event.target.value)} /></span></label>
+        <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${id}`} value={search} placeholder={`Search ${label}`} onChange={(event) => onSearch(event.target.value)} /></span></label>
         <button type="button" className="button-secondary" onClick={() => onSearch('')} disabled={!search}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
         <button type="button" className="button-secondary accounts-columns-toggle" onClick={onToggleColumns} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={id}><TableColumnsSplit size={16} aria-hidden="true" /></button>
       </div>
       <ColumnVisibilityMenu open={showColumns} id={id}>
-        {columns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => onVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}
+        {columns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" name={`${id}-column-${column.key}`} checked={visibleColumns.has(column.key)} onChange={() => onVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}
       </ColumnVisibilityMenu>
     </div>
   );

@@ -3,13 +3,14 @@ import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft } from '
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './coa.css';
 import CoaDialog from './CoaDialog';
 
 type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number };
-type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean };
+type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean; openingBalanceMinorUnits?: number | null; openingBalanceDc?: string };
 
 type CoaNode = {
   id: string;
@@ -40,13 +41,14 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
   for (const ledger of ledgers) {
     const parent = nodes.get(ledger.groupId);
     if (!parent) continue;
-    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: '—', closingBalance: '—', children: [] });
+    const opening = ledger.openingBalanceMinorUnits == null ? '—' : `TSh ${(ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr'}`;
+    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: '—', children: [] });
   }
 
   return roots;
 }
 
-function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void }) {
+function TreeNode({ node, depth = 0, onSelect, onEditLedger }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void; onEditLedger: (node: CoaNode) => void }) {
   const [expanded, setExpanded] = useState(false);
   const hasChildren = node.children.length > 0;
   const treeNodeStyle = {
@@ -82,9 +84,10 @@ function TreeNode({ node, depth = 0, onSelect }: { node: CoaNode; depth?: number
         <span className="coa-tree-type">{node.type}</span>
         <span className={`coa-tree-balance${node.openingBalance === '—' ? ' is-empty' : ''}`}>{node.openingBalance}</span>
         <span className={`coa-tree-balance${node.closingBalance === '—' ? ' is-empty' : ''}`}>{node.closingBalance}</span>
+        <span className="coa-tree-actions">{node.type === 'Ledger' ? <RowActionsMenu ariaLabel={`Actions for ${node.name}`} items={[{ ariaLabel: `Edit ledger ${node.name}`, label: 'Edit ledger', onSelect: () => onEditLedger(node) }]} /> : null}</span>
       </div>
       {expanded && hasChildren && <div className="coa-tree-children">
-        {node.children.map((child) => <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} />)}
+        {node.children.map((child) => <TreeNode key={child.id} node={child} depth={depth + 1} onSelect={onSelect} onEditLedger={onEditLedger} />)}
       </div>}
     </div>
   );
@@ -102,6 +105,7 @@ export default function ChartOfAccountsPage() {
   const [view, setView] = useState<'tree' | 'statement'>('tree');
   const [showAddGroup, setShowAddGroup] = useState(false);
   const [showAddLedger, setShowAddLedger] = useState(false);
+  const [editingLedger, setEditingLedger] = useState<CoaLedgerRecord | null>(null);
   const tree = buildTree(groups, ledgers);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey intentionally reloads the COA after save.
@@ -201,14 +205,19 @@ export default function ChartOfAccountsPage() {
             <span>Type</span>
             <span>O/P Balance (TSh)</span>
             <span>C/L Balance (TSh)</span>
+            <span>Actions</span>
           </div>
           {tree.length === 0 ? <EmptyState title="No chart accounts are configured." description="Groups and ledger accounts will appear here when configured in the backend." /> : tree.map((node) => (
-            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} />
+            <TreeNode key={node.id} node={node} depth={0} onSelect={handleSelect} onEditLedger={(selected) => {
+              const ledger = ledgers.find((item) => item.id === selected.id);
+              if (ledger) setEditingLedger(ledger);
+            }} />
           ))}
         </div>
       </section>
       {showAddGroup && <CoaDialog mode="group" groups={groups} onClose={() => setShowAddGroup(false)} onCreated={() => { setShowAddGroup(false); setRefreshKey((key) => key + 1); }} />}
       {showAddLedger && <CoaDialog mode="ledger" groups={groups} onClose={() => setShowAddLedger(false)} onCreated={() => { setShowAddLedger(false); setRefreshKey((key) => key + 1); }} />}
+      {editingLedger && <CoaDialog mode="ledger" groups={groups} ledger={editingLedger} onClose={() => setEditingLedger(null)} onCreated={() => { setEditingLedger(null); setRefreshKey((key) => key + 1); }} />}
     </>
   );
 }

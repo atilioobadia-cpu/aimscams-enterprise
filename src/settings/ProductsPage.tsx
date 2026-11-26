@@ -16,6 +16,8 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/Stat
 import { useToast } from '../ui/Toast';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
+import { listCoaLedgers, listTaxRates } from './accounting-settings';
 import './ProductSettings.css';
 
 type Tab = 'loan' | 'savings' | 'interest' | 'fees' | 'provisioning';
@@ -255,7 +257,7 @@ function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermiss
   const { navigate } = useRouter();
   const columns: Column<any>[] = [
     { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
-    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% per ${product.interestRateType}` },
+    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% ${product.interestRateType}` },
     { key: 'minimumLoanAmount', header: 'Loan amount', render: (product) => `${money(product.minimumLoanAmount)} to ${money(product.maximumLoanAmount)}` },
     { key: 'tenureMin', header: 'Tenure', render: (product) => product.tenureMin == null || product.tenureMax == null || !product.tenureUnit ? 'N/A' : `${product.tenureUnit} ${product.tenureMin} to ${product.tenureMax}` },
     { key: 'status', header: 'Status', render: (product) => displayValue(product.status) },
@@ -398,11 +400,56 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   const [chargeType, setChargeType] = useState('');
   const [generalLedger, setGeneralLedger] = useState('');
   const [taxRates, setTaxRates] = useState('');
+  const [ledgerOptions, setLedgerOptions] = useState<SearchableOption[]>([]);
+  const [taxRateOptions, setTaxRateOptions] = useState<SearchableOption[]>([]);
+  const [ledgersLoading, setLedgersLoading] = useState(true);
+  const [taxRatesLoading, setTaxRatesLoading] = useState(true);
+  const [ledgersUnavailable, setLedgersUnavailable] = useState(false);
+  const [taxRatesUnavailable, setTaxRatesUnavailable] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLedgersLoading(true);
+    setTaxRatesLoading(true);
+    setLedgersUnavailable(false);
+    setTaxRatesUnavailable(false);
+
+    // The charge payload stores strings, so use the authoritative codes as values.
+    void listCoaLedgers('', controller.signal)
+      .then((ledgers) => {
+        if (controller.signal.aborted) return;
+        setLedgerOptions(ledgers
+          .filter((ledger, index, all) => ledger.code.trim() !== '' && all.findIndex((candidate) => candidate.code === ledger.code) === index)
+          .map((ledger) => ({ value: ledger.code, label: `${ledger.code} · ${ledger.name}` })));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLedgersUnavailable(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLedgersLoading(false);
+      });
+
+    void listTaxRates(controller.signal)
+      .then((rates) => {
+        if (controller.signal.aborted) return;
+        setTaxRateOptions(rates
+          .filter((rate, index, all) => rate.code.trim() !== '' && all.findIndex((candidate) => candidate.code === rate.code) === index)
+          .map((rate) => ({ value: rate.code, label: `${rate.code} · ${rate.name}` })));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTaxRatesUnavailable(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTaxRatesLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
 
   const columns: Column<any>[] = [
     { key: 'accountNumber', header: 'Account number', render: (charge) => displayValue(charge.accountNumber) },
     { key: 'chargeName', header: 'Charge name', render: (charge) => displayValue(charge.chargeName) },
-    { key: 'chargeType', header: 'Charge type', render: (charge) => displayValue(charge.chargeType ?? charge.type) },
+    { key: 'chargeFeeType', header: 'Charge type', render: (charge) => displayValue(charge.chargeFeeType ?? charge.chargeType ?? charge.type) },
     { key: 'generalLedgerCode', header: 'General ledger code', render: (charge) => displayValue(charge.generalLedgerCode) },
     { key: 'taxRates', header: 'Tax rates', render: (charge) => displayValue(charge.taxRates) },
     { key: 'taxInclusive', header: 'Tax inclusive', render: (charge) => displayValue(charge.taxInclusive) },
@@ -429,6 +476,9 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!chargeType) { show('Select a charge type.', 'error'); return; }
+    if (ledgersLoading) { show('General ledger codes are loading.', 'error'); return; }
+    if (ledgersUnavailable || ledgerOptions.length === 0) { show('General ledger codes are unavailable.', 'error'); return; }
+    if (!generalLedger) { show('Select a general ledger code.', 'error'); return; }
     setSaving(true);
     try {
       const body = { chargeName, chargeFeeType: chargeType, generalLedgerCode: generalLedger, taxRates, taxInclusive: false };
@@ -480,8 +530,36 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
             <legend>Charge details</legend>
             <label><span className="required-label-text">Charge Name <span className="required-marker" aria-hidden="true">*</span></span><input value={chargeName} onChange={(event) => setChargeName(event.target.value)} required /></label>
             <div className="product-form-field"><PopupSelect ariaLabel="Charge Type" label="Charge Type *" value={chargeType} options={[{ value: '', label: 'Select an option' }, { value: 'Percentage', label: 'Percentage' }, { value: 'Fixed', label: 'Fixed' }]} onChange={setChargeType} floatingMenu /></div>
-            <label><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span><input value={generalLedger} onChange={(event) => setGeneralLedger(event.target.value)} required /></label>
-            <label>Tax Rates<input value={taxRates} onChange={(event) => setTaxRates(event.target.value)} /></label>
+            <div className="product-form-field">
+              <label htmlFor="charge-general-ledger"><span className="required-label-text">General ledger code <span className="required-marker" aria-hidden="true">*</span></span></label>
+              <SearchableSelect
+                id="charge-general-ledger"
+                name="generalLedgerCode"
+                aria-label="General ledger code"
+                options={ledgerOptions}
+                value={generalLedger}
+                onChange={setGeneralLedger}
+                fallbackLabel={generalLedger}
+                filterOnly={!ledgersLoading && (ledgersUnavailable || ledgerOptions.length === 0)}
+                emptyMessage={ledgersLoading ? 'Loading…' : ledgersUnavailable ? 'Unavailable' : 'No options'}
+                placeholder={ledgersLoading ? 'Loading…' : 'Select or type to search'}
+              />
+            </div>
+            <div className="product-form-field">
+              <label htmlFor="charge-tax-rates">Tax rates</label>
+              <SearchableSelect
+                id="charge-tax-rates"
+                name="taxRates"
+                aria-label="Tax rates"
+                options={taxRateOptions}
+                value={taxRates}
+                onChange={setTaxRates}
+                fallbackLabel={taxRates}
+                filterOnly={!taxRatesLoading && (taxRatesUnavailable || taxRateOptions.length === 0)}
+                emptyMessage={taxRatesLoading ? 'Loading…' : taxRatesUnavailable ? 'Unavailable' : 'No options'}
+                placeholder={taxRatesLoading ? 'Loading…' : 'Select or type to search'}
+              />
+            </div>
           </fieldset>
         </form>
       </Modal>

@@ -184,7 +184,7 @@ public class OtpVerificationEndpointTests
     private sealed class CapturedSender : IEmailSender
     {
         public (string Recipient, string Subject, string Body)? Message { get; private set; }
-        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken)
+        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken, string? htmlBody = null)
         {
             Message = (recipient, subject, body);
             return Task.CompletedTask;

@@ -9,6 +9,10 @@ public sealed record CreateFinancialYearInput(
     DateOnly FyEnd,
     bool IsActive);
 
+public sealed record UpdateFinancialYearInput(
+    string? Label,
+    string? Prefix);
+
 public sealed class FinancialYearService(EnterpriseDbContext db)
 {
     public async Task<IReadOnlyList<FinancialYear>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
@@ -53,6 +57,33 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
             UpdatedAt = now,
         };
         db.FinancialYears.Add(year);
+        await db.SaveChangesAsync(cancellationToken);
+        return year;
+    }
+
+    public async Task<FinancialYear?> UpdateAsync(
+        Guid institutionId, Guid id, UpdateFinancialYearInput input, CancellationToken cancellationToken)
+    {
+        var year = await db.FinancialYears
+            .SingleOrDefaultAsync(fy => fy.InstitutionId == institutionId && fy.Id == id, cancellationToken);
+        if (year is null) return null;
+
+        var label = input.Label?.Trim() ?? "";
+        var prefix = input.Prefix?.Trim();
+
+        if (label.Length is < 1 or > 64)
+            throw new ArgumentException("Financial year label must be between 1 and 64 characters.");
+        if (prefix?.Length > 32)
+            throw new ArgumentException("Prefix cannot exceed 32 characters.");
+        if (await db.FinancialYears.AnyAsync(fy =>
+                fy.InstitutionId == institutionId && fy.Id != id && fy.Label == label,
+                cancellationToken))
+            throw new InvalidOperationException("A financial year with this label already exists.");
+
+        year.Label = label;
+        year.Prefix = string.IsNullOrWhiteSpace(prefix) ? null : prefix;
+        year.UpdatedAt = DateTimeOffset.UtcNow;
+
         await db.SaveChangesAsync(cancellationToken);
         return year;
     }

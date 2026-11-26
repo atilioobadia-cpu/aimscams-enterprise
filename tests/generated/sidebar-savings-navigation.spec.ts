@@ -32,7 +32,7 @@ test.describe('Sidebar navigation', () => {
     await page.getByRole('button', { name: 'New savings account' }).click();
     const dialog = page.getByRole('dialog', { name: 'New savings account' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('textbox', { name: 'Account number *' })).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Save' })).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Account number (optional)' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Save account' })).toBeVisible();
   });
 });

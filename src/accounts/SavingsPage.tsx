@@ -460,7 +460,7 @@ export default function SavingsPage() {
             <input className="input" value={draft.accountName} onChange={(event) => setDraft({ ...draft, accountName: event.target.value })} />
           </label>
           <div className="resource-field">
-            <span>Client / member *</span>
+            <span>Client / member <span className="required-marker" aria-hidden="true">*</span></span>
             <PopupSelect
               ariaLabel="Client or member"
               value={draft.clientId}
@@ -471,7 +471,7 @@ export default function SavingsPage() {
             />
           </div>
           <div className="resource-field">
-            <span>Savings product *</span>
+            <span>Savings product <span className="required-marker" aria-hidden="true">*</span></span>
             <PopupSelect
               ariaLabel="Savings product"
               value={draft.productId}

@@ -21,15 +21,17 @@ public sealed class ClientService(EnterpriseDbContext db)
         return client;
     }
 
-    public async Task<Client?> GetByIdAsync(Guid institutionId, Guid clientId, CancellationToken cancellationToken)
+    public async Task<Client?> GetByIdAsync(Guid institutionId, Guid clientId, ClientBranchScope? scope, CancellationToken cancellationToken)
     {
         return await db.Clients
-            .FirstOrDefaultAsync(c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+            .FirstOrDefaultAsync(c => c.Id == clientId && c.InstitutionId == institutionId &&
+                (scope == null || scope.AllBranches || (c.BranchId.HasValue && scope.BranchIds.Contains(c.BranchId.Value))), cancellationToken);
     }
 
-    public async Task<List<Client>> ListAsync(Guid institutionId, string? status, string? clientType, CancellationToken cancellationToken)
+    public async Task<List<Client>> ListAsync(Guid institutionId, string? status, string? clientType, ClientBranchScope? scope, CancellationToken cancellationToken)
     {
-        var query = db.Clients.Where(c => c.InstitutionId == institutionId);
+        var query = db.Clients.Where(c => c.InstitutionId == institutionId &&
+            (scope == null || scope.AllBranches || (c.BranchId.HasValue && scope.BranchIds.Contains(c.BranchId.Value))));
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(c => c.Status == status);
         if (!string.IsNullOrWhiteSpace(clientType))

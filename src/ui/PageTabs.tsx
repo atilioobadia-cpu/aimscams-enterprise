@@ -1,7 +1,8 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import './page-tabs.css';
 
-export type PageTabOption<T extends string> = { value: T; label: string };
+export type PageTabOption<T extends string> = { value: T; label: string; icon?: LucideIcon };
 
 type Props<T extends string> = {
   ariaLabel: string;
@@ -46,6 +47,7 @@ export function PageTabs<T extends string>({ ariaLabel, options, value, onChange
           onClick={() => onChange(option.value)}
           onKeyDown={(event) => handleKeyDown(event, index)}
         >
+          {option.icon && <option.icon size={15} aria-hidden="true" />}
           {option.label}
         </button>
       ))}

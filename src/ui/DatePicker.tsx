@@ -15,7 +15,17 @@ type Props = {
   disabled?: boolean;
   min?: string;
   max?: string;
+  monthYearSelection?: boolean;
 };
+
+const monthOptions = Array.from({ length: 12 }, (_, month) => ({
+  value: String(month),
+  label: new Intl.DateTimeFormat('en', { month: 'long' }).format(new Date(2020, month, 1)),
+}));
+const yearOptions = Array.from({ length: 401 }, (_, index) => {
+  const year = 1800 + index;
+  return { value: String(year), label: String(year) };
+});
 
 const isoDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -43,6 +53,7 @@ export function DatePicker({
   disabled = false,
   min,
   max,
+  monthYearSelection = false,
 }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -178,7 +189,26 @@ export function DatePicker({
         >
           <div className="ui-date-picker-heading">
             <button type="button" className="ui-date-picker-nav" aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={17} /></button>
-            <strong aria-live="polite">{monthLabel}</strong>
+            {monthYearSelection ? (
+              <div className="ui-date-picker-month-year">
+                <select
+                  aria-label="Calendar month"
+                  className="ui-date-picker-month-select"
+                  value={String(month.getMonth())}
+                  onChange={(event) => setMonth((current) => new Date(current.getFullYear(), Number(event.target.value), 1))}
+                >
+                  {monthOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                <select
+                  aria-label="Calendar year"
+                  className="ui-date-picker-year-select"
+                  value={String(month.getFullYear())}
+                  onChange={(event) => setMonth((current) => new Date(Number(event.target.value), current.getMonth(), 1))}
+                >
+                  {yearOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              </div>
+            ) : <strong aria-live="polite">{monthLabel}</strong>}
             <button type="button" className="ui-date-picker-nav" aria-label="Next month" onClick={() => moveMonth(1)}><ChevronRight size={17} /></button>
           </div>
           <div className="ui-date-picker-weekdays" aria-hidden="true">

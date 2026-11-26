@@ -115,39 +115,34 @@ export const childRouteExpectations: readonly ChildRouteExpectation[] = [
 export type WorkspaceExpectation = {
   path: string;
   title: string;
-  source: 'local' | 'readOnly';
-  newLabel?: string;
 };
 
-/** System workspaces backed by synthetic local or read-only development data. */
+/** System workspaces and their current page titles. */
 export const workspaceExpectations: readonly WorkspaceExpectation[] = [
-  { path: '/accounting/chart-of-accounts', title: 'Chart of accounts', source: 'local', newLabel: 'New ledger' },
-  { path: '/accounting/entries', title: 'Entries', source: 'readOnly' },
-  { path: '/accounting/ledger-entries', title: 'Ledger entries', source: 'readOnly' },
-  { path: '/accounting/assets', title: 'Asset types', source: 'local', newLabel: 'New asset type' },
-  { path: '/accounting/fixed-asset', title: 'Fixed assets', source: 'readOnly' },
-  { path: '/accounting/reports', title: 'Accounting reports', source: 'readOnly' },
-  { path: '/requests', title: 'Requests', source: 'local', newLabel: 'New request' },
-  { path: '/messages', title: 'Messages', source: 'local', newLabel: 'New message' },
-  { path: '/campaigns', title: 'Run campaign', source: 'local', newLabel: 'New campaign' },
-  { path: '/active-campaigns', title: 'Active campaigns', source: 'readOnly' },
-  { path: '/reports/loan', title: 'Loan reports', source: 'readOnly' },
-  { path: '/reports/saving', title: 'Savings reports', source: 'readOnly' },
-  { path: '/reports/transaction', title: 'Transaction reports', source: 'readOnly' },
-  { path: '/reports/client', title: 'Client reports', source: 'readOnly' },
-  { path: '/reports/msp', title: 'MSP reports', source: 'readOnly' },
-  { path: '/reports/statement', title: 'Statement reports', source: 'readOnly' },
-  { path: '/import/member', title: 'Member import', source: 'local', newLabel: 'New member import' },
-  { path: '/import/account', title: 'Account import', source: 'local', newLabel: 'New account import' },
-  { path: '/import/transaction', title: 'Transaction import', source: 'readOnly' },
-  { path: '/core/wba/business-account', title: 'Business account', source: 'local', newLabel: 'New business account' },
-  { path: '/transaction/teller-transaction', title: 'Teller transactions', source: 'readOnly' },
-  { path: '/transaction/online-transaction', title: 'Online transactions', source: 'readOnly' },
-  { path: '/transaction/all-transaction', title: 'All transactions', source: 'readOnly' },
-  { path: '/settings/policies', title: 'Policies', source: 'local', newLabel: 'New policy' },
-  { path: '/settings/auto-debit', title: 'Auto debit', source: 'local', newLabel: 'New auto debit rule' },
-  { path: '/settings/service-provider', title: 'Services', source: 'local', newLabel: 'New service' },
+  { path: '/accounting/chart-of-accounts', title: 'Chart of accounts' },
+  { path: '/accounting/entries', title: 'Entries' },
+  { path: '/accounting/ledger-entries', title: 'Ledger entries' },
+  { path: '/accounting/assets', title: 'Asset types' },
+  { path: '/accounting/fixed-asset', title: 'Fixed assets' },
+  { path: '/accounting/reports', title: 'Accounting reports' },
+  { path: '/requests', title: 'Requests' },
+  { path: '/messages', title: 'Message service' },
+  { path: '/campaigns', title: 'Campaigns' },
+  { path: '/active-campaigns', title: 'Active campaigns' },
+  { path: '/reports/loan', title: 'Loan reports' },
+  { path: '/reports/saving', title: 'Savings reports' },
+  { path: '/reports/transaction', title: 'Transaction reports' },
+  { path: '/reports/client', title: 'Client reports' },
+  { path: '/reports/msp', title: 'MSP reports' },
+  { path: '/reports/statement', title: 'Statement reports' },
+  { path: '/import/member', title: 'Member import' },
+  { path: '/import/account', title: 'Account import' },
+  { path: '/import/transaction', title: 'Transaction import' },
+  { path: '/core/wba/business-account', title: 'Business account' },
+  { path: '/transaction/teller-transaction', title: 'Teller transactions' },
+  { path: '/transaction/online-transaction', title: 'Online transactions' },
+  { path: '/transaction/all-transaction', title: 'All transactions' },
+  { path: '/settings/policies', title: 'Policies' },
+  { path: '/settings/auto-debit', title: 'Auto debit' },
+  { path: '/settings/service-provider', title: 'Services' },
 ];
-
-export const localSourceLabel = 'Synthetic development data · local';
-export const readOnlySourceLabel = 'Synthetic development data · read-only';

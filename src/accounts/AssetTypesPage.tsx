@@ -140,9 +140,9 @@ export default function AssetTypesPage() {
       >
         <fieldset className="asset-editor-form">
           <legend>Asset type details</legend>
-          <label>Asset name *<input type="text" required placeholder="Enter asset type name" /></label>
+          <label><span className="required-label-text">Asset name <span className="required-marker" aria-hidden="true">*</span></span><input type="text" required placeholder="Enter asset type name" /></label>
           <label>Residual value<input type="number" defaultValue="0" /></label>
-          <label>Rate (%) *<input type="number" min="0" max="100" defaultValue="0" required placeholder="Enter rate percentage (0 to 100)" /></label>
+          <label><span className="required-label-text">Rate (%) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" max="100" defaultValue="0" required placeholder="Enter rate percentage (0 to 100)" /></label>
           <PopupSelect ariaLabel="Ledger" label="Ledger *" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
           <PopupSelect ariaLabel="Depreciation ledger" label="Depreciation ledger *" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
         </fieldset>

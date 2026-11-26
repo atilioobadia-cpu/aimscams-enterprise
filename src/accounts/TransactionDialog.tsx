@@ -6,9 +6,11 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { apiGet, isApiError } from '../api/client';
+import { listCashBankAccounts, listCoaLedgers, type CashBankAccount, type CoaLedger } from '../settings/accounting-settings';
 import '../client-preview-dialog.css';
 
 type FieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'search';
+type LookupSource = 'ledger' | 'cashBank';
 
 type Field = {
   key: string;
@@ -16,9 +18,25 @@ type Field = {
   type: FieldType;
   required?: boolean;
   options?: string[];
+  lookup?: LookupSource;
   placeholder?: string;
   disabled?: boolean;
 };
+
+// Lookup values are origin record ids; labels use the code or number and name from the same origin record.
+function toLedgerOptions(ledgers: CoaLedger[]): SearchableOption[] {
+  return ledgers.map((ledger) => ({
+    value: ledger.id,
+    label: ledger.code ? `${ledger.code} · ${ledger.name}` : ledger.name,
+  }));
+}
+
+function toCashBankOptions(accounts: CashBankAccount[]): SearchableOption[] {
+  return accounts.map((account) => ({
+    value: account.id,
+    label: account.accountNumber ? `${account.name} · ${account.accountNumber}` : account.name,
+  }));
+}
 
 type Props = { type: string; onClose: () => void };
 
@@ -99,8 +117,8 @@ const glFields: Record<string, Field[]> = {
     { key: 'description', label: 'Description/Comment *', type: 'textarea', required: true },
     { key: 'receiptNumber', label: 'Receipt number', type: 'text' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
-    { key: 'receivedInto', label: 'Received into (Bank/Cash) *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account'] },
-    { key: 'creditAccount', label: 'Account (Credit) *', type: 'select', required: true, options: ['BANK NMB', 'Interest Income', 'Other Income'] },
+    { key: 'receivedInto', label: 'Received into (Bank/Cash) *', type: 'select', required: true, lookup: 'cashBank' },
+    { key: 'creditAccount', label: 'Account (Credit) *', type: 'select', required: true, lookup: 'ledger' },
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
     { key: 'chequeNo', label: 'Cheque #', type: 'text' },
     { key: 'reference', label: 'Reference', type: 'text' },
@@ -111,8 +129,8 @@ const glFields: Record<string, Field[]> = {
     { key: 'receiptNumber', label: 'Receipt number', type: 'text' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
     { key: 'transactionMode', label: 'Transaction mode *', type: 'select', required: true, options: ['Cash', 'Bank transfer', 'Mobile money'] },
-    { key: 'receivedInto', label: 'Received into *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account'] },
-    { key: 'debitAccount', label: 'Account (Debit) *', type: 'select', required: true, options: ['Interest Income', 'Other Income', 'Fee Income'] },
+    { key: 'receivedInto', label: 'Received into *', type: 'select', required: true, lookup: 'cashBank' },
+    { key: 'debitAccount', label: 'Account (Debit) *', type: 'select', required: true, lookup: 'ledger' },
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
     { key: 'chequeNo', label: 'Cheque #', type: 'text' },
     { key: 'reference', label: 'Reference', type: 'text' },
@@ -122,8 +140,8 @@ const glFields: Record<string, Field[]> = {
     { key: 'description', label: 'Description/Comment *', type: 'textarea', required: true },
     { key: 'receiptNumber', label: 'Receipt number', type: 'text' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
-    { key: 'paymentFrom', label: 'Payment from (Bank/Cash) *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account'] },
-    { key: 'debitAccount', label: 'Account (Debit) *', type: 'select', required: true, options: ['Expense Account', 'Fee Expense', 'Other Expense'] },
+    { key: 'paymentFrom', label: 'Payment from (Bank/Cash) *', type: 'select', required: true, lookup: 'cashBank' },
+    { key: 'debitAccount', label: 'Account (Debit) *', type: 'select', required: true, lookup: 'ledger' },
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
     { key: 'chequeNo', label: 'Cheque #', type: 'text' },
     { key: 'reference', label: 'Reference', type: 'text' },
@@ -134,15 +152,15 @@ const glFields: Record<string, Field[]> = {
     { key: 'expenseNumber', label: 'Expense number', type: 'text' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
     { key: 'transactionMode', label: 'Transaction mode *', type: 'select', required: true, options: ['Cash', 'Bank transfer', 'Mobile money'] },
-    { key: 'debitAccount', label: 'Debit account *', type: 'select', required: true, options: ['Fuel - Motorbikes', 'Office Supplies', 'Utilities', 'Rent'] },
-    { key: 'creditAccount', label: 'Account (Credit) *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account'] },
+    { key: 'debitAccount', label: 'Debit account *', type: 'select', required: true, lookup: 'ledger' },
+    { key: 'creditAccount', label: 'Account (Credit) *', type: 'select', required: true, lookup: 'cashBank' },
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
     { key: 'chequeNo', label: 'Cheque #', type: 'text' },
     { key: 'reference', label: 'Reference', type: 'text' },
     { key: 'paidTo', label: 'Paid to', type: 'text' },
   ],
   'Pay Corporate Tax': [
-    { key: 'ledgers', label: 'Ledgers *', type: 'select', required: true, options: ['Tax Payable', 'Corporate Tax', 'VAT Payable'] },
+    { key: 'ledgers', label: 'Ledgers *', type: 'select', required: true, lookup: 'ledger' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
     { key: 'taxAmount', label: 'Tax amount *', type: 'number', required: true },
   ],
@@ -150,9 +168,9 @@ const glFields: Record<string, Field[]> = {
     { key: 'description', label: 'Description/Comment *', type: 'textarea', required: true },
     { key: 'receiptNumber', label: 'Receipt number', type: 'text' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
-    { key: 'debitAccount', label: 'Debit account *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account', 'Expense Account'] },
+    { key: 'debitAccount', label: 'Debit account *', type: 'select', required: true, lookup: 'ledger' },
     { key: 'debitAmount', label: 'Debit *', type: 'number', required: true },
-    { key: 'creditAccount', label: 'Credit account *', type: 'select', required: true, options: ['Interest Income', 'Fee Income', 'Other Income'] },
+    { key: 'creditAccount', label: 'Credit account *', type: 'select', required: true, lookup: 'ledger' },
     { key: 'creditAmount', label: 'Credit *', type: 'number', required: true },
     { key: 'reference', label: 'Reference number', type: 'text' },
   ],
@@ -161,8 +179,8 @@ const glFields: Record<string, Field[]> = {
     { key: 'receiptNumber', label: 'Receipt number', type: 'text' },
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
     { key: 'reference', label: 'Reference number', type: 'text' },
-    { key: 'fromAccount', label: 'From account (Bank/Cash) *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account NMB'] },
-    { key: 'toAccount', label: 'To account (Bank/Cash) *', type: 'select', required: true, options: ['Cash on Hand', 'Bank Account NMB'] },
+    { key: 'fromAccount', label: 'From account (Bank/Cash) *', type: 'select', required: true, lookup: 'cashBank' },
+    { key: 'toAccount', label: 'To account (Bank/Cash) *', type: 'select', required: true, lookup: 'cashBank' },
     { key: 'amount', label: 'Amount *', type: 'number', required: true },
     { key: 'chequeNo', label: 'Cheque #', type: 'text' },
   ],
@@ -237,11 +255,23 @@ export default function TransactionDialog({ type, onClose }: Props) {
   const [accountOptions, setAccountOptions] = useState<SearchableOption[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [accountsError, setAccountsError] = useState<string | null>(null);
+  const [ledgerChoices, setLedgerChoices] = useState<SearchableOption[]>([]);
+  const [ledgersLoading, setLedgersLoading] = useState(false);
+  const [ledgersUnavailable, setLedgersUnavailable] = useState(false);
+  const [cashBankChoices, setCashBankChoices] = useState<SearchableOption[]>([]);
+  const [cashBankLoading, setCashBankLoading] = useState(false);
+  const [cashBankUnavailable, setCashBankUnavailable] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const sections = getSections(type);
   const fields = getFields(type);
   const hasAccountStep = sections.length > 1;
+  const needsLedgers = fields.some((field) => field.lookup === 'ledger');
+  const needsCashBank = fields.some((field) => field.lookup === 'cashBank');
+  const lookupSources = {
+    ledger: { options: ledgerChoices, loading: ledgersLoading, unavailable: ledgersUnavailable },
+    cashBank: { options: cashBankChoices, loading: cashBankLoading, unavailable: cashBankUnavailable },
+  };
 
   useEffect(() => {
     if (!hasAccountStep) return;
@@ -281,6 +311,33 @@ export default function TransactionDialog({ type, onClose }: Props) {
       .finally(() => { if (!controller.signal.aborted) setAccountsLoading(false); });
     return () => controller.abort();
   }, [hasAccountStep, type]);
+
+  useEffect(() => {
+    if (!needsLedgers && !needsCashBank) return;
+    const controller = new AbortController();
+
+    if (needsLedgers) {
+      setLedgerChoices([]);
+      setLedgersLoading(true);
+      setLedgersUnavailable(false);
+      listCoaLedgers('', controller.signal)
+        .then((ledgers) => { if (!controller.signal.aborted) setLedgerChoices(toLedgerOptions(ledgers)); })
+        .catch(() => { if (!controller.signal.aborted) setLedgersUnavailable(true); })
+        .finally(() => { if (!controller.signal.aborted) setLedgersLoading(false); });
+    }
+
+    if (needsCashBank) {
+      setCashBankChoices([]);
+      setCashBankLoading(true);
+      setCashBankUnavailable(false);
+      listCashBankAccounts(controller.signal)
+        .then((accounts) => { if (!controller.signal.aborted) setCashBankChoices(toCashBankOptions(accounts)); })
+        .catch(() => { if (!controller.signal.aborted) setCashBankUnavailable(true); })
+        .finally(() => { if (!controller.signal.aborted) setCashBankLoading(false); });
+    }
+
+    return () => controller.abort();
+  }, [needsLedgers, needsCashBank]);
 
   const [formValues, setFormValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
@@ -341,7 +398,9 @@ export default function TransactionDialog({ type, onClose }: Props) {
                 options={accountOptions}
                 onChange={(value) => updateField('selectedAccount', value)}
                 placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
-                disabled={accountsLoading || accountsError !== null || accountOptions.length === 0}
+                disabled={accountsLoading}
+                filterOnly={!accountsLoading && (accountsError !== null || accountOptions.length === 0)}
+                emptyMessage={accountsError ? 'Unavailable' : 'No options'}
               />
             </div>
             {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
@@ -356,6 +415,19 @@ export default function TransactionDialog({ type, onClose }: Props) {
               {field.label}
               {field.type === 'textarea' ? (
                 <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
+              ) : field.lookup ? (
+                <SearchableSelect
+                  id={`transaction-field-${field.key}`}
+                  name={field.key}
+                  aria-label={field.label.replace(/\s*\*$/, '')}
+                  value={formValues[field.key] || ''}
+                  options={lookupSources[field.lookup].options}
+                  onChange={(value) => updateField(field.key, value)}
+                  placeholder={lookupSources[field.lookup].loading ? 'Loading options…' : 'Select or type to search'}
+                  disabled={field.disabled}
+                  filterOnly={lookupSources[field.lookup].loading || lookupSources[field.lookup].unavailable || lookupSources[field.lookup].options.length === 0}
+                  emptyMessage={lookupSources[field.lookup].unavailable || lookupSources[field.lookup].loading ? 'Unavailable' : 'No options'}
+                />
               ) : field.type === 'select' ? (
                 <PopupSelect
                   ariaLabel={field.label}

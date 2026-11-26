@@ -165,7 +165,7 @@ export default function OnlineTransactionsPage() {
                   { value: '', label: 'Select type' }, { value: 'DEPOSIT', label: 'Deposit' }, { value: 'WITHDRAWAL', label: 'Withdrawal' }, { value: 'TRANSFER', label: 'Transfer' },
                 ]} onChange={setTransactionType} floatingMenu />
                 <PopupSelect ariaLabel="Account" label="Account *" value={account} options={[{ value: '', label: 'Account options unavailable' }]} onChange={setAccount} floatingMenu disabled />
-                <label>Amount *<input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+                <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
               </fieldset>
             )}
             {initiateStep === 1 && (

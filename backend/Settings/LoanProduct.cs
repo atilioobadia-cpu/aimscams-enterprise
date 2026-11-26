@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Aimscams.Enterprise.Api.Settings;
 
 /// <summary>
@@ -70,6 +72,11 @@ public sealed class LoanProductCharge
 {
     public Guid Id { get; set; }
     public Guid LoanProductId { get; set; }
+
+    // EF populates this inverse navigation when charges are loaded with a
+    // product. Serializing it would cycle through LoanProduct.Charges, so the
+    // API exposes only LoanProductId on a charge row.
+    [JsonIgnore]
     public LoanProduct? LoanProduct { get; set; }
     public string PaymentMode { get; set; } = "Payment Upon Processing And Disbursement";
     public string? PaymentUponLoanRepayment { get; set; }

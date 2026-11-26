@@ -66,6 +66,130 @@ public class CatalogAndSavingsEndpointTests
         await db.SaveChangesAsync();
     }
 
+    private static async Task<Guid> SeedMembershipPolicy(IServiceScope scope, Guid institutionId)
+    {
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var policyId = Guid.NewGuid();
+        db.MembershipPolicies.Add(new MembershipPolicy
+        {
+            Id = policyId,
+            InstitutionId = institutionId,
+            Code = "TEST-INDIVIDUAL",
+            Name = "Test individual policy",
+            Status = "Approved",
+            MemberType = "Individual",
+        });
+        await db.SaveChangesAsync();
+        return policyId;
+    }
+
+    [Fact]
+    public async Task Client_create_requires_edit_grant_and_persists_in_institution_scope()
+    {
+        var viewOnlyUserId = Guid.NewGuid();
+        var editorUserId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, viewOnlyUserId, institutionId, "clients.view");
+            await SeedUser(scope, editorUserId, institutionId, "clients.view", "clients.edit");
+            policyId = await SeedMembershipPolicy(scope, institutionId);
+        }
+
+        using var viewOnlyClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        viewOnlyClient.DefaultRequestHeaders.Add("X-Test-User", viewOnlyUserId.ToString());
+        var forbidden = await viewOnlyClient.PostAsJsonAsync("/api/clients", new Client
+        {
+            ReferenceNo = "TEST-VIEW-ONLY",
+            FullName = "View only user",
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        using var editorClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        editorClient.DefaultRequestHeaders.Add("X-Test-User", editorUserId.ToString());
+        var created = await editorClient.PostAsJsonAsync("/api/clients", new Client
+        {
+            ReferenceNo = "TEST-CLIENT-001",
+            FullName = "Synthetic test client",
+            MembershipPolicyId = policyId,
+        });
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var saved = await created.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(saved);
+        Assert.Equal(institutionId, saved.InstitutionId);
+        Assert.Equal("TEST-CLIENT-001", saved.ReferenceNo);
+        var persisted = await editorClient.GetFromJsonAsync<List<Client>>("/api/clients");
+        Assert.NotNull(persisted);
+        Assert.Contains(persisted, client => client.Id == saved.Id);
+    }
+
+    [Fact]
+    public async Task Registered_client_flows_through_loan_application_approval_and_supported_reports()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve", "dashboard.members.view");
+            policyId = await SeedMembershipPolicy(scope, institutionId);
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var registration = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            ReferenceNo = "FLOW-CLIENT-001",
+            FullName = "Synthetic workflow client",
+            MembershipPolicyId = policyId,
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var member = await registration.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(member);
+
+        var applicationResponse = await client.PostAsJsonAsync("/api/access/loan-applications", new LoanApplication
+        {
+            ClientId = member.Id,
+            MemberName = member.FullName,
+            ProductName = "Workflow test product",
+            PrincipalAmount = 100_000,
+            Tenure = 6,
+        });
+        Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
+        var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
+        Assert.NotNull(application);
+        Assert.Equal(institutionId, application.InstitutionId);
+
+        var approval = await client.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, approval.StatusCode);
+        var savedApplication = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
+        Assert.NotNull(savedApplication);
+        Assert.Equal("Approved", savedApplication.Status);
+
+        var clientReportRows = await client.GetFromJsonAsync<List<Client>>("/api/clients");
+        var applicationReportRows = await client.GetFromJsonAsync<List<LoanApplication>>("/api/access/loan-applications");
+        Assert.NotNull(clientReportRows);
+        Assert.NotNull(applicationReportRows);
+        Assert.Contains(clientReportRows, row => row.Id == member.Id);
+        Assert.Contains(applicationReportRows, row => row.Id == application.Id && row.Status == "Approved");
+
+        // This workflow verifies registration, application approval, and supported report sources.
+        // It intentionally stops before disbursement because no posting/ledger lifecycle exists yet.
+        using var dashboard = await client.GetAsync("/api/dashboard/reports");
+        Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
+        using var dashboardPayload = System.Text.Json.JsonDocument.Parse(await dashboard.Content.ReadAsStringAsync());
+        Assert.Equal("1", dashboardPayload.RootElement
+            .GetProperty("metrics")
+            .GetProperty("totalMembers")
+            .GetProperty("value")
+            .GetString());
+    }
+
     [Fact]
     public async Task Savings_accounts_are_isolated_by_institution()
     {

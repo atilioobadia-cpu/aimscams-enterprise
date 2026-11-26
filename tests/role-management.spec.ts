@@ -22,9 +22,14 @@ test('roles page lists each role with its permission count without a runtime err
   await page.goto('/settings/role');
 
   await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Admin/ })).toContainText('2');
-  await expect(page.getByRole('row', { name: /Staff/ })).toContainText('1');
-  await expect(page.getByText('2 roles')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Admin/ })).toContainText('2 grants');
+  await expect(page.getByRole('row', { name: /Admin/ })).toContainText('Active');
+  await expect(page.getByText('1–10 of 18 roles')).toBeVisible();
+  await expect(page.getByText('Add standard roles to activate')).toHaveCount(9);
+
+  await page.getByRole('searchbox', { name: 'Search roles' }).fill('Staff');
+  await expect(page.getByRole('row', { name: /Staff/ })).toContainText('1 grants');
+  await expect(page.getByRole('row', { name: /Staff/ })).toContainText('Active');
   expect(pageErrors).toEqual([]);
 });
 
@@ -59,6 +64,11 @@ test('shared role dialog remains fixed and supports keyboard dismissal', async (
   await page.goto('/settings/role');
   await chooseRowAction(page, 'Actions for role Admin', 'Edit role Admin');
   const dialog = page.getByRole('dialog', { name: 'Edit role' });
+  await expect(dialog).toBeVisible();
+  // Wait for the brief open animation so its transform is not mistaken for movement.
+  await dialog.evaluate((element) => Promise.all(
+    element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)),
+  ));
   const initial = await dialog.boundingBox();
   const header = await dialog.locator('.ui-modal-header').boundingBox();
   if (!initial || !header) throw new Error('Dialog did not render.');
@@ -99,10 +109,10 @@ test('the user editor submits assigned roles when saving', async ({ page }) => {
   await page.goto('/settings/administrator');
   await page.getByRole('button', { name: 'New user' }).click();
   const editor = page.getByRole('dialog', { name: 'New user' });
-  await editor.getByRole('textbox', { name: 'Name *', exact: true }).fill('New');
-  await editor.getByRole('textbox', { name: 'Surname *' }).fill('User');
-  await editor.getByLabel('Email Address *').fill('new@example.invalid');
-  await editor.getByRole('textbox', { name: 'Phone Number *' }).fill('123456789');
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('New');
+  await editor.getByRole('textbox', { name: 'Surname' }).fill('User');
+  await editor.getByRole('textbox', { name: 'Email Address', exact: true }).fill('new@example.invalid');
+  await editor.getByRole('textbox', { name: 'Phone Number' }).fill('123456789');
   await editor.getByLabel('Admin', { exact: true }).check();
   await editor.getByRole('button', { name: 'Save' }).click();
 

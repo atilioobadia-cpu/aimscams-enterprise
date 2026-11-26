@@ -1,11 +1,571 @@
-import { SettingsCatalogWorkspace } from './SettingsCatalogWorkspace';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, X } from 'lucide-react';
+import { apiGet, apiSend, isApiError } from '../api/client';
+import {
+  CREDIT_APPROVAL_SECTION,
+  CREDIT_EDIT_SECTIONS,
+  CREDIT_VIEW_SECTIONS,
+  cloneContent,
+  formatPolicyValue,
+  isRecord,
+  readField,
+  readTable,
+  sectionHasContent,
+  writeField,
+  writeTable,
+  type JsonRecord,
+  type PolicyColumn,
+  type PolicyField,
+  type PolicyLookup,
+  type PolicySection,
+} from './creditPolicySchema';
+import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
+import { FormPopupSelect } from '../ui/FormPopupSelect';
+import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
+import { usePagedRows } from '../ui/Pagination';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { PageTabs } from '../ui/PageTabs';
+import { ErrorState, LoadingState } from '../ui/States';
+import '../client-preview-dialog.css';
+import '../clients-preview.css';
+import './policies.css';
 
-const POLICY_TABS = [
-  { id: 'membership', label: 'Membership policy', columns: [{ key: 'name', label: 'Policy name' }, { key: 'description', label: 'Description' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }] },
-  { id: 'credit-product', label: 'Credit product policy', columns: [{ key: 'name', label: 'Policy name' }, { key: 'loanProduct', label: 'Loan product' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }] },
-  { id: 'holidays', label: 'Holidays', columns: [{ key: 'date', label: 'Date' }, { key: 'name', label: 'Holiday' }, { key: 'status', label: 'Status' }, { key: 'actions', label: 'Actions' }] },
-] as const;
+type PolicyStatus = 'Draft' | 'Approved' | 'Active' | 'Inactive';
+type MembershipPolicy = {
+  id: string; code: string; name: string; description: string | null; status: PolicyStatus; memberType: 'Individual' | 'Group';
+  isSavings: boolean; isShares: boolean; isFees: boolean; isMemberActivation: boolean; selfOnboardingPolicy: boolean;
+  minNextOfKin: number; maxNextOfKin: number; dormantDays: number; allowWithdraw: boolean; autoActiveUponDeposit: boolean;
+  enableMemberVerification: boolean; verificationType: string | null; updatedAt: string;
+};
+type CreditPolicy = { id: string; code: string; name: string; description: string | null; status: PolicyStatus; content: Record<string, unknown> | null };
+type SystemUserView = { id: string; email: string; fullName: string | null; isActive: boolean };
+type ChargeLookupView = { chargeName: string; chargeFeeType?: string | null };
+type LedgerLookupView = { name: string; code: string };
+type PolicyLookupOptions = Partial<Record<PolicyLookup, SearchableOption[]>>;
+type Holiday = { id: string; name: string; holidayDate: string; branchId: string | null };
+type Branch = { id: string; name: string };
+type Tab = 'membership' | 'credit' | 'holidays';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'membership', label: 'Membership Policy' },
+  { value: 'credit', label: 'Credit Product Policy' },
+  { value: 'holidays', label: 'Holidays' },
+];
+
+function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: MembershipPolicy; onBack: () => void; onEdit: () => void }) {
+  const bool = (value: boolean) => value ? 'Yes' : 'No';
+  return <>
+    <div className="policy-detail-summary">
+      <div><h2>{policy.name}</h2><p>Membership Policy · {policy.memberType}</p></div>
+      <dl><div><dt>Member Type</dt><dd>{policy.memberType}</dd></div><div><dt>Status</dt><dd>{policy.status}</dd></div><div><dt>Version</dt><dd>Not tracked</dd></div><div><dt>Last Updated</dt><dd>{policy.updatedAt ? new Date(policy.updatedAt).toLocaleDateString() : 'N/A'}</dd></div></dl>
+      <div className="panel-actions"><ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={onEdit}>Edit</ActionButton><ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={onBack}>Back</ActionButton></div>
+    </div>
+    <section className="policy-detail-panel" aria-label="Membership policy details">
+      <h3>Details</h3>
+      <div className="policy-detail-description"><h4>{policy.name}</h4><dl><div><dt>Description</dt><dd>{policy.description || 'N/A'}</dd></div><div><dt>Policy Code</dt><dd>{policy.code}</dd></div></dl></div>
+      <div className="policy-detail-grid">
+        <article><h4>Member Activation</h4><dl><div><dt>Enable Member Verification Required</dt><dd>{bool(policy.isMemberActivation || policy.enableMemberVerification)}</dd></div><div><dt>Verification Type</dt><dd>{policy.verificationType || 'N/A'}</dd></div></dl></article>
+        <article><h4>Member Dormancy</h4><dl><div><dt>Dormant Days</dt><dd>{policy.dormantDays}</dd></div><div><dt>Allow Withdraw</dt><dd>{bool(policy.allowWithdraw)}</dd></div><div><dt>Auto Active Upon Deposit</dt><dd>{bool(policy.autoActiveUponDeposit)}</dd></div></dl></article>
+        <article><h4>Next of Kin</h4><dl><div><dt>Minimum Next of Kin</dt><dd>{policy.minNextOfKin}</dd></div><div><dt>Maximum Next of Kin</dt><dd>{policy.maxNextOfKin}</dd></div></dl></article>
+      </div>
+      <article className="policy-approval-state"><h4>Approval Status Timeline</h4><label>Board Member<select disabled aria-label="Board Member"><option>No approver assigned</option></select></label></article>
+      <article className="policy-approval-list"><h4>Membership Policy Approval List</h4><div className="policy-table-scroll"><table className="data-grid"><thead><tr><th>Assigned To User</th><th>Policy Approval Status</th><th>Comment</th><th>Action Date</th><th>Actions</th></tr></thead><tbody><tr><td className="grid-empty" colSpan={5} role="status">Approval assignments are not configured for this policy.</td></tr></tbody></table></div></article>
+      <article className="policy-auto-debit"><h4>Auto Debit Rules</h4><div className="policy-table-scroll"><table className="data-grid"><thead><tr><th>Rule</th><th>Product/Charge Name</th><th>Source Product</th><th>Trigger Events</th><th>Requires Consent</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td className="grid-empty" colSpan={7} role="status">No auto debit rules saved.</td></tr></tbody></table></div></article>
+    </section>
+  </>;
+}
+
+function useLoad<T>(path: string, reload: number) {
+  const [rows, setRows] = useState<T[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void reload;
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    void apiGet<T[]>(path, controller.signal).then((data) => {
+      if (!controller.signal.aborted) setRows(data);
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setError(isApiError(failure) ? failure.message : 'Could not load this policy list.');
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [path, reload]);
+  return { rows, loading, error, setError };
+}
+
+function uniqueLookupOptions(options: SearchableOption[]): SearchableOption[] {
+  const seen = new Set<string>();
+  return options.filter((option) => {
+    if (!option.value || seen.has(option.value)) return false;
+    seen.add(option.value);
+    return true;
+  });
+}
+
+function usePolicyLookupOptions() {
+  const [options, setOptions] = useState<PolicyLookupOptions>({});
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void Promise.allSettled([
+      apiGet<SystemUserView[]>('/api/settings/users', controller.signal),
+      apiGet<string[]>('/api/settings/roles', controller.signal),
+      apiGet<ChargeLookupView[]>('/api/settings/charges', controller.signal),
+      apiGet<LedgerLookupView[]>('/api/accounting/ledgers', controller.signal),
+    ]).then(([usersResult, rolesResult, chargesResult, ledgersResult]) => {
+      if (controller.signal.aborted) return;
+      const next: PolicyLookupOptions = {};
+      const failed: string[] = [];
+      if (usersResult.status === 'fulfilled') {
+        next.user = uniqueLookupOptions(usersResult.value.map((user) => ({
+          value: user.email,
+          label: user.fullName ? `${user.fullName} (${user.email})` : user.email,
+        })));
+      } else failed.push('users');
+      if (rolesResult.status === 'fulfilled') {
+        next.role = uniqueLookupOptions(rolesResult.value.filter((role) => typeof role === 'string' && role.length > 0).map((role) => ({ value: role, label: role })));
+      } else failed.push('roles');
+      if (chargesResult.status === 'fulfilled') {
+        next.charge = uniqueLookupOptions(chargesResult.value.filter((charge) => typeof charge?.chargeName === 'string' && charge.chargeName.length > 0).map((charge) => ({ value: charge.chargeName, label: charge.chargeName })));
+      } else failed.push('charges');
+      if (ledgersResult.status === 'fulfilled') {
+        next.ledger = uniqueLookupOptions(ledgersResult.value.filter((ledger) => Boolean(ledger?.code)).map((ledger) => ({
+          value: ledger.code,
+          label: ledger.name && ledger.code ? `${ledger.name} (${ledger.code})` : ledger.name || ledger.code,
+        })));
+      } else failed.push('ledgers');
+      setOptions(next);
+      setError(failed.length > 0 ? `Could not load lookup sources: ${failed.join(', ')}.` : '');
+    });
+    return () => controller.abort();
+  }, []);
+  return { options, error };
+}
+
+let policyDisplayRowKeySequence = 0;
+function nextPolicyDisplayRowKey(prefix: string): string {
+  policyDisplayRowKeySequence += 1;
+  return `${prefix}-${policyDisplayRowKeySequence}`;
+}
+
+function policyValue(content: Record<string, unknown> | null, paths: string[]): string {
+  for (const path of paths) {
+    let value: unknown = content;
+    for (const key of path.split('.')) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) { value = undefined; break; }
+      const record = value as Record<string, unknown>;
+      value = record[key] ?? record[key[0]?.toUpperCase() + key.slice(1)];
+    }
+    if (typeof value === 'string' || typeof value === 'number') return String(value);
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  }
+  return 'N/A';
+}
+
+function policyAmountRange(content: Record<string, unknown> | null): string {
+  const minimum = policyValue(content, ['terms.minimumLoanAmount', 'minimumLoanAmount']);
+  const maximum = policyValue(content, ['terms.maximumLoanAmount', 'maximumLoanAmount', 'terms.maximumAmount', 'loanAmount']);
+  if (minimum === 'N/A' || maximum === 'N/A') return maximum;
+  const formatted = (value: string): string => {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : value;
+  };
+  return `${formatted(minimum)} to ${formatted(maximum)}`;
+}
+
+function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy | null; onClose: () => void; onSaved: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState(policy?.name ?? '');
+  const [description, setDescription] = useState(policy?.description ?? '');
+  const [status, setStatus] = useState<PolicyStatus>(policy?.status ?? 'Approved');
+  const [memberType, setMemberType] = useState(policy?.memberType ?? 'Individual');
+  const [isSavings, setIsSavings] = useState(policy?.isSavings ?? false);
+  const [isShares, setIsShares] = useState(policy?.isShares ?? false);
+  const [isFees, setIsFees] = useState(policy?.isFees ?? false);
+  const [activation, setActivation] = useState(policy?.isMemberActivation ?? true);
+  const [selfOnboarding, setSelfOnboarding] = useState(policy?.selfOnboardingPolicy ?? false);
+  const [minKin, setMinKin] = useState(String(policy?.minNextOfKin ?? 1));
+  const [maxKin, setMaxKin] = useState(String(policy?.maxNextOfKin ?? 4));
+  const [dormantDays, setDormantDays] = useState(String(policy?.dormantDays ?? 365));
+  const [allowWithdraw, setAllowWithdraw] = useState(policy?.allowWithdraw ?? true);
+  const [autoActive, setAutoActive] = useState(policy?.autoActiveUponDeposit ?? true);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { dialogRef.current?.showModal(); return () => dialogRef.current?.close(); }, []);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError('');
+    try {
+      const body = {
+        name: name.trim(), description: description.trim() || null, status, memberType,
+        isSavings, isShares, isFees, isMemberActivation: activation, selfOnboardingPolicy: selfOnboarding,
+        minNextOfKin: Number(minKin), maxNextOfKin: Number(maxKin), dormantDays: Number(dormantDays),
+        allowWithdraw, autoActiveUponDeposit: autoActive, enableMemberVerification: activation,
+      };
+      await apiSend(policy ? 'PUT' : 'POST', policy ? `/api/settings/membership-policies/${policy.id}` : '/api/settings/membership-policies', body);
+      onSaved(); onClose();
+    } catch (failure) { setError(isApiError(failure) ? failure.message : 'Could not save the membership policy.'); }
+    finally { setSaving(false); }
+  }
+
+  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog" aria-labelledby="policy-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <div className="client-preview-header"><h2 id="policy-dialog-title">{policy ? 'Edit Membership Policy' : 'Add Membership Policy'}</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form">
+      <section className="policy-form-section"><h3>Basic Details</h3><div className="policy-form-grid">
+        <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="membershipPolicyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <FormPopupSelect label="Member Type *" value={memberType} options={[{ value: 'Individual', label: 'Individual' }, { value: 'Group', label: 'Group' }]} onChange={(value) => setMemberType(value as 'Individual' | 'Group')} />
+        <FormPopupSelect label="Status *" value={status} options={['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))} onChange={(value) => setStatus(value as PolicyStatus)} />
+        <label className="policy-field-wide">Description<textarea name="membershipPolicyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      </div></section>
+      <section className="policy-form-section"><h3>Membership Rules</h3><div className="policy-form-grid">
+        <label>Minimum Next of Kin<input type="number" name="minimumNextOfKin" min="0" max="20" value={minKin} onChange={(event) => setMinKin(event.target.value)} /></label>
+        <label>Maximum Next of Kin<input type="number" name="maximumNextOfKin" min="0" max="20" value={maxKin} onChange={(event) => setMaxKin(event.target.value)} /></label>
+        <label>Dormant Days<input type="number" name="dormantDays" min="0" max="36500" value={dormantDays} onChange={(event) => setDormantDays(event.target.value)} /></label>
+      </div><div className="policy-check-grid">
+        <label><input type="checkbox" name="isSavings" checked={isSavings} onChange={(event) => setIsSavings(event.target.checked)} />Is Savings</label>
+        <label><input type="checkbox" name="isShares" checked={isShares} onChange={(event) => setIsShares(event.target.checked)} />Is Shares</label>
+        <label><input type="checkbox" name="isFees" checked={isFees} onChange={(event) => setIsFees(event.target.checked)} />Is Fees</label>
+        <label><input type="checkbox" name="isMemberActivation" checked={activation} onChange={(event) => setActivation(event.target.checked)} />Is Member Activation</label>
+        <label><input type="checkbox" name="selfOnboarding" checked={selfOnboarding} onChange={(event) => setSelfOnboarding(event.target.checked)} />Self Onboarding Policy</label>
+        <label><input type="checkbox" name="allowWithdraw" checked={allowWithdraw} onChange={(event) => setAllowWithdraw(event.target.checked)} />Allow Withdraw</label>
+        <label><input type="checkbox" name="autoActiveUponDeposit" checked={autoActive} onChange={(event) => setAutoActive(event.target.checked)} />Auto Active Upon Deposit</label>
+      </div></section>
+      {memberType === 'Group' && <section className="policy-form-section"><h3>Group Settings</h3><div className="policy-form-grid">
+        {['Group Type', 'Minimum Number of Members', 'Maximum Number of Members', 'Minimum Number of Signatories', 'Minimum Share Required'].map((label) => <label key={label}>{label}<input name={`groupSetting-${label.replace(/\s+/g, '-')}`} disabled placeholder="Not set" /></label>)}
+      </div><label className="policy-unavailable-toggle"><input type="checkbox" name="allowMultipleGroups" disabled />Allow Member In Multiple Groups</label></section>}
+      <section className="policy-form-section"><h3>Allow Minors</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="allowMinors" disabled />Allow Minors</label></section>
+      <section className="policy-form-section"><h3>Mandatory Savings</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableMandatorySavings" disabled />Enable Mandatory Savings</label></section>
+      <section className="policy-form-section"><h3>Mandatory Shares</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableMandatoryShares" disabled />Enable Mandatory Shares</label></section>
+      <section className="policy-form-section"><h3>Membership Policy Fees</h3><ActionButton type="button" icon={<Plus />} className="button-secondary" disabled>Add Fee</ActionButton></section>
+      <section className="policy-form-section"><h3>Member Activation</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="allowDeactivateOrExit" disabled />Allow Deactivate or Exit</label></section>
+      <section className="policy-form-section"><h3>Mandatory Credit Products</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableCreditProductMapping" disabled />Enable Credit Product Mapping</label></section>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
+    </form>
+  </dialog>;
+}
+
+function CreditFieldControl({ field, value, onChange, lookupOptions }: { field: PolicyField; value: unknown; onChange: (value: unknown) => void; lookupOptions: PolicyLookupOptions }) {
+  const textValue = value === null || value === undefined ? '' : String(value);
+  const lookupId = useId();
+  if (field.lookup) {
+    return <div className="policy-field"><label htmlFor={lookupId}>{field.label}</label><SearchableSelect id={lookupId} name={field.key} aria-label={field.label} options={lookupOptions[field.lookup] ?? []} value={textValue} fallbackLabel={textValue} filterOnly={(lookupOptions[field.lookup] ?? []).length === 0} emptyMessage="Unavailable" onChange={onChange} /></div>;
+  }
+  if (field.kind === 'boolean') {
+    const selected = value === true ? 'Yes' : value === false ? 'No' : '';
+    return <FormPopupSelect
+      label={field.label}
+      value={selected}
+      options={[{ value: '', label: 'Not set' }, { value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }]}
+      onChange={(next) => onChange(next === '' ? undefined : next === 'Yes')}
+    />;
+  }
+  return <label className="policy-field"><span>{field.label}</span><input type="text" name={field.key} value={textValue} onChange={(event) => onChange(event.target.value)} /></label>;
+}
+
+function CreditTableEditor({ section, rows, onChange, lookupOptions }: { section: PolicySection; rows: JsonRecord[]; onChange: (rows: JsonRecord[]) => void; lookupOptions: PolicyLookupOptions }) {
+  const table = section.table;
+  const keySequence = useRef(0);
+  const rowKeys = useRef<string[]>([]);
+  if (!table) return null;
+  function createRowKey() {
+    keySequence.current += 1;
+    return `policy-editor-row-${keySequence.current}`;
+  }
+  while (rowKeys.current.length < rows.length) rowKeys.current.push(createRowKey());
+  if (rowKeys.current.length > rows.length) rowKeys.current.length = rows.length;
+  function updateCell(index: number, key: string, value: string) {
+    onChange(rows.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
+  }
+  function removeRow(index: number) {
+    rowKeys.current.splice(index, 1);
+    onChange(rows.filter((_, rowIndex) => rowIndex !== index));
+  }
+  function addRow() {
+    rowKeys.current.push(createRowKey());
+    onChange([...rows, {}]);
+  }
+  function cellValue(row: JsonRecord, key: string) {
+    return typeof row[key] === 'string' || typeof row[key] === 'number' ? String(row[key]) : '';
+  }
+  function renderCell(row: JsonRecord, column: PolicyColumn, index: number) {
+    const current = cellValue(row, column.key);
+    const ariaLabel = `${column.label}, row ${index + 1}`;
+    if (column.lookup) {
+      const options = lookupOptions[column.lookup] ?? [];
+      return <SearchableSelect
+        className="policy-inline-select"
+        compact
+        name={`${section.value}.${column.key}.${index + 1}`}
+        aria-label={ariaLabel}
+        options={options}
+        value={current}
+        fallbackLabel={current}
+        filterOnly={options.length === 0}
+        emptyMessage="Unavailable"
+        onChange={(value) => updateCell(index, column.key, value)}
+      />;
+    }
+    return <input type="text" name={`${section.value}.${column.key}.${index + 1}`} aria-label={ariaLabel} value={current} onChange={(event) => updateCell(index, column.key, event.target.value)} />;
+  }
+  return <div className="policy-row-editor-wrap">
+    <div className="policy-table-scroll"><table className="data-grid policy-row-editor"><thead><tr>{table.columns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}<th scope="col">Actions</th></tr></thead><tbody>
+      {rows.length === 0 ? <tr><td className="grid-empty" colSpan={table.columns.length + 1} role="status">{section.emptyMessage ?? 'No rows saved.'}</td></tr>
+        : rows.map((row, index) => <tr key={rowKeys.current[index]}>{table.columns.map((column) => <td key={column.key}>{renderCell(row, column, index)}</td>)}<td className="policy-row-action"><button type="button" className="policy-row-remove" aria-label={`Remove row ${index + 1}`} onClick={() => removeRow(index)}><X size={15} /></button></td></tr>)}
+    </tbody></table></div>
+    <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={addRow}>Add row</ActionButton>
+  </div>;
+}
+
+function CreditPolicyDialog({ policy, onClose, onSaved }: { policy: CreditPolicy | null; onClose: () => void; onSaved: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const original = useMemo(() => cloneContent(policy?.content), [policy]);
+  const [code, setCode] = useState(policy?.code ?? '');
+  const [name, setName] = useState(policy?.name ?? '');
+  const [description, setDescription] = useState(policy?.description ?? '');
+  const [status, setStatus] = useState<PolicyStatus>(policy?.status ?? 'Draft');
+  const [content, setContent] = useState<JsonRecord>(original);
+  const [jsonText, setJsonText] = useState(() => JSON.stringify(original, null, 2));
+  const [section, setSection] = useState(CREDIT_EDIT_SECTIONS[0].value);
+  const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
+  const lookups = usePolicyLookupOptions();
+  useEffect(() => { dialogRef.current?.showModal(); return () => dialogRef.current?.close(); }, []);
+  const activeSection = CREDIT_EDIT_SECTIONS.find((item) => item.value === section) ?? CREDIT_EDIT_SECTIONS[0];
+
+  function applyContent(next: JsonRecord) {
+    setContent(next);
+    setJsonText(JSON.stringify(next, null, 2));
+    setError('');
+  }
+
+  function changeField(field: PolicyField, value: unknown) {
+    const next = cloneContent(content);
+    writeField(next, field, value);
+    applyContent(next);
+  }
+
+  function changeRows(rows: JsonRecord[]) {
+    if (!activeSection.table) return;
+    const next = cloneContent(content);
+    writeTable(next, activeSection.table, rows);
+    applyContent(next);
+  }
+
+  function changeJson(value: string) {
+    setJsonText(value);
+    try {
+      const candidate: unknown = JSON.parse(value);
+      if (isRecord(candidate)) setContent(candidate);
+    } catch {
+      // Keep the last valid structured content until the advanced editor is valid.
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(''); let parsed: JsonRecord;
+    try {
+      const candidate: unknown = JSON.parse(jsonText);
+      if (!isRecord(candidate)) throw new Error();
+      parsed = candidate;
+    } catch { setError('Enter valid JSON for the policy sections.'); return; }
+    setSaving(true);
+    try {
+      await apiSend(policy ? 'PUT' : 'POST', policy ? `/api/settings/credit-product-policies/${policy.id}` : '/api/settings/credit-product-policies', { code: code.trim(), name: name.trim(), description: description.trim() || null, status, content: parsed });
+      onSaved(); onClose();
+    } catch (failure) { setError(isApiError(failure) ? failure.message : 'Could not save the credit product policy.'); }
+    finally { setSaving(false); }
+  }
+
+  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog" aria-labelledby="credit-policy-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <div className="client-preview-header"><h2 id="credit-policy-dialog-title">{policy ? 'Edit Credit Product Policy' : 'Add Credit Product Policy'}</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form">
+      <section className="policy-form-section"><h3>Basic Details</h3><div className="policy-form-grid">
+        <label><span>Code <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyCode" maxLength={64} value={code} onChange={(event) => setCode(event.target.value)} /></label>
+        <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <FormPopupSelect label="Status *" value={status} options={['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))} onChange={(value) => setStatus(value as PolicyStatus)} />
+        <label className="policy-field-wide">Description<textarea name="policyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      </div></section>
+      <section className="policy-form-section"><h3>Policy configuration</h3>
+        <PageTabs idPrefix="credit-policy-editor" ariaLabel="Credit policy configuration sections" options={CREDIT_EDIT_SECTIONS.map((item) => ({ value: item.value, label: item.label }))} value={section} onChange={setSection} />
+        <div id="credit-policy-editor-panel" role="tabpanel" aria-labelledby={`credit-policy-editor-tab-${section}`} className="policy-editor-panel">
+          {activeSection.fields.length > 0 && <div className="policy-field-grid">{activeSection.fields.map((field) => <CreditFieldControl key={field.key} field={field} value={readField(content, field)} lookupOptions={lookups.options} onChange={(value) => changeField(field, value)} />)}</div>}
+          {activeSection.table && <CreditTableEditor key={activeSection.value} section={activeSection} rows={readTable(content, activeSection.table)} lookupOptions={lookups.options} onChange={changeRows} />}
+          {lookups.error && <p className="form-error" role="alert">{lookups.error}</p>}
+          {activeSection.fields.length === 0 && !activeSection.table && <p className="policy-unavailable-note">{activeSection.emptyMessage}</p>}
+        </div>
+        <details className="policy-payload-editor"><summary>Advanced JSON editor</summary><textarea className="policy-json" name="creditPolicyJson" aria-label="Credit policy JSON" spellCheck={false} value={jsonText} onChange={(event) => changeJson(event.target.value)} /></details>
+      </section>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
+    </form>
+  </dialog>;
+}
+
+function readCell(row: JsonRecord, key: string): unknown {
+  const match = Object.keys(row).find((candidate) => candidate.toLowerCase() === key.toLowerCase());
+  return match ? row[match] : undefined;
+}
+
+function CreditPolicyDetail({ policy, onBack, onEdit }: { policy: CreditPolicy; onBack: () => void; onEdit: () => void }) {
+  const [section, setSection] = useState(CREDIT_VIEW_SECTIONS[0].value);
+  const activeSection = CREDIT_VIEW_SECTIONS.find((item) => item.value === section) ?? CREDIT_VIEW_SECTIONS[0];
+  const content = useMemo(() => cloneContent(policy.content), [policy]);
+  const hasContent = sectionHasContent(content, activeSection);
+  const rows = activeSection.table ? readTable(content, activeSection.table) : [];
+  const approvalRows = CREDIT_APPROVAL_SECTION.table ? readTable(content, CREDIT_APPROVAL_SECTION.table) : [];
+  const displayRows = rows.map((row) => ({ row, key: nextPolicyDisplayRowKey('credit-view-row') }));
+  const displayApprovalRows = approvalRows.map((row) => ({ row, key: nextPolicyDisplayRowKey('credit-approval-row') }));
+  const visibleFields = activeSection.fields.filter((field) => hasContent || readField(content, field) !== undefined);
+  return <>
+    <div className="policy-detail-summary"><div><h2>{policy.name}</h2><p>Credit Product Policy · {policyValue(policy.content, ['loanType', 'settings.loanType'])}</p></div><dl><div><dt>Loan Type</dt><dd>{policyValue(policy.content, ['loanType', 'settings.loanType'])}</dd></div><div><dt>Status</dt><dd>{policy.status}</dd></div><div><dt>Version</dt><dd>Not tracked</dd></div><div><dt>Last Updated</dt><dd>N/A</dd></div></dl><div className="panel-actions"><ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={onEdit}>Edit</ActionButton><ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={onBack}>Back</ActionButton></div></div>
+    <section className="policy-detail-panel"><PageTabs idPrefix="credit-policy-detail" ariaLabel="Credit policy details" options={CREDIT_VIEW_SECTIONS} value={section} onChange={setSection} />
+      <div id="credit-policy-detail-panel" role="tabpanel" aria-labelledby={`credit-policy-detail-tab-${section}`}>
+        <h3>{activeSection.label}</h3>
+        {!hasContent ? <p className="policy-unavailable-note">{activeSection.emptyMessage ?? 'No configuration has been saved for this section.'}</p> : <>
+          {visibleFields.length > 0 && <dl className="policy-values">{visibleFields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{formatPolicyValue(readField(content, field))}</dd></div>)}</dl>}
+          {activeSection.table && <div className="policy-table-scroll"><table className="data-grid"><thead><tr>{activeSection.table.columns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead><tbody>
+            {rows.length === 0 ? <tr><td className="grid-empty" colSpan={activeSection.table.columns.length} role="status">{activeSection.emptyMessage ?? 'No rows saved.'}</td></tr>
+              : displayRows.map(({ row, key }) => <tr key={key}>{activeSection.table?.columns.map((column) => <td key={column.key}>{formatPolicyValue(readCell(row, column.key))}</td>)}</tr>)}
+          </tbody></table></div>}
+        </>}
+      </div>
+    </section>
+    <article className="policy-approval-list"><h3>Credit Product Policy Approval List</h3><div className="policy-table-scroll"><table className="data-grid"><thead><tr>{CREDIT_APPROVAL_SECTION.table?.columns.map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead><tbody>
+      {approvalRows.length === 0 ? <tr><td className="grid-empty" colSpan={CREDIT_APPROVAL_SECTION.table?.columns.length ?? 5} role="status">{CREDIT_APPROVAL_SECTION.emptyMessage}</td></tr>
+        : displayApprovalRows.map(({ row, key }) => <tr key={key}>{CREDIT_APPROVAL_SECTION.table?.columns.map((column) => <td key={column.key}>{formatPolicyValue(readCell(row, column.key))}</td>)}</tr>)}
+    </tbody></table></div></article>
+  </>;
+}
+
+function HolidayCalendar({ holidays, onAdd }: { holidays: Holiday[]; onAdd: () => void }) {
+  const [monthDate, setMonthDate] = useState(() => { const today = new Date(); return new Date(today.getFullYear(), today.getMonth(), 1); });
+  const year = monthDate.getFullYear(); const month = monthDate.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const days = Array.from({ length: 42 }, (_, index) => new Date(year, month, index - firstWeekday + 1));
+  const weeks = Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7));
+  const monthLabel = monthDate.toLocaleString(undefined, { month: 'long' });
+  const changeMonth = (delta: number) => setMonthDate(new Date(year, month + delta, 1));
+  const selectMonth = (value: string) => setMonthDate(new Date(year, Number(value), 1));
+  const selectYear = (value: string) => setMonthDate(new Date(Number(value), month, 1));
+  const years = Array.from({ length: 11 }, (_, index) => year - 5 + index);
+  return <section className="holiday-calendar-layout" aria-label="Holiday calendar">
+    <article className="holiday-calendar-card">
+      <header className="holiday-calendar-toolbar"><div><h2>{monthLabel} {year}</h2><p>Institution holidays by date</p></div><div className="holiday-calendar-controls"><button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}><ChevronLeft size={18} /></button><select name="calendarMonth" aria-label="Calendar month" value={month} onChange={(event) => selectMonth(event.target.value)}>{Array.from({ length: 12 }, (_, index) => { const monthName = new Date(2000, index, 1).toLocaleString(undefined, { month: 'long' }); return <option key={monthName} value={index}>{monthName}</option>; })}</select><select name="calendarYear" aria-label="Calendar year" value={year} onChange={(event) => selectYear(event.target.value)}>{years.map((option) => <option key={option} value={option}>{option}</option>)}</select><button type="button" aria-label="Next month" onClick={() => changeMonth(1)}><ChevronRight size={18} /></button><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add Holiday</ActionButton></div></header>
+      <table className="holiday-calendar-grid" aria-label={`${monthLabel} ${year}`}>
+        <thead><tr>{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((weekday) => <th key={weekday} scope="col" className="holiday-weekday">{weekday}</th>)}</tr></thead>
+        <tbody>{weeks.map((week) => <tr key={week[0]?.toISOString() ?? 'holiday-week'}>{week.map((date) => {
+          const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+          const matches = holidays.filter((holiday) => holiday.holidayDate.slice(0, 10) === dateKey);
+          return <td key={dateKey} className={`holiday-day${date.getMonth() === month ? '' : ' is-outside-month'}`} aria-label={`${dateKey}${matches.length ? `, ${matches.map((holiday) => holiday.name).join(', ')}` : ''}`}><span>{date.getDate()}</span>{matches.map((holiday) => <span key={holiday.id} className="holiday-day-event" title={holiday.name}>{holiday.name}</span>)}</td>;
+        })}</tr>)}</tbody>
+      </table>
+    </article>
+    <aside className="holiday-working-days"><h3>Working Days</h3><p>Current calendar defaults</p><div className="working-day-list">{['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, index) => <div key={day}><span>{day}</span><span className={index < 5 ? 'working-day-open' : 'working-day-closed'}>{index < 5 ? 'Open' : 'Closed'}</span></div>)}</div><p className="policy-unavailable-note">Working-day defaults are read-only.</p></aside>
+  </section>;
+}
+
+function HolidayDialog({ branches, onClose, onSaved }: { branches: Branch[]; onClose: () => void; onSaved: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [name, setName] = useState(''); const [holidayDate, setHolidayDate] = useState(''); const [branchId, setBranchId] = useState('');
+  const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
+  useEffect(() => { dialogRef.current?.showModal(); return () => dialogRef.current?.close(); }, []);
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSaving(true); setError('');
+    try { await apiSend('POST', '/api/settings/holidays', { name: name.trim(), holidayDate, branchId: branchId || null }); onSaved(); onClose(); }
+    catch (failure) { setError(isApiError(failure) ? failure.message : 'Could not save this holiday.'); }
+    finally { setSaving(false); }
+  }
+  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog" aria-labelledby="holiday-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+    <div className="client-preview-header"><h2 id="holiday-dialog-title">Add Holiday</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form"><section className="policy-form-section"><h3>Holiday Details</h3><div className="policy-form-grid">
+      <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="holidayName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <div className="policy-form-label">Date <span className="required-marker">*</span><DatePicker required value={holidayDate} onChange={setHolidayDate} ariaLabel="Holiday date" /></div>
+      <div className="policy-form-label">Branch<SearchableSelect name="holidayBranch" aria-label="Branch" value={branchId} options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} onChange={setBranchId} placeholder="All branches" /></div>
+    </div></section>{error && <p className="form-error" role="alert">{error}</p>}
+      <section className="policy-form-section"><label className="policy-unavailable-toggle"><input type="checkbox" name="recurringHoliday" disabled />Recurring holiday</label><ActionButton type="button" icon={<Plus />} className="button-secondary" disabled>Add another holiday</ActionButton></section>
+      <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
+    </form>
+  </dialog>;
+}
 
 export default function PoliciesPage() {
-  return <SettingsCatalogWorkspace id="policies" title="Policies" tabs={POLICY_TABS} createLabel="Add policy" />;
+  const [tab, setTab] = useState<Tab>('membership');
+  const [reload, setReload] = useState(0); const [search, setSearch] = useState(''); const [status, setStatus] = useState('');
+  const [editingMembership, setEditingMembership] = useState<MembershipPolicy | null | undefined>(undefined);
+  const [viewingMembership, setViewingMembership] = useState<MembershipPolicy | null>(null);
+  const [editingCredit, setEditingCredit] = useState<CreditPolicy | null | undefined>(undefined);
+  const [viewingCredit, setViewingCredit] = useState<CreditPolicy | null>(null);
+  const [showHolidayDialog, setShowHolidayDialog] = useState(false); const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchError, setBranchError] = useState('');
+  const membership = useLoad<MembershipPolicy>('/api/settings/membership-policies', reload);
+  const credit = useLoad<CreditPolicy>('/api/settings/credit-product-policies', reload);
+  const holidays = useLoad<Holiday>('/api/settings/holidays', reload);
+  useEffect(() => {
+    if (tab !== 'holidays' || branches.length) return;
+    const controller = new AbortController();
+    void apiGet<Branch[]>('/api/settings/branches', controller.signal).then((items) => { if (!controller.signal.aborted) setBranches(items); })
+      .catch((failure: unknown) => { if (!controller.signal.aborted) setBranchError(isApiError(failure) ? failure.message : 'Could not load branches.'); });
+    return () => controller.abort();
+  }, [tab, branches.length]);
+  const current = tab === 'membership' ? membership : tab === 'credit' ? credit : holidays;
+  const sourceRows = tab === 'membership' ? membership.rows : tab === 'credit' ? credit.rows : holidays.rows;
+  const filtered = useMemo(() => sourceRows.filter((row) => {
+    const value = row as MembershipPolicy & CreditPolicy & Holiday;
+    const needle = search.trim().toLowerCase();
+    return (!status || value.status === status) && (!needle || `${value.name} ${value.code ?? ''} ${value.description ?? ''}`.toLowerCase().includes(needle));
+  }), [search, sourceRows, status]);
+  const { visibleRows, pagination, page, pageSize, setPage } = usePagedRows(filtered, tab === 'membership' ? 'Membership policies' : tab === 'credit' ? 'Credit product policies' : 'Holidays', 'policies', { showBoundaryControls: true });
+  const onSaved = () => { setReload((value) => value + 1); };
+  const columnCount = tab === 'membership' ? 10 : tab === 'credit' ? 8 : 4;
+  const emptyTitle = tab === 'credit' ? 'credit product policies' : tab === 'holidays' ? 'holidays' : 'membership policies';
+
+  if (viewingMembership) return <>
+    <div className="shell-heading"><h1>Membership Policy</h1></div>
+    <MembershipPolicyDetail policy={viewingMembership} onBack={() => setViewingMembership(null)} onEdit={() => { setEditingMembership(viewingMembership); setViewingMembership(null); }} />
+    {editingMembership !== undefined && <PolicyDialog policy={editingMembership} onClose={() => setEditingMembership(undefined)} onSaved={onSaved} />}
+  </>;
+
+  if (viewingCredit) return <>
+    <div className="shell-heading"><h1>Credit Product Policy</h1></div>
+    <CreditPolicyDetail policy={viewingCredit} onBack={() => setViewingCredit(null)} onEdit={() => { setEditingCredit(viewingCredit); setViewingCredit(null); }} />
+    {editingCredit !== undefined && <CreditPolicyDialog policy={editingCredit} onClose={() => setEditingCredit(undefined)} onSaved={onSaved} />}
+  </>;
+
+  const actions = tab === 'membership' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setEditingMembership(null)}>Add New</ActionButton>
+    : tab === 'credit' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setEditingCredit(null)}>Add New</ActionButton>
+      : <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowHolidayDialog(true)}>Add Holiday</ActionButton>;
+
+  return <>
+    <div className="shell-heading"><h1>Policies</h1><div className="panel-actions">{actions}</div></div>
+    <section className="shell-panel clients-panel" aria-label="Policies">
+      <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { setTab(value as Tab); setSearch(''); setStatus(''); setPage(1); }} />
+      <div className="clients-filters accounts-list-filters">
+        <label className="clients-filter-search"><span className="clients-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+        {tab !== 'holidays' && <FormPopupSelect label="Status" value={status} options={[{ value: '', label: 'All statuses' }, ...['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))]} onChange={(value) => { setStatus(value); setPage(1); }} />}
+      </div>
+      {tab === 'holidays' && <HolidayCalendar holidays={holidays.rows} onAdd={() => setShowHolidayDialog(true)} />}
+      <div className="grid-wrap clients-table-scroll">
+        <table className="data-grid"><thead><tr><th scope="col" className="clients-serial-heading">S/N</th>
+          {tab === 'membership' ? <><th scope="col">Name</th><th scope="col">Member Type</th><th scope="col">Is Savings</th><th scope="col">Is Shares</th><th scope="col">Is Fees</th><th scope="col">Member Activation</th><th scope="col">Self Onboarding</th><th scope="col">Status</th><th scope="col">Actions</th></> : null}
+          {tab === 'credit' ? <><th scope="col">Name</th><th scope="col">Loan Type</th><th scope="col">Interest Rate</th><th scope="col">Loan Amount</th><th scope="col">Tenure</th><th scope="col">Status</th><th scope="col">Actions</th></> : null}
+          {tab === 'holidays' ? <><th scope="col">Name</th><th scope="col">Date</th><th scope="col">Branch</th></> : null}
+        </tr></thead><tbody>
+            {current.loading ? <tr><td className="grid-empty" colSpan={columnCount}><LoadingState label="Loading policies…" /></td></tr>
+              : current.error ? <tr><td className="grid-empty" colSpan={columnCount}><ErrorState message={current.error} onRetry={onSaved} /></td></tr>
+                : visibleRows.length === 0 ? <tr><td className="grid-empty" colSpan={columnCount} role="status">{sourceRows.length === 0 ? `No ${emptyTitle} found.` : `No matching ${emptyTitle} found.`}</td></tr>
+                  : visibleRows.map((row, index) => {
+              const serial = (page - 1) * pageSize + index + 1;
+              if (tab === 'membership') { const item = row as MembershipPolicy; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{item.memberType}</td><td>{item.isSavings ? 'Yes' : 'No'}</td><td>{item.isShares ? 'Yes' : 'No'}</td><td>{item.isFees ? 'Yes' : 'No'}</td><td>{item.isMemberActivation ? 'Yes' : 'No'}</td><td>{item.selfOnboardingPolicy ? 'Yes' : 'No'}</td><td>{item.status}</td><td><RowActionsMenu ariaLabel={`Actions for ${item.name}`} orientation="vertical" items={[{ ariaLabel: `View ${item.name}`, label: 'View', onSelect: () => setViewingMembership(item) }, { ariaLabel: `Edit ${item.name}`, label: 'Edit', onSelect: () => setEditingMembership(item) }]} /></td></tr>; }
+              if (tab === 'credit') { const item = row as CreditPolicy; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{policyValue(item.content, ['loanType', 'settings.loanType'])}</td><td>{policyValue(item.content, ['interestRate', 'interest.interestRate', 'interest.rate'])}</td><td>{policyAmountRange(item.content)}</td><td>{policyValue(item.content, ['tenurePeriod', 'terms.tenurePeriod', 'maximumTenure', 'terms.maximumTenure', 'terms.tenure'])}</td><td>{item.status}</td><td><RowActionsMenu ariaLabel={`Actions for ${item.name}`} orientation="vertical" items={[{ ariaLabel: `View ${item.name}`, label: 'View', onSelect: () => setViewingCredit(item) }, { ariaLabel: `Edit ${item.name}`, label: 'Edit', onSelect: () => setEditingCredit(item) }]} /></td></tr>; }
+              const item = row as Holiday; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{item.holidayDate.slice(0, 10)}</td><td>{branches.find((branch) => branch.id === item.branchId)?.name ?? (item.branchId ? 'Branch' : 'All branches')}</td></tr>;
+            })}
+          </tbody></table>
+      </div>
+      {pagination}
+    </section>
+    {editingMembership !== undefined && <PolicyDialog policy={editingMembership} onClose={() => setEditingMembership(undefined)} onSaved={onSaved} />}
+    {editingCredit !== undefined && <CreditPolicyDialog policy={editingCredit} onClose={() => setEditingCredit(undefined)} onSaved={onSaved} />}
+    {showHolidayDialog && <HolidayDialog branches={branches} onClose={() => setShowHolidayDialog(false)} onSaved={onSaved} />}
+    {branchError && <p role="status" className="sr-only">{branchError}</p>}
+  </>;
 }

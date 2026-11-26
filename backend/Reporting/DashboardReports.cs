@@ -19,7 +19,13 @@ public sealed record DashboardChart(
 public sealed record DashboardReport(
     string GeneratedAtUtc,
     IReadOnlyDictionary<string, DashboardMetric> Metrics,
-    IReadOnlyDictionary<string, DashboardChart> Charts);
+    IReadOnlyDictionary<string, DashboardChart> Charts,
+    IReadOnlyDictionary<string, DashboardTable> Tables,
+    DashboardFilterOptions FilterOptions);
+
+public sealed record DashboardTable(string State, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows);
+public sealed record DashboardFilterOption(string Value, string Label);
+public sealed record DashboardFilterOptions(IReadOnlyList<DashboardFilterOption> Branches, IReadOnlyList<DashboardFilterOption> Products, IReadOnlyList<DashboardFilterOption> ClientTypes);
 
 public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader grants)
 {
@@ -30,9 +36,10 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
     private const string Slate = "#334155";
 
     private sealed record ClientRow(DateTimeOffset JoinedAt, string Status);
-    private sealed record LoanRow(DateTimeOffset? DisbursedAt, long PrincipalAmountMinor, string Status, Guid? ClientId);
+    private sealed record LoanRow(DateTimeOffset? DisbursedAt, long PrincipalAmountMinor, string Status, Guid? ClientId, string Product, int TermMonths);
+    private sealed record ApplicationStageRow(string Stage);
 
-    public async Task<DashboardReport?> ReadAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<DashboardReport?> ReadAsync(Guid userId, CancellationToken cancellationToken, Guid? branchId = null, string? product = null, DateTimeOffset? startDate = null, DateTimeOffset? endDate = null, string? clientType = null)
     {
         var access = await grants.GetGrantsAsync(userId, Permission, cancellationToken);
         var scope = DashboardAccessScope.From(access);
@@ -44,46 +51,79 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         var institutionId = scope.InstitutionId;
         var branchIds = scope.BranchIds;
         var allBranches = scope.AllBranches;
+        if (branchId.HasValue && !allBranches && !branchIds.Contains(branchId.Value)) return null;
         var now = DateTimeOffset.UtcNow;
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        List<Guid>? productClientIds = null;
+        if (!string.IsNullOrWhiteSpace(product))
+        {
+            productClientIds = await db.Loans.AsNoTracking()
+                .Where(loan => loan.InstitutionId == institutionId && loan.Product == product &&
+                    (branchId.HasValue ? loan.BranchId == branchId : allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))) &&
+                    (!startDate.HasValue || (loan.DisbursedAt.HasValue && loan.DisbursedAt.Value >= startDate.Value)) &&
+                    (!endDate.HasValue || (loan.DisbursedAt.HasValue && loan.DisbursedAt.Value < endDate.Value)))
+                .Select(loan => loan.ClientId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
 
-        var clients = await db.Clients.AsNoTracking()
+        var clientsQuery = db.Clients.AsNoTracking()
             .Where(client => client.InstitutionId == institutionId &&
-                (allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))))
-            .Select(client => new ClientRow(client.JoinedAt, client.Status))
-            .ToListAsync(cancellationToken);
+                (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))) &&
+                (!startDate.HasValue || client.JoinedAt >= startDate.Value) && (!endDate.HasValue || client.JoinedAt < endDate.Value) &&
+                (string.IsNullOrWhiteSpace(clientType) || client.ClientType == clientType));
+        if (productClientIds is not null) clientsQuery = clientsQuery.Where(client => productClientIds.Contains(client.Id));
+        var clients = await clientsQuery.Select(client => new ClientRow(client.JoinedAt, client.Status)).ToListAsync(cancellationToken);
 
         var scopedClientIds = await db.Clients.AsNoTracking()
             .Where(client => client.InstitutionId == institutionId &&
-                (allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))))
+                (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))))
             .Select(client => client.Id)
             .ToListAsync(cancellationToken);
         var clientIdSet = scopedClientIds.ToHashSet();
+        var filteredClientIdsQuery = db.Clients.AsNoTracking()
+            .Where(client => client.InstitutionId == institutionId &&
+                (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))) &&
+                (!startDate.HasValue || client.JoinedAt >= startDate.Value) && (!endDate.HasValue || client.JoinedAt < endDate.Value));
+        if (productClientIds is not null) filteredClientIdsQuery = filteredClientIdsQuery.Where(client => productClientIds.Contains(client.Id));
+        var filteredClientIds = await filteredClientIdsQuery.Select(client => client.Id).ToListAsync(cancellationToken);
+        var filteredClientIdSet = filteredClientIds.ToHashSet();
 
         var loans = await db.Loans.AsNoTracking()
             .Where(loan => loan.InstitutionId == institutionId &&
-                (allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))))
-            .Select(loan => new LoanRow(loan.DisbursedAt, loan.PrincipalAmountMinor, loan.Status, loan.ClientId))
+                (branchId.HasValue ? loan.BranchId == branchId : allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))) &&
+                (product == null || loan.Product == product) &&
+                (!startDate.HasValue || (loan.DisbursedAt.HasValue && loan.DisbursedAt.Value >= startDate.Value)) &&
+                (!endDate.HasValue || (loan.DisbursedAt.HasValue && loan.DisbursedAt.Value < endDate.Value)))
+            .Select(loan => new LoanRow(loan.DisbursedAt, loan.PrincipalAmountMinor, loan.Status, loan.ClientId, loan.Product, loan.TermMonths))
             .ToListAsync(cancellationToken);
         var scopedLoans = loans.Where(loan => loan.ClientId.HasValue && clientIdSet.Contains(loan.ClientId.Value)).ToList();
         var disbursedLoans = scopedLoans.Where(loan => loan.DisbursedAt.HasValue).ToList();
 
         var overdueLoanClients = await db.LoanAccounts.AsNoTracking()
-            .Where(account => account.InstitutionId == institutionId && account.OverdueDays > 0 && clientIdSet.Contains(account.ClientId))
+            .Where(account => account.InstitutionId == institutionId && account.OverdueDays > 0 && filteredClientIdSet.Contains(account.ClientId))
             .Select(account => account.ClientId)
             .Distinct()
             .LongCountAsync(cancellationToken);
 
         var activeLoanMembers = scopedLoans
-            .Where(loan => loan.Status == "ACTIVE" && loan.ClientId.HasValue)
+            .Where(loan => loan.Status == "ACTIVE" && loan.ClientId.HasValue && filteredClientIdSet.Contains(loan.ClientId.Value))
             .Select(loan => loan.ClientId!.Value)
             .Distinct()
             .LongCount();
 
         var loanApplicationsRecorded = await db.LoanApplications.AsNoTracking()
             .Where(application => application.InstitutionId == institutionId &&
-                clientIdSet.Contains(application.ClientId))
+                clientIdSet.Contains(application.ClientId) &&
+                (product == null || application.ProductName == product) &&
+                (!startDate.HasValue || application.CreatedAt >= startDate.Value) && (!endDate.HasValue || application.CreatedAt < endDate.Value))
             .LongCountAsync(cancellationToken);
+        var applicationStages = await db.LoanApplications.AsNoTracking()
+            .Where(application => application.InstitutionId == institutionId && clientIdSet.Contains(application.ClientId) &&
+                (product == null || application.ProductName == product) &&
+                (!startDate.HasValue || application.CreatedAt >= startDate.Value) && (!endDate.HasValue || application.CreatedAt < endDate.Value))
+            .Select(application => new ApplicationStageRow(application.Stage))
+            .ToListAsync(cancellationToken);
 
         var metrics = new Dictionary<string, DashboardMetric>(StringComparer.Ordinal)
         {
@@ -106,12 +146,71 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ["memberActivity"] = MemberActivityChart(clients),
             ["loanParticipation"] = LoanParticipationChart(clients.Count, activeLoanMembers),
             ["loanDisbursementTrends"] = LoanDisbursementTrendsChart(disbursedLoans, now),
+            ["loanDisbursementsByProduct"] = LoanDisbursementsByProductChart(disbursedLoans),
+            ["loanApplicationsByStage"] = LoanApplicationsByStageChart(applicationStages),
+            ["loanTransactionsAmount"] = UnavailableChart("bar", "Repayment transactions are not recorded in the local schema."),
             ["defaultsByLoanProduct"] = UnavailableChart("bar", "The default classification is not approved."),
             ["portfolioAtRisk"] = UnavailableChart("bar", "PAR cutoffs and basis are not approved, and arrears amounts are not recorded in the local schema."),
         };
 
-        return new DashboardReport(now.UtcDateTime.ToString("o", CultureInfo.InvariantCulture), metrics, charts);
+        var tables = new Dictionary<string, DashboardTable>(StringComparer.Ordinal)
+        {
+            ["loanProductInsights"] = LoanProductInsightsTable(scopedLoans),
+            ["loanParSummary"] = UnavailableTable(
+                ["Bucket (DPD)", "Number of Member(s)", "Number of Loan(s)", "Amount at Risk (p)", "PAR %", "Overdue Amount"],
+                ["Current", "1-30 days", "30-90 days", "90+ days", "Total"]),
+            ["loanLossRatios"] = UnavailableTable(["Ratio", "Value"], ["Charge-off Ratio", "Recovery Ratio", "Net Charge-off Ratio", "Annual Loss Rate"]),
+            ["loanGuarantorExposure"] = UnavailableTable(["Guarantor", "Loans Guaranteed", "Self Loans Guaranteed", "Total Exposure", "Loans in Arrears"], []),
+            ["churnedMembersByGender"] = UnavailableTable(["Gender", "# of Churned Members"], ["Male", "Female", "Not Defined", "Total"]),
+        };
+
+        var allowedBranches = await db.Branches.AsNoTracking()
+            .Where(branch => branch.InstitutionId == institutionId && branch.IsActive &&
+                (allBranches || branchIds.Contains(branch.Id)))
+            .OrderBy(branch => branch.Name)
+            .Select(branch => new DashboardFilterOption(branch.Id.ToString(), branch.Name))
+            .ToListAsync(cancellationToken);
+        var allowedProducts = await db.Loans.AsNoTracking()
+            .Where(loan => loan.InstitutionId == institutionId &&
+                (allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))))
+            .Select(loan => loan.Product)
+            .Distinct()
+            .OrderBy(value => value)
+            .Select(value => new DashboardFilterOption(value, value))
+            .ToListAsync(cancellationToken);
+        var allowedClientTypes = await db.Clients.AsNoTracking()
+            .Where(client => client.InstitutionId == institutionId &&
+                (allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))))
+            .Select(client => client.ClientType)
+            .Distinct()
+            .OrderBy(value => value)
+            .Select(value => new DashboardFilterOption(value, value))
+            .ToListAsync(cancellationToken);
+
+        return new DashboardReport(now.UtcDateTime.ToString("o", CultureInfo.InvariantCulture), metrics, charts, tables,
+            new DashboardFilterOptions(allowedBranches, allowedProducts, allowedClientTypes));
     }
+
+    private static DashboardTable LoanProductInsightsTable(IReadOnlyList<LoanRow> loans)
+    {
+        var rows = loans.GroupBy(loan => string.IsNullOrWhiteSpace(loan.Product) ? "Unspecified" : loan.Product.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(group => (IReadOnlyList<string>)[
+                group.Key,
+                Digits(group.LongCount()),
+                "—",
+                group.Any(loan => loan.TermMonths > 0)
+                    ? group.Where(loan => loan.TermMonths > 0).Average(loan => loan.TermMonths).ToString("F2", CultureInfo.InvariantCulture)
+                    : "—"])
+            .ToList();
+        // With no scoped loans, count measures are known zeroes. Once loans
+        // exist, defaults still require an approved default classification.
+        rows.Add(["Total", Digits(loans.Count), loans.Count == 0 ? "0" : "—", loans.Count == 0 ? "0" : "—"]);
+        return new DashboardTable("ready", ["Product(s)", "Number of Loans", "Number of Default(s)", "Average Period"], rows);
+    }
+
+    private static DashboardTable UnavailableTable(IReadOnlyList<string> columns, IReadOnlyList<string> rowLabels) =>
+        new("unavailable", columns, rowLabels.Select(label => (IReadOnlyList<string>)[label, .. Enumerable.Repeat("—", columns.Count - 1)]).ToArray());
 
     private static DashboardChart MemberGrowthChart(IReadOnlyList<ClientRow> clients, DateTimeOffset now)
     {
@@ -161,11 +260,32 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         ]);
     }
 
+    private static DashboardChart LoanDisbursementsByProductChart(IReadOnlyList<LoanRow> loans)
+    {
+        var groups = loans.GroupBy(loan => string.IsNullOrWhiteSpace(loan.Product) ? "Unspecified" : loan.Product.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (groups.Length == 0) return EmptyChart("bar");
+        return ReadyChart("bar", groups.Select(group => group.Key).ToArray(),
+        [new DashboardSeries("Amount disbursed", groups.Select(group => Digits(group.Aggregate(0L, (total, loan) => checked(total + loan.PrincipalAmountMinor)))).ToArray(), "minor-units", Terracotta)]);
+    }
+
+    private static DashboardChart LoanApplicationsByStageChart(IReadOnlyList<ApplicationStageRow> applications)
+    {
+        var groups = applications.GroupBy(application => string.IsNullOrWhiteSpace(application.Stage) ? "Unspecified" : application.Stage.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (groups.Length == 0) return EmptyChart("bar");
+        return ReadyChart("bar", groups.Select(group => group.Key).ToArray(),
+        [new DashboardSeries("Applications", groups.Select(group => Digits(group.LongCount())).ToArray(), "count", Teal)]);
+    }
+
     private static bool IsActiveClient(string? status) =>
         string.Equals(status, "ACTIVE", StringComparison.OrdinalIgnoreCase);
 
     private static DashboardMetric ReadyCount(long value) => Ready(value, "count");
     private static DashboardMetric Ready(long value, string format) => new("ready", Digits(value), format, null);
+    private static DashboardMetric UnavailableCount(string reason) => new("unavailable", null, "count", reason);
 
     private static DashboardChart ReadyChart(string kind, IReadOnlyList<string> labels, IReadOnlyList<DashboardSeries> series, IReadOnlyList<string>? donutColors = null)
     {

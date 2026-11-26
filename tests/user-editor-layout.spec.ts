@@ -14,12 +14,12 @@ test('user list shows a styled retry state and recovers after a service error', 
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Could not load users.');
   await expect(alert).toHaveCSS('display', 'grid');
-  await expect(alert.getByRole('button', { name: 'Try again' })).toHaveCSS('background-color', 'rgb(3, 169, 244)');
+  await expect(alert.getByRole('button', { name: 'Try again' })).toHaveCSS('background-color', 'rgb(8, 123, 181)');
   await expect(page.getByText('Manage staff access and user details.')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('user-error.png') });
   recovered = true;
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('No users.')).toBeVisible();
+  await expect(page.getByText('No staff users are configured for this institution.')).toBeVisible();
 });
 
 test('an expired session returns the user to sign in', async ({ page }) => {
@@ -32,7 +32,7 @@ test('an expired session returns the user to sign in', async ({ page }) => {
   await expect(page).toHaveURL(/\/access/);
 });
 
-test('user editor groups fields without overlap and uses blue control borders', async ({ page }) => {
+test('user editor groups fields without overlap and uses blue focus borders', async ({ page }) => {
   await mockSignedIn(page);
   await page.route('**/api/settings/users', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/settings/roles', (route) => route.fulfill({ json: ['Admin'] }));
@@ -42,12 +42,13 @@ test('user editor groups fields without overlap and uses blue control borders', 
   await page.getByRole('button', { name: 'New user' }).click();
 
   const editor = page.getByRole('dialog', { name: 'New user' });
-  const name = editor.getByRole('textbox', { name: 'Name *', exact: true });
-  const surname = editor.getByRole('textbox', { name: 'Surname *' });
+  const name = editor.getByRole('textbox', { name: 'Name', exact: true });
+  const surname = editor.getByRole('textbox', { name: 'Surname', exact: true });
   await expect(name).toBeVisible();
   await expect(editor.getByRole('combobox', { name: 'Country code' })).toBeVisible();
   await expect(editor).not.toContainText('â–¾');
-  await expect(name).toHaveCSS('border-top-color', 'rgb(3, 169, 244)');
+  await name.focus();
+  await expect(name).toHaveCSS('border-top-color', 'rgb(8, 123, 181)');
 
   const nameBox = await name.boundingBox();
   const surnameBox = await surname.boundingBox();
@@ -97,7 +98,7 @@ test('user dialog stays centered when its header is dragged and remains dismissi
   if (!initial) throw new Error('Dialog did not render.');
   await expect(dialog.getByRole('button', { name: /move dialog|center dialog/i })).toHaveCount(0);
   await expect(dialog).not.toContainText('Drag to move');
-  const handle = dialog.locator('.user-editor-header');
+  const handle = dialog.locator('.ui-modal-header');
   const box = await handle.boundingBox();
   if (!box) throw new Error('Drag handle did not render.');
   await page.mouse.move(box.x + 40, box.y + 15);

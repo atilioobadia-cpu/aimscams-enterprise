@@ -349,23 +349,23 @@ export default function UserManagementPage() {
         )}
       >
           <div className="user-editor-body">
-            <p className="user-editor-note">Fields marked * are required.</p>
+            <p className="user-editor-note">Fields marked <span className="required-marker" aria-hidden="true">*</span> are required.</p>
             <form id="user-form" onSubmit={handleSubmit}>
               <fieldset className="user-details">
                 <legend>User details</legend>
-                <label>Name *<input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
+                <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
                 <label>Middle Name<input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
-                <label>Surname *<input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
-                <label>Email Address *<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={!!editingId} /></label>
-                <div className="user-field"><label htmlFor="country-code">Country code *</label>
+                <label><span className="required-label-text">Surname <span className="required-marker" aria-hidden="true">*</span></span><input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
+                <label><span className="required-label-text">Email Address <span className="required-marker" aria-hidden="true">*</span></span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={!!editingId} /></label>
+                <div className="user-field"><label htmlFor="country-code"><span className="required-label-text">Country code <span className="required-marker" aria-hidden="true">*</span></span></label>
                 <SearchableSelect id="country-code" options={COUNTRY_CODES} value={countryCode} onChange={setCountryCode} aria-label="Country code" /></div>
-                <label>Phone Number *<input value={phone} onChange={(e) => setPhone(e.target.value)} required /></label>
+                <label><span className="required-label-text">Phone Number <span className="required-marker" aria-hidden="true">*</span></span><input value={phone} onChange={(e) => setPhone(e.target.value)} required /></label>
                 <label><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> Is Active</label>
               </fieldset>
 
-              <fieldset className="user-choices">
+              <fieldset className="user-choices user-roles">
                 <legend>Roles</legend>
-                {availableRoles.map((r) => (
+                {[...availableRoles].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })).map((r) => (
                   <label key={r.value}><input type="checkbox" checked={roles.includes(r.value)} onChange={() => toggleRole(r.value)} /> {r.label}</label>
                 ))}
               </fieldset>
@@ -386,42 +386,29 @@ export default function UserManagementPage() {
                 <label><input type="checkbox" checked={isTeller} onChange={(e) => setIsTeller(e.target.checked)} /> Is teller</label>
                 {isTeller && (
                   <>
-                    <label>Teller Name *<input value={tellerName} onChange={(e) => setTellerName(e.target.value)} required /></label>
-                    <label htmlFor="teller-branch">Branch *</label>
-                    <SearchableSelect id="teller-branch" options={availableBranches} value={tellerBranch} onChange={setTellerBranch} aria-label="Teller branch" />
-                    <label htmlFor="general-ledger">General Ledger Code *</label>
-                    <SearchableSelect id="general-ledger" options={ledgers} value={generalLedger} onChange={setGeneralLedger} aria-label="General ledger" />
-                    <label htmlFor="reserve-ledger">Reserve Ledger Code</label>
-                    <SearchableSelect id="reserve-ledger" options={ledgers} value={reserveLedger} onChange={setReserveLedger} aria-label="Reserve ledger" />
-                    <label htmlFor="overage-ledger">Overage Ledger Code *</label>
-                    <SearchableSelect id="overage-ledger" options={ledgers} value={overageLedger} onChange={setOverageLedger} aria-label="Overage ledger" />
-                    <label htmlFor="shortage-ledger">Shortage Ledger Code *</label>
-                    <SearchableSelect id="shortage-ledger" options={ledgers} value={shortageLedger} onChange={setShortageLedger} aria-label="Shortage ledger" />
-                    <label><input type="checkbox" checked={postSeparately} onChange={(e) => setPostSeparately(e.target.checked)} /> Post Principal, Interest, and Penalty Separately</label>
-                    <label><input type="checkbox" checked={interBranchLookup} onChange={(e) => setInterBranchLookup(e.target.checked)} /> Allow Inter-Branch Accounts LookUp</label>
-                    <label><input type="checkbox" checked={interBranchTx} onChange={(e) => setInterBranchTx(e.target.checked)} /> Allow Inter-Branch Transactions</label>
-                    <div>Client Transactions
-                      {CLIENT_TX_PERMS.map((p) => (
-                        <label key={p}><input type="checkbox" checked={clientTxPerms.includes(p)} onChange={() => toggleClientPerm(p)} /> {p}</label>
-                      ))}
+                    <div className="user-teller-fields">
+                      <label><span className="required-label-text">Teller Name <span className="required-marker" aria-hidden="true">*</span></span><input value={tellerName} onChange={(e) => setTellerName(e.target.value)} required /></label>
+                      <div className="user-teller-field"><label htmlFor="teller-branch"><span className="required-label-text">Branch <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="teller-branch" options={availableBranches} value={tellerBranch} onChange={setTellerBranch} aria-label="Teller branch" /></div>
+                      <div className="user-teller-field"><label htmlFor="general-ledger"><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="general-ledger" options={ledgers} value={generalLedger} onChange={setGeneralLedger} aria-label="General ledger" /></div>
+                      <div className="user-teller-field"><label htmlFor="reserve-ledger">Reserve Ledger Code</label><SearchableSelect id="reserve-ledger" options={ledgers} value={reserveLedger} onChange={setReserveLedger} aria-label="Reserve ledger" /></div>
+                      <div className="user-teller-field"><label htmlFor="overage-ledger"><span className="required-label-text">Overage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="overage-ledger" options={ledgers} value={overageLedger} onChange={setOverageLedger} aria-label="Overage ledger" /></div>
+                      <div className="user-teller-field"><label htmlFor="shortage-ledger"><span className="required-label-text">Shortage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="shortage-ledger" options={ledgers} value={shortageLedger} onChange={setShortageLedger} aria-label="Shortage ledger" /></div>
                     </div>
-                    <div>General Ledger Transactions
-                      {GL_TX_PERMS.map((p) => (
-                        <label key={p}><input type="checkbox" checked={glTxPerms.includes(p)} onChange={() => toggleGlPerm(p)} /> {p}</label>
-                      ))}
+                    <div className="user-teller-options">
+                      <label><input type="checkbox" checked={postSeparately} onChange={(e) => setPostSeparately(e.target.checked)} /> Post Principal, Interest, and Penalty Separately</label>
+                      <label><input type="checkbox" checked={interBranchLookup} onChange={(e) => setInterBranchLookup(e.target.checked)} /> Allow Inter-Branch Accounts LookUp</label>
+                      <label><input type="checkbox" checked={interBranchTx} onChange={(e) => setInterBranchTx(e.target.checked)} /> Allow Inter-Branch Transactions</label>
                     </div>
-                    <div>Transaction Mode Permissions *
-                      {TRANSACTION_MODES.map((m) => (
-                        <label key={m}><input type="checkbox" checked={txModes.includes(m)} onChange={() => toggleTxMode(m)} /> {m}</label>
-                      ))}
+                    <div className="user-teller-permission-groups">
+                      <section className="user-teller-permission"><strong>Client Transactions</strong>{CLIENT_TX_PERMS.map((p) => <label key={p}><input type="checkbox" checked={clientTxPerms.includes(p)} onChange={() => toggleClientPerm(p)} /> {p}</label>)}</section>
+                      <section className="user-teller-permission"><strong>General Ledger Transactions</strong>{GL_TX_PERMS.map((p) => <label key={p}><input type="checkbox" checked={glTxPerms.includes(p)} onChange={() => toggleGlPerm(p)} /> {p}</label>)}</section>
+                      <section className="user-teller-permission"><strong>Transaction Mode Permissions <span className="required-marker" aria-hidden="true">*</span></strong>{TRANSACTION_MODES.map((m) => <label key={m}><input type="checkbox" checked={txModes.includes(m)} onChange={() => toggleTxMode(m)} /> {m}</label>)}</section>
                     </div>
-                    <label htmlFor="opening-hours">Opening Hours Allowed Posting Time *</label>
-                    <SearchableSelect id="opening-hours" options={OPENING_HOURS.map((o) => ({ value: o, label: o }))} value={openingHours} onChange={setOpeningHours} aria-label="Opening hours" />
-                    <label htmlFor="backdated">Backdated Posting Restriction Type *</label>
-                    <SearchableSelect id="backdated" options={BACKDATED_OPTIONS.map((o) => ({ value: o, label: o }))} value={backdated} onChange={setBackdated} aria-label="Backdated restriction" />
-                    {backdated === 'Within X days' && (
-                      <label>Backdated Allowed Days *<input type="number" min={1} max={365} value={backdatedDays} onChange={(e) => setBackdatedDays(e.target.value)} required /></label>
-                    )}
+                    <div className="user-teller-fields">
+                      <div className="user-teller-field"><label htmlFor="opening-hours"><span className="required-label-text">Opening Hours Allowed Posting Time <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="opening-hours" options={OPENING_HOURS.map((o) => ({ value: o, label: o }))} value={openingHours} onChange={setOpeningHours} aria-label="Opening hours" /></div>
+                      <div className="user-teller-field"><label htmlFor="backdated"><span className="required-label-text">Backdated Posting Restriction Type <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="backdated" options={BACKDATED_OPTIONS.map((o) => ({ value: o, label: o }))} value={backdated} onChange={setBackdated} aria-label="Backdated restriction" /></div>
+                      {backdated === 'Within X days' && <label><span className="required-label-text">Backdated Allowed Days <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={1} max={365} value={backdatedDays} onChange={(e) => setBackdatedDays(e.target.value)} required /></label>}
+                    </div>
                   </>
                 )}
               </fieldset>

@@ -9,7 +9,7 @@
   min-height: var(--appbar-height);
   padding: var(--space-1) var(--space-4);
   background: var(--color-appbar);
-  color: var(--color-ink-on-blue);
+  color: var(--color-text);
   border-bottom: 1px solid rgb(0 0 0 / 35%);
 }
 
@@ -1109,6 +1109,37 @@ input[type="checkbox"] {
 .dashboard-donut-svg circle[tabindex="0"]:hover, .dashboard-donut-svg circle[tabindex="0"]:focus-visible { stroke-width: 20; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-blue) 35%, transparent)); outline: none; }
 .dashboard-line-svg circle[tabindex="0"]:hover, .dashboard-line-svg circle[tabindex="0"]:focus-visible { r: 6; outline: none; }
 
+.dashboard-tabs {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.dashboard-tabs[role="tablist"] > [role="tab"] {
+  min-height: 36px;
+  padding: 0 14px;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font-weight: 500;
+}
+.dashboard-tabs[role="tablist"] > [role="tab"].is-active {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  font-weight: 600;
+}
+.dashboard-tabs[role="tablist"] > [role="tab"]:hover:not(:disabled):not(.is-active) {
+  background: var(--color-hover);
+}
+.dashboard-metric-value.is-unavailable { color: var(--color-text-dim); font-size: 13px; font-weight: 500; }
+
 
 /* Compact dashboard layout aligned with the AIMSCAMS register and panel patterns. */
 .dashboard-heading { align-items: center; margin-bottom: var(--space-3); }
@@ -1145,8 +1176,6 @@ input[type="checkbox"] {
 .dashboard-chart-panel { min-height: 270px; border-radius: var(--radius); }
 .dashboard-panel-title { padding: var(--space-3) var(--space-4) 0; font-size: var(--font-size-base); }
 .dashboard-home .dashboard-chart-panel .dashboard-panel-body { padding: var(--space-2) var(--space-4) var(--space-3); }
-.dashboard-chart-empty-panel { min-height: 160px; }
-.dashboard-home .dashboard-chart-empty-panel .dashboard-panel-body { display: grid; place-items: center; }
 .dashboard-chart-empty {
   display: flex;
   flex-direction: row;
@@ -1161,6 +1190,9 @@ input[type="checkbox"] {
   background: transparent;
   color: var(--color-text-muted);
 }
+.dashboard-chart-empty-panel { min-height: 160px; }
+.dashboard-chart-empty-panel .dashboard-chart-empty { min-height: 88px; padding: var(--space-3); }
+.dashboard-home .dashboard-chart-empty-panel .dashboard-panel-body { display: grid; place-items: center; }
 .dashboard-chart-empty > svg { color: var(--color-text-dim); }
 .dashboard-chart-empty strong { color: var(--color-text-muted); font-size: var(--font-size-small); font-weight: 500; }
 .dashboard-donut-wrap { grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); min-height: 205px; gap: var(--space-3); }
@@ -1194,4 +1226,41 @@ input[type="checkbox"] {
 
 .dashboard-tabs[role=tablist] > [role=tab][aria-selected=true] { border-color: var(--color-blue); background: var(--color-blue); color: var(--color-ink-on-blue); font-weight: 600; }
 
-.dashboard-page .dashboard-tabs.page-tabs[role="tablist"] > [role="tab"].is-active { color: var(--color-ink-on-blue); }
+/* Dashboard filter controls share the compact register field scale. */
+.dashboard-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  min-width: 0;
+  margin: 0;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.dashboard-filter-bar .ui-popup-select { min-width: 150px; }
+.dashboard-filter-unavailable { display: inline-flex; align-items: center; min-height: var(--control-height); padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-3); color: var(--color-text-muted); font-size: var(--font-size-small); white-space: nowrap; }
+.dashboard-date-filter { display: grid; gap: 2px; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.dashboard-date-filter .ui-date-picker { width: 150px; }
+.dashboard-date-filter .ui-date-picker-trigger { height: var(--control-height); }
+.dashboard-clear-filters { height: var(--control-height); padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-surface-3); color: var(--color-text); cursor: pointer; }
+.dashboard-clear-filters:hover:not(:disabled) { border-color: var(--color-blue); color: var(--color-blue-strong); }
+.dashboard-clear-filters:disabled { opacity: .55; cursor: not-allowed; }
+
+.dashboard-table-panel { min-width: 0; overflow: hidden; }
+.dashboard-table-wrap { min-width: 0; overflow-x: auto; padding: var(--space-3) var(--space-4) var(--space-2); }
+.dashboard-data-table { width: 100%; border-collapse: collapse; color: var(--color-text); font-size: var(--font-size-small); font-variant-numeric: tabular-nums; }
+.dashboard-data-table th { padding: 8px 10px; border-bottom: 1px solid var(--color-border-strong); background: var(--color-surface-3); color: var(--color-text-muted); font-weight: 600; text-align: left; white-space: nowrap; }
+.dashboard-data-table td { padding: 7px 10px; border-bottom: 1px solid var(--color-border); text-align: right; white-space: nowrap; }
+.dashboard-data-table td.dashboard-table-label { text-align: left; }
+.dashboard-data-table td.dashboard-table-empty { height: 44px; color: var(--color-text-muted); text-align: center; }
+.dashboard-data-table tbody tr:last-child td { border-bottom: 0; }
+.dashboard-data-table tbody tr:last-child .dashboard-table-label { font-weight: 600; }
+.dashboard-table-status { margin: 0; padding: 0 var(--space-4) var(--space-3); color: var(--color-text-muted); font-size: var(--font-size-small); }
+
+@media (max-width: 640px) {
+  .dashboard-filter-bar { align-items: stretch; }
+  .dashboard-filter-bar .ui-popup-select, .dashboard-date-filter, .dashboard-date-filter .ui-date-picker { width: 100%; }
+  .dashboard-clear-filters { align-self: flex-start; }
+  .dashboard-table-wrap { padding-inline: var(--space-2); }
+}

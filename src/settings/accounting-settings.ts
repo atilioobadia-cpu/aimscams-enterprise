@@ -121,7 +121,7 @@ export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAcco
   return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
 }
 
-export function updateCashBankAccount(id: string, input: { name: string; type: string; accountCode: string }): Promise<CashBankAccount> {
+export function updateCashBankAccount(id: string, input: { name: string; type: string; accountCode: string; accountNumber?: string }): Promise<CashBankAccount> {
   return apiSend<CashBankAccount>('PUT', `/api/accounting/cash-bank-accounts/${encodeURIComponent(id)}`, input);
 }
 

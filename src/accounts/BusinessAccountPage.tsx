@@ -291,8 +291,8 @@ export default function BusinessAccountPage() {
                 <PopupSelect ariaLabel="Transaction type" label="Transaction type *" value={fundType} options={[
                   { value: 'TOP_UP', label: 'Top up' }, { value: 'DEPOSIT', label: 'Deposit' }, { value: 'QUICK_LOAN_TOP_UP', label: 'Quick loan top up' },
                 ]} onChange={setFundType} floatingMenu />
-                <label>Amount *<input type="number" defaultValue="0" min="1" max="10000000000" required /></label>
-                <label>Payer *<input type="text" required /></label>
+                <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" defaultValue="0" min="1" max="10000000000" required /></label>
+                <label><span className="required-label-text">Payer <span className="required-marker" aria-hidden="true">*</span></span><input type="text" required /></label>
                 <PopupSelect ariaLabel="Provider" label="Provider *" value={provider} options={[{ value: '', label: 'Select a provider' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }]} onChange={setProvider} floatingMenu />
                 <label>Message<textarea></textarea></label>
               </fieldset>

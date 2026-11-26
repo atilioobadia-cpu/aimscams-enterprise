@@ -12,7 +12,13 @@ type SearchableSelectProps = {
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  filterOnly?: boolean;
+  emptyMessage?: string;
   id?: string;
+  name?: string;
+  className?: string;
+  fallbackLabel?: string;
+  compact?: boolean;
   'aria-label'?: string;
 };
 
@@ -26,7 +32,13 @@ export function SearchableSelect({
   onChange,
   placeholder = 'Select or type to search',
   disabled = false,
+  filterOnly = false,
+  emptyMessage,
   id,
+  name,
+  className,
+  fallbackLabel = '',
+  compact = false,
   'aria-label': ariaLabel,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
@@ -37,6 +49,7 @@ export function SearchableSelect({
   const listRef = useRef<HTMLUListElement>(null);
 
   const selectedOption = options.find((opt) => opt.value === value);
+  const displayValue = selectedOption?.label ?? fallbackLabel;
 
   const filtered = query.trim()
     ? options.filter((opt) =>
@@ -74,8 +87,10 @@ export function SearchableSelect({
         break;
       case 'Enter':
         event.preventDefault();
-        if (open && filtered[highlightedIndex]) {
+        if (open && !filterOnly && filtered[highlightedIndex]) {
           onChange(filtered[highlightedIndex].value);
+        }
+        if (open) {
           setOpen(false);
           setQuery('');
         }
@@ -91,6 +106,7 @@ export function SearchableSelect({
   }
 
   function handleSelect(option: SearchableOption) {
+    if (filterOnly) return;
     onChange(option.value);
     setOpen(false);
     setQuery('');
@@ -98,16 +114,16 @@ export function SearchableSelect({
   }
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} className={className} data-unavailable={filterOnly ? 'true' : undefined} style={{ position: 'relative', width: '100%' }}>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          border: '1px solid var(--color-border-strong)',
-          borderRadius: 'var(--radius)',
-          background: 'var(--color-surface-3)',
-          height: 'var(--control-height)',
-          padding: '0 var(--space-2)',
+          border: compact ? '0' : `1px ${filterOnly ? 'dashed' : 'solid'} var(--color-border-strong)`,
+          borderRadius: compact ? '0' : 'var(--radius)',
+          background: compact ? 'var(--policy-inline-background, transparent)' : 'var(--color-surface-3)',
+          height: compact ? 'var(--grid-row-height)' : 'var(--control-height)',
+          padding: compact ? '0 var(--space-3)' : '0 var(--space-2)',
           cursor: disabled ? 'not-allowed' : 'text',
           opacity: disabled ? 0.6 : 1,
         }}
@@ -115,12 +131,13 @@ export function SearchableSelect({
         <input
           ref={inputRef}
           id={id}
+          name={name}
           type="text"
           role="combobox"
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-label={ariaLabel}
-          value={open ? query : (selectedOption?.label ?? '')}
+          value={open ? query : displayValue}
           onChange={(e) => {
             setQuery(e.target.value);
             setHighlightedIndex(0);
@@ -128,18 +145,26 @@ export function SearchableSelect({
           }}
           onFocus={() => {
             if (!disabled) {
+              setQuery('');
               setOpen(true);
+            }
+          }}
+          onBlur={(event) => {
+            if (!containerRef.current?.contains(event.relatedTarget as Node | null)) {
+              setOpen(false);
               setQuery('');
             }
           }}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={open && displayValue ? displayValue : placeholder}
           disabled={disabled}
           style={{
             border: 'none',
             background: 'transparent',
             color: 'var(--color-text)',
-            fontSize: 'var(--font-size-small)',
+            fontSize: compact ? 'var(--font-size-base)' : 'var(--font-size-small)',
+            height: compact ? 'var(--grid-row-height)' : undefined,
+            padding: compact ? '0' : undefined,
             width: '100%',
             cursor: disabled ? 'not-allowed' : 'text',
           }}
@@ -191,8 +216,9 @@ export function SearchableSelect({
         </ul>
       )}
 
-      {open && filtered.length === 0 && query.trim() && (
+      {open && filtered.length === 0 && (query.trim().length > 0 || options.length === 0) && (
         <div
+          role="status"
           style={{
             position: 'absolute',
             top: '100%',
@@ -208,7 +234,7 @@ export function SearchableSelect({
             fontSize: 'var(--font-size-small)',
           }}
         >
-          No records found
+          {emptyMessage ?? (options.length === 0 ? 'Unavailable' : 'No options')}
         </div>
       )}
     </div>

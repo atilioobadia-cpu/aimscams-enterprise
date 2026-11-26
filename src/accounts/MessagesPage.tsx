@@ -110,7 +110,7 @@ export default function MessagesPage() {
         <fieldset className="loan-application-fields message-template-fields">
           <legend>Template details</legend>
           <PopupSelect ariaLabel="Template type" label="Select type *" value={templateType} options={[{ value: '', label: 'Template types unavailable' }]} onChange={setTemplateType} floatingMenu disabled />
-          <label>Name *<input type="text" required /></label>
+          <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input type="text" required /></label>
           <label>Template key<input type="text" /></label>
         </fieldset>
       </Modal>

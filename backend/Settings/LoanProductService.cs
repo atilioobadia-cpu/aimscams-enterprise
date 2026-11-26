@@ -6,20 +6,30 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 {
     public async Task<IReadOnlyList<LoanProduct>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
     {
-        return await db.LoanProducts
+        var products = await db.LoanProducts
             .AsNoTracking()
             .Where(p => p.InstitutionId == institutionId)
             .OrderBy(p => p.Name)
             .Include(p => p.Charges)
             .ToListAsync(cancellationToken);
+        foreach (var product in products)
+        {
+            product.Charges.Sort(static (left, right) => string.CompareOrdinal(left.ChargeName, right.ChargeName));
+        }
+        return products;
     }
 
     public async Task<LoanProduct?> GetByIdAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
     {
-        return await db.LoanProducts
+        var product = await db.LoanProducts
             .AsNoTracking()
             .Include(p => p.Charges)
             .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
+        if (product is not null)
+        {
+            product.Charges.Sort(static (left, right) => string.CompareOrdinal(left.ChargeName, right.ChargeName));
+        }
+        return product;
     }
 
     public async Task<LoanProduct> CreateAsync(Guid institutionId, LoanProduct input, CancellationToken cancellationToken)

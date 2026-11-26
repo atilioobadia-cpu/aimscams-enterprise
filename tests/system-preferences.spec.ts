@@ -2,86 +2,77 @@ import { expect, test } from '@playwright/test';
 import { mockSignedIn } from './helpers/session';
 
 test.describe('Local preference coverage', () => {
-  test('appearance settings persist and reset in localStorage', async ({ page }) => {
-    const key = 'aimscams-enterprise:appearance';
+  test('appearance section presents the shared AIMSCAMS palette', async ({ page }) => {
     await mockSignedIn(page);
 
-    // Open the appearance tab from General settings.
     await page.goto('/settings/account');
     await page.getByRole('tab', { name: 'Appearance' }).click();
-    await expect(page.getByRole('heading', { name: 'Appearance style', level: 2 })).toBeVisible();
 
-    // Change every appearance control and save the local preference.
-    await page.getByRole('radio', { name: 'Modern' }).check();
-    await page.getByRole('checkbox', { name: /Dark mode/ }).check();
-    await page.getByRole('button', { name: 'Blue', exact: true }).click();
-    await page.locator('input[type="range"]').fill('7');
-    await expect(page.getByText('5 · 7 / 20')).toBeVisible();
-    await page.getByRole('button', { name: 'Save settings' }).click();
-    await expect(page.getByText('Appearance saved for this browser.')).toBeVisible();
+    const appearance = page.getByRole('region', { name: 'Current appearance' });
+    await expect(appearance.getByRole('heading', { name: 'Current appearance', level: 2 })).toBeVisible();
+    await expect(appearance).toContainText('Appearance changes are managed centrally.');
+    await expect(appearance.getByText('Primary blue')).toBeVisible();
+    await expect(appearance.getByText('Charcoal surfaces')).toBeVisible();
+    await expect(appearance.getByText('High contrast text')).toBeVisible();
+    await expect(appearance.locator('.settings-palette-primary')).toHaveCSS('background-color', 'rgb(8, 123, 181)');
+    await expect(appearance.locator('.settings-palette-surface')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(appearance.locator('.settings-palette-text')).toHaveCSS('background-color', 'rgb(32, 42, 53)');
 
-    // Verify the exact stored preference object.
-    await expect.poll(() => page.evaluate((storageKey) => {
-      const stored = window.localStorage.getItem(storageKey) ?? '{}';
-      return JSON.parse(stored) as Record<string, unknown>;
-    }, key)).toEqual({
-      preset: 'Modern',
-      darkMode: true,
-      primaryColor: 'Blue',
-      uiScale: 7,
-    });
-
-    // Reload and confirm the saved controls are restored.
-    await page.reload();
-    await page.getByRole('tab', { name: 'Appearance' }).click();
-    await expect(page.getByRole('radio', { name: 'Modern' })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: /Dark mode/ })).toBeChecked();
-    await expect(page.getByRole('button', { name: 'Blue', exact: true })).toHaveClass(/button-primary/);
-    await expect(page.locator('input[type="range"]')).toHaveValue('7');
-
-    // Reset to defaults and save again.
-    await page.getByRole('button', { name: 'Reset to defaults' }).click();
-    await page.getByRole('button', { name: 'Save settings' }).click();
-    await expect.poll(() => page.evaluate((storageKey) => {
-      const stored = window.localStorage.getItem(storageKey) ?? '{}';
-      return JSON.parse(stored) as Record<string, unknown>;
-    }, key)).toEqual({
-      preset: 'Wakandi',
-      darkMode: false,
-      primaryColor: 'Teal',
-      uiScale: 2,
-    });
+    // Appearance is centrally managed; the former local controls are gone.
+    await expect(page.locator('input[type="range"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reset to defaults' })).toHaveCount(0);
   });
 
   test('inter-branch ledger preference saves, reloads and resets', async ({ page }) => {
-    const key = 'aimscams-enterprise:inter-branch-ledger';
-    await mockSignedIn(page);
+    let settings: Record<string, unknown> = {
+      decimalPlaces: 2,
+      countryId: 1,
+      taxPercentage: 0,
+      taxAmount: 0,
+      currencySymbol: 'TZS',
+      currencyFormat: '#,##0.00',
+      dateFormat: 'yyyy-MM-dd',
+      timezone: 'Africa/Dar_es_Salaam',
+      interBranchLedgerId: null,
+    };
+    const savedLedgerIds: (string | null)[] = [];
 
-    // Open the accounting settings page with the inter-branch tab active.
+    await mockSignedIn(page);
+    await page.route((url) => url.pathname === '/api/accounting/settings', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: settings });
+      return route.fulfill({ status: 405, json: { error: 'Unexpected method' } });
+    });
+    await page.route((url) => url.pathname === '/api/accounting/settings/inter-branch-ledger', async (route) => {
+      const body = route.request().postDataJSON() as { ledgerId: string | null };
+      savedLedgerIds.push(body.ledgerId);
+      settings = { ...settings, interBranchLedgerId: body.ledgerId };
+      return route.fulfill({ json: settings });
+    });
+
     await page.goto('/settings/accounting-settings');
     await expect(page.getByRole('tab', { name: 'Inter branch setting' })).toHaveAttribute('aria-selected', 'true');
     const ledger = page.getByRole('combobox', { name: 'Inter-branch ledger code' });
     await expect(ledger).toBeVisible();
 
-    // Select the synthetic ledger from the searchable options.
     await ledger.click();
     const option = page.locator('li').filter({ hasText: 'GL-001 Synthetic ledger' });
     await expect(option).toBeVisible();
     await option.click();
     await expect(ledger).toHaveValue('GL-001 Synthetic ledger');
 
-    // Save the preference and verify the stored ledger code.
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Inter-branch ledger saved for this browser.')).toBeVisible();
-    await expect.poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key)).toBe('GL-001');
+    await expect(page.getByText('Inter-branch ledger saved.')).toBeVisible();
+    await expect.poll(() => savedLedgerIds).toEqual(['ledger-1']);
 
-    // Reload to verify the selected ledger is restored.
     await page.reload();
     await expect(page.getByRole('combobox', { name: 'Inter-branch ledger code' })).toHaveValue('GL-001 Synthetic ledger');
 
-    // Reset removes the preference from localStorage and clears the combobox.
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
-    await expect.poll(() => page.evaluate((storageKey) => window.localStorage.getItem(storageKey), key)).toBeNull();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Inter-branch ledger saved.')).toBeVisible();
+    await expect.poll(() => savedLedgerIds).toEqual(['ledger-1', null]);
     await expect(page.getByRole('combobox', { name: 'Inter-branch ledger code' })).toHaveValue('');
   });
 });

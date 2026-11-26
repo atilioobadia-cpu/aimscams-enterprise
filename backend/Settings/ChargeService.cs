@@ -4,22 +4,31 @@ namespace Aimscams.Enterprise.Api.Settings;
 
 public sealed class ChargeService(EnterpriseDbContext db)
 {
+    // Do not include LoanProduct when returning charges. EF relationship fix-up can
+    // populate LoanProduct.Charges, which creates a JSON reference cycle and closes
+    // the response connection. Scope by product id instead; the UI does not need
+    // the parent product on a charge row.
+    private IQueryable<LoanProductCharge> ScopedCharges(Guid institutionId)
+    {
+        var productIds = db.LoanProducts
+            .Where(product => product.InstitutionId == institutionId)
+            .Select(product => product.Id);
+        return db.LoanProductCharges.Where(charge => productIds.Contains(charge.LoanProductId));
+    }
+
     public async Task<IReadOnlyList<LoanProductCharge>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
     {
-        return await db.LoanProductCharges
+        return await ScopedCharges(institutionId)
             .AsNoTracking()
-            .Include(c => c.LoanProduct)
-            .Where(c => c.LoanProduct != null && c.LoanProduct.InstitutionId == institutionId)
-            .OrderBy(c => c.ChargeName)
+            .OrderBy(charge => charge.ChargeName)
             .ToListAsync(cancellationToken);
     }
 
     public async Task<LoanProductCharge?> GetByIdAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
     {
-        return await db.LoanProductCharges
+        return await ScopedCharges(institutionId)
             .AsNoTracking()
-            .Include(c => c.LoanProduct)
-            .FirstOrDefaultAsync(c => c.Id == id && c.LoanProduct != null && c.LoanProduct.InstitutionId == institutionId, cancellationToken);
+            .FirstOrDefaultAsync(charge => charge.Id == id, cancellationToken);
     }
 
     public async Task<LoanProductCharge> CreateAsync(Guid institutionId, Guid loanProductId, LoanProductCharge input, CancellationToken cancellationToken)
@@ -36,10 +45,8 @@ public sealed class ChargeService(EnterpriseDbContext db)
 
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProductCharge input, CancellationToken cancellationToken)
     {
-        var existing = await db.LoanProductCharges
-            .Include(c => c.LoanProduct)
-            .Where(c => c.Id == id && c.LoanProduct != null && c.LoanProduct.InstitutionId == institutionId)
-            .FirstOrDefaultAsync(cancellationToken);
+        var existing = await ScopedCharges(institutionId)
+            .FirstOrDefaultAsync(charge => charge.Id == id, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Charge not found.");
 
         existing.ChargeName = input.ChargeName;
@@ -53,10 +60,8 @@ public sealed class ChargeService(EnterpriseDbContext db)
 
     public async Task DeleteAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
     {
-        var existing = await db.LoanProductCharges
-            .Include(c => c.LoanProduct)
-            .Where(c => c.Id == id && c.LoanProduct != null && c.LoanProduct.InstitutionId == institutionId)
-            .FirstOrDefaultAsync(cancellationToken);
+        var existing = await ScopedCharges(institutionId)
+            .FirstOrDefaultAsync(charge => charge.Id == id, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Charge not found.");
         db.LoanProductCharges.Remove(existing);
         await db.SaveChangesAsync(cancellationToken);

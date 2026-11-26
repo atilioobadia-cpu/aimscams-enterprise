@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { RequiredText } from './RequiredText';
 import './ui.css';
 
 export type PopupSelectOption = { value: string; label: string };
@@ -15,9 +16,11 @@ type Props = {
   placement?: 'top' | 'bottom';
   disabled?: boolean;
   floatingMenu?: boolean;
+  menuMaxHeight?: number;
+  menuClassName?: string;
 };
 
-export function PopupSelect({ ariaLabel, value, options, onChange, label, className, placement = 'bottom', disabled = false, floatingMenu = false }: Props) {
+export function PopupSelect({ ariaLabel, value, options, onChange, label, className, placement = 'bottom', disabled = false, floatingMenu = false, menuMaxHeight = 240, menuClassName }: Props) {
   const [open, setOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -43,16 +46,25 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
     const positionMenu = () => {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const height = Math.min(240, options.length * 36 + 10);
-      let top = placement === 'top' ? rect.top - height - 5 : rect.bottom + 5;
-      if (top + height > window.innerHeight - 8) top = rect.top - height - 5;
       const dialog = rootRef.current?.closest('dialog');
       const dialogRect = dialog?.getBoundingClientRect();
+      const headerBottom = dialog?.querySelector<HTMLElement>('.client-preview-header')?.getBoundingClientRect().bottom ?? 0;
+      const footerTop = dialog?.querySelector<HTMLElement>('.client-preview-actions')?.getBoundingClientRect().top ?? window.innerHeight;
+      const topLimit = Math.max(8, headerBottom + 6);
+      const bottomLimit = Math.min(window.innerHeight - 8, footerTop - 6);
+      const height = Math.min(menuMaxHeight, options.length * 36 + 10);
+      const aboveSpace = Math.max(0, rect.top - topLimit - 5);
+      const belowSpace = Math.max(0, bottomLimit - rect.bottom - 5);
+      const canFitBelow = height <= belowSpace;
+      const openAbove = placement === 'top' || (!canFitBelow && aboveSpace > belowSpace);
+      const availableSpace = openAbove ? aboveSpace : belowSpace;
+      const top = openAbove ? rect.top - Math.min(height, availableSpace) - 5 : rect.bottom + 5;
+      const maxHeight = Math.max(48, Math.min(height, availableSpace));
       setMenuStyle({
-        top: Math.max(8, top) - (dialogRect?.top ?? 0),
+        top: Math.max(topLimit, top) - (dialogRect?.top ?? 0),
         left: rect.left - (dialogRect?.left ?? 0),
         width: Math.max(rect.width, 150),
-        maxHeight: Math.min(240, window.innerHeight - 16),
+        maxHeight,
       });
     };
     positionMenu();
@@ -62,7 +74,7 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
       window.removeEventListener('resize', positionMenu);
       window.removeEventListener('scroll', positionMenu, true);
     };
-  }, [open, floatingMenu, placement, options.length]);
+  }, [open, floatingMenu, placement, options.length, menuMaxHeight]);
 
   function focusOption(index: number) {
     const boundedIndex = Math.max(0, Math.min(index, options.length - 1));
@@ -105,7 +117,7 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
 
   return (
     <div className={`ui-popup-select${className ? ` ${className}` : ''}`}>
-      {label && <span className="ui-popup-select-label">{label}</span>}
+      {label && <span className="ui-popup-select-label"><RequiredText text={label} /></span>}
       <div ref={rootRef} className={`ui-popup-select-control${open ? ' is-open' : ''}`}>
         <button
           ref={triggerRef}
@@ -128,7 +140,7 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
           <div
             ref={menuRef}
             id={`${id}-list`}
-            className={`ui-popup-select-menu${floatingMenu ? ' is-floating' : ''}`}
+            className={`ui-popup-select-menu${floatingMenu ? ' is-floating' : ''}${menuClassName ? ` ${menuClassName}` : ''}`}
             data-placement={placement}
             role="listbox"
             aria-label={ariaLabel}

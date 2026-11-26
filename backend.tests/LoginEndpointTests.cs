@@ -97,7 +97,8 @@ public class LoginEndpointTests
         Assert.Equal(0, (await security.ReadAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None)).PasswordFailures);
         Assert.NotEqual(Guid.Empty, result.ChallengeId);
         Assert.NotNull(mailer.Message);
-        Assert.Contains("sign-in code", mailer.Message!.Value.Subject);
+        Assert.Contains("Two-Factor Authentication Code", mailer.Message!.Value.Subject);
+        Assert.Contains("Two-Factor Authentication Code:", mailer.Message!.Value.Body);
         var challenge = await db.EmailChallenges.SingleAsync();
         Assert.Equal(user.Id, challenge.UserId);
         Assert.Equal("sign-in", challenge.Purpose);
@@ -111,7 +112,7 @@ public class LoginEndpointTests
     private sealed class CapturedSender : IEmailSender
     {
         public (string Recipient, string Subject, string Body)? Message { get; private set; }
-        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken)
+        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken, string? htmlBody = null)
         {
             Message = (recipient, subject, body);
             return Task.CompletedTask;

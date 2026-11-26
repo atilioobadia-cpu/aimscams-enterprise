@@ -3,9 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
-  // Two workers keep the Vite dev server responsive on constrained machines.
+  // Serial workers avoid sub-pixel geometry races on constrained machines.
   // Every test and assertion still runs; only parallelism is reduced.
-  workers: 2,
+  workers: 1,
   globalSetup: './tests/global-setup.ts',
   reporter: 'list',
   use: {

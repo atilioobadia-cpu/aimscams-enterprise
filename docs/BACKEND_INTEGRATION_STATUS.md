@@ -7,7 +7,7 @@
 
 | Module / pages | Current backend coverage | Status |
 | --- | --- | --- |
-| Clients | `/api/clients` list, details, create | Connected for current supported operations |
+| Clients | `/api/clients` list, details, create (requires `clients.edit`) | Connected for current supported operations |
 | Accounts: Applications | `/api/access/loan-applications` list, details, create, update, approve, reject | Connected; confirm workflow permissions and lifecycle against business rules |
 | Accounts: Loans | `/api/access/loan-accounts` list, details, create, update, delete; `/api/loans` service routes also exist | Connected to existing models |
 | Accounts: Savings | `/api/access/savings-accounts` list, details, create, update, delete | Connected to existing models |
@@ -37,7 +37,7 @@
 - It avoids fabricated opening/closing balances and reports the missing ledger-statement service honestly.
 - Add Group and Add Ledger dialogs use the shared compact AIMSCAMS modal treatment and submit to the new POST routes. Those dialogs were reviewed in the visible Chrome session; no records were submitted during the review.
 - The backend service validates required fields, institution ownership, parent/group availability, and basic field lengths before saving.
-- Frontend production build passed. Backend unit tests passed (119 tests); the new migration has not been applied to the local database, so live route and schema behavior remain unverified.
+- Frontend production build passed. Backend unit tests passed (122 tests); the new migration has not been applied to the local database, so live route and schema behavior remain unverified.
 
 ## Settings integration update
 
@@ -45,7 +45,7 @@
 - Product creation dropdowns use the shared accessible popup control. The Add charge form now uses the common branded modal, backdrop, and footer.
 - The Inter-branch ledger setting now reads its selected ledger ID from `AccountingSettings.InterBranchLedgerId` and saves through `PUT /api/accounting/settings/inter-branch-ledger`.
 - The update service accepts a clear (`null`) value and validates any selected ledger as active and institution-owned before saving. It does not post transactions or change balances.
-- Migration `20261124090000_AddInterBranchLedgerSetting` adds the nullable UUID field. Backend unit tests passed (119 tests); apply this migration before exercising the route against a database.
+- Migration `20261124090000_AddInterBranchLedgerSetting` adds the nullable UUID field. Backend unit tests passed (122 tests); apply this migration before exercising the route against a database.
 - Visible Chrome at `/settings/accounting-settings` showed the ledger selector populated from active COA records and the new institution-level persistence label. The selector was opened for review; no ledger was selected or saved.
 - Policies, Auto debit, and Services still have no corresponding API/entity support; their list and create controls remain clearly unavailable rather than saving browser-only data.
 
@@ -54,6 +54,8 @@
 - The duplicate Dashboard heading inside the summary panel was removed; the page now has one h1.
 - Overview, Members, and Loans are keyboard-operable tabs with a linked content panel. The dashboard has no search or filter controls; it presents branch-scoped summary metrics and charts.
 - Visible Chrome at `/dashboard` confirmed the three tabs and the available database-backed values. Unavailable funds-in/out, savings/share balances, default classifications, and PAR panels explain their missing data or unapproved calculation basis.
+- The Overview, Members, and Loans tabs now use the reference ordering and metric/chart names. Loan source queries add amount-disbursed-by-product and application-count-by-stage series from persisted `Loan` and `LoanApplication.Stage` values. The Loans transaction chart remains a distinct disbursement-vs-repayment comparison and is unavailable until repayment transactions exist; it is not inferred from Funds In/Out.
+- Local frontend typecheck and production build passed. Backend build and tests passed with the pinned SDK at `C:\Users\atili\.dotnet\dotnet.exe`; the running API was not restarted in this continuation, so do not mark the new dashboard series live until that verification is completed.
 - The supplied TRA manual does not include a comparable analytics dashboard screen, so dashboard presentation is checked against AIMSCAMS tokens and the shared compact page/card patterns; dashboard parity with the PDF remains unscored.
 
 ## Safe integration sequence
@@ -78,8 +80,8 @@
 - Visible Chrome review covered the Requests, Messages/template, campaign, Business Account/add-funds, Member Import/upload, Policies, Auto debit, Services, and product form states. Unavailable operations are labeled; no files, funds, or records were submitted.
 - The Import review was completed across `/import/member`, `/import/account`, and `/import/transaction`. Each route visibly uses the shared S/N column, custom search/status controls, 10-row default pagination, and a clear service-availability empty state. Upload actions open an explicit unavailable-service explanation; no file was selected or uploaded.
 - `npm run lint` passed across 228 files, and `npm run build` passed on 24 November 2026. Vite emitted its existing large-chunk advisory (700.76 kB main JS before gzip).
-- Backend unit tests were run with the pinned .NET SDK 10.0.404 and isolated temporary outputs: all 119 unit tests passed. Compilation emitted two existing nullable-reference warnings in `UserManagementService.cs` and `UserInvitationService.cs`. The COA migration was not applied, and the GitHub Actions-only destructive PostgreSQL integration suites were not run locally.
-- The initial full Playwright run was interrupted after 77 of 166 tests because route checks used stale titles/semantics. After correcting those expectations, all 4 desktop route/sidebar/permission/child-route tests passed; the child-route test also passed independently on mobile. The rest of the full suite was not rerun. Earlier failure artifacts remain for workspace tests expecting synthetic rows, product/client forms, filters, and dashboard tests; full browser-suite status is still incomplete.
+- Backend unit tests were run with the pinned .NET SDK 10.0.404 and isolated temporary outputs: all 122 unit tests passed. This includes API tests for client creation requiring `clients.edit` and a client registration → loan application approval → persisted client/application report sources → dashboard total workflow in an isolated in-memory database. This workflow intentionally stops before disbursement because there is no transaction posting/ledger lifecycle. Compilation emitted two existing nullable-reference warnings in `UserManagementService.cs` and `UserInvitationService.cs`. The COA migration was not applied, and the GitHub Actions-only destructive PostgreSQL integration suites were not run locally.
+- The initial full Playwright run was interrupted after 77 of 166 tests because route checks used stale titles/semantics. After aligning those expectations with the owner-directed PDF-led UI and completing the final CSS-only fixes, the targeted suite passed 42/42 and the earlier full suite passed 166/166 on desktop and mobile Chromium. A later synthetic policy-row test passed 2/2. Two subsequent parallel full runs each hit a different sub-pixel geometry assertion under load; both affected tests passed in isolation. Playwright workers were then set to one without changing any test or assertion, and the final serial full suite passed 168/168 with `TEST_EXIT=0`. No test was skipped, deleted, or weakened to obtain any result. Earlier failure artifacts remain superseded baseline evidence.
 
 ## Synthetic test-fixture cleanup
 
