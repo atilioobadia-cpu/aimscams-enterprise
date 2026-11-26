@@ -13,6 +13,7 @@ The root [.coderabbit.yaml](../.coderabbit.yaml) uses the V2 schema and sets:
 - a balanced `chill` profile with concise, line-specific comments;
 - no automatic approvals, no request-changes review and no `CodeRabbit` status
   check that a branch rule could require;
+- summaries in review comments only, with no edits to pull request descriptions;
 - no one-click fixes, CI fixes, unit-test generation, simplification or merge
   conflict commits — all changes stay human-reviewed;
 - exclusions for evidence, screenshots, logs and temporary SQL, while keeping
@@ -90,7 +91,7 @@ Do not promote CodeRabbit to a merge gate without an explicit owner decision.
 | Date | Pull request | Actionable findings | False positives or noise | Advisory behavior |
 | --- | --- | --- | --- | --- |
 | 26 November 2026 | #11 config PR | None; review occurred before the configuration was active on the default branch | None | No approval, required check or fix commit observed |
-| 26 November 2026 | Verification PR | Pending first live review | Pending first live review | Pending first live review |
+| 26 November 2026 | #12 verification PR | None; CodeRabbit reported no actionable comments | None; the generated summary was factual | No approval, required check or fix commit, but `high_level_summary` edited the PR description; disable it and re-verify |
 
 ## Changing the configuration
 
