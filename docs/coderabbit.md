@@ -91,7 +91,8 @@ Do not promote CodeRabbit to a merge gate without an explicit owner decision.
 | Date | Pull request | Actionable findings | False positives or noise | Advisory behavior |
 | --- | --- | --- | --- | --- |
 | 26 November 2026 | #11 config PR | None; review occurred before the configuration was active on the default branch | None | No approval, required check or fix commit observed |
-| 26 November 2026 | #12 verification PR | None; CodeRabbit reported no actionable comments | None; the generated summary was factual | No approval, required check or fix commit, but `high_level_summary` edited the PR description; disable it and re-verify |
+| 26 November 2026 | #12 verification PR | None; CodeRabbit reported no actionable comments | None; the generated summary was factual | No approval, required check or fix commit, but `high_level_summary` edited the PR description; move the summary to the walkthrough |
+| 26 November 2026 | #12 config-fix review | One valid minor finding: the walkthrough switch needs the summary switch enabled | None | Comment only, no approval, required check or fix commit; correction applied |
 
 ## Changing the configuration
 
