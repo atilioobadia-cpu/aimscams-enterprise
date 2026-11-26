@@ -3,6 +3,7 @@ using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Messaging;
 using Aimscams.Enterprise.Api.Reporting;
 using Aimscams.Enterprise.Api.Accounting;
+using Aimscams.Enterprise.Api.Seeding;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -17,6 +18,13 @@ using System.Security.Claims;
 if (args.Contains("--provision-first-administrator") && args.Length != 1)
 {
     throw new ArgumentException("The provisioning command does not accept additional arguments.");
+}
+
+if (args.Contains("--seed-configuration") &&
+    (args.Length != 2 || args[0] != "--seed-configuration"))
+{
+    throw new ArgumentException(
+        "The configuration seed command requires exactly one institution ID argument.");
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -89,6 +97,7 @@ builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<RoleManagementService>();
 builder.Services.AddScoped<ChargeService>();
 builder.Services.AddScoped<LoanProductService>();
+builder.Services.AddScoped<ConfigurationSeeder>();
 builder.Services.AddScoped<SavingsProductService>();
 builder.Services.AddScoped<InterestRateService>();
 builder.Services.AddScoped<SavingsAccountService>();
@@ -134,6 +143,28 @@ if (args.Length == 1 && args[0] == "--migrate")
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().Database.MigrateAsync();
     Console.WriteLine("Enterprise database migrations applied.");
+    return;
+}
+if (args.Length == 2 && args[0] == "--seed-configuration")
+{
+    if (app.Environment.IsProduction())
+    {
+        throw new InvalidOperationException("Configuration seeding is not permitted in production.");
+    }
+    if (!Guid.TryParse(args[1], out var seedInstitutionId) || seedInstitutionId == Guid.Empty)
+    {
+        throw new ArgumentException("A valid institution ID is required.");
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var result = await scope.ServiceProvider.GetRequiredService<ConfigurationSeeder>()
+        .SeedAsync(seedInstitutionId);
+    Console.WriteLine(
+        $"Configuration seed complete. Created {result.CreatedRows} rows; already present {result.ExistingRows} rows.");
+    if (result.RolesDeferred)
+    {
+        Console.WriteLine("Role names were deferred because the user store is empty.");
+    }
     return;
 }
 if (args.Length == 1 && args[0] == "--provision-first-administrator")
