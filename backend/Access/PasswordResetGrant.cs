@@ -41,14 +41,13 @@ public sealed class PasswordResetGrant
         return (grant, token);
     }
 
+    public bool CanConsume(string? token, DateTimeOffset now) =>
+        !Consumed && now < ExpiresAt && !string.IsNullOrWhiteSpace(token) &&
+        CryptographicOperations.FixedTimeEquals(TokenHash, Hash(token));
+
     public bool TryConsume(string? token, DateTimeOffset now)
     {
-        if (Consumed || now >= ExpiresAt || string.IsNullOrWhiteSpace(token))
-        {
-            return false;
-        }
-
-        if (!CryptographicOperations.FixedTimeEquals(TokenHash, Hash(token)))
+        if (!CanConsume(token, now))
         {
             return false;
         }

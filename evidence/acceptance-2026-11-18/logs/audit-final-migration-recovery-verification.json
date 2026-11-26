@@ -1,0 +1,31 @@
+﻿{
+    "runAtUtc":  "2026-11-18T10:09:15.1689293Z",
+    "migrationDatabase":  "aimscams_migration_verify_20261118130854",
+    "restoreDatabase":  "aimscams_restore_verify_20261118130854",
+    "modelCheck":  {
+                       "exitCode":  0,
+                       "output":  "Build started...\nBuild succeeded.\nNo changes have been made to the model since the last migration."
+                   },
+    "migrationApply":  {
+                           "firstMigrationId":  "20261114131310_InitialStaffIdentity",
+                           "exitCode":  0,
+                           "lastMigrationId":  "20261118094953_PasswordResetGrantConcurrency",
+                           "schemaFingerprintSha256":  "64a5a8f8c1237a3fde01dad9c69aab87e0e65ebdfb0d36e8dd4d563e36672826",
+                           "appliedMigrations":  27,
+                           "applicationTables":  40
+                       },
+    "backup":  {
+                   "sizeBytes":  92808,
+                   "pgDumpExitCode":  0,
+                   "sha256":  "db29b4bbe86b34b436dda396329360a5f2c9aca05cc41609111ae30e63d322da",
+                   "format":  "custom"
+               },
+    "restore":  {
+                    "schemaFingerprintSha256":  "64a5a8f8c1237a3fde01dad9c69aab87e0e65ebdfb0d36e8dd4d563e36672826",
+                    "fingerprintMatchesSource":  true,
+                    "pgRestoreExitCode":  0,
+                    "countsMatchSource":  true,
+                    "appliedMigrations":  27,
+                    "applicationTables":  40
+                }
+}

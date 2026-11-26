@@ -10,11 +10,10 @@ public sealed record SessionSnapshot(
     bool Authenticated,
     SessionState State,
     DateTimeOffset ServerTime,
-    DateTimeOffset? LockedAt,
-    DateTimeOffset? ExpiresAt,
+    DateTimeOffset LastSeenAt,
+    DateTimeOffset ExpiresAt,
     int IdleSeconds,
-    int SecondsUntilLock,
-    int SecondsUntilReauthentication,
+    int SecondsUntilExpiry,
     string? UserId,
     string? Name,
     string? Email);
@@ -37,7 +36,8 @@ public sealed class AuthenticationSessionService(
             ? id
             : null;
 
-    public async Task<StaffSession> IssueAsync(StaffUser user, CancellationToken cancellationToken)
+    public async Task<StaffSession> IssueAsync(
+        StaffUser user, bool mfaAssured, CancellationToken cancellationToken)
     {
         var context = httpContextAccessor.HttpContext
             ?? throw new InvalidOperationException("A request context is required.");
@@ -57,7 +57,7 @@ public sealed class AuthenticationSessionService(
             new(ClaimTypes.Name, user.UserName ?? user.Email ?? ""),
             new(ClaimTypes.Email, user.Email ?? ""),
             new(SessionIdClaim, session.Id.ToString()),
-            new("amr", "mfa")
+            new("amr", mfaAssured ? "mfa" : "pwd")
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -68,8 +68,7 @@ public sealed class AuthenticationSessionService(
             new AuthenticationProperties
             {
                 IsPersistent = true,
-                ExpiresUtc = session.ExpiresAt,
-                AllowRefresh = false
+                AllowRefresh = true
             });
 
         return session;
@@ -103,11 +102,10 @@ public sealed class AuthenticationSessionService(
             state != SessionState.Expired,
             state,
             now,
-            session.LastSeenAt + StaffSession.LockAfter,
+            session.LastSeenAt,
             session.ExpiresAt,
             (int)Math.Max(0, idle.TotalSeconds),
-            SecondsUntil(idle, StaffSession.LockAfter),
-            SecondsUntil(idle, StaffSession.ReauthenticateAfter),
+            (int)Math.Max(0, Math.Ceiling((session.ExpiresAt - now).TotalSeconds)),
             identity?.FindFirst(ClaimTypes.NameIdentifier)?.Value,
             identity?.FindFirst(ClaimTypes.Name)?.Value,
             identity?.FindFirst(ClaimTypes.Email)?.Value);
@@ -173,7 +171,4 @@ public sealed class AuthenticationSessionService(
             await db.SaveChangesAsync(cancellationToken);
         }
     }
-
-    private static int SecondsUntil(TimeSpan idle, TimeSpan limit) =>
-        (int)Math.Max(0, Math.Ceiling((limit - idle).TotalSeconds));
 }

@@ -1,0 +1,108 @@
+.coa-editor { width: min(760px, 100%); }
+.coa-editor .ui-modal-body { padding: var(--space-4); }
+.coa-form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.coa-form legend { grid-column: 1 / -1; width: 100%; margin-bottom: var(--space-1); padding: 0 0 var(--space-2); border-bottom: 1px solid var(--color-border); color: var(--color-text); font-weight: 600; }
+.coa-form label, .coa-form .coa-field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.coa-form input:not([type="checkbox"]), .coa-form textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-input); color: var(--color-text); }
+.coa-form textarea { min-height: 84px; padding: var(--space-2); resize: vertical; }
+.coa-form .coa-field-full { grid-column: 1 / -1; }
+.coa-form .coa-check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); }
+.coa-form-error { grid-column: 1 / -1; margin: 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-danger); color: var(--color-danger); }
+
+.coa-tree-scroll { overflow-x: auto; }
+.coa-table-header, .coa-tree-row {
+  display: grid;
+  grid-template-columns: minmax(380px, 2.2fr) minmax(82px, 0.55fr) minmax(92px, 0.65fr) minmax(150px, 1fr) minmax(150px, 1fr) 44px;
+  align-items: center;
+  min-width: 950px;
+  padding: 0 var(--space-4);
+}
+.coa-table-header {
+  min-height: 42px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.coa-table-header > span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.coa-table-header > span:nth-child(2), .coa-tree-code { text-align: center; font-variant-numeric: tabular-nums; }
+.coa-table-header > span:nth-child(3) { text-align: center; }
+.coa-tree-row {
+  position: relative;
+  min-height: 44px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+.coa-tree-row.is-root { background: var(--color-surface-2); font-weight: 600; }
+.coa-tree-account { display: flex; min-width: 0; align-items: center; gap: var(--space-1); padding-left: var(--coa-row-indent, 0px); }
+.coa-tree-toggle-slot { display: inline-flex; width: 20px; flex: 0 0 20px; justify-content: center; }
+.coa-tree-entry, .coa-tree-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coa-tree-root { color: var(--color-text); font-weight: 600; }
+.coa-tree-code, .coa-tree-type, .coa-tree-balance { color: var(--color-text-muted); font-size: var(--font-size-small); text-align: right; }
+.coa-tree-type { text-align: center; }
+.coa-tree-balance.is-empty { text-align: center; }
+.coa-tree-actions { display: flex; justify-content: center; }
+
+/* Keep expand and account-name controls visually distinct from action buttons. */
+.shell-main .coa-tree-row .coa-tree-toggle,
+.shell-main .coa-tree-row .coa-tree-entry {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.shell-main .coa-tree-row .coa-tree-toggle { width: 20px; height: 24px; border-radius: 0; }
+.shell-main .coa-tree-row .coa-tree-toggle:hover:not(:disabled),
+.shell-main .coa-tree-row .coa-tree-entry:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: transparent;
+  color: inherit;
+  text-decoration: none;
+}
+.shell-main .coa-tree-row .coa-tree-entry { justify-content: flex-start; color: var(--color-text); text-align: left; }
+.shell-main .coa-tree-row .coa-tree-toggle:focus-visible,
+.shell-main .coa-tree-row .coa-tree-entry:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+@media (max-width: 560px) {
+  .coa-editor .ui-modal-body { padding: var(--space-3); }
+  .coa-form fieldset { grid-template-columns: 1fr; }
+  .coa-form .coa-field-full { grid-column: 1; }
+}
+.coa-tree-node { position: relative; }
+.coa-tree-children {
+  position: relative;
+  margin-left: 0;
+}
+.coa-tree-children::before {
+  position: absolute;
+  top: -22px;
+  bottom: 22px;
+  left: var(--coa-child-guide, 28px);
+  border-left: 1px solid var(--color-border-strong);
+  content: '';
+  pointer-events: none;
+}
+.coa-tree-children > .coa-tree-node::before {
+  position: absolute;
+  top: 22px;
+  left: var(--coa-guide-position, 28px);
+  width: var(--space-3);
+  border-top: 1px solid var(--color-border-strong);
+  content: '';
+  pointer-events: none;
+}
+.coa-tree-children > .coa-tree-node:last-child::after {
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  left: calc(var(--coa-guide-position, 28px) - 1px);
+  border-left: 1px solid var(--color-surface);
+  content: '';
+  pointer-events: none;
+}
+.coa-tree-children .coa-tree-account { padding-left: calc(var(--coa-row-indent, 0px) + var(--space-3)); }
+.coa-tree-children .coa-tree-row .coa-tree-entry { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .coa-tree-row { transition: none; } }

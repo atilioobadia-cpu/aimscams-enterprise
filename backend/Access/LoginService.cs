@@ -15,19 +15,23 @@ public sealed record LoginResult(
     LoginStatus Status,
     Guid ChallengeId = default,
     DateTimeOffset? LockedUntil = null,
-    int RetryAfterSeconds = 0)
+    int RetryAfterSeconds = 0,
+    Guid UserId = default)
 {
     public bool Accepted => Status == LoginStatus.Accepted;
     public static LoginResult Rejected { get; } = new(LoginStatus.Rejected);
 
     public static LoginResult Locked(LockoutOutcome outcome, DateTimeOffset now) =>
-        new(LoginStatus.LockedOut, default, outcome.LockedUntil, outcome.RetryAfterSeconds(now));
+        new(LoginStatus.LockedOut,
+            LockedUntil: outcome.LockedUntil,
+            RetryAfterSeconds: outcome.RetryAfterSeconds(now));
 }
 
 public sealed class LoginService(
     UserManager<StaffUser> users,
     AccountSecurityService security,
-    EmailChallengeIssuer issuer)
+    EmailChallengeIssuer issuer,
+    SignInPolicy signInPolicy)
 {
     public async Task<LoginResult> StartAsync(
         string email, string password, CancellationToken cancellationToken)
@@ -57,6 +61,11 @@ public sealed class LoginService(
 
         await security.RegisterSuccessAsync(user.Id, AuthFactor.Password, now, cancellationToken);
 
+        if (signInPolicy.SkipSignInOtp)
+        {
+            return new LoginResult(LoginStatus.Accepted, UserId: user.Id);
+        }
+
         var issued = await issuer.IssueAsync(user, "sign-in", now, cancellationToken);
         if (issued.RateLimited)
         {
@@ -68,7 +77,7 @@ public sealed class LoginService(
             return new LoginResult(LoginStatus.DeliveryFailed);
         }
 
-        return new LoginResult(LoginStatus.Accepted, issued.Challenge.Id);
+        return new LoginResult(LoginStatus.Accepted, issued.Challenge.Id, UserId: user.Id);
     }
 }
 

@@ -1,0 +1,645 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, RotateCcw, Save, Search, TableColumnsSplit, X } from 'lucide-react';
+import { isApiError } from '../api/client';
+import { PageHeader } from '../ui/PageHeader';
+import { Modal } from '../ui/Modal';
+import { ActionButton } from '../ui/ActionButton';
+import { usePagedRows } from '../ui/Pagination';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
+import { DatePicker } from '../ui/DatePicker';
+import { PageTabs } from '../ui/PageTabs';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useToast } from '../ui/Toast';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
+import './branches.css';
+import './AccountingSettings.css';
+
+type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
+type AccountingColumn = { key: string; label: string };
+
+const FINANCIAL_YEAR_COLUMNS: AccountingColumn[] = [
+  { key: 'label', label: 'Label' }, { key: 'prefix', label: 'Prefix' },
+  { key: 'start', label: 'Financial year start' }, { key: 'end', label: 'Financial year end' },
+  { key: 'status', label: 'Status' }, { key: 'closed', label: 'Closed' },
+];
+const CATEGORY_COLUMNS: AccountingColumn[] = [
+  { key: 'name', label: 'Name' }, { key: 'parent', label: 'Parent category' }, { key: 'code', label: 'Code' },
+];
+const CASH_BANK_COLUMNS: AccountingColumn[] = [
+  { key: 'number', label: 'Account number' }, { key: 'name', label: 'Account name' },
+  { key: 'type', label: 'Type' }, { key: 'ledger', label: 'General ledger code' }, { key: 'actions', label: 'Actions' },
+];
+const TAX_RATE_COLUMNS: AccountingColumn[] = [
+  { key: 'name', label: 'Name' }, { key: 'code', label: 'Code' },
+  { key: 'description', label: 'Description' }, { key: 'active', label: 'Active' },
+];
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'interBranch', label: 'Inter branch setting' },
+  { id: 'financialYear', label: 'Financial year' },
+  { id: 'general', label: 'General settings' },
+  { id: 'categories', label: 'Manage categories' },
+  { id: 'cashBank', label: 'Cash/bank accounts' },
+  { id: 'taxRates', label: 'Tax rates' },
+];
+
+export default function AccountingSettingsPage() {
+  const { show } = useToast();
+  const [tab, setTab] = useState<Tab>('interBranch');
+  const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
+  const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
+  const [categories, setCategories] = useState<AccountingCategory[]>([]);
+  const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
+  const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
+  const [accountingSettings, setAccountingSettings] = useState<AccountingSettings | null>(null);
+  const [editingAccount, setEditingAccount] = useState<CashBankAccount | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editType, setEditType] = useState('');
+  const [editLedgerCode, setEditLedgerCode] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [showTaxRateDialog, setShowTaxRateDialog] = useState(false);
+  const [showFinancialYearDialog, setShowFinancialYearDialog] = useState(false);
+  const [yearLabel, setYearLabel] = useState('');
+  const [yearPrefix, setYearPrefix] = useState('');
+  const [yearStart, setYearStart] = useState('');
+  const [yearEnd, setYearEnd] = useState('');
+  const [yearIsActive, setYearIsActive] = useState(false);
+  const [taxRateName, setTaxRateName] = useState('');
+  const [taxRateCode, setTaxRateCode] = useState('');
+  const [taxRateDescription, setTaxRateDescription] = useState('');
+  const [taxRateActive, setTaxRateActive] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+
+    try {
+      const [l, f, c, cb, tr, as] = await Promise.all([
+        listCoaLedgers('', controller.signal),
+        listFinancialYears(controller.signal),
+        listAccountingCategories(controller.signal),
+        listCashBankAccounts(controller.signal),
+        listTaxRates(controller.signal),
+        getAccountingSettings(controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      setLedgers(l);
+      setFinancialYears(f);
+      setCategories(c);
+      setCashBankAccounts(cb);
+      setTaxRates(tr);
+      setAccountingSettings(as);
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      if (isApiError(failure) && failure.status === 403) {
+        setForbidden(true);
+      } else {
+        setError(isApiError(failure) ? failure.message : 'Could not load accounting settings.');
+      }
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    return () => controllerRef.current?.abort();
+  }, [load]);
+
+  async function saveAccount() {
+    if (!editingAccount) return;
+    setSaving(true);
+    try {
+      await updateCashBankAccount(editingAccount.id, {
+        name: editName,
+        type: editType,
+        accountCode: editLedgerCode,
+      });
+      setEditingAccount(null);
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not update the account.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveFinancialYear() {
+    setSaving(true);
+    try {
+      await createFinancialYear({
+        label: yearLabel.trim(),
+        prefix: yearPrefix.trim() || null,
+        fyStart: yearStart,
+        fyEnd: yearEnd,
+        isActive: yearIsActive,
+      });
+      show('Financial year created.', 'success');
+      setShowFinancialYearDialog(false);
+      setYearLabel('');
+      setYearPrefix('');
+      setYearStart('');
+      setYearEnd('');
+      setYearIsActive(false);
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not create the financial year.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveTaxRate() {
+    setSaving(true);
+    try {
+      await createTaxRate({
+        name: taxRateName,
+        code: taxRateCode,
+        description: taxRateDescription || null,
+        isActive: taxRateActive,
+        components: [],
+      });
+      setShowTaxRateDialog(false);
+      setTaxRateName('');
+      setTaxRateCode('');
+      setTaxRateDescription('');
+      setTaxRateActive(true);
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not add the tax rate.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveInterBranchLedger(ledgerId: string | null) {
+    setSaving(true);
+    try {
+      const updated = await updateInterBranchLedger(ledgerId);
+      setAccountingSettings(updated);
+      show('Inter-branch ledger saved.', 'success');
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not save the inter-branch ledger.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} actions={tab === 'financialYear' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowFinancialYearDialog(true)}>Add financial year</ActionButton> : undefined} />
+      <section className="shell-panel" aria-label="Accounting settings">
+        <PageTabs idPrefix="accounting-settings" ariaLabel="Accounting settings sections" options={TABS.map((t) => ({ value: t.id, label: t.label }))} value={tab} onChange={setTab} />
+
+        <div id="accounting-settings-panel" aria-labelledby={`accounting-settings-tab-${tab}`} role="tabpanel">
+        {forbidden ? (
+          <ForbiddenState message="Your role cannot view accounting settings. Ask an administrator for the accounting view permission." />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void load()} />
+        ) : loading ? (
+          <LoadingState label="Loading accounting settings…" />
+        ) : tab === 'interBranch' ? (
+          <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} saving={saving} onSave={saveInterBranchLedger} />
+        ) : tab === 'general' ? (
+          <GeneralSettingsTab settings={accountingSettings} />
+        ) : tab === 'financialYear' ? (
+          <FinancialYearTab years={financialYears} />
+        ) : tab === 'categories' ? (
+          <CategoriesTab categories={categories} />
+        ) : tab === 'cashBank' ? (
+          <CashBankTab accounts={cashBankAccounts} onEdit={(acct) => {
+            setEditingAccount(acct);
+            setEditName(acct.name);
+            setEditType(acct.type);
+            setEditLedgerCode(acct.accountCode);
+          }} />
+        ) : tab === 'taxRates' ? (
+          <TaxRatesTab taxRates={taxRates} onAdd={() => setShowTaxRateDialog(true)} />
+        ) : (
+          <EmptyState
+            title="Choose a section."
+            description="Select a tab above to view its settings."
+          />
+        )}
+        </div>
+      </section>
+
+      <Modal
+        title="Create financial year"
+        open={showFinancialYearDialog}
+        onClose={() => { if (!saving) setShowFinancialYearDialog(false); }}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setShowFinancialYearDialog(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !yearLabel.trim() || !yearStart || !yearEnd || yearStart > yearEnd} onClick={() => void saveFinancialYear()}>{saving ? 'Saving…' : 'Create fiscal year'}</ActionButton>
+          </>
+        )}
+      >
+        <div className="branch-section-body">
+          <label className="branch-field"><span className="required-label-text">Label <span className="required-marker" aria-hidden="true">*</span></span><input className="input" name="financialYearLabel" maxLength={64} value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} /></label>
+          <label className="branch-field">Prefix<input className="input" name="financialYearPrefix" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
+          <div className="branch-field"><span>Start date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></div>
+          <div className="branch-field"><span>End date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></div>
+          <label className="branch-check"><input type="checkbox" name="financialYearActive" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
+        </div>
+      </Modal>
+
+      <Modal
+        title="Update account"
+        open={editingAccount !== null}
+        onClose={() => setEditingAccount(null)}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setEditingAccount(null)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving} onClick={() => void saveAccount()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+          </>
+        )}
+      >
+        <div className="branch-section-body">
+          <div className="branch-field">
+            <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
+            <input className="input" name="cashBankAccountName" value={editName} onChange={(e) => setEditName(e.target.value)} />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>Type <span className="required-marker" aria-hidden="true">*</span></span>
+            <SearchableSelect
+              options={[{ value: 'Cash', label: 'Cash' }, { value: 'Bank', label: 'Bank' }]}
+              value={editType}
+              onChange={setEditType}
+              placeholder="Select or type to search"
+            />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>General ledger code <span className="required-marker" aria-hidden="true">*</span></span>
+            <SearchableSelect
+              options={ledgers.map((l) => ({ value: l.code, label: `${l.code} ${l.name}` }))}
+              value={editLedgerCode}
+              onChange={setEditLedgerCode}
+              placeholder="Select or type to search"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        title="Add tax rate"
+        open={showTaxRateDialog}
+        onClose={() => setShowTaxRateDialog(false)}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowTaxRateDialog(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !taxRateName || !taxRateCode} onClick={() => void saveTaxRate()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+          </>
+        )}
+      >
+        <div className="branch-section-body">
+          <div className="branch-field">
+            <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
+            <input className="input" name="taxRateName" value={taxRateName} onChange={(e) => setTaxRateName(e.target.value)} />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>Code <span className="required-marker" aria-hidden="true">*</span></span>
+            <input className="input" name="taxRateCode" value={taxRateCode} onChange={(e) => setTaxRateCode(e.target.value)} />
+          </div>
+          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+            <span>Description</span>
+            <input className="input" name="taxRateDescription" value={taxRateDescription} onChange={(e) => setTaxRateDescription(e.target.value)} />
+          </div>
+          <label className="branch-check" style={{ marginTop: 'var(--space-3)' }}>
+            <input type="checkbox" name="taxRateActive" checked={taxRateActive} onChange={(e) => setTaxRateActive(e.target.checked)} />
+            <span><strong>Active</strong></span>
+          </label>
+          <p className="branch-section-note" style={{ marginTop: 'var(--space-3)' }}>
+            Tax components can be added after creating the tax rate.
+          </p>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null }) {
+  if (!settings) {
+    return <EmptyState title="No accounting settings." description="No accounting settings are configured for this institution." />;
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">General accounting settings</caption>
+          <thead>
+            <tr>
+              <th scope="col">Decimal places</th>
+              <th scope="col">Country</th>
+              <th scope="col">Tax percentage (%)</th>
+              <th scope="col">Tax amount threshold</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">{settings.decimalPlaces}</th>
+              <td>{settings.countryId ?? 'N/A'}</td>
+              <td>{settings.taxPercentage}</td>
+              <td>{settings.taxAmount}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style={{ marginTop: 'var(--space-3)' }}>
+        <p className="branch-section-note"><strong>Currency symbol:</strong> {settings.currencySymbol || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Currency format:</strong> {settings.currencyFormat || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Date format:</strong> {settings.dateFormat || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Timezone:</strong> {settings.timezone || 'N/A'}</p>
+      </div>
+    </div>
+  );
+}
+
+function InterBranchTab({ ledgers, savedLedgerId, saving, onSave }: { ledgers: CoaLedger[]; savedLedgerId: string | null; saving: boolean; onSave: (ledgerId: string | null) => void }) {
+  const [selected, setSelected] = useState(savedLedgerId ?? '');
+  useEffect(() => setSelected(savedLedgerId ?? ''), [savedLedgerId]);
+  const options: SearchableOption[] = ledgers.map((ledger) => ({
+    value: ledger.id,
+    label: `${ledger.code} ${ledger.name}`,
+  }));
+  const isChanged = selected !== (savedLedgerId ?? '');
+
+  return (
+    <div className="branch-section-body">
+      <p className="ui-data-source">Institution accounting setting</p>
+      <p className="branch-section-note">
+        Select the ledger code used to post inter-branch transactions.
+      </p>
+      <div className="branch-field" style={{ maxWidth: 360 }}>
+        <span>Inter-branch ledger code</span>
+        <SearchableSelect
+          options={options}
+          value={selected}
+          onChange={setSelected}
+          placeholder="Select or type to search"
+          aria-label="Inter-branch ledger code"
+          name="interBranchLedgerCode"
+        />
+      </div>
+      <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
+        <div className="branch-form-footer-start">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSelected('')} disabled={!selected || saving}>Reset</ActionButton>
+        </div>
+        <div className="branch-form-footer-end">
+          <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => onSave(selected || null)} disabled={!isChanged || saving}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FinancialYearTab({ years }: { years: FinancialYear[] }) {
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(FINANCIAL_YEAR_COLUMNS.map((column) => column.key)));
+  const filtered = years.filter((year) => [year.label, year.prefix, year.fyStart, year.fyEnd, year.isActive ? 'active' : 'inactive', year.isClosed ? 'closed' : 'open'].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Financial years', 'years');
+  if (filtered.length === 0) {
+    return <div className="branch-section-body"><AccountingListTools label="financial years" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={FINANCIAL_YEAR_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="financial-years-columns" /><EmptyState title={years.length ? 'No matching financial years.' : 'No financial years.'} description={years.length ? 'Try another search term or clear the filter.' : 'No financial years are configured for this institution.'} /></div>;
+  }
+  return (
+    <div className="branch-section-body">
+      <AccountingListTools label="financial years" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={FINANCIAL_YEAR_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="financial-years-columns" />
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Financial years</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
+              {FINANCIAL_YEAR_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((year, index) => (
+              <tr key={year.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                {visibleColumns.has('label') && <th scope="row">{year.label}</th>}
+                {visibleColumns.has('prefix') && <td>{year.prefix || 'N/A'}</td>}
+                {visibleColumns.has('start') && <td>{year.fyStart}</td>}
+                {visibleColumns.has('end') && <td>{year.fyEnd}</td>}
+                {visibleColumns.has('status') && <td>{year.isActive ? 'Active' : 'Inactive'}</td>}
+                {visibleColumns.has('closed') && <td>{year.isClosed ? 'Yes' : 'No'}</td>}
+              </tr>
+            ))}
+            {visibleRows.length === 0 && <tr><td colSpan={FINANCIAL_YEAR_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No financial years match this search.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {pagination}
+    </div>
+  );
+}
+
+function CategoriesTab({ categories }: { categories: AccountingCategory[] }) {
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(CATEGORY_COLUMNS.map((column) => column.key)));
+  const filtered = categories.filter((category) => [category.name, category.parentCategoryName ?? '', category.code ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Accounting categories', 'categories');
+  if (filtered.length === 0) {
+    return <div className="branch-section-body"><AccountingListTools label="accounting categories" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CATEGORY_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="accounting-categories-columns" /><EmptyState title={categories.length ? 'No matching categories.' : 'No categories.'} description={categories.length ? 'Try another search term or clear the filter.' : 'No accounting categories are configured for this institution.'} /></div>;
+  }
+  return (
+    <div className="branch-section-body">
+      <AccountingListTools label="accounting categories" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CATEGORY_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="accounting-categories-columns" />
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Accounting categories</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
+              {CATEGORY_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((cat, index) => (
+              <tr key={cat.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                {visibleColumns.has('name') && <th scope="row">{cat.name}</th>}
+                {visibleColumns.has('parent') && <td>{cat.parentCategoryName || 'N/A'}</td>}
+                {visibleColumns.has('code') && <td>{cat.code || 'N/A'}</td>}
+              </tr>
+            ))}
+            {visibleRows.length === 0 && <tr><td colSpan={CATEGORY_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No categories match this search.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {pagination}
+    </div>
+  );
+}
+
+function CashBankTab({ accounts, onEdit }: { accounts: CashBankAccount[]; onEdit: (acct: CashBankAccount) => void }) {
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(CASH_BANK_COLUMNS.map((column) => column.key)));
+  const filtered = accounts.filter((account) => [account.accountNumber, account.name, account.type, account.accountCode].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Cash and bank accounts', 'accounts');
+  if (filtered.length === 0) {
+    return <div className="branch-section-body"><AccountingListTools label="cash and bank accounts" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CASH_BANK_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="cash-bank-columns" /><EmptyState title={accounts.length ? 'No matching accounts.' : 'No cash/bank accounts.'} description={accounts.length ? 'Try another search term or clear the filter.' : 'No cash or bank accounts are configured for this institution.'} /></div>;
+  }
+  return (
+    <div className="branch-section-body">
+      <AccountingListTools label="cash and bank accounts" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={CASH_BANK_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="cash-bank-columns" />
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Cash and bank accounts</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
+              {CASH_BANK_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((acct, index) => (
+              <tr key={acct.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                {visibleColumns.has('number') && <th scope="row">{acct.accountNumber}</th>}
+                {visibleColumns.has('name') && <td>{acct.name}</td>}
+                {visibleColumns.has('type') && <td>{acct.type}</td>}
+                {visibleColumns.has('ledger') && <td>{acct.accountCode}</td>}
+                {visibleColumns.has('actions') && <td>
+                  <span className="resource-row-actions">
+                    <RowActionsMenu
+                      ariaLabel={`Actions for cash or bank account ${acct.accountNumber}`}
+                      items={[{
+                        ariaLabel: `Edit cash or bank account ${acct.accountNumber}`,
+                        label: 'Edit',
+                        onSelect: () => onEdit(acct),
+                      }]}
+                    />
+                  </span>
+                </td>}
+              </tr>
+            ))}
+            {visibleRows.length === 0 && <tr><td colSpan={CASH_BANK_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No accounts match this search.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {pagination}
+    </div>
+  );
+}
+
+function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => void }) {
+  const [search, setSearch] = useState('');
+  const [showColumns, setShowColumns] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(TAX_RATE_COLUMNS.map((column) => column.key)));
+  const filtered = taxRates.filter((rate) => [rate.name, rate.code, rate.description ?? '', rate.isActive ? 'active' : 'inactive', ...rate.components.flatMap((component) => [component.name, component.code, component.ledgerCode])].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Tax rates', 'tax rates');
+  if (filtered.length === 0) {
+    return (
+      <div className="branch-section-body">
+        <div className="accounting-list-heading">
+        <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton>
+        </div>
+        <EmptyState title={taxRates.length ? 'No matching tax rates.' : 'No tax rates.'} description={taxRates.length ? 'Try another search term or clear the filter.' : 'No tax rates are configured for this institution.'} />
+      </div>
+    );
+  }
+  return (
+    <div className="branch-section-body">
+      <div className="accounting-list-heading">
+        <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton>
+      </div>
+      <div className="branch-table-wrap">
+        <table className="branch-table">
+          <caption className="visually-hidden">Tax rates</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="ui-serial-number">S/N</th>
+              {TAX_RATE_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((tr, index) => (
+              <tr key={tr.id}>
+                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                {visibleColumns.has('name') && <th scope="row">{tr.name}</th>}
+                {visibleColumns.has('code') && <td>{tr.code}</td>}
+                {visibleColumns.has('description') && <td>{tr.description || 'N/A'}</td>}
+                {visibleColumns.has('active') && <td>{tr.isActive ? 'Yes' : 'No'}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {taxRates.map((tr) => (
+        tr.components.length > 0 && (
+          <div key={`${tr.id}-components`} style={{ marginTop: 'var(--space-3)' }}>
+            <h4 style={{ marginBottom: 'var(--space-2)' }}>{tr.name} - Tax Components</h4>
+            <div className="branch-table-wrap">
+              <table className="branch-table">
+                <caption className="visually-hidden">Tax components for {tr.name}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Rate (%)</th>
+                    <th scope="col">Ledger code</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tr.components.map((comp) => (
+                    <tr key={comp.id}>
+                      <th scope="row">{comp.name}</th>
+                      <td>{comp.code}</td>
+                      <td>{comp.rate}</td>
+                      <td>{comp.ledgerCode}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ))}
+      {pagination}
+    </div>
+  );
+}
+
+function AccountingListTools({
+  label, search, onSearch, showColumns, onToggleColumns, columns, visibleColumns, onVisibleColumns, id,
+}: {
+  label: string;
+  search: string;
+  onSearch: (value: string) => void;
+  showColumns: boolean;
+  onToggleColumns: () => void;
+  columns: AccountingColumn[];
+  visibleColumns: Set<string>;
+  onVisibleColumns: (update: (current: Set<string>) => Set<string>) => void;
+  id: string;
+}) {
+  return (
+    <div className="accounting-list-tools-wrap">
+      <div className="clients-filters accounts-list-filters accounting-list-tools">
+        <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${id}`} value={search} placeholder={`Search ${label}`} onChange={(event) => onSearch(event.target.value)} /></span></label>
+        <button type="button" className="button-secondary" onClick={() => onSearch('')} disabled={!search}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
+        <button type="button" className="button-secondary accounts-columns-toggle" onClick={onToggleColumns} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={id}><TableColumnsSplit size={16} aria-hidden="true" /></button>
+      </div>
+      <ColumnVisibilityMenu open={showColumns} id={id}>
+        {columns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" name={`${id}-column-${column.key}`} checked={visibleColumns.has(column.key)} onChange={() => onVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}
+      </ColumnVisibilityMenu>
+    </div>
+  );
+}

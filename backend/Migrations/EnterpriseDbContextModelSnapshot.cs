@@ -49,7 +49,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("AccountSecurityStates", (string)null);
+                    b.ToTable("AccountSecurityStates");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.BootstrapRecord", b =>
@@ -72,7 +72,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("AdministratorId");
 
-                    b.ToTable("BootstrapRecords", null, t =>
+                    b.ToTable("BootstrapRecords", t =>
                         {
                             t.HasCheckConstraint("CK_BootstrapRecord_Singleton", "\"Id\" = 1");
                         });
@@ -123,6 +123,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<string>("MemberNo")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("MembershipPolicyId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("NationalId")
                         .HasColumnType("text");
 
@@ -150,14 +153,19 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MembershipPolicyId");
+
                     b.HasIndex("InstitutionId", "ClientType");
+
+                    b.HasIndex("InstitutionId", "MemberNo")
+                        .IsUnique();
 
                     b.HasIndex("InstitutionId", "ReferenceNo")
                         .IsUnique();
 
                     b.HasIndex("InstitutionId", "Status");
 
-                    b.ToTable("Clients", (string)null);
+                    b.ToTable("Clients");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.EmailChallenge", b =>
@@ -198,7 +206,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("EmailChallenges", (string)null);
+                    b.ToTable("EmailChallenges");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.Loan", b =>
@@ -230,13 +238,11 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<string>("Product")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
+                        .HasColumnType("text");
 
                     b.Property<int>("TermMonths")
                         .HasColumnType("integer");
@@ -246,13 +252,395 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientId");
+                    b.ToTable("Loans");
+                });
 
-                    b.HasIndex("InstitutionId", "ClientId");
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("AccrualInterestCalculationTerm")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("AccrueInterestAfterMaturity")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("AdvancePaymentStrategy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AdvancePaymentsAdjustment")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("AfterDefaultNotificationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Balance")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("BeforeDueDateNotificationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("CapOnPrincipalBorrowed")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CollateralRatio")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CollateralType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ConfigureType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DaysBeforeNPA")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("EnableMultipleDisbursements")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableMultipleLoans")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ExcludeHolidaysOnArrears")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("FixedYearlyInterest")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("GracePeriod")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GracePeriodBeforeArrear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Guarantors")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InterestCompoundingOn")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("InterestOnGracePeriod")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("InterestRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("InterestRateCalculationMethod")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("InterestRateType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("LoanAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("LoanOfficerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LoanOfficerName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("LoanProvisioning")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("MaximumLoanAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("MemberName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("MinimumGuarantors")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MinimumLoanAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("MultiplierOnSavings")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MultiplierOnShares")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OverDueDateNotificationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OverdueDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PreClosureInterestCalculation")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ProvisioningStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("QuickLoan")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RecalculateInterestOnAccrual")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RecalculateInterestOnRepayment")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RepaymentStrategy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Tenure")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TenureUnit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "AccountNumber")
+                        .IsUnique();
+
+                    b.ToTable("LoanAccounts");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanAccountCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChargeFeeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ChargeName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Component")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PaymentMode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PaymentUponLoanRepayment")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanAccountId");
+
+                    b.ToTable("LoanAccountCharges");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BankAccountName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BankAccountNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BankName")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("DebtCapacity")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<string>("DisbursementPreference")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("EconomicSector")
+                        .HasColumnType("text");
+
+                    b.Property<int>("GracePeriod")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("HasCollateral")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("HasGuarantor")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("InsiderRelationship")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("InstallmentStartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InterestCalculationMethod")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("InterestOnGrace")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("InterestRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("InterestRatePeriod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("LoanOfficerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LoanOfficerName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("MemberName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("MnoProvider")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MnoWalletNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NomineeIdNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NomineeName")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("NomineePercentage")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NomineePhone")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NomineeRelation")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PaymentDestination")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("PrincipalAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Purpose")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Remarks")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SubEconomicSector")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SubSubEconomicSector")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Tenure")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TenurePeriod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
 
                     b.HasIndex("InstitutionId", "Status");
 
-                    b.ToTable("Loans", (string)null);
+                    b.ToTable("LoanApplications");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.PasswordResetGrant", b =>
@@ -282,7 +670,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("PasswordResetGrants", (string)null);
+                    b.ToTable("PasswordResetGrants");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.RoleAccessGrant", b =>
@@ -314,7 +702,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "RoleId", "Permission");
 
-                    b.ToTable("RoleAccessGrants", null, t =>
+                    b.ToTable("RoleAccessGrants", t =>
                         {
                             t.HasCheckConstraint("CK_RoleAccessGrant_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
 
@@ -322,6 +710,53 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                             t.HasCheckConstraint("CK_RoleAccessGrant_Scope", "(\"InstitutionWide\" AND \"BranchId\" IS NULL) OR (NOT \"InstitutionWide\" AND \"BranchId\" IS NOT NULL AND \"BranchId\" <> '00000000-0000-0000-0000-000000000000')");
                         });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.SavingsAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("InstitutionId", "AccountNumber")
+                        .IsUnique();
+
+                    b.ToTable("SavingsAccounts");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffSession", b =>
@@ -359,7 +794,7 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("UserId", "Revoked");
 
-                    b.ToTable("StaffSessions", (string)null);
+                    b.ToTable("StaffSessions");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffUser", b =>
@@ -371,8 +806,14 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("AllowAdminLogin")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CountryCode")
                         .HasColumnType("text");
 
                     b.Property<string>("Email")
@@ -382,10 +823,22 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("FullName")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("HasAccessToAllBranches")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("HasWBAAccess")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsDisabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTeller")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("LockoutEnabled")
@@ -412,6 +865,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("PhoneNumberDisplay")
+                        .HasColumnType("text");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
@@ -435,6 +891,536 @@ namespace Aimscams.Enterprise.Api.Migrations
                         {
                             t.HasCheckConstraint("CK_StaffUser_InstitutionId", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.TellerInfo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowInterBranchAccountsLookup")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowInterBranchTransactions")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("BackdatedAllowedDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BackdatedRestriction")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientTransactionPermissionsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("GeneralLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("GeneralLedgerTransactionPermissionsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OpeningHoursPosting")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("OverageLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("PostPrincipalInterestPenaltySeparately")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("ReserveLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShortageLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TellerName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TransactionModesJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("TellerInfos");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.UserBranchAccess", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("UserId", "BranchId")
+                        .IsUnique();
+
+                    b.ToTable("UserBranchAccesses");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.UserInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UserInvitations");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.AccountingCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("CountryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("InstitutionId", "Name");
+
+                    b.ToTable("AccountingCategories");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.AccountingSettings", b =>
+                {
+                    b.Property<Guid>("InstitutionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int?>("CountryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrencyFormat")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CurrencySymbol")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("DateFormat")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("DecimalPlaces")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("InterBranchLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<long>("TaxAmount")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("TaxPercentage")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Timezone")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("InstitutionId");
+
+                    b.ToTable("AccountingSettings");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.CashBankAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "AccountNumber")
+                        .IsUnique();
+
+                    b.ToTable("CashBankAccounts");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.CoaGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GroupType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid?>("ParentGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentGroupId");
+
+                    b.HasIndex("InstitutionId", "Code");
+
+                    b.HasIndex("InstitutionId", "ParentGroupId");
+
+                    b.ToTable("CoaGroups");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.CoaLedger", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BankCashAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("MaturityDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("OpeningBalanceDc")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<long?>("OpeningBalanceMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly?>("OpeningDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Reconciliation")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankCashAccountId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("InstitutionId", "Code");
+
+                    b.HasIndex("InstitutionId", "GroupId");
+
+                    b.ToTable("CoaLedgers");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.FinancialYear", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AccountLocked")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("FyEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("FyStart")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Prefix")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "IsActive");
+
+                    b.HasIndex("InstitutionId", "Label");
+
+                    b.ToTable("FinancialYears");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxComponent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("LedgerCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("TaxRateId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaxRateId");
+
+                    b.ToTable("TaxComponents");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Code");
+
+                    b.ToTable("TaxRates");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Auditing.AuditEvent", b =>
@@ -471,7 +1457,797 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "OccurredAt");
 
-                    b.ToTable("AuditEvents", (string)null);
+                    b.ToTable("AuditEvents");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Branch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AddressLine")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateOnly?>("ClosedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("District")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LedgerCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("NumberOfEmployees")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Ward")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Code");
+
+                    b.HasIndex("InstitutionId", "IsActive");
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Branches", t =>
+                        {
+                            t.HasCheckConstraint("CK_Branch_Employees", "\"NumberOfEmployees\" >= 0");
+
+                            t.HasCheckConstraint("CK_Branch_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+                        });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchScheduleDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CloseMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("OpenMinute")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "Day")
+                        .IsUnique();
+
+                    b.ToTable("BranchScheduleDays", t =>
+                        {
+                            t.HasCheckConstraint("CK_BranchScheduleDay_Hours", "NOT \"IsOpen\" OR (\"OpenMinute\" >= 0 AND \"CloseMinute\" <= 1440 AND \"CloseMinute\" > \"OpenMinute\")");
+                        });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchSpecialDate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("CloseMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("OpenMinute")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("BranchSpecialDates", t =>
+                        {
+                            t.HasCheckConstraint("CK_BranchSpecialDate_Hours", "\"IsClosed\" OR (\"OpenMinute\" IS NOT NULL AND \"CloseMinute\" IS NOT NULL AND \"CloseMinute\" > \"OpenMinute\")");
+                        });
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.CreditProductPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ContentJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("InstitutionId", "Status");
+
+                    b.ToTable("CreditProductPolicies");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Holiday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("HolidayDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("InstitutionId", "HolidayDate");
+
+                    b.ToTable("Holidays");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.InterestRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTimeOffset>("EndDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Frequency")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FrequencyType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InterestRateType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("StartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("InterestRates");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.LoanProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccrualInterestCalculationTerm")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("AccrueInterestAfterMaturity")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("AdvancePaymentStrategy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AdvancePaymentsAdjustment")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("AfterDefaultNotificationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BeforeDueDateNotificationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("CapOnPrincipalBorrowed")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("CollateralRatio")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CollateralType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ConfigureType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DaysBeforeNPA")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("EnableMultipleDisbursements")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableMultipleLoans")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ExcludeHolidaysOnArrears")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("FixedYearlyInterest")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("GracePeriod")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GracePeriodBeforeArrear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Guarantors")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InterestCompoundingOn")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("InterestOnGracePeriod")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("InterestRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("InterestRateCalculationMethod")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("InterestRateType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("LoanProvisioning")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LoanType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("MaximumLoanAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("MinimumGuarantors")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MinimumLoanAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("MultiplierOnSavings")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MultiplierOnShares")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("OverDueDateNotificationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PreClosureInterestCalculation")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("QuickLoan")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RecalculateInterestOnAccrual")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RecalculateInterestOnRepayment")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RepaymentStrategy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("TenureMax")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TenureMin")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TenureUnit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("LoanProducts");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.LoanProductCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChargeFeeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ChargeName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Component")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("LoanProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PaymentMode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PaymentUponLoanRepayment")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanProductId");
+
+                    b.ToTable("LoanProductCharges");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.MembershipPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowWithdraw")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AutoActiveUponDeposit")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("DormantDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("EnableMemberVerification")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsFees")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsMemberActivation")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSavings")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsShares")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxNextOfKin")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MemberType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<int>("MinNextOfKin")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("SelfOnboardingPolicy")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("VerificationType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("MembershipPolicies");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.OrganisationSettings", b =>
+                {
+                    b.Property<Guid>("InstitutionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("KycStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LicenceNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Mode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ModuleTypeName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Mpin")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid?>("PreferredSavingProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("WakandiId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("InstitutionId");
+
+                    b.ToTable("OrganisationSettings");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("AddChargesOnTransfer")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowInterestPayout")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowedAsCollateral")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowedAsGuarantor")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowedMultipleAccounts")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("GeneralLedgerCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InterestPayoutAccountName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("InterestPayoutGeneralLedgerCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("MaximumTransactionAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MinimumBalance")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MinimumTransactionAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Permission")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("PrimaryAccount")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "AccountNumber")
+                        .IsUnique();
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("SavingsProducts");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProductCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChargeFeeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ChargeName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ComponentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Occurance")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("SavingsProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SavingsProductId");
+
+                    b.HasIndex("InstitutionId", "SavingsProductId", "SortOrder");
+
+                    b.ToTable("SavingsProductCharges");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -613,6 +2389,14 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.Client", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.MembershipPolicy", null)
+                        .WithMany()
+                        .HasForeignKey("MembershipPolicyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.EmailChallenge", b =>
                 {
                     b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
@@ -622,12 +2406,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.Loan", b =>
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanAccountCharge", b =>
                 {
-                    b.HasOne("Aimscams.Enterprise.Api.Access.Client", null)
-                        .WithMany()
-                        .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                    b.HasOne("Aimscams.Enterprise.Api.Access.LoanAccount", null)
+                        .WithMany("Charges")
+                        .HasForeignKey("LoanAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -649,6 +2433,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.SavingsAccount", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.StaffSession", b =>
                 {
                     b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
@@ -656,6 +2449,128 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.TellerInfo", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.UserBranchAccess", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.AccountingCategory", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.AccountingCategory", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.CoaGroup", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.CoaGroup", null)
+                        .WithMany()
+                        .HasForeignKey("ParentGroupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.CoaLedger", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.CashBankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BankCashAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.AccountingCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.CoaGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxComponent", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Accounting.TaxRate", null)
+                        .WithMany("Components")
+                        .HasForeignKey("TaxRateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchScheduleDay", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany("WeeklySchedule")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.BranchSpecialDate", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany("SpecialDates")
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Holiday", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.LoanProductCharge", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.LoanProduct", "LoanProduct")
+                        .WithMany("Charges")
+                        .HasForeignKey("LoanProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LoanProduct");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProductCharge", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.SavingsProduct", "SavingsProduct")
+                        .WithMany("Charges")
+                        .HasForeignKey("SavingsProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavingsProduct");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -707,6 +2622,33 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanAccount", b =>
+                {
+                    b.Navigation("Charges");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.TaxRate", b =>
+                {
+                    b.Navigation("Components");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.Branch", b =>
+                {
+                    b.Navigation("SpecialDates");
+
+                    b.Navigation("WeeklySchedule");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.LoanProduct", b =>
+                {
+                    b.Navigation("Charges");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProduct", b =>
+                {
+                    b.Navigation("Charges");
                 });
 #pragma warning restore 612, 618
         }

@@ -44,13 +44,15 @@ cover; no coverage percentage is currently enforced.
 - Review authorization, concurrency, idempotency and data isolation before
   implementing business workflows. Tests must cover rejected access and failure
   paths as well as success.
-- Review NuGet advisories as well as npm advisories before release. The current
-  CI gate automatically checks npm only; it is not a complete security audit.
+- Review NuGet advisories as well as npm advisories before release. CI checks
+  both npm and NuGet advisories; neither is a complete security audit.
 - Review migrations, backups and restore evidence before deployment. Require
   permission and an explicit recovery plan before production changes.
 
 ## Pending decisions
 
-Coverage thresholds, performance budgets, production monitoring, automated
-secret scanning and architecture enforcement are not yet configured. Set them
-against measured behavior and approved requirements; do not claim they pass.
+Coverage thresholds, performance budgets, production monitoring and
+architecture enforcement are not yet configured. Automated secret-pattern and
+NuGet advisory scans run in CI, but they are point-in-time checks, not proof of
+production security. Set the remaining thresholds against measured behavior and
+approved requirements; do not claim they pass.

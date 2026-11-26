@@ -3,6 +3,8 @@
  * error envelope and turns HTTP status codes into a typed error, so pages do
  * not each re-invent 401/403 handling.
  */
+import { clearCsrfToken, csrfHeaders } from './csrf';
+
 export type ApiErrorCode =
   | 'unauthorized'
   | 'forbidden'
@@ -47,7 +49,7 @@ function messageForStatus(status: number) {
   if (status === 403) return 'You do not have access to this resource.';
   if (status === 404) return 'The requested record was not found.';
   if (status === 409) return 'The record changed since it was loaded. Reload and try again.';
-  if (status >= 500) return 'The service is unavailable. Try again shortly.';
+  if (status >= 500) return 'The service did not respond. Try again shortly.';
   return 'The request could not be completed.';
 }
 
@@ -68,12 +70,15 @@ export type ApiRequestOptions = Omit<RequestInit, 'body'> & {
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const { body, headers, ...rest } = options;
+  const method = String(rest.method ?? 'GET').toUpperCase();
+  const isUnsafe = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
   const response = await fetch(path, {
     ...rest,
     credentials: 'include',
     headers: {
       Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(isUnsafe ? await csrfHeaders() : {}),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -93,6 +98,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       payload,
     );
     if (response.status === 401) {
+      clearCsrfToken();
       window.dispatchEvent(new CustomEvent(sessionExpiredEvent, { detail: error }));
     }
     throw error;

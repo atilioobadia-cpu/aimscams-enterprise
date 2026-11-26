@@ -14,9 +14,7 @@ public enum SessionState
 /// </summary>
 public sealed class StaffSession
 {
-    public static readonly TimeSpan LockAfter = TimeSpan.FromMinutes(3);
-    public static readonly TimeSpan ReauthenticateAfter = TimeSpan.FromMinutes(10);
-    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(8);
+    public static readonly TimeSpan InactivityLimit = TimeSpan.FromHours(24);
     public const int UnlockAttemptLimit = 1;
 
     private StaffSession() { }
@@ -44,32 +42,20 @@ public sealed class StaffSession
             UserId = userId,
             CreatedAt = now,
             LastSeenAt = now,
-            ExpiresAt = now + Lifetime,
+            ExpiresAt = now + InactivityLimit,
             Version = Guid.NewGuid()
         };
     }
 
-    public SessionState Evaluate(DateTimeOffset now)
-    {
-        if (Revoked || now >= ExpiresAt)
-        {
-            return SessionState.Expired;
-        }
-
-        var idle = now - LastSeenAt;
-        if (idle >= ReauthenticateAfter)
-        {
-            return SessionState.ReauthenticationRequired;
-        }
-
-        return idle >= LockAfter ? SessionState.Locked : SessionState.Active;
-    }
+    public SessionState Evaluate(DateTimeOffset now) =>
+        Revoked || now >= ExpiresAt ? SessionState.Expired : SessionState.Active;
 
     public void Touch(DateTimeOffset now)
     {
         if (Evaluate(now) == SessionState.Active)
         {
             LastSeenAt = now;
+            ExpiresAt = now + InactivityLimit;
         }
     }
 

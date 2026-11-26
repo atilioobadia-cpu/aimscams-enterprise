@@ -52,6 +52,45 @@ try {
             throw "Unexpected connection target for $database."
         }
         Write-Output "Verified $database on the separate enterprise server."
+
+        $isDev = $database -eq 'aimscams_enterprise_dev'
+        $appRole = if ($isDev) { 'enterprise_dev_app' } else { 'enterprise_test_app' }
+        $ownerRole = if ($isDev) { 'enterprise_dev_owner' } else { 'enterprise_test_owner' }
+        $ownerSecret = if ($isDev) { 'postgres-dev-owner.dpapi' } else { 'postgres-test-owner.dpapi' }
+
+        # The runtime role needs DML on every application table. Migrations add
+        # tables over time, so grant existing tables and set defaults for the
+        # owner that runs those migrations.
+        $grantSql = @"
+GRANT USAGE ON SCHEMA public TO "$appRole";
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "$appRole";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "$appRole";
+"@
+        & (Join-Path $bin 'psql.exe') -h 127.0.0.1 -p 55440 `
+            -U enterprise_admin -d $database -w -v ON_ERROR_STOP=1 -c $grantSql
+        if ($LASTEXITCODE -ne 0) { throw "Could not grant runtime DML on $database." }
+
+        $ownerSec = ConvertTo-SecureString (Get-Content -Raw -LiteralPath (Join-Path $private $ownerSecret)).Trim()
+        $ownerCredential = [PSCredential]::new($ownerRole, $ownerSec)
+        $defaultsSql = @"
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "$appRole";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO "$appRole";
+"@
+        $previousOwnerPassword = $env:PGPASSWORD
+        try {
+            $env:PGPASSWORD = $ownerCredential.GetNetworkCredential().Password
+            & (Join-Path $bin 'psql.exe') -h 127.0.0.1 -p 55440 `
+                -U $ownerRole -d $database -w -v ON_ERROR_STOP=1 -c $defaultsSql
+            if ($LASTEXITCODE -ne 0) { throw "Could not set runtime defaults on $database." }
+        }
+        finally {
+            if ($null -eq $previousOwnerPassword) {
+                Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+            } else {
+                $env:PGPASSWORD = $previousOwnerPassword
+            }
+        }
+        Write-Output "Granted runtime DML to $appRole on $database."
     }
 }
 finally {

@@ -13,6 +13,60 @@ $cred = [PSCredential]::new($role, $sec)
 $password = $cred.GetNetworkCredential().Password
 $conn = "Host=127.0.0.1;Port=55440;Database=$db;Username=$role;Password=$password;"
 
+# Fail fast if another PostgreSQL cluster is listening on 55440. The wrong
+# cluster can expose a database with the same name but none of the enterprise
+# roles, which surfaces as 503 responses on authenticated requests.
+$expectedData = (Join-Path $env:USERPROFILE 'aimscams-enterprise-pgdata').Replace('\', '/')
+$adminSecretPath = Join-Path $private 'postgres-password.dpapi'
+if (-not (Test-Path -LiteralPath $adminSecretPath)) { throw 'Missing cluster administrator credential.' }
+$adminEncoded = (Get-Content -Raw -LiteralPath $adminSecretPath).Trim()
+$adminSecure = ConvertTo-SecureString $adminEncoded
+$adminCredential = [PSCredential]::new('enterprise_admin', $adminSecure)
+$previousPassword = $env:PGPASSWORD
+try {
+    # Only the cluster administrator can read data_directory. The runtime role
+    # is checked separately below so its privileges remain unchanged.
+    $env:PGPASSWORD = $adminCredential.GetNetworkCredential().Password
+    $identity = & (Join-Path $bin 'psql.exe') -h 127.0.0.1 -p 55440 `
+        -U $adminCredential.UserName -d $db -w -t -A -v ON_ERROR_STOP=1 `
+        -c "SELECT current_database() || '|' || inet_server_port() || '|' || current_setting('data_directory')"
+    if ($LASTEXITCODE -ne 0 -or $identity -ne "$db|55440|$expectedData") {
+        throw 'Database at 127.0.0.1:55440 is not the enterprise development cluster. Start it with tools/start-enterprise-db.ps1 before starting the API.'
+    }
+
+    $env:PGPASSWORD = $password
+    & (Join-Path $bin 'psql.exe') -h 127.0.0.1 -p 55440 `
+        -U $role -d $db -w -t -A -v ON_ERROR_STOP=1 `
+        -c 'SELECT 1' | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Role '$role' cannot connect to $db. Start it with tools/start-enterprise-db.ps1."
+    }
+
+    # format(%I) preserves the quoted mixed-case EF table names without relying
+    # on native command-line quote escaping for psql on Windows.
+    $privilegeSql = @'
+SELECT has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'SELECT')
+   AND has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'INSERT')
+   AND has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'UPDATE')
+   AND has_table_privilege(format('%I.%I', 'public', 'StaffSessions'), 'DELETE')
+   AND has_table_privilege(format('%I.%I', 'public', 'Branches'), 'SELECT')
+   AND has_table_privilege(format('%I.%I', 'public', 'Clients'), 'SELECT')
+'@
+    $grants = & (Join-Path $bin 'psql.exe') -h 127.0.0.1 -p 55440 `
+        -U $role -d $db -w -t -A -v ON_ERROR_STOP=1 `
+        -c $privilegeSql
+    if ($LASTEXITCODE -ne 0 -or (($grants | Out-String).Trim()) -ne 't') {
+        throw "Role '$role' lacks required runtime privileges on $db. Run tools/start-enterprise-db.ps1 to restore grants."
+    }
+}
+finally {
+    if ($null -eq $previousPassword) {
+        Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
+    } else {
+        $env:PGPASSWORD = $previousPassword
+    }
+}
+
 $verifierPath = Join-Path $private 'verifier-key.dpapi'
 if (-not (Test-Path -LiteralPath $verifierPath)) {
     $bytes = [byte[]]::new(32)
@@ -32,8 +86,8 @@ $env:ConnectionStrings__Enterprise = $conn
 $env:EmailChallenge__VerifierKey = $verifierKey
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:DOTNET_ENVIRONMENT = 'Development'
-# Persist to user scope so future processes inherit the non-secret connection shape
-# is intentionally NOT stored with the password; the password stays in DPAPI only.
+# These variables are process-scope only. The runtime password is loaded from
+# DPAPI and held only in this process for the dotnet run child process.
 
 Push-Location $root
 try {

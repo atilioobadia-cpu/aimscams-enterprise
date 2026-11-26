@@ -17,6 +17,22 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class AuthorizationBoundaryTests
 {
     [Fact]
+    public async Task User_creation_is_unavailable_until_secure_provisioning_is_implemented()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-Identity", "mfa");
+
+        var response = await client.PostAsJsonAsync("/api/settings/users", new
+        {
+            Email = "synthetic@example.invalid",
+            RoleNames = new[] { "Administrator" }
+        });
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Unannotated_application_endpoint_rejects_anonymous_requests()
     {
         await using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -38,6 +54,7 @@ public class AuthorizationBoundaryTests
     [InlineData("/test-custom-policy")]
     [InlineData("/test-alternative-scheme")]
     [InlineData("/api/dashboard/members")]
+    [InlineData("/api/dashboard/reports")]
     public async Task Password_only_identity_is_forbidden(string route)
     {
         await using var app = CreateTestApp();
@@ -128,6 +145,7 @@ public class AuthorizationBoundaryTests
         var response = await client.GetAsync("/api/dashboard/members");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/dashboard/reports")).StatusCode);
     }
 
     [Fact]

@@ -1,0 +1,31 @@
+﻿{
+    "runAtUtc":  "2026-11-18T06:56:05.2320066Z",
+    "migrationDatabase":  "aimscams_migration_verify_20261118095545",
+    "restoreDatabase":  "aimscams_restore_verify_20261118095545",
+    "modelCheck":  {
+                       "exitCode":  0,
+                       "output":  "Build started...\nBuild succeeded.\nNo changes have been made to the model since the last migration."
+                   },
+    "migrationApply":  {
+                           "firstMigrationId":  "20261114131310_InitialStaffIdentity",
+                           "exitCode":  0,
+                           "lastMigrationId":  "20261117190000_AddMissingLoanAccountTables",
+                           "schemaFingerprintSha256":  "494508ca72cf906c91bc0d9fdeb023de6ec7d4e242e04f95c967f639f946e2c8",
+                           "appliedMigrations":  26,
+                           "applicationTables":  40
+                       },
+    "backup":  {
+                   "sizeBytes":  92781,
+                   "pgDumpExitCode":  0,
+                   "sha256":  "70f7130acf625b3f67e6a7d41f508fca5a7d0e98d6cd428effc2faa7df55ec4c",
+                   "format":  "custom"
+               },
+    "restore":  {
+                    "schemaFingerprintSha256":  "494508ca72cf906c91bc0d9fdeb023de6ec7d4e242e04f95c967f639f946e2c8",
+                    "fingerprintMatchesSource":  true,
+                    "pgRestoreExitCode":  0,
+                    "countsMatchSource":  true,
+                    "appliedMigrations":  26,
+                    "applicationTables":  40
+                }
+}

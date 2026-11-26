@@ -1,0 +1,35 @@
+import ReportPage from './ReportPage';
+export default function SavingSnapshotReportPage() {
+  return <ReportPage title="Saving Snapshot Report" filters={[
+    "Product Name",
+    "Manager",
+    "Branch",
+    "End Date",
+    "Saving Product Type",
+    "Group",
+    "Region",
+    "Submit",
+    "Clear"
+  ]} columns={[
+    "MemberId",
+    "ReferenceId",
+    "AccountNumber",
+    "AccountName",
+    "SavingProductType",
+    "Branch",
+    "No Of Dependent",
+    "Person With Disability",
+    "Impairment Type",
+    "ClientName",
+    "Group",
+    "Gender",
+    "ProductName",
+    "MemberType",
+    "Manager",
+    "TotalOpeningBalance",
+    "AvailableBalance",
+    "ReservedBalance",
+    "TotalBalance"
+  ]} />;
+}
+

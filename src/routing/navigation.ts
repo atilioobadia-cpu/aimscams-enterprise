@@ -115,12 +115,11 @@ export const navigation: readonly NavItem[] = [
 ];
 
 /**
- * A navigation entry stays visible while its page is planned (D-007), but a
- * ready page is only shown when the signed-in user holds its permission. The
- * API remains the authorization boundary either way.
+ * Every registered page is visible in the navigation. Permissions still gate
+ * access, and the API remains the authorization boundary. Pages without backend
+ * support display explicit unavailable states.
  */
 export function isNavTargetVisible(route: AppRoute | undefined, can: (permission: string) => boolean) {
   if (!route) return false;
-  if (route.status === 'planned') return true;
   return route.permission === null || can(route.permission);
 }

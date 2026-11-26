@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
 import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
-import { Link } from './routing/router';
+import { usePagedRows } from './ui/Pagination';
+import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
+import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
+import { ActionButton } from './ui/ActionButton';
+import ClientPreviewDialog from './ClientPreviewDialog';
+import GroupPreviewDialog from './GroupPreviewDialog';
+import ClientDetailDialog from './ClientDetailDialog';
+import { PopupSelect } from './ui/PopupSelect';
 
 type Client = {
   id: string;
+  memberNo?: string | null;
   fullName: string;
   clientType: string;
   status: string;
@@ -13,10 +21,31 @@ type Client = {
   email: string | null;
 };
 
+const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID', 'Type', 'Phone number', 'Email address', 'Status', 'KYC status', 'Date of joining', 'Group name'] as const;
+
 export default function ClientsPreview() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [type, setType] = useState('');
+  const [status, setStatus] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
+  const [showGroupPreview, setShowGroupPreview] = useState(false);
+  const [detailClientId, setDetailClientId] = useState<string | null>(null);
+  const [columnMenuState, setColumnMenuState] = useState<'closed' | 'open' | 'closing'>('closed');
+  const showColumnMenu = columnMenuState === 'open';
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
+  const query = search.trim().toLocaleLowerCase();
+  const filteredClients = clients.filter((client) => {
+    const matchesSearch = [client.memberNo, client.fullName, client.referenceNo, client.phone, client.email]
+      .some((value) => value?.toLocaleLowerCase().includes(query));
+    return matchesSearch && (!type || client.clientType === type) && (!status || client.status === status);
+  });
+  const { visibleRows, pagination, setPage, page, pageSize } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
+  const types = [...new Set(clients.map((client) => client.clientType))].sort();
+  const statuses = [...new Set(clients.map((client) => client.status))].sort();
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -24,7 +53,8 @@ export default function ClientsPreview() {
       try {
         const data = await apiGet<unknown>('/api/clients', controller.signal);
         if (controller.signal.aborted) return;
-        setClients(Array.isArray(data) ? data : []);
+        if (!Array.isArray(data)) throw new Error('Unexpected clients response');
+        setClients(data);
         setLoading(false);
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -38,45 +68,144 @@ export default function ClientsPreview() {
     return () => controller.abort();
   }, []);
 
+  function toggleColumn(column: string) {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(column)) next.delete(column); else next.add(column);
+      return next;
+    });
+  }
+
+  const colVisible = (name: string) => visibleColumns.has(name);
+  const visibleColumnCount = ALL_COLUMNS.filter(colVisible).length + 2;
+
   return (
     <>
-      <nav className="shell-breadcrumb" aria-label="Breadcrumb">
-        <Link to="/dashboard">Home</Link>
-        <span aria-hidden="true">&gt;</span>
-        <span className="shell-breadcrumb-current">Clients</span>
-      </nav>
-      <div className="shell-heading">
-        <div>
-          <p>Client management</p>
-          <h1>Clients</h1>
+      <div className="shell-heading clients-page-heading">
+        <h1 id="clients-title">Clients</h1>
+        <div className="panel-actions">
+          {!loading && !error && <ActionButton type="button" icon={<UserPlus />} className="button-primary client-create-action" onClick={() => setShowPreview(true)}>Add Client</ActionButton>}
+          {!loading && !error && <ActionButton type="button" icon={<UsersRound />} className="button-secondary client-create-action client-create-action-secondary" onClick={() => setShowGroupPreview(true)}>Add Group</ActionButton>}
         </div>
       </div>
-      <section className="shell-panel" aria-labelledby="clients-title">
-        <div className="shell-panel-header">
-          <h2 id="clients-title">Clients register</h2>
-        </div>
-        {loading && <p>Loading clients…</p>}
-        {error && <p role="alert">{error}</p>}
-        {!loading && !error && clients.length === 0 && <p>No clients found.</p>}
-        {!loading && !error && clients.length > 0 && (
-          <div className="grid-wrap">
-            <table className="data-grid">
+      <section className="shell-panel clients-panel" aria-labelledby="clients-title">
+        {!loading && !error && (
+          <div className="clients-filters">
+            <label className="clients-filter-search">
+              <span className="clients-filter-label">Search</span>
+              <span className="clients-search-field">
+                <Search size={16} aria-hidden="true" />
+                <input type="search" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              </span>
+            </label>
+            <PopupSelect
+              label="Type"
+              ariaLabel="Type"
+              value={type}
+              className="clients-filter-select"
+              floatingMenu
+              menuMaxHeight={360}
+              menuClassName="clients-filter-menu"
+              options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: value }))]}
+              onChange={(value) => { setType(value); setPage(1); }}
+            />
+            <PopupSelect
+              label="Status"
+              ariaLabel="Status"
+              value={status}
+              className="clients-filter-select"
+              floatingMenu
+              menuMaxHeight={360}
+              menuClassName="clients-filter-menu"
+              options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: value }))]}
+              onChange={(value) => { setStatus(value); setPage(1); }}
+            />
+            <div className="clients-filter-actions">
+              <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
+              <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setColumnMenuState((state) => state === 'open' ? 'closing' : 'open')} aria-label="Show or hide columns" aria-expanded={showColumnMenu} title="Columns">
+                <TableColumnsSplit size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+        {columnMenuState !== 'closed' && !loading && !error && (
+          <fieldset
+            className={`clients-column-menu${columnMenuState === 'closing' ? ' is-closing' : ' is-opening'}`}
+            aria-label="Client table columns"
+            aria-hidden={columnMenuState !== 'open'}
+            disabled={columnMenuState !== 'open'}
+            onAnimationEnd={(event) => {
+              if (event.animationName === 'column-chooser-exit') setColumnMenuState('closed');
+            }}
+          >
+            {ALL_COLUMNS.map((column) => (
+              <label key={column} className="clients-column-option">
+                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+                {column}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className="clients-grid-area">
+          <div className="grid-wrap clients-table-scroll">
+          <table className="data-grid">
               <thead>
                 <tr>
-                  <th>Full name</th><th>Type</th><th>Status</th><th>Reference</th><th>Phone</th><th>Email</th>
+                  <th scope="col" className="clients-serial-heading">S/N</th>
+                  {colVisible('Member ID') && <th scope="col">Member ID</th>}
+                  {colVisible('Full name') && <th scope="col">Full name</th>}
+                  {colVisible('Reference number') && <th scope="col">Reference number</th>}
+                  {colVisible('National ID') && <th scope="col">National ID</th>}
+                  {colVisible('Type') && <th scope="col">Type</th>}
+                  {colVisible('Phone number') && <th scope="col">Phone number</th>}
+                  {colVisible('Email address') && <th scope="col">Email address</th>}
+                  {colVisible('Status') && <th scope="col">Status</th>}
+                  {colVisible('KYC status') && <th scope="col">KYC status</th>}
+                  {colVisible('Date of joining') && <th scope="col">Date of joining</th>}
+                  {colVisible('Group name') && <th scope="col">Group name</th>}
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {clients.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.fullName}</td><td>{c.clientType}</td><td>{c.status}</td><td>{c.referenceNo}</td><td>{c.phone ?? '—'}</td><td>{c.email ?? '—'}</td>
+                {(loading || error || filteredClients.length === 0) && (
+                  <tr>
+                    <td className="grid-empty" colSpan={visibleColumnCount} role={error ? 'alert' : 'status'}>
+                      {loading ? 'Loading clients…' : error ?? (clients.length === 0 ? 'No clients found.' : 'No clients match the filters.')}
+                    </td>
                   </tr>
-                ))}
+                )}
+                {visibleRows.map((c, index) => {
+                  const actions: RowAction[] = [
+                    { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
+                    { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
+                  ];
+                  return (
+                    <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
+                      <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
+                      {colVisible('Member ID') && <td>{c.memberNo || '—'}</td>}
+                      {colVisible('Full name') && <td>{c.fullName}</td>}
+                      {colVisible('Reference number') && <td>{c.referenceNo}</td>}
+                      {colVisible('National ID') && <td>Not displayed</td>}
+                      {colVisible('Type') && <td>{c.clientType}</td>}
+                      {colVisible('Phone number') && <td>{c.phone ?? '—'}</td>}
+                      {colVisible('Email address') && <td>{c.email ?? '—'}</td>}
+                      {colVisible('Status') && <td>{c.status}</td>}
+                      {colVisible('KYC status') && <td>Not displayed</td>}
+                      {colVisible('Date of joining') && <td>Not displayed</td>}
+                      {colVisible('Group name') && <td>Not displayed</td>}
+                      <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
+                    </tr>
+                  );
+                })}
               </tbody>
-            </table>
+          </table>
           </div>
-        )}
+          {pagination}
+        </div>
       </section>
+      {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
+      {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
+      {detailClientId && <ClientDetailDialog clientId={detailClientId} onClose={() => setDetailClientId(null)} />}
     </>
   );
 }

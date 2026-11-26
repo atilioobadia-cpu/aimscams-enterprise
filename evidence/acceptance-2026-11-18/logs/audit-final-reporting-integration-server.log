@@ -1,0 +1,8 @@
+2026-11-18 13:18:41.795 EAT [21860] LOG:  starting PostgreSQL 17.10 on x86_64-windows, compiled by msvc-19.44.35227, 64-bit
+2026-11-18 13:18:41.796 EAT [21860] LOG:  listening on IPv4 address "127.0.0.1", port 55442
+2026-11-18 13:18:41.997 EAT [10896] LOG:  database system was shut down at 2026-11-18 13:18:31 EAT
+2026-11-18 13:18:42.025 EAT [21860] LOG:  database system is ready to accept connections
+2026-11-18 13:19:11.589 EAT [11280] ERROR:  relation "__EFMigrationsHistory" does not exist at character 46
+2026-11-18 13:19:11.589 EAT [11280] STATEMENT:  SELECT "MigrationId", "ProductVersion"
+	FROM "__EFMigrationsHistory"
+	ORDER BY "MigrationId"

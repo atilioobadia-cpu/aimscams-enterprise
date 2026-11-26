@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { clearCsrfToken } from '../api/csrf';
 import { apiRequest, sessionExpiredEvent } from '../api/client';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
@@ -15,6 +16,8 @@ export type SessionUser = {
   id: string;
   name: string;
   email: string | null;
+  branchNames: string[];
+  hasAccessToAllBranches: boolean;
 };
 
 export type AuthValue = {
@@ -31,6 +34,8 @@ type SessionResponse = {
   userId?: unknown;
   name?: unknown;
   email?: unknown;
+  branchNames?: unknown;
+  hasAccessToAllBranches?: unknown;
   permissions?: unknown;
 };
 
@@ -58,7 +63,20 @@ function readSession(value: unknown): ReadResult {
   const permissions = Array.isArray(body.permissions)
     ? new Set(body.permissions.filter((item): item is string => typeof item === 'string' && item.length > 0))
     : new Set<string>();
-  return { status: 'authenticated', user: { id: body.userId, name, email }, permissions };
+  const branchNames = Array.isArray(body.branchNames)
+    ? body.branchNames.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+  return {
+    status: 'authenticated',
+    user: {
+      id: body.userId,
+      name,
+      email,
+      branchNames,
+      hasAccessToAllBranches: body.hasAccessToAllBranches === true,
+    },
+    permissions,
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -78,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const status = typeof error === 'object' && error !== null && 'status' in error
         ? (error as { status: unknown }).status
         : null;
-      const result: ReadResult = status === 401
+      const result: ReadResult = status === 401 || status === 403
         ? { status: 'anonymous', user: null, permissions: new Set() }
         : { status: 'unavailable', user: null, permissions: new Set() };
       setState(result);
@@ -101,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     try {
       await apiRequest<void>('/api/auth/logout', { method: 'POST' });
+      clearCsrfToken();
       setState({ status: 'anonymous', user: null, permissions: new Set() });
       return true;
     } catch {

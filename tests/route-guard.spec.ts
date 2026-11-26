@@ -46,21 +46,34 @@ test('a ready page without its permission shows access denied and hides the nav 
   await expect(page.getByRole('link', { name: 'Client', exact: true })).toHaveCount(0);
 });
 
-test('a planned route is not served as a placeholder page', async ({ page }) => {
+test('an implemented settings page renders its real content', async ({ page }) => {
   await mockSignedIn(page);
-  await page.goto('/settings/branch');
-  await expect(page.getByRole('heading', { name: 'Page not available' })).toBeVisible();
-  await expect(page.getByText('No page is implemented for /settings/branch.', { exact: false })).toBeVisible();
+  await page.route('**/api/settings/loan-products', (route) => route.fulfill({ json: [] }));
+
+  await page.goto('/settings/products');
+
+  await expect(page.getByRole('heading', { name: 'Product setup', level: 1 })).toBeVisible();
+  await expect(page.getByText('No loan products.')).toBeVisible();
+  await expect(page.getByText('Page not available')).toHaveCount(0);
+});
+
+test('a ready settings page without its permission shows access denied', async ({ page }) => {
+  await mockSignedIn(page, { permissions: ['dashboard.members.view'] });
+
+  await page.goto('/settings/products');
+
+  await expect(page.getByText('Access denied')).toBeVisible();
+  await expect(page.getByText('Your role does not grant access to this page.', { exact: false })).toBeVisible();
 });
 
 test('an unverified session can be retried without a full page reload', async ({ page }) => {
   await page.route('**/api/auth/me', (route) => route.fulfill({
     status: 500,
-    json: { message: 'The service is unavailable.' },
+    json: { message: 'The service did not respond.' },
   }));
 
   await page.goto('/dashboard');
-  await expect(page.getByText('Service unavailable')).toBeVisible();
+  await expect(page.getByText('Session check failed')).toBeVisible();
 
   await page.unroute('**/api/auth/me');
   await mockSignedIn(page);

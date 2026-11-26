@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import footerLogo from './assets/mfsl_logo_systm.png';
 import { findRoute } from './routing/routes';
 import { Link } from './routing/router';
 import {
@@ -84,43 +85,22 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
   }
 
   function renderTarget(target: NavTarget, nested: boolean) {
-    const route = findRoute(target.path);
     const active = target.path === currentPath;
-    const ready = route?.status === 'ready';
     const className = nested ? 'shell-subitem' : 'shell-nav-item';
 
-    if (ready) {
-      return (
-        <Link
-          to={target.path}
-          className={`${className}${nested ? '' : ' shell-nav-item--link'}${active ? ' is-active' : ''}`}
-          title={target.label}
-          aria-current={active ? 'page' : undefined}
-        >
-          <NavIcon icon={target.icon} />
-          {nested
-            ? <span className="shell-subitem-label">{target.label}</span>
-            : !collapsed && <span className="shell-nav-label">{target.label}</span>}
-          {!nested && collapsed && <span className="shell-sr-only">{target.label}</span>}
-        </Link>
-      );
-    }
-
     return (
-      <div className={`${className} is-unavailable`} title={`${target.label} — not available`}>
+      <Link
+        to={target.path}
+        className={`${className}${nested ? '' : ' shell-nav-item--link'}${active ? ' is-active' : ''}`}
+        title={target.label}
+        aria-current={active ? 'page' : undefined}
+      >
         <NavIcon icon={target.icon} />
-        {nested ? (
-          <>
-            <span className="shell-subitem-label">{target.label}</span>
-            <span className="shell-subitem-status">Unavailable</span>
-          </>
-        ) : (
-          <>
-            {!collapsed && <span className="shell-nav-label">{target.label}</span>}
-            {collapsed && <span className="shell-sr-only">{target.label} — not available</span>}
-          </>
-        )}
-      </div>
+        {nested
+          ? <span className="shell-subitem-label">{target.label}</span>
+          : !collapsed && <span className="shell-nav-label">{target.label}</span>}
+        {!nested && collapsed && <span className="shell-sr-only">{target.label}</span>}
+      </Link>
     );
   }
 
@@ -170,7 +150,9 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
           })}
         </ul>
       </nav>
-      <div className="shell-sidebar-footer">{collapsed ? 'A' : 'AIMSCAMS Enterprise'}</div>
+      <div className="shell-sidebar-footer">
+        <img className="shell-sidebar-logo" src={footerLogo} alt="MFSL logo" />
+      </div>
       <button
         type="button"
         className="sidebar-collapse"

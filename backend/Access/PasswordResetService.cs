@@ -127,7 +127,7 @@ public sealed class PasswordResetService(
 
         var grant = await db.PasswordResetGrants
             .SingleOrDefaultAsync(item => item.Id == grantId.Value, cancellationToken);
-        if (grant is null || !grant.TryConsume(token, now))
+        if (grant is null || !grant.CanConsume(token, now))
         {
             return new PasswordResetCompletionResult(false);
         }
@@ -135,14 +135,12 @@ public sealed class PasswordResetService(
         var user = await users.FindByIdAsync(grant.UserId.ToString());
         if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
         {
-            await db.SaveChangesAsync(cancellationToken);
             return new PasswordResetCompletionResult(false);
         }
 
         var lockout = await security.ReadAsync(user.Id, now, cancellationToken);
         if (lockout.IsLocked)
         {
-            await db.SaveChangesAsync(cancellationToken);
             return new PasswordResetCompletionResult(
                 false, null, lockout.LockedUntil, lockout.RetryAfterSeconds(now));
         }
@@ -151,11 +149,13 @@ public sealed class PasswordResetService(
         var result = await users.ResetPasswordAsync(user, identityToken, newPassword);
         if (!result.Succeeded)
         {
-            await db.SaveChangesAsync(cancellationToken);
+            // The grant is consumed only after the password is accepted, so a
+            // rejected password leaves the reset token usable for a retry.
             return new PasswordResetCompletionResult(
                 false, string.Join(" ", result.Errors.Select(error => error.Description)));
         }
 
+        grant.TryConsume(token, now);
         await users.UpdateSecurityStampAsync(user);
         await security.ClearFailureCountersAsync(user.Id, now, cancellationToken);
         var activeSessions = await db.StaffSessions
@@ -165,7 +165,16 @@ public sealed class PasswordResetService(
         {
             session.Revoke();
         }
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A concurrent completion consumed this grant first. The tracked
+            // entity is stale, so this attempt must not report success.
+            return new PasswordResetCompletionResult(false);
+        }
 
         return new PasswordResetCompletionResult(true);
     }

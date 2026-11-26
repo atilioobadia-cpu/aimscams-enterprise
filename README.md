@@ -52,12 +52,16 @@ run the following from the project directory:
 ```powershell
 dotnet restore backend.tests/Aimscams.Enterprise.Api.Tests.csproj --locked-mode
 dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --no-restore
-dotnet run --project backend/Aimscams.Enterprise.Api.csproj --launch-profile http
+.\tools\start-enterprise-db.ps1
+.\tools\start-enterprise-api.ps1
 ```
 
 If the current terminal cannot find `dotnet`, open a new terminal or use
 `C:\Users\atili\.dotnet\dotnet.exe` on the configured development machine.
-The HTTP launch profile listens locally on port 5042.
+Always use `tools\start-enterprise-api.ps1` for local integration work. It
+verifies the enterprise cluster and runtime role before starting the API;
+starting with `dotnet run` directly bypasses those checks. The API listens
+locally on port 5042.
 `/health/live` checks that the application responds. `/health/ready` also
 checks the configured PostgreSQL connection through EF Core. Without a
 connection, readiness returns HTTP 503. These endpoints do not establish that

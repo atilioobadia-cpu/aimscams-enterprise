@@ -1,0 +1,421 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
+import { apiGet, isApiError } from '../api/client';
+import { ActionButton } from '../ui/ActionButton';
+import { Modal } from '../ui/Modal';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { csrfHeaders } from '../api/csrf';
+import { usePagedRows } from '../ui/Pagination';
+import { PageHeader } from '../ui/PageHeader';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { SearchableSelect } from '../ui/SearchableSelect';
+import { useToast } from '../ui/Toast';
+import './branches.css';
+import './users.css';
+
+type UserView = {
+  id: string;
+  email: string;
+  fullName: string | null;
+  countryCode: string | null;
+  phoneNumber: string | null;
+  isActive: boolean;
+  roleNames: string[];
+};
+
+type RoleOption = { value: string; label: string };
+type BranchOption = { value: string; label: string };
+type LedgerOption = { value: string; label: string };
+const USER_COLUMNS = [
+  { key: 'email', label: 'Email address' },
+  { key: 'fullName', label: 'Full name' },
+  { key: 'phone', label: 'Phone number' },
+  { key: 'status', label: 'Status' },
+  { key: 'roles', label: 'Roles' },
+  { key: 'actions', label: 'Actions' },
+] as const;
+
+const COUNTRY_CODES = [{ value: '+255', label: '+255 (Tanzania)' }];
+
+const TRANSACTION_MODES = ['Cash', 'MNO', 'Bank', 'Transfer'];
+const CLIENT_TX_PERMS = ['Deposit', 'Withdraw', 'Loan Repayment', 'Disburse Loan', 'Apply Fee/Penalty', 'Reverse Fee/Penalty', 'Error Correction'];
+const GL_TX_PERMS = ['Record Receipt', 'Other Income', 'Record Payment', 'Record Expense', 'Pay Corporate Tax', 'Bank/Cash Transfer', 'Journal Entry', 'Reverse General Ledger Entry'];
+const OPENING_HOURS = ['Inside Opening Hours Only', 'Any Time'];
+const BACKDATED_OPTIONS = ['Today', 'Within X days', 'Current month', 'Current year', 'All time'];
+
+export default function UserManagementPage() {
+  const { show } = useToast();
+  const [users, setUsers] = useState<UserView[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(USER_COLUMNS.map((column) => column.key)));
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const filteredUsers = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return users.filter((user) => {
+      const matchesStatus = !statusFilter || (statusFilter === 'active' ? user.isActive : !user.isActive);
+      const text = [user.email, user.fullName ?? '', user.phoneNumber ?? '', ...user.roleNames].join(' ').toLowerCase();
+      return matchesStatus && (!term || text.includes(term));
+    });
+  }, [users, search, statusFilter]);
+  const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredUsers, 'Users', 'users');
+
+  const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
+  const [surname, setSurname] = useState('');
+  const [email, setEmail] = useState('');
+  const [countryCode, setCountryCode] = useState('+255');
+  const [phone, setPhone] = useState('');
+  const [isActive, setIsActive] = useState(true);
+  const [roles, setRoles] = useState<string[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
+  const [branchIds, setBranchIds] = useState<string[]>([]);
+  const [availableBranches, setAvailableBranches] = useState<BranchOption[]>([]);
+  const [hasWba, setHasWba] = useState(false);
+  const [isTeller, setIsTeller] = useState(false);
+
+  const [tellerName, setTellerName] = useState('');
+  const [tellerBranch, setTellerBranch] = useState('');
+  const [generalLedger, setGeneralLedger] = useState('');
+  const [reserveLedger, setReserveLedger] = useState('');
+  const [overageLedger, setOverageLedger] = useState('');
+  const [shortageLedger, setShortageLedger] = useState('');
+  const [postSeparately, setPostSeparately] = useState(false);
+  const [interBranchLookup, setInterBranchLookup] = useState(false);
+  const [interBranchTx, setInterBranchTx] = useState(false);
+  const [txModes, setTxModes] = useState<string[]>([]);
+  const [clientTxPerms, setClientTxPerms] = useState<string[]>([]);
+  const [glTxPerms, setGlTxPerms] = useState<string[]>([]);
+  const [openingHours, setOpeningHours] = useState('');
+  const [backdated, setBackdated] = useState('');
+  const [backdatedDays, setBackdatedDays] = useState('');
+  const [ledgers, setLedgers] = useState<LedgerOption[]>([]);
+
+  const [saving, setSaving] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const data = await apiGet<UserView[]>('/api/settings/users', controller.signal);
+      if (controller.signal.aborted) return;
+      setUsers(data);
+    } catch (reason) {
+      if (controller.signal.aborted) return;
+      if (isApiError(reason) && reason.status === 401) return;
+      if (isApiError(reason) && reason.status === 403) setForbidden(true);
+      else setError('Could not load users.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    return () => controllerRef.current?.abort();
+  }, [load]);
+
+  useEffect(() => {
+    fetch('/api/settings/roles', { credentials: 'include' })
+      .then((r) => r.json())
+      .then((data: string[]) => setAvailableRoles(data.map((r) => ({ value: r, label: r }))))
+      .catch(() => {});
+    fetch('/api/settings/branches', { credentials: 'include' })
+      .then((r) => r.json())
+      .then((data: { id: string; name: string }[]) =>
+        setAvailableBranches(data.map((b) => ({ value: b.id, label: b.name }))))
+      .catch(() => {});
+    fetch('/api/accounting/ledgers?search=', { credentials: 'include' })
+      .then((r) => r.json())
+      .then((data: { id: string; code: string; name: string }[]) =>
+        setLedgers(data.map((l) => ({ value: l.id, label: `[${l.code}] ${l.name}` }))))
+      .catch(() => {});
+  }, []);
+
+  async function openEdit(id: string) {
+    try {
+      const res = await fetch(`/api/settings/users/${id}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to load user.');
+      const data = await res.json();
+      setEditingId(id);
+      setFirstName(data.firstName || '');
+      setMiddleName(data.middleName || '');
+      setSurname(data.surname || '');
+      setEmail(data.email || '');
+      setCountryCode(data.countryCode || '+255');
+      setPhone(data.phoneNumber || '');
+      setIsActive(data.isActive);
+      setRoles(data.roleNames || []);
+      setBranchIds(data.branchIds || []);
+      setHasWba(data.hasWBAAccess || false);
+      setIsTeller(data.isTeller || false);
+      if (data.tellerInfo) {
+        const t = data.tellerInfo;
+        setTellerName(t.tellerName || '');
+        setTellerBranch(t.branchId || '');
+        setGeneralLedger(t.generalLedgerId || '');
+        setReserveLedger(t.reserveLedgerId || '');
+        setOverageLedger(t.overageLedgerId || '');
+        setShortageLedger(t.shortageLedgerId || '');
+        setPostSeparately(t.postPrincipalInterestPenaltySeparately || false);
+        setInterBranchLookup(t.allowInterBranchAccountsLookup || false);
+        setInterBranchTx(t.allowInterBranchTransactions || false);
+        setTxModes(t.transactionModes || []);
+        setClientTxPerms(t.clientTransactionPermissions || []);
+        setGlTxPerms(t.generalLedgerTransactionPermissions || []);
+        setOpeningHours(t.openingHoursPosting || '');
+        setBackdated(t.backdatedRestriction || '');
+        setBackdatedDays(t.backdatedAllowedDays ? String(t.backdatedAllowedDays) : '');
+      }
+      setShowForm(true);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to load user.', 'error');
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const body = {
+        firstName,
+        middleName: middleName || null,
+        surname,
+        email,
+        countryCode,
+        phoneNumber: phone,
+        roleNames: roles,
+        branchIds: branchIds,
+        hasWBAAccess: hasWba,
+        isTeller,
+        isActive,
+        tellerInfo: isTeller
+          ? {
+              branchId: tellerBranch,
+              tellerName,
+              generalLedgerId: generalLedger,
+              reserveLedgerId: reserveLedger || null,
+              overageLedgerId: overageLedger,
+              shortageLedgerId: shortageLedger,
+              postPrincipalInterestPenaltySeparately: postSeparately,
+              allowInterBranchAccountsLookup: interBranchLookup,
+              allowInterBranchTransactions: interBranchTx,
+              transactionModes: txModes,
+              openingHoursPosting: openingHours,
+              backdatedRestriction: backdated,
+              backdatedAllowedDays: backdated === 'Within X days' ? Number(backdatedDays) : null,
+              clientTransactionPermissions: clientTxPerms,
+              generalLedgerTransactionPermissions: glTxPerms,
+            }
+          : null,
+      };
+      const url = editingId ? `/api/settings/users/${editingId}` : '/api/settings/users/invite';
+      const method = editingId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error || 'Failed to save user.');
+      }
+      show(editingId ? 'User updated.' : 'Invitation sent.', 'success');
+      setShowForm(false);
+      resetForm();
+      void load();
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to save user.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function resetForm() {
+    setFirstName(''); setMiddleName(''); setSurname(''); setEmail('');
+    setCountryCode('+255'); setPhone(''); setIsActive(true);
+    setRoles([]); setBranchIds([]); setHasWba(false); setIsTeller(false);
+    setTellerName(''); setTellerBranch(''); setGeneralLedger(''); setReserveLedger('');
+    setOverageLedger(''); setShortageLedger(''); setPostSeparately(false);
+    setInterBranchLookup(false); setInterBranchTx(false); setTxModes([]);
+    setClientTxPerms([]); setGlTxPerms([]); setOpeningHours(''); setBackdated(''); setBackdatedDays('');
+    setEditingId(null);
+  }
+
+  function toggleRole(r: string) {
+    setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
+  }
+
+  function toggleTxMode(m: string) {
+    setTxModes((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
+  }
+
+  function toggleClientPerm(p: string) {
+    setClientTxPerms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
+  }
+
+  function toggleGlPerm(p: string) {
+    setGlTxPerms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Users"
+        trail={[{ label: 'Settings' }, { label: 'Users' }]}
+        actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New user</ActionButton>}
+      />
+      <section className="shell-panel" aria-label="User management">
+        {!forbidden && !error && !loading && <>
+          <div className="clients-filters accounts-list-filters user-list-filters">
+            <label className="clients-search accounts-search"><span className="visually-hidden">Search users</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search users" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+            <PopupSelect ariaLabel="User status filter" label="Status" value={statusFilter} options={[{ value: '', label: 'All statuses' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} onChange={(value) => { setStatusFilter(value); setPage(1); }} floatingMenu />
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setPage(1); }}>Clear filters</ActionButton>
+            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="users-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+          </div>
+          <ColumnVisibilityMenu open={showColumnMenu} id="users-columns">{USER_COLUMNS.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
+        </>}
+
+        {forbidden ? (
+          <ForbiddenState message="Your role cannot view users. Ask an administrator for the user view permission." />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void load()} />
+        ) : loading ? (
+          <LoadingState label="Loading users…" />
+        ) : (
+          <div className="branch-table-wrap">
+            <table className="branch-table">
+              <caption className="visually-hidden">Staff users</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="ui-serial-number">S/N</th>
+                  {USER_COLUMNS.map((column) => visibleColumns.has(column.key) && <th key={column.key} scope="col">{column.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((u, index) => (
+                  <tr key={u.id}>
+                    <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                    {visibleColumns.has('email') && <th scope="row">{u.email}</th>}
+                    {visibleColumns.has('fullName') && <td>{u.fullName || 'N/A'}</td>}
+                    {visibleColumns.has('phone') && <td>{u.phoneNumber || 'N/A'}</td>}
+                    {visibleColumns.has('status') && <td>{u.isActive ? 'Active' : 'Inactive'}</td>}
+                    {visibleColumns.has('roles') && <td>{u.roleNames.join(', ')}</td>}
+                    {visibleColumns.has('actions') && <td>
+                      <span className="resource-row-actions">
+                        <RowActionsMenu
+                          ariaLabel={`Actions for user ${u.email}`}
+                          items={[{
+                            ariaLabel: `Edit user ${u.email}`,
+                            label: 'Edit',
+                            onSelect: () => { void openEdit(u.id); },
+                          }]}
+                        />
+                      </span>
+                    </td>}
+                  </tr>
+                ))}
+                {visibleRows.length === 0 && <tr><td colSpan={USER_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="user-empty-cell">{search || statusFilter ? 'No users match these filters.' : 'No staff users are configured for this institution.'}</td></tr>}
+              </tbody>
+            </table>
+            {pagination}
+          </div>
+        )}
+      </section>
+
+      <Modal
+        title={editingId ? 'Edit user' : 'New user'}
+        open={showForm}
+        className="user-editor"
+        onClose={() => { if (!saving) { setShowForm(false); resetForm(); } }}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
+            <ActionButton type="submit" icon={<Save />} form="user-form" className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
+          </>
+        )}
+      >
+          <div className="user-editor-body">
+            <p className="user-editor-note">Fields marked <span className="required-marker" aria-hidden="true">*</span> are required.</p>
+            <form id="user-form" onSubmit={handleSubmit}>
+              <fieldset className="user-details">
+                <legend>User details</legend>
+                <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
+                <label>Middle Name<input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
+                <label><span className="required-label-text">Surname <span className="required-marker" aria-hidden="true">*</span></span><input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
+                <label><span className="required-label-text">Email Address <span className="required-marker" aria-hidden="true">*</span></span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={!!editingId} /></label>
+                <div className="user-field"><label htmlFor="country-code"><span className="required-label-text">Country code <span className="required-marker" aria-hidden="true">*</span></span></label>
+                <SearchableSelect id="country-code" options={COUNTRY_CODES} value={countryCode} onChange={setCountryCode} aria-label="Country code" /></div>
+                <label><span className="required-label-text">Phone Number <span className="required-marker" aria-hidden="true">*</span></span><input value={phone} onChange={(e) => setPhone(e.target.value)} required /></label>
+                <label><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> Is Active</label>
+              </fieldset>
+
+              <fieldset className="user-choices user-roles">
+                <legend>Roles</legend>
+                {[...availableRoles].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })).map((r) => (
+                  <label key={r.value}><input type="checkbox" checked={roles.includes(r.value)} onChange={() => toggleRole(r.value)} /> {r.label}</label>
+                ))}
+              </fieldset>
+
+              <fieldset className="user-branch">
+                <legend>Branch Access</legend>
+                <label htmlFor="branch-access">Select branches</label>
+                <SearchableSelect id="branch-access" options={availableBranches} value={branchIds[0] || ''} onChange={(v) => setBranchIds(v ? [v] : [])} aria-label="Branch access" />
+              </fieldset>
+
+              <fieldset className="user-choices">
+                <legend>WBA Access</legend>
+                <label><input type="checkbox" checked={hasWba} onChange={(e) => setHasWba(e.target.checked)} /> Has WBA Access</label>
+              </fieldset>
+
+              <fieldset className="user-teller">
+                <legend>Teller access</legend>
+                <label><input type="checkbox" checked={isTeller} onChange={(e) => setIsTeller(e.target.checked)} /> Is teller</label>
+                {isTeller && (
+                  <>
+                    <div className="user-teller-fields">
+                      <label><span className="required-label-text">Teller Name <span className="required-marker" aria-hidden="true">*</span></span><input value={tellerName} onChange={(e) => setTellerName(e.target.value)} required /></label>
+                      <div className="user-teller-field"><label htmlFor="teller-branch"><span className="required-label-text">Branch <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="teller-branch" options={availableBranches} value={tellerBranch} onChange={setTellerBranch} aria-label="Teller branch" /></div>
+                      <div className="user-teller-field"><label htmlFor="general-ledger"><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="general-ledger" options={ledgers} value={generalLedger} onChange={setGeneralLedger} aria-label="General ledger" /></div>
+                      <div className="user-teller-field"><label htmlFor="reserve-ledger">Reserve Ledger Code</label><SearchableSelect id="reserve-ledger" options={ledgers} value={reserveLedger} onChange={setReserveLedger} aria-label="Reserve ledger" /></div>
+                      <div className="user-teller-field"><label htmlFor="overage-ledger"><span className="required-label-text">Overage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="overage-ledger" options={ledgers} value={overageLedger} onChange={setOverageLedger} aria-label="Overage ledger" /></div>
+                      <div className="user-teller-field"><label htmlFor="shortage-ledger"><span className="required-label-text">Shortage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="shortage-ledger" options={ledgers} value={shortageLedger} onChange={setShortageLedger} aria-label="Shortage ledger" /></div>
+                    </div>
+                    <div className="user-teller-options">
+                      <label><input type="checkbox" checked={postSeparately} onChange={(e) => setPostSeparately(e.target.checked)} /> Post Principal, Interest, and Penalty Separately</label>
+                      <label><input type="checkbox" checked={interBranchLookup} onChange={(e) => setInterBranchLookup(e.target.checked)} /> Allow Inter-Branch Accounts LookUp</label>
+                      <label><input type="checkbox" checked={interBranchTx} onChange={(e) => setInterBranchTx(e.target.checked)} /> Allow Inter-Branch Transactions</label>
+                    </div>
+                    <div className="user-teller-permission-groups">
+                      <section className="user-teller-permission"><strong>Client Transactions</strong>{CLIENT_TX_PERMS.map((p) => <label key={p}><input type="checkbox" checked={clientTxPerms.includes(p)} onChange={() => toggleClientPerm(p)} /> {p}</label>)}</section>
+                      <section className="user-teller-permission"><strong>General Ledger Transactions</strong>{GL_TX_PERMS.map((p) => <label key={p}><input type="checkbox" checked={glTxPerms.includes(p)} onChange={() => toggleGlPerm(p)} /> {p}</label>)}</section>
+                      <section className="user-teller-permission"><strong>Transaction Mode Permissions <span className="required-marker" aria-hidden="true">*</span></strong>{TRANSACTION_MODES.map((m) => <label key={m}><input type="checkbox" checked={txModes.includes(m)} onChange={() => toggleTxMode(m)} /> {m}</label>)}</section>
+                    </div>
+                    <div className="user-teller-fields">
+                      <div className="user-teller-field"><label htmlFor="opening-hours"><span className="required-label-text">Opening Hours Allowed Posting Time <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="opening-hours" options={OPENING_HOURS.map((o) => ({ value: o, label: o }))} value={openingHours} onChange={setOpeningHours} aria-label="Opening hours" /></div>
+                      <div className="user-teller-field"><label htmlFor="backdated"><span className="required-label-text">Backdated Posting Restriction Type <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="backdated" options={BACKDATED_OPTIONS.map((o) => ({ value: o, label: o }))} value={backdated} onChange={setBackdated} aria-label="Backdated restriction" /></div>
+                      {backdated === 'Within X days' && <label><span className="required-label-text">Backdated Allowed Days <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={1} max={365} value={backdatedDays} onChange={(e) => setBackdatedDays(e.target.value)} required /></label>}
+                    </div>
+                  </>
+                )}
+              </fieldset>
+
+            </form>
+          </div>
+      </Modal>
+    </>
+  );
+}

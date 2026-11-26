@@ -4,8 +4,16 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   server: {
+    watch: {
+      ignored: ['**/backend/bin/**', '**/backend/obj/**'],
+    },
     proxy: {
-      '/api': 'http://localhost:5042',
+      '/api': 'http://127.0.0.1:5042',
+    },
+  },
+  preview: {
+    proxy: {
+      '/api': 'http://127.0.0.1:5042',
     },
   },
 });

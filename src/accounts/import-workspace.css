@@ -1,0 +1,8 @@
+.import-workspace-description { margin: 0.2rem 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.import-list-filters { grid-template-columns: minmax(220px, 1fr) minmax(150px, 220px) max-content 36px; }
+.import-empty-state { text-align: center; padding: var(--space-5) var(--space-4); color: var(--color-text-muted); }
+.import-unavailable-state { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-2) 0; }
+.import-unavailable-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 50%; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+.import-unavailable-state h3 { margin: 0 0 var(--space-1); font-size: var(--font-size-base); }
+.import-unavailable-state p { margin: 0; max-width: 54ch; color: var(--color-text-muted); line-height: 1.55; }
+@media (max-width: 720px) { .import-list-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .import-list-filters .accounts-search, .import-list-filters .ui-popup-select { grid-column: 1 / -1; } }

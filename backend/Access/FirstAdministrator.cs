@@ -59,7 +59,32 @@ public sealed class FirstAdministrator(
             LockoutEnabled = true
         };
         EnsureSuccess(await users.CreateAsync(administrator, password));
+        var adminRole = await roles.FindByNameAsync(roleName);
         EnsureSuccess(await users.AddToRoleAsync(administrator, roleName));
+
+        var permissions = new[]
+        {
+            "settings.organisation.view",
+            "settings.accounting.view",
+            "settings.branch.view",
+            "settings.branch.create",
+            "settings.branch.edit",
+            "settings.branch.delete",
+            "settings.user.view",
+            "settings.user.create",
+            "settings.user.edit",
+        };
+        foreach (var perm in permissions)
+        {
+            db.RoleAccessGrants.Add(new RoleAccessGrant
+            {
+                Id = Guid.NewGuid(),
+                RoleId = adminRole!.Id,
+                InstitutionId = institutionId,
+                InstitutionWide = true,
+                Permission = perm,
+            });
+        }
         db.BootstrapRecords.Add(new BootstrapRecord
         {
             Id = 1,

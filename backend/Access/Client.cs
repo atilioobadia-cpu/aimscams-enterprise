@@ -5,6 +5,7 @@ public sealed class Client
     public Guid Id { get; set; }
     public Guid InstitutionId { get; set; }
     public Guid? BranchId { get; set; }
+    public Guid? MembershipPolicyId { get; set; }
     public string ClientType { get; set; } = "INDIVIDUAL";
     public string ReferenceNo { get; set; } = "";
     public string FullName { get; set; } = "";

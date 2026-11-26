@@ -1,0 +1,57 @@
+{
+  "capturedAt": "2026-11-18T09:08:35.894Z",
+  "results": [
+    {
+      "viewport": "desktop",
+      "viewportSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "menuBox": {
+        "x": 1124.515625,
+        "y": 247.28125,
+        "width": 184,
+        "height": 100
+      },
+      "menuWithinViewport": true,
+      "menuStyles": {
+        "backgroundColor": "rgb(51, 51, 51)",
+        "borderColor": "rgb(63, 63, 63)",
+        "itemColor": "rgb(245, 245, 245)",
+        "itemCount": 3
+      },
+      "selectedSize": "500",
+      "visibleRows": 12,
+      "errors": [],
+      "failedRequests": [
+        "GET http://127.0.0.1:4179/api/access/savings-accounts net::ERR_ABORTED"
+      ]
+    },
+    {
+      "viewport": "mobile",
+      "viewportSize": {
+        "width": 320,
+        "height": 720
+      },
+      "menuBox": {
+        "x": 85.828125,
+        "y": 375.5625,
+        "width": 184,
+        "height": 100
+      },
+      "menuWithinViewport": true,
+      "menuStyles": {
+        "backgroundColor": "rgb(51, 51, 51)",
+        "borderColor": "rgb(63, 63, 63)",
+        "itemColor": "rgb(245, 245, 245)",
+        "itemCount": 3
+      },
+      "selectedSize": "500",
+      "visibleRows": 12,
+      "errors": [],
+      "failedRequests": [
+        "GET http://127.0.0.1:4179/api/access/savings-accounts net::ERR_ABORTED"
+      ]
+    }
+  ]
+}

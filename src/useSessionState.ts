@@ -1,40 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
-export type SessionState = 'Active' | 'Locked' | 'ReauthenticationRequired';
+const INACTIVITY_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'] as const;
 
-const LOCK_AFTER_MS = 3 * 60 * 1000;
-const REAUTH_AFTER_MS = 10 * 60 * 1000;
-
-export function useSessionState() {
-  const [state, setState] = useState<SessionState>('Active');
-  const [lastActivity, setLastActivity] = useState<number>(() => Date.now());
+export function useSessionState(onIdleTimeout: () => void) {
+  const callbackRef = useRef(onIdleTimeout);
 
   useEffect(() => {
-    function markActivity() {
-      setLastActivity(Date.now());
-      setState('Active');
-    }
-    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
-    events.forEach((event) => {
-      window.addEventListener(event, markActivity, { passive: true });
-    });
+    callbackRef.current = onIdleTimeout;
+  }, [onIdleTimeout]);
 
-    const timer = window.setInterval(() => {
-      const idle = Date.now() - lastActivity;
-      if (idle >= REAUTH_AFTER_MS) {
-        setState('ReauthenticationRequired');
-      } else if (idle >= LOCK_AFTER_MS) {
-        setState('Locked');
+  useEffect(() => {
+    let timeout: number | undefined;
+
+    function armInactivityTimer() {
+      if (timeout !== undefined) {
+        window.clearTimeout(timeout);
       }
-    }, 1000);
+      timeout = window.setTimeout(() => {
+        callbackRef.current();
+      }, INACTIVITY_TIMEOUT_MS);
+    }
+
+    for (const event of ACTIVITY_EVENTS) {
+      window.addEventListener(event, armInactivityTimer, { passive: true });
+    }
+    armInactivityTimer();
 
     return () => {
-      events.forEach((event) => {
-        window.removeEventListener(event, markActivity);
-      });
-      window.clearInterval(timer);
+      for (const event of ACTIVITY_EVENTS) {
+        window.removeEventListener(event, armInactivityTimer);
+      }
+      if (timeout !== undefined) {
+        window.clearTimeout(timeout);
+      }
     };
-  }, [lastActivity]);
-
-  return { state, resetActivity: () => setLastActivity(Date.now()) };
+  }, []);
 }

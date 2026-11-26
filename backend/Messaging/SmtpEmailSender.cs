@@ -8,7 +8,11 @@ namespace Aimscams.Enterprise.Api.Messaging;
 public sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSender
 {
     public async Task SendAsync(
-        string recipient, string subject, string body, CancellationToken cancellationToken)
+        string recipient,
+        string subject,
+        string body,
+        CancellationToken cancellationToken,
+        string? htmlBody = null)
     {
         var host = configuration["Email:SmtpHost"];
         var port = configuration["Email:SmtpPort"];
@@ -34,7 +38,16 @@ public sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSender
         message.From.Add(MailboxAddress.Parse(sender));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = subject;
-        message.Body = new TextPart("plain") { Text = body };
+        message.MessageId = MimeKit.Utils.MimeUtils.GenerateMessageId();
+        message.InReplyTo = null;
+        message.References.Clear();
+
+        var bodyBuilder = new BodyBuilder { TextBody = body };
+        if (!string.IsNullOrWhiteSpace(htmlBody))
+        {
+            bodyBuilder.HtmlBody = htmlBody;
+        }
+        message.Body = bodyBuilder.ToMessageBody();
 
         using var client = new SmtpClient();
         await client.ConnectAsync(host, parsedPort, SecureSocketOptions.StartTls, cancellationToken);

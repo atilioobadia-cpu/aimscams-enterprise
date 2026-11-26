@@ -1,0 +1,415 @@
+{
+  "generatedAt": "2026-11-17T18:14:04.605Z",
+  "baseUrl": "http://127.0.0.1:5173",
+  "apiUrl": "http://127.0.0.1:5042",
+  "seeded": {
+    "loanStatus": 201,
+    "savingsStatus": 201,
+    "loanId": "aeb249a1-c2b6-4252-973d-16f96fa017c4",
+    "savingsId": "73b2acdb-d0dc-48d0-b96f-cd28bd930f10"
+  },
+  "routeCount": 41,
+  "deniedRoutes": [],
+  "unavailableRoutes": [],
+  "issueCount": 10,
+  "issues": [
+    {
+      "kind": "http",
+      "status": 503,
+      "url": "http://127.0.0.1:5173/api/access/loan-accounts"
+    },
+    {
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "kind": "http",
+      "status": 503,
+      "url": "http://127.0.0.1:5173/api/settings/loan-products"
+    },
+    {
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "kind": "http",
+      "status": 503,
+      "url": "http://127.0.0.1:5173/api/settings/loan-products/aeb249a1-c2b6-4252-973d-16f96fa017c4"
+    },
+    {
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "kind": "http",
+      "status": 503,
+      "url": "http://127.0.0.1:5173/api/settings/loan-products"
+    },
+    {
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    }
+  ],
+  "mobileIssues": [
+    {
+      "kind": "http",
+      "status": 503,
+      "url": "http://127.0.0.1:5173/api/settings/loan-products"
+    },
+    {
+      "kind": "console",
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    }
+  ],
+  "results": [
+    {
+      "route": "/dashboard",
+      "heading": "Dashboard",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/clients",
+      "heading": "Clients",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/account/loan-application",
+      "heading": "Loan applications",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/account/loan",
+      "heading": "Loans",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": [
+        {
+          "kind": "http",
+          "status": 503,
+          "url": "http://127.0.0.1:5173/api/access/loan-accounts"
+        },
+        {
+          "kind": "console",
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        }
+      ]
+    },
+    {
+      "route": "/account/saving",
+      "heading": "Savings",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/transaction/teller-transaction",
+      "heading": "Teller transactions",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/transaction/online-transaction",
+      "heading": "Online transactions",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/transaction/all-transaction",
+      "heading": "All transactions",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/accounting/chart-of-accounts",
+      "heading": "Chart of accounts",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/accounting/entries",
+      "heading": "Entries",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/accounting/ledger-entries",
+      "heading": "Ledger entries",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/accounting/assets",
+      "heading": "Asset types",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/accounting/fixed-asset",
+      "heading": "Fixed asset",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/accounting/reports",
+      "heading": "Accounting reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/requests",
+      "heading": "Requests",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/messages",
+      "heading": "Messages",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/campaigns",
+      "heading": "Run campaign",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/active-campaigns",
+      "heading": "Active campaigns",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/reports/loan",
+      "heading": "Loan reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/reports/saving",
+      "heading": "Savings reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/reports/transaction",
+      "heading": "Transaction reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/reports/client",
+      "heading": "Client reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/reports/msp",
+      "heading": "MSP reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/reports/statement",
+      "heading": "Statement reports",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/import/member",
+      "heading": "Member import",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/import/account",
+      "heading": "Account import",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/import/transaction",
+      "heading": "Transaction import",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/core/wba/business-account",
+      "heading": "Business account",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/account",
+      "heading": "General",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/accounting-settings",
+      "heading": "Accounting",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/branch",
+      "heading": "Branches",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/products",
+      "heading": "Product setup",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": [
+        {
+          "kind": "http",
+          "status": 503,
+          "url": "http://127.0.0.1:5173/api/settings/loan-products"
+        },
+        {
+          "kind": "console",
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        }
+      ]
+    },
+    {
+      "route": "/settings/policies",
+      "heading": "Policies",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/auto-debit",
+      "heading": "Auto debit",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/administrator",
+      "heading": "Users",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/role",
+      "heading": "Roles",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/service-provider",
+      "heading": "Services",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/products/loan/aeb249a1-c2b6-4252-973d-16f96fa017c4/edit",
+      "heading": null,
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": [
+        {
+          "kind": "http",
+          "status": 503,
+          "url": "http://127.0.0.1:5173/api/settings/loan-products/aeb249a1-c2b6-4252-973d-16f96fa017c4"
+        },
+        {
+          "kind": "console",
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        }
+      ]
+    },
+    {
+      "route": "/settings/products/savings/73b2acdb-d0dc-48d0-b96f-cd28bd930f10/edit",
+      "heading": "Edit savings product",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/products/loan/new",
+      "heading": "Create loan product",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/products/savings/new",
+      "heading": "Create savings product",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/dashboard @320px",
+      "heading": "Dashboard",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/account/saving @320px",
+      "heading": "Savings",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": []
+    },
+    {
+      "route": "/settings/products @320px",
+      "heading": "Product setup",
+      "accessDenied": 0,
+      "unavailableWording": false,
+      "issues": [
+        {
+          "kind": "http",
+          "status": 503,
+          "url": "http://127.0.0.1:5173/api/settings/loan-products"
+        },
+        {
+          "kind": "console",
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        }
+      ]
+    }
+  ],
+  "screenshotsDir": "C:\\Users\\atili\\aimscams-enterprise\\evidence\\enterprise-verification"
+}

@@ -1,0 +1,140 @@
+import { apiGet, apiSend } from '../api/client';
+
+export type CoaGroup = {
+  id: string;
+  institutionId: string;
+  parentGroupId: string | null;
+  name: string;
+  code: string;
+  groupType: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+export type CoaLedger = {
+  id: string;
+  institutionId: string;
+  groupId: string;
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+};
+
+export type FinancialYear = {
+  id: string;
+  institutionId: string;
+  label: string;
+  prefix: string | null;
+  fyStart: string;
+  fyEnd: string;
+  isActive: boolean;
+  accountLocked: boolean;
+  isClosed: boolean;
+};
+
+export type AccountingSettings = {
+  institutionId: string;
+  name: string;
+  address: string | null;
+  email: string | null;
+  currencySymbol: string | null;
+  currencyFormat: string | null;
+  decimalPlaces: number;
+  dateFormat: string | null;
+  timezone: string | null;
+  taxPercentage: number;
+  taxAmount: number;
+  countryId: number | null;
+  interBranchLedgerId: string | null;
+};
+
+export type AccountingCategory = {
+  id: string;
+  institutionId: string;
+  parentId: string | null;
+  parentCategoryName: string | null;
+  name: string;
+  code: string | null;
+  countryId: number;
+  tenantId: string | null;
+};
+
+export type CashBankAccount = {
+  id: string;
+  institutionId: string;
+  accountNumber: string;
+  name: string;
+  type: string;
+  accountCode: string;
+};
+
+export type TaxComponent = {
+  id: string;
+  taxRateId: string;
+  name: string;
+  code: string;
+  rate: number;
+  ledgerCode: string;
+};
+
+export type TaxRate = {
+  id: string;
+  institutionId: string;
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+  components: TaxComponent[];
+};
+
+export function listCoaGroups(signal?: AbortSignal): Promise<CoaGroup[]> {
+  return apiGet<CoaGroup[]>('/api/accounting/groups', signal);
+}
+
+export function listCoaLedgers(search: string, signal?: AbortSignal): Promise<CoaLedger[]> {
+  const query = search.trim();
+  return apiGet<CoaLedger[]>(`/api/accounting/ledgers${query ? `?search=${encodeURIComponent(query)}` : ''}`, signal);
+}
+
+export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[]> {
+  return apiGet<FinancialYear[]>('/api/accounting/financial-years', signal);
+}
+
+export function createFinancialYear(input: { label: string; prefix: string | null; fyStart: string; fyEnd: string; isActive: boolean }): Promise<FinancialYear> {
+  return apiSend<FinancialYear>('POST', '/api/accounting/financial-years', input);
+}
+
+export function listAccountingCategories(signal?: AbortSignal): Promise<AccountingCategory[]> {
+  return apiGet<AccountingCategory[]>('/api/accounting/categories', signal);
+}
+
+export function getAccountingSettings(signal?: AbortSignal): Promise<AccountingSettings> {
+  return apiGet<AccountingSettings>('/api/accounting/settings', signal);
+}
+
+export function updateInterBranchLedger(ledgerId: string | null): Promise<AccountingSettings> {
+  return apiSend<AccountingSettings>('PUT', '/api/accounting/settings/inter-branch-ledger', { ledgerId });
+}
+
+export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {
+  return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
+}
+
+export function updateCashBankAccount(id: string, input: { name: string; type: string; accountCode: string; accountNumber?: string }): Promise<CashBankAccount> {
+  return apiSend<CashBankAccount>('PUT', `/api/accounting/cash-bank-accounts/${encodeURIComponent(id)}`, input);
+}
+
+export function listTaxRates(signal?: AbortSignal): Promise<TaxRate[]> {
+  return apiGet<TaxRate[]>('/api/accounting/tax-rates', signal);
+}
+
+export function createTaxRate(input: {
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+  components: { name: string; code: string; rate: number; ledgerCode: string }[];
+}): Promise<TaxRate> {
+  return apiSend<TaxRate>('POST', '/api/accounting/tax-rates', input);
+}

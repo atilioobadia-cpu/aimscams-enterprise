@@ -1,0 +1,602 @@
+/* Branch register and wizard on the shared Ext JS-inspired dark tokens. */
+
+.branches-panel {
+  margin-top: var(--space-3);
+}
+
+.settings-appearance > h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-base); }
+.settings-palette-preview { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.settings-palette-preview > div { display: flex; align-items: center; gap: var(--space-2); min-width: 200px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-2); }
+.settings-palette-preview span { display: grid; gap: 2px; }
+.settings-palette-preview strong { color: var(--color-text); font-size: var(--font-size-small); font-weight: 600; }
+.settings-palette-preview small { color: var(--color-text-muted); font-size: var(--font-size-small); }
+.settings-palette-swatch { width: 26px; height: 26px; flex: 0 0 26px; border: 1px solid var(--color-border-strong); border-radius: var(--radius); }
+.settings-palette-primary { background: var(--color-blue); }
+.settings-palette-surface { background: var(--color-surface-2); }
+.settings-palette-text { background: var(--color-text); }
+
+.branches-panel .grid-toolbar {
+  align-items: center;
+}
+
+.branches-panel .ui-filter-bar {
+  gap: var(--space-3);
+}
+
+.branch-name-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.branch-name-cell a {
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.branch-name-cell a:hover {
+  color: var(--color-blue);
+  text-decoration: underline;
+}
+
+.branch-default-badge {
+  color: var(--color-blue);
+  font-size: var(--font-size-small);
+}
+
+.branch-row-count {
+  margin: 0;
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.branch-empty-action {
+  margin: var(--space-3) 0 0;
+}
+
+.branch-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+/* ---------- Wizard ---------- */
+
+.branch-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.branch-stepper li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.branch-stepper li.is-current {
+  border-color: var(--color-blue);
+  background: var(--color-blue-panel);
+  color: #fff;
+  font-weight: 500;
+}
+
+.branch-stepper li.is-complete {
+  color: var(--color-text);
+}
+
+.branch-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--font-size-micro);
+  line-height: 1;
+}
+
+.branch-wizard-modal .branch-step-number {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+}
+
+.branch-stepper li.is-current .branch-step-number {
+  border-color: #fff;
+}
+
+.shell-main .branch-stepper[role="tablist"] button {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+}
+
+.shell-main .branch-stepper[role="tablist"] button:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.shell-main .branch-stepper[role="tablist"] button.is-current {
+  border-color: var(--color-blue-strong);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  font-weight: 600;
+}
+
+.branch-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.branch-error-summary {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+
+.branch-error-summary strong {
+  color: var(--color-danger);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+}
+
+.branch-error-summary ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.branch-error-summary p {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-small);
+}
+
+.settings-general-collections h2 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.branch-section .shell-panel-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.branch-section-body {
+  padding: var(--space-4);
+}
+
+.settings-general-body {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-4);
+}
+
+.settings-general-info-grid,
+.settings-general-collection-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.settings-general-info-item {
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.settings-general-info-item dt {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+.settings-general-info-item dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+}
+
+.settings-general-collections {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.settings-general-collections > p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.branch-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.branch-grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.branch-grid-span {
+  grid-column: 1 / -1;
+}
+
+.branch-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.branch-field > span {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.branch-field .input {
+  width: 100%;
+}
+
+.branch-field-hint {
+  color: var(--color-text-dim);
+  font-size: var(--font-size-micro);
+}
+
+.branch-field-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}
+
+.branch-required {
+  color: var(--color-danger);
+}
+
+.branch-textarea {
+  height: auto;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+
+.branch-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.branch-check input {
+  margin-top: 2px;
+}
+
+.branch-check span {
+  display: grid;
+  gap: 2px;
+}
+
+.branch-check strong {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.branch-check small {
+  color: var(--color-text-dim);
+  font-size: var(--font-size-micro);
+}
+
+.branch-section-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.branch-empty-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+}
+
+.branch-table-wrap {
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+}
+
+.branch-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: var(--font-size-base);
+}
+
+.branch-table th,
+.branch-table td {
+  height: var(--grid-row-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.branch-table thead th {
+  height: var(--grid-header-height);
+  padding: 0 var(--space-2);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.branch-table tbody th {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.branch-table--dates {
+  min-width: 720px;
+}
+
+.branch-table .input {
+  width: 100%;
+  min-width: 110px;
+}
+
+.branch-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.branch-icon-button:hover {
+  background: var(--color-surface-4);
+  color: var(--color-danger);
+}
+
+.branch-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+}
+
+.branch-form-footer-start,
+.branch-form-footer-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.branch-wizard-modal .branch-stepper {
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.branch-wizard-modal .branch-stepper li {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.branch-wizard-modal .branch-stepper li.is-current {
+  background: transparent;
+  color: var(--color-blue);
+}
+
+.branch-wizard-modal .branch-stepper li.is-current .branch-step-number {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+}
+
+.branch-wizard-modal .branch-section {
+  border: 0;
+  background: transparent;
+}
+
+.branch-wizard-modal .branch-section .shell-panel-header {
+  min-height: auto;
+  padding: 0 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.branch-wizard-modal .branch-section .shell-panel-header h2 {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.branch-wizard-modal .branch-section-body {
+  padding: var(--space-3) 0 0;
+}
+
+@media (max-width: 720px) {
+  .branch-grid--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-general-info-grid,
+  .settings-general-collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .settings-general-body {
+    padding: var(--space-3);
+  }
+
+  .settings-general-info-grid,
+  .settings-general-collection-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.shell-main .branch-name-cell > button.branch-detail-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.shell-main .branch-name-cell > button.branch-detail-link:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  color: var(--color-blue);
+  text-decoration: underline;
+}
+.shell-main .branch-name-cell > button.branch-detail-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.branch-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.shell-main .branch-row-actions button.branch-actions-trigger {
+  box-sizing: border-box;
+  width: 30px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+
+.shell-main .branch-row-actions button.branch-actions-trigger:hover:not(:disabled) {
+  border: 0;
+  background: var(--color-hover);
+  color: var(--color-text);
+}
+
+.shell-main .branch-row-actions button.branch-actions-trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.branch-actions-menu {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+.branch-actions-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.branch-actions-menu-item:hover,
+.branch-actions-menu-item:focus-visible {
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  outline: none;
+}
+
+.branch-actions-menu-item--danger {
+  color: var(--color-danger);
+}
+
+.branch-actions-menu-item--danger:hover,
+.branch-actions-menu-item--danger:focus-visible {
+  background: var(--color-danger);
+  color: var(--color-app-bg);
+}
+
+.branch-detail-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-5);
+  margin: 0;
+}
+.branch-detail-list > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+}
+.branch-detail-list dt { color: var(--color-text-muted); font-size: var(--font-size-small); }
+.branch-detail-list dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
+.branch-detail-section-title { margin: var(--space-4) 0 var(--space-1); font-size: var(--font-size-base); font-weight: 600; }
+.branch-schedule-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 600px) {
+  .branch-detail-list,
+  .branch-schedule-details { grid-template-columns: minmax(0, 1fr); }
+}

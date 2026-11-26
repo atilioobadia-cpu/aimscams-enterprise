@@ -1,0 +1,107 @@
+﻿{
+    "verification":  "dashboard_report_real_database",
+    "database":  "aimscams_manual_audit_20261118",
+    "databasePort":  55440,
+    "disposable":  true,
+    "apiPort":  55441,
+    "authentication":  "real email challenge verification against the disposable database",
+    "scope":  "institution-wide",
+    "generatedAtUtc":  "2026-11-18T14:42:11.1903777Z",
+    "metricChecks":  [
+                         {
+                             "metric":  "totalMembers",
+                             "expected":  "3",
+                             "actual":  "3",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "activeMembers",
+                             "expected":  "3",
+                             "actual":  "3",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "newMembersThisMonth",
+                             "expected":  "3",
+                             "actual":  "3",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "membersWithActiveLoans",
+                             "expected":  "0",
+                             "actual":  "0",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "clientsWithOverdueLoanAccounts",
+                             "expected":  "0",
+                             "actual":  "0",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "loansDisbursed",
+                             "expected":  "0",
+                             "actual":  "0",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "amountDisbursedMinor",
+                             "expected":  "0",
+                             "actual":  "0",
+                             "state":  "ready",
+                             "match":  true
+                         },
+                         {
+                             "metric":  "loanApplicationsRecorded",
+                             "expected":  "0",
+                             "actual":  "0",
+                             "state":  "ready",
+                             "match":  true
+                         }
+                     ],
+    "chartChecks":  [
+                        {
+                            "chart":  "membersGrowth",
+                            "labelsMatch":  true,
+                            "valuesMatch":  true,
+                            "state":  "ready",
+                            "match":  true
+                        },
+                        {
+                            "chart":  "loanDisbursementsByMonth",
+                            "labelsMatch":  true,
+                            "valuesMatch":  true,
+                            "state":  "ready",
+                            "match":  true
+                        },
+                        {
+                            "chart":  "loanDisbursementsByProduct",
+                            "labelsMatch":  true,
+                            "valuesMatch":  true,
+                            "state":  "ready",
+                            "match":  true
+                        },
+                        {
+                            "chart":  "loanApplicationStages",
+                            "labelsMatch":  true,
+                            "valuesMatch":  true,
+                            "state":  "ready",
+                            "match":  true
+                        },
+                        {
+                            "chart":  "clientsByStatus",
+                            "labelsMatch":  true,
+                            "valuesMatch":  true,
+                            "state":  "ready",
+                            "match":  true
+                        }
+                    ],
+    "unavailableCount":  25,
+    "allChecksPassed":  true
+}

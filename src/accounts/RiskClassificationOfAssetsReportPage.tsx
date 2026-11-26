@@ -1,0 +1,36 @@
+import ReportPage from './ReportPage';
+export default function RiskClassificationOfAssetsReportPage() {
+  return <ReportPage title="Risk Classification of Assets" filters={[
+    "Branch",
+    "End Date",
+    "Product Name",
+    "Submit",
+    "Clear"
+  ]} columns={[
+    "Client Name",
+    "Client Reference ID",
+    "Membership Policy",
+    "National ID Number",
+    "Branch",
+    "No Of Dependent",
+    "Person With Disability",
+    "Impairment Type",
+    "Phone Number",
+    "Account Number",
+    "Loan Product",
+    "Loan Status",
+    "Tenure",
+    "Tenure Type",
+    "Disbursement Date",
+    "Expiry Date",
+    "Repaid Principal",
+    "Outstanding Principal",
+    "Amount In Arrears",
+    "Days In Arrears",
+    "Interest Rate",
+    "Interest Rate Calculation Method",
+    "Performance",
+    "Rescheduled Loan"
+  ]} />;
+}
+

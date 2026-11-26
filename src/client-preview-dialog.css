@@ -1,0 +1,128 @@
+.client-preview-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(700px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  outline: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-floating);
+  margin: 0;
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  transition: opacity 160ms ease;
+}
+
+@starting-style {
+  .client-preview-dialog[open] { opacity: 0; }
+  .client-preview-dialog[open]::backdrop { background-color: rgb(10 14 18 / 0%); }
+}
+.client-preview-dialog.is-closing { opacity: 0; }
+
+.client-detail-dialog { width: min(920px, calc(100vw - 24px)); }
+.client-preview-dialog.client-form-dialog { width: min(var(--wizard-width), calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); }
+.client-preview-dialog::backdrop {
+  background: rgb(10 14 18 / 42%);
+  transition: background-color 160ms ease;
+}
+.client-preview-header { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 4px 9px; background: var(--color-blue); color: var(--color-ink-on-blue); }
+.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: #000; color: #fff; font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.client-preview-header::after { order: 1; flex: 0 0 84px; width: 84px; height: 20px; margin-left: auto; content: ''; background: url('./assets/mfsl_logo_systm.png') center / contain no-repeat; }
+.client-preview-close { box-sizing: border-box; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.client-preview-close { order: 2; }
+.client-preview-close:hover { background: transparent; color: #fff; }
+.client-preview-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.client-preview-body { min-height: 0; padding: 10px; overflow-y: auto; }
+.client-form-dialog .client-preview-body { flex: 0 1 auto; }
+.client-form-dialog > .client-preview-body { padding-bottom: 0; }
+.client-preview-body > p { margin: 0 0 8px; }
+.client-preview-steps { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.client-preview-steps button { min-height: 32px; padding: 4px 8px; border: 1px solid var(--color-border-strong); background: var(--color-surface-3); color: var(--color-text); }
+.client-preview-steps button[aria-current="step"] { background: var(--color-blue-panel); font-weight: 700; }
+.client-preview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 0; padding: 0; border: 0; }
+.client-preview-fields[hidden] { display: none; }
+.client-preview-fields legend { grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0 0 var(--space-2); border-bottom: 1px solid var(--color-border); color: var(--color-text); font-size: 14px; font-weight: 600; }
+.client-preview-fields > label,
+.client-preview-fields > .ui-form-select-row { display: grid; grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; border-bottom: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text-muted); }
+.client-preview-fields > label { color: var(--color-text-muted); }
+.client-preview-field-label { overflow-wrap: normal; word-break: normal; }
+.client-preview-field-label .required-marker { flex: 0 0 auto; white-space: nowrap; }
+.client-preview-field-label,
+.client-preview-fields .ui-form-select-label { display: flex; align-items: center; min-width: 0; padding: 0 7px; border-right: 1px solid var(--color-border); background: var(--color-surface-3); color: var(--color-text); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.client-preview-fields input, .client-preview-fields select { box-sizing: border-box; width: calc(100% - 10px); min-width: 0; height: 32px; margin: 0 5px; padding: 3px 7px; border: 1px solid #777; border-radius: 0; background: var(--color-input); color: var(--color-text); color-scheme: light; font-size: var(--font-size-small); transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
+.client-form-dialog .client-preview-fields :is(input, select):hover:not(:disabled) { border-color: var(--color-border-strong); }
+.client-form-dialog .client-preview-fields :is(input, select):focus:not(:disabled) { border-color: var(--color-blue); box-shadow: none; outline: 0; }
+.client-form-dialog .client-preview-fields .ui-popup-select-control:focus-within,
+.client-form-dialog .client-preview-fields .ui-popup-select-control.is-open,
+.client-form-dialog .client-preview-fields .ui-date-picker-trigger:focus-within { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent); }
+.client-preview-fields select:disabled { color: var(--color-text-dim); border-color: var(--color-border); }
+.client-preview-fields .ui-form-select-row { grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); }
+.client-preview-fields .ui-popup-select-control { align-self: center; width: calc(100% - 10px); height: 32px; margin: 0 5px; border-color: #777; border-radius: 0; background: var(--color-input); }
+.client-preview-fields .ui-popup-select-trigger { padding: 0 7px; font-size: var(--font-size-small); }
+.client-preview-fields .ui-date-picker { align-self: center; width: calc(100% - 10px); margin: 0 5px; }
+.client-form-dialog .client-preview-fields .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
+.client-form-dialog :is(input, button):focus-visible { outline-color: var(--color-focus); }
+.client-preview-actions { position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid #000; background: #000; }
+.client-form-dialog .client-preview-actions { margin-inline: -10px; }
+.client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: #fff; font-size: 10px; font-weight: 400; }
+.client-preview-dialog button { box-sizing: border-box; min-height: 32px; }
+.client-preview-actions .ui-action-button { min-height: 32px; padding: 4px 9px; gap: 6px; font-size: 12px; }
+.client-preview-actions .ui-action-button-icon { display: inline-flex; }
+.client-preview-actions .ui-action-button-icon svg { width: 14px; height: 14px; }
+.client-preview-dialog :is(button, input, select):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.client-form-dialog .client-preview-fields :is(input, select, button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+@media (forced-colors: active) {
+  .client-form-dialog .client-preview-fields :is(input, select, button)[data-pointer-focus]:focus:not(:disabled) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+}
+.client-preview-dialog button:disabled { cursor: not-allowed; opacity: 0.62; }
+.client-form-dialog .client-preview-actions .button-primary { border: 1px solid var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
+.client-form-dialog .client-preview-actions .button-primary:hover:not(:disabled) { background: var(--color-blue-strong); }
+.client-form-dialog .client-preview-actions .button-secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface-4); color: var(--color-text); }
+.client-form-dialog .client-preview-actions .button-secondary:hover:not(:disabled) { border-color: var(--color-blue); background: var(--color-hover); }
+
+.client-detail-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 -12px 12px;
+  padding: 0 12px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.client-preview-dialog .client-detail-tabs button { flex: 0 0 auto; min-height: 32px; padding: 4px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-muted); cursor: pointer; font-size: var(--font-size-small); }
+.client-preview-dialog .client-detail-tabs button:hover { background: var(--color-hover); color: var(--color-text); }
+.client-preview-dialog .client-detail-tabs button.is-active { border-bottom-color: var(--color-blue); color: var(--color-text); font-weight: 700; }
+.client-detail-content { min-height: 120px; }
+.client-detail-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.client-detail-section { min-width: 0; }
+.client-detail-section h3 { margin: 0; padding: 7px 10px; border-left: 3px solid var(--color-blue); border-bottom: 1px solid var(--color-border); background: var(--color-surface-3); font-size: var(--font-size-small); color: var(--color-text); }
+.client-detail-section dl { display: grid; grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1fr); gap: 0; margin: 0; }
+.client-detail-section dt, .client-detail-section dd { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); overflow-wrap: anywhere; }
+.client-detail-section dt { background: var(--color-surface-2); color: var(--color-text); font-weight: 600; }
+.client-detail-section dd { color: var(--color-text); }
+.client-detail-empty { color: var(--color-text-muted); font-size: 13px; padding: 12px 0; }
+
+@media (max-width: 700px) {
+  .client-preview-fields { grid-template-columns: 1fr; }
+  .client-preview-fields legend { grid-column: 1; }
+  .client-detail-summary { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 440px) {
+  .client-preview-header { gap: 6px; }
+  .client-preview-header::after { flex-basis: 76px; width: 76px; height: 20px; }
+  .client-preview-close { width: 26px; height: 26px; min-height: 26px; }
+  .client-preview-body { padding: 10px; }
+  .client-detail-section dl { grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-preview-dialog, .client-preview-dialog::backdrop { transition-duration: 1ms; }
+}

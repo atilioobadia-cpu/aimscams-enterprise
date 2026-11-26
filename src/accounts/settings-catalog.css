@@ -1,0 +1,10 @@
+.settings-catalog-description { margin: 3px 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.settings-catalog-source { margin: 0; padding: var(--space-2) var(--space-4); color: var(--color-text-muted); border-top: 1px solid var(--color-border); font-size: var(--font-size-small); }
+.settings-catalog-empty { padding: var(--space-5) var(--space-4); color: var(--color-text-muted); text-align: center; }
+.settings-catalog-filters { grid-template-columns: minmax(220px, 1fr) minmax(150px, 220px) max-content 36px; }
+.settings-catalog-tabs { display: flex; gap: var(--space-1); padding: var(--space-2) var(--space-4) 0; border-bottom: 1px solid var(--color-border); overflow-x: auto; }
+.shell-main .settings-catalog-tabs button { flex: 0 0 auto; min-height: 34px; padding: var(--space-2) var(--space-3); border: 0; border-bottom: 2px solid transparent; color: var(--color-text-muted); background: transparent; cursor: pointer; }
+.settings-catalog-tabs button:hover { color: var(--color-text); background: var(--color-hover); }
+.shell-main .settings-catalog-tabs button.is-active { color: var(--color-blue-strong); background: transparent; border-bottom-color: var(--color-blue); font-weight: 600; }
+.shell-main .settings-catalog-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+@media (max-width: 720px) { .settings-catalog-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .settings-catalog-filters .accounts-search, .settings-catalog-filters .ui-popup-select { grid-column: 1 / -1; } }
