@@ -154,6 +154,60 @@
   accent-color: var(--color-blue);
 }
 
+.product-form > fieldset.product-form-section-wide {
+  grid-column: 1 / -1;
+}
+
+.product-charge-list {
+  display: grid;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.product-charge-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) var(--control-height);
+  gap: var(--space-2);
+  align-items: end;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+}
+
+.product-charge-row .product-form-field {
+  min-width: 0;
+}
+
+.product-charge-row .ui-popup-select-control {
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+
+.product-charge-row .ui-popup-select-trigger {
+  min-height: calc(var(--control-height) - 2px);
+}
+
+.product-charge-remove {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.product-charge-remove .ui-action-button {
+  width: var(--control-height);
+  min-width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  justify-content: center;
+}
+
+.product-charge-add {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 @media (max-width: 820px) {
   .product-form > fieldset {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -179,5 +233,14 @@
 
   .product-form > fieldset {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .product-charge-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .product-charge-remove {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 }

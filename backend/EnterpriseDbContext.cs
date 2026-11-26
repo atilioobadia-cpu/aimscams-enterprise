@@ -42,6 +42,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<LoanProduct> LoanProducts => Set<LoanProduct>();
     public DbSet<LoanProductCharge> LoanProductCharges => Set<LoanProductCharge>();
     public DbSet<SavingsProduct> SavingsProducts => Set<SavingsProduct>();
+    public DbSet<SavingsProductCharge> SavingsProductCharges => Set<SavingsProductCharge>();
     public DbSet<InterestRate> InterestRates => Set<InterestRate>();
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
     public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
@@ -143,7 +144,26 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(p => p.Type).HasMaxLength(32).IsRequired();
             entity.Property(p => p.Description).HasMaxLength(512);
             entity.Property(p => p.Permission).HasMaxLength(128);
+            entity.Property(p => p.AccountNumber).HasMaxLength(32);
+            entity.Property(p => p.AccountName).HasMaxLength(128).IsRequired();
+            entity.Property(p => p.GeneralLedgerCode).HasMaxLength(64).IsRequired();
+            entity.Property(p => p.InterestPayoutAccountName).HasMaxLength(128);
+            entity.Property(p => p.InterestPayoutGeneralLedgerCode).HasMaxLength(64);
+            entity.HasMany(p => p.Charges).WithOne(c => c.SavingsProduct)
+                .HasForeignKey(c => c.SavingsProductId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(p => new { p.InstitutionId, p.Name }).IsUnique();
+            entity.HasIndex(p => new { p.InstitutionId, p.AccountNumber }).IsUnique();
+        });
+        builder.Entity<SavingsProductCharge>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.TransactionType).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.ChargeName).HasMaxLength(128).IsRequired();
+            entity.Property(c => c.Occurance).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.ChargeFeeType).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.ComponentType).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.Value).HasMaxLength(64).IsRequired();
+            entity.HasIndex(c => new { c.InstitutionId, c.SavingsProductId, c.SortOrder });
         });
         builder.Entity<LoanProduct>(entity =>
         {
@@ -225,6 +245,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(c => c.Status).HasMaxLength(16).IsRequired();
             entity.Property(c => c.KycStatus).HasMaxLength(16).IsRequired();
             entity.HasIndex(c => new { c.InstitutionId, c.ReferenceNo }).IsUnique();
+            entity.HasIndex(c => new { c.InstitutionId, c.MemberNo }).IsUnique();
             entity.HasIndex(c => new { c.InstitutionId, c.Status });
             entity.HasIndex(c => new { c.InstitutionId, c.ClientType });
             entity.HasOne<MembershipPolicy>().WithMany().HasForeignKey(c => c.MembershipPolicyId).OnDelete(DeleteBehavior.Restrict);

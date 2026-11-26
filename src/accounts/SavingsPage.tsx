@@ -213,11 +213,11 @@ export default function SavingsPage() {
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
           body: JSON.stringify({
-            ...draft,
-            accountNumber: draft.accountNumber.trim(),
             accountName: draft.accountName.trim() || null,
             clientId: draft.clientId.trim(),
             productId: draft.productId.trim(),
+            type: draft.type,
+            status: draft.status,
           }),
         },
       );
@@ -452,8 +452,8 @@ export default function SavingsPage() {
       >
         <form className="resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <label className="resource-field">
-            <span>Account number{editingId ? ' *' : ' (optional)'}</span>
-            <input className="input" value={draft.accountNumber} placeholder={editingId ? undefined : 'Generated automatically if left blank'} onChange={(event) => setDraft({ ...draft, accountNumber: event.target.value })} required={editingId !== null} disabled={editingId !== null} />
+            <span>Account number</span>
+            <input className="input" aria-label="Account number" value={draft.accountNumber} placeholder={editingId ? undefined : 'Pending'} disabled />
           </label>
           <label className="resource-field">
             <span>Account name</span>

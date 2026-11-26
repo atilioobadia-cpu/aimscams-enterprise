@@ -264,7 +264,13 @@ public class CatalogAndSavingsEndpointTests
         var loanResponse = await client.PostAsJsonAsync("/api/settings/loan-products",
             new LoanProduct { Name = "Synthetic loan", LoanType = "Group" });
         var savingsResponse = await client.PostAsJsonAsync("/api/settings/savings-products",
-            new SavingsProduct { Name = "Synthetic savings", Type = "Savings" });
+            new SavingsProduct
+            {
+                Name = "Synthetic savings",
+                Type = "Savings",
+                AccountName = "Synthetic savings control",
+                GeneralLedgerCode = "Synthetic-2000"
+            });
         var rateResponse = await client.PostAsJsonAsync("/api/settings/interest-rates",
             new InterestRate
             {
@@ -289,6 +295,216 @@ public class CatalogAndSavingsEndpointTests
         Assert.Contains(loans, product => product.Name == "Synthetic loan" && product.InstitutionId == institution);
         Assert.Contains(savings, product => product.Name == "Synthetic savings" && product.InstitutionId == institution);
         Assert.Contains(rates, rate => rate.Name == "Synthetic rate" && rate.InstitutionId == institution);
+    }
+
+    [Fact]
+    public async Task Savings_product_configuration_round_trips_with_generated_number()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution,
+                "settings.product.view", "settings.product.create", "settings.product.edit");
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var createdResponse = await client.PostAsJsonAsync("/api/settings/savings-products", new
+        {
+            name = "Synthetic savings configured",
+            type = "Savings",
+            accountNumber = "CLIENT-SUPPLIED",
+            accountName = "Synthetic savings control",
+            generalLedgerCode = "SYN-2000",
+            interestPayoutAccountName = "Synthetic interest payout",
+            interestPayoutGeneralLedgerCode = "SYN-5100",
+            addChargesOnTransfer = true,
+            charges = new[]
+            {
+                new
+                {
+                    transactionType = "Contribution",
+                    chargeName = "INSURANCE",
+                    occurance = "EveryTransaction",
+                    chargeFeeType = "Fixed",
+                    componentType = "Fixed",
+                    value = "25"
+                },
+                new
+                {
+                    transactionType = "PayOut",
+                    chargeName = "LOAN PENALTY",
+                    occurance = "FirstTransaction",
+                    chargeFeeType = "Percentage",
+                    componentType = "Expression",
+                    value = "1.5"
+                }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.Created, createdResponse.StatusCode);
+        var created = await createdResponse.Content.ReadFromJsonAsync<SavingsProduct>();
+        Assert.NotNull(created);
+        Assert.StartsWith(NumberSequenceService.SavingsProductPrefix, created.AccountNumber ?? "");
+        Assert.Equal(10, (created.AccountNumber ?? "").Length);
+        Assert.NotEqual("CLIENT-SUPPLIED", created.AccountNumber);
+        Assert.Equal("Synthetic savings control", created.AccountName);
+        Assert.Equal("SYN-2000", created.GeneralLedgerCode);
+        Assert.Equal("SYN-5100", created.InterestPayoutGeneralLedgerCode);
+        Assert.True(created.AddChargesOnTransfer);
+        Assert.Equal(2, created.Charges.Count);
+        Assert.Equal("INSURANCE", created.Charges[0].ChargeName);
+        Assert.Equal("EveryTransaction", created.Charges[0].Occurance);
+        Assert.Equal("25", created.Charges[0].Value);
+        Assert.Equal("LOAN PENALTY", created.Charges[1].ChargeName);
+        Assert.Equal("FirstTransaction", created.Charges[1].Occurance);
+        Assert.Equal("1.5", created.Charges[1].Value);
+
+        var updateResponse = await client.PutAsJsonAsync($"/api/settings/savings-products/{created.Id}", new
+        {
+            name = "Synthetic savings configured",
+            type = "Savings",
+            accountName = "Synthetic savings control",
+            generalLedgerCode = "SYN-2100",
+            addChargesOnTransfer = true,
+            charges = new[]
+            {
+                new
+                {
+                    transactionType = "PayOut",
+                    chargeName = "LOAN PENALTY",
+                    occurance = "FirstTransaction",
+                    chargeFeeType = "Percentage",
+                    componentType = "Expression",
+                    value = "1.5"
+                },
+                new
+                {
+                    transactionType = "Contribution",
+                    chargeName = "LOAN MANAGEMENT FEE",
+                    occurance = "EveryTransaction",
+                    chargeFeeType = "Fixed",
+                    componentType = "Fixed",
+                    value = "9"
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.NoContent, updateResponse.StatusCode);
+
+        var fetched = await client.GetFromJsonAsync<SavingsProduct>($"/api/settings/savings-products/{created.Id}");
+        Assert.NotNull(fetched);
+        Assert.Equal(created.AccountNumber, fetched.AccountNumber);
+        Assert.Equal("SYN-2100", fetched.GeneralLedgerCode);
+        Assert.Equal(2, fetched.Charges.Count);
+        Assert.Equal("PayOut", fetched.Charges[0].TransactionType);
+        Assert.Equal("Percentage", fetched.Charges[0].ChargeFeeType);
+        Assert.Equal("1.5", fetched.Charges[0].Value);
+        Assert.Equal("Contribution", fetched.Charges[1].TransactionType);
+        Assert.Equal("Fixed", fetched.Charges[1].ChargeFeeType);
+        Assert.Equal("9", fetched.Charges[1].Value);
+
+        var secondResponse = await client.PostAsJsonAsync("/api/settings/savings-products", new
+        {
+            name = "Second synthetic savings",
+            type = "Savings",
+            accountName = "Synthetic savings control",
+            generalLedgerCode = "SYN-2001"
+        });
+        Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
+        var second = await secondResponse.Content.ReadFromJsonAsync<SavingsProduct>();
+        Assert.NotNull(second);
+        Assert.Equal("9200000002", second.AccountNumber);
+
+        var list = await client.GetFromJsonAsync<List<SavingsProduct>>("/api/settings/savings-products");
+        Assert.NotNull(list);
+        Assert.Contains(list, product => product.Name == "Synthetic savings configured" &&
+            product.GeneralLedgerCode == "SYN-2100" && product.AccountNumber == created.AccountNumber);
+
+        var invalidResponse = await client.PostAsJsonAsync("/api/settings/savings-products", new
+        {
+            name = "Invalid synthetic savings",
+            type = "Savings",
+            accountName = "",
+            generalLedgerCode = ""
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Client_and_savings_account_numbers_are_generated_and_read_only()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution,
+                "clients.view", "clients.edit", "savings.view", "savings.create");
+            policyId = await SeedMembershipPolicy(scope, institution);
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var firstClientResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            MemberNo = "CLIENT-SUPPLIED",
+            ReferenceNo = "SYN-REF-1",
+            FullName = "Synthetic Member One",
+            ClientType = "INDIVIDUAL",
+            MembershipPolicyId = policyId
+        });
+        Assert.Equal(HttpStatusCode.Created, firstClientResponse.StatusCode);
+        var firstClient = await firstClientResponse.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(firstClient);
+        Assert.Equal("9000000001", firstClient.MemberNo);
+        Assert.NotEqual("CLIENT-SUPPLIED", firstClient.MemberNo);
+        var persistedClients = await client.GetFromJsonAsync<List<Client>>("/api/clients");
+        Assert.NotNull(persistedClients);
+        Assert.Contains(persistedClients, item => item.Id == firstClient.Id && item.MemberNo == "9000000001");
+
+        var secondClientResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            ReferenceNo = "SYN-REF-2",
+            FullName = "Synthetic Member Two",
+            ClientType = "INDIVIDUAL",
+            MembershipPolicyId = policyId
+        });
+        Assert.Equal(HttpStatusCode.Created, secondClientResponse.StatusCode);
+        var secondClient = await secondClientResponse.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(secondClient);
+        Assert.Equal("9000000002", secondClient.MemberNo);
+
+        var firstAccountResponse = await client.PostAsJsonAsync("/api/access/savings-accounts", new SavingsAccount
+        {
+            AccountNumber = "CLIENT-SUPPLIED",
+            ClientId = firstClient.Id,
+            ProductId = Guid.NewGuid(),
+            AccountName = "Synthetic savings account",
+            Type = "Savings",
+            Status = "Active"
+        });
+        Assert.Equal(HttpStatusCode.Created, firstAccountResponse.StatusCode);
+        var firstAccount = await firstAccountResponse.Content.ReadFromJsonAsync<SavingsAccount>();
+        Assert.NotNull(firstAccount);
+        Assert.Equal("900000000001", firstAccount.AccountNumber);
+        Assert.NotEqual("CLIENT-SUPPLIED", firstAccount.AccountNumber);
+
+        var secondAccountResponse = await client.PostAsJsonAsync("/api/access/savings-accounts", new SavingsAccount
+        {
+            AccountNumber = "",
+            ClientId = secondClient.Id,
+            ProductId = Guid.NewGuid(),
+            AccountName = "Second synthetic savings account",
+            Type = "Savings",
+            Status = "Active"
+        });
+        Assert.Equal(HttpStatusCode.Created, secondAccountResponse.StatusCode);
+        var secondAccount = await secondAccountResponse.Content.ReadFromJsonAsync<SavingsAccount>();
+        Assert.NotNull(secondAccount);
+        Assert.Equal("900000000002", secondAccount.AccountNumber);
     }
 
     [Fact]

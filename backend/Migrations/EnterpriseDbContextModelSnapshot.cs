@@ -157,6 +157,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "ClientType");
 
+                    b.HasIndex("InstitutionId", "MemberNo")
+                        .IsUnique();
+
                     b.HasIndex("InstitutionId", "ReferenceNo")
                         .IsUnique();
 
@@ -2100,6 +2103,18 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("AddChargesOnTransfer")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("AllowInterestPayout")
                         .HasColumnType("boolean");
 
@@ -2119,8 +2134,21 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
 
+                    b.Property<string>("GeneralLedgerCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("InterestPayoutAccountName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("InterestPayoutGeneralLedgerCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<decimal>("MaximumTransactionAmount")
                         .HasColumnType("numeric");
@@ -2153,10 +2181,73 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InstitutionId", "AccountNumber")
+                        .IsUnique();
+
                     b.HasIndex("InstitutionId", "Name")
                         .IsUnique();
 
                     b.ToTable("SavingsProducts");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProductCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChargeFeeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ChargeName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ComponentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Occurance")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("SavingsProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SavingsProductId");
+
+                    b.HasIndex("InstitutionId", "SavingsProductId", "SortOrder");
+
+                    b.ToTable("SavingsProductCharges");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -2471,6 +2562,17 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Navigation("LoanProduct");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProductCharge", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Settings.SavingsProduct", "SavingsProduct")
+                        .WithMany("Charges")
+                        .HasForeignKey("SavingsProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavingsProduct");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -2540,6 +2642,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.LoanProduct", b =>
+                {
+                    b.Navigation("Charges");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.SavingsProduct", b =>
                 {
                     b.Navigation("Charges");
                 });

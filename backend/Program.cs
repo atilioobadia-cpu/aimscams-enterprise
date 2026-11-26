@@ -73,6 +73,7 @@ builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<UserManagementService>();
 builder.Services.AddScoped<UserInvitationService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
+builder.Services.AddScoped<NumberSequenceService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<ClientBranchScopeService>();
 builder.Services.AddScoped<BranchService>();
@@ -488,8 +489,15 @@ app.MapPost("/api/clients", async (HttpContext context, Client client, ClientSer
             cancellationToken))
         return Results.BadRequest(new { message = "Select an active membership policy." });
     client.InstitutionId = user.InstitutionId;
-    var created = await clients.CreateAsync(client, cancellationToken);
-    return Results.Created($"/api/clients/{created.Id}", created);
+    try
+    {
+        var created = await clients.CreateAsync(client, cancellationToken);
+        return Results.Created($"/api/clients/{created.Id}", created);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
 }).RequireAuthorization();
 
 app.MapGet("/api/clients/registration-options", async (HttpContext context, UserManager<StaffUser> users, ClientBranchScopeService branchScopes, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
@@ -1067,6 +1075,7 @@ app.MapPost("/api/access/savings-accounts", async (HttpContext context, [FromBod
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "savings.create", cancellationToken);
     if (user is null) return Results.Forbid();
+    input.AccountNumber = "";
     var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
     return Results.Created($"/api/access/savings-accounts/{created.Id}", created);
 }).RequireAuthorization();
@@ -1290,15 +1299,26 @@ app.MapGet("/api/settings/savings-products/{id:guid}", async (HttpContext contex
     return item is null ? Results.NotFound() : Results.Ok(item);
 }).RequireAuthorization();
 
-app.MapPost("/api/settings/savings-products", async (HttpContext context, [FromBody] SavingsProduct input, [FromServices] SavingsProductService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/settings/savings-products", async (HttpContext context, [FromBody] SavingsProductRequest input, [FromServices] SavingsProductService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.create", cancellationToken);
     if (user is null) return Results.Forbid();
-    var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
-    return Results.Created($"/api/settings/savings-products/{created.Id}", created);
+    try
+    {
+        var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
+        return Results.Created($"/api/settings/savings-products/{created.Id}", created);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status409Conflict, detail: error.Message);
+    }
 }).RequireAuthorization();
 
-app.MapPut("/api/settings/savings-products/{id:guid}", async (HttpContext context, Guid id, [FromBody] SavingsProduct input, [FromServices] SavingsProductService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPut("/api/settings/savings-products/{id:guid}", async (HttpContext context, Guid id, [FromBody] SavingsProductRequest input, [FromServices] SavingsProductService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.edit", cancellationToken);
     if (user is null) return Results.Forbid();
@@ -1306,6 +1326,10 @@ app.MapPut("/api/settings/savings-products/{id:guid}", async (HttpContext contex
     {
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
         return Results.NoContent();
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
     }
     catch (InvalidOperationException error)
     {

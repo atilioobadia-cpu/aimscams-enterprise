@@ -12,6 +12,7 @@ import { PopupSelect } from './ui/PopupSelect';
 
 type Client = {
   id: string;
+  memberNo?: string | null;
   fullName: string;
   clientType: string;
   status: string;
@@ -37,7 +38,7 @@ export default function ClientsPreview() {
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const query = search.trim().toLocaleLowerCase();
   const filteredClients = clients.filter((client) => {
-    const matchesSearch = [client.fullName, client.referenceNo, client.phone, client.email]
+    const matchesSearch = [client.memberNo, client.fullName, client.referenceNo, client.phone, client.email]
       .some((value) => value?.toLocaleLowerCase().includes(query));
     return matchesSearch && (!type || client.clientType === type) && (!status || client.status === status);
   });
@@ -181,7 +182,7 @@ export default function ClientsPreview() {
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
                       <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
-                      {colVisible('Member ID') && <td>Not displayed</td>}
+                      {colVisible('Member ID') && <td>{c.memberNo || '—'}</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
                       {colVisible('National ID') && <td>Not displayed</td>}

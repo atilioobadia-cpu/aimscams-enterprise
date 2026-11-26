@@ -71,6 +71,10 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>
           <FormPopupSelect floatingMenu label="Policy *" value={policyId} disabled={registrationOptions.loading || policyOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading policies…' : policyOptions.length ? 'Select a policy' : 'No approved policies' }, ...policyOptions]} onChange={setPolicyId} />
+          <label className="client-preview-field">
+            <span className="client-preview-field-label">Member ID</span>
+            <input value="Pending" disabled aria-label="Member ID" />
+          </label>
           <label className="client-preview-field" htmlFor="client-joining-date"><span className="client-preview-field-label">Date of joining <span className="required-marker" aria-hidden="true">*</span></span><DatePicker id="client-joining-date" ariaLabel="Date of joining *" monthYearSelection required /></label>
           <ClientFormField label="Reference number" />
           <FormPopupSelect floatingMenu label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
