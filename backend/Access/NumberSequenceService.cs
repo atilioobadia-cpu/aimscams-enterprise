@@ -8,31 +8,50 @@ namespace Aimscams.Enterprise.Api.Access;
 /// </summary>
 public sealed class NumberSequenceService(EnterpriseDbContext db)
 {
-    public const string MemberPrefix = "9000";
+    public const string MemberPrefix = "9532";
+    public const string ReferencePrefix = "13";
     public const string SavingsAccountPrefix = "90000";
     public const string SavingsProductPrefix = "9200";
 
     private const int MemberDigits = 6;
+    private const int ReferenceDigits = 4;
     private const int SavingsAccountDigits = 7;
     private const int SavingsProductDigits = 6;
 
-    public async Task<string> NextMemberNoAsync(Guid institutionId, string? excluded, CancellationToken cancellationToken)
+    public async Task<string> NextMemberNoAsync(Guid institutionId, IReadOnlyCollection<string>? excluded, CancellationToken cancellationToken)
+    {
+        var values = await ClientIdentifierValuesAsync(institutionId, cancellationToken);
+        var next = NextValue(values, MemberPrefix, MemberDigits, excluded);
+        return Format(MemberPrefix, MemberDigits, next);
+    }
+
+    public async Task<string> NextReferenceNoAsync(Guid institutionId, IReadOnlyCollection<string>? excluded, CancellationToken cancellationToken)
+    {
+        var values = await ClientIdentifierValuesAsync(institutionId, cancellationToken);
+        var next = NextValue(values, ReferencePrefix, ReferenceDigits, excluded);
+        return Format(ReferencePrefix, ReferenceDigits, next);
+    }
+
+    public Task<bool> MemberNumberExistsAsync(Guid institutionId, string value, CancellationToken cancellationToken) =>
+        ClientNumberExistsAsync(institutionId, value, cancellationToken);
+
+    public Task<bool> ReferenceNumberExistsAsync(Guid institutionId, string value, CancellationToken cancellationToken) =>
+        ClientNumberExistsAsync(institutionId, value, cancellationToken);
+
+    public Task<bool> ClientNumberExistsAsync(Guid institutionId, string value, CancellationToken cancellationToken)
+    {
+        return db.Clients.AnyAsync(client => client.InstitutionId == institutionId &&
+            (client.MemberNo == value || client.ReferenceNo == value), cancellationToken);
+    }
+
+    private async Task<List<string?>> ClientIdentifierValuesAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         var clients = await db.Clients
             .AsNoTracking()
             .Where(client => client.InstitutionId == institutionId)
             .Select(client => new { client.MemberNo, client.ReferenceNo })
             .ToListAsync(cancellationToken);
-        var values = clients.SelectMany(client => new[] { client.MemberNo, client.ReferenceNo });
-
-        var next = NextValue(values, MemberPrefix, MemberDigits, excluded);
-        return Format(MemberPrefix, MemberDigits, next);
-    }
-
-    public async Task<bool> MemberNumberExistsAsync(Guid institutionId, string value, CancellationToken cancellationToken)
-    {
-        return await db.Clients.AnyAsync(client => client.InstitutionId == institutionId &&
-            (client.MemberNo == value || client.ReferenceNo == value), cancellationToken);
+        return clients.SelectMany(client => new[] { client.MemberNo, client.ReferenceNo }).ToList();
     }
 
     public async Task<string> NextSavingsAccountNumberAsync(Guid institutionId, string? excluded, CancellationToken cancellationToken)
@@ -43,7 +62,7 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
             .Select(account => account.AccountNumber)
             .ToListAsync(cancellationToken);
 
-        var next = NextValue(values, SavingsAccountPrefix, SavingsAccountDigits, excluded);
+        var next = NextValue(values, SavingsAccountPrefix, SavingsAccountDigits, AsExclusions(excluded));
         return Format(SavingsAccountPrefix, SavingsAccountDigits, next);
     }
 
@@ -61,7 +80,7 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
             .Select(product => product.AccountNumber)
             .ToListAsync(cancellationToken);
 
-        var next = NextValue(values, SavingsProductPrefix, SavingsProductDigits, excluded);
+        var next = NextValue(values, SavingsProductPrefix, SavingsProductDigits, AsExclusions(excluded));
         return Format(SavingsProductPrefix, SavingsProductDigits, next);
     }
 
@@ -71,13 +90,14 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
             product.AccountNumber == value, cancellationToken);
     }
 
-    private static long NextValue(IEnumerable<string?> values, string prefix, int digits, string? excluded)
+    private static long NextValue(IEnumerable<string?> values, string prefix, int digits, IReadOnlyCollection<string>? excluded)
     {
+        var excludedValues = excluded is null ? null : new HashSet<string>(excluded, StringComparer.Ordinal);
         var max = 0L;
         var limit = Pow10(digits) - 1;
         foreach (var value in values)
         {
-            if (string.IsNullOrWhiteSpace(value) || string.Equals(value, excluded, StringComparison.Ordinal)) continue;
+            if (string.IsNullOrWhiteSpace(value) || (excludedValues?.Contains(value) ?? false)) continue;
             if (!value.StartsWith(prefix, StringComparison.Ordinal)) continue;
             var suffix = value[prefix.Length..];
             if (suffix.Length != digits || !suffix.All(char.IsDigit)) continue;
@@ -87,6 +107,9 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
             throw new InvalidOperationException($"The {prefix} sequence is exhausted.");
         return max + 1;
     }
+
+    private static IReadOnlyCollection<string>? AsExclusions(string? excluded) =>
+        excluded is null ? null : new[] { excluded };
 
     private static string Format(string prefix, int digits, long value) =>
         prefix + value.ToString("D" + digits);

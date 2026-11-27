@@ -106,6 +106,16 @@ public class DashboardEndpointTests
                 PrincipalAmountMinor = 100_000,
                 DisbursedAt = DateTimeOffset.UtcNow.AddDays(-1),
             });
+            db.LoanAccounts.Add(new LoanAccount
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                AccountNumber = "ACC-REPORT",
+                ClientId = clientId,
+                ProductName = "Emergency",
+                Balance = 1234.56m,
+                OverdueDays = 2,
+            });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -120,6 +130,12 @@ public class DashboardEndpointTests
         Assert.Equal("1", report.Metrics["totalMembers"].Value);
         Assert.Equal("1", report.Metrics["activeMembers"].Value);
         Assert.Equal("100000", report.Metrics["amountDisbursedMinor"].Value);
+        Assert.Equal("ready", report.Metrics["outstandingLoanPrincipal"].State);
+        Assert.Equal("123456", report.Metrics["outstandingLoanPrincipal"].Value);
+        Assert.Equal("minor-units", report.Metrics["outstandingLoanPrincipal"].Format);
+        Assert.Equal("ready", report.Metrics["principalInArrears"].State);
+        Assert.Equal("123456", report.Metrics["principalInArrears"].Value);
+        Assert.Equal("minor-units", report.Metrics["principalInArrears"].Format);
         Assert.Equal("ready", report.Charts["memberGrowth"].State);
         Assert.Equal("unavailable", report.Charts["fundsInVsFundsOut"].State);
         Assert.False(string.IsNullOrWhiteSpace(report.Charts["fundsInVsFundsOut"].Reason));

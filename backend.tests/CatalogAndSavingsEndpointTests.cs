@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Linq;
 using System.Security.Claims;
+using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Builder;
@@ -66,7 +68,12 @@ public class CatalogAndSavingsEndpointTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<Guid> SeedMembershipPolicy(IServiceScope scope, Guid institutionId)
+    private static async Task<Guid> SeedMembershipPolicy(
+        IServiceScope scope,
+        Guid institutionId,
+        string name = "Test individual policy",
+        string memberType = "Individual",
+        string status = "Approved")
     {
         var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
         var policyId = Guid.NewGuid();
@@ -74,13 +81,80 @@ public class CatalogAndSavingsEndpointTests
         {
             Id = policyId,
             InstitutionId = institutionId,
-            Code = "TEST-INDIVIDUAL",
-            Name = "Test individual policy",
-            Status = "Approved",
-            MemberType = "Individual",
+            Code = $"TEST-{memberType.ToUpperInvariant()}",
+            Name = name,
+            Status = status,
+            MemberType = memberType,
         });
         await db.SaveChangesAsync();
         return policyId;
+    }
+
+    private static async Task SeedBranchScopedUser(
+        IServiceScope scope,
+        Guid userId,
+        Guid institutionId,
+        Guid branchId,
+        params string[] permissions)
+    {
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var roleId = Guid.NewGuid();
+        db.Users.Add(new StaffUser
+        {
+            Id = userId,
+            InstitutionId = institutionId,
+            NormalizedUserName = "TEST",
+            HasAccessToAllBranches = true,
+        });
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        foreach (var permission in permissions)
+        {
+            db.RoleAccessGrants.Add(new RoleAccessGrant
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                InstitutionId = institutionId,
+                InstitutionWide = false,
+                BranchId = branchId,
+                Permission = permission,
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<Guid> SeedClient(
+        IServiceScope scope,
+        Guid institutionId,
+        Guid branchId,
+        Guid? membershipPolicyId,
+        string clientType,
+        string fullName,
+        Guid? groupId = null)
+    {
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var clientId = Guid.NewGuid();
+        db.Clients.Add(new Client
+        {
+            Id = clientId,
+            InstitutionId = institutionId,
+            BranchId = branchId,
+            MembershipPolicyId = membershipPolicyId,
+            ClientType = clientType,
+            ReferenceNo = $"SYNTHETIC-{clientId:N}",
+            MemberNo = $"SYN-{clientId:N}",
+            FullName = fullName,
+            GroupId = groupId,
+        });
+        await db.SaveChangesAsync();
+        return clientId;
+    }
+
+    private static async Task AssertBadRequestWithMessageAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(payload.RootElement.TryGetProperty("message", out var message));
+        Assert.False(string.IsNullOrWhiteSpace(message.GetString()));
     }
 
     [Fact]
@@ -120,7 +194,9 @@ public class CatalogAndSavingsEndpointTests
         var saved = await created.Content.ReadFromJsonAsync<Client>();
         Assert.NotNull(saved);
         Assert.Equal(institutionId, saved.InstitutionId);
-        Assert.Equal("TEST-CLIENT-001", saved.ReferenceNo);
+        Assert.Equal("9532000001", saved.MemberNo);
+        Assert.Equal("130001", saved.ReferenceNo);
+        Assert.NotEqual("TEST-CLIENT-001", saved.ReferenceNo);
         var persisted = await editorClient.GetFromJsonAsync<List<Client>>("/api/clients");
         Assert.NotNull(persisted);
         Assert.Contains(persisted, client => client.Id == saved.Id);
@@ -459,11 +535,14 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.Created, firstClientResponse.StatusCode);
         var firstClient = await firstClientResponse.Content.ReadFromJsonAsync<Client>();
         Assert.NotNull(firstClient);
-        Assert.Equal("9000000001", firstClient.MemberNo);
+        Assert.Equal("9532000001", firstClient.MemberNo);
+        Assert.Equal("130001", firstClient.ReferenceNo);
         Assert.NotEqual("CLIENT-SUPPLIED", firstClient.MemberNo);
+        Assert.NotEqual("SYN-REF-1", firstClient.ReferenceNo);
         var persistedClients = await client.GetFromJsonAsync<List<Client>>("/api/clients");
         Assert.NotNull(persistedClients);
-        Assert.Contains(persistedClients, item => item.Id == firstClient.Id && item.MemberNo == "9000000001");
+        Assert.Contains(persistedClients, item => item.Id == firstClient.Id &&
+            item.MemberNo == "9532000001" && item.ReferenceNo == "130001");
 
         var secondClientResponse = await client.PostAsJsonAsync("/api/clients", new Client
         {
@@ -475,7 +554,9 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.Created, secondClientResponse.StatusCode);
         var secondClient = await secondClientResponse.Content.ReadFromJsonAsync<Client>();
         Assert.NotNull(secondClient);
-        Assert.Equal("9000000002", secondClient.MemberNo);
+        Assert.Equal("9532000002", secondClient.MemberNo);
+        Assert.Equal("130002", secondClient.ReferenceNo);
+        Assert.NotEqual("SYN-REF-2", secondClient.ReferenceNo);
 
         var firstAccountResponse = await client.PostAsJsonAsync("/api/access/savings-accounts", new SavingsAccount
         {
@@ -524,5 +605,306 @@ public class CatalogAndSavingsEndpointTests
             new SavingsAccount { AccountNumber = "SAV-BLOCKED" });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Client_registration_options_return_scoped_branches_policies_groups_and_identifier_previews()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var otherInstitution = Guid.NewGuid();
+        var allowedBranchId = Guid.NewGuid();
+        var deniedBranchId = Guid.NewGuid();
+        var otherBranchId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid individualPolicyId;
+        Guid groupPolicyId;
+        Guid draftPolicyId;
+        Guid allowedGroupId;
+        Guid deniedGroupId;
+        Guid otherGroupId;
+        Guid individualClientId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedBranchScopedUser(scope, userId, institution, allowedBranchId, "clients.edit", "clients.view");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Branches.AddRange(
+                new Branch
+                {
+                    Id = allowedBranchId,
+                    InstitutionId = institution,
+                    Name = "Allowed synthetic branch",
+                    Code = "ALLOW",
+                    IsActive = true,
+                    IsDefault = true,
+                },
+                new Branch
+                {
+                    Id = deniedBranchId,
+                    InstitutionId = institution,
+                    Name = "Denied synthetic branch",
+                    Code = "DENY",
+                    IsActive = true,
+                },
+                new Branch
+                {
+                    Id = otherBranchId,
+                    InstitutionId = otherInstitution,
+                    Name = "Other institution branch",
+                    Code = "OTHER",
+                    IsActive = true,
+                });
+            await db.SaveChangesAsync();
+
+            individualPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic individual policy", "Individual");
+            groupPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic group policy", "Group");
+            draftPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic draft policy", "Individual", "Draft");
+            allowedGroupId = await SeedClient(scope, institution, allowedBranchId, groupPolicyId, "GROUP", "Allowed synthetic group");
+            deniedGroupId = await SeedClient(scope, institution, deniedBranchId, groupPolicyId, "GROUP", "Denied synthetic group");
+            otherGroupId = await SeedClient(scope, otherInstitution, otherBranchId, groupPolicyId, "GROUP", "Other institution group");
+            individualClientId = await SeedClient(scope, institution, allowedBranchId, individualPolicyId, "INDIVIDUAL", "Synthetic individual client");
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.GetAsync("/api/clients/registration-options");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = payload.RootElement;
+
+        var branchIds = root.GetProperty("branches").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid()).ToList();
+        Assert.Contains(allowedBranchId, branchIds);
+        Assert.DoesNotContain(deniedBranchId, branchIds);
+        Assert.DoesNotContain(otherBranchId, branchIds);
+
+        var policies = root.GetProperty("membershipPolicies").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("id").GetGuid(), item => item.GetProperty("memberType").GetString());
+        Assert.Equal("Individual", policies[individualPolicyId]);
+        Assert.Equal("Group", policies[groupPolicyId]);
+        Assert.DoesNotContain(draftPolicyId, policies.Keys);
+
+        var groups = root.GetProperty("groups").EnumerateArray().ToList();
+        var groupIds = groups.Select(item => item.GetProperty("id").GetGuid()).ToList();
+        Assert.Contains(allowedGroupId, groupIds);
+        Assert.DoesNotContain(deniedGroupId, groupIds);
+        Assert.DoesNotContain(otherGroupId, groupIds);
+        Assert.DoesNotContain(individualClientId, groupIds);
+        var allowedGroup = groups.Single(item => item.GetProperty("id").GetGuid() == allowedGroupId);
+        Assert.Equal("Allowed synthetic group", allowedGroup.GetProperty("name").GetString());
+
+        Assert.Equal("9532000001", root.GetProperty("nextMemberNo").GetString());
+        Assert.Equal("130001", root.GetProperty("nextReferenceNo").GetString());
+    }
+
+    [Fact]
+    public async Task Client_registration_accepts_individual_and_group_clients_and_ignores_supplied_identifiers()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid individualPolicyId;
+        Guid groupPolicyId;
+        Guid persistedGroupId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution, "clients.view", "clients.edit");
+            individualPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic individual policy", "Individual");
+            groupPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic group policy", "Group");
+            persistedGroupId = await SeedClient(scope, institution, Guid.NewGuid(), groupPolicyId, "GROUP", "Persisted synthetic group");
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var individualResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            MemberNo = "SUPPLIED-MEMBER",
+            ReferenceNo = "SUPPLIED-REF",
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic individual member",
+            MembershipPolicyId = individualPolicyId,
+        });
+        Assert.Equal(HttpStatusCode.Created, individualResponse.StatusCode);
+        var individual = await individualResponse.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(individual);
+        Assert.Equal("INDIVIDUAL", individual.ClientType);
+        Assert.Equal("9532000001", individual.MemberNo);
+        Assert.Equal("130001", individual.ReferenceNo);
+        Assert.NotEqual("SUPPLIED-MEMBER", individual.MemberNo);
+        Assert.NotEqual("SUPPLIED-REF", individual.ReferenceNo);
+
+        var groupResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            MemberNo = "SUPPLIED-GROUP-MEMBER",
+            ReferenceNo = "SUPPLIED-GROUP-REF",
+            ClientType = "group",
+            FullName = "Synthetic group member",
+            MembershipPolicyId = groupPolicyId,
+            GroupId = persistedGroupId,
+        });
+        Assert.Equal(HttpStatusCode.Created, groupResponse.StatusCode);
+        var group = await groupResponse.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(group);
+        Assert.Equal("GROUP", group.ClientType);
+        Assert.Equal("9532000002", group.MemberNo);
+        Assert.Equal("130002", group.ReferenceNo);
+        Assert.Equal(persistedGroupId, group.GroupId);
+        Assert.NotEqual("SUPPLIED-GROUP-MEMBER", group.MemberNo);
+        Assert.NotEqual("SUPPLIED-GROUP-REF", group.ReferenceNo);
+    }
+
+    [Fact]
+    public async Task Client_registration_rejects_policy_mismatch_and_unknown_client_type()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid individualPolicyId;
+        Guid groupPolicyId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution, "clients.view", "clients.edit");
+            individualPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic individual policy", "Individual");
+            groupPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic group policy", "Group");
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var individualMismatch = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic mismatch individual",
+            MembershipPolicyId = groupPolicyId,
+        });
+        await AssertBadRequestWithMessageAsync(individualMismatch);
+
+        var groupMismatch = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            ClientType = "GROUP",
+            FullName = "Synthetic mismatch group",
+            MembershipPolicyId = individualPolicyId,
+        });
+        await AssertBadRequestWithMessageAsync(groupMismatch);
+
+        var unknownType = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            ClientType = "SYNTHETIC-UNKNOWN",
+            FullName = "Synthetic unknown type",
+            MembershipPolicyId = individualPolicyId,
+        });
+        await AssertBadRequestWithMessageAsync(unknownType);
+
+        var clients = await client.GetFromJsonAsync<List<Client>>("/api/clients");
+        Assert.NotNull(clients);
+        Assert.Empty(clients);
+    }
+
+    [Fact]
+    public async Task Client_registration_validates_group_id_within_branch_and_institution_scope()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var otherInstitution = Guid.NewGuid();
+        var allowedBranchId = Guid.NewGuid();
+        var deniedBranchId = Guid.NewGuid();
+        var otherBranchId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid individualPolicyId;
+        Guid groupPolicyId;
+        Guid otherIndividualPolicyId;
+        Guid allowedGroupId;
+        Guid deniedGroupId;
+        Guid otherGroupId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedBranchScopedUser(scope, userId, institution, allowedBranchId, "clients.edit", "clients.view");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Branches.AddRange(
+                new Branch { Id = allowedBranchId, InstitutionId = institution, Name = "Allowed branch", Code = "ALLOW", IsActive = true },
+                new Branch { Id = deniedBranchId, InstitutionId = institution, Name = "Denied branch", Code = "DENY", IsActive = true },
+                new Branch { Id = otherBranchId, InstitutionId = otherInstitution, Name = "Other branch", Code = "OTHER", IsActive = true });
+            await db.SaveChangesAsync();
+
+            individualPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic individual policy", "Individual");
+            groupPolicyId = await SeedMembershipPolicy(scope, institution, "Synthetic group policy", "Group");
+            otherIndividualPolicyId = await SeedMembershipPolicy(scope, otherInstitution, "Other individual policy", "Individual");
+            var otherGroupPolicyId = await SeedMembershipPolicy(scope, otherInstitution, "Other group policy", "Group");
+            allowedGroupId = await SeedClient(scope, institution, allowedBranchId, groupPolicyId, "GROUP", "Allowed synthetic group");
+            deniedGroupId = await SeedClient(scope, institution, deniedBranchId, groupPolicyId, "GROUP", "Denied synthetic group");
+            otherGroupId = await SeedClient(scope, otherInstitution, otherBranchId, otherGroupPolicyId, "GROUP", "Other institution group");
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var validGroupResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = allowedBranchId,
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic member with valid group",
+            MembershipPolicyId = individualPolicyId,
+            GroupId = allowedGroupId,
+        });
+        Assert.Equal(HttpStatusCode.Created, validGroupResponse.StatusCode);
+        var validGroupMember = await validGroupResponse.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(validGroupMember);
+        Assert.Equal(allowedGroupId, validGroupMember.GroupId);
+
+        var deniedGroupResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = allowedBranchId,
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic member with denied group",
+            MembershipPolicyId = individualPolicyId,
+            GroupId = deniedGroupId,
+        });
+        await AssertBadRequestWithMessageAsync(deniedGroupResponse);
+
+        var otherInstitutionGroupResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = allowedBranchId,
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic member with other institution group",
+            MembershipPolicyId = individualPolicyId,
+            GroupId = otherGroupId,
+        });
+        await AssertBadRequestWithMessageAsync(otherInstitutionGroupResponse);
+
+        var missingGroupResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = allowedBranchId,
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic member with missing group",
+            MembershipPolicyId = individualPolicyId,
+            GroupId = Guid.NewGuid(),
+        });
+        await AssertBadRequestWithMessageAsync(missingGroupResponse);
+
+        var deniedBranchResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = deniedBranchId,
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic member in denied branch",
+            MembershipPolicyId = individualPolicyId,
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, deniedBranchResponse.StatusCode);
+
+        var otherInstitutionPolicyResponse = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = allowedBranchId,
+            ClientType = "INDIVIDUAL",
+            FullName = "Synthetic member with other institution policy",
+            MembershipPolicyId = otherIndividualPolicyId,
+        });
+        await AssertBadRequestWithMessageAsync(otherInstitutionPolicyResponse);
+
+        var clients = await client.GetFromJsonAsync<List<Client>>("/api/clients");
+        Assert.NotNull(clients);
+        Assert.Contains(clients, item => item.Id == validGroupMember.Id);
+        Assert.DoesNotContain(clients, item => item.Id == deniedGroupId);
+        Assert.DoesNotContain(clients, item => item.Id == otherGroupId);
     }
 }

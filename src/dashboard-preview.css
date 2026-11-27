@@ -998,11 +998,21 @@ input[type="checkbox"] {
   stroke: var(--color-border);
   stroke-width: 1;
 }
+.dashboard-chart-axis {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+}
+.dashboard-chart-axis-label {
+  fill: var(--color-text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
 .dashboard-line-svg {
   min-width: 100%;
   max-height: 260px;
 }
-.dashboard-line-svg .dashboard-chart-label {
+.dashboard-line-svg .dashboard-chart-label,
+.dashboard-line-svg .dashboard-chart-axis-label {
   fill: var(--color-text-muted);
   font-size: 10px;
 }

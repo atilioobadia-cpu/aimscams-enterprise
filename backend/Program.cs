@@ -515,10 +515,43 @@ app.MapPost("/api/clients", async (HttpContext context, Client client, ClientSer
     var scope = await branchScopes.GetAsync(user, "clients.edit", cancellationToken);
     if (scope is null) return Results.Forbid();
     if (!scope.Allows(client.BranchId)) return Results.Forbid();
-    if (client.MembershipPolicyId is null || !await db.MembershipPolicies.AsNoTracking().AnyAsync(
-            policy => policy.Id == client.MembershipPolicyId && policy.InstitutionId == user.InstitutionId && (policy.Status == "Active" || policy.Status == "Approved"),
-            cancellationToken))
-        return Results.BadRequest(new { message = "Select an active membership policy." });
+
+    var clientType = (client.ClientType ?? "").Trim().ToUpperInvariant();
+    var requiredMemberType = clientType switch
+    {
+        "INDIVIDUAL" => "Individual",
+        "GROUP" => "Group",
+        _ => null
+    };
+    if (requiredMemberType is null)
+        return Results.BadRequest(new { message = "Select a valid client type." });
+
+    var policy = await db.MembershipPolicies.AsNoTracking().FirstOrDefaultAsync(
+        candidate => candidate.Id == client.MembershipPolicyId &&
+                     candidate.InstitutionId == user.InstitutionId &&
+                     (candidate.Status == "Active" || candidate.Status == "Approved"),
+        cancellationToken);
+    if (policy is null || !string.Equals(policy.MemberType?.Trim(), requiredMemberType, StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { message = "The selected policy does not match the client type." });
+
+    if (client.GroupId.HasValue)
+    {
+        var groupId = client.GroupId.Value;
+        var groupPolicyIds = await db.MembershipPolicies.AsNoTracking()
+            .Where(candidate => candidate.InstitutionId == user.InstitutionId && candidate.MemberType == "Group")
+            .Select(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
+        var groupExists = await db.Clients.AsNoTracking().AnyAsync(
+            candidate => candidate.Id == groupId &&
+                         candidate.InstitutionId == user.InstitutionId &&
+                         groupPolicyIds.Contains(candidate.MembershipPolicyId ?? Guid.Empty) &&
+                         (scope.AllBranches || (candidate.BranchId.HasValue && scope.BranchIds.Contains(candidate.BranchId.Value))),
+            cancellationToken);
+        if (!groupExists)
+            return Results.BadRequest(new { message = "Select a valid group." });
+    }
+
+    client.ClientType = clientType;
     client.InstitutionId = user.InstitutionId;
     try
     {
@@ -527,11 +560,11 @@ app.MapPost("/api/clients", async (HttpContext context, Client client, ClientSer
     }
     catch (ArgumentException error)
     {
-        return Results.BadRequest(new { error = error.Message });
+        return Results.BadRequest(new { message = error.Message });
     }
 }).RequireAuthorization();
 
-app.MapGet("/api/clients/registration-options", async (HttpContext context, UserManager<StaffUser> users, ClientBranchScopeService branchScopes, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients/registration-options", async (HttpContext context, UserManager<StaffUser> users, ClientBranchScopeService branchScopes, RoleGrantReader grants, EnterpriseDbContext db, NumberSequenceService sequences, CancellationToken cancellationToken) =>
 {
     var identity = context.User.Identity as ClaimsIdentity;
     if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId)) return Results.Forbid();
@@ -546,7 +579,19 @@ app.MapGet("/api/clients/registration-options", async (HttpContext context, User
     var policies = await db.MembershipPolicies.AsNoTracking()
         .Where(policy => policy.InstitutionId == user.InstitutionId && (policy.Status == "Active" || policy.Status == "Approved"))
         .OrderBy(policy => policy.Name).ToListAsync(cancellationToken);
-    return Results.Ok(new ClientRegistrationOptions(branches, policies));
+    var groupPolicyIds = await db.MembershipPolicies.AsNoTracking()
+        .Where(policy => policy.InstitutionId == user.InstitutionId && policy.MemberType == "Group")
+        .Select(policy => policy.Id)
+        .ToListAsync(cancellationToken);
+    var groupQuery = db.Clients.AsNoTracking()
+        .Where(client => client.InstitutionId == user.InstitutionId &&
+                         groupPolicyIds.Contains(client.MembershipPolicyId ?? Guid.Empty) &&
+                         (scope.AllBranches || (client.BranchId.HasValue && scope.BranchIds.Contains(client.BranchId.Value))));
+    var groups = await groupQuery.OrderBy(client => client.FullName)
+        .Select(client => new ClientGroupOption(client.Id, client.FullName)).ToListAsync(cancellationToken);
+    var nextMemberNo = await sequences.NextMemberNoAsync(user.InstitutionId, null, cancellationToken);
+    var nextReferenceNo = await sequences.NextReferenceNoAsync(user.InstitutionId, null, cancellationToken);
+    return Results.Ok(new ClientRegistrationOptions(branches, policies, groups, nextMemberNo, nextReferenceNo));
 }).RequireAuthorization();
 
 app.MapGet("/api/settings/membership-policies", async (HttpContext context, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>

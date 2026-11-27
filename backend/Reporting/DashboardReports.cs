@@ -37,6 +37,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
 
     private sealed record ClientRow(DateTimeOffset JoinedAt, string Status);
     private sealed record LoanRow(DateTimeOffset? DisbursedAt, long PrincipalAmountMinor, string Status, Guid? ClientId, string Product, int TermMonths);
+    private sealed record LoanAccountRow(decimal Balance, int OverdueDays);
     private sealed record ApplicationStageRow(string Stage);
 
     public async Task<DashboardReport?> ReadAsync(Guid userId, CancellationToken cancellationToken, Guid? branchId = null, string? product = null, DateTimeOffset? startDate = null, DateTimeOffset? endDate = null, string? clientType = null)
@@ -106,6 +107,20 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             .Distinct()
             .LongCountAsync(cancellationToken);
 
+        // The owner-approved current-balance basis uses the same client scope as
+        // clientsWithOverdueLoanAccounts. Positive balances follow the existing
+        // loan outstanding report precedent.
+        var loanAccounts = await db.LoanAccounts.AsNoTracking()
+            .Where(account => account.InstitutionId == institutionId && filteredClientIdSet.Contains(account.ClientId))
+            .Select(account => new LoanAccountRow(account.Balance, account.OverdueDays))
+            .ToListAsync(cancellationToken);
+        var outstandingLoanPrincipal = ToMinorUnits(loanAccounts
+            .Where(account => account.Balance > 0m)
+            .Aggregate(0m, (total, account) => checked(total + account.Balance)));
+        var principalInArrears = ToMinorUnits(loanAccounts
+            .Where(account => account.Balance > 0m && account.OverdueDays > 0)
+            .Aggregate(0m, (total, account) => checked(total + account.Balance)));
+
         var activeLoanMembers = scopedLoans
             .Where(loan => loan.Status == "ACTIVE" && loan.ClientId.HasValue && filteredClientIdSet.Contains(loan.ClientId.Value))
             .Select(loan => loan.ClientId!.Value)
@@ -132,6 +147,8 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ["newMembersThisMonth"] = ReadyCount(clients.Count(client => client.JoinedAt >= monthStart)),
             ["membersWithActiveLoans"] = ReadyCount(activeLoanMembers),
             ["clientsWithOverdueLoanAccounts"] = ReadyCount(overdueLoanClients),
+            ["outstandingLoanPrincipal"] = Ready(outstandingLoanPrincipal, "minor-units"),
+            ["principalInArrears"] = Ready(principalInArrears, "minor-units"),
             ["loansDisbursed"] = ReadyCount(disbursedLoans.Count),
             ["amountDisbursedMinor"] = Ready(disbursedLoans.Aggregate(0L, (total, loan) => checked(total + loan.PrincipalAmountMinor)), "minor-units"),
             ["loanApplicationsRecorded"] = ReadyCount(loanApplicationsRecorded),
@@ -253,7 +270,8 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         var labels = buckets.Select(b => b.Label).ToArray();
         var amounts = buckets.Select(b => Digits(disbursedLoans.Where(l => InBucket(l.DisbursedAt!.Value.UtcDateTime, b)).Aggregate(0L, (total, loan) => checked(total + loan.PrincipalAmountMinor)))).ToArray();
         var counts = buckets.Select(b => Digits(disbursedLoans.LongCount(l => InBucket(l.DisbursedAt!.Value.UtcDateTime, b)))).ToArray();
-        return ReadyChart("bar", labels,
+        if (disbursedLoans.Count == 0) return EmptyChart("line");
+        return ReadyChart("line", labels,
         [
             new DashboardSeries("Disbursed amount", amounts, "minor-units", Teal),
             new DashboardSeries("Disbursement count", counts, "count", Terracotta),
@@ -300,6 +318,9 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
     private static DashboardChart UnavailableChart(string kind, string reason) => new(kind, "unavailable", [], [], "Not available", reason);
 
     private static string Digits(long value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static long ToMinorUnits(decimal majorCurrency) =>
+        checked((long)decimal.Round(majorCurrency * 100m, 0, MidpointRounding.AwayFromZero));
 
     private static bool InBucket(DateTime value, MonthBucket bucket) =>
         value.Year == bucket.Year && value.Month == bucket.Month && value <= bucket.CutoffUtc;

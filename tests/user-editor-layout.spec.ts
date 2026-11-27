@@ -79,9 +79,12 @@ test('user register paginates ten rows and edit opens a dismissible dialog', asy
   await expect(page.getByRole('row')).toHaveCount(3);
   await page.getByRole('button', { name: 'Previous page' }).click();
   await chooseRowAction(page, 'Actions for user user0@example.invalid', 'Edit user user0@example.invalid');
-  await expect(page.getByRole('dialog', { name: 'Edit user' })).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Edit user' });
+  await expect(dialog).toBeVisible();
+  // Confirm the modal's focus and Escape setup has run before dismissing it.
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Edit user' })).not.toBeVisible();
+  await expect(dialog).not.toBeVisible();
 });
 
 test('user dialog stays centered when its header is dragged and remains dismissible', async ({ page }, testInfo) => {
@@ -93,6 +96,11 @@ test('user dialog stays centered when its header is dragged and remains dismissi
   await page.goto('/settings/administrator');
   await page.getByRole('button', { name: 'New user' }).click();
   const dialog = page.getByRole('dialog', { name: 'New user' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  // A late webfont swap changes the dialog's height and therefore its centred
+  // position; wait for fonts before treating a box change as dialog movement.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const initial = await dialog.boundingBox();
   expect(initial).not.toBeNull();
   if (!initial) throw new Error('Dialog did not render.');

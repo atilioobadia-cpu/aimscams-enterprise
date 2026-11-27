@@ -16,6 +16,7 @@ const bannedTexts = [
   'Showing records in your granted branch scope.',
   'Unavailable in the current data model',
   'integer minor units',
+  'Data unavailable',
 ];
 
 test('dashboard renders clean layout without banned text', async ({ page }, testInfo) => {
@@ -47,7 +48,9 @@ test('dashboard renders clean layout without banned text', async ({ page }, test
   await page.getByRole('tab', { name: 'Loans' }).click();
   await expect(page.getByRole('heading', { name: 'Disbursements by Product' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Loan Application Stages' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Loan Transactions Amount: Disbursements vs Repayments' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan Disbursement Trends' })).toBeVisible();
+  const trendPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Loan Disbursement Trends' }) });
+  await expect(trendPanel).toContainText('No trend data');
   await expect(page.getByRole('heading', { name: 'Loan Product Insights' })).toBeVisible();
 
   expect(errors).toEqual([]);
@@ -62,6 +65,8 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
     draft.metrics.newMembersThisMonth.value = '2';
     draft.metrics.loansDisbursed.value = '3';
     draft.metrics.amountDisbursedMinor.value = '123456700';
+    draft.metrics.outstandingLoanPrincipal.value = '987654321';
+    draft.metrics.principalInArrears.value = '123456700';
     draft.metrics.loanApplicationsRecorded.value = '5';
     draft.metrics.membersWithActiveLoans.value = '4';
     draft.charts.memberGrowth = {
@@ -73,11 +78,11 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
       ],
       emptyMessage: null,
     };
-    draft.charts.loanTransactionsAmount = {
-      kind: 'bar', state: 'ready', labels: ['Dec', 'Jan', 'Feb'],
+    draft.charts.loanDisbursementTrends = {
+      kind: 'line', state: 'ready', labels: ['Dec', 'Jan', 'Feb'],
       series: [
-        { label: 'Disbursements', values: ['10000000', '25000000', '5000000'], format: 'minor-units', color: '#0F766E' },
-        { label: 'Repayments', values: ['1', '2', '0'], format: 'count', color: '#C45B45' },
+        { label: 'Disbursed amount', values: ['10000000', '25000000', '5000000'], format: 'minor-units', color: '#0F766E' },
+        { label: 'Disbursement count', values: ['1', '2', '0'], format: 'count', color: '#C45B45' },
       ],
       emptyMessage: null,
     };
@@ -87,36 +92,32 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
 
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' }).locator('.dashboard-metric-value')).toHaveText('12');
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Clients in arrears' }).locator('.dashboard-metric-value')).toHaveText('0');
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Outstanding loan principal' }).locator('.dashboard-metric-value')).toHaveText('TZS 9,876,543.21');
+  await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Principal in arrears' }).locator('.dashboard-metric-value')).toHaveText('TZS 1,234,567');
 
   await page.getByRole('tab', { name: 'Members' }).click();
-  await expect(page.locator('[aria-label="Registered Users Over Time chart"]')).toBeVisible();
+  const memberChart = page.getByRole('img', { name: 'Registered Users Over Time chart' });
+  await expect(memberChart).toBeVisible();
+  await expect(memberChart.locator('text.dashboard-chart-axis-label')).toHaveText(['12', '8', '4', '0']);
   await expect(page.getByRole('heading', { name: 'New vs Recurring Members' })).toBeVisible();
-  await expect(page.locator('.dashboard-chart-panel').filter({ has: page.getByRole('heading', { name: 'New vs Recurring Members' }) })).toContainText('Data unavailable');
+  await expect(page.locator('.dashboard-chart-panel').filter({ has: page.getByRole('heading', { name: 'New vs Recurring Members' }) })).toContainText('No chart data');
 
   await page.getByRole('tab', { name: 'Loans' }).click();
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Loans disbursed' }).locator('.dashboard-metric-value')).toHaveText('3');
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Amount disbursed' }).locator('.dashboard-metric-value')).toHaveText('TZS 1,234,567');
-  const chartTitle = 'Loan Transactions Amount: Disbursements vs Repayments chart';
-  await expect(page.locator(`[aria-label="${chartTitle}"]`)).toBeVisible();
-  const chart = page.getByRole('img', { name: chartTitle });
-  const groups = chart.locator('.dashboard-chart-group');
-  await expect(groups).toHaveCount(3);
-  for (const [index, period, amount, compact, count] of [
-    [0, 'Dec', '100,000', '100K', '1'],
-    [1, 'Jan', '250,000', '250K', '2'],
-    [2, 'Feb', '50,000', '50K', '0'],
-  ] as const) {
-    const group = groups.nth(index);
-    await expect(group.locator('.dashboard-chart-bar-wrap')).toHaveCount(1);
-    await expect(group.locator('.dashboard-chart-bar-wrap')).toHaveAttribute(
-      'title', `${period} · Disbursements: TZS ${amount} · Repayments: ${count}`,
-    );
-    await expect(group.locator('.dashboard-chart-bar-value')).toHaveText(compact);
-    await expect(group.getByText(`Repayments: ${count}`, { exact: true })).toBeVisible();
-  }
-  const values = page.getByRole('table', { name: 'Loan Transactions Amount: Disbursements vs Repayments values' });
-  await expect(values).toContainText('TZS 100,000');
-  await expect(values).toContainText('Repayments');
+  const chart = page.getByRole('img', { name: 'Loan Disbursement Trends chart' });
+  await expect(chart).toBeVisible();
+  await expect(chart.locator('text.dashboard-chart-label')).toHaveText(['Dec', 'Jan', 'Feb']);
+  await expect(chart.locator('text.dashboard-chart-axis-label')).toHaveText(['250K', '166K', '83K', '0']);
+  await expect(chart.locator('line.dashboard-chart-axis')).toHaveCount(2);
+  await expect(chart.locator('line.dashboard-chart-gridline')).toHaveCount(4);
+  await expect(chart.locator('polyline')).toHaveCount(2);
+  const points = chart.locator('circle[tabindex="0"]');
+  await expect(points).toHaveCount(6);
+  await expect(chart.locator('circle[aria-label="Disbursed amount, Dec: TZS 100,000"]')).toHaveCount(1);
+  await expect(chart.locator('circle[aria-label="Disbursement count, Dec: 1"]')).toHaveCount(1);
+  await expect(chart.locator('circle[aria-label="Disbursed amount, Jan: TZS 250,000"]')).toHaveCount(1);
+  await expect(chart.locator('circle[aria-label="Disbursement count, Jan: 2"]')).toHaveCount(1);
 
   await page.getByRole('tab', { name: 'Overview' }).click();
   await expect(page.getByRole('heading', { name: 'Funds In vs Funds Out' })).toBeVisible();
@@ -135,24 +136,49 @@ test('distinguishes unavailable charts from an empty scoped report', async ({ pa
   const report = emptyDashboardReport();
   const unavailable = {
     kind: 'bar', state: 'unavailable', labels: [], series: [],
-    emptyMessage: 'Data unavailable', reason: 'Synthetic unavailable reason',
+    emptyMessage: 'No chart data', reason: 'Synthetic unavailable reason',
   };
   Object.assign(report.charts.fundsInVsFundsOut, unavailable);
   await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
   await page.goto('/dashboard');
   const unavailablePanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Funds In vs Funds Out' }) });
   const emptyPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Total Savings, Shares & Loans' }) });
-  await expect(unavailablePanel).toContainText('Data unavailable');
+  await expect(unavailablePanel).toContainText('No chart data');
   await expect(unavailablePanel).not.toContainText('0');
   await expect(emptyPanel).toContainText('0');
   await expect(emptyPanel.getByRole('status', { name: '0 records' })).toBeVisible();
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' })).toContainText('0');
 });
 
+test('shows no trend state for an all-zero ready line chart', async ({ page }, testInfo) => {
+  await mockSignedIn(page);
+  const report = reportFixture((draft) => {
+    draft.charts.loanDisbursementTrends = {
+      kind: 'line', state: 'ready', labels: ['Jan', 'Feb'],
+      series: [
+        { label: 'Disbursed amount', values: ['0', '0'], format: 'minor-units', color: null },
+        { label: 'Disbursement count', values: ['0', '0'], format: 'count', color: null },
+      ],
+      emptyMessage: null,
+    };
+  });
+  await page.route('**/api/dashboard/reports', (route) => route.fulfill({ json: report }));
+  await page.goto('/dashboard');
+  await page.getByRole('tab', { name: 'Loans' }).click();
+
+  const trendPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Loan Disbursement Trends' }) });
+  await expect(trendPanel).toContainText('No trend data');
+  await expect(page.getByRole('img', { name: 'Loan Disbursement Trends chart' })).toHaveCount(0);
+  await expect(trendPanel.locator('svg')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('dashboard-no-trend.png'), fullPage: true });
+});
+
 for (const [name, mutate] of [
   ['inconsistent counts', (r: DashboardReportFixture) => { r.metrics.totalMembers.value = '1'; r.metrics.activeMembers.value = '2'; }],
   ['invalid metric', (r: DashboardReportFixture) => { r.metrics.totalMembers.value = '-1'; }],
   ['incorrect metric format', (r: DashboardReportFixture) => { r.metrics.totalMembers.format = 'minor-units'; }],
+  ['incorrect outstanding principal format', (r: DashboardReportFixture) => { r.metrics.outstandingLoanPrincipal.format = 'count'; }],
+  ['invalid arrears value', (r: DashboardReportFixture) => { r.metrics.principalInArrears.value = '-1'; }],
   ['invalid chart value', (r: DashboardReportFixture) => {
     r.charts.memberGrowth = { kind: 'line', state: 'ready', labels: ['Jan'], series: [{ label: 'Members', values: ['12.5'], format: 'count', color: null }], emptyMessage: null };
   }],

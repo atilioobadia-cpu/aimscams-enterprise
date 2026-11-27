@@ -90,6 +90,35 @@ const savingsClients = [
   },
 ];
 
+const productCharge = {
+  id: 'charge-1',
+  accountNumber: 'CHG-001',
+  chargeName: 'Synthetic fee',
+  chargeFeeType: 'Fee',
+  generalLedgerCode: 'SYN-2001',
+  taxRates: 'SYN-TAX-0',
+  taxInclusive: false,
+  component: 'Principal',
+  value: 25,
+  paymentMode: 'Cash',
+  paymentUponLoanRepayment: 'Yes',
+};
+
+const interestRate = {
+  id: 'interest-rate-1',
+  name: 'Synthetic rate',
+  description: 'Synthetic development data',
+  frequencyType: 'Monthly',
+  frequency: 1,
+  startDate: '2026-01-01',
+  endDate: '2026-12-31',
+  interestRateType: 'Fixed',
+};
+
+const taxRates = [
+  { id: 'tax-rate-1', code: 'SYN-TAX-0', name: 'No tax', percentage: 0 },
+];
+
 async function mockSavingsOptions(page: Page) {
   await page.route((url) => url.pathname === '/api/clients', (route) =>
     route.fulfill({ json: savingsClients }));
@@ -269,8 +298,8 @@ test.describe('System form coverage', () => {
     await page.getByRole('button', { name: 'Add Client' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add Client' });
     const memberId = dialog.getByRole('textbox', { name: 'Member ID' });
-    await expect(memberId).toBeDisabled();
-    await expect(memberId).toHaveValue('Pending');
+    await expect(memberId).toHaveAttribute('readonly', '');
+    await expect(memberId).toHaveValue('SYN-M-001');
   });
 
   test('loan product form creates and edits products with POST and PUT', async ({ page }) => {
@@ -509,5 +538,247 @@ test.describe('System form coverage', () => {
       ],
     });
     await expect(page).toHaveURL(/\/settings\/products$/);
+  });
+});
+
+test.describe('Product setup coverage', () => {
+  async function mockChargeOptions(page: Page) {
+    await page.route((url) => url.pathname === '/api/accounting/ledgers', (route) =>
+      route.fulfill({ json: syntheticLedgers }));
+    await page.route((url) => url.pathname === '/api/accounting/tax-rates', (route) =>
+      route.fulfill({ json: taxRates }));
+  }
+
+  test('fee and penalties add charge exposes documented types and posts a supported payload', async ({ page }) => {
+    let createdBody: Record<string, unknown> | null = null;
+
+    await mockSignedIn(page);
+    await mockChargeOptions(page);
+    await page.route((url) => url.pathname === '/api/settings/charges', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: [productCharge] });
+      if (route.request().method() === 'POST') {
+        createdBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ status: 201, json: { ...productCharge, id: 'charge-2', chargeName: 'Synthetic new fee' } });
+      }
+      return route.fulfill({ status: 405, json: { error: 'Unexpected method' } });
+    });
+
+    await page.goto('/settings/products');
+    await page.getByRole('tab', { name: 'Fee & penalties' }).click();
+    await expect(page.getByRole('cell', { name: 'Synthetic fee', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add charge' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add charge' });
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+
+    const { menu } = await openPopupSelect(page, 'Charge Type');
+    const optionNames = (await menu.getByRole('option').allTextContents()).map((name) => name.trim()).sort();
+    expect(optionNames).toEqual(['Fee', 'Penalty', 'Select an option']);
+    await expect(menu.getByRole('option', { name: 'Percentage', exact: true })).toHaveCount(0);
+    await expect(menu.getByRole('option', { name: 'Fixed', exact: true })).toHaveCount(0);
+    await menu.getByRole('option', { name: 'Fee', exact: true }).click();
+
+    await dialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic new fee');
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+
+    await expect(page.getByText('Charge created.')).toBeVisible();
+    await expect.poll(() => createdBody).not.toBeNull();
+    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName']);
+    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee' });
+  });
+
+  test('fee and penalties view fields, update payload, and row action keyboard navigation', async ({ page }) => {
+    let updatedBody: Record<string, unknown> | null = null;
+
+    await mockSignedIn(page);
+    await mockChargeOptions(page);
+    await page.route((url) => url.pathname === '/api/settings/charges', (route) =>
+      route.fulfill({ json: [productCharge] }));
+    await page.route((url) => /^\/api\/settings\/charges\/[^/]+$/.test(url.pathname), async (route) => {
+      if (route.request().method() === 'PUT') {
+        updatedBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ json: { ...productCharge, ...updatedBody } });
+      }
+      return route.fulfill({ json: productCharge });
+    });
+
+    await page.goto('/settings/products');
+    await page.getByRole('tab', { name: 'Fee & penalties' }).click();
+
+    const trigger = page.getByRole('button', { name: 'Actions for charge Synthetic fee' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu', { name: 'Actions for charge Synthetic fee' });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await chooseRowAction(page, 'Actions for charge Synthetic fee', 'View charge Synthetic fee');
+    const details = page.getByRole('dialog', { name: 'Charge details' });
+    await expect(details).toBeVisible();
+    await expect(details.getByText('Charge Name', { exact: true })).toBeVisible();
+    await expect(details.getByText('Charge Type', { exact: true })).toBeVisible();
+    await expect(details.getByText('General Ledger Code', { exact: true })).toBeVisible();
+    await expect(details.getByText('Tax Rates', { exact: true })).toBeVisible();
+    await expect(details).toContainText('Synthetic fee');
+    await expect(details).toContainText('SYN-2001');
+    await expect(details).toContainText('SYN-TAX-0');
+    await details.getByRole('button', { name: 'Close', exact: true }).click();
+
+    await chooseRowAction(page, 'Actions for charge Synthetic fee', 'Edit charge Synthetic fee');
+    const editDialog = page.getByRole('dialog', { name: 'Edit charge' });
+    await expect(editDialog.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+    await expect(editDialog.getByRole('textbox', { name: 'Charge Name' })).toHaveValue('Synthetic fee');
+    await editDialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic edited fee');
+    await choosePopupOption(page, 'Charge Type', 'Penalty');
+    await editDialog.getByRole('button', { name: 'Update', exact: true }).click();
+
+    await expect(page.getByText('Charge updated.')).toBeVisible();
+    await expect.poll(() => updatedBody).not.toBeNull();
+    expect(Object.keys(updatedBody ?? {}).sort()).toEqual([
+      'chargeFeeType', 'chargeName', 'component', 'paymentMode', 'paymentUponLoanRepayment', 'value',
+    ]);
+    expect(updatedBody).toMatchObject({
+      chargeName: 'Synthetic edited fee',
+      chargeFeeType: 'Penalty',
+      component: 'Principal',
+      value: 25,
+      paymentMode: 'Cash',
+      paymentUponLoanRepayment: 'Yes',
+    });
+    expect(updatedBody).not.toHaveProperty('generalLedgerCode');
+    expect(updatedBody).not.toHaveProperty('taxRates');
+    expect(updatedBody).not.toHaveProperty('taxInclusive');
+  });
+
+  test('interest rate add and edit dialogs post supported payloads and radio keyboard works', async ({ page }) => {
+    let createdBody: Record<string, unknown> | null = null;
+    let updatedBody: Record<string, unknown> | null = null;
+
+    await mockSignedIn(page);
+    await page.route((url) => url.pathname === '/api/settings/interest-rates', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: [interestRate] });
+      if (route.request().method() === 'POST') {
+        createdBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ status: 201, json: { ...interestRate, id: 'interest-rate-2', name: 'Synthetic new rate' } });
+      }
+      return route.fulfill({ status: 405, json: { error: 'Unexpected method' } });
+    });
+    await page.route((url) => /^\/api\/settings\/interest-rates\/[^/]+$/.test(url.pathname), async (route) => {
+      if (route.request().method() === 'PUT') {
+        updatedBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ json: { ...interestRate, ...updatedBody } });
+      }
+      return route.fulfill({ json: interestRate });
+    });
+
+    await page.goto('/settings/products');
+    await page.getByRole('tab', { name: 'Interest rate' }).click();
+    await expect(page.getByRole('cell', { name: 'Synthetic rate', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add new' }).click();
+    const createDialog = page.getByRole('dialog', { name: 'Create Interest rate' });
+    await createDialog.getByRole('textbox', { name: /^Name/ }).fill('Synthetic new rate');
+
+    const { menu } = await openPopupSelect(page, 'Frequency type');
+    await expect(menu.getByRole('option')).toHaveText([
+      'Select an option',
+      'Daily',
+      'Weekly',
+      'Monthly',
+      'Quartely',
+      'Yearly',
+    ]);
+    await menu.getByRole('option', { name: 'Monthly', exact: true }).click();
+
+    await createDialog.getByRole('spinbutton', { name: /^Frequency/ }).fill('3');
+
+    const fixedRadio = createDialog.getByRole('radio', { name: 'Fixed' });
+    const variableRadio = createDialog.getByRole('radio', { name: 'Variable' });
+    await expect(fixedRadio).toBeChecked();
+    await fixedRadio.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(variableRadio).toBeChecked();
+    await expect(fixedRadio).not.toBeChecked();
+
+    await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page.getByText('Interest rate created.')).toBeVisible();
+    await expect.poll(() => createdBody).not.toBeNull();
+    expect(createdBody).toMatchObject({
+      name: 'Synthetic new rate',
+      description: '',
+      frequencyType: 'Monthly',
+      frequency: 3,
+      interestRateType: 'Variable',
+    });
+    expect(createdBody).not.toHaveProperty('startDate');
+    expect(createdBody).not.toHaveProperty('endDate');
+
+    await chooseRowAction(page, 'Actions for interest rate Synthetic rate', 'Edit interest rate Synthetic rate');
+    const editDialog = page.getByRole('dialog', { name: 'Edit Interest rate' });
+    await expect(editDialog.getByRole('textbox', { name: /^Name/ })).toHaveValue('Synthetic rate');
+    await editDialog.getByRole('textbox', { name: /^Name/ }).fill('Synthetic edited rate');
+    await editDialog.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page.getByText('Interest rate updated.')).toBeVisible();
+    await expect.poll(() => updatedBody).not.toBeNull();
+    expect(updatedBody).toMatchObject({
+      name: 'Synthetic edited rate',
+      frequencyType: 'Monthly',
+      frequency: 1,
+      interestRateType: 'Fixed',
+    });
+    expect(String(updatedBody?.startDate ?? '')).not.toBe('');
+    expect(String(updatedBody?.endDate ?? '')).not.toBe('');
+  });
+
+  test('loan provisioning form uses the documented name and active checkbox', async ({ page }) => {
+    await mockSignedIn(page);
+
+    await page.goto('/settings/products');
+    await page.getByRole('tab', { name: 'Loan provisioning' }).click();
+    await expect(page.getByText('No data available.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add new' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add new' });
+    await expect(dialog.getByRole('textbox', { name: /^Provisioning name/ })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: 'Active' })).toBeChecked();
+
+    await dialog.getByRole('textbox', { name: /^Provisioning name/ }).fill('Synthetic provisioning');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page.getByRole('cell', { name: 'Synthetic provisioning', exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Active', exact: true })).toBeVisible();
+  });
+
+  test('loan product view groups fields under documented section headings', async ({ page }) => {
+    const detailedLoanProduct = {
+      ...loanProduct,
+      gracePeriodBeforeArrear: 7,
+      capOnPrincipalBorrowed: 80,
+      collateralType: 'Savings',
+    };
+
+    await mockSignedIn(page);
+    await page.route((url) => url.pathname === '/api/settings/loan-products', (route) =>
+      route.fulfill({ json: [detailedLoanProduct] }));
+
+    await page.goto('/settings/products');
+    await chooseRowAction(page, 'Actions for loan product Synthetic loan product', 'View loan product Synthetic loan product');
+    const dialog = page.getByRole('dialog', { name: 'Loan product details' });
+
+    await expect(dialog.getByText('Summary', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Terms', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Settings', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Interest', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Repayments', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Guarantors and collateral', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Number of grace period before moving into arrear', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('% cap on principal Borrowed is required', { exact: true })).toBeVisible();
+    await expect(dialog).toContainText('Savings');
   });
 });

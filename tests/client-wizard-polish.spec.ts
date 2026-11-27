@@ -12,14 +12,14 @@ test('registration remains compact, fixed and disconnected', async ({ page }) =>
   await page.getByRole('button', { name: 'Add Client' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add Client' });
   await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
-  await dialog.getByLabel('Reference number').fill('SYN-123');
+  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
   const next = dialog.getByRole('button', { name: 'Next', exact: true });
   for (let step = 0; step < 5; step += 1) await next.click();
   await expect(dialog.getByText('Employment', { exact: true })).toBeVisible();
   await dialog.getByLabel('Company name').fill('Synthetic company');
   const back = dialog.getByRole('button', { name: 'Back', exact: true });
   for (let step = 0; step < 5; step += 1) await back.click();
-  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-123');
+  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
 
   const before = await dialog.boundingBox();
   await expect(dialog.getByText('Move', { exact: true })).toHaveCount(0);

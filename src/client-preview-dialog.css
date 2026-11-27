@@ -27,6 +27,7 @@
 
 .client-detail-dialog { width: min(920px, calc(100vw - 24px)); }
 .client-preview-dialog.client-form-dialog { width: min(var(--wizard-width), calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); }
+.client-preview-dialog.client-form-dialog.client-registration-wizard { width: min(1040px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); }
 .client-preview-dialog::backdrop {
   background: rgb(10 14 18 / 42%);
   transition: background-color 160ms ease;
@@ -49,7 +50,7 @@
 .client-preview-fields[hidden] { display: none; }
 .client-preview-fields legend { grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0 0 var(--space-2); border-bottom: 1px solid var(--color-border); color: var(--color-text); font-size: 14px; font-weight: 600; }
 .client-preview-fields > label,
-.client-preview-fields > .ui-form-select-row { display: grid; grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; border-bottom: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text-muted); }
+.client-preview-fields > .ui-form-select-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; box-shadow: inset 0 -1px 0 var(--color-border); background: var(--color-surface-2); color: var(--color-text-muted); }
 .client-preview-fields > label { color: var(--color-text-muted); }
 .client-preview-field-label { overflow-wrap: normal; word-break: normal; }
 .client-preview-field-label .required-marker { flex: 0 0 auto; white-space: nowrap; }

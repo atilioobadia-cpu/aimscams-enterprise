@@ -109,6 +109,9 @@ test('new client membership preview is disconnected and dismissible', async ({ p
         { id: 'branch-2', name: 'Arusha Branch', isDefault: false },
       ],
       membershipPolicies: [],
+      groups: [],
+      nextMemberNo: 'SYN-M-001',
+      nextReferenceNo: 'SYN-R-001',
     },
   }));
   let mutations = 0;
@@ -133,7 +136,12 @@ test('new client membership preview is disconnected and dismissible', async ({ p
   await calendar.getByLabel('Calendar month').selectOption('0');
   await calendar.getByLabel('Calendar year').selectOption('2026');
   await calendar.locator('[data-date="2026-01-10"]').click();
-  await dialog.getByLabel('Reference number').fill('SYN-123');
+  const memberId = dialog.getByLabel('Member ID');
+  const referenceNumber = dialog.getByLabel('Reference number');
+  await expect(memberId).toHaveValue('SYN-M-001');
+  await expect(referenceNumber).toHaveValue('SYN-R-001');
+  await expect(memberId).toHaveAttribute('readonly', '');
+  await expect(referenceNumber).toHaveAttribute('readonly', '');
 
   const next = dialog.getByRole('button', { name: 'Next', exact: true });
   const back = dialog.getByRole('button', { name: 'Back', exact: true });
@@ -159,13 +167,13 @@ test('new client membership preview is disconnected and dismissible', async ({ p
   await expect(dialog.getByLabel('Full name')).toHaveValue('Synthetic person');
   await back.click();
   await expect(dialog.getByText('Membership details', { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-123');
+  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
   await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(open).toBeFocused();
   await open.click();
-  await expect(dialog.getByLabel('Reference number')).toHaveValue('');
+  await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(mutations).toBe(0);
@@ -209,6 +217,7 @@ test('registration fields have consistent size and a visible focus cue', async (
     { control: branchTrigger.locator('..'), focusTarget: branchTrigger },
   ];
   await page.keyboard.press('Tab');
+  await page.mouse.move(0, 0);
   for (const { control, focusTarget } of fields) {
     await expect(control).toHaveCSS('height', '32px');
     await expect(control).toHaveCSS('border-top-color', 'rgb(119, 119, 119)');

@@ -34,6 +34,7 @@ export type ResourceField = {
   type?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'checkbox';
   options?: readonly string[];
   required?: boolean;
+  defaultValue?: ResourceValue;
 };
 
 export type ResourceWorkspaceProps = {
@@ -147,7 +148,7 @@ function ResourceWorkspaceInner({
   function openCreate() {
     const next: Record<string, ResourceValue> = {};
     for (const field of fields) {
-      next[field.key] = field.type === 'checkbox' ? false : '';
+      next[field.key] = field.defaultValue ?? (field.type === 'checkbox' ? false : '');
     }
     setDraft(next);
     setEditingId(null);

@@ -65,6 +65,11 @@ test('shared role dialog remains fixed and supports keyboard dismissal', async (
   await chooseRowAction(page, 'Actions for role Admin', 'Edit role Admin');
   const dialog = page.getByRole('dialog', { name: 'Edit role' });
   await expect(dialog).toBeVisible();
+  // Confirm the modal's focus setup has run before measuring its resting box.
+  await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeFocused();
+  // A late webfont swap changes the dialog's height and therefore its centred
+  // position; wait for fonts before treating a box change as dialog movement.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   // Wait for the brief open animation so its transform is not mistaken for movement.
   await dialog.evaluate((element) => Promise.all(
     element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)),

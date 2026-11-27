@@ -602,13 +602,14 @@ const definitions: Record<string, WorkspaceConfig> = {
     title: 'Loan provisioning',
     trail: [{ label: 'Settings' }, { label: 'Products' }, { label: 'Loan provisioning' }],
     newLabel: 'Add new',
+    emptyTitle: 'No data available.',
     columns: [
       { key: 'name', header: 'Name' },
-      { key: 'status', header: 'Status' },
+      { key: 'active', header: 'Status', render: (row) => row.active ? 'Active' : 'Inactive' },
     ],
     fields: [
       { key: 'name', label: 'Provisioning name', required: true },
-      { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'] },
+      { key: 'active', label: 'Active', type: 'checkbox', defaultValue: true },
     ],
     searchKeys: ['name'],
   },
