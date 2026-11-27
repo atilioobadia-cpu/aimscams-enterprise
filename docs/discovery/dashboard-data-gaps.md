@@ -1,6 +1,6 @@
 ﻿# Dashboard data gaps
 
-This file records dashboard metrics/charts that are currently not backed by authoritative data in the local AIMSCams Enterprise schema or do not have approved business definitions. The dashboard keeps unsupported charts visibly marked as unavailable and shortens empty states so they do not dominate the page. The data definitions below remain the source of truth for future wiring.
+This file records remaining dashboard metrics/charts that are not backed by authoritative data in the local AIMSCams Enterprise schema or do not have approved business definitions. `Outstanding loan principal` and `Principal in arrears` became report-backed under D-031; all other gaps below remain unchanged. The dashboard keeps unsupported charts visibly marked with concise statuses and shortens empty states so they do not dominate the page. The data definitions below remain the source of truth for future wiring.
 
 ## Reference series mapping
 
@@ -26,7 +26,7 @@ Keep these measures separate when transaction posting is introduced. The Overvie
 
 Branch, product, date and client-type filters are sent to the dashboard report API. Client type is read from `Client.ClientType`; gender, age and disability remain unavailable until structured profile fields are stored and populated. Product filtering remains specific to loan-linked clients and loans.
 
-For report-backed metrics and charts, a valid empty result is rendered as `0`; `Unavailable` is reserved for a missing authoritative data source or an unapproved calculation.
+For report-backed count and bar metrics/charts, a valid empty result is rendered as `0`; `Unavailable` is reserved for a missing authoritative data source or an unapproved calculation. Unsupported keyless metrics show `No data`. Unsupported or empty non-line charts show `No chart data`. Line charts with unavailable, empty, or all-zero ready series show `No trend data`.
 
 ## Owner-approved calculation rules (2026-11-24)
 
@@ -39,15 +39,26 @@ For report-backed metrics and charts, a valid empty result is rendered as `0`; `
 - Guarantor exposure counts linked loans, detects self-guarantees by borrower/guarantor ID, sums principal plus accrued interest, and counts accounts with DPD > 0 as in arrears.
 - Savings/shares/loans is a current-balance chart as of the selected date (today by default): active savings balances, share-capital balances, and outstanding loan principal. Cash flow remains period activity.
 
-These rules are approved, but their source records are not all in the current schema. Cash/repayment journals, transaction reversal links, effective-dated member activity, structured KYC demographics, account balance snapshots, charge-off/recovery events, share-capital balances, and guarantor-to-loan links must be persisted before those measures can produce accurate values. Current loan accounts expose `Balance` and `OverdueDays` without a dated snapshot or an explicit principal-only balance field; those fields are not silently treated as historical principal-at-risk data.
+## Owner-approved calculation rules (2026-11-26, D-031)
+
+- `Outstanding loan principal`: within the granted institution and the same filtered client scope as `clientsWithOverdueLoanAccounts`, sum `LoanAccount.Balance` for accounts where `Balance > 0`, then convert major currency to integer minor units with `decimal.Round(sum * 100m, 0, MidpointRounding.AwayFromZero)`.
+- `Principal in arrears`: use the same institution scope, filtered client scope, positive-balance filter, and rounding rule as `Outstanding loan principal`, but include only accounts where `OverdueDays > 0`.
+- These two current-balance KPIs do not establish historical principal-at-risk, PAR, transaction postings, or a principal-only balance field.
+
+These rules are approved, but their source records are not all in the current schema. Cash/repayment journals, transaction reversal links, effective-dated member activity, structured KYC demographics, account balance snapshots, charge-off/recovery events, share-capital balances, and guarantor-to-loan links must be persisted before those measures can produce accurate values. Current loan accounts expose `Balance` and `OverdueDays` without a dated snapshot or an explicit principal-only balance field. Under D-031 those fields are used only for the two current Overview KPI formulas above; they are not silently treated as historical principal-at-risk data or used for PAR.
 
 ## Overview
 
+| KPI | Status | Source and calculation | Current handling |
+|---|---|---|---|
+| Outstanding loan principal | Report-backed under D-031 | Sum positive scoped `LoanAccount.Balance` and round to integer minor units as approved on 2026-11-26. | Renders as `TZS` from the dashboard report API; zero is a valid result. |
+| Principal in arrears | Report-backed under D-031 | Same scoped positive-balance sum and rounding, limited to `LoanAccount.OverdueDays > 0`. | Renders as `TZS` from the dashboard report API; zero is a valid result. |
+
 | Chart | Status | Gap | Current handling |
 |---|---|---|---|
-| Funds In vs Funds Out | Data gap | No confirmed transaction/ledger/collection/payment records exist in the local schema for Funds In. Disbursed loans may inform Funds Out, but Funds In cannot be derived without approved source records. | Compact chart panel shows "Unavailable" without exposing internal schema notes. |
-| Total Savings, Shares & Loans | Data gap | SavingsAccount has no balance/amount field; no share capital/share balance records exist; "Loans" basis is not approved for this summary. | Compact chart panel shows "Unavailable" without exposing internal schema notes. |
-| Risk Snapshot: PAR Buckets | Definition/data gap | PAR cutoffs/basis are not approved. LoanAccount.OverdueDays and LoanAccount.Balance exist, but the authoritative outstanding PAR amount basis is not approved. | Compact chart panel shows "Unavailable" without exposing internal schema notes. |
+| Funds In vs Funds Out | Data gap | No confirmed transaction/ledger/collection/payment records exist in the local schema for Funds In. Disbursed loans may inform Funds Out, but Funds In cannot be derived without approved source records. | Compact chart panel shows "No chart data" without exposing internal schema notes. |
+| Total Savings, Shares & Loans | Data gap | SavingsAccount has no balance/amount field; no share capital/share balance records exist; "Loans" basis is not approved for this summary. | Compact chart panel shows "No chart data" without exposing internal schema notes. |
+| Risk Snapshot: PAR Buckets | Definition/data gap | PAR cutoffs/basis are not approved. LoanAccount.OverdueDays and LoanAccount.Balance exist, but the authoritative outstanding PAR amount basis is not approved. | Compact chart panel shows "No chart data" without exposing internal schema notes. |
 
 ## Members
 
@@ -61,7 +72,7 @@ These rules are approved, but their source records are not all in the current sc
 
 | Chart | Status | Gap | Current handling |
 |---|---|---|---|
-| Loan Disbursement Trends | Ready when records exist | Derived from disbursed Loans (DisbursedAt != null) using PrincipalAmountMinor for amount and disbursed loan count for count labels/tooltips. | Renders from the dashboard report API; shows a compact empty state when the scoped dataset is empty. |
+| Loan Disbursement Trends | Ready when records exist | Derived from disbursed Loans (DisbursedAt != null) using PrincipalAmountMinor for amount and disbursed loan count for count labels/tooltips. | Renders as a full-width line chart from the dashboard report API with x and y axes/ticks; unavailable, empty, and all-zero ready series show "No trend data". The unsupported loan-transaction comparison is not presented on this tab. |
 | Defaults by Loan Product | Definition gap | Default classification is not approved in the local schema/business rules. | Compact chart panel shows "Unavailable" without exposing internal schema notes. |
 | Portfolio at Risk (PAR) | Definition/data gap | PAR cutoffs/basis and outstanding overdue amount definition are not approved. | Compact chart panel shows "Unavailable" without exposing internal schema notes. |
 
@@ -72,6 +83,6 @@ The former "Unavailable in the current data model" dashboard card remains remove
 ## Presentation rule
 
 - Keep the Dashboard title and refresh action on one compact header row, with Overview, Members, and Loans tabs directly above the content.
-- Keep Funds In vs Funds Out full width, followed by two half-width charts. In Members, keep cumulative registrations and churn-over-time full width, with the demographic charts in half-width pairs and the churn-by-gender table at the bottom. In Loans, keep the first two charts half width, the disbursement/repayment comparison full width, then show the requested tables full width.
-- Use a shared 880px by 800px wizard size, capped by the viewport, based on New User. Lay out metrics as short, aligned tiles and charts in a responsive two-column grid. Empty or unavailable chart states must stay compact; never fill large chart areas with dashed empty placeholders.
+- Keep Funds In vs Funds Out full width, followed by two half-width charts. In Members, keep cumulative registrations and churn-over-time full width, with the demographic charts in half-width pairs and the churn-by-gender table at the bottom. In Loans, keep the first two charts half width, the Loan Disbursement Trends line chart full width, then show the requested tables full width. Do not present the unsupported disbursement/repayment comparison as a loan trend.
+- Use a shared 880px by 800px wizard size, capped by the viewport, based on New User. Lay out metrics as short, aligned tiles and charts in a responsive two-column grid. Empty or unavailable chart states must stay compact; use concise `0`, `No chart data`, `No trend data`, or `No data` statuses and never fill large chart areas with dashed empty placeholders.
 - Use the AIMSCAMS tokens in `src/tokens.css` for chart colors. Do not display internal schema explanations as user-facing dashboard copy.

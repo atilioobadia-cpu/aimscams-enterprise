@@ -13,15 +13,14 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         if (string.IsNullOrWhiteSpace(client.FullName))
             throw new ArgumentException("Full name is required.");
 
-        var referenceNo = string.IsNullOrWhiteSpace(client.ReferenceNo) ? null : client.ReferenceNo.Trim();
-        if (referenceNo is not null && await db.Clients.AnyAsync(
-                item => item.InstitutionId == client.InstitutionId && item.ReferenceNo == referenceNo,
-                cancellationToken))
-            throw new ArgumentException("Reference number already exists.");
+        var excludedMemberNos = new HashSet<string>(StringComparer.Ordinal);
+        var excludedReferenceNos = new HashSet<string>(StringComparer.Ordinal);
 
-        string? excludedMemberNo = null;
         for (var attempt = 0; attempt < SequenceAttempts; attempt++)
         {
+            var memberNo = await sequences.NextMemberNoAsync(client.InstitutionId, excludedMemberNos, cancellationToken);
+            var referenceNo = await sequences.NextReferenceNoAsync(client.InstitutionId, excludedReferenceNos, cancellationToken);
+
             var created = new Client
             {
                 Id = Guid.NewGuid(),
@@ -29,7 +28,8 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 BranchId = client.BranchId,
                 MembershipPolicyId = client.MembershipPolicyId,
                 ClientType = client.ClientType,
-                ReferenceNo = referenceNo ?? "",
+                MemberNo = memberNo,
+                ReferenceNo = referenceNo,
                 FullName = client.FullName.Trim(),
                 Phone = client.Phone,
                 PhoneVerified = client.PhoneVerified,
@@ -44,8 +44,17 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
             };
-            created.MemberNo = await sequences.NextMemberNoAsync(client.InstitutionId, excludedMemberNo, cancellationToken);
-            if (referenceNo is null) created.ReferenceNo = created.MemberNo;
+
+            if (await sequences.ClientNumberExistsAsync(client.InstitutionId, memberNo, cancellationToken))
+            {
+                excludedMemberNos.Add(memberNo);
+                continue;
+            }
+            if (await sequences.ClientNumberExistsAsync(client.InstitutionId, referenceNo, cancellationToken))
+            {
+                excludedReferenceNos.Add(referenceNo);
+                continue;
+            }
 
             db.Clients.Add(created);
             try
@@ -55,14 +64,18 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
             }
             catch (DbUpdateException)
             {
-                if (!await sequences.MemberNumberExistsAsync(client.InstitutionId, created.MemberNo, cancellationToken))
-                    throw;
-                excludedMemberNo = created.MemberNo;
-                db.Entry(created).State = EntityState.Detached;
+                var entry = db.Entry(created);
+                if (entry.State != EntityState.Detached) entry.State = EntityState.Detached;
+
+                var memberCollision = await sequences.ClientNumberExistsAsync(client.InstitutionId, memberNo, cancellationToken);
+                var referenceCollision = await sequences.ClientNumberExistsAsync(client.InstitutionId, referenceNo, cancellationToken);
+                if (!memberCollision && !referenceCollision) throw;
+                if (memberCollision) excludedMemberNos.Add(memberNo);
+                if (referenceCollision) excludedReferenceNos.Add(referenceNo);
             }
         }
 
-        throw new InvalidOperationException("Could not allocate a unique member number.");
+        throw new InvalidOperationException("Could not allocate unique registration identifiers.");
     }
 
     public async Task<Client?> GetByIdAsync(Guid institutionId, Guid clientId, ClientBranchScope? scope, CancellationToken cancellationToken)

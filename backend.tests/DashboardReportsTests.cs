@@ -56,6 +56,7 @@ public class DashboardReportsTests
                 AccountNumber = "ACC-1",
                 ClientId = clientOne.Id,
                 ProductName = "Emergency",
+                Balance = 123456.78m,
                 OverdueDays = 5,
             },
             new LoanAccount
@@ -65,7 +66,28 @@ public class DashboardReportsTests
                 AccountNumber = "ACC-2",
                 ClientId = otherBranchClient.Id,
                 ProductName = "Emergency",
+                Balance = 999999.99m,
                 OverdueDays = 12,
+            },
+            new LoanAccount
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                AccountNumber = "ACC-3",
+                ClientId = clientOne.Id,
+                ProductName = "Emergency",
+                Balance = -200m,
+                OverdueDays = 3,
+            },
+            new LoanAccount
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                AccountNumber = "ACC-4",
+                ClientId = clientTwo.Id,
+                ProductName = "Business",
+                Balance = 25.555m,
+                OverdueDays = 0,
             });
 
         db.LoanApplications.AddRange(
@@ -85,6 +107,8 @@ public class DashboardReportsTests
         AssertMetric(report, "newMembersThisMonth", "1", "count");
         AssertMetric(report, "membersWithActiveLoans", "2", "count");
         AssertMetric(report, "clientsWithOverdueLoanAccounts", "1", "count");
+        AssertMetric(report, "outstandingLoanPrincipal", "12348234", "minor-units");
+        AssertMetric(report, "principalInArrears", "12345678", "minor-units");
         AssertMetric(report, "loansDisbursed", "1", "count");
         AssertMetric(report, "amountDisbursedMinor", "100000", "minor-units");
         AssertMetric(report, "loanApplicationsRecorded", "2", "count");
@@ -92,7 +116,8 @@ public class DashboardReportsTests
         Assert.Equal(12, report.Charts["memberGrowth"].Labels.Count);
         Assert.Equal("line", report.Charts["memberGrowth"].Kind);
         Assert.Equal(6, report.Charts["loanDisbursementTrends"].Labels.Count);
-        Assert.Equal("bar", report.Charts["loanDisbursementTrends"].Kind);
+        Assert.Equal("line", report.Charts["loanDisbursementTrends"].Kind);
+        Assert.Equal("ready", report.Charts["loanDisbursementTrends"].State);
         Assert.Equal("donut", report.Charts["memberActivity"].Kind);
         Assert.Equal("donut", report.Charts["loanParticipation"].Kind);
         AssertChart(report, "memberActivity", ["Active", "Inactive"], ["1", "1"]);
@@ -140,8 +165,12 @@ public class DashboardReportsTests
             Assert.Equal("ready", metric.State);
             Assert.Equal("0", metric.Value);
         });
+        AssertMetric(report, "outstandingLoanPrincipal", "0", "minor-units");
+        AssertMetric(report, "principalInArrears", "0", "minor-units");
         Assert.Equal(12, report.Charts["memberGrowth"].Labels.Count);
         Assert.All(report.Charts["memberGrowth"].Series[0].Values, value => Assert.Equal("0", value));
+        Assert.Equal("line", report.Charts["loanDisbursementTrends"].Kind);
+        Assert.Equal("empty", report.Charts["loanDisbursementTrends"].State);
         Assert.Equal("empty", report.Charts["memberActivity"].State);
         Assert.Null(report.Charts["memberActivity"].Reason);
         Assert.Equal("unavailable", report.Charts["fundsInVsFundsOut"].State);

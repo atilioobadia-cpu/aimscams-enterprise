@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DIALOG_MOTION_MS } from './dialogMotion';
 
 type ModalProps = {
@@ -27,7 +27,10 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
   const [closing, setClosing] = useState(false);
   onCloseRef.current = onClose;
 
-  useEffect(() => {
+  // Layout effects run before paint, so focus management, scroll locking and
+  // the Escape handler are active before the dialog can be observed. Without
+  // this, an immediate Escape can be missed.
+  useLayoutEffect(() => {
     if (open) {
       setRendered(true);
       setClosing(false);
@@ -42,7 +45,7 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
     return () => window.clearTimeout(timer);
   }, [open, rendered]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!rendered) return;
     returnFocusRef.current = document.activeElement;
     const panel = panelRef.current;

@@ -208,6 +208,47 @@
   justify-self: start;
 }
 
+.product-detail-groups {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.product-detail-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.product-form .product-detail-section > legend {
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.product-radio-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--control-height);
+  color: var(--color-text);
+}
+
+.product-form .product-radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.product-form .product-radio-group input {
+  accent-color: var(--color-blue);
+}
+
 @media (max-width: 820px) {
   .product-form > fieldset {
     grid-template-columns: repeat(2, minmax(0, 1fr));

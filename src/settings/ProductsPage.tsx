@@ -1,12 +1,13 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DataGrid, type Column } from '../ui/DataGrid';
+import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
@@ -15,17 +16,43 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
-import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { listCoaLedgers, listTaxRates } from './accounting-settings';
 import './ProductSettings.css';
 
 type Tab = 'loan' | 'savings' | 'interest' | 'fees' | 'provisioning';
-type ProductRow = { id: string };
+type ProductRow = { id: string; [key: string]: unknown };
 type ProductPermissions = {
+  canView: boolean;
   canCreate: boolean;
   canEdit: boolean;
   canDelete: boolean;
+};
+type ProductFieldKind = 'text' | 'number' | 'date' | 'select' | 'radio' | 'textarea';
+type ProductField = {
+  key: string;
+  label: string;
+  kind?: ProductFieldKind;
+  options?: readonly string[];
+  required?: boolean;
+  section?: string;
+};
+type ProductDraft = Record<string, string | number>;
+type RecordDialogState<T extends ProductRow> = { mode: 'view' | 'edit' | 'create'; record: T };
+type ChargeDraft = {
+  chargeName: string;
+  chargeFeeType: string;
+  generalLedgerCode: string;
+  taxRates: string;
+};
+type ChargeEditorOptions = {
+  ledgerOptions: SearchableOption[];
+  taxRateOptions: SearchableOption[];
+  ledgersLoading: boolean;
+  ledgersUnavailable: boolean;
+  taxRatesLoading: boolean;
+  taxRatesUnavailable: boolean;
 };
 
 type ProductRegister<T extends ProductRow> = {
@@ -63,11 +90,422 @@ function dateValue(value: unknown): string {
   return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString();
 }
 
+function dateInputValue(value: unknown): string {
+  if (!value) return '';
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+const loanDetailFields: readonly ProductField[] = [
+  { key: 'name', label: 'Name', section: 'Summary' },
+  { key: 'status', label: 'Status', section: 'Summary' },
+  { key: 'loanType', label: 'Loan type', section: 'Summary' },
+  { key: 'minimumLoanAmount', label: 'Minimum loan amount', kind: 'number', section: 'Terms' },
+  { key: 'maximumLoanAmount', label: 'Maximum loan amount', kind: 'number', section: 'Terms' },
+  { key: 'tenureMin', label: 'Minimum tenure', kind: 'number', section: 'Terms' },
+  { key: 'tenureMax', label: 'Maximum tenure', kind: 'number', section: 'Terms' },
+  { key: 'tenureUnit', label: 'Tenure unit', section: 'Terms' },
+  { key: 'gracePeriod', label: 'Grace period', kind: 'number', section: 'Terms' },
+  { key: 'interestOnGracePeriod', label: 'Interest on grace period', section: 'Terms' },
+  { key: 'multiplierOnSavings', label: 'Multiplier on savings', kind: 'number', section: 'Terms' },
+  { key: 'multiplierOnShares', label: 'Multiplier on shares', kind: 'number', section: 'Terms' },
+  { key: 'beforeDueDateNotificationDays', label: 'Before due date notification days', kind: 'number', section: 'Settings' },
+  { key: 'gracePeriodBeforeArrear', label: 'Number of grace period before moving into arrear', kind: 'number', section: 'Settings' },
+  { key: 'overDueDateNotificationDays', label: 'Over due date notification days', kind: 'number', section: 'Settings' },
+  { key: 'daysBeforeNPA', label: 'Number of days before becoming NPA', kind: 'number', section: 'Settings' },
+  { key: 'afterDefaultNotificationDays', label: 'After default notification days', kind: 'number', section: 'Settings' },
+  { key: 'loanProvisioning', label: 'Loan provisioning', section: 'Settings' },
+  { key: 'enableMultipleDisbursements', label: 'Enable multiple disbursements (loan tranche)', section: 'Settings' },
+  { key: 'enableMultipleLoans', label: 'Enable multiple loans', section: 'Settings' },
+  { key: 'quickLoan', label: 'Quick loan', section: 'Settings' },
+  { key: 'excludeHolidaysOnArrears', label: 'Exclude holidays on arrears', section: 'Settings' },
+  { key: 'interestRate', label: 'Interest rate', section: 'Interest' },
+  { key: 'interestRateType', label: 'Interest rate type', section: 'Interest' },
+  { key: 'interestRateCalculationMethod', label: 'Interest rate calculation method', section: 'Interest' },
+  { key: 'fixedYearlyInterest', label: 'Fixed yearly interest', section: 'Interest' },
+  { key: 'configureType', label: 'Configure type', section: 'Interest' },
+  { key: 'accrualInterestCalculationTerm', label: 'Accrual interest calculation term', section: 'Interest' },
+  { key: 'accrueInterestAfterMaturity', label: 'Accrue interest after maturity', section: 'Interest' },
+  { key: 'capOnPrincipalBorrowed', label: '% cap on principal Borrowed is required', kind: 'number', section: 'Interest' },
+  { key: 'repaymentStrategy', label: 'Repayment strategy', section: 'Repayments' },
+  { key: 'advancePaymentStrategy', label: 'Advance payment strategy', section: 'Repayments' },
+  { key: 'advancePaymentsAdjustment', label: 'Advance payments adjustment', section: 'Repayments' },
+  { key: 'preClosureInterestCalculation', label: 'Pre-closure interest calculation', section: 'Repayments' },
+  { key: 'recalculateInterestOnRepayment', label: 'Recalculate interest on repayment', section: 'Repayments' },
+  { key: 'recalculateInterestOnAccrual', label: 'Recalculate interest on accrual', section: 'Repayments' },
+  { key: 'interestCompoundingOn', label: 'Interest compounding on', section: 'Repayments' },
+  { key: 'guarantors', label: 'Guarantors', section: 'Guarantors and collateral' },
+  { key: 'minimumGuarantors', label: 'Minimum number of guarantors', kind: 'number', section: 'Guarantors and collateral' },
+  { key: 'collateralType', label: 'Collateral type', section: 'Guarantors and collateral' },
+  { key: 'collateralRatio', label: 'Collateral ratio', kind: 'number', section: 'Guarantors and collateral' },
+];
+
+const savingsDetailFields: readonly ProductField[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'type', label: 'Type' },
+  { key: 'accountNumber', label: 'Account number' },
+  { key: 'generalLedgerCode', label: 'General ledger code' },
+  { key: 'description', label: 'Description' },
+];
+
+const INTEREST_RATE_FREQUENCY_OPTIONS = ['Daily', 'Weekly', 'Monthly', 'Quartely', 'Yearly'] as const;
+
+const interestRateFields: readonly ProductField[] = [
+  { key: 'name', label: 'Name', required: true },
+  { key: 'description', label: 'Description', kind: 'textarea' },
+  { key: 'frequencyType', label: 'Frequency type', kind: 'select', options: [...INTEREST_RATE_FREQUENCY_OPTIONS] },
+  { key: 'frequency', label: 'Frequency', kind: 'number', required: true },
+  { key: 'startDate', label: 'Start date', kind: 'date' },
+  { key: 'endDate', label: 'End date', kind: 'date' },
+  { key: 'interestRateType', label: 'Interest rate type', kind: 'radio', options: ['Fixed', 'Variable'], required: true },
+];
+
+const CHARGE_TYPE_OPTIONS = ['Fee', 'Penalty'] as const;
+
+function emptyChargeDraft(): ChargeDraft {
+  return { chargeName: '', chargeFeeType: '', generalLedgerCode: '', taxRates: '' };
+}
+
+function chargeDraftFromRecord(record: ProductRow): ChargeDraft {
+  return {
+    chargeName: String(record.chargeName ?? ''),
+    chargeFeeType: String(record.chargeFeeType ?? record.chargeType ?? record.type ?? ''),
+    generalLedgerCode: String(record.generalLedgerCode ?? ''),
+    taxRates: String(record.taxRates ?? ''),
+  };
+}
+
+function draftFromRecord<T extends ProductRow>(record: T, fields: readonly ProductField[]): ProductDraft {
+  const draft: ProductDraft = {};
+  for (const field of fields) {
+    if (field.kind === 'number') draft[field.key] = Number(record[field.key] ?? 0);
+    else if (field.kind === 'date') draft[field.key] = dateInputValue(record[field.key]);
+    else draft[field.key] = String(record[field.key] ?? '');
+  }
+  return draft;
+}
+
+function ProductRowActions({
+  resource,
+  name,
+  permissions,
+  onView,
+  onEdit,
+  onDelete,
+}: {
+  resource: string;
+  name: string;
+  permissions: ProductPermissions;
+  onView: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  const items: RowAction[] = [
+    ...(permissions.canView ? [{
+      ariaLabel: `View ${resource} ${name}`,
+      label: 'View',
+      onSelect: onView,
+    }] : []),
+    ...(permissions.canEdit && onEdit ? [{
+      ariaLabel: `Edit ${resource} ${name}`,
+      label: 'Edit',
+      onSelect: onEdit,
+    }] : []),
+    ...(permissions.canDelete && onDelete ? [{
+      ariaLabel: `Delete ${resource} ${name}`,
+      label: 'Delete',
+      danger: true,
+      onSelect: onDelete,
+    }] : []),
+  ];
+
+  return (
+    <span className="resource-row-actions">
+      <RowActionsMenu ariaLabel={`Actions for ${resource} ${name}`} items={items} />
+    </span>
+  );
+}
+
+function groupedFields(fields: readonly ProductField[]): ReadonlyArray<[string, readonly ProductField[]]> {
+  const groups = new Map<string, ProductField[]>();
+  for (const field of fields) {
+    const section = field.section ?? '';
+    const current = groups.get(section) ?? [];
+    current.push(field);
+    groups.set(section, current);
+  }
+  return Array.from(groups.entries());
+}
+
+function ProductRecordDialog<T extends ProductRow>({
+  title,
+  state,
+  fields,
+  saving = false,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  state: RecordDialogState<T> | null;
+  fields: readonly ProductField[];
+  saving?: boolean;
+  onSave?: (record: T, draft: ProductDraft, mode: 'edit' | 'create') => Promise<void> | void;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const [draft, setDraft] = useState<ProductDraft>({});
+  const groups = useMemo(() => groupedFields(fields), [fields]);
+
+  useEffect(() => {
+    if (state && state.mode !== 'view') setDraft(draftFromRecord(state.record, fields));
+  }, [state, fields]);
+
+  const editing = state?.mode === 'edit';
+  const creating = state?.mode === 'create';
+  const formMode = editing || creating;
+
+  return (
+    <Modal
+      title={creating ? `Create ${title}` : editing ? `Edit ${title}` : `${title} details`}
+      open={state !== null}
+      onClose={() => { if (!saving) onClose(); }}
+      className="product-wizard"
+      footer={formMode ? (
+        <>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Save'}</ActionButton>
+        </>
+      ) : (
+        <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
+      )}
+    >
+      {state === null ? null : formMode && onSave ? (
+        <form
+          id={formId}
+          className="product-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave(state.record, draft, state.mode === 'create' ? 'create' : 'edit');
+          }}
+        >
+          <fieldset>
+            <legend>{title} details</legend>
+            {fields.map((field) => {
+              const controlId = `${formId}-${field.key}`;
+              const currentValue = String(draft[field.key] ?? '');
+              const selectOptions = Array.from(new Set([...currentValue ? [currentValue] : [], ...(field.options ?? [])]));
+              return (
+                <div className="product-form-field" key={field.key}>
+                  <label htmlFor={controlId}>{field.label}{field.required ? ' *' : ''}</label>
+                  {field.kind === 'select' ? (
+                    <PopupSelect
+                      ariaLabel={field.label}
+                      value={currentValue}
+                      options={[
+                        { value: '', label: 'Select an option' },
+                        ...selectOptions.map((option) => ({ value: option, label: option })),
+                      ]}
+                      onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                      floatingMenu
+                    />
+                  ) : field.kind === 'radio' ? (
+                    <div className="product-radio-group" role="radiogroup" aria-label={field.label}>
+                      {selectOptions.filter((option) => option !== '').map((option, index) => (
+                        <label key={option} htmlFor={`${controlId}-${index}`}>
+                          <input
+                            id={`${controlId}-${index}`}
+                            type="radio"
+                            name={controlId}
+                            value={option}
+                            checked={currentValue === option}
+                            onChange={() => setDraft((current) => ({ ...current, [field.key]: option }))}
+                            required={field.required}
+                          />
+                          {option}
+                        </label>
+                      ))}
+                    </div>
+                  ) : field.kind === 'date' ? (
+                    <DatePicker
+                      id={controlId}
+                      ariaLabel={field.label}
+                      value={currentValue}
+                      onChange={(value) => setDraft((current) => ({ ...current, [field.key]: value }))}
+                      required={field.required}
+                    />
+                  ) : field.kind === 'textarea' ? (
+                    <textarea
+                      id={controlId}
+                      value={currentValue}
+                      onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.value }))}
+                      required={field.required}
+                    />
+                  ) : (
+                    <input
+                      id={controlId}
+                      type={field.kind === 'number' ? 'number' : 'text'}
+                      value={currentValue}
+                      onChange={(event) => setDraft((current) => ({
+                        ...current,
+                        [field.key]: field.kind === 'number' ? Number(event.target.value) : event.target.value,
+                      }))}
+                      required={field.required}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </fieldset>
+        </form>
+      ) : (
+        <div className="product-detail-groups">
+          {groups.map(([section, sectionFields]) => (
+            <fieldset className="product-detail-section" key={section || 'details'}>
+              {section && <legend>{section}</legend>}
+              <dl className="resource-details">
+                {sectionFields.map((field) => (
+                  <div key={field.key}>
+                    <dt>{field.label}</dt>
+                    <dd>{field.kind === 'date' ? dateValue(state.record[field.key]) : displayValue(state.record[field.key])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </fieldset>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function ChargeEditorDialog({
+  state,
+  options,
+  saving = false,
+  onSave,
+  onClose,
+}: {
+  state: RecordDialogState<ProductRow> | null;
+  options: ChargeEditorOptions;
+  saving?: boolean;
+  onSave?: (record: ProductRow, draft: ChargeDraft, mode: 'edit' | 'create') => Promise<void> | void;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const [draft, setDraft] = useState<ChargeDraft>(emptyChargeDraft());
+
+  useEffect(() => {
+    if (state) setDraft(chargeDraftFromRecord(state.record));
+  }, [state]);
+
+  const editing = state?.mode === 'edit';
+  const creating = state?.mode === 'create';
+  const formMode = editing || creating;
+  const chargeTypeOptions = useMemo(() => {
+    const current = draft.chargeFeeType;
+    const documented: readonly string[] = CHARGE_TYPE_OPTIONS;
+    return current && !documented.includes(current) ? [current, ...documented] : [...documented];
+  }, [draft.chargeFeeType]);
+
+  return (
+    <Modal
+      title={creating ? 'Add charge' : editing ? 'Edit charge' : 'Charge details'}
+      open={state !== null}
+      onClose={() => { if (!saving) onClose(); }}
+      className="product-wizard product-charge-editor"
+      footer={formMode ? (
+        <>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
+        </>
+      ) : (
+        <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
+      )}
+    >
+      {state === null ? null : formMode && onSave ? (
+        <form
+          id={formId}
+          className="product-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave(state.record, draft, state.mode === 'create' ? 'create' : 'edit');
+          }}
+        >
+          <fieldset>
+            <legend>Charge details</legend>
+            <div className="product-form-field">
+              <label htmlFor={`${formId}-charge-name`}>Charge Name <span className="required-marker" aria-hidden="true">*</span></label>
+              <input
+                id={`${formId}-charge-name`}
+                aria-label="Charge Name"
+                value={draft.chargeName}
+                onChange={(event) => setDraft((current) => ({ ...current, chargeName: event.target.value }))}
+                required
+              />
+            </div>
+            <div className="product-form-field">
+              <PopupSelect
+                ariaLabel="Charge Type"
+                label="Charge Type *"
+                value={draft.chargeFeeType}
+                options={[{ value: '', label: 'Select an option' }, ...chargeTypeOptions.map((option) => ({ value: option, label: option }))]}
+                onChange={(value) => setDraft((current) => ({ ...current, chargeFeeType: value }))}
+                floatingMenu
+              />
+            </div>
+            <div className="product-form-field">
+              <label htmlFor={`${formId}-ledger`}>General Ledger Code</label>
+              <SearchableSelect
+                id={`${formId}-ledger`}
+                name="generalLedgerCode"
+                aria-label="General Ledger Code"
+                options={options.ledgerOptions}
+                value={draft.generalLedgerCode}
+                onChange={(value) => setDraft((current) => ({ ...current, generalLedgerCode: value }))}
+                fallbackLabel={draft.generalLedgerCode}
+                disabled={options.ledgersLoading || options.ledgersUnavailable}
+                filterOnly={!options.ledgersLoading && (options.ledgersUnavailable || options.ledgerOptions.length === 0)}
+                emptyMessage={options.ledgersLoading ? 'Loading…' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
+                placeholder={options.ledgersLoading ? 'Loading…' : 'Select or type to search'}
+              />
+            </div>
+            <div className="product-form-field">
+              <label htmlFor={`${formId}-tax-rates`}>Tax Rates</label>
+              <SearchableSelect
+                id={`${formId}-tax-rates`}
+                name="taxRates"
+                aria-label="Tax Rates"
+                options={options.taxRateOptions}
+                value={draft.taxRates}
+                onChange={(value) => setDraft((current) => ({ ...current, taxRates: value }))}
+                fallbackLabel={draft.taxRates}
+                disabled={options.taxRatesLoading || options.taxRatesUnavailable}
+                filterOnly={!options.taxRatesLoading && (options.taxRatesUnavailable || options.taxRateOptions.length === 0)}
+                emptyMessage={options.taxRatesLoading ? 'Loading…' : options.taxRatesUnavailable ? 'Unavailable' : 'No options'}
+                placeholder={options.taxRatesLoading ? 'Loading…' : 'Select or type to search'}
+              />
+            </div>
+          </fieldset>
+        </form>
+      ) : (
+        <dl className="resource-details">
+          <div><dt>Charge Name</dt><dd>{displayValue(state.record.chargeName)}</dd></div>
+          <div><dt>Charge Type</dt><dd>{displayValue(state.record.chargeFeeType ?? state.record.chargeType ?? state.record.type)}</dd></div>
+          <div><dt>General Ledger Code</dt><dd>{displayValue(state.record.generalLedgerCode)}</dd></div>
+          <div><dt>Tax Rates</dt><dd>{displayValue(state.record.taxRates)}</dd></div>
+        </dl>
+      )}
+    </Modal>
+  );
+}
+
 export default function ProductsPage() {
   const [tab, setTab] = useState<Tab>('loan');
   const { can } = useAuth();
   const { navigate } = useRouter();
   const permissions: ProductPermissions = {
+    canView: can('settings.product.view'),
     canCreate: can('settings.product.create'),
     canEdit: can('settings.product.edit'),
     canDelete: can('settings.product.delete'),
@@ -255,6 +693,7 @@ function ProductListPanel<T extends ProductRow>({
 function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermissions; onCreate: () => void }) {
   const register = useProductRegister<any>('/api/settings/loan-products', 'Loan products', 'loan product');
   const { navigate } = useRouter();
+  const [viewing, setViewing] = useState<RecordDialogState<any> | null>(null);
   const columns: Column<any>[] = [
     { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
     { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% ${product.interestRateType}` },
@@ -262,49 +701,44 @@ function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermiss
     { key: 'tenureMin', header: 'Tenure', render: (product) => product.tenureMin == null || product.tenureMax == null || !product.tenureUnit ? 'N/A' : `${product.tenureUnit} ${product.tenureMin} to ${product.tenureMax}` },
     { key: 'status', header: 'Status', render: (product) => displayValue(product.status) },
   ];
-  if (permissions.canEdit || permissions.canDelete) {
+  if (permissions.canView || permissions.canEdit || permissions.canDelete) {
     columns.push({
       key: 'actions',
       header: 'Actions',
       render: (product) => (
-        <span className="resource-row-actions">
-          <RowActionsMenu
-            ariaLabel={`Actions for loan product ${product.name}`}
-            items={[
-              ...(permissions.canEdit ? [{
-                ariaLabel: `Edit loan product ${product.name}`,
-                label: 'Edit',
-                onSelect: () => navigate(`/settings/products/loan/${product.id}/edit`),
-              }] : []),
-              ...(permissions.canDelete ? [{
-                ariaLabel: `Delete loan product ${product.name}`,
-                label: 'Delete',
-                onSelect: () => register.openDelete(product.id, product.name),
-              }] : []),
-            ]}
-          />
-        </span>
+        <ProductRowActions
+          resource="loan product"
+          name={displayValue(product.name)}
+          permissions={permissions}
+          onView={() => setViewing({ mode: 'view', record: product })}
+          onEdit={() => navigate(`/settings/products/loan/${product.id}/edit`)}
+          onDelete={() => register.openDelete(product.id, product.name)}
+        />
       ),
     });
   }
 
   return (
-    <ProductListPanel
-      register={register}
-      columns={columns}
-      searchLabel="loan products"
-      emptyHint="No loan products are configured."
-      permissions={permissions}
-      createLabel="New loan product"
-      onCreate={onCreate}
-      columnMenuId="loan-product-columns"
-    />
+    <>
+      <ProductListPanel
+        register={register}
+        columns={columns}
+        searchLabel="loan products"
+        emptyHint="No loan products are configured."
+        permissions={permissions}
+        createLabel="New loan product"
+        onCreate={onCreate}
+        columnMenuId="loan-product-columns"
+      />
+      <ProductRecordDialog title="Loan product" state={viewing} fields={loanDetailFields} onClose={() => setViewing(null)} />
+    </>
   );
 }
 
 function SavingsProductTab({ permissions, onCreate }: { permissions: ProductPermissions; onCreate: () => void }) {
   const register = useProductRegister<any>('/api/settings/savings-products', 'Savings products', 'savings product');
   const { navigate } = useRouter();
+  const [viewing, setViewing] = useState<RecordDialogState<any> | null>(null);
   const columns: Column<any>[] = [
     { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
     { key: 'type', header: 'Type', render: (product) => displayValue(product.type) },
@@ -312,94 +746,139 @@ function SavingsProductTab({ permissions, onCreate }: { permissions: ProductPerm
     { key: 'generalLedgerCode', header: 'General ledger code', render: (product) => displayValue(product.generalLedgerCode) },
     { key: 'description', header: 'Description', render: (product) => displayValue(product.description) },
   ];
-  if (permissions.canEdit || permissions.canDelete) {
+  if (permissions.canView || permissions.canEdit || permissions.canDelete) {
     columns.push({
       key: 'actions',
       header: 'Actions',
       render: (product) => (
-        <span className="resource-row-actions">
-          <RowActionsMenu
-            ariaLabel={`Actions for savings product ${product.name}`}
-            items={[
-              ...(permissions.canEdit ? [{
-                ariaLabel: `Edit savings product ${product.name}`,
-                label: 'Edit',
-                onSelect: () => navigate(`/settings/products/savings/${product.id}/edit`),
-              }] : []),
-              ...(permissions.canDelete ? [{
-                ariaLabel: `Delete savings product ${product.name}`,
-                label: 'Delete',
-                onSelect: () => register.openDelete(product.id, product.name),
-              }] : []),
-            ]}
-          />
-        </span>
+        <ProductRowActions
+          resource="savings product"
+          name={displayValue(product.name)}
+          permissions={permissions}
+          onView={() => setViewing({ mode: 'view', record: product })}
+          onEdit={() => navigate(`/settings/products/savings/${product.id}/edit`)}
+          onDelete={() => register.openDelete(product.id, product.name)}
+        />
       ),
     });
   }
 
   return (
-    <ProductListPanel
-      register={register}
-      columns={columns}
-      searchLabel="savings products"
-      emptyHint="No savings products are configured."
-      permissions={permissions}
-      createLabel="New savings product"
-      onCreate={onCreate}
-      columnMenuId="savings-product-columns"
-    />
+    <>
+      <ProductListPanel
+        register={register}
+        columns={columns}
+        searchLabel="savings products"
+        emptyHint="No savings products are configured."
+        permissions={permissions}
+        createLabel="New savings product"
+        onCreate={onCreate}
+        columnMenuId="savings-product-columns"
+      />
+      <ProductRecordDialog title="Savings product" state={viewing} fields={savingsDetailFields} onClose={() => setViewing(null)} />
+    </>
   );
 }
 
 function InterestRateTab({ permissions }: { permissions: ProductPermissions }) {
   const register = useProductRegister<any>('/api/settings/interest-rates', 'Interest rates', 'interest rate');
+  const { show } = useToast();
+  const [dialog, setDialog] = useState<RecordDialogState<any> | null>(null);
+  const [saving, setSaving] = useState(false);
   const columns: Column<any>[] = [
     { key: 'name', header: 'Name', render: (rate) => displayValue(rate.name) },
     { key: 'startDate', header: 'Start date', render: (rate) => dateValue(rate.startDate) },
     { key: 'endDate', header: 'End date', render: (rate) => dateValue(rate.endDate) },
     { key: 'interestRateType', header: 'Type', render: (rate) => displayValue(rate.interestRateType) },
   ];
-  if (permissions.canDelete) {
+  if (permissions.canView || permissions.canEdit || permissions.canDelete) {
     columns.push({
       key: 'actions',
       header: 'Actions',
       render: (rate) => (
-        <span className="resource-row-actions">
-          <RowActionsMenu
-            ariaLabel={`Actions for interest rate ${rate.name}`}
-            items={[{
-              ariaLabel: `Delete interest rate ${rate.name}`,
-              label: 'Delete',
-              onSelect: () => register.openDelete(rate.id, rate.name),
-            }]}
-          />
-        </span>
+        <ProductRowActions
+          resource="interest rate"
+          name={displayValue(rate.name)}
+          permissions={permissions}
+          onView={() => setDialog({ mode: 'view', record: rate })}
+          onEdit={() => setDialog({ mode: 'edit', record: rate })}
+          onDelete={() => register.openDelete(rate.id, rate.name)}
+        />
       ),
     });
   }
 
+  async function save(rate: any, draft: ProductDraft, mode: 'edit' | 'create') {
+    setSaving(true);
+    try {
+      const startDate = String(draft.startDate ?? '') || dateInputValue(rate?.startDate);
+      const endDate = String(draft.endDate ?? '') || dateInputValue(rate?.endDate);
+      const body: Record<string, unknown> = {
+        name: String(draft.name ?? ''),
+        description: String(draft.description ?? ''),
+        frequencyType: String(draft.frequencyType ?? ''),
+        frequency: Number(draft.frequency ?? 0),
+        interestRateType: String(draft.interestRateType ?? 'Fixed'),
+      };
+      if (startDate) body.startDate = startDate;
+      if (endDate) body.endDate = endDate;
+      const creating = mode === 'create';
+      const response = await fetch(creating ? '/api/settings/interest-rates' : `/api/settings/interest-rates/${encodeURIComponent(rate.id)}`, {
+        method: creating ? 'POST' : 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => null) as {
+          error?: string;
+          title?: string;
+          errors?: Record<string, string[]>;
+        } | null;
+        const validationMessage = error?.errors
+          ? Object.values(error.errors).flat().filter(Boolean).join(' ')
+          : '';
+        throw new Error(error?.error || error?.title || validationMessage || `Failed to ${creating ? 'create' : 'update'} interest rate.`);
+      }
+      show(creating ? 'Interest rate created.' : 'Interest rate updated.', 'success');
+      setDialog(null);
+      void register.reload();
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Failed to save interest rate.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <ProductListPanel
-      register={register}
-      columns={columns}
-      searchLabel="interest rates"
-      emptyHint="No interest rates are configured."
-      permissions={permissions}
-      columnMenuId="interest-rate-columns"
-    />
+    <>
+      <ProductListPanel
+        register={register}
+        columns={columns}
+        searchLabel="interest rates"
+        emptyHint="No interest rates are configured."
+        permissions={permissions}
+        createLabel="Add new"
+        onCreate={() => setDialog({ mode: 'create', record: { id: '', interestRateType: 'Fixed' } })}
+        columnMenuId="interest-rate-columns"
+      />
+      <ProductRecordDialog
+        title="Interest rate"
+        state={dialog}
+        fields={interestRateFields}
+        saving={saving}
+        onSave={(rate, draft, mode) => save(rate, draft, mode)}
+        onClose={() => setDialog(null)}
+      />
+    </>
   );
 }
 
 function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   const { show } = useToast();
   const register = useProductRegister<any>('/api/settings/charges', 'Charges', 'fee or penalty');
-  const [showForm, setShowForm] = useState(false);
+  const [dialog, setDialog] = useState<RecordDialogState<ProductRow> | null>(null);
   const [saving, setSaving] = useState(false);
-  const [chargeName, setChargeName] = useState('');
-  const [chargeType, setChargeType] = useState('');
-  const [generalLedger, setGeneralLedger] = useState('');
-  const [taxRates, setTaxRates] = useState('');
   const [ledgerOptions, setLedgerOptions] = useState<SearchableOption[]>([]);
   const [taxRateOptions, setTaxRateOptions] = useState<SearchableOption[]>([]);
   const [ledgersLoading, setLedgersLoading] = useState(true);
@@ -414,7 +893,8 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
     setLedgersUnavailable(false);
     setTaxRatesUnavailable(false);
 
-    // The charge payload stores strings, so use the authoritative codes as values.
+    // General ledger and tax selections are displayed for documentation parity.
+    // The charge API does not persist them, so they are not sent in save payloads.
     void listCoaLedgers('', controller.signal)
       .then((ledgers) => {
         if (controller.signal.aborted) return;
@@ -454,54 +934,68 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
     { key: 'taxRates', header: 'Tax rates', render: (charge) => displayValue(charge.taxRates) },
     { key: 'taxInclusive', header: 'Tax inclusive', render: (charge) => displayValue(charge.taxInclusive) },
   ];
-  if (permissions.canDelete) {
+  if (permissions.canView || permissions.canEdit || permissions.canDelete) {
     columns.push({
       key: 'actions',
       header: 'Actions',
       render: (charge) => (
-        <span className="resource-row-actions">
-          <RowActionsMenu
-            ariaLabel={`Actions for charge ${charge.chargeName}`}
-            items={[{
-              ariaLabel: `Delete charge ${charge.chargeName}`,
-              label: 'Delete',
-              onSelect: () => register.openDelete(charge.id, charge.chargeName),
-            }]}
-          />
-        </span>
+        <ProductRowActions
+          resource="charge"
+          name={displayValue(charge.chargeName)}
+          permissions={permissions}
+          onView={() => setDialog({ mode: 'view', record: charge })}
+          onEdit={() => setDialog({ mode: 'edit', record: charge })}
+          onDelete={() => register.openDelete(charge.id, charge.chargeName)}
+        />
       ),
     });
   }
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!chargeType) { show('Select a charge type.', 'error'); return; }
-    if (ledgersLoading) { show('General ledger codes are loading.', 'error'); return; }
-    if (ledgersUnavailable || ledgerOptions.length === 0) { show('General ledger codes are unavailable.', 'error'); return; }
-    if (!generalLedger) { show('Select a general ledger code.', 'error'); return; }
+  async function saveCharge(charge: ProductRow, draft: ChargeDraft, mode: 'edit' | 'create') {
     setSaving(true);
     try {
-      const body = { chargeName, chargeFeeType: chargeType, generalLedgerCode: generalLedger, taxRates, taxInclusive: false };
-      const response = await fetch('/api/settings/charges', {
-        method: 'POST',
+      const documented = {
+        chargeName: draft.chargeName,
+        chargeFeeType: draft.chargeFeeType,
+      };
+      // Preserve supported charge fields from the loaded record. Do not send
+      // generalLedgerCode, taxRates or taxInclusive: the API does not persist them.
+      const body = mode === 'create' ? documented : {
+        ...documented,
+        component: String(charge.component ?? ''),
+        value: Number(charge.value ?? 0),
+        paymentMode: String(charge.paymentMode ?? ''),
+        paymentUponLoanRepayment: charge.paymentUponLoanRepayment == null ? null : String(charge.paymentUponLoanRepayment),
+      };
+      const creating = mode === 'create';
+      const response = await fetch(creating ? '/api/settings/charges' : `/api/settings/charges/${encodeURIComponent(charge.id)}`, {
+        method: creating ? 'POST' : 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error?.error || 'Failed to create charge.');
+        throw new Error(error?.error || `Failed to ${creating ? 'create' : 'update'} charge.`);
       }
-      show('Charge created.', 'success');
-      setShowForm(false);
-      setChargeName(''); setChargeType(''); setGeneralLedger(''); setTaxRates('');
+      show(creating ? 'Charge created.' : 'Charge updated.', 'success');
+      setDialog(null);
       void register.reload();
     } catch (error) {
-      show(error instanceof Error ? error.message : 'Failed to create charge.', 'error');
+      show(error instanceof Error ? error.message : 'Failed to save charge.', 'error');
     } finally {
       setSaving(false);
     }
   }
+
+  const editorOptions: ChargeEditorOptions = {
+    ledgerOptions,
+    taxRateOptions,
+    ledgersLoading,
+    ledgersUnavailable,
+    taxRatesLoading,
+    taxRatesUnavailable,
+  };
 
   return (
     <>
@@ -512,57 +1006,16 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
         emptyHint="No charges are configured."
         permissions={permissions}
         createLabel="Add charge"
-        onCreate={() => setShowForm(true)}
+        onCreate={() => setDialog({ mode: 'create', record: { id: '' } })}
         columnMenuId="charge-columns"
       />
-      <Modal
-        title="Add charge"
-        open={showForm}
-        onClose={() => { if (!saving) setShowForm(false); }}
-        className="product-wizard product-charge-editor"
-        footer={<>
-          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setShowForm(false)}>Cancel</ActionButton>
-          <ActionButton key={saving ? 'saving' : 'create'} type="submit" form="charge-form" icon={<Plus />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Create charge'}</ActionButton>
-        </>}
-      >
-        <form id="charge-form" className="product-form" onSubmit={(event) => void handleSubmit(event)}>
-          <fieldset>
-            <legend>Charge details</legend>
-            <label><span className="required-label-text">Charge Name <span className="required-marker" aria-hidden="true">*</span></span><input value={chargeName} onChange={(event) => setChargeName(event.target.value)} required /></label>
-            <div className="product-form-field"><PopupSelect ariaLabel="Charge Type" label="Charge Type *" value={chargeType} options={[{ value: '', label: 'Select an option' }, { value: 'Percentage', label: 'Percentage' }, { value: 'Fixed', label: 'Fixed' }]} onChange={setChargeType} floatingMenu /></div>
-            <div className="product-form-field">
-              <label htmlFor="charge-general-ledger"><span className="required-label-text">General ledger code <span className="required-marker" aria-hidden="true">*</span></span></label>
-              <SearchableSelect
-                id="charge-general-ledger"
-                name="generalLedgerCode"
-                aria-label="General ledger code"
-                options={ledgerOptions}
-                value={generalLedger}
-                onChange={setGeneralLedger}
-                fallbackLabel={generalLedger}
-                filterOnly={!ledgersLoading && (ledgersUnavailable || ledgerOptions.length === 0)}
-                emptyMessage={ledgersLoading ? 'Loading…' : ledgersUnavailable ? 'Unavailable' : 'No options'}
-                placeholder={ledgersLoading ? 'Loading…' : 'Select or type to search'}
-              />
-            </div>
-            <div className="product-form-field">
-              <label htmlFor="charge-tax-rates">Tax rates</label>
-              <SearchableSelect
-                id="charge-tax-rates"
-                name="taxRates"
-                aria-label="Tax rates"
-                options={taxRateOptions}
-                value={taxRates}
-                onChange={setTaxRates}
-                fallbackLabel={taxRates}
-                filterOnly={!taxRatesLoading && (taxRatesUnavailable || taxRateOptions.length === 0)}
-                emptyMessage={taxRatesLoading ? 'Loading…' : taxRatesUnavailable ? 'Unavailable' : 'No options'}
-                placeholder={taxRatesLoading ? 'Loading…' : 'Select or type to search'}
-              />
-            </div>
-          </fieldset>
-        </form>
-      </Modal>
+      <ChargeEditorDialog
+        state={dialog}
+        options={editorOptions}
+        saving={saving}
+        onSave={(charge, draft, mode) => saveCharge(charge, draft, mode)}
+        onClose={() => setDialog(null)}
+      />
     </>
   );
 }

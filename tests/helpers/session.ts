@@ -51,6 +51,8 @@ export function emptyDashboardReport() {
       newMembersThisMonth: zeroMetric(),
       membersWithActiveLoans: zeroMetric(),
       clientsWithOverdueLoanAccounts: zeroMetric(),
+      outstandingLoanPrincipal: zeroMetric('minor-units'),
+      principalInArrears: zeroMetric('minor-units'),
       loansDisbursed: zeroMetric(),
       amountDisbursedMinor: zeroMetric('minor-units'),
       loanApplicationsRecorded: zeroMetric(),
@@ -62,7 +64,7 @@ export function emptyDashboardReport() {
       memberGrowth: emptyChart('line'),
       memberActivity: emptyChart('donut'),
       loanParticipation: emptyChart('donut'),
-      loanDisbursementTrends: emptyChart('bar'),
+      loanDisbursementTrends: emptyChart('line'),
       loanDisbursementsByProduct: emptyChart('bar'),
       loanApplicationsByStage: emptyChart('bar'),
       loanTransactionsAmount: emptyChart('bar'),
@@ -83,6 +85,12 @@ function syntheticResponse(pathname: string): unknown {
       { id: 'policy-individual', name: 'Synthetic individual policy', memberType: 'Individual', status: 'Active' },
       { id: 'policy-group', name: 'Synthetic group policy', memberType: 'Group', status: 'Active' },
     ],
+    groups: [
+      { id: 'group-1', name: 'Synthetic group one' },
+      { id: 'group-2', name: 'Synthetic group two' },
+    ],
+    nextMemberNo: 'SYN-M-001',
+    nextReferenceNo: 'SYN-R-001',
   };
   if (pathname === '/api/dashboard/members') return { totalMembers: '0', activeMembers: '0' };
   if (pathname === '/api/dashboard/reports') return emptyDashboardReport();

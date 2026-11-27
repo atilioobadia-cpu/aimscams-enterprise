@@ -14,6 +14,8 @@ type MetricKey =
   | 'newMembersThisMonth'
   | 'membersWithActiveLoans'
   | 'clientsWithOverdueLoanAccounts'
+  | 'outstandingLoanPrincipal'
+  | 'principalInArrears'
   | 'loansDisbursed'
   | 'amountDisbursedMinor'
   | 'loanApplicationsRecorded';
@@ -53,13 +55,15 @@ type DashboardTable = { state: 'ready' | 'unavailable'; columns: string[]; rows:
 type DashboardFilters = { branch: string; product: string; clientType: string; startDate: string; endDate: string };
 type ViewContent = {
   metrics: { key?: MetricKey; label: string; icon: typeof Users }[];
-  charts: { key?: ChartKey; table?: TableKey; title: string; full?: boolean }[];
+  charts: { key?: ChartKey; table?: TableKey; title: string; full?: boolean; chartKind?: DashboardChart['kind'] }[];
 };
 
 const metricKeys: MetricKey[] = [
   'totalMembers', 'activeMembers', 'newMembersThisMonth', 'membersWithActiveLoans',
-  'clientsWithOverdueLoanAccounts', 'loansDisbursed', 'amountDisbursedMinor', 'loanApplicationsRecorded',
+  'clientsWithOverdueLoanAccounts', 'outstandingLoanPrincipal', 'principalInArrears',
+  'loansDisbursed', 'amountDisbursedMinor', 'loanApplicationsRecorded',
 ];
+const minorUnitMetricKeys = new Set<MetricKey>(['amountDisbursedMinor', 'outstandingLoanPrincipal', 'principalInArrears']);
 const chartKeys: ChartKey[] = [
   'fundsInVsFundsOut', 'totalSavingsSharesLoans', 'riskSnapshotParBuckets', 'memberGrowth',
   'memberActivity', 'loanParticipation', 'loanDisbursementTrends', 'loanDisbursementsByProduct', 'loanApplicationsByStage', 'loanTransactionsAmount', 'defaultsByLoanProduct', 'portfolioAtRisk',
@@ -68,8 +72,8 @@ const viewsContent: Record<View, ViewContent> = {
   Overview: {
     metrics: [
       { key: 'totalMembers', label: 'Total members', icon: Users },
-      { key: undefined, label: 'Outstanding loan principal', icon: WalletCards },
-      { key: undefined, label: 'Principal in arrears', icon: TriangleAlert },
+      { key: 'outstandingLoanPrincipal', label: 'Outstanding loan principal', icon: WalletCards },
+      { key: 'principalInArrears', label: 'Principal in arrears', icon: TriangleAlert },
       { key: 'clientsWithOverdueLoanAccounts', label: 'Clients in arrears', icon: UserRound },
     ],
     charts: [
@@ -89,14 +93,14 @@ const viewsContent: Record<View, ViewContent> = {
       { key: 'membersWithActiveLoans', label: 'Members with active loans', icon: Banknote },
     ],
     charts: [
-      { title: 'Members Growth (Cumulative)' },
-      { title: 'New vs Recurring Members' },
+      { title: 'Members Growth (Cumulative)', chartKind: 'line' },
+      { title: 'New vs Recurring Members', chartKind: 'bar' },
       { key: 'memberGrowth', title: 'Registered Users Over Time', full: true },
-      { title: 'Churned Users Over Time', full: true },
-      { title: 'Members by Gender' },
-      { title: 'Members by Age Bands' },
-      { title: 'Members by Disability Status' },
-      { title: 'Members by Impairment Type' },
+      { title: 'Churned Users Over Time', full: true, chartKind: 'line' },
+      { title: 'Members by Gender', chartKind: 'bar' },
+      { title: 'Members by Age Bands', chartKind: 'bar' },
+      { title: 'Members by Disability Status', chartKind: 'bar' },
+      { title: 'Members by Impairment Type', chartKind: 'bar' },
       { table: 'churnedMembersByGender', title: 'Churned Members by Gender', full: true },
     ],
   },
@@ -109,7 +113,7 @@ const viewsContent: Record<View, ViewContent> = {
     charts: [
       { key: 'loanDisbursementsByProduct', title: 'Disbursements by Product' },
       { key: 'loanApplicationsByStage', title: 'Loan Application Stages' },
-      { key: 'loanTransactionsAmount', title: 'Loan Transactions Amount: Disbursements vs Repayments', full: true },
+      { key: 'loanDisbursementTrends', title: 'Loan Disbursement Trends', full: true },
       { table: 'loanProductInsights', title: 'Loan Product Insights', full: true },
       { table: 'loanParSummary', title: 'Loan PAR Summary', full: true },
       { table: 'loanLossRatios', title: 'Loan Loss Ratios', full: true },
@@ -134,7 +138,7 @@ function parseReport(value: unknown): DashboardReport | null {
   for (const key of metricKeys) {
     const item = value.metrics[key];
     if (!isRecord(item) || (item.state !== 'ready' && item.state !== 'unavailable') ||
-      (key === 'amountDisbursedMinor' ? item.format !== 'minor-units' : item.format !== 'count') ||
+      (item.format !== (minorUnitMetricKeys.has(key) ? 'minor-units' : 'count')) ||
       (item.reason !== null && item.reason !== undefined && typeof item.reason !== 'string')) return null;
     if (item.state === 'ready' && !validDigits(item.value)) return null;
     if (item.state === 'unavailable' && item.value !== null) return null;
@@ -150,7 +154,7 @@ function parseReport(value: unknown): DashboardReport | null {
   for (const key of chartKeys) {
     const item = value.charts[key];
     if (item === undefined && ['loanDisbursementsByProduct', 'loanApplicationsByStage', 'loanTransactionsAmount'].includes(key)) {
-      charts[key] = { kind: 'bar', state: 'unavailable', labels: [], series: [], emptyMessage: 'Data unavailable', reason: null };
+      charts[key] = { kind: 'bar', state: 'unavailable', labels: [], series: [], emptyMessage: 'No chart data', reason: null };
       continue;
     }
     if (!isRecord(item) || !['line', 'bar', 'donut'].includes(String(item.kind)) ||
@@ -218,7 +222,7 @@ function DashboardTableCard({ title, table }: { title: string; table: DashboardT
               <tr key={`${title}:${row.join('|')}`}>
                 {table.columns.map((column, cellIndex) => <td key={column} className={cellIndex === 0 ? 'dashboard-table-label' : undefined} title={row[cellIndex] === '—' ? 'Unavailable' : undefined}>{row[cellIndex] ?? '—'}</td>)}
               </tr>
-            )) : <tr><td className="dashboard-table-empty" colSpan={table.columns.length}>Data unavailable</td></tr>}
+            )) : <tr><td className="dashboard-table-empty" colSpan={table.columns.length}>No data</td></tr>}
           </tbody>
         </table>
       </div>
@@ -240,14 +244,18 @@ function scaledValue(value: string, max: bigint) {
 
 function DashboardChartCard({ title, chart }: { title: string; chart: DashboardChart }) {
   if (chart.state !== 'ready') {
-    // An empty response from a report-backed chart is a valid zero result. Keep
-    // it visually distinct from an unavailable report, which has no source.
-    const message = chart.state === 'unavailable' ? 'Data unavailable' : '0';
+    // An empty response from a report-backed count/bar chart is a valid zero
+    // result. A line chart without points has no trend, whether the report is
+    // unavailable, empty, or all zero.
+    const noTrend = chart.kind === 'line';
+    const message = chart.state === 'unavailable'
+      ? (noTrend ? 'No trend data' : 'No chart data')
+      : noTrend ? 'No trend data' : '0';
     return (
       <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
-          <div className="dashboard-chart-empty" role="status" aria-label={chart.state === 'empty' ? '0 records' : undefined}>
+          <div className="dashboard-chart-empty" role="status" aria-label={chart.state === 'empty' && !noTrend ? '0 records' : undefined}>
             {chart.state === 'unavailable' && <CircleAlert size={18} aria-hidden="true" />}
             <strong>{message}</strong>
           </div>
@@ -258,11 +266,14 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
 
   const hasChartData = chart.series.some((series) => series.values.some((value) => BigInt(value) !== 0n));
   if (!hasChartData) {
+    const noTrend = chart.kind === 'line';
     return (
       <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
-          <div className="dashboard-chart-empty" role="status" aria-label="0 records"><strong>0</strong></div>
+          <div className="dashboard-chart-empty" role="status" aria-label={noTrend ? undefined : '0 records'}>
+            <strong>{noTrend ? 'No trend data' : '0'}</strong>
+          </div>
         </div>
       </article>
     );
@@ -314,12 +325,13 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
 
   const max = chart.series.flatMap((series) => series.values).reduce((current, value) => maxBigInt(current, BigInt(value)), 0n);
   if (chart.kind === 'line') {
-    const width = Math.max(420, chart.labels.length * 48);
+    const width = Math.max(460, chart.labels.length * 48);
     const height = 220;
-    const plotLeft = 18;
+    const plotLeft = 52;
     const plotRight = width - 14;
     const plotTop = 16;
-    const plotBottom = height - 30;
+    const plotBottom = height - 34;
+    const axisFormat = chart.series.find((series) => series.format === 'minor-units')?.format ?? chart.series[0].format;
     const pointsFor = (values: string[]) => values.map((value, index) => {
       const x = chart.labels.length === 1 ? width / 2 : plotLeft + index * (plotRight - plotLeft) / (chart.labels.length - 1);
       const y = plotBottom - scaledValue(value, max) / 100 * (plotBottom - plotTop);
@@ -333,8 +345,18 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
             <svg className="dashboard-line-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title} chart`}>
               {[0, 1, 2, 3].map((line) => {
                 const y = plotTop + line * (plotBottom - plotTop) / 3;
-                return <line key={line} x1={plotLeft} x2={plotRight} y1={y} y2={y} className="dashboard-chart-gridline" />;
+                const tick = max * BigInt(3 - line) / 3n;
+                return (
+                  <g key={line}>
+                    <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className="dashboard-chart-gridline" />
+                    <text x={plotLeft - 6} y={y + 3} textAnchor="end" className="dashboard-chart-axis-label">
+                      {formatCompactValue(tick.toString(), axisFormat)}
+                    </text>
+                  </g>
+                );
               })}
+              <line x1={plotLeft} x2={plotRight} y1={plotBottom} y2={plotBottom} className="dashboard-chart-axis" />
+              <line x1={plotLeft} x2={plotLeft} y1={plotTop} y2={plotBottom} className="dashboard-chart-axis" />
               {chart.series.map((series, seriesIndex) => {
                 const points = pointsFor(series.values);
                 return (
@@ -532,19 +554,27 @@ export default function DashboardPreview() {
                         <span className="dashboard-metric-icon"><Icon size={17} aria-hidden="true" /></span>
                         <div className="dashboard-metric-copy">
                           <p className="dashboard-metric-label">{label}</p>
-                          <strong className={`dashboard-metric-value${metric?.state !== 'ready' ? ' is-unavailable' : ''}`}>{metric?.state === 'ready' && metric.value !== null ? (metric.format === 'minor-units' ? `TZS ${formatMinorUnits(metric.value)}` : formatInteger(metric.value)) : 'Unavailable'}</strong>
+                          <strong className={`dashboard-metric-value${metric?.state !== 'ready' ? ' is-unavailable' : ''}`}>{metric?.state === 'ready' && metric.value !== null ? (metric.format === 'minor-units' ? `TZS ${formatMinorUnits(metric.value)}` : formatInteger(metric.value)) : key ? 'Unavailable' : 'No data'}</strong>
                         </div>
                       </article>
                     );
                   })}
                 </div>
                 <div className="dashboard-charts-grid">
-                  {content.charts.map(({ key, table, title, full }) => {
+                  {content.charts.map(({ key, table, title, full, chartKind }) => {
                     const chart = key ? report?.charts[key] : undefined;
+                    const unsupportedChart: DashboardChart = {
+                      kind: chartKind ?? 'bar',
+                      state: 'unavailable',
+                      labels: [],
+                      series: [],
+                      emptyMessage: 'No chart data',
+                      reason: null,
+                    };
                     return (
                       <div className={full ? 'dashboard-chart-slot-full' : 'dashboard-chart-slot-half'} key={title}>
                         {table && report ? <DashboardTableCard title={title} table={report.tables[table]} /> : !key ? (
-                          <section className="dashboard-panel dashboard-chart-panel dashboard-chart-empty-panel"><h3 className="dashboard-panel-title">{title}</h3><div className="dashboard-panel-body"><div className="dashboard-chart-empty" role="status"><strong>Data unavailable</strong></div></div></section>
+                          <DashboardChartCard title={title} chart={unsupportedChart} />
                         ) : chart ? <DashboardChartCard title={title} chart={chart} /> : (
                           <section className="dashboard-panel dashboard-chart-panel dashboard-chart-empty-panel"><h3 className="dashboard-panel-title">{title}</h3><div className="dashboard-panel-body"><LoadingState label="Loading chart…" /></div></section>
                         )}
