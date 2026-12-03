@@ -28,10 +28,12 @@ public sealed class MembershipPolicy
 public sealed record MembershipPolicyInput(string? Name, string? Description, string? Status, string? Code = null, string? MemberType = null, bool? IsSavings = null, bool? IsShares = null, bool? IsFees = null, bool? IsMemberActivation = null, bool? SelfOnboardingPolicy = null, int? MinNextOfKin = null, int? MaxNextOfKin = null, int? DormantDays = null, bool? AllowWithdraw = null, bool? AutoActiveUponDeposit = null, bool? EnableMemberVerification = null, string? VerificationType = null);
 public sealed record ClientBranchOption(Guid Id, string Name, bool IsDefault);
 public sealed record ClientGroupOption(Guid Id, string Name);
+public sealed record ClientManagerOption(Guid Id, string Name, string? Email);
 public sealed record ClientRegistrationOptions(
     IReadOnlyList<ClientBranchOption> Branches,
     IReadOnlyList<MembershipPolicy> MembershipPolicies,
     IReadOnlyList<ClientGroupOption> Groups,
+    IReadOnlyList<ClientManagerOption> ClientManagers,
     string NextMemberNo,
     string NextReferenceNo);
 
