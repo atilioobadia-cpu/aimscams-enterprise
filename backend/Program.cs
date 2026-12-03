@@ -5,15 +5,20 @@ using Aimscams.Enterprise.Api.Reporting;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Seeding;
 using Aimscams.Enterprise.Api.Settings;
+using Aimscams.Enterprise.Api.Transactions;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
 
 if (args.Contains("--provision-first-administrator") && args.Length != 1)
 {
@@ -104,23 +109,19 @@ builder.Services.AddScoped<SavingsAccountService>();
 builder.Services.AddScoped<LoanAccountService>();
 builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddScoped<DashboardReports>();
+builder.Services.AddScoped<TransactionPostingService>();
+builder.Services.AddScoped<TransactionImportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
 {
     var encodedKey = serviceProvider.GetRequiredService<IConfiguration>()["EmailChallenge:VerifierKey"];
-    byte[] key;
-    try
-    {
-        key = Convert.FromBase64String(encodedKey ?? "");
-    }
-    catch (FormatException)
+    if (string.IsNullOrWhiteSpace(encodedKey) ||
+        !EmailRuntimeConfiguration.Inspect(serviceProvider.GetRequiredService<IConfiguration>())
+            .Settings.Single(item => item.Key == "EmailChallenge:VerifierKey").Valid)
     {
         throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
     }
-    if (key.Length < 32 || key.All(value => value == 0))
-    {
-        throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
-    }
+    var key = Convert.FromBase64String(encodedKey);
     return new EmailChallengeKey(key);
 });
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
@@ -135,7 +136,20 @@ builder.Services.AddAntiforgery(options =>
         : CookieSecurePolicy.Always;
 });
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
+    .AddCheck("email-configuration", () =>
+    {
+        var report = EmailRuntimeConfiguration.Inspect(builder.Configuration);
+        return report.Ready
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy("Required email or OTP verifier configuration is missing or invalid.");
+    }, tags: ["ready"]);
+if (builder.Environment.IsDevelopment())
+{
+    // Register last so development cookies and antiforgery tokens never depend
+    // on a writable user-profile key directory. Restarts invalidate dev sessions.
+    builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+}
 
 var app = builder.Build();
 if (args.Length == 1 && args[0] == "--migrate")
@@ -321,6 +335,10 @@ app.Use(async (context, next) =>
 
     await next();
 });
+// Minimal API form endpoints carry antiforgery metadata. The middleware above
+// preserves the project's JSON error contract; the built-in middleware satisfies
+// that metadata and validates POST/PUT/PATCH requests before endpoints run.
+app.UseAntiforgery();
 app.MapPost("/api/auth/login", async (
     LoginRequest request,
     LoginService login,
@@ -551,6 +569,17 @@ app.MapPost("/api/clients", async (HttpContext context, Client client, ClientSer
             return Results.BadRequest(new { message = "Select a valid group." });
     }
 
+    if (client.ClientManagerUserId.HasValue)
+    {
+        var managerExists = await users.Users.AsNoTracking().AnyAsync(
+            manager => manager.Id == client.ClientManagerUserId.Value &&
+                       manager.InstitutionId == user.InstitutionId &&
+                       !manager.IsDisabled,
+            cancellationToken);
+        if (!managerExists)
+            return Results.BadRequest(new { message = "Select an active client manager from this institution." });
+    }
+
     client.ClientType = clientType;
     client.InstitutionId = user.InstitutionId;
     try
@@ -589,9 +618,14 @@ app.MapGet("/api/clients/registration-options", async (HttpContext context, User
                          (scope.AllBranches || (client.BranchId.HasValue && scope.BranchIds.Contains(client.BranchId.Value))));
     var groups = await groupQuery.OrderBy(client => client.FullName)
         .Select(client => new ClientGroupOption(client.Id, client.FullName)).ToListAsync(cancellationToken);
+    var clientManagers = await users.Users.AsNoTracking()
+        .Where(manager => manager.InstitutionId == user.InstitutionId && !manager.IsDisabled)
+        .OrderBy(manager => manager.FullName ?? manager.UserName ?? manager.Email)
+        .Select(manager => new ClientManagerOption(manager.Id, manager.FullName ?? manager.UserName ?? manager.Email ?? "User", manager.Email))
+        .ToListAsync(cancellationToken);
     var nextMemberNo = await sequences.NextMemberNoAsync(user.InstitutionId, null, cancellationToken);
     var nextReferenceNo = await sequences.NextReferenceNoAsync(user.InstitutionId, null, cancellationToken);
-    return Results.Ok(new ClientRegistrationOptions(branches, policies, groups, nextMemberNo, nextReferenceNo));
+    return Results.Ok(new ClientRegistrationOptions(branches, policies, groups, clientManagers, nextMemberNo, nextReferenceNo));
 }).RequireAuthorization();
 
 app.MapGet("/api/settings/membership-policies", async (HttpContext context, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
@@ -1080,9 +1114,10 @@ app.MapPut("/api/settings/users/{id:guid}", async (HttpContext context, Guid id,
 }).RequireAuthorization();
 app.MapGet("/api/access/loan-accounts", async (HttpContext context, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
-    if (user is null) return Results.Forbid();
-    var list = await service.ListAsync(user.InstitutionId, cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var list = await service.ListAsync(scope.InstitutionId, cancellationToken);
+    if (!scope.InstitutionWide) list = list.Where(item => item.BranchId is { } branchId && scope.BranchIds.Contains(branchId)).ToList();
     return Results.Ok(list);
 }).RequireAuthorization();
 
@@ -1193,6 +1228,10 @@ app.MapGet("/api/access/loan-applications/{id:guid}", async (HttpContext context
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var item = await db.LoanApplications.AsNoTracking()
         .FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (item is not null)
+        item.LinkedLoanAccountId = await db.LoanAccounts.AsNoTracking()
+            .Where(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id)
+            .Select(account => (Guid?)account.Id).SingleOrDefaultAsync(cancellationToken);
     return item is null ? Results.NotFound() : Results.Ok(item);
 }).RequireAuthorization();
 
@@ -1215,7 +1254,23 @@ app.MapGet("/api/access/loan-applications", async (HttpContext context, [FromSer
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var list = await db.LoanApplications.AsNoTracking().Where(a => a.InstitutionId == user.InstitutionId).OrderByDescending(a => a.CreatedAt).ToListAsync(cancellationToken);
+    var applicationIds = list.Select(application => application.Id).ToArray();
+    var linkedAccounts = await db.LoanAccounts.AsNoTracking()
+        .Where(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId != null && applicationIds.Contains(account.LoanApplicationId.Value))
+        .Select(account => new { ApplicationId = account.LoanApplicationId!.Value, account.Id })
+        .ToDictionaryAsync(account => account.ApplicationId, account => account.Id, cancellationToken);
+    foreach (var application in list)
+        if (linkedAccounts.TryGetValue(application.Id, out var accountId)) application.LinkedLoanAccountId = accountId;
     return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-applications/{id:guid}/create-loan-account", async (HttpContext context, Guid id, LoanAccountService loans, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (account, error) = await loans.CreateFromApprovedApplicationAsync(user.InstitutionId, id, user.Id, cancellationToken);
+    if (account is null) return Results.BadRequest(new { message = error });
+    return Results.Ok(account);
 }).RequireAuthorization();
 app.MapPut("/api/access/loan-applications/{id:guid}", async (HttpContext context, Guid id, [FromBody] LoanApplication input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -1231,17 +1286,26 @@ app.MapPut("/api/access/loan-applications/{id:guid}", async (HttpContext context
     return Results.NoContent();
 }).RequireAuthorization();
 
-app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, LoanAccountService loans, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.approve", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
+    var previousStatus = existing.Status;
+    var previousStage = existing.Stage;
     existing.Status = "Approved";
     existing.Stage = "Approved";
     existing.UpdatedAt = DateTimeOffset.UtcNow;
-    await db.SaveChangesAsync(cancellationToken);
+    var (account, error) = await loans.CreateFromApprovedApplicationAsync(user.InstitutionId, id, user.Id, cancellationToken);
+    if (account is null)
+    {
+        existing.Status = previousStatus;
+        existing.Stage = previousStage;
+        db.Entry(existing).State = EntityState.Unchanged;
+        return Results.BadRequest(new { message = error });
+    }
     return Results.NoContent();
 }).RequireAuthorization();
 
@@ -1715,16 +1779,8 @@ app.MapPost("/api/auth/session/reauth", async (ReauthStartRequest request, Authe
 app.MapPost("/api/auth/password-reset/start", async (PasswordResetStartRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
 {
     var result = await service.StartAsync(request.Email, cancellationToken);
-    if (result.RateLimited)
-    {
-        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
-    }
-
-    if (result.DeliveryFailed)
-    {
-        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-    }
-
+    // Keep the response identical for ineligible, throttled and delivery-failed
+    // addresses so the endpoint cannot be used to enumerate registered users.
     return Results.Ok(new { accepted = true, challengeId = result.ChallengeId });
 }).AllowAnonymous();
 
@@ -1775,12 +1831,195 @@ app.MapGet("/api/auth/session", async (AuthenticationSessionService sessions, Ca
     return Results.Ok(snapshot);
 }).RequireAuthorization();
 
+app.MapGet("/api/transactions/posting-options", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await posting.GetPostingOptionsAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/transactions/loan-repayment-quote", async (HttpContext context, Guid loanAccountId, long amountMinorUnits, DateOnly valueDate, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Create, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await posting.GetLoanRepaymentQuoteAsync(scope, loanAccountId, amountMinorUnits, valueDate, cancellationToken);
+    return result.Quote is null ? Results.BadRequest(new { message = result.Error }) : Results.Ok(result.Quote);
+}).RequireAuthorization();
+
+app.MapPost("/api/transactions", async (HttpContext context, CreateTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Create, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var branchId = await GetAssignedBranchAsync(db, scope, cancellationToken);
+    if (!scope.Allows(branchId)) return Results.Forbid();
+    var result = await posting.CreateAsync(scope, branchId!.Value, input, cancellationToken);
+    return result.Transaction is null
+        ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
+        : Results.Created($"/api/transactions/{result.Transaction.Id}", TransactionView.From(result.Transaction));
+}).RequireAuthorization();
+
+app.MapPost("/api/transactions/{id:guid}/submit", async (HttpContext context, Guid id, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Create, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await posting.SubmitAsync(scope, id, cancellationToken);
+    return result.Transaction is null
+        ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
+        : Results.Ok(TransactionView.From(result.Transaction));
+}).RequireAuthorization();
+
+app.MapPost("/api/transactions/{id:guid}/approve", async (HttpContext context, Guid id, ApproveTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Approve, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await posting.ApproveAsync(scope, id, input.Reason, cancellationToken);
+    return result.Transaction is null
+        ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
+        : Results.Ok(TransactionView.From(result.Transaction));
+}).RequireAuthorization();
+
+app.MapPost("/api/transactions/{id:guid}/reject", async (HttpContext context, Guid id, ApproveTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Approve, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await posting.RejectAsync(scope, id, input.Reason, cancellationToken);
+    return result.Transaction is null
+        ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
+        : Results.Ok(TransactionView.From(result.Transaction));
+}).RequireAuthorization();
+
+app.MapPost("/api/transactions/{id:guid}/reverse", async (HttpContext context, Guid id, ReverseTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Reverse, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await posting.ReverseAsync(scope, id, input.Reason, input.IdempotencyKey, cancellationToken);
+    return result.Transaction is null
+        ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
+        : Results.Ok(TransactionView.From(result.Transaction));
+}).RequireAuthorization();
+
+app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await posting.ListAsync(scope, status, type, search, take ?? 200, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/transactions/requests", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await posting.ListAsync(scope, TransactionStatus.PendingApproval, null, null, 200, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/journal-lines", async (HttpContext context, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await posting.GetJournalLinesAsync(scope, ledgerId, transactionId, from, to, take ?? 500, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/reconciliation", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null || !scope.InstitutionWide) return Results.Forbid();
+    return Results.Ok(await posting.GetReconciliationAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/imports/transactions/template", async (HttpContext context, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.ImportView, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.File(Encoding.UTF8.GetBytes(TransactionImportService.Template), "text/csv", "transaction-import-template.csv");
+}).RequireAuthorization();
+
+app.MapPost("/api/imports/transactions", async (HttpContext context, IFormFile file, TransactionImportService imports, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.ImportCreate, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var branchId = await GetAssignedBranchAsync(db, scope, cancellationToken);
+    if (!scope.Allows(branchId)) return Results.Forbid();
+    if (!file.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { message = "Only CSV files are supported." });
+    if (file.Length > 2 * 1024 * 1024)
+        return Results.BadRequest(new { message = "The uploaded file is too large." });
+    using var stream = new MemoryStream();
+    await file.CopyToAsync(stream, cancellationToken);
+    var (batch, error) = await imports.PreviewAsync(scope, branchId!.Value, file.FileName, stream.ToArray(), cancellationToken);
+    return batch is null
+        ? Results.BadRequest(new { message = error })
+        : Results.Created($"/api/imports/transactions/{batch.Id}", await imports.GetAsync(scope, batch.Id, cancellationToken));
+}).RequireAuthorization();
+
+app.MapMethods("/api/imports/transactions/{batchId:guid}/rows/{rowId:guid}", new[] { "PATCH" }, async (HttpContext context, Guid batchId, Guid rowId, UpdateImportRowRequest? input, TransactionImportService imports, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.ImportCreate, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    if (input is null) return Results.BadRequest(new { message = "A correction payload is required." });
+    if (input.AmountMinorUnits is <= 0)
+        return Results.BadRequest(new { message = "Amount must be a positive whole number of minor units." });
+    if (input.ValueDate is not null && !DateOnly.TryParse(input.ValueDate, out _))
+        return Results.BadRequest(new { message = "Value date is invalid." });
+    var hasCorrection =
+        input.SourceReference is not null || input.Type is not null || input.Category is not null ||
+        input.AmountMinorUnits is not null || input.Currency is not null || input.DebitLedgerCode is not null ||
+        input.CreditLedgerCode is not null || input.ValueDate is not null || input.Reference is not null ||
+        input.Narration is not null || input.FeeMinorUnits is not null || input.TaxMinorUnits is not null;
+    if (!hasCorrection) return Results.BadRequest(new { message = "At least one editable field is required." });
+
+    var (batch, error, statusCode) = await imports.UpdateRowAsync(
+        scope, batchId, rowId, input, cancellationToken);
+    return batch is null
+        ? Results.Json(new { message = error }, statusCode: statusCode)
+        : Results.Ok(batch);
+}).RequireAuthorization();
+
+app.MapPost("/api/imports/transactions/{id:guid}/execute", async (HttpContext context, Guid id, TransactionImportService imports, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.ImportExecute, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var (batch, error) = await imports.ExecuteAsync(scope, id, cancellationToken);
+    if (batch is null) return Results.Json(new { message = error }, statusCode: 404);
+    if (error is not null) return Results.Json(new { message = error }, statusCode: 409);
+    return Results.Ok(await imports.GetAsync(scope, batch.Id, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/imports/transactions", async (HttpContext context, string? status, int? take, TransactionImportService imports, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.ImportView, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await imports.ListAsync(scope, status, take ?? 100, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/imports/transactions/{id:guid}", async (HttpContext context, Guid id, TransactionImportService imports, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.ImportView, cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var batch = await imports.GetAsync(scope, id, cancellationToken);
+    return batch is null ? Results.NotFound() : Results.Ok(batch);
+}).RequireAuthorization();
+
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
     .AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("ready")
 }).AllowAnonymous();
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/health/email-configuration", (HttpContext context, IConfiguration configuration) =>
+    {
+        if (context.Connection.RemoteIpAddress is not { } address || !System.Net.IPAddress.IsLoopback(address))
+        {
+            return Results.NotFound();
+        }
+
+        var report = EmailRuntimeConfiguration.Inspect(configuration);
+        return Results.Json(report, statusCode: report.Ready
+            ? StatusCodes.Status200OK
+            : StatusCodes.Status503ServiceUnavailable);
+    }).AllowAnonymous();
+}
 app.Run();
 
 static async Task SignOutAndRejectAsync(HttpContext context, string code)
@@ -1833,6 +2072,38 @@ static async Task<StaffUser?> ResolveAuthorizedUserAsync(
     return access.Count == 0 ? null : await users.FindByIdAsync(userId.ToString());
 }
 
+static async Task<BranchScope?> ResolveBranchScopeAsync(
+    HttpContext context,
+    UserManager<StaffUser> users,
+    RoleGrantReader grants,
+    string permission,
+    CancellationToken cancellationToken)
+{
+    if (context.User.Identity is not ClaimsIdentity { IsAuthenticated: true } identity ||
+        !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return null;
+    }
+
+    var access = await grants.GetGrantsAsync(userId, permission, cancellationToken);
+    if (access.Count == 0) return null;
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null || user.InstitutionId == Guid.Empty ||
+        access.Any(grant => grant.InstitutionId != user.InstitutionId))
+    {
+        return null;
+    }
+
+    return BranchScope.From(user.InstitutionId, user.Id, access);
+}
+
+static async Task<Guid?> GetAssignedBranchAsync(
+    EnterpriseDbContext db, BranchScope scope, CancellationToken cancellationToken) =>
+    await db.TellerInfos.AsNoTracking()
+        .Where(teller => teller.UserId == scope.UserId && teller.InstitutionId == scope.InstitutionId)
+        .Select(teller => (Guid?)teller.BranchId)
+        .FirstOrDefaultAsync(cancellationToken);
+
 public sealed record LoginRequest(string Email, string Password);
 public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);
 public sealed record UnlockSessionRequest(string Password);
@@ -1841,5 +2112,7 @@ public sealed record ResendOtpRequest(Guid ChallengeId);
 public sealed record PasswordResetStartRequest(string Email);
 public sealed record PasswordResetVerifyRequest(Guid ChallengeId, string Code);
 public sealed record PasswordResetCompleteRequest(string ResetToken, string NewPassword);
+public sealed record ApproveTransactionRequest(string Reason);
+public sealed record ReverseTransactionRequest(string Reason, string IdempotencyKey);
 
 public partial class Program;
