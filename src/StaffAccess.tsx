@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './staff-access.css';
 import { clearCsrfToken, csrfHeaders } from './api/csrf';
 import { useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
+import { useToast } from './ui/Toast';
 
 const API_BASE = '';
 
@@ -11,6 +12,7 @@ type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password';
 export default function StaffAccess() {
   const { refresh } = useAuth();
   const { navigate } = useRouter();
+  const { show: showToast } = useToast();
   const [step, setStep] = useState<Step>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,10 +24,13 @@ export default function StaffAccess() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('');
   const [countdown, setCountdown] = useState(0);
   const [otpSeconds, setOtpSeconds] = useState(0);
   const [otpError, setOtpError] = useState(false);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const verifyOtpRef = useRef<(() => Promise<void>) | null>(null);
+  const verifyResetRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -38,13 +43,17 @@ export default function StaffAccess() {
   const verifyingRef = useRef(false);
   const verifyingResetRef = useRef(false);
   const completingResetRef = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional
   useEffect(() => {
     if (step === 'otp' && code.length === 6 && !loading && !verifyingRef.current) {
-      verifyingRef.current = true;
-      void handleVerifyOtp().finally(() => { verifyingRef.current = false; });
+      void verifyOtpRef.current?.();
     }
-  }, [code, step, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [code, step, loading]);
+
+  useEffect(() => {
+    if (step === 'reset-verify' && code.length === 6 && !loading && !verifyingResetRef.current) {
+      void verifyResetRef.current?.();
+    }
+  }, [code, step, loading]);
 
   useEffect(() => {
     if (otpSeconds <= 0) return;
@@ -105,11 +114,13 @@ export default function StaffAccess() {
     }
   }
 
-  async function handleVerifyOtp(e?: React.FormEvent) {
+  const handleVerifyOtp = useCallback(async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (code.length !== 6 || loading) return;
+    if (code.length !== 6 || loading || verifyingRef.current) return;
+    verifyingRef.current = true;
     setError('');
     setLoading(true);
+    setLoadingMessage('Verifying sign-in code…');
     setOtpError(false);
     try {
       const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
@@ -123,6 +134,7 @@ export default function StaffAccess() {
         setError(data?.message ?? 'Account locked.');
         setCountdown(data?.retryAfterSeconds ?? 0);
         setOtpError(true);
+        setCode('');
         return;
       }
       if (!res.ok) {
@@ -137,42 +149,65 @@ export default function StaffAccess() {
     } catch {
       setError('Unable to connect to the server.');
       setOtpError(true);
+      setCode('');
     } finally {
+      verifyingRef.current = false;
       setLoading(false);
+      setLoadingMessage('');
     }
-  }
+  }, [challengeId, code, loading, navigate, refresh]);
+  verifyOtpRef.current = () => handleVerifyOtp();
 
   async function handleResend() {
     setError('');
     setInfo('');
     setLoading(true);
+    setLoadingMessage('Sending a new code…');
+    const isPasswordReset = step === 'reset-verify';
     try {
-      const res = await fetch(`${API_BASE}/api/auth/otp/resend`, {
+      const resendUrl = isPasswordReset
+        ? `${API_BASE}/api/auth/password-reset/start`
+        : `${API_BASE}/api/auth/otp/resend`;
+      const res = await fetch(resendUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         credentials: 'include',
-        body: JSON.stringify({ challengeId }),
+        body: JSON.stringify(isPasswordReset ? { email } : { challengeId }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 429) {
-        setError('Please wait before requesting another code.');
+        const message = 'Please wait before requesting another code.';
+        setError(message);
+        showToast(message, 'error');
         return;
       }
       if (res.status === 503) {
-        setError('Email could not be sent. Contact support.');
+        const message = 'Email could not be sent. Contact support.';
+        setError(message);
+        showToast(message, 'error');
         return;
       }
       if (!res.ok) {
-        setError('Unable to resend the code.');
+        const message = 'Unable to resend the code.';
+        setError(message);
+        showToast(message, 'error');
         return;
       }
       setChallengeId(data.challengeId);
+      setCode('');
       setOtpSeconds(180);
-      setInfo('A new OTP has been sent.');
+      const message = isPasswordReset
+        ? 'If the account is eligible, a new password reset code will arrive by email.'
+        : 'A new sign-in code has been requested.';
+      setInfo(message);
+      showToast(message, 'info');
     } catch {
-      setError('Unable to connect to the server.');
+      const message = 'Unable to connect to the server.';
+      setError(message);
+      showToast(message, 'error');
     } finally {
       setLoading(false);
+      setLoadingMessage('');
     }
   }
 
@@ -181,6 +216,7 @@ export default function StaffAccess() {
     setError('');
     setInfo('');
     setLoading(true);
+    setLoadingMessage('Sending password reset code…');
     try {
       const res = await fetch(`${API_BASE}/api/auth/password-reset/start`, {
         method: 'POST',
@@ -189,36 +225,48 @@ export default function StaffAccess() {
         body: JSON.stringify({ email }),
       });
       if (res.status === 429) {
-        setError('Too many requests. Please wait and try again.');
+        const message = 'Too many requests. Please wait and try again.';
+        setError(message);
+        showToast(message, 'error');
         return;
       }
       if (res.status === 503) {
-        setError('Email could not be sent. Contact support.');
+        const message = 'Email could not be sent. Contact support.';
+        setError(message);
+        showToast(message, 'error');
         return;
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError('Unable to start password recovery.');
+        const message = 'Unable to start password recovery.';
+        setError(message);
+        showToast(message, 'error');
         return;
       }
       setChallengeId(data?.challengeId ?? '');
-      setInfo('If the account exists, an OTP has been sent.');
+      const message = 'If the account is eligible, a password reset code will arrive by email.';
+      setInfo(message);
+      showToast(message, 'info');
       setCode('');
       setOtpSeconds(180);
       setStep('reset-verify');
     } catch {
-      setError('Unable to connect to the server.');
+      const message = 'Unable to connect to the server.';
+      setError(message);
+      showToast(message, 'error');
     } finally {
       setLoading(false);
+      setLoadingMessage('');
     }
   }
 
-  async function handleResetVerify(e: React.FormEvent) {
-    e.preventDefault();
-    if (verifyingResetRef.current) return;
+  const handleResetVerify = useCallback(async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (code.length !== 6 || loading || verifyingResetRef.current) return;
     verifyingResetRef.current = true;
     setError('');
     setLoading(true);
+    setLoadingMessage('Verifying reset code…');
     try {
       const res = await fetch(`${API_BASE}/api/auth/password-reset/verify`, {
         method: 'POST',
@@ -230,21 +278,29 @@ export default function StaffAccess() {
       if (res.status === 423) {
         setError(data?.message ?? 'Account locked.');
         setCountdown(data?.retryAfterSeconds ?? 0);
+        setOtpError(true);
+        setCode('');
         return;
       }
       if (!res.ok || !data?.resetToken) {
         setError('Invalid or expired code.');
+        setOtpError(true);
+        setCode('');
         return;
       }
       setResetToken(data.resetToken);
       setStep('reset-password');
     } catch {
       setError('Unable to connect to the server.');
+      setOtpError(true);
+      setCode('');
     } finally {
       verifyingResetRef.current = false;
       setLoading(false);
+      setLoadingMessage('');
     }
-  }
+  }, [challengeId, code, loading]);
+  verifyResetRef.current = () => handleResetVerify();
 
   async function handleResetComplete(e: React.FormEvent) {
     e.preventDefault();
@@ -350,8 +406,13 @@ export default function StaffAccess() {
                 }}
               />
             ))}
-            {loading && <div className="otp-spinner" role="status" aria-label="Verifying" />}
           </div>
+          {loadingMessage && (
+            <div className="access-progress" role="status" aria-live="polite">
+              <span className="otp-spinner" aria-hidden="true" />
+              <span>{loadingMessage}</span>
+            </div>
+          )}
           <button type="submit" className="button-primary" disabled={loading || code.length !== 6}>
             {loading ? 'Verifying…' : 'Verify'}
           </button>
@@ -379,6 +440,12 @@ export default function StaffAccess() {
           </div>
           {error && <p role="alert" className="access-error">{error}</p>}
           {info && <p role="status" className="access-info">{info}</p>}
+          {loadingMessage && (
+            <div className="access-progress" role="status" aria-live="polite">
+              <span className="otp-spinner" aria-hidden="true" />
+              <span>{loadingMessage}</span>
+            </div>
+          )}
           <button type="submit" disabled={loading || !email}>
             {loading ? 'Sending...' : 'Send OTP'}
           </button>
@@ -444,8 +511,13 @@ export default function StaffAccess() {
                 }}
               />
             ))}
-            {loading && <div className="otp-spinner" role="status" aria-label="Verifying" />}
           </div>
+          {loadingMessage && (
+            <div className="access-progress" role="status" aria-live="polite">
+              <span className="otp-spinner" aria-hidden="true" />
+              <span>{loadingMessage}</span>
+            </div>
+          )}
           <button type="submit" className="button-primary" disabled={loading || code.length !== 6}>
             {loading ? 'Verifying…' : 'Verify'}
           </button>
