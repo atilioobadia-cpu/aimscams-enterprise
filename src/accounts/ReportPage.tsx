@@ -6,6 +6,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
+import { downloadCsv } from '../ui/download';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 
@@ -26,10 +27,15 @@ type ReportRecord = Record<string, unknown>;
 type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
 const EMPTY_LOOKUPS: ReportLookup[] = [];
 
+function csvFileName(title: string) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${slug || 'report'}.csv`;
+}
+
 export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, dateField, recordPredicate }: ReportPageProps) {
-  const cols = columns.length ? columns : ['Report data'];
+  const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(cols));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [records, setRecords] = useState<ReportRecord[]>([]);
@@ -48,10 +54,17 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     return Boolean(recordDate) && (!appliedStartDate || recordDate >= appliedStartDate) && (!appliedEndDate || recordDate <= appliedEndDate);
   }), [records, appliedFilters, appliedStartDate, appliedEndDate, dateField, recordPredicate]);
   const { pagination, visibleRows, page, pageSize } = usePagedRows(filteredRecords, title, 'report rows');
-  const colVisible = (name: string) => visibleColumns.has(name);
+  const exportColumns = cols.filter((column) => visibleColumns.has(column));
+  const cellCount = exportColumns.length + 1;
 
   useEffect(() => {
-    if (!dataEndpoint) return;
+    if (!dataEndpoint) {
+      setRecords([]);
+      setLoading(false);
+      setLoadError(null);
+      setForbidden(false);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
@@ -106,17 +119,33 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setAppliedEndDate('');
   }
 
+  function cellText(record: ReportRecord, column: string) {
+    const field = columnFields[column] ?? '';
+    const value = record[field];
+    if (value === null || value === undefined || value === '') return '';
+    if (field.endsWith('At') && typeof value === 'string') {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+    }
+    return String(value);
+  }
+
+  function downloadReport() {
+    const rows = filteredRecords.map((record) => exportColumns.map((column) => cellText(record, column)));
+    downloadCsv(csvFileName(title), exportColumns, rows);
+  }
+
   return (
     <>
       <div className="shell-heading"><div><h1>{title}</h1></div></div>
       <section className="shell-panel" aria-label={title}>
         <div className="shell-panel-header">
           <div className="panel-actions report-panel-actions">
-            <ActionButton type="button" icon={<Download />} className="button-secondary" disabled title="Download is unavailable until reporting services are connected">Download</ActionButton>
+            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport}>Download</ActionButton>
           </div>
         </div>
         <div className="clients-filters accounts-list-filters report-filters">
-          {filters.filter((filter) => !/^(submit|clear|download|date range)$/i.test(filter.trim())).map((filter) => {
+          {filters.filter((filter) => !/^(submit|clear|download|date range)(?:\s+.*)?$/i.test(filter.trim())).map((filter) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
             const normalized = label.toLowerCase();
             if (normalized.includes('start date') || normalized.includes('from date')) {
@@ -129,32 +158,31 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             return <PopupSelect key={filter} ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || records.length === 0} />;
           })}
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
-          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
+          {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
-          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'Report generation is unavailable until the reporting API is connected'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); }}>Run report</ActionButton>
+          </button>}
+          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); }}>Run report</ActionButton>
         </div>
-        <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
+        {cols.length > 0 && <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
-        </ColumnVisibilityMenu>
+        </ColumnVisibilityMenu>}
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
-            <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{cols.map((column) => colVisible(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
+            <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{cols.map((column) => visibleColumns.has(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={cols.filter(colVisible).length + 1}><LoadingState label="Loading report records" /></td></tr>
-                : forbidden ? <tr><td colSpan={cols.filter(colVisible).length + 1}><ForbiddenState /></td></tr>
-                  : loadError ? <tr><td colSpan={cols.filter(colVisible).length + 1}><ErrorState message={loadError} /></td></tr>
-                    : visibleRows.length === 0 ? <tr><td colSpan={cols.filter(colVisible).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{dataEndpoint ? 'No records match this report.' : 'Report data will appear here when the reporting service is connected.'}</td></tr>
-                      : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
-                        <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                        {cols.map((column) => {
-                          if (!colVisible(column)) return null;
-                          const value = record[columnFields[column]];
-                          const field = columnFields[column] ?? '';
-                          const display = value === null || value === undefined || value === '' ? '—' : field.endsWith('At') && typeof value === 'string' ? new Date(value).toLocaleDateString() : String(value);
-                          return <td key={column}>{display}</td>;
-                        })}
-                      </tr>)}
+              {loading ? <tr><td colSpan={cellCount}><LoadingState label="Loading report rows" /></td></tr>
+                : forbidden ? <tr><td colSpan={cellCount}><ForbiddenState /></td></tr>
+                  : loadError ? <tr><td colSpan={cellCount}><ErrorState message={loadError} /></td></tr>
+                    : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No report data is configured for this view.</td></tr>
+                      : visibleRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No rows match this report.</td></tr>
+                        : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
+                          <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                          {cols.map((column) => {
+                            if (!visibleColumns.has(column)) return null;
+                            const text = cellText(record, column);
+                            return <td key={column}>{text || '—'}</td>;
+                          })}
+                        </tr>)}
             </tbody>
           </table>
           {pagination}

@@ -26,6 +26,7 @@ type LoanProductOption = {
 
 type LoanApplicationView = {
   id: string;
+  linkedLoanAccountId?: string | null;
   memberName: string;
   productName: string;
   loanOfficerName: string;
@@ -369,6 +370,21 @@ export default function LoanApplicationsPage() {
     void load();
   }
 
+  async function createLoanAccount(application: LoanApplicationView) {
+    const response = await fetch(`/api/access/loan-applications/${application.id}/create-loan-account`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { ...(await csrfHeaders()) },
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      show(payload?.message || 'Could not create the loan account.', 'error');
+      return;
+    }
+    show('Loan account created. Find it under Loans > New.', 'success');
+    void load();
+  }
+
   return (
     <>
       <div className="shell-heading">
@@ -485,6 +501,8 @@ export default function LoanApplicationsPage() {
                     const actions: RowAction[] = a.status === 'Pending' ? [
                       { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
+                    ] : a.status.trim().toLocaleUpperCase() === 'APPROVED' && !a.linkedLoanAccountId ? [
+                      { ariaLabel: `Create loan account for ${a.memberName}`, label: 'Create loan account', onSelect: () => { void createLoanAccount(a); } },
                     ] : [];
                     return (
                     <tr
@@ -513,7 +531,7 @@ export default function LoanApplicationsPage() {
                       {colVisible('Loan amount') && <td>{`TSh ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       {colVisible('Actions') && (
                         <td>
-                          {a.status.trim().toLocaleUpperCase() === 'PENDING' ? (
+                          {actions.length > 0 ? (
                             <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
                           ) : (
                             <span aria-hidden="true">—</span>

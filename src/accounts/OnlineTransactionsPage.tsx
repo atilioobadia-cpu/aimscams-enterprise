@@ -152,7 +152,7 @@ export default function OnlineTransactionsPage() {
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeInitiate}>Cancel</ActionButton>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep((step) => Math.max(0, step - 1))}>Back</ActionButton>
             <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={advanceInitiateStep}>Next</ActionButton>
-            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Online transaction initiation is unavailable until the transaction API and provider accounts are connected.">Submit transaction</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Online transaction initiation is unavailable.">Submit transaction</ActionButton>
           </>
         )}
       >
@@ -180,7 +180,7 @@ export default function OnlineTransactionsPage() {
             {initiateStep === 2 && (
               <fieldset className="loan-application-fields">
                 <legend>Transaction confirmation</legend>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Review the transaction details before submitting. Submission is unavailable until the online transaction API and provider account options are connected.</p>
+                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Submission unavailable.</p>
               </fieldset>
             )}
             {formError && <p className="form-error" role="alert">{formError}</p>}
