@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
@@ -18,13 +19,17 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class UserManagementEndpointTests
 {
     private static WebApplicationFactory<Program> CreateApp(string database) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            services.RemoveAll<DbContextOptions<EnterpriseDbContext>>();
-            services.RemoveAll<IDbContextOptionsConfiguration<EnterpriseDbContext>>();
-            services.AddDbContext<EnterpriseDbContext>(options => options.UseInMemoryDatabase(database));
-            services.AddTransient<IStartupFilter, SyntheticIdentityFilter>();
-        }));
+            builder.ConfigureLogging(logging => logging.ClearProviders());
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<EnterpriseDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<EnterpriseDbContext>>();
+                services.AddDbContext<EnterpriseDbContext>(options => options.UseInMemoryDatabase(database));
+                services.AddTransient<IStartupFilter, SyntheticIdentityFilter>();
+            });
+        });
 
     private sealed class SyntheticIdentityFilter : IStartupFilter
     {

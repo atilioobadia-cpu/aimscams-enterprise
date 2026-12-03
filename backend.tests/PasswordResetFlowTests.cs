@@ -1,5 +1,6 @@
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Messaging;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +15,7 @@ public class PasswordResetFlowTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDataProtection();
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddDbContext<EnterpriseDbContext>(options =>
             options.UseInMemoryDatabase("reset-flow-" + Guid.NewGuid()));
         services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
@@ -60,7 +61,7 @@ public class PasswordResetFlowTests
 
         // Verify
         var verify = await reset.VerifyAsync(start.ChallengeId, code, CancellationToken.None);
-        if (!verify.Accepted) throw new Exception($"Verify failed. Code extracted: {code}. Body: {body}");
+        Assert.True(verify.Accepted);
         Assert.NotNull(verify.Token);
 
         // Complete
@@ -78,7 +79,7 @@ public class PasswordResetFlowTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddDataProtection();
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddDbContext<EnterpriseDbContext>(options =>
             options.UseInMemoryDatabase("reset-retry-" + Guid.NewGuid()));
         services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
@@ -125,6 +126,98 @@ public class PasswordResetFlowTests
         Assert.True(retry.Accepted, $"Retry failed: {retry.Error}");
     }
 
+    [Fact]
+    public async Task Failed_email_delivery_removes_the_unusable_challenge()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("reset-delivery-failure-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>()
+            .AddDefaultTokenProviders();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var mailer = new FailingSender();
+        var key = new EmailChallengeKey(Enumerable.Repeat((byte)1, 32).ToArray());
+        var issuer = new EmailChallengeIssuer(db, key, mailer, NullLogger<EmailChallengeIssuer>.Instance);
+        var reset = new PasswordResetService(
+            users, db, new AccountSecurityService(db), issuer, TimeProvider.System);
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "delivery-failure@example.invalid",
+            NormalizedUserName = "DELIVERY-FAILURE@EXAMPLE.INVALID",
+            Email = "delivery-failure@example.invalid",
+            NormalizedEmail = "DELIVERY-FAILURE@EXAMPLE.INVALID",
+            EmailConfirmed = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true
+        };
+        user.PasswordHash = new PasswordHasher<StaffUser>().HashPassword(user, "OldPass-1!");
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        var result = await reset.StartAsync(user.Email!, CancellationToken.None);
+
+        Assert.True(result.DeliveryFailed);
+        Assert.False(result.RateLimited);
+        Assert.Empty(db.EmailChallenges);
+        Assert.Equal(1, mailer.SendAttempts);
+    }
+
+    [Fact]
+    public async Task Successful_resend_invalidates_the_previous_challenge()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        services.AddDbContext<EnterpriseDbContext>(options =>
+            options.UseInMemoryDatabase("reset-resend-" + Guid.NewGuid()));
+        services.AddIdentityCore<StaffUser>().AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<EnterpriseDbContext>()
+            .AddDefaultTokenProviders();
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+        var mailer = new CapturedSender();
+        var key = new EmailChallengeKey(Enumerable.Repeat((byte)1, 32).ToArray());
+        var issuer = new EmailChallengeIssuer(db, key, mailer, NullLogger<EmailChallengeIssuer>.Instance);
+        var reset = new PasswordResetService(
+            users, db, new AccountSecurityService(db), issuer, TimeProvider.System);
+        var user = new StaffUser
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            UserName = "resend@example.invalid",
+            NormalizedUserName = "RESEND@EXAMPLE.INVALID",
+            Email = "resend@example.invalid",
+            NormalizedEmail = "RESEND@EXAMPLE.INVALID",
+            EmailConfirmed = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true
+        };
+        user.PasswordHash = new PasswordHasher<StaffUser>().HashPassword(user, "OldPass-1!");
+        db.Users.Add(user);
+        var now = TimeProvider.System.GetUtcNow();
+        var old = EmailChallenge.Create(user.Id, "password-reset", key.Value, now - TimeSpan.FromSeconds(61)).Challenge;
+        db.EmailChallenges.Add(old);
+        await db.SaveChangesAsync();
+
+        var result = await reset.StartAsync(user.Email!, CancellationToken.None);
+
+        Assert.True(result.ChallengeId != Guid.Empty);
+        Assert.True(old.Consumed);
+        Assert.Equal(2, await db.EmailChallenges.CountAsync());
+    }
+
     private sealed class CapturedSender : IEmailSender
     {
         public (string Recipient, string Subject, string Body)? Message { get; private set; }
@@ -132,6 +225,17 @@ public class PasswordResetFlowTests
         {
             Message = (recipient, subject, body);
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FailingSender : IEmailSender
+    {
+        public int SendAttempts { get; private set; }
+
+        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken, string? htmlBody = null)
+        {
+            SendAttempts++;
+            throw new InvalidOperationException("Synthetic SMTP failure details must not enter logs or API output.");
         }
     }
 }

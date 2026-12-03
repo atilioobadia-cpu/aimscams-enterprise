@@ -27,6 +27,7 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 InstitutionId = client.InstitutionId,
                 BranchId = client.BranchId,
                 MembershipPolicyId = client.MembershipPolicyId,
+                ClientManagerUserId = client.ClientManagerUserId,
                 ClientType = client.ClientType,
                 MemberNo = memberNo,
                 ReferenceNo = referenceNo,
@@ -39,7 +40,7 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 Status = client.Status,
                 KycStatus = client.KycStatus,
                 GroupId = client.GroupId,
-                JoinedAt = client.JoinedAt == default ? DateTimeOffset.UtcNow : client.JoinedAt,
+                JoinedAt = NormalizeUtc(client.JoinedAt),
                 ProfileJson = client.ProfileJson,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
@@ -105,6 +106,7 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
 
         existing.BranchId = client.BranchId;
         existing.MembershipPolicyId = client.MembershipPolicyId;
+        existing.ClientManagerUserId = client.ClientManagerUserId;
         existing.ClientType = client.ClientType;
         existing.ReferenceNo = client.ReferenceNo;
         existing.FullName = client.FullName;
@@ -116,10 +118,13 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         existing.Status = client.Status;
         existing.KycStatus = client.KycStatus;
         existing.GroupId = client.GroupId;
-        existing.JoinedAt = client.JoinedAt;
+        existing.JoinedAt = NormalizeUtc(client.JoinedAt);
         existing.ProfileJson = client.ProfileJson;
         existing.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return existing;
     }
+
+    private static DateTimeOffset NormalizeUtc(DateTimeOffset value) =>
+        value == default ? DateTimeOffset.UtcNow : value.ToUniversalTime();
 }
