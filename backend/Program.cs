@@ -1798,8 +1798,12 @@ app.MapPost("/api/auth/session/reauth", async (ReauthStartRequest request, Authe
 app.MapPost("/api/auth/password-reset/start", async (PasswordResetStartRequest request, PasswordResetService service, CancellationToken cancellationToken) =>
 {
     var result = await service.StartAsync(request.Email, cancellationToken);
+    if (result.NotFound)
+    {
+        return Results.NotFound(new { message = "This email is not associated with any account." });
+    }
     // Keep the response identical for ineligible, throttled and delivery-failed
-    // addresses so the endpoint cannot be used to enumerate registered users.
+    // addresses so the endpoint cannot be used to enumerate further account state.
     return Results.Ok(new { accepted = true, challengeId = result.ChallengeId });
 }).AllowAnonymous();
 

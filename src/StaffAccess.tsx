@@ -181,6 +181,12 @@ export default function StaffAccess() {
         showToast(message, 'error');
         return;
       }
+      if (res.status === 404) {
+        const message = 'This email is not associated with any account.';
+        setError(message);
+        showToast(message, 'error');
+        return;
+      }
       if (res.status === 503) {
         const message = 'Email could not be sent. Contact support.';
         setError(message);
@@ -226,6 +232,12 @@ export default function StaffAccess() {
       });
       if (res.status === 429) {
         const message = 'Too many requests. Please wait and try again.';
+        setError(message);
+        showToast(message, 'error');
+        return;
+      }
+      if (res.status === 404) {
+        const message = 'This email is not associated with any account.';
         setError(message);
         showToast(message, 'error');
         return;
