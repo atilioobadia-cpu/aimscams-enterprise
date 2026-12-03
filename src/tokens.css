@@ -1,35 +1,35 @@
-/* AIMSCAMS Enterprise design tokens — compact light surfaces and blue actions. */
+/* AIMSCAMS Enterprise design tokens — IDRAS-inspired light surfaces and TRA yellow accents. */
 
 :root {
   color-scheme: light;
-  --color-app-bg: #eeeeef;
-  --color-grid-line: #dedfe1;
+  --color-app-bg: #f2f2f2;
+  --color-grid-line: #d9d9d9;
   --color-surface: #ffffff;
   --color-surface-2: #ffffff;
-  --color-surface-3: #ececee;
-  --color-surface-4: #e4e5e7;
-  --color-group: #e4e5e7;
-  --color-sidebar: #e9e9ea;
-  --color-subnav: #f2f2f3;
-  --color-hover: #e8f4fb;
-  --color-border: #c9cbd0;
-  --color-border-strong: #aeb2b8;
+  --color-surface-3: #f0f0f0;
+  --color-surface-4: #e6e6e6;
+  --color-group: #e6e6e6;
+  --color-sidebar: #f7f7f7;
+  --color-subnav: #fafafa;
+  --color-hover: #fff7cc;
+  --color-border: #c9c9c9;
+  --color-border-strong: #9e9e9e;
   --color-input: #ffffff;
-  --color-text: #202a35;
-  --color-text-muted: #536170;
-  --color-text-dim: #6b7785;
-  --color-blue: #087bb5;
-  --color-blue-panel: #e4f4fc;
-  --color-blue-strong: #006da3;
-  --color-appbar: #eeeeef;
-  --color-ink-on-blue: #ffffff;
-  --color-focus: #0786c7;
-  --color-badge-bg: #eeeeee;
+  --color-text: #1f1f1f;
+  --color-text-muted: #595959;
+  --color-text-dim: #7a7a7a;
+  --color-blue: #f5c518;
+  --color-blue-panel: #fff7cc;
+  --color-blue-strong: #d4a017;
+  --color-appbar: #f5c518;
+  --color-ink-on-blue: #1f1f1f;
+  --color-focus: #f5c518;
+  --color-badge-bg: #f0f0f0;
   --color-success: #2e7d32;
   --color-warning: #a85c00;
   --color-danger: #b42318;
-  /* Typography */
-  --font-family: "Nunito", "Segoe UI", Arial, sans-serif;
+  /* Typography (IDRAS: Calibri / Malgun Gothic) */
+  --font-family: "Calibri", "Malgun Gothic", "Segoe UI", Arial, sans-serif;
   --font-size-base: 13px;
   --font-size-small: 12px;
   --font-size-micro: 10px;
