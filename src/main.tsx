@@ -8,6 +8,7 @@ import { trackPointerFieldFocus } from './input-modality';
 import './style.css';
 import './buttons.css';
 import './ui/reference-ui.css';
+import './ui/description-panel.css';
 
 const root = document.getElementById('root');
 if (!root) {

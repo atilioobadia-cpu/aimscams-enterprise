@@ -7,6 +7,7 @@ import { useAuth } from '../session/AuthProvider';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
+import DescriptionPanel from '../ui/DescriptionPanel';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
@@ -319,7 +320,22 @@ export default function BranchListPage() {
         ) : undefined}
       />
 
-      <section className="shell-panel branches-panel" aria-label="Branch register">
+      <div className="ui-page-with-description">
+        <DescriptionPanel
+          systemName="AIMSCAMS Enterprise"
+          title="Branches"
+          stepLabel="1/1"
+          breadcrumb={['Settings', 'Branches']}
+          outline="This screen registers and manages branches. Branches scope users, members, products and transactions."
+          steps={[
+            { number: 1, text: 'Click "New branch" to add a branch.' },
+            { number: 2, text: 'Search or filter the branch list.' },
+            { number: 3, text: 'Select a branch to view or edit its details.' },
+            { number: 4, text: 'Use column visibility to customise the grid.' },
+          ]}
+          notes={['At least one branch must remain active for operations.']}
+        />
+        <section className="shell-panel branches-panel" aria-label="Branch register">
         <div className="clients-filters accounts-list-filters branch-list-filters">
           <label className="clients-search accounts-search"><span className="visually-hidden">Search branches</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search branches" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
           <PopupSelect ariaLabel="Branch status filter" label="Status" value={status} options={statusOptions} onChange={(value) => { setStatus(value as BranchStatusFilter); setPage(1); }} floatingMenu />
@@ -364,6 +380,7 @@ export default function BranchListPage() {
           </Link>
         </p>
       )}
+      </div>
 
       <Modal
         title="Branch details"
