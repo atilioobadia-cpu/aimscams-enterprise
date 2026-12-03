@@ -6,6 +6,23 @@ Acceptance run: 2026-11-18. Branch: `feature/staff-access`. Audited tree:
 This report separates local, synthetic verification from live and production
 acceptance. Passing local tests are not a production security approval.
 
+## Current security status note — 2026-11-27
+
+This report is a historical 2026-11-18 security baseline. The later A-02/A-06
+implementation added branch-scope enforcement to transaction, import,
+journal-line and reconciliation paths, audit entity/correlation metadata,
+CSRF-protected multipart import upload, and focused backend and browser tests.
+See `TRANSACTION_IMPORT_VERIFICATION_2026-11-27.md` and
+`POSTGRESQL_RUNTIME_EVIDENCE_2026-11-28.md` for current local evidence. The
+independent read-only security review returned in this cycle is recorded in
+`INDEPENDENT_SECURITY_REVIEW_2026-11-28.md`: it found no confirmed exploitable
+endpoint authorization defect in the reviewed A-02/A-06 surface but remained
+BLOCKED for final acceptance because production origin/proxy/cookie/TLS,
+audit immutability, secret-store and monitoring evidence are unresolved. The
+statements below about A-02/A-06 branch-scope absence and the older test counts
+remain historical. Production CSRF, secret-store, TLS and visual-review gates
+remain open, and production security acceptance remains `NO-GO`.
+
 ## Scope and method
 
 - Read backend authorization, authentication, session, antiforgery, messaging
@@ -73,9 +90,12 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
     mismatch that could make expiry depend on the service instance.
 11. Password reset grants now carry an EF concurrency token, and a stale
     concurrent completion cannot report success.
-12. P0 branch-scope enforcement remains open: no endpoint calls `BranchAccess.IsAllowed`.
-    A branch-scoped grant for one branch can read another branch’s data. A
-    designed remediation and owner decision are required.
+12. P0 branch-scope enforcement remains open system-wide. At the historical
+    baseline, no endpoint called `BranchAccess.IsAllowed`. Later A-02/A-06 work
+    enforces action permission plus authorized branch scope on transaction,
+    import, journal-line and reconciliation paths, with fail-closed denial, but
+    the system-wide remediation and owner decision for other resources remain
+    required.
 13. Session lock and reauthentication states remain unreachable; their endpoints
     return 400 and the overlay is not mounted.
 14. OTP resend remains anonymous and does not invalidate earlier codes. Password
@@ -105,6 +125,9 @@ Evidence logs are in `evidence/acceptance-2026-11-18/logs/`.
 
 **NO-GO for production.** Local authentication, authorization, validation,
 antiforgery, dependency and secret-exposure checks pass with synthetic data.
-Live/production configuration, real delivery, production grant data, production
-CSRF origin/cookie proof, audit coverage and human visual review remain
-unresolved.
+The 2026-11-28 independent security review did not establish a confirmed
+exploitable endpoint authorization defect in the reviewed A-02/A-06 surface,
+but it is BLOCKED for final acceptance. Live/production configuration, real
+delivery, production grant data, production CSRF origin/cookie proof, audit
+immutability and coverage, secret store, monitoring evidence and human visual
+review remain unresolved.

@@ -3,6 +3,16 @@
 Acceptance run: 2026-11-18. This register records captured and technically
 checked images. It does **not** claim human-style visual review.
 
+## Current visual evidence note — 2026-11-28
+
+A fresh 27-image desktop/320px mock-API review pack was recaptured after the
+latest UI copy and status-text contrast corrections. It is recorded in
+`VISUAL_REVIEW_PACK_2026-11-28.md`, with manifest and harness in
+`evidence/visual-review-2026-11-28/` and `scripts/capture-visual-review.mjs`.
+The capture reported `captured=27 failed=0 console_errors=0` and exit code 0.
+It is separate from the historical 106-image inventory below and is not human
+or visually approved.
+
 ## Review capability
 
 No vision-capable reviewer inspected the captured images. A fresh attempt in
