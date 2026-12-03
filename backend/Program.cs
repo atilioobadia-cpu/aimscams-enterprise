@@ -187,24 +187,43 @@ if (args.Length == 1 && args[0] == "--provision-first-administrator")
     {
         throw new InvalidOperationException("Provisioning is restricted to development pending security verification.");
     }
+    string? institutionText = null;
+    string? email = null;
+    string? password = null;
+    string? confirmation = null;
+
     if (Console.IsInputRedirected || Console.IsOutputRedirected)
     {
-        throw new InvalidOperationException("Provisioning requires an interactive terminal.");
+        // Development-only non-interactive provisioning for local rehearsal.
+        // Credentials are supplied through the process environment and are never
+        // stored in source control or command history.
+        institutionText = Environment.GetEnvironmentVariable("AIMSCAMS_PROVISION_INSTITUTION");
+        email = Environment.GetEnvironmentVariable("AIMSCAMS_PROVISION_EMAIL");
+        password = Environment.GetEnvironmentVariable("AIMSCAMS_PROVISION_PASSWORD");
+        confirmation = password;
+    }
+    else
+    {
+        Console.Write("Institution ID: ");
+        institutionText = Console.ReadLine();
+        Console.Write("Administrator email: ");
+        email = Console.ReadLine() ?? "";
+        Console.Write("Password: ");
+        password = ReadPassword();
+        Console.Write("\nConfirm password: ");
+        confirmation = ReadPassword();
+        Console.WriteLine();
     }
 
-    Console.Write("Institution ID: ");
-    if (!Guid.TryParse(Console.ReadLine(), out var institutionId) || institutionId == Guid.Empty)
+    if (!Guid.TryParse(institutionText, out var institutionId) || institutionId == Guid.Empty)
     {
         throw new ArgumentException("A valid institution ID is required.");
     }
-    Console.Write("Administrator email: ");
-    var email = Console.ReadLine() ?? "";
-    Console.Write("Password: ");
-    var password = ReadPassword();
-    Console.Write("\nConfirm password: ");
-    var confirmation = ReadPassword();
-    Console.WriteLine();
-    if (password != confirmation)
+    if (string.IsNullOrWhiteSpace(email))
+    {
+        throw new ArgumentException("Administrator email is required.");
+    }
+    if (string.IsNullOrEmpty(password) || password != confirmation)
     {
         throw new InvalidOperationException("Passwords do not match.");
     }
