@@ -167,7 +167,7 @@ export default function ChartOfAccountsPage() {
             <p style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, margin: '0 0 var(--space-3)' }}>
               {selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement for [{selectedNode.code || selectedNode.name}] {selectedNode.name}
             </p>
-            <EmptyState title="Ledger statements are not connected yet." description="The backend currently provides chart groups and ledgers. Transaction-level ledger balances and statements need a journal/ledger service." />
+            <EmptyState title="Statement unavailable." description="This view does not load journal entries for the selected account." />
           </div>
         </section>
       </>
@@ -186,7 +186,7 @@ export default function ChartOfAccountsPage() {
           <div className="panel-actions">
             <ActionButton type="button" icon={<FolderPlus />} className="button-secondary" onClick={() => setShowAddGroup(true)}>Add group</ActionButton>
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddLedger(true)} disabled={groups.length === 0} title={groups.length === 0 ? 'Add a group before adding a ledger.' : undefined}>Add ledger</ActionButton>
-            <ActionButton type="button" icon={<Pencil />} className="button-secondary" disabled title="Category management is unavailable until the chart of accounts API is connected">Manage categories</ActionButton>
+            <ActionButton type="button" icon={<Pencil />} className="button-secondary" disabled title="Category management is unavailable.">Manage categories</ActionButton>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--color-border)' }}>
