@@ -8,6 +8,9 @@ public sealed class LoanAccount
 {
     public Guid Id { get; set; }
     public Guid InstitutionId { get; set; }
+    /// <summary>Approved application that originated this loan, when converted from an application.</summary>
+    public Guid? LoanApplicationId { get; set; }
+    public Guid? BranchId { get; set; }
     public string AccountNumber { get; set; } = "";
     public Guid ClientId { get; set; }
     public string MemberName { get; set; } = "";
@@ -20,6 +23,10 @@ public sealed class LoanAccount
     public string TenureUnit { get; set; } = "Months";
     public decimal LoanAmount { get; set; }
     public decimal Balance { get; set; }
+    public long DisbursedPrincipalMinorUnits { get; set; }
+    public long RepaidPrincipalMinorUnits { get; set; }
+    public long ManagementFeeChargedMinorUnits { get; set; }
+    public DateOnly? InstallmentStartDate { get; set; }
     public int OverdueDays { get; set; }
     public string? ProvisioningStatus { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -70,6 +77,22 @@ public sealed class LoanAccount
     public int CollateralRatio { get; set; } = 150;
 
     public List<LoanAccountCharge> Charges { get; set; } = [];
+}
+
+/// <summary>Immutable scheduled installment amounts with mutable paid allocations.</summary>
+public sealed class LoanScheduleInstallment
+{
+    public Guid Id { get; set; }
+    public Guid InstitutionId { get; set; }
+    public Guid LoanAccountId { get; set; }
+    public int Sequence { get; set; }
+    public DateOnly DueDate { get; set; }
+    public long PrincipalDueMinorUnits { get; set; }
+    public long InterestDueMinorUnits { get; set; }
+    public long PrincipalPaidMinorUnits { get; set; }
+    public long InterestPaidMinorUnits { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public uint Version { get; set; }
 }
 
 public sealed class LoanAccountCharge

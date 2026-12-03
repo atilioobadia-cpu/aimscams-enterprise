@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace Aimscams.Enterprise.Api.Access;
 
 /// <summary>
@@ -7,6 +9,8 @@ namespace Aimscams.Enterprise.Api.Access;
 public sealed class LoanApplication
 {
     public Guid Id { get; set; }
+    [NotMapped]
+    public Guid? LinkedLoanAccountId { get; set; }
     public Guid InstitutionId { get; set; }
     public Guid ClientId { get; set; }
     public string MemberName { get; set; } = "";
