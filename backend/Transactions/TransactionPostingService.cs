@@ -1,0 +1,866 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Accounting;
+using Aimscams.Enterprise.Api.Auditing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aimscams.Enterprise.Api.Transactions;
+
+/// <summary>
+/// Double-entry transaction engine. Drafts are created by a maker, submitted,
+/// then posted only by a different authorized checker. Posting writes an
+/// immutable journal and updates ledger balances in one transaction boundary.
+/// </summary>
+public sealed class TransactionPostingService(
+    EnterpriseDbContext db,
+    TimeProvider clock)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public async Task<TransactionResult> CreateAsync(
+        BranchScope scope, Guid branchId,
+        CreateTransactionRequest request, CancellationToken cancellationToken)
+    {
+        if (!scope.Allows(branchId))
+            return await FailAsync(scope, "transaction-created", "The selected branch is outside your granted scope.", 403,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+        var institutionId = scope.InstitutionId;
+        var userId = scope.UserId;
+
+        var validation = Validate(request);
+        if (validation is not null)
+            return await FailAsync(scope, "transaction-created", validation, 400,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
+        var loanValidation = await ValidateLoanPostingAsync(scope, branchId, request, cancellationToken);
+        if (loanValidation is not null)
+            return await FailAsync(scope, "loan-transaction-created", loanValidation, 400,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
+        var fingerprint = Fingerprint(request);
+        var existing = await db.FinancialTransactions.AsNoTracking()
+            .SingleOrDefaultAsync(transaction => transaction.InstitutionId == institutionId &&
+                transaction.IdempotencyKey == request.IdempotencyKey, cancellationToken);
+        if (existing is not null)
+        {
+            return existing.RequestFingerprint == fingerprint
+                ? TransactionResult.Ok(existing)
+                : await FailAsync(scope, "transaction-created", "The idempotency key was already used for a different request.", 409,
+                    "FinancialTransaction", existing.Id.ToString(), request.SourceReference, cancellationToken);
+        }
+
+        if (await db.FinancialTransactions.AsNoTracking().AnyAsync(
+                transaction => transaction.InstitutionId == institutionId &&
+                transaction.SourceReference == request.SourceReference, cancellationToken))
+        {
+            return await FailAsync(scope, "transaction-created", "The source reference is already registered.", 409,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+        }
+
+        var ledgerIds = request.Lines.Select(line => line.LedgerId).Distinct().ToList();
+        var validLedgerCount = await db.CoaLedgers.CountAsync(
+            ledger => ledger.InstitutionId == institutionId && ledger.IsActive &&
+                ledgerIds.Contains(ledger.Id), cancellationToken);
+        if (validLedgerCount != ledgerIds.Count)
+            return await FailAsync(scope, "transaction-created", "Every posting line must use an active ledger from the approved chart of accounts.", 400,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
+        if (!DateOnly.TryParse(request.ValueDate, out var valueDate))
+            return await FailAsync(scope, "transaction-created", "A valid value date is required.", 400,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
+        var number = await NextNumberAsync(institutionId, cancellationToken);
+        var now = clock.GetUtcNow();
+        var transaction = new FinancialTransaction
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            BranchId = branchId,
+            Number = number,
+            Type = request.Type.Trim(),
+            Category = request.Category.Trim(),
+            Status = TransactionStatus.Draft,
+            AmountMinorUnits = request.AmountMinorUnits,
+            LoanAccountId = request.LoanPosting?.LoanAccountId,
+            LoanOperation = request.LoanPosting?.Operation.Trim().ToUpperInvariant(),
+            LoanPrincipalMinorUnits = request.LoanPosting?.PrincipalMinorUnits ?? 0,
+            LoanInterestMinorUnits = request.LoanPosting?.InterestMinorUnits ?? 0,
+            LoanChargesMinorUnits = request.LoanPosting?.ChargesMinorUnits ?? 0,
+            LoanPenaltiesMinorUnits = request.LoanPosting?.PenaltiesMinorUnits ?? 0,
+            LoanManagementFeeMinorUnits = request.LoanPosting?.ManagementFeeMinorUnits ?? 0,
+            Currency = request.Currency.Trim().ToUpperInvariant(),
+            FeeMinorUnits = request.FeeMinorUnits,
+            TaxMinorUnits = request.TaxMinorUnits,
+            Reference = request.Reference.Trim(),
+            Narration = request.Narration.Trim(),
+            ValueDate = valueDate,
+            SourceReference = request.SourceReference.Trim(),
+            IdempotencyKey = request.IdempotencyKey.Trim(),
+            RequestFingerprint = fingerprint,
+            LinesJson = JsonSerializer.Serialize(NormalizeLines(request.Lines), JsonOptions),
+            MakerUserId = userId,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        db.FinancialTransactions.Add(transaction);
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, userId, "transaction-created", "success", "transaction-service", now,
+            "FinancialTransaction", transaction.Id.ToString(), request.SourceReference));
+        await db.SaveChangesAsync(cancellationToken);
+        return TransactionResult.Ok(transaction);
+    }
+
+    public async Task<TransactionResult> SubmitAsync(
+        BranchScope scope, Guid id, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var userId = scope.UserId;
+        var transaction = await db.FinancialTransactions
+            .SingleOrDefaultAsync(item => item.Id == id && item.InstitutionId == institutionId, cancellationToken);
+        if (transaction is null)
+            return await FailAsync(scope, "transaction-submitted", "Transaction not found.", 404,
+                "FinancialTransaction", id.ToString(), null, cancellationToken);
+        if (!scope.Allows(transaction.BranchId))
+            return await FailAsync(scope, "transaction-submitted", "The transaction is outside your granted branch scope.", 403,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.MakerUserId != userId)
+            return await FailAsync(scope, "transaction-submitted", "Only the maker can submit this transaction.", 403,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.Status != TransactionStatus.Draft)
+            return await FailAsync(scope, "transaction-submitted", "Only a draft transaction can be submitted.", 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        transaction.Status = TransactionStatus.PendingApproval;
+        transaction.UpdatedAt = clock.GetUtcNow();
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, userId, "transaction-submitted", "success", "transaction-service", transaction.UpdatedAt,
+            "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference));
+        await db.SaveChangesAsync(cancellationToken);
+        return TransactionResult.Ok(transaction);
+    }
+
+    public async Task<TransactionResult> ApproveAsync(
+        BranchScope scope, Guid id, string reason, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var userId = scope.UserId;
+        var transaction = await db.FinancialTransactions
+            .SingleOrDefaultAsync(item => item.Id == id && item.InstitutionId == institutionId, cancellationToken);
+        if (transaction is null)
+            return await FailAsync(scope, "transaction-approved", "Transaction not found.", 404,
+                "FinancialTransaction", id.ToString(), null, cancellationToken);
+        if (!scope.Allows(transaction.BranchId))
+            return await FailAsync(scope, "transaction-approved", "The transaction is outside your granted branch scope.", 403,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.Status != TransactionStatus.PendingApproval)
+            return await FailAsync(scope, "transaction-approved", "Only a submitted transaction can be approved.", 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.MakerUserId == userId)
+            return await FailAsync(scope, "transaction-approved", "A maker cannot approve their own transaction.", 403,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        FinancialTransaction? reversalSource = null;
+        JournalEntry? sourceJournal = null;
+        if (transaction.ReversalOfId is { } reversalSourceId)
+        {
+            reversalSource = await db.FinancialTransactions
+                .SingleOrDefaultAsync(item => item.Id == reversalSourceId && item.InstitutionId == institutionId, cancellationToken);
+            if (reversalSource is null)
+                return await FailAsync(scope, "transaction-approved", "The original transaction for this reversal was not found.", 409,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+            if (reversalSource.MakerUserId == userId)
+                return await FailAsync(scope, "transaction-approved", "The original creator cannot approve a reversal.", 403,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+            if (reversalSource.Status != TransactionStatus.Posted)
+                return await FailAsync(scope, "transaction-approved", "Only a posted transaction can be reversed.", 409,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+            if (reversalSource.ReversedById is not null)
+                return await FailAsync(scope, "transaction-approved", "This transaction has already been reversed.", 409,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+            sourceJournal = await db.JournalEntries.AsNoTracking()
+                .SingleOrDefaultAsync(entry => entry.TransactionId == reversalSource.Id, cancellationToken);
+            if (sourceJournal is null)
+                return await FailAsync(scope, "transaction-approved", "The original transaction has no posted journal.", 409,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        }
+
+        var lines = transaction.ReadLines();
+        var balanceError = ValidateLines(lines);
+        if (balanceError is not null)
+            return await FailAsync(scope, "transaction-approved", balanceError, 400,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        var now = clock.GetUtcNow();
+        var ledgerIds = lines.Select(line => line.LedgerId).Distinct().ToList();
+        var ledgers = await db.CoaLedgers.AsNoTracking()
+            .Where(ledger => ledger.InstitutionId == institutionId && ledger.IsActive && ledgerIds.Contains(ledger.Id))
+            .ToDictionaryAsync(ledger => ledger.Id, cancellationToken);
+        if (ledgers.Count != ledgerIds.Count)
+            return await FailAsync(scope, "transaction-approved", "A posting ledger is no longer available in the approved chart of accounts.", 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        await using var dbTransaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var journalNumber = await NextJournalNumberAsync(institutionId, cancellationToken);
+        var journal = new JournalEntry
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            TransactionId = transaction.Id,
+            Number = journalNumber,
+            PostingDate = DateOnly.FromDateTime(now.UtcDateTime),
+            ValueDate = transaction.ValueDate,
+            Currency = transaction.Currency,
+            TotalDebitMinorUnits = lines.Sum(line => line.DebitMinorUnits),
+            TotalCreditMinorUnits = lines.Sum(line => line.CreditMinorUnits),
+            ReversalOfId = sourceJournal?.Id,
+            ActorUserId = userId,
+            CreatedAt = now
+        };
+        db.JournalEntries.Add(journal);
+
+        var ordered = lines.OrderBy(line => line.LedgerId).ToList();
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            var line = ordered[index];
+            var ledger = ledgers[line.LedgerId];
+            db.JournalLines.Add(new JournalLine
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institutionId,
+                JournalEntryId = journal.Id,
+                LedgerId = line.LedgerId,
+                LedgerCode = ledger.Code,
+                LedgerName = ledger.Name,
+                LineNo = index + 1,
+                DebitMinorUnits = line.DebitMinorUnits,
+                CreditMinorUnits = line.CreditMinorUnits,
+                Component = line.Component,
+                Memo = transaction.Reference
+            });
+
+            var balance = await db.LedgerBalances
+                .SingleOrDefaultAsync(item => item.InstitutionId == institutionId && item.LedgerId == line.LedgerId, cancellationToken);
+            if (balance is null)
+            {
+                balance = new LedgerBalance { InstitutionId = institutionId, LedgerId = line.LedgerId };
+                db.LedgerBalances.Add(balance);
+            }
+            balance.DebitMinorUnits += line.DebitMinorUnits;
+            balance.CreditMinorUnits += line.CreditMinorUnits;
+            balance.UpdatedAt = now;
+        }
+
+        var loanError = await ApplyLoanPostingAsync(scope, transaction, transaction.ValueDate, cancellationToken);
+        if (loanError is not null)
+            return await FailAsync(scope, "loan-transaction-approved", loanError, 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        transaction.Status = TransactionStatus.Posted;
+        transaction.CheckerUserId = userId;
+        transaction.PostedAt = now;
+        transaction.UpdatedAt = now;
+        if (reversalSource is not null)
+        {
+            reversalSource.Status = TransactionStatus.Reversed;
+            reversalSource.ReversedById = transaction.Id;
+            reversalSource.UpdatedAt = now;
+        }
+        db.TransactionApprovals.Add(new TransactionApproval
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            TransactionId = transaction.Id,
+            Decision = reversalSource is null ? "APPROVED" : "REVERSED",
+            Reason = reason ?? "",
+            ActorUserId = userId,
+            OccurredAt = now
+        });
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, userId, reversalSource is null ? "transaction-approved" : "transaction-reversed",
+            "success", "transaction-service", now,
+            "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference));
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            if (dbTransaction is not null) await dbTransaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException) when (dbTransaction is not null)
+        {
+            await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return await FailAsync(scope, "transaction-approved", "The loan or ledger balances changed while this approval was being posted. Refresh and review the transaction again.", 409,
+                "FinancialTransaction", id.ToString(), transaction.SourceReference, cancellationToken);
+        }
+        return TransactionResult.Ok(transaction);
+    }
+
+    public async Task<TransactionResult> RejectAsync(
+        BranchScope scope, Guid id, string reason, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var userId = scope.UserId;
+        var transaction = await db.FinancialTransactions
+            .SingleOrDefaultAsync(item => item.Id == id && item.InstitutionId == institutionId, cancellationToken);
+        if (transaction is null)
+            return await FailAsync(scope, "transaction-rejected", "Transaction not found.", 404,
+                "FinancialTransaction", id.ToString(), null, cancellationToken);
+        if (!scope.Allows(transaction.BranchId))
+            return await FailAsync(scope, "transaction-rejected", "The transaction is outside your granted branch scope.", 403,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.Status != TransactionStatus.PendingApproval)
+            return await FailAsync(scope, "transaction-rejected", "Only a submitted transaction can be rejected.", 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.MakerUserId == userId)
+            return await FailAsync(scope, "transaction-rejected", "A maker cannot reject their own transaction.", 403,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (string.IsNullOrWhiteSpace(reason))
+            return await FailAsync(scope, "transaction-rejected", "A rejection reason is required.", 400,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        var now = clock.GetUtcNow();
+        transaction.Status = TransactionStatus.Rejected;
+        transaction.CheckerUserId = userId;
+        transaction.UpdatedAt = now;
+        db.TransactionApprovals.Add(new TransactionApproval
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            TransactionId = transaction.Id,
+            Decision = "REJECTED",
+            Reason = reason.Trim(),
+            ActorUserId = userId,
+            OccurredAt = now
+        });
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, userId, "transaction-rejected", "success", "transaction-service", now,
+            "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference));
+        await db.SaveChangesAsync(cancellationToken);
+        return TransactionResult.Ok(transaction);
+    }
+
+    public async Task<TransactionResult> ReverseAsync(
+        BranchScope scope, Guid id, string reason,
+        string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var userId = scope.UserId;
+        if (string.IsNullOrWhiteSpace(reason))
+            return await FailAsync(scope, "transaction-reversal-requested", "A reversal reason is required.", 400,
+                "FinancialTransaction", id.ToString(), null, cancellationToken);
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+            return await FailAsync(scope, "transaction-reversal-requested", "A reversal idempotency key is required.", 400,
+                "FinancialTransaction", id.ToString(), null, cancellationToken);
+
+        var original = await db.FinancialTransactions
+            .SingleOrDefaultAsync(item => item.Id == id && item.InstitutionId == institutionId, cancellationToken);
+        if (original is null)
+            return await FailAsync(scope, "transaction-reversal-requested", "Transaction not found.", 404,
+                "FinancialTransaction", id.ToString(), null, cancellationToken);
+        if (!scope.Allows(original.BranchId))
+            return await FailAsync(scope, "transaction-reversal-requested", "The transaction is outside your granted branch scope.", 403,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+        if (original.Status != TransactionStatus.Posted)
+            return await FailAsync(scope, "transaction-reversal-requested", "Only a posted transaction can be reversed.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+        if (original.LoanAccountId is not null)
+            return await FailAsync(scope, "transaction-reversal-requested", "Loan transactions need a linked loan reversal workflow so the loan balance and schedule stay synchronized.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+
+        var originalJournal = await db.JournalEntries.AsNoTracking()
+            .SingleOrDefaultAsync(entry => entry.TransactionId == original.Id, cancellationToken);
+        if (originalJournal is null)
+            return await FailAsync(scope, "transaction-reversal-requested", "The original transaction has no posted journal.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+
+        var lines = original.ReadLines();
+        var lineValidation = ValidateLines(lines);
+        if (lineValidation is not null)
+            return await FailAsync(scope, "transaction-reversal-requested", lineValidation, 400,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+        var reversalLines = NormalizeLines(lines.Select(line =>
+            new PostingLineInput(line.LedgerId, line.CreditMinorUnits, line.DebitMinorUnits)));
+
+        var ledgerIds = reversalLines.Select(line => line.LedgerId).Distinct().ToList();
+        var ledgerCount = await db.CoaLedgers.CountAsync(
+            ledger => ledger.InstitutionId == institutionId && ledgerIds.Contains(ledger.Id), cancellationToken);
+        if (ledgerCount != ledgerIds.Count)
+            return await FailAsync(scope, "transaction-reversal-requested", "A reversal ledger is no longer available in the approved chart of accounts.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+
+        var fingerprint = Fingerprint(
+            "reversal-request", id.ToString(), reason.Trim(),
+            string.Join("|", reversalLines.Select(line =>
+                $"{line.LedgerId}:{line.DebitMinorUnits}:{line.CreditMinorUnits}")));
+        var existingReversal = await db.FinancialTransactions.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.InstitutionId == institutionId &&
+                item.IdempotencyKey == idempotencyKey.Trim(), cancellationToken);
+        if (existingReversal is not null)
+            return existingReversal.RequestFingerprint == fingerprint
+                ? TransactionResult.Ok(existingReversal)
+                : await FailAsync(scope, "transaction-reversal-requested", "The idempotency key was already used for a different reversal.", 409,
+                    "FinancialTransaction", existingReversal.Id.ToString(), original.SourceReference, cancellationToken);
+
+        if (original.ReversedById is not null)
+            return await FailAsync(scope, "transaction-reversal-requested", "This transaction has already been reversed.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+        if (await db.FinancialTransactions.AsNoTracking().AnyAsync(
+                item => item.InstitutionId == institutionId && item.ReversalOfId == original.Id &&
+                    (item.Status == TransactionStatus.PendingApproval || item.Status == TransactionStatus.Posted),
+                cancellationToken))
+            return await FailAsync(scope, "transaction-reversal-requested", "A reversal is already pending or posted for this transaction.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+
+        var now = clock.GetUtcNow();
+        var number = await NextNumberAsync(institutionId, cancellationToken);
+        var reversal = new FinancialTransaction
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            BranchId = original.BranchId,
+            Number = number,
+            Type = "Reversal",
+            Category = original.Category,
+            Status = TransactionStatus.PendingApproval,
+            AmountMinorUnits = original.AmountMinorUnits,
+            Currency = original.Currency,
+            FeeMinorUnits = original.FeeMinorUnits,
+            TaxMinorUnits = original.TaxMinorUnits,
+            Reference = $"Reversal of {original.Number}",
+            Narration = reason.Trim(),
+            ValueDate = DateOnly.FromDateTime(now.UtcDateTime),
+            SourceReference = $"reversal:{original.Id}:{idempotencyKey.Trim()}",
+            IdempotencyKey = idempotencyKey.Trim(),
+            RequestFingerprint = fingerprint,
+            LinesJson = JsonSerializer.Serialize(reversalLines, JsonOptions),
+            MakerUserId = userId,
+            CreatedAt = now,
+            UpdatedAt = now,
+            ReversalOfId = original.Id
+        };
+
+        db.FinancialTransactions.Add(reversal);
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, userId, "transaction-reversal-requested", "success", "transaction-service", now,
+            "FinancialTransaction", reversal.Id.ToString(), original.Id.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return TransactionResult.Ok(reversal);
+    }
+
+    public async Task<IReadOnlyList<TransactionView>> ListAsync(
+        BranchScope scope, string? status, string? type, string? search,
+        int take, CancellationToken cancellationToken)
+    {
+        var query = ApplyBranchScope(
+            db.FinancialTransactions.AsNoTracking().Where(transaction => transaction.InstitutionId == scope.InstitutionId),
+            scope);
+        if (!string.IsNullOrWhiteSpace(status))
+            query = query.Where(transaction => transaction.Status == status.Trim().ToUpperInvariant());
+        if (!string.IsNullOrWhiteSpace(type))
+            query = query.Where(transaction => transaction.Type == type);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(transaction => transaction.Number.Contains(term) ||
+                transaction.Reference.Contains(term) || transaction.SourceReference.Contains(term) ||
+                transaction.Narration.Contains(term));
+        }
+
+        var rows = await query.OrderByDescending(transaction => transaction.CreatedAt)
+            .Take(Math.Clamp(take, 1, 500))
+            .ToListAsync(cancellationToken);
+        return rows.Select(TransactionView.From).ToList();
+    }
+
+    public async Task<IReadOnlyList<JournalLineView>> GetJournalLinesAsync(
+        BranchScope scope, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to,
+        int take, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var query = from line in db.JournalLines.AsNoTracking()
+                    join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                    join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                    where line.InstitutionId == institutionId &&
+                        (scope.InstitutionWide ||
+                         (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
+                    select new { line, entry, transaction };
+        if (ledgerId is not null) query = query.Where(row => row.line.LedgerId == ledgerId.Value);
+        if (transactionId is not null) query = query.Where(row => row.entry.TransactionId == transactionId.Value);
+        if (from is not null) query = query.Where(row => row.entry.PostingDate >= from.Value);
+        if (to is not null) query = query.Where(row => row.entry.PostingDate <= to.Value);
+
+        var rows = await query.OrderByDescending(row => row.entry.CreatedAt).ThenBy(row => row.line.LineNo)
+            .Take(Math.Clamp(take, 1, 1000))
+            .ToListAsync(cancellationToken);
+        return rows.Select(row => new JournalLineView(
+            row.line.Id, row.entry.Number, row.transaction.Number, row.transaction.Type,
+            row.entry.PostingDate, row.line.LedgerCode, row.line.LedgerName,
+            row.line.DebitMinorUnits, row.line.CreditMinorUnits, row.line.Component, row.line.Memo)).ToList();
+    }
+
+    public async Task<IReadOnlyList<LedgerBalanceView>> GetReconciliationAsync(
+        Guid institutionId, CancellationToken cancellationToken)
+    {
+        var balances = await db.LedgerBalances.AsNoTracking()
+            .Where(balance => balance.InstitutionId == institutionId)
+            .Join(db.CoaLedgers.AsNoTracking().Where(ledger => ledger.InstitutionId == institutionId),
+                balance => balance.LedgerId, ledger => ledger.Id,
+                (balance, ledger) => new { balance, ledger })
+            .ToListAsync(cancellationToken);
+
+        var journalTotals = await db.JournalLines.AsNoTracking()
+            .Where(line => line.InstitutionId == institutionId)
+            .GroupBy(line => line.LedgerId)
+            .Select(group => new
+            {
+                LedgerId = group.Key,
+                Net = group.Sum(line => line.DebitMinorUnits - line.CreditMinorUnits)
+            })
+            .ToDictionaryAsync(item => item.LedgerId, item => item.Net, cancellationToken);
+
+        return balances.Select(item =>
+        {
+            var journalNet = journalTotals.GetValueOrDefault(item.balance.LedgerId);
+            return new LedgerBalanceView(
+                item.balance.LedgerId, item.ledger.Code, item.ledger.Name,
+                item.balance.DebitMinorUnits, item.balance.CreditMinorUnits, item.balance.NetMinorUnits,
+                journalNet, item.balance.NetMinorUnits - journalNet);
+        }).OrderBy(item => item.LedgerCode).ToList();
+    }
+
+    public async Task<PostingOptionsView> GetPostingOptionsAsync(
+        Guid institutionId, CancellationToken cancellationToken)
+    {
+        var ledgers = await (from ledger in db.CoaLedgers.AsNoTracking()
+                             join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
+                             where ledger.InstitutionId == institutionId && ledger.IsActive
+                             orderby ledger.Code
+                             select new CoaOption(ledger.Id, ledger.Code, ledger.Name, ledgerGroup.GroupType))
+            .ToListAsync(cancellationToken);
+        var cashBank = await db.CashBankAccounts.AsNoTracking()
+            .Where(account => account.InstitutionId == institutionId)
+            .OrderBy(account => account.AccountCode)
+            .Select(account => new CashBankOption(account.Id, account.AccountNumber, account.Name, account.Type, account.AccountCode))
+            .ToListAsync(cancellationToken);
+        var taxRates = await db.TaxRates.AsNoTracking()
+            .Where(rate => rate.InstitutionId == institutionId)
+            .OrderBy(rate => rate.Code)
+            .Select(rate => new TaxOption(rate.Id, rate.Code, rate.Name, rate.Components.Sum(component => component.Rate),
+                rate.Components.Select(component => new TaxComponentOption(component.Name, component.Code, component.LedgerCode)).ToList()))
+            .ToListAsync(cancellationToken);
+        var interBranchLedgerId = await db.AccountingSettings.AsNoTracking()
+            .Where(settings => settings.InstitutionId == institutionId)
+            .Select(settings => settings.InterBranchLedgerId)
+            .SingleOrDefaultAsync(cancellationToken);
+        return new PostingOptionsView(ledgers, cashBank, taxRates, interBranchLedgerId);
+    }
+
+    public async Task<(LoanRepaymentQuote? Quote, string? Error)> GetLoanRepaymentQuoteAsync(
+        BranchScope scope, Guid loanAccountId, long amountMinorUnits, DateOnly valueDate,
+        CancellationToken cancellationToken)
+    {
+        if (amountMinorUnits <= 0) return (null, "Enter a repayment amount greater than zero.");
+        var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(
+            item => item.Id == loanAccountId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (loan is null || !scope.Allows(loan.BranchId)) return (null, "Loan account not found in your branch scope.");
+        if (loan.Status is not ("ACTIVE" or "DISBURSED" or "DELINQUENT"))
+            return (null, "This loan is not open for repayment.");
+        var schedules = await db.LoanScheduleInstallments.AsNoTracking()
+            .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
+            .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+        try
+        {
+            var allocation = LoanScheduleCalculator.AllocateRepayment(schedules, loan.RepaymentStrategy, amountMinorUnits, valueDate);
+            return (new LoanRepaymentQuote(loan.Id, amountMinorUnits, allocation.Principal,
+                allocation.Interest, allocation.Charges, allocation.Penalties, valueDate.ToString("yyyy-MM-dd")), null);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return (null, exception.Message);
+        }
+    }
+
+    private async Task<string?> ValidateLoanPostingAsync(
+        BranchScope scope, Guid branchId, CreateTransactionRequest request, CancellationToken cancellationToken)
+    {
+        if (request.LoanPosting is not { } posting) return null;
+        if (posting.LoanAccountId == Guid.Empty) return "Select a saved loan account.";
+        if (new[] { posting.PrincipalMinorUnits, posting.InterestMinorUnits, posting.ChargesMinorUnits,
+                posting.PenaltiesMinorUnits, posting.ManagementFeeMinorUnits }.Any(value => value < 0))
+            return "Loan allocation amounts cannot be negative.";
+        var loan = await db.LoanAccounts.Include(item => item.Charges).SingleOrDefaultAsync(
+            item => item.Id == posting.LoanAccountId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (loan is null) return "Loan account not found in this institution.";
+        if (!scope.Allows(loan.BranchId) || (loan.BranchId is { } assignedBranch && assignedBranch != branchId))
+            return "The loan account is outside your granted branch scope.";
+        if (loan.LoanApplicationId is not { } applicationId)
+            return "Disbursement and repayment require a loan account linked to an approved application.";
+        var application = await db.LoanApplications.AsNoTracking().SingleOrDefaultAsync(
+            item => item.Id == applicationId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (application is null || !string.Equals(application.Status, "Approved", StringComparison.OrdinalIgnoreCase)
+            || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
+            || application.PrincipalAmount != loan.LoanAmount)
+            return "The linked loan application is no longer approved or does not match this loan account.";
+        if (loan.Charges.Any(charge => charge.Value > 0))
+            return "This product has additional configured charges that need approved posting mappings before loan transactions can proceed.";
+        if (request.Lines.Any(line => line.Component is not ("Principal" or "Cash" or "Interest" or "Charges" or "Penalties" or "ManagementFee")))
+            return "Every loan journal line must identify a supported loan component.";
+
+        if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.Equals(request.Type, "Disburse Loan", StringComparison.OrdinalIgnoreCase)) return "Loan operation does not match the transaction type.";
+            if (loan.Status is not ("NEW" or "ACTIVE" or "DISBURSED")) return "This loan is not open for disbursement.";
+            if (posting.PrincipalMinorUnits <= 0 || posting.InterestMinorUnits != 0 || posting.ChargesMinorUnits != 0 || posting.PenaltiesMinorUnits != 0)
+                return "A disbursement must carry principal only.";
+            var approvedMinor = decimal.ToInt64(decimal.Round(loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero));
+            if (posting.PrincipalMinorUnits > approvedMinor - loan.DisbursedPrincipalMinorUnits)
+                return "The disbursement exceeds the approved undisbursed principal.";
+            if (loan.DisbursedPrincipalMinorUnits > 0 && !loan.EnableMultipleDisbursements)
+                return "The loan product does not allow multiple disbursements.";
+            if (loan.DisbursedPrincipalMinorUnits > 0)
+                return "An additional disbursement requires an approved schedule revision before posting.";
+            var expectedFee = loan.ManagementFeeChargedMinorUnits == 0
+                ? decimal.ToInt64(decimal.Round(approvedMinor * 0.05m, 0, MidpointRounding.AwayFromZero)) : 0;
+            if (posting.ManagementFeeMinorUnits != expectedFee || posting.PrincipalMinorUnits < expectedFee)
+                return "The first disbursement must cover the approved 5% management fee.";
+            if (request.AmountMinorUnits != posting.PrincipalMinorUnits) return "Transaction amount must equal gross disbursed principal.";
+            if (!HasComponent(request.Lines, "Principal", posting.PrincipalMinorUnits, true)
+                || !HasComponent(request.Lines, "Cash", posting.PrincipalMinorUnits - expectedFee, false)
+                || !HasComponent(request.Lines, "ManagementFee", expectedFee, false))
+                return "Posting lines must match gross principal, net cash paid, and management fee.";
+            return null;
+        }
+
+        if (!string.Equals(posting.Operation, "REPAYMENT", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(request.Type, "Loan Repayment", StringComparison.OrdinalIgnoreCase))
+            return "Choose a supported loan operation.";
+        if (loan.Status is not ("ACTIVE" or "DISBURSED" or "DELINQUENT")) return "This loan is not open for repayment.";
+        if (loan.Status == "DELINQUENT" || loan.OverdueDays > 0)
+            return "Arrears and penalty balances must be calculated and approved before this repayment can be posted.";
+        if (posting.ManagementFeeMinorUnits != 0) return "Management fee is deducted at disbursement.";
+        var schedules = await db.LoanScheduleInstallments.AsNoTracking()
+            .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
+            .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+        if (!DateOnly.TryParse(request.ValueDate, out var valueDate)) return "A valid repayment date is required.";
+        (long Principal, long Interest, long Charges, long Penalties) expectedAllocation;
+        try { expectedAllocation = LoanScheduleCalculator.AllocateRepayment(schedules, loan.RepaymentStrategy, request.AmountMinorUnits, valueDate); }
+        catch (InvalidOperationException exception) { return exception.Message; }
+        if (posting.PrincipalMinorUnits != expectedAllocation.Principal || posting.InterestMinorUnits != expectedAllocation.Interest
+            || posting.ChargesMinorUnits != expectedAllocation.Charges || posting.PenaltiesMinorUnits != expectedAllocation.Penalties)
+            return "Repayment allocation does not match the saved schedule and product strategy.";
+        if (!HasComponent(request.Lines, "Cash", request.AmountMinorUnits, true)
+            || !HasComponent(request.Lines, "Principal", expectedAllocation.Principal, false)
+            || !HasComponent(request.Lines, "Interest", expectedAllocation.Interest, false)
+            || !HasComponent(request.Lines, "Charges", expectedAllocation.Charges, false)
+            || !HasComponent(request.Lines, "Penalties", expectedAllocation.Penalties, false))
+            return "Posting lines must match the repayment allocation.";
+        return null;
+    }
+
+    private async Task<string?> ApplyLoanPostingAsync(
+        BranchScope scope, FinancialTransaction transaction, DateOnly valueDate, CancellationToken cancellationToken)
+    {
+        if (transaction.LoanAccountId is not { } loanId) return null;
+        var loan = await db.LoanAccounts.Include(item => item.Charges).SingleOrDefaultAsync(
+            item => item.Id == loanId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (loan is null || !scope.Allows(loan.BranchId)) return "Loan account is no longer available in your branch scope.";
+        if (loan.LoanApplicationId is not { } applicationId)
+            return "The loan is no longer linked to an approved application.";
+        var application = await db.LoanApplications.AsNoTracking().SingleOrDefaultAsync(
+            item => item.Id == applicationId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (application is null || !string.Equals(application.Status, "Approved", StringComparison.OrdinalIgnoreCase)
+            || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
+            || application.PrincipalAmount != loan.LoanAmount)
+            return "The linked loan application is no longer approved or does not match this loan account.";
+        if (loan.Charges.Any(charge => charge.Value > 0))
+            return "Configured loan charges require approved posting mappings before approval.";
+        if (transaction.LoanOperation == "DISBURSEMENT")
+        {
+            var principal = transaction.LoanPrincipalMinorUnits;
+            var approvedMinor = decimal.ToInt64(decimal.Round(loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero));
+            if (principal <= 0 || principal > approvedMinor - loan.DisbursedPrincipalMinorUnits)
+                return "The loan's remaining approved amount changed before approval.";
+            if (loan.DisbursedPrincipalMinorUnits > 0)
+                return "An additional tranche requires an approved schedule revision before posting.";
+            loan.DisbursedPrincipalMinorUnits += principal;
+            loan.ManagementFeeChargedMinorUnits += transaction.LoanManagementFeeMinorUnits;
+            loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;
+            loan.Status = "ACTIVE";
+            try { db.LoanScheduleInstallments.AddRange(LoanScheduleCalculator.BuildWeeklySchedule(loan, valueDate, principal)); }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) { return exception.Message; }
+        }
+        else if (transaction.LoanOperation == "REPAYMENT")
+        {
+            var schedules = await db.LoanScheduleInstallments
+                .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
+                .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+            (long Principal, long Interest, long Charges, long Penalties) allocation;
+            try { allocation = LoanScheduleCalculator.AllocateRepayment(schedules, loan.RepaymentStrategy, transaction.AmountMinorUnits, valueDate); }
+            catch (InvalidOperationException exception) { return exception.Message; }
+            if (allocation.Principal != transaction.LoanPrincipalMinorUnits || allocation.Interest != transaction.LoanInterestMinorUnits)
+                return "A different repayment changed the amount due; refresh the quote.";
+            ApplyScheduleAllocation(schedules, loan.RepaymentStrategy, allocation.Principal, allocation.Interest, valueDate);
+            loan.RepaidPrincipalMinorUnits += allocation.Principal;
+            loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;
+            loan.Status = schedules.All(item => item.PrincipalPaidMinorUnits >= item.PrincipalDueMinorUnits
+                && item.InterestPaidMinorUnits >= item.InterestDueMinorUnits) ? "CLOSED" : "ACTIVE";
+        }
+        else return "The saved loan operation is invalid.";
+
+        db.AuditEvents.Add(AuditEvent.Record(scope.InstitutionId, scope.UserId,
+            transaction.LoanOperation == "DISBURSEMENT" ? "loan-disbursement-posted" : "loan-repayment-posted",
+            "success", "loan-posting-service", transaction.UpdatedAt,
+            "LoanAccount", loan.Id.ToString(), transaction.Id.ToString()));
+        return null;
+    }
+
+    private static bool HasComponent(IReadOnlyList<PostingLineInput> lines, string component, long amount, bool debit)
+    {
+        var matching = lines.Where(line => string.Equals(line.Component, component, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (amount == 0) return matching.Count == 0;
+        return matching.Count == 1 && (debit
+            ? matching[0].DebitMinorUnits == amount && matching[0].CreditMinorUnits == 0
+            : matching[0].CreditMinorUnits == amount && matching[0].DebitMinorUnits == 0);
+    }
+
+    private static void ApplyScheduleAllocation(
+        IReadOnlyList<LoanScheduleInstallment> schedules, string strategy,
+        long principal, long interest, DateOnly valueDate)
+    {
+        var principalRemaining = principal;
+        var interestRemaining = interest;
+        var order = strategy.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        foreach (var installment in schedules.Where(item => item.DueDate <= valueDate)
+                     .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence))
+        foreach (var component in order)
+        {
+            if (component.Contains("Interest", StringComparison.OrdinalIgnoreCase))
+            {
+                var applied = Math.Min(interestRemaining, installment.InterestDueMinorUnits - installment.InterestPaidMinorUnits);
+                installment.InterestPaidMinorUnits += applied;
+                interestRemaining -= applied;
+            }
+            else if (component.Contains("Principal", StringComparison.OrdinalIgnoreCase))
+            {
+                var applied = Math.Min(principalRemaining, installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits);
+                installment.PrincipalPaidMinorUnits += applied;
+                principalRemaining -= applied;
+            }
+        }
+    }
+
+    private static IQueryable<FinancialTransaction> ApplyBranchScope(
+        IQueryable<FinancialTransaction> query, BranchScope scope) =>
+        scope.InstitutionWide
+            ? query
+            : query.Where(transaction => transaction.BranchId != null &&
+                scope.BranchIds.Contains(transaction.BranchId.Value));
+
+    private async Task<TransactionResult> FailAsync(
+        BranchScope scope, string action, string error, int statusCode,
+        string? entityType, string? entityId, string? correlationId,
+        CancellationToken cancellationToken)
+    {
+        var outcome = statusCode switch
+        {
+            403 => "denied",
+            409 => "conflict",
+            _ => "failed"
+        };
+        db.AuditEvents.Add(AuditEvent.Record(
+            scope.InstitutionId, scope.UserId, action, outcome, "transaction-service",
+            clock.GetUtcNow(), entityType, entityId, correlationId));
+        await db.SaveChangesAsync(cancellationToken);
+        return TransactionResult.Fail(error, statusCode);
+    }
+
+    private async Task<string> NextNumberAsync(Guid institutionId, CancellationToken cancellationToken)
+    {
+        var count = await db.FinancialTransactions.CountAsync(
+            transaction => transaction.InstitutionId == institutionId, cancellationToken);
+        return $"TXN-{(count + 1):D6}";
+    }
+
+    private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
+    {
+        var count = await db.JournalEntries.CountAsync(entry => entry.InstitutionId == institutionId, cancellationToken);
+        return $"JE-{(count + 1):D6}";
+    }
+
+    private static string Fingerprint(CreateTransactionRequest request)
+    {
+        var lines = string.Join("|", NormalizeLines(request.Lines)
+            .Select(line => $"{line.LedgerId}:{line.DebitMinorUnits}:{line.CreditMinorUnits}:{line.Component}"));
+        var loan = request.LoanPosting is { } posting
+            ? $"{posting.LoanAccountId}:{posting.Operation}:{posting.PrincipalMinorUnits}:{posting.InterestMinorUnits}:{posting.ChargesMinorUnits}:{posting.PenaltiesMinorUnits}:{posting.ManagementFeeMinorUnits}"
+            : "";
+        return Fingerprint(
+            request.Type.Trim(),
+            request.Category.Trim(),
+            request.AmountMinorUnits,
+            request.Currency.Trim().ToUpperInvariant(),
+            request.FeeMinorUnits,
+            request.TaxMinorUnits,
+            request.Reference.Trim(),
+            request.Narration.Trim(),
+            request.ValueDate,
+            request.SourceReference.Trim(),
+            loan,
+            lines);
+    }
+
+    private static string Fingerprint(params object[] values) =>
+        Fingerprint(string.Join("\u001f", values.Select(value => value?.ToString() ?? "")));
+
+    private static string Fingerprint(string value) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static IReadOnlyList<PostingLineInput> NormalizeLines(IEnumerable<PostingLineInput> lines) =>
+        lines.Select(line => new PostingLineInput(line.LedgerId, line.DebitMinorUnits, line.CreditMinorUnits, line.Component?.Trim()))
+            .OrderBy(line => line.LedgerId).ThenBy(line => line.Component).ToList();
+
+    private static string? Validate(CreateTransactionRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Type)) return "A transaction type is required.";
+        if (string.IsNullOrWhiteSpace(request.Category)) return "A transaction category is required.";
+        if (request.AmountMinorUnits <= 0) return "The amount must be greater than zero.";
+        if (request.FeeMinorUnits < 0 || request.TaxMinorUnits < 0) return "Fees and tax cannot be negative.";
+        if (string.IsNullOrWhiteSpace(request.Currency)) return "A currency is required.";
+        if (string.IsNullOrWhiteSpace(request.SourceReference)) return "A source reference is required.";
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey)) return "An idempotency key is required.";
+        if (!DateOnly.TryParse(request.ValueDate, out _)) return "A valid value date is required.";
+        var isLoanType = string.Equals(request.Type, "Disburse Loan", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(request.Type, "Loan Repayment", StringComparison.OrdinalIgnoreCase);
+        if (isLoanType != (request.LoanPosting is not null))
+            return isLoanType ? "Link the loan account and its component allocations before submitting." : "Loan allocation details are only valid for loan transactions.";
+        return ValidateLines(request.Lines);
+    }
+
+    private static string? ValidateLines(IReadOnlyList<PostingLineInput> lines)
+    {
+        if (lines.Count < 2) return "A balanced journal needs at least two posting lines.";
+        if (lines.Any(line => line.LedgerId == Guid.Empty)) return "Every posting line needs an approved ledger.";
+        if (lines.Any(line => line.DebitMinorUnits < 0 || line.CreditMinorUnits < 0))
+            return "Posting line amounts cannot be negative.";
+        if (lines.Any(line => line.DebitMinorUnits > 0 && line.CreditMinorUnits > 0))
+            return "A posting line cannot be both a debit and a credit.";
+        if (lines.Any(line => line.DebitMinorUnits == 0 && line.CreditMinorUnits == 0))
+            return "Every posting line must carry an amount.";
+        var distinctLedgers = lines.Select(line => line.LedgerId).Distinct().Count();
+        if (distinctLedgers != lines.Count) return "A ledger cannot appear more than once in a journal.";
+        var debit = lines.Sum(line => line.DebitMinorUnits);
+        var credit = lines.Sum(line => line.CreditMinorUnits);
+        if (debit == 0 || credit == 0) return "A journal needs both a debit and a credit.";
+        return debit == credit ? null : "Debit and credit totals must balance.";
+    }
+}
