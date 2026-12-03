@@ -17,6 +17,9 @@ const registrationOptions = {
     { id: 'group-1', name: 'Synthetic group one' },
     { id: 'group-2', name: 'Synthetic group two' },
   ],
+  clientManagers: [
+    { id: 'manager-1', name: 'Synthetic Client Manager', email: 'manager@example.invalid' },
+  ],
   nextMemberNo: 'SYN-M-001',
   nextReferenceNo: 'SYN-R-001',
 };
@@ -74,6 +77,10 @@ test('registration options drive policies, branches, groups and identifier previ
   await expect(branch.menu.getByRole('option', { name: 'Arusha Branch', exact: true })).toBeVisible();
   await branch.menu.getByRole('option', { name: 'Arusha Branch', exact: true }).click();
 
+  const manager = await openPopupSelect(page, 'Client manager (optional)');
+  await expect(manager.menu.getByRole('option', { name: /Synthetic Client Manager/ })).toBeVisible();
+  await manager.menu.getByRole('option', { name: /Synthetic Client Manager/ }).click();
+
   const group = await openPopupSelect(page, 'Group name');
   await expect(group.menu.getByRole('option', { name: 'Synthetic group one', exact: true })).toBeVisible();
   await expect(group.menu.getByRole('option', { name: 'Synthetic group two', exact: true })).toBeVisible();
@@ -115,6 +122,9 @@ test('add client saves the wizard through POST and closes only on success', asyn
   const dialog = page.getByRole('dialog', { name: 'Add Client' });
   await fillIndividualRequirements(page, dialog);
 
+  const manager = await openPopupSelect(page, 'Client manager (optional)');
+  await manager.menu.getByRole('option', { name: /Synthetic Client Manager/ }).click();
+
   const group = await openPopupSelect(page, 'Group name');
   await group.menu.getByRole('option', { name: 'Synthetic group one', exact: true }).click();
 
@@ -124,7 +134,7 @@ test('add client saves the wizard through POST and closes only on success', asyn
   await expect(create).toBeDisabled();
   await dialog.getByLabel('Full name').fill('Synthetic Person');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-  await dialog.getByLabel('Phone number').fill('+255700000001');
+  await dialog.getByLabel('Mobile number').fill('0700000001');
   await expect(create).toBeEnabled();
   await create.click();
   await expect(dialog).toHaveCount(0);
@@ -136,6 +146,7 @@ test('add client saves the wizard through POST and closes only on success', asyn
   expect(payload.fullName).toBe('Synthetic Person');
   expect(payload.joinedAt).toBe('2026-01-10');
   expect(payload.groupId).toBe('group-1');
+  expect(payload.clientManagerUserId).toBe('manager-1');
   expect(payload).not.toHaveProperty('memberNo');
   expect(payload).not.toHaveProperty('referenceNo');
   const profile = JSON.parse(String(payload.profileJson)) as Record<string, unknown>;

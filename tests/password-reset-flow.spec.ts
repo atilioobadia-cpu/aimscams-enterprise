@@ -43,7 +43,7 @@ test('a completed password reset accepts the new password on the first sign in',
   await expect(boxes).toHaveCount(6);
   for (let i = 0; i < 6; i++) await boxes.nth(i).fill(String(i + 1));
 
-  await page.getByRole('button', { name: 'Verify' }).click();
+  // The final digit starts OTP verification automatically.
   await expect(page.getByPlaceholder('New password')).toBeVisible();
 
   await page.getByPlaceholder('New password').fill('NewPass-2!');
