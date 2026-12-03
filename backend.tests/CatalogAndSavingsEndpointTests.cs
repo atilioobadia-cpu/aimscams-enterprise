@@ -188,6 +188,7 @@ public class CatalogAndSavingsEndpointTests
             ReferenceNo = "TEST-CLIENT-001",
             FullName = "Synthetic test client",
             MembershipPolicyId = policyId,
+            JoinedAt = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(3)),
         });
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -196,10 +197,42 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(institutionId, saved.InstitutionId);
         Assert.Equal("9532000001", saved.MemberNo);
         Assert.Equal("130001", saved.ReferenceNo);
+        Assert.Equal(TimeSpan.Zero, saved.JoinedAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 0, 0, TimeSpan.Zero), saved.JoinedAt);
         Assert.NotEqual("TEST-CLIENT-001", saved.ReferenceNo);
         var persisted = await editorClient.GetFromJsonAsync<List<Client>>("/api/clients");
         Assert.NotNull(persisted);
         Assert.Contains(persisted, client => client.Id == saved.Id);
+    }
+
+    [Fact]
+    public async Task Client_update_normalizes_join_date_to_utc()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        Guid clientId;
+        using (var seedScope = app.Services.CreateScope())
+        {
+            await SeedUser(seedScope, userId, institutionId, "clients.view", "clients.edit");
+            policyId = await SeedMembershipPolicy(seedScope, institutionId);
+            clientId = await SeedClient(seedScope, institutionId, Guid.NewGuid(), policyId, "INDIVIDUAL", "Synthetic update client");
+        }
+
+        using var serviceScope = app.Services.CreateScope();
+        var service = serviceScope.ServiceProvider.GetRequiredService<ClientService>();
+        var updated = await service.UpdateAsync(new Client
+        {
+            Id = clientId,
+            InstitutionId = institutionId,
+            FullName = "Synthetic update client",
+            MembershipPolicyId = policyId,
+            JoinedAt = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(3)),
+        }, CancellationToken.None);
+
+        Assert.Equal(TimeSpan.Zero, updated.JoinedAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 0, 0, TimeSpan.Zero), updated.JoinedAt);
     }
 
     [Fact]
@@ -209,11 +242,30 @@ public class CatalogAndSavingsEndpointTests
         var institutionId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         Guid policyId;
+        Guid productId;
         using (var scope = app.Services.CreateScope())
         {
             await SeedUser(scope, userId, institutionId,
                 "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve", "dashboard.members.view");
             policyId = await SeedMembershipPolicy(scope, institutionId);
+            productId = Guid.NewGuid();
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic workflow product",
+                Status = "Active",
+                MinimumLoanAmount = 50_000,
+                MaximumLoanAmount = 500_000,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRate = 3.5m,
+                InterestRateType = "Monthly",
+                RepaymentStrategy = "Charges, Interest and Principal",
+            });
+            await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
@@ -232,7 +284,8 @@ public class CatalogAndSavingsEndpointTests
         {
             ClientId = member.Id,
             MemberName = member.FullName,
-            ProductName = "Workflow test product",
+            ProductId = productId,
+            ProductName = "Synthetic workflow product",
             PrincipalAmount = 100_000,
             Tenure = 6,
         });
@@ -246,6 +299,27 @@ public class CatalogAndSavingsEndpointTests
         var savedApplication = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
         Assert.NotNull(savedApplication);
         Assert.Equal("Approved", savedApplication.Status);
+        Assert.NotNull(savedApplication.LinkedLoanAccountId);
+
+        var loanCreation = await client.PostAsync(
+            $"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, loanCreation.StatusCode);
+        var loan = await loanCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(loan);
+        Assert.Equal(application.Id, loan.LoanApplicationId);
+        Assert.Equal("NEW", loan.Status);
+        Assert.Equal(100_000, loan.LoanAmount);
+        Assert.Equal(0, loan.Balance);
+
+        var repeatedLoanCreation = await client.PostAsync(
+            $"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, repeatedLoanCreation.StatusCode);
+        var repeatedLoan = await repeatedLoanCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(repeatedLoan);
+        Assert.Equal(loan.Id, repeatedLoan.Id);
+        var loanRows = await client.GetFromJsonAsync<List<LoanAccount>>("/api/access/loan-accounts");
+        Assert.NotNull(loanRows);
+        Assert.Contains(loanRows, row => row.Id == loan.Id && row.Status == "NEW");
 
         var clientReportRows = await client.GetFromJsonAsync<List<Client>>("/api/clients");
         var applicationReportRows = await client.GetFromJsonAsync<List<LoanApplication>>("/api/access/loan-applications");
@@ -254,8 +328,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Contains(clientReportRows, row => row.Id == member.Id);
         Assert.Contains(applicationReportRows, row => row.Id == application.Id && row.Status == "Approved");
 
-        // This workflow verifies registration, application approval, and supported report sources.
-        // It intentionally stops before disbursement because no posting/ledger lifecycle exists yet.
+        // Disbursement and repayment remain transaction-posting workflows and are verified separately.
         using var dashboard = await client.GetAsync("/api/dashboard/reports");
         Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
         using var dashboardPayload = System.Text.Json.JsonDocument.Parse(await dashboard.Content.ReadAsStringAsync());
