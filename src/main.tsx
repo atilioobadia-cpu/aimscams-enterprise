@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/nunito/wght.css';
 import './tokens.css';
 import './ui/ui.css';
 import App from './App';
