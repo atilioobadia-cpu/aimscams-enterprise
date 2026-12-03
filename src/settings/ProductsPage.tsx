@@ -1,7 +1,7 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
-import { csrfHeaders } from '../api/csrf';
+import { clearCsrfToken, csrfHeaders } from '../api/csrf';
 import { useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -823,28 +823,54 @@ function InterestRateTab({ permissions }: { permissions: ProductPermissions }) {
       if (startDate) body.startDate = startDate;
       if (endDate) body.endDate = endDate;
       const creating = mode === 'create';
-      const response = await fetch(creating ? '/api/settings/interest-rates' : `/api/settings/interest-rates/${encodeURIComponent(rate.id)}`, {
+      const url = creating ? '/api/settings/interest-rates' : `/api/settings/interest-rates/${encodeURIComponent(rate.id)}`;
+      const send = async () => fetch(url, {
         method: creating ? 'POST' : 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
       });
+      let response = await send();
+      let error = await response.clone().json().catch(() => null) as {
+        code?: string;
+        message?: string;
+        detail?: string;
+        error?: string;
+        title?: string;
+        errors?: Record<string, string[]>;
+      } | null;
+      // A token cached earlier in the page can become stale when the session
+      // cookie rotates. Refresh it and retry this idempotent update once.
+      if (!response.ok && error?.code === 'csrf-token-invalid') {
+        clearCsrfToken();
+        response = await send();
+        error = await response.clone().json().catch(() => null);
+      }
       if (!response.ok) {
-        const error = await response.json().catch(() => null) as {
-          error?: string;
-          title?: string;
-          errors?: Record<string, string[]>;
-        } | null;
         const validationMessage = error?.errors
           ? Object.values(error.errors).flat().filter(Boolean).join(' ')
           : '';
-        throw new Error(error?.error || error?.title || validationMessage || `Failed to ${creating ? 'create' : 'update'} interest rate.`);
+        const codeMessage = error?.code === 'database-unavailable'
+          ? 'The service could not reach the database. Try again shortly.'
+          : error?.code === 'csrf-token-invalid'
+            ? 'Your security token could not be refreshed. Reload the page and try again.'
+            : response.status === 401
+              ? 'Your session has expired. Sign in again.'
+              : response.status === 403
+                ? 'Your role cannot update interest rates.'
+                : '';
+        throw new Error(error?.message || error?.detail || error?.error || error?.title || validationMessage || codeMessage || `Failed to ${creating ? 'create' : 'update'} interest rate (HTTP ${response.status}).`);
       }
       show(creating ? 'Interest rate created.' : 'Interest rate updated.', 'success');
       setDialog(null);
       void register.reload();
     } catch (error) {
-      show(error instanceof Error ? error.message : 'Failed to save interest rate.', 'error');
+      const message = error instanceof TypeError
+        ? 'Could not connect to the service. Check that the API is running and try again.'
+        : error instanceof Error
+          ? error.message
+          : 'Failed to save interest rate.';
+      show(message, 'error');
     } finally {
       setSaving(false);
     }

@@ -86,6 +86,7 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
     { code: 'savings.delete', label: 'Saving Account: Delete' },
   ]},
   { group: 'Transactions', permissions: [
+    { code: 'transactions.create', label: 'Transaction: Create' },
     { code: 'transactions.view', label: 'Transaction: Read' },
     { code: 'transactions.edit', label: 'Transaction: Edit' },
     { code: 'transactions.delete', label: 'Transaction: Delete' },
