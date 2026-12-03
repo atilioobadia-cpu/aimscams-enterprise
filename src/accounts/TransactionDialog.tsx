@@ -1,13 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, Send, Save, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { PopupSelect } from '../ui/PopupSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { closeDialogWithMotion } from '../ui/dialogMotion';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { apiGet, isApiError } from '../api/client';
+import {
+  createTransaction,
+  getPostingOptions,
+  getLoanRepaymentQuote,
+  newIdempotencyKey,
+  submitTransaction,
+  type LoanRepaymentQuote,
+  type PostingLineInput,
+  type PostingOptions,
+} from '../api/transactions';
 import { listCashBankAccounts, listCoaLedgers, type CashBankAccount, type CoaLedger } from '../settings/accounting-settings';
+import { useAuth } from '../session/AuthProvider';
+import { formatMinorUnits } from './TransactionActionDialog';
 import '../client-preview-dialog.css';
+import './transaction-workflow.css';
 
 type FieldType = 'text' | 'number' | 'date' | 'select' | 'textarea' | 'search';
 type LookupSource = 'ledger' | 'cashBank';
@@ -37,8 +51,6 @@ function toCashBankOptions(accounts: CashBankAccount[]): SearchableOption[] {
     label: account.accountNumber ? `${account.name} · ${account.accountNumber}` : account.name,
   }));
 }
-
-type Props = { type: string; onClose: () => void };
 
 const clientTransactionFields: Record<string, Field[]> = {
   'Shares Deposit': [
@@ -248,7 +260,54 @@ function getSections(type: string): string[] {
   return ['Account & client information', 'Transaction details'];
 }
 
-export default function TransactionDialog({ type, onClose }: Props) {
+/** Amounts and dates are entered once in the posting section, not repeated in each transaction template. */
+const POSTING_ONLY_FIELDS = new Set([
+  'amount', 'taxAmount', 'debitAmount', 'creditAmount', 'totalAmount',
+  'openingBalance', 'closingBalance', 'transactionDate',
+]);
+
+function templateFields(type: string): Field[] {
+  if (type === 'Loan Repayment') return getFields(type).filter((field) => ['amount', 'transactionMode', 'reference', 'receiptNo', 'chequeNo', 'narration'].includes(field.key));
+  if (type === 'Disburse Loan') return getFields(type).filter((field) => ['amount', 'paymentMethod', 'referenceNo'].includes(field.key));
+  return getFields(type).filter((field) => !POSTING_ONLY_FIELDS.has(field.key));
+}
+
+function categoryFor(type: string): string {
+  if (glFields[type]) return 'General Ledger';
+  if (tillFields[type]) return 'Till Administration';
+  if (bulkFields[type]) return 'Bulk Transaction';
+  return 'Client Transaction';
+}
+
+function parseMinorUnits(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+function parseTshToMinorUnits(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return null;
+  const [whole, fraction = ''] = trimmed.split('.');
+  const minor = Number(`${whole}${fraction.padEnd(2, '0')}`);
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
+function localDate(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+type PostingLineDraft = { key: string; ledgerId: string; component: string; debit: string; credit: string; errors: string[] };
+
+type Props = {
+  type: string;
+  onClose: () => void;
+  onPosted?: () => void;
+};
+
+export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(true);
@@ -262,16 +321,63 @@ export default function TransactionDialog({ type, onClose }: Props) {
   const [cashBankLoading, setCashBankLoading] = useState(false);
   const [cashBankUnavailable, setCashBankUnavailable] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [postingOptions, setPostingOptions] = useState<PostingOptions | null>(null);
+  const [postingOptionsReloadToken, setPostingOptionsReloadToken] = useState(0);
+  const [postingOptionsLoading, setPostingOptionsLoading] = useState(true);
+  const [postingOptionsError, setPostingOptionsError] = useState<string | null>(null);
+  const [postingOptionsForbidden, setPostingOptionsForbidden] = useState(false);
+  const [repaymentQuote, setRepaymentQuote] = useState<LoanRepaymentQuote | null>(null);
+  const [repaymentQuoteError, setRepaymentQuoteError] = useState<string | null>(null);
+  const [postingLines, setPostingLines] = useState<PostingLineDraft[]>(() => [
+    { key: 'line-1', ledgerId: '', component: '', debit: '', credit: '', errors: [] },
+    { key: 'line-2', ledgerId: '', component: '', debit: '', credit: '', errors: [] },
+  ]);
+  const nextLineKey = useRef(3);
+  const [sourceReference, setSourceReference] = useState(() => `UI-${Date.now()}`);
+  const [valueDate, setValueDate] = useState(localDate);
+  const [currency, setCurrency] = useState('TZS');
+  const [idempotencyKey] = useState(() => newIdempotencyKey('teller'));
+  const [saving, setSaving] = useState(false);
+  const { can } = useAuth();
+  const canCreate = can('transactions.create');
 
   const sections = getSections(type);
-  const fields = getFields(type);
+  const fields = templateFields(type);
+  const isLoanTransaction = type === 'Disburse Loan' || type === 'Loan Repayment';
+  const isLoanRepayment = type === 'Loan Repayment';
   const hasAccountStep = sections.length > 1;
+  const postingStep = sections.length;
+  const totalSteps = postingStep + 1;
   const needsLedgers = fields.some((field) => field.lookup === 'ledger');
   const needsCashBank = fields.some((field) => field.lookup === 'cashBank');
   const lookupSources = {
     ledger: { options: ledgerChoices, loading: ledgersLoading, unavailable: ledgersUnavailable },
     cashBank: { options: cashBankChoices, loading: cashBankLoading, unavailable: cashBankUnavailable },
   };
+  const postingLedgerOptions: SearchableOption[] = (postingOptions?.ledgers ?? []).map((ledger) => ({
+    value: ledger.id,
+    label: ledger.code ? `${ledger.code} · ${ledger.name}` : ledger.name,
+  }));
+
+  useEffect(() => {
+    void postingOptionsReloadToken;
+    const controller = new AbortController();
+    setPostingOptionsLoading(true);
+    setPostingOptionsError(null);
+    setPostingOptionsForbidden(false);
+    getPostingOptions(controller.signal)
+      .then((options) => { if (!controller.signal.aborted) setPostingOptions(options); })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        const forbidden = isApiError(cause) && cause.status === 403;
+        setPostingOptionsForbidden(forbidden);
+        setPostingOptionsError(forbidden
+          ? 'Your role cannot view the approved posting accounts.'
+          : cause instanceof Error ? cause.message : 'Posting accounts could not be loaded.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setPostingOptionsLoading(false); });
+    return () => controller.abort();
+  }, [postingOptionsReloadToken]);
 
   useEffect(() => {
     if (!hasAccountStep) return;
@@ -290,6 +396,10 @@ export default function TransactionDialog({ type, onClose }: Props) {
         if (!Array.isArray(data)) throw new Error('Account choices could not be read.');
         const options = data.flatMap((item): SearchableOption[] => {
           if (typeof item?.id !== 'string') return [];
+          if (isLoanRepayment) {
+            const status = typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
+            if (status !== 'ACTIVE' && status !== 'DISBURSED') return [];
+          }
           if (endpoint === '/api/clients') {
             if (typeof item.fullName !== 'string') return [];
             return [{ value: item.id, label: `${item.fullName}${item.referenceNo ? ` · ${item.referenceNo}` : ''}` }];
@@ -310,7 +420,7 @@ export default function TransactionDialog({ type, onClose }: Props) {
       })
       .finally(() => { if (!controller.signal.aborted) setAccountsLoading(false); });
     return () => controller.abort();
-  }, [hasAccountStep, type]);
+  }, [hasAccountStep, isLoanRepayment, type]);
 
   useEffect(() => {
     if (!needsLedgers && !needsCashBank) return;
@@ -345,9 +455,33 @@ export default function TransactionDialog({ type, onClose }: Props) {
       initial.searchAccount = '';
       initial.selectedAccount = '';
     }
-    fields.forEach((f) => { initial[f.key] = ''; });
+    templateFields(type).forEach((f) => { initial[f.key] = ''; });
     return initial;
   });
+
+  useEffect(() => {
+    if (!isLoanRepayment || !formValues.selectedAccount) {
+      setRepaymentQuote(null);
+      setRepaymentQuoteError(null);
+      return;
+    }
+    const amount = parseTshToMinorUnits(formValues.amount || '');
+    if (!amount || !valueDate) {
+      setRepaymentQuote(null);
+      setRepaymentQuoteError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setRepaymentQuote(null);
+    setRepaymentQuoteError(null);
+    getLoanRepaymentQuote({ loanAccountId: formValues.selectedAccount, amountMinorUnits: amount, valueDate }, controller.signal)
+      .then((quote) => { if (!controller.signal.aborted) setRepaymentQuote(quote); })
+      .catch((cause) => {
+        if (controller.signal.aborted) return;
+        setRepaymentQuoteError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Repayment allocation could not be calculated.');
+      });
+    return () => controller.abort();
+  }, [formValues.amount, formValues.selectedAccount, isLoanRepayment, valueDate]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -375,7 +509,134 @@ export default function TransactionDialog({ type, onClose }: Props) {
       return;
     }
     setFormError(null);
-    setStep((current) => Math.min(current + 1, sections.length - 1));
+    setStep((current) => Math.min(current + 1, totalSteps - 1));
+  }
+
+  function updatePostingLine(key: string, patch: Partial<PostingLineDraft>) {
+    setPostingLines((current) => current.map((line) => line.key === key
+      ? { ...line, ...patch, errors: [] }
+      : line));
+    setFormError(null);
+  }
+
+  function addPostingLine() {
+    const key = `line-${nextLineKey.current++}`;
+    setPostingLines((current) => [...current, { key, ledgerId: '', component: '', debit: '', credit: '', errors: [] }]);
+  }
+
+  function removePostingLine(key: string) {
+    setPostingLines((current) => current.filter((line) => line.key !== key));
+  }
+
+  const postingTotals = postingLines.reduce((totals, line) => ({
+    debit: totals.debit + (parseMinorUnits(line.debit) ?? 0),
+    credit: totals.credit + (parseMinorUnits(line.credit) ?? 0),
+  }), { debit: 0, credit: 0 });
+  const isBalanced = postingTotals.debit > 0 && postingTotals.debit === postingTotals.credit;
+  const postingReady = canCreate && !postingOptionsLoading && !postingOptionsForbidden
+    && postingOptionsError === null && postingLedgerOptions.length > 0 && isBalanced
+    && (!isLoanRepayment || repaymentQuote !== null);
+
+  function validatePosting(): string | null {
+    if (!sourceReference.trim()) return 'Enter a source reference.';
+    if (!valueDate) return 'Enter a value date.';
+    if (isLoanTransaction && !parseTshToMinorUnits(formValues.amount || '')) return 'Enter a valid amount in TSh (up to two decimal places).';
+    if (isLoanRepayment && !repaymentQuote) return repaymentQuoteError || 'Wait for the repayment allocation to load.';
+    if (postingLines.length < 2) return 'A journal needs at least two posting lines.';
+    const seen = new Set<string>();
+    const components = new Set<string>();
+    for (const line of postingLines) {
+      if (!line.ledgerId) return 'Select a ledger for every posting line.';
+      if (seen.has(line.ledgerId)) return 'A ledger cannot appear more than once in a journal.';
+      seen.add(line.ledgerId);
+      if (isLoanTransaction) {
+        if (!line.component) return 'Choose a loan component for every posting line.';
+        if (components.has(line.component)) return 'Use one posting line per loan component.';
+        components.add(line.component);
+      }
+      const debit = parseMinorUnits(line.debit) ?? 0;
+      const credit = parseMinorUnits(line.credit) ?? 0;
+      if ((line.debit.trim() && debit === 0) || (line.credit.trim() && credit === 0)) {
+        return 'Posting amounts must be positive whole minor units.';
+      }
+      if (debit > 0 && credit > 0) return 'A posting line cannot be both a debit and a credit.';
+      if (debit === 0 && credit === 0) return 'Every posting line must carry an amount.';
+    }
+    if (postingTotals.debit === 0 || postingTotals.credit === 0) return 'A journal needs both a debit and a credit.';
+    if (postingTotals.debit !== postingTotals.credit) return 'Debit and credit totals must balance.';
+    if (isLoanTransaction && postingTotals.debit !== parseTshToMinorUnits(formValues.amount || '')) return 'Loan journal totals must match the transaction amount.';
+    return null;
+  }
+
+  async function commit(submit: boolean) {
+    if (!canCreate) {
+      setFormError('Your role cannot create transactions.');
+      return;
+    }
+    if (hasAccountStep && !formValues.selectedAccount) {
+      setFormError('Select an account before posting.');
+      return;
+    }
+    const missingField = fields.find((field) => field.required && !formValues[field.key]?.trim());
+    if (missingField) {
+      setFormError(`Complete ${missingField.label.replace(/\s*\*$/, '')} before posting.`);
+      return;
+    }
+    const postingError = validatePosting();
+    if (postingError) {
+      setFormError(postingError);
+      return;
+    }
+
+    const lines: PostingLineInput[] = postingLines.map((line) => ({
+      ledgerId: line.ledgerId,
+      debitMinorUnits: parseMinorUnits(line.debit) ?? 0,
+      creditMinorUnits: parseMinorUnits(line.credit) ?? 0,
+      ...(isLoanTransaction ? { component: line.component } : {}),
+    }));
+    const amountMinorUnits = isLoanTransaction ? parseTshToMinorUnits(formValues.amount || '') : postingTotals.debit;
+    if (amountMinorUnits === null) {
+      setFormError('Enter a valid transaction amount.');
+      return;
+    }
+    const componentTotal = (component: string, debit: boolean) => postingLines
+      .filter((line) => line.component === component)
+      .reduce((total, line) => total + (parseMinorUnits(debit ? line.debit : line.credit) ?? 0), 0);
+    const loanPosting = isLoanTransaction ? {
+      loanAccountId: formValues.selectedAccount,
+      operation: isLoanRepayment ? 'REPAYMENT' as const : 'DISBURSEMENT' as const,
+      principalMinorUnits: componentTotal('Principal', !isLoanRepayment),
+      interestMinorUnits: componentTotal('Interest', false),
+      chargesMinorUnits: componentTotal('Charges', false),
+      penaltiesMinorUnits: componentTotal('Penalties', false),
+      managementFeeMinorUnits: componentTotal('ManagementFee', false),
+    } : undefined;
+    setSaving(true);
+    setFormError(null);
+    try {
+      const created = await createTransaction({
+        type,
+        category: categoryFor(type),
+        amountMinorUnits,
+        currency,
+        feeMinorUnits: 0,
+        taxMinorUnits: 0,
+        reference: formValues.reference || formValues.referenceNo || formValues.selectedAccount || '',
+        narration: formValues.description || formValues.narration || formValues.reason || '',
+        valueDate,
+        sourceReference: sourceReference.trim(),
+        idempotencyKey,
+        lines,
+        loanPosting,
+      });
+      if (submit) await submitTransaction(created.id);
+      onPosted?.();
+      closePreview();
+    } catch (cause: unknown) {
+      setFormError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The transaction could not be saved.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -400,15 +661,15 @@ export default function TransactionDialog({ type, onClose }: Props) {
                 placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
                 disabled={accountsLoading}
                 filterOnly={!accountsLoading && (accountsError !== null || accountOptions.length === 0)}
-                emptyMessage={accountsError ? 'Unavailable' : 'No options'}
+                emptyMessage={accountsError ? 'Unavailable' : isLoanRepayment ? 'No open loans available' : 'No options'}
               />
             </div>
             {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
             {accountsError && <p className="client-preview-note" role="alert">{accountsError}</p>}
-            {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">No accounts are available for this transaction.</p>}
+            {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">{isLoanRepayment ? 'No open loans are available for repayment.' : 'No accounts are available for this transaction.'}</p>}
           </fieldset>
         )}
-        <fieldset className="client-preview-fields" hidden={hasAccountStep && step !== 1}>
+        <fieldset className="client-preview-fields" hidden={hasAccountStep ? step !== 1 : step !== 0}>
           <legend>{hasAccountStep ? 'Transaction details' : sections[0]}</legend>
           {fields.map((field) => (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
@@ -444,12 +705,102 @@ export default function TransactionDialog({ type, onClose }: Props) {
               )}
             </label>
           ))}
+          {isLoanRepayment && repaymentQuote && (
+            <p className="client-preview-note" role="status">
+              Due allocation: principal {formatMinorUnits(repaymentQuote.principalMinorUnits)}, interest {formatMinorUnits(repaymentQuote.interestMinorUnits)}, charges {formatMinorUnits(repaymentQuote.chargesMinorUnits)}, penalties {formatMinorUnits(repaymentQuote.penaltiesMinorUnits)}.
+            </p>
+          )}
+          {isLoanRepayment && repaymentQuoteError && <p className="client-preview-note" role="alert">{repaymentQuoteError}</p>}
+          {type === 'Disburse Loan' && <p className="client-preview-note">The product’s approved management fee and net cash will be checked against the loan record before submission.</p>}
+        </fieldset>
+        <fieldset className="client-preview-fields transaction-posting-section" hidden={step !== postingStep}>
+          <legend>Posting</legend>
+          {!canCreate ? (
+            <ForbiddenState message="Your role cannot create transactions." />
+          ) : postingOptionsLoading ? (
+            <LoadingState label="Loading posting accounts…" />
+          ) : postingOptionsForbidden ? (
+            <ForbiddenState message="Your role cannot view the approved posting accounts." />
+          ) : postingOptionsError ? (
+            <ErrorState message={postingOptionsError} onRetry={() => setPostingOptionsReloadToken((token) => token + 1)} />
+          ) : postingLedgerOptions.length === 0 ? (
+            <EmptyState title="No posting ledgers are available." />
+          ) : (
+            <>
+              <div className="transaction-posting-controls">
+                <label htmlFor="transaction-source-reference">Source reference *
+                  <input id="transaction-source-reference" type="text" value={sourceReference} onChange={(event) => { setSourceReference(event.target.value); setFormError(null); }} disabled={saving} />
+                </label>
+                <label htmlFor="transaction-value-date">Value date *
+                  <DatePicker id="transaction-value-date" value={valueDate} onChange={(date) => { setValueDate(date); setFormError(null); }} disabled={saving} />
+                </label>
+                <PopupSelect ariaLabel="Currency" label="Currency" value={currency} options={[{ value: 'TZS', label: 'TZS' }]} onChange={setCurrency} disabled={saving} floatingMenu />
+              </div>
+              <div className="transaction-posting-lines">
+                {postingLines.map((line, index) => (
+                  <div className="transaction-posting-line" key={line.key}>
+                    {isLoanTransaction && (
+                      <div className="transaction-posting-label">
+                        <span>Component *</span>
+                        <PopupSelect
+                          ariaLabel={`Component for posting line ${index + 1}`}
+                          value={line.component}
+                          options={[
+                            { value: '', label: 'Select component' },
+                            ...(isLoanRepayment
+                              ? ['Cash', 'Principal', 'Interest', 'Charges', 'Penalties']
+                              : ['Principal', 'Cash', 'ManagementFee']).map((component) => ({ value: component, label: component === 'ManagementFee' ? 'Management fee' : component })),
+                          ]}
+                          onChange={(component) => updatePostingLine(line.key, { component })}
+                          disabled={saving}
+                          floatingMenu
+                        />
+                      </div>
+                    )}
+                    <div className="transaction-posting-label">
+                      <span>Ledger *</span>
+                      <PopupSelect
+                        ariaLabel={`Ledger for posting line ${index + 1}`}
+                        value={line.ledgerId}
+                        options={[{ value: '', label: 'Select ledger' }, ...postingLedgerOptions]}
+                        onChange={(ledgerId) => updatePostingLine(line.key, { ledgerId })}
+                        disabled={saving}
+                        floatingMenu
+                      />
+                    </div>
+                    <label>
+                      Debit (minor units)
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Debit minor units for posting line ${index + 1}`} value={line.debit} onChange={(event) => updatePostingLine(line.key, { debit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
+                    </label>
+                    <label>
+                      Credit (minor units)
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Credit minor units for posting line ${index + 1}`} value={line.credit} onChange={(event) => updatePostingLine(line.key, { credit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
+                    </label>
+                    <button type="button" className="transaction-posting-remove" aria-label={`Remove posting line ${index + 1}`} title="Remove line" disabled={saving || postingLines.length <= 2} onClick={() => removePostingLine(line.key)}><X size={15} aria-hidden="true" /></button>
+                  </div>
+                ))}
+                <ActionButton type="button" icon={<Plus />} className="button-secondary" disabled={saving} onClick={addPostingLine}>Add line</ActionButton>
+              </div>
+              <div className="transaction-posting-totals" role="status">
+                <span>Debit <strong>{formatMinorUnits(postingTotals.debit)}</strong></span>
+                <span>Credit <strong>{formatMinorUnits(postingTotals.credit)}</strong></span>
+                <strong className={isBalanced ? 'is-balanced' : 'is-unbalanced'}>{isBalanced ? 'Balanced' : 'Not balanced'}</strong>
+              </div>
+            </>
+          )}
         </fieldset>
         <div className="client-preview-actions">
-          <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closePreview}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-          <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={advanceStep}>Next</ActionButton>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Transaction posting is unavailable until the transaction service is connected.">Post transaction</ActionButton>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closePreview}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0 || saving} onClick={() => setStep(step - 1)}>Back</ActionButton>
+          {step < postingStep && (
+            <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
+          )}
+          {step === postingStep && (
+            <>
+              <ActionButton type="button" icon={<Save />} className="button-secondary" disabled={!postingReady} onClick={() => { void commit(false); }}>{saving ? 'Saving…' : 'Save Draft'}</ActionButton>
+              <ActionButton type="button" icon={<Send />} className="button-primary" disabled={!postingReady} onClick={() => { void commit(true); }}>{saving ? 'Submitting…' : 'Submit for Approval'}</ActionButton>
+            </>
+          )}
         </div>
         {formError && <p className="form-error" role="alert">{formError}</p>}
       </div>
