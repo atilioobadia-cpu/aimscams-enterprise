@@ -137,9 +137,15 @@ public class DashboardEndpointTests
         Assert.Equal("123456", report.Metrics["principalInArrears"].Value);
         Assert.Equal("minor-units", report.Metrics["principalInArrears"].Format);
         Assert.Equal("ready", report.Charts["memberGrowth"].State);
-        Assert.Equal("unavailable", report.Charts["fundsInVsFundsOut"].State);
-        Assert.False(string.IsNullOrWhiteSpace(report.Charts["fundsInVsFundsOut"].Reason));
-        Assert.Equal("Not available", report.Charts["fundsInVsFundsOut"].EmptyMessage);
+        var fundsInVsFundsOut = report.Charts["fundsInVsFundsOut"];
+        Assert.Equal("ready", fundsInVsFundsOut.State);
+        Assert.Equal(6, fundsInVsFundsOut.Labels.Count);
+        Assert.Null(fundsInVsFundsOut.EmptyMessage);
+        Assert.All(fundsInVsFundsOut.Series, series =>
+        {
+            Assert.Equal(6, series.Values.Count);
+            Assert.All(series.Values, value => Assert.Equal("0", value));
+        });
     }
 
     [Fact]
