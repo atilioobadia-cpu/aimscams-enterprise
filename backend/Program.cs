@@ -1937,6 +1937,35 @@ app.MapPost("/api/transactions/{id:guid}/reverse", async (HttpContext context, G
         : Results.Ok(TransactionView.From(result.Transaction));
 }).RequireAuthorization();
 
+app.MapGet("/api/reports/loan-disbursements", async (HttpContext context, DateOnly? from, DateOnly? to, int? page, int? pageSize, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var reportScope = await ResolveBranchScopeAsync(context, users, grants, "reports.view", cancellationToken);
+    var transactionScope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
+    if (reportScope is null || transactionScope is null || reportScope.InstitutionId != transactionScope.InstitutionId)
+        return Results.Forbid();
+    if (from is null || to is null || from > to || (page ?? 1) < 1 || (pageSize ?? 100) is < 1 or > 500 ||
+        (long)((page ?? 1) - 1) * (pageSize ?? 100) > int.MaxValue)
+        return Results.BadRequest(new { message = "Enter a valid date range, page and page size." });
+
+    var institutionWide = reportScope.InstitutionWide && transactionScope.InstitutionWide;
+    var branches = reportScope.InstitutionWide ? transactionScope.BranchIds :
+        transactionScope.InstitutionWide ? reportScope.BranchIds :
+        reportScope.BranchIds.Intersect(transactionScope.BranchIds).ToArray();
+    var scope = new BranchScope(reportScope.InstitutionId, reportScope.UserId, institutionWide, branches);
+    var result = await posting.GetLoanDisbursementsAsync(scope, from.Value, to.Value, page ?? 1, pageSize ?? 100, cancellationToken);
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(new
+    {
+        rows = result.Rows.Select(row => new
+        {
+            row.Id, row.TransactionNumber, row.LoanAccountId, row.ValueDate, row.Currency,
+            principalMinorUnits = row.PrincipalMinorUnits.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            managementFeeMinorUnits = row.ManagementFeeMinorUnits.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        }),
+        result.Total, result.Page, result.PageSize
+    });
+}).RequireAuthorization();
+
 app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
