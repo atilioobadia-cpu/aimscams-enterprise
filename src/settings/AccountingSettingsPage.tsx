@@ -12,7 +12,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { PageTabs } from '../ui/PageTabs';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
+import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, updateGeneralSettings, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 import './AccountingSettings.css';
 import './accounting-settings.css';
@@ -215,7 +215,7 @@ export default function AccountingSettingsPage() {
         ) : tab === 'interBranch' ? (
           <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} />
         ) : tab === 'general' ? (
-          <GeneralSettingsTab settings={accountingSettings} />
+          <GeneralSettingsTab settings={accountingSettings} onSaved={() => void load()} />
         ) : tab === 'financialYear' ? (
           <FinancialYearTab years={financialYears} />
         ) : tab === 'categories' ? (
@@ -332,10 +332,72 @@ export default function AccountingSettingsPage() {
   );
 }
 
-function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null }) {
+function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSettings | null; onSaved: () => void }) {
+  const { show } = useToast();
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    name: settings?.name ?? '',
+    address: settings?.address ?? '',
+    email: settings?.email ?? '',
+    currencySymbol: settings?.currencySymbol ?? '',
+    currencyFormat: settings?.currencyFormat ?? '',
+    decimalPlaces: settings?.decimalPlaces ?? 2,
+    dateFormat: settings?.dateFormat ?? '',
+    timezone: settings?.timezone ?? '',
+    taxPercentage: settings?.taxPercentage ?? 0,
+    taxAmount: settings?.taxAmount ?? 0,
+    countryId: settings?.countryId ?? null,
+  });
+
+  useEffect(() => {
+    setForm({
+      name: settings?.name ?? '',
+      address: settings?.address ?? '',
+      email: settings?.email ?? '',
+      currencySymbol: settings?.currencySymbol ?? '',
+      currencyFormat: settings?.currencyFormat ?? '',
+      decimalPlaces: settings?.decimalPlaces ?? 2,
+      dateFormat: settings?.dateFormat ?? '',
+      timezone: settings?.timezone ?? '',
+      taxPercentage: settings?.taxPercentage ?? 0,
+      taxAmount: settings?.taxAmount ?? 0,
+      countryId: settings?.countryId ?? null,
+    });
+  }, [settings]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await updateGeneralSettings({
+        name: form.name,
+        address: form.address || null,
+        email: form.email || null,
+        currencySymbol: form.currencySymbol || null,
+        currencyFormat: form.currencyFormat || null,
+        decimalPlaces: form.decimalPlaces,
+        dateFormat: form.dateFormat || null,
+        timezone: form.timezone || null,
+        taxPercentage: form.taxPercentage,
+        taxAmount: form.taxAmount,
+        countryId: form.countryId,
+      });
+      show('Accounting settings saved.', 'success');
+      setEditing(false);
+      onSaved();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not save accounting settings.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="branch-section-body">
       {!settings && <p role="status">Accounting settings are unavailable. These fields are read-only and cannot be configured here yet.</p>}
+      <div style={{ marginBottom: 'var(--space-3)' }}>
+        <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => setEditing(true)}>Edit settings</ActionButton>
+      </div>
       <div className="branch-table-wrap">
         <table className="branch-table">
           <caption className="visually-hidden">General accounting settings</caption>
@@ -362,7 +424,31 @@ function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null 
         <p className="branch-section-note"><strong>Currency format:</strong> {settings?.currencyFormat || 'Not available'}</p>
         <p className="branch-section-note"><strong>Date format:</strong> {settings?.dateFormat || 'Not available'}</p>
         <p className="branch-section-note"><strong>Timezone:</strong> {settings?.timezone || 'Not available'}</p>
+        <p className="branch-section-note"><strong>Name:</strong> {settings?.name || 'Not available'}</p>
+        <p className="branch-section-note"><strong>Address:</strong> {settings?.address || 'Not available'}</p>
+        <p className="branch-section-note"><strong>Email:</strong> {settings?.email || 'Not available'}</p>
       </div>
+
+      <Modal title="Edit general accounting settings" open={editing} onClose={() => setEditing(false)} footer={
+        <>
+          <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setEditing(false)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+        </>
+      }>
+        <div className="branch-section-body" style={{ display: 'grid', gap: 'var(--space-2)' }}>
+          <label className="branch-field"><span>Name</span><input className="input" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></label>
+          <label className="branch-field"><span>Address</span><textarea className="input" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} /></label>
+          <label className="branch-field"><span>Email</span><input className="input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></label>
+          <label className="branch-field"><span>Currency symbol</span><input className="input" value={form.currencySymbol} onChange={(e) => setForm((f) => ({ ...f, currencySymbol: e.target.value }))} /></label>
+          <label className="branch-field"><span>Currency format</span><input className="input" value={form.currencyFormat} onChange={(e) => setForm((f) => ({ ...f, currencyFormat: e.target.value }))} /></label>
+          <label className="branch-field"><span>Decimal places</span><input className="input" type="number" value={form.decimalPlaces} onChange={(e) => setForm((f) => ({ ...f, decimalPlaces: Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Date format</span><input className="input" value={form.dateFormat} onChange={(e) => setForm((f) => ({ ...f, dateFormat: e.target.value }))} /></label>
+          <label className="branch-field"><span>Timezone</span><input className="input" value={form.timezone} onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))} /></label>
+          <label className="branch-field"><span>Tax percentage</span><input className="input" type="number" value={form.taxPercentage} onChange={(e) => setForm((f) => ({ ...f, taxPercentage: Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Tax amount threshold</span><input className="input" type="number" value={form.taxAmount} onChange={(e) => setForm((f) => ({ ...f, taxAmount: Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Country ID</span><input className="input" type="number" value={form.countryId ?? ''} onChange={(e) => setForm((f) => ({ ...f, countryId: e.target.value === '' ? null : Number(e.target.value) }))} /></label>
+        </div>
+      </Modal>
     </div>
   );
 }

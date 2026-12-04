@@ -1078,6 +1078,14 @@ app.MapPut("/api/accounting/settings/inter-branch-ledger", async (HttpContext co
     return settings is null ? Results.BadRequest(new { error }) : Results.Ok(settings);
 }).RequireAuthorization();
 
+app.MapPut("/api/accounting/settings/general", async (HttpContext context, UpdateAccountingSettingsRequest input, AccountingSettingsService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (settings, error) = await service.UpdateGeneralSettingsAsync(user.InstitutionId, input, cancellationToken);
+    return settings is null ? Results.BadRequest(new { error }) : Results.Ok(settings);
+}).RequireAuthorization();
+
 app.MapGet("/api/settings/users", async (HttpContext context, UserManagementService service, UserManager<StaffUser> users, RoleManager<IdentityRole<Guid>> roles, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.view", cancellationToken);
