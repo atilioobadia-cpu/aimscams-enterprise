@@ -1443,6 +1443,10 @@ app.MapPut("/api/settings/loan-products/{id:guid}", async (HttpContext context, 
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
         return Results.NoContent();
     }
+    catch (ArgumentException error)
+    {
+        return Results.Conflict(new { message = error.Message });
+    }
     catch (InvalidOperationException error)
     {
         return Results.NotFound(new { error = error.Message });

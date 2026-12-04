@@ -200,7 +200,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to save.');
+        throw new Error(err?.message || err?.error || 'Failed to save.');
       }
       show(editing ? 'Loan product updated.' : 'Loan product created.', 'success');
       window.history.back();

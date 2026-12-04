@@ -54,6 +54,16 @@ public sealed class LoanProductService(EnterpriseDbContext db)
             .Include(p => p.Charges)
             .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Loan product not found.");
+        if (input.Charges is null || input.Charges.Count != existing.Charges.Count || existing.Charges.Any(current =>
+            !input.Charges.Any(submitted =>
+                submitted.Id == current.Id &&
+                submitted.ChargeName == current.ChargeName &&
+                submitted.ChargeFeeType == current.ChargeFeeType &&
+                submitted.Component == current.Component &&
+                submitted.Value == current.Value &&
+                submitted.PaymentMode == current.PaymentMode &&
+                submitted.PaymentUponLoanRepayment == current.PaymentUponLoanRepayment)))
+            throw new ArgumentException("Loan product charges changed. Reload the product before saving.");
 
         // Update scalar fields
         existing.Name = input.Name;
@@ -98,15 +108,6 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.CollateralType = input.CollateralType;
         existing.CollateralRatio = input.CollateralRatio;
         existing.UpdatedAt = DateTimeOffset.UtcNow;
-
-        // Replace charges
-        db.LoanProductCharges.RemoveRange(existing.Charges);
-        foreach (var charge in input.Charges)
-        {
-            charge.Id = Guid.NewGuid();
-            charge.LoanProductId = id;
-            db.LoanProductCharges.Add(charge);
-        }
 
         await db.SaveChangesAsync(cancellationToken);
     }
