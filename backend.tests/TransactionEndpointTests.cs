@@ -221,6 +221,29 @@ public class TransactionEndpointTests
             Assert.Equal(0, storedLoan.DisbursedPrincipalMinorUnits);
             var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
             application.Status = "Approved";
+            storedLoan.Tenure = 0;
+            await db.SaveChangesAsync();
+        }
+        var invalidScheduleApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic invalid schedule." });
+        Assert.Equal(HttpStatusCode.Conflict, invalidScheduleApproval.StatusCode);
+        using (var verificationScope = fixture.App.Services.CreateScope())
+        {
+            var db = verificationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+            Assert.Empty(await db.JournalLines.ToListAsync());
+            Assert.Empty(await db.LedgerBalances.ToListAsync());
+            Assert.Empty(await db.LoanScheduleInstallments.ToListAsync());
+            var storedLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            Assert.Equal(0, storedLoan.DisbursedPrincipalMinorUnits);
+            Assert.Equal(0, storedLoan.ManagementFeeChargedMinorUnits);
+            Assert.Equal("NEW", storedLoan.Status);
+            var storedTransaction = await db.FinancialTransactions.SingleAsync(item => item.Id == created.Id);
+            Assert.Equal(TransactionStatus.PendingApproval, storedTransaction.Status);
+            Assert.True(await db.AuditEvents.AnyAsync(item =>
+                item.Action == "loan-transaction-approved" && item.Outcome == "conflict" &&
+                item.EntityId == created.Id.ToString()));
+            storedLoan.Tenure = 4;
             await db.SaveChangesAsync();
         }
         var disbursementApproval = await client.PostAsJsonAsync(
