@@ -1378,6 +1378,10 @@ app.MapPost("/api/settings/charges", async (HttpContext context, [FromBody] Loan
         var created = await service.CreateAsync(user.InstitutionId, input.LoanProductId, input, cancellationToken);
         return Results.Created($"/api/settings/charges/{created.Id}", created);
     }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { message = error.Message });
+    }
     catch (InvalidOperationException)
     {
         return Results.BadRequest(new { message = "The selected loan product is unavailable." });
@@ -1394,6 +1398,10 @@ app.MapPut("/api/settings/charges/{id:guid}", async (HttpContext context, Guid i
     {
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
         return Results.NoContent();
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { message = error.Message });
     }
     catch (InvalidOperationException error)
     {

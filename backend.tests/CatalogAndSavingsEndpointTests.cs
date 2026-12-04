@@ -18,6 +18,40 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class CatalogAndSavingsEndpointTests
 {
     [Fact]
+    public async Task Negative_loan_charge_values_are_rejected_on_create_and_update()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var chargeId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.create", "settings.product.edit");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId, InstitutionId = institutionId, Name = "Synthetic product",
+                Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Existing fee", Value = 5 }]
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = "Fee", chargeFeeType = "Percentage", value = -1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/settings/charges/{chargeId}",
+            new { chargeName = "Fee", chargeFeeType = "Percentage", value = -1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/loan-products",
+            new { name = "Invalid product", charges = new[] { new { chargeName = "Fee", value = -1 } } })).StatusCode);
+        using var verify = app.Services.CreateScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Equal(5, (await dbVerify.LoanProductCharges.SingleAsync()).Value);
+        Assert.Single(await dbVerify.LoanProducts.ToListAsync());
+    }
+
+    [Fact]
     public async Task Product_update_rejects_stale_charge_list_without_removing_charges()
     {
         var userId = Guid.NewGuid();

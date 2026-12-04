@@ -33,6 +33,7 @@ public sealed class ChargeService(EnterpriseDbContext db)
 
     public async Task<LoanProductCharge> CreateAsync(Guid institutionId, Guid loanProductId, LoanProductCharge input, CancellationToken cancellationToken)
     {
+        ValidateValue(input);
         var product = await db.LoanProducts.FirstOrDefaultAsync(p => p.Id == loanProductId && p.InstitutionId == institutionId, cancellationToken);
         if (product is null) throw new InvalidOperationException("Loan product not found.");
 
@@ -48,6 +49,7 @@ public sealed class ChargeService(EnterpriseDbContext db)
         var existing = await ScopedCharges(institutionId)
             .FirstOrDefaultAsync(charge => charge.Id == id, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Charge not found.");
+        ValidateValue(input);
 
         existing.ChargeName = input.ChargeName;
         existing.ChargeFeeType = input.ChargeFeeType;
@@ -56,6 +58,11 @@ public sealed class ChargeService(EnterpriseDbContext db)
         existing.PaymentMode = input.PaymentMode;
         existing.PaymentUponLoanRepayment = input.PaymentUponLoanRepayment;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    internal static void ValidateValue(LoanProductCharge charge)
+    {
+        if (charge.Value < 0) throw new ArgumentException("Charge value cannot be negative.");
     }
 
     public async Task DeleteAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)

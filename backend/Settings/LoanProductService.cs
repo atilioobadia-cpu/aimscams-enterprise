@@ -34,6 +34,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task<LoanProduct> CreateAsync(Guid institutionId, LoanProduct input, CancellationToken cancellationToken)
     {
+        foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
         await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
         input.Id = Guid.NewGuid();
         input.InstitutionId = institutionId;
