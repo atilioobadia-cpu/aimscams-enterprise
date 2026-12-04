@@ -7,6 +7,19 @@ import {
   reconciliationFixture,
 } from './helpers/transaction-fixtures';
 
+test('savings report does not present incomplete rows when a lookup fails', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/access/savings-accounts', (route) => route.fulfill({
+    json: [{ id: 'saving-1', accountNumber: 'SA-001', clientId: 'client-1', productId: 'product-1' }],
+  }));
+  await page.route('**/api/clients', (route) => route.fulfill({ status: 500 }));
+  await page.route('**/api/settings/savings-products', (route) => route.fulfill({ json: [] }));
+
+  await page.goto('/reports/saving/Saving');
+  await expect(page.getByText('Could not load report details.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /SA-001/ })).toHaveCount(0);
+});
+
 test('journal book shows persisted journal lines and exports the visible rows', async ({ page }) => {
   await mockSignedIn(page);
   await mockTransactionApi(page, {

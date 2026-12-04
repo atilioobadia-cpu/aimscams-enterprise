@@ -67,6 +67,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     }
     const controller = new AbortController();
     setLoading(true);
+    setRecords([]);
     setLoadError(null);
     setForbidden(false);
     apiGet<unknown>(dataEndpoint, controller.signal)
@@ -75,6 +76,9 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
         const rows = payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
         const lookups = await Promise.allSettled(relatedLookups.map((lookup) => apiGet<unknown>(lookup.endpoint, controller.signal)));
         if (controller.signal.aborted) return;
+        if (lookups.some((result) => result.status !== 'fulfilled' || !Array.isArray(result.value))) {
+          throw new Error('Could not load report details.');
+        }
         setRecords(rows.map((row) => {
           const enriched = { ...row };
           lookups.forEach((result, index) => {
