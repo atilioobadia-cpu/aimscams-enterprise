@@ -82,6 +82,9 @@ public class LoanDisbursementEndpointTests
         Assert.Equal(allowed.ToString(), json.GetProperty("rows")[0].GetProperty("transactionNumber").GetString());
         Assert.Equal("9007199254740993", json.GetProperty("rows")[0].GetProperty("principalMinorUnits").GetString());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Url + "&pageSize=501")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/reports/loan-disbursements?from=2026-01-01")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/reports/loan-disbursements?from=2026-02-01&to=2026-01-01")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(Url + "&page=0")).StatusCode);
     }
 
     private static WebApplicationFactory<Program> CreateApp()
