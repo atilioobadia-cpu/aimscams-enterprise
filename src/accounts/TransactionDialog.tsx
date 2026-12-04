@@ -294,12 +294,42 @@ function parseTshToMinorUnits(value: string): number | null {
   return Number.isSafeInteger(minor) ? minor : null;
 }
 
+function parseRoundedTshToMinorUnits(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return null;
+  const [whole, fraction = ''] = trimmed.split('.');
+  const wholeMinorUnits = BigInt(whole) * 100n;
+  const fractionalMinorUnits = BigInt((`${fraction}00`).slice(0, 2));
+  const roundedMinorUnits = wholeMinorUnits + fractionalMinorUnits + ((fraction[2] ?? '0') >= '5' ? 1n : 0n);
+  return roundedMinorUnits <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(roundedMinorUnits) : null;
+}
+
+function calculateManagementFeeMinorUnits(principalMinorUnits: number, ratePercent: number): number | null {
+  if (!Number.isSafeInteger(principalMinorUnits) || principalMinorUnits < 0 ||
+      !Number.isFinite(ratePercent) || ratePercent < 0 || ratePercent > 100) return null;
+  const [coefficient, exponentText] = ratePercent.toString().toLowerCase().split('e');
+  const [whole, fraction = ''] = coefficient.split('.');
+  let rateNumerator = BigInt(`${whole}${fraction}`);
+  let rateDenominator = 10n ** BigInt(fraction.length);
+  const exponent = exponentText ? Number(exponentText) : 0;
+  if (exponent > 0) rateNumerator *= 10n ** BigInt(exponent);
+  if (exponent < 0) rateDenominator *= 10n ** BigInt(-exponent);
+  const denominator = rateDenominator * 100n;
+  const feeMinorUnits = (BigInt(principalMinorUnits) * rateNumerator + denominator / 2n) / denominator;
+  return feeMinorUnits <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(feeMinorUnits) : null;
+}
+
 function localDate(): string {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
 type PostingLineDraft = { key: string; ledgerId: string; component: string; debit: string; credit: string; errors: string[] };
+type LoanManagementFeeTerms = {
+  ratePercent: number | null;
+  ledgerId: string | null;
+  approvedPrincipalMinorUnits: number | null;
+};
 
 type Props = {
   type: string;
@@ -312,6 +342,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   const [step, setStep] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(true);
   const [accountOptions, setAccountOptions] = useState<SearchableOption[]>([]);
+  const [loanFeeTermsByAccount, setLoanFeeTermsByAccount] = useState<Record<string, LoanManagementFeeTerms>>({});
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [ledgerChoices, setLedgerChoices] = useState<SearchableOption[]>([]);
@@ -391,25 +422,45 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           : '/api/clients';
     setAccountsLoading(true);
     setAccountsError(null);
+    setLoanFeeTermsByAccount({});
     apiGet<unknown>(endpoint, controller.signal)
       .then((data) => {
         if (!Array.isArray(data)) throw new Error('Account choices could not be read.');
-        const options = data.flatMap((item): SearchableOption[] => {
-          if (typeof item?.id !== 'string') return [];
+        const feeTerms: Record<string, LoanManagementFeeTerms> = {};
+        const options = data.flatMap((value: unknown): SearchableOption[] => {
+          if (typeof value !== 'object' || value === null || !('id' in value) || typeof value.id !== 'string') return [];
+          const item = value;
+          const accountId = value.id;
+          if (endpoint === '/api/access/loan-accounts') {
+            feeTerms[accountId] = {
+              ratePercent: 'managementFeeRatePercent' in item && typeof item.managementFeeRatePercent === 'number'
+                ? item.managementFeeRatePercent
+                : null,
+              ledgerId: 'managementFeeLedgerId' in item && typeof item.managementFeeLedgerId === 'string'
+                ? item.managementFeeLedgerId
+                : null,
+              approvedPrincipalMinorUnits: 'loanAmount' in item &&
+                  (typeof item.loanAmount === 'number' || typeof item.loanAmount === 'string')
+                ? parseRoundedTshToMinorUnits(String(item.loanAmount))
+                : null,
+            };
+          }
           if (isLoanRepayment) {
-            const status = typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
+            const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
             if (status !== 'ACTIVE' && status !== 'DISBURSED') return [];
           }
           if (endpoint === '/api/clients') {
-            if (typeof item.fullName !== 'string') return [];
-            return [{ value: item.id, label: `${item.fullName}${item.referenceNo ? ` · ${item.referenceNo}` : ''}` }];
+            if (!('fullName' in item) || typeof item.fullName !== 'string') return [];
+            const reference = 'referenceNo' in item && typeof item.referenceNo === 'string' ? item.referenceNo : '';
+            return [{ value: accountId, label: `${item.fullName}${reference ? ` · ${reference}` : ''}` }];
           }
-          const owner = typeof item.memberName === 'string' ? item.memberName : 'Member';
-          const product = typeof item.productName === 'string' ? item.productName : '';
-          const number = typeof item.accountNumber === 'string' ? item.accountNumber : '';
+          const owner = 'memberName' in item && typeof item.memberName === 'string' ? item.memberName : 'Member';
+          const product = 'productName' in item && typeof item.productName === 'string' ? item.productName : '';
+          const number = 'accountNumber' in item && typeof item.accountNumber === 'string' ? item.accountNumber : '';
           const suffix = product ? ` · ${product}` : '';
-          return [{ value: item.id, label: `${owner}${number ? ` · ${number}` : ''}${suffix}` }];
+          return [{ value: accountId, label: `${owner}${number ? ` · ${number}` : ''}${suffix}` }];
         });
+        setLoanFeeTermsByAccount(feeTerms);
         setAccountOptions(options);
       })
       .catch((cause) => {
@@ -458,6 +509,40 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     templateFields(type).forEach((f) => { initial[f.key] = ''; });
     return initial;
   });
+  const selectedLoanFeeTerms = formValues.selectedAccount
+    ? loanFeeTermsByAccount[formValues.selectedAccount]
+    : undefined;
+  const selectedFeeLedger = selectedLoanFeeTerms?.ledgerId
+    ? postingOptions?.ledgers.find((ledger) => ledger.id === selectedLoanFeeTerms.ledgerId)
+    : undefined;
+  const managementFeeConfigurationError = selectedLoanFeeTerms === undefined
+    || selectedLoanFeeTerms.ratePercent === null
+    || selectedLoanFeeTerms.ratePercent < 0
+    || selectedLoanFeeTerms.ratePercent > 100
+    || !selectedLoanFeeTerms.ledgerId
+    ? 'Management fee terms are not configured on this loan account.'
+    : postingOptionsLoading
+      ? 'Wait while the management fee ledger is checked.'
+      : postingOptionsForbidden || postingOptionsError
+        ? 'The management fee ledger could not be verified. Reload posting ledgers before continuing.'
+        : selectedFeeLedger?.groupType !== 'Income'
+          ? 'The saved management fee ledger is not an active income ledger.'
+          : null;
+  const hasConfiguredManagementFee = managementFeeConfigurationError === null;
+  const managementFeeLedgerLabel = selectedFeeLedger
+    ? selectedFeeLedger.code ? `${selectedFeeLedger.code} · ${selectedFeeLedger.name}` : selectedFeeLedger.name
+    : null;
+  const expectedManagementFeeMinorUnits = selectedLoanFeeTerms?.ratePercent !== null
+    && selectedLoanFeeTerms?.ratePercent !== undefined
+    && selectedLoanFeeTerms.approvedPrincipalMinorUnits !== null
+    ? calculateManagementFeeMinorUnits(
+      selectedLoanFeeTerms.approvedPrincipalMinorUnits,
+      selectedLoanFeeTerms.ratePercent,
+    )
+    : null;
+  const managementFeeAmountDescription = expectedManagementFeeMinorUnits === null
+    ? 'calculated from approved principal'
+    : `${formatMinorUnits(expectedManagementFeeMinorUnits)} minor units`;
 
   useEffect(() => {
     if (!isLoanRepayment || !formValues.selectedAccount) {
@@ -503,6 +588,10 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       setFormError('Select an account before continuing.');
       return;
     }
+    if (type === 'Disburse Loan' && step === 0 && !hasConfiguredManagementFee) {
+      setFormError(managementFeeConfigurationError ?? 'The management fee configuration is unavailable.');
+      return;
+    }
     const missingField = fields.find((field) => field.required && !formValues[field.key]?.trim());
     if ((!hasAccountStep || step > 0) && missingField) {
       setFormError(`Complete ${missingField.label.replace(/\s*\*$/, '')} before continuing.`);
@@ -541,6 +630,9 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     if (!sourceReference.trim()) return 'Enter a source reference.';
     if (!valueDate) return 'Enter a value date.';
     if (isLoanTransaction && !parseTshToMinorUnits(formValues.amount || '')) return 'Enter a valid amount in TSh (up to two decimal places).';
+    if (type === 'Disburse Loan' && !hasConfiguredManagementFee) {
+      return managementFeeConfigurationError ?? 'The management fee configuration is unavailable.';
+    }
     if (isLoanRepayment && !repaymentQuote) return repaymentQuoteError || 'Wait for the repayment allocation to load.';
     if (postingLines.length < 2) return 'A journal needs at least two posting lines.';
     const seen = new Set<string>();
@@ -667,6 +759,9 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
             {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
             {accountsError && <p className="client-preview-note" role="alert">{accountsError}</p>}
             {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">{isLoanRepayment ? 'No open loans are available for repayment.' : 'No accounts are available for this transaction.'}</p>}
+            {type === 'Disburse Loan' && formValues.selectedAccount && !hasConfiguredManagementFee && (
+              <p className="client-preview-note">{managementFeeConfigurationError} Disbursement is blocked until an authorized user resolves it.</p>
+            )}
           </fieldset>
         )}
         <fieldset className="client-preview-fields" hidden={hasAccountStep ? step < 1 : step < 0}>
@@ -711,10 +806,22 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
             </p>
           )}
           {isLoanRepayment && repaymentQuoteError && <p className="client-preview-note" role="alert">{repaymentQuoteError}</p>}
-          {type === 'Disburse Loan' && <p className="client-preview-note">The product’s approved management fee and net cash will be checked against the loan record before submission.</p>}
+          {type === 'Disburse Loan' && hasConfiguredManagementFee && (
+            <p className="client-preview-note" role="status">
+              Management fee: {selectedLoanFeeTerms?.ratePercent}% of approved principal
+              ({managementFeeAmountDescription}), credited to {managementFeeLedgerLabel}.
+              Net cash must equal gross principal less the fee. The server checks the exact amount and ledger.
+            </p>
+          )}
         </fieldset>
         <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep}>
           <legend>Posting</legend>
+          {type === 'Disburse Loan' && hasConfiguredManagementFee && (
+            <p className="client-preview-note" role="status">
+              Management fee: {selectedLoanFeeTerms?.ratePercent}% of approved principal
+              ({managementFeeAmountDescription}) to {managementFeeLedgerLabel}.
+            </p>
+          )}
           {!canCreate ? (
             <ForbiddenState message="Your role cannot create transactions." />
           ) : postingOptionsLoading ? (

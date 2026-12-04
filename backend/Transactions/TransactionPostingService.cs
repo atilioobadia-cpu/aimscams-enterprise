@@ -164,13 +164,6 @@ public sealed class TransactionPostingService(
         if (transaction.MakerUserId == userId)
             return await FailAsync(scope, "transaction-approved", "A maker cannot approve their own transaction.", 403,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
-        if (transaction.LoanOperation == "DISBURSEMENT" && transaction.LoanAccountId is Guid configuredLoanId &&
-            await db.LoanAccounts.AsNoTracking().AnyAsync(loan =>
-                loan.Id == configuredLoanId && loan.InstitutionId == institutionId &&
-                (loan.ManagementFeeRatePercent != null || loan.ManagementFeeLedgerId != null), cancellationToken))
-            return await FailAsync(scope, "loan-transaction-approved", "Configured management fee posting is not available yet.", 409,
-                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
-
         FinancialTransaction? reversalSource = null;
         JournalEntry? sourceJournal = null;
         if (transaction.ReversalOfId is { } reversalSourceId)
@@ -634,6 +627,31 @@ public sealed class TransactionPostingService(
         }
     }
 
+    private async Task<string?> ValidateManagementFeeConfigurationAsync(
+        Guid institutionId, LoanAccount loan, CancellationToken cancellationToken)
+    {
+        var rate = loan.ManagementFeeRatePercent;
+        var ledgerId = loan.ManagementFeeLedgerId;
+        if (rate is null && ledgerId is null)
+            return "Management fee terms are not configured on this loan account.";
+        if (rate is null || rate < 0 || rate > 100 || ledgerId is null)
+            return "The loan management fee terms are incomplete or invalid.";
+
+        var isActiveIncomeLedger = await (from ledger in db.CoaLedgers.AsNoTracking()
+                                          join incomeGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals incomeGroup.Id
+                                          where ledger.Id == ledgerId && ledger.InstitutionId == institutionId &&
+                                                ledger.IsActive && incomeGroup.InstitutionId == institutionId &&
+                                                incomeGroup.IsActive && incomeGroup.GroupType == "Income"
+                                          select ledger.Id).AnyAsync(cancellationToken);
+        return isActiveIncomeLedger
+            ? null
+            : "The loan management fee ledger must be active and classified as income.";
+    }
+
+    private static long CalculateManagementFeeMinorUnits(long approvedPrincipalMinorUnits, decimal ratePercent) =>
+        decimal.ToInt64(decimal.Round(
+            approvedPrincipalMinorUnits * ratePercent / 100m, 0, MidpointRounding.AwayFromZero));
+
     private async Task<string?> ValidateLoanPostingAsync(
         BranchScope scope, Guid branchId, CreateTransactionRequest request, CancellationToken cancellationToken)
     {
@@ -657,14 +675,14 @@ public sealed class TransactionPostingService(
             return "The linked loan application is no longer approved or does not match this loan account.";
         if (loan.Charges.Any(charge => charge.Value != 0))
             return "This product has additional configured charges that need approved posting mappings before loan transactions can proceed.";
-        if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase) &&
-            (loan.ManagementFeeRatePercent is not null || loan.ManagementFeeLedgerId is not null))
-            return "Configured management fee posting is not available yet.";
         if (request.Lines.Any(line => line.Component is not ("Principal" or "Cash" or "Interest" or "Charges" or "Penalties" or "ManagementFee")))
             return "Every loan journal line must identify a supported loan component.";
 
         if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase))
         {
+            var feeConfigurationError = await ValidateManagementFeeConfigurationAsync(
+                scope.InstitutionId, loan, cancellationToken);
+            if (feeConfigurationError is not null) return feeConfigurationError;
             if (!string.Equals(request.Type, "Disburse Loan", StringComparison.OrdinalIgnoreCase)) return "Loan operation does not match the transaction type.";
             if (loan.Status is not ("NEW" or "ACTIVE" or "DISBURSED")) return "This loan is not open for disbursement.";
             if (posting.PrincipalMinorUnits <= 0 || posting.InterestMinorUnits != 0 || posting.ChargesMinorUnits != 0 || posting.PenaltiesMinorUnits != 0)
@@ -677,14 +695,18 @@ public sealed class TransactionPostingService(
             if (loan.DisbursedPrincipalMinorUnits > 0)
                 return "An additional disbursement requires an approved schedule revision before posting.";
             var expectedFee = loan.ManagementFeeChargedMinorUnits == 0
-                ? decimal.ToInt64(decimal.Round(approvedMinor * 0.05m, 0, MidpointRounding.AwayFromZero)) : 0;
-            if (posting.ManagementFeeMinorUnits != expectedFee || posting.PrincipalMinorUnits < expectedFee)
-                return "The first disbursement must cover the approved 5% management fee.";
+                ? CalculateManagementFeeMinorUnits(approvedMinor, loan.ManagementFeeRatePercent!.Value) : 0;
+            if (posting.ManagementFeeMinorUnits != expectedFee || (expectedFee > 0 && posting.PrincipalMinorUnits <= expectedFee))
+                return "The disbursement fee must match the saved management fee terms and leave a positive net disbursement.";
             if (request.AmountMinorUnits != posting.PrincipalMinorUnits) return "Transaction amount must equal gross disbursed principal.";
             if (!HasComponent(request.Lines, "Principal", posting.PrincipalMinorUnits, true)
                 || !HasComponent(request.Lines, "Cash", posting.PrincipalMinorUnits - expectedFee, false)
                 || !HasComponent(request.Lines, "ManagementFee", expectedFee, false))
                 return "Posting lines must match gross principal, net cash paid, and management fee.";
+            var managementFeeLine = request.Lines.SingleOrDefault(line =>
+                string.Equals(line.Component, "ManagementFee", StringComparison.OrdinalIgnoreCase));
+            if (expectedFee > 0 && managementFeeLine?.LedgerId != loan.ManagementFeeLedgerId)
+                return "Post the management fee to the income ledger saved on the loan account.";
             return null;
         }
 
@@ -731,11 +753,11 @@ public sealed class TransactionPostingService(
             return "The linked loan application is no longer approved or does not match this loan account.";
         if (loan.Charges.Any(charge => charge.Value != 0))
             return "Configured loan charges require approved posting mappings before approval.";
-        if (transaction.LoanOperation == "DISBURSEMENT" &&
-            (loan.ManagementFeeRatePercent is not null || loan.ManagementFeeLedgerId is not null))
-            return "Configured management fee posting is not available yet.";
         if (transaction.LoanOperation == "DISBURSEMENT")
         {
+            var feeConfigurationError = await ValidateManagementFeeConfigurationAsync(
+                scope.InstitutionId, loan, cancellationToken);
+            if (feeConfigurationError is not null) return feeConfigurationError;
             var principal = transaction.LoanPrincipalMinorUnits;
             var approvedMinor = decimal.ToInt64(decimal.Round(loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero));
             if (principal <= 0 || principal > approvedMinor - loan.DisbursedPrincipalMinorUnits)
@@ -743,9 +765,18 @@ public sealed class TransactionPostingService(
             if (loan.DisbursedPrincipalMinorUnits > 0)
                 return "An additional tranche requires an approved schedule revision before posting.";
             var expectedFee = loan.ManagementFeeChargedMinorUnits == 0
-                ? decimal.ToInt64(decimal.Round(approvedMinor * 0.05m, 0, MidpointRounding.AwayFromZero)) : 0;
-            if (transaction.LoanManagementFeeMinorUnits != expectedFee || principal < expectedFee)
+                ? CalculateManagementFeeMinorUnits(approvedMinor, loan.ManagementFeeRatePercent!.Value) : 0;
+            if (transaction.LoanManagementFeeMinorUnits != expectedFee || (expectedFee > 0 && principal <= expectedFee))
                 return "The approved loan amount or management fee changed before approval; create a new transaction.";
+            var disbursementLines = transaction.ReadLines();
+            if (!HasComponent(disbursementLines, "Principal", principal, true)
+                || !HasComponent(disbursementLines, "Cash", principal - expectedFee, false)
+                || !HasComponent(disbursementLines, "ManagementFee", expectedFee, false))
+                return "The approved disbursement lines no longer match the saved management fee terms.";
+            var managementFeeLine = disbursementLines.SingleOrDefault(line =>
+                string.Equals(line.Component, "ManagementFee", StringComparison.OrdinalIgnoreCase));
+            if (expectedFee > 0 && managementFeeLine?.LedgerId != loan.ManagementFeeLedgerId)
+                return "The management fee must post to the income ledger saved on the loan account.";
             loan.DisbursedPrincipalMinorUnits += principal;
             loan.ManagementFeeChargedMinorUnits += transaction.LoanManagementFeeMinorUnits;
             loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;

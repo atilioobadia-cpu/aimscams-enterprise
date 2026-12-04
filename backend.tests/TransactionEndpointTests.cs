@@ -89,6 +89,8 @@ public class TransactionEndpointTests
         var clientId = Guid.NewGuid();
         var productId = Guid.NewGuid();
         var applicationId = Guid.NewGuid();
+        var incomeGroupId = Guid.NewGuid();
+        var otherIncomeLedgerId = Guid.NewGuid();
         var loan = new LoanAccount
         {
             Id = Guid.NewGuid(),
@@ -105,7 +107,9 @@ public class TransactionEndpointTests
             Status = "NEW",
             Tenure = 4,
             TenureUnit = "Weeks",
-            LoanAmount = 1_000m,
+            LoanAmount = 1_000.07m,
+            ManagementFeeRatePercent = 8m,
+            ManagementFeeLedgerId = fixture.IncomeLedger,
             InterestRate = 3.5m,
             InterestRateType = "Monthly",
             InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
@@ -115,13 +119,29 @@ public class TransactionEndpointTests
         using (var scope = fixture.App.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.CoaGroups.Add(new CoaGroup
+            {
+                Id = incomeGroupId,
+                InstitutionId = fixture.InstitutionId,
+                Name = "Synthetic income group",
+                Code = "IG",
+                GroupType = "Income"
+            });
             db.CoaLedgers.Add(new CoaLedger
             {
                 Id = fixture.IncomeLedger,
                 InstitutionId = fixture.InstitutionId,
-                GroupId = fixture.GroupId,
+                GroupId = incomeGroupId,
                 Name = "Synthetic fee and interest income",
                 Code = "3000"
+            });
+            db.CoaLedgers.Add(new CoaLedger
+            {
+                Id = otherIncomeLedgerId,
+                InstitutionId = fixture.InstitutionId,
+                GroupId = incomeGroupId,
+                Name = "Other synthetic income",
+                Code = "3001"
             });
             db.LoanApplications.Add(new LoanApplication
             {
@@ -133,7 +153,7 @@ public class TransactionEndpointTests
                 ProductName = "Four week synthetic product",
                 LoanOfficerId = fixture.MakerId,
                 LoanOfficerName = "Synthetic maker",
-                PrincipalAmount = 1_000m,
+                PrincipalAmount = 1_000.07m,
                 Tenure = 4,
                 TenurePeriod = "Weeks",
                 InterestRate = 3.5m,
@@ -148,15 +168,15 @@ public class TransactionEndpointTests
         using var client = fixture.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
         var disbursement = new CreateTransactionRequest(
-            "Disburse Loan", "Client Transaction", 100_000, "TZS", 0, 0,
+            "Disburse Loan", "Client Transaction", 100_007, "TZS", 0, 0,
             "SYNTH-DISB-001", "Synthetic loan disbursement", "2026-12-01",
             "SYNTH-DISB-001", "idem-synth-disb-001",
             [
-                new PostingLineInput(fixture.CreditLedger, 100_000, 0, "Principal"),
-                new PostingLineInput(fixture.DebitLedger, 0, 95_000, "Cash"),
-                new PostingLineInput(fixture.IncomeLedger, 0, 5_000, "ManagementFee")
+                new PostingLineInput(fixture.CreditLedger, 100_007, 0, "Principal"),
+                new PostingLineInput(fixture.DebitLedger, 0, 92_006, "Cash"),
+                new PostingLineInput(fixture.IncomeLedger, 0, 8_001, "ManagementFee")
             ],
-            new LoanPostingInput(loan.Id, "DISBURSEMENT", 100_000, 0, 0, 0, 5_000));
+            new LoanPostingInput(loan.Id, "DISBURSEMENT", 100_007, 0, 0, 0, 8_001));
         using (var chargeScope = fixture.App.Services.CreateScope())
         {
             var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -178,27 +198,49 @@ public class TransactionEndpointTests
         {
             var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
-            configuredLoan.ManagementFeeRatePercent = 8m;
-            configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
-            await db.SaveChangesAsync();
-        }
-        var blocked = await client.PostAsJsonAsync("/api/transactions", disbursement);
-        Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
-        using (var configurationScope = fixture.App.Services.CreateScope())
-        {
-            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
-            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
             configuredLoan.ManagementFeeRatePercent = null;
             configuredLoan.ManagementFeeLedgerId = null;
             await db.SaveChangesAsync();
         }
+        var unconfigured = await client.PostAsJsonAsync("/api/transactions", disbursement);
+        Assert.Equal(HttpStatusCode.BadRequest, unconfigured.StatusCode);
+        Assert.Contains("not configured", await unconfigured.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.ManagementFeeRatePercent = 8m;
+            configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
+            await db.SaveChangesAsync();
+        }
+        var incorrectFee = await client.PostAsJsonAsync("/api/transactions", disbursement with
+        {
+            Lines =
+            [
+                new PostingLineInput(fixture.CreditLedger, 100_007, 0, "Principal"),
+                new PostingLineInput(fixture.DebitLedger, 0, 95_006, "Cash"),
+                new PostingLineInput(fixture.IncomeLedger, 0, 5_001, "ManagementFee")
+            ],
+            LoanPosting = new LoanPostingInput(loan.Id, "DISBURSEMENT", 100_007, 0, 0, 0, 5_001)
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, incorrectFee.StatusCode);
+        var incorrectFeeLedger = await client.PostAsJsonAsync("/api/transactions", disbursement with
+        {
+            Lines =
+            [
+                new PostingLineInput(fixture.CreditLedger, 100_007, 0, "Principal"),
+                new PostingLineInput(fixture.DebitLedger, 0, 92_006, "Cash"),
+                new PostingLineInput(otherIncomeLedgerId, 0, 8_001, "ManagementFee")
+            ]
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, incorrectFeeLedger.StatusCode);
         var createdResponse = await client.PostAsJsonAsync("/api/transactions", disbursement);
         Assert.True(createdResponse.StatusCode == HttpStatusCode.Created, await createdResponse.Content.ReadAsStringAsync());
         var created = await createdResponse.Content.ReadFromJsonAsync<TransactionView>();
         Assert.NotNull(created);
         Assert.Equal(loan.Id, created.LoanAccountId);
-        Assert.Equal(100_000, created.LoanPrincipalMinorUnits);
-        Assert.Equal(5_000, created.LoanManagementFeeMinorUnits);
+        Assert.Equal(100_007, created.LoanPrincipalMinorUnits);
+        Assert.Equal(8_001, created.LoanManagementFeeMinorUnits);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/transactions/{created.Id}/submit", null)).StatusCode);
 
         client.DefaultRequestHeaders.Remove("X-Test-User");
@@ -222,11 +264,27 @@ public class TransactionEndpointTests
             db.LoanAccountCharges.Remove(await db.LoanAccountCharges.SingleAsync(item => item.LoanAccountId == loan.Id));
             await db.SaveChangesAsync();
         }
+        using (var ledgerScope = fixture.App.Services.CreateScope())
+        {
+            var db = ledgerScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            (await db.CoaGroups.SingleAsync(item => item.Id == incomeGroupId)).IsActive = false;
+            await db.SaveChangesAsync();
+        }
+        var inactiveFeeLedgerApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic inactive fee ledger." });
+        Assert.Equal(HttpStatusCode.Conflict, inactiveFeeLedgerApproval.StatusCode);
+        using (var ledgerScope = fixture.App.Services.CreateScope())
+        {
+            var db = ledgerScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+            (await db.CoaGroups.SingleAsync(item => item.Id == incomeGroupId)).IsActive = true;
+            await db.SaveChangesAsync();
+        }
         using (var configurationScope = fixture.App.Services.CreateScope())
         {
             var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
-            configuredLoan.ManagementFeeRatePercent = 8m;
+            configuredLoan.ManagementFeeRatePercent = 9m;
             configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
             await db.SaveChangesAsync();
         }
@@ -238,8 +296,8 @@ public class TransactionEndpointTests
             var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
             var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
-            configuredLoan.ManagementFeeRatePercent = null;
-            configuredLoan.ManagementFeeLedgerId = null;
+            configuredLoan.ManagementFeeRatePercent = 8m;
+            configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
             var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
             application.Status = "Rejected";
             await db.SaveChangesAsync();
@@ -294,9 +352,9 @@ public class TransactionEndpointTests
             Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
             var storedLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
             Assert.Equal(0, storedLoan.DisbursedPrincipalMinorUnits);
-            storedLoan.LoanAmount = 1_000m;
+            storedLoan.LoanAmount = 1_000.07m;
             var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
-            application.PrincipalAmount = 1_000m;
+            application.PrincipalAmount = 1_000.07m;
             await db.SaveChangesAsync();
         }
         var disbursementApproval = await client.PostAsJsonAsync(
@@ -307,10 +365,15 @@ public class TransactionEndpointTests
             var db = verifyDisbursement.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             var storedLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
             Assert.Equal("ACTIVE", storedLoan.Status);
-            Assert.Equal(100_000, storedLoan.DisbursedPrincipalMinorUnits);
-            Assert.Equal(5_000, storedLoan.ManagementFeeChargedMinorUnits);
-            Assert.Equal(1_000m, storedLoan.Balance);
+            Assert.Equal(100_007, storedLoan.DisbursedPrincipalMinorUnits);
+            Assert.Equal(8_001, storedLoan.ManagementFeeChargedMinorUnits);
+            Assert.Equal(1_000.07m, storedLoan.Balance);
             Assert.Equal(4, await db.LoanScheduleInstallments.CountAsync(item => item.LoanAccountId == loan.Id));
+            var journal = await db.JournalEntries.SingleAsync(item => item.TransactionId == created.Id);
+            var feeLine = await db.JournalLines.SingleAsync(item =>
+                item.JournalEntryId == journal.Id && item.Component == "ManagementFee");
+            Assert.Equal(fixture.IncomeLedger, feeLine.LedgerId);
+            Assert.Equal(8_001, feeLine.CreditMinorUnits);
         }
 
         client.DefaultRequestHeaders.Remove("X-Test-User");
@@ -355,7 +418,7 @@ public class TransactionEndpointTests
         var finalDb = verifyRepayment.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
         var finalLoan = await finalDb.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
         var paidInstallment = await finalDb.LoanScheduleInstallments.SingleAsync(item => item.Id == firstInstallment.Id);
-        Assert.Equal((100_000 - quote.PrincipalMinorUnits) / 100m, finalLoan.Balance);
+        Assert.Equal((100_007 - quote.PrincipalMinorUnits) / 100m, finalLoan.Balance);
         Assert.Equal(quote.PrincipalMinorUnits, finalLoan.RepaidPrincipalMinorUnits);
         Assert.Equal(quote.PrincipalMinorUnits, paidInstallment.PrincipalPaidMinorUnits);
         Assert.Equal(quote.InterestMinorUnits, paidInstallment.InterestPaidMinorUnits);

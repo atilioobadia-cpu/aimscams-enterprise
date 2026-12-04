@@ -32,6 +32,37 @@ test('loan repayment offers only active or disbursed loan accounts', async ({ pa
   ]);
 });
 
+test('loan disbursement exposes saved fee terms and blocks an unconfigured account', async ({ page }) => {
+  await mockSignedIn(page);
+  await mockTransactionApi(page);
+  await page.route((url) => url.pathname === '/api/access/loan-accounts', (route) => route.fulfill({ json: [
+    {
+      id: 'loan-unconfigured', accountNumber: 'LN-UNCONFIGURED', memberName: 'Synthetic unconfigured',
+      productName: 'Business loan', status: 'NEW', loanAmount: 1000.07,
+      managementFeeRatePercent: null, managementFeeLedgerId: null,
+    },
+    {
+      id: 'loan-configured', accountNumber: 'LN-CONFIGURED', memberName: 'Synthetic configured',
+      productName: 'Business loan', status: 'NEW', loanAmount: 1000.07,
+      managementFeeRatePercent: 8, managementFeeLedgerId: 'ledger-income',
+    },
+  ] }));
+
+  await page.goto('/transaction/teller-transaction');
+  await page.getByRole('button', { name: 'Client Transaction', exact: true }).click();
+  await page.getByRole('button', { name: 'Disburse Loan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Disburse Loan' });
+  await chooseSearchableValue(dialog, 'Search account', 'Synthetic unconfigured · LN-UNCONFIGURED · Business loan');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Management fee terms are not configured');
+
+  await chooseSearchableValue(dialog, 'Search account', 'Synthetic configured · LN-CONFIGURED · Business loan');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Management fee: 8%');
+  await expect(dialog.getByRole('status')).toContainText('8,001 minor units');
+  await expect(dialog.getByRole('status')).toContainText('4100 · Service income');
+});
+
 test('all transactions renders persisted rows and opens their journal detail', async ({ page }) => {
   await mockSignedIn(page);
   await mockTransactionApi(page, {
