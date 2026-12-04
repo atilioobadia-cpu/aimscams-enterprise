@@ -37,6 +37,36 @@ public class ManagementFeeConfigurationTests
     }
 
     [Fact]
+    public async Task Legacy_product_edit_preserves_management_fee_terms()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        var product = new LoanProduct
+        {
+            Id = Guid.NewGuid(), InstitutionId = institution, Name = "Original",
+            ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledgerId
+        };
+        db.LoanProducts.Add(product);
+        await db.SaveChangesAsync();
+        var service = new LoanProductService(db);
+        var edit = await service.GetByIdAsync(institution, product.Id, CancellationToken.None);
+        Assert.NotNull(edit);
+        edit.Name = "Edited";
+        edit.ManagementFeeRatePercent = null;
+        edit.ManagementFeeLedgerId = null;
+
+        await service.UpdateAsync(institution, product.Id, edit, CancellationToken.None);
+        db.ChangeTracker.Clear();
+        var saved = await db.LoanProducts.SingleAsync();
+        Assert.Equal("Edited", saved.Name);
+        Assert.Equal(5m, saved.ManagementFeeRatePercent);
+        Assert.Equal(ledgerId, saved.ManagementFeeLedgerId);
+    }
+
+    [Fact]
     public async Task Product_fee_requires_active_income_ledger_in_same_institution()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
