@@ -165,6 +165,49 @@
 .clients-filters .clients-clear-filters { font-weight: 500; }
 .clients-panel .clients-filters .clients-columns-toggle { display: inline-grid; place-items: center; width: 32px; min-height: 32px; padding: 0; }
 .clients-filters button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.clients-panel > .clients-filters {
+  grid-template-columns: repeat(3, minmax(0, 320px));
+  gap: 0;
+  padding: var(--space-2);
+  background: var(--color-surface);
+}
+
+.clients-panel > .clients-filters :is(.clients-filter-search, .ui-popup-select) {
+  grid-template-columns: 104px minmax(0, 1fr);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.clients-panel > .clients-filters .clients-search-field {
+  margin: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+}
+
+.clients-panel > .clients-filters .clients-search-field input {
+  height: 100%;
+  border: 0;
+  outline: 0;
+}
+
+.clients-panel > .clients-filters .ui-popup-select-control {
+  width: auto;
+  margin: var(--space-1);
+}
+
+.clients-panel > .clients-filters .clients-filter-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-top: var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .clients-panel > .clients-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .clients-panel > .clients-filters { grid-template-columns: minmax(0, 1fr); }
+}
 .clients-panel .ui-popup-select-option:hover,
 .clients-panel .ui-popup-select-option:focus-visible,
 .clients-panel .ui-popup-select-option[aria-selected='true'] { background: var(--color-blue-panel); color: var(--color-text); }

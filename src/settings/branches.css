@@ -1,7 +1,113 @@
 /* Branch register and wizard on the shared Ext JS-inspired dark tokens. */
 
 .branches-panel {
-  margin-top: var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.branch-list-filters {
+  padding: var(--space-2);
+  background: var(--color-surface);
+}
+
+.branch-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.branch-filter-search,
+.branch-filter-status {
+  display: grid;
+  grid-template-columns: minmax(90px, 33%) minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.branch-filter-label {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.branch-filter-search-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: var(--control-height);
+  margin: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.branch-filter-search-control:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.branch-filter-search-control input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.branch-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+.branch-filter-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.branch-filter-options input {
+  accent-color: var(--color-blue);
+}
+
+.branch-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.branches-panel .data-grid tbody td {
+  border-right: 1px solid var(--color-border);
+}
+
+.branches-panel .data-grid-empty .ui-state {
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.branches-panel .data-grid-empty .ui-state strong {
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 720px) {
+  .branch-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .settings-appearance > h2 { margin: 0 0 var(--space-2); font-size: var(--font-size-base); }
@@ -453,12 +559,96 @@
 }
 
 .branch-wizard-modal .branch-section-body {
-  padding: var(--space-3) 0 0;
+  padding: var(--space-2) 0 0;
 }
 
+.branch-wizard-modal .branch-grid {
+  gap: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.branch-wizard-modal .branch-field {
+  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.branch-wizard-modal .branch-field > span {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  font-weight: 600;
+}
+
+.branch-wizard-modal .branch-field:has(> small) > span {
+  grid-row: 1 / span 2;
+}
+
+.branch-wizard-modal .branch-field.branch-grid-span {
+  grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr);
+}
+
+.branch-wizard-modal .branch-field > .input {
+  align-self: center;
+  width: calc(100% - 2 * var(--space-1));
+  margin: var(--space-1);
+}
+
+.branch-wizard-modal .branch-field > .input:not(textarea) {
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+
+.branch-wizard-modal .branch-field > small {
+  grid-column: 2;
+  padding: 0 var(--space-1) var(--space-1);
+}
+
+.branch-wizard-modal .branch-textarea {
+  min-height: 48px;
+  padding: var(--space-1) var(--space-2);
+}
+
+.branch-wizard-modal .ui-modal-body {
+  padding: var(--space-3);
+}
+
+.branch-wizard-modal .branch-check {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ui-modal.accounting-editor { width: min(var(--wizard-width), calc(100vw - 24px)); }
+.accounting-editor .branch-section-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-2); }
+.accounting-editor .branch-field { grid-template-columns: minmax(110px, 33%) minmax(0, 1fr); align-items: stretch; gap: 0; border-bottom: 1px solid var(--color-border); }
+.accounting-editor .branch-field > span { display: flex; align-items: center; padding: var(--space-1) var(--space-2); background: var(--color-surface-3); color: var(--color-text); font-weight: 600; }
+.accounting-editor .branch-field > :not(span) { align-self: center; width: calc(100% - 2 * var(--space-1)); min-width: 0; margin: var(--space-1); }
+.accounting-editor .branch-check { padding: var(--space-2); }
+
 @media (max-width: 720px) {
+  .accounting-editor .branch-section-body,
+  .accounting-editor .branch-field { grid-template-columns: minmax(0, 1fr); }
   .branch-grid--two {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .branch-wizard-modal .branch-field,
+  .branch-wizard-modal .branch-field.branch-grid-span {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .branch-wizard-modal .branch-field > small {
+    grid-column: 1;
+  }
+
+  .branch-wizard-modal .branch-field > span {
+    min-height: 28px;
+  }
+
+  .branch-wizard-modal .branch-field:has(> small) > span {
+    grid-row: auto;
   }
 
   .settings-general-info-grid,

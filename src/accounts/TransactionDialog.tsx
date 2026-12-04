@@ -640,7 +640,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="transaction-title"
+    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog transaction-form-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="transaction-title"
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
@@ -673,7 +673,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           <legend>{hasAccountStep ? 'Transaction details' : sections[0]}</legend>
           {fields.map((field) => (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
-              {field.label}
+              <span className="client-preview-field-label">{field.label}</span>
               {field.type === 'textarea' ? (
                 <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
               ) : field.lookup ? (

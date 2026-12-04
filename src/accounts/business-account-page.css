@@ -49,12 +49,38 @@
 .business-account-tabs button.is-active { border-color: var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
 .business-account-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.business-account-fund-fields label {
+.ui-modal.business-account-fund-modal {
+  width: min(var(--wizard-width), calc(100vw - 24px));
+}
+
+.business-account-fund-fields {
+  gap: var(--space-1) var(--space-2);
+}
+
+.business-account-fund-fields > :is(label, .ui-popup-select) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-1);
+  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
+  align-content: stretch;
+  gap: 0;
   margin-bottom: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.business-account-fund-fields > :is(label, .ui-popup-select) > span:first-child {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.business-account-fund-fields > :is(label, .ui-popup-select) > :not(span:first-child) {
+  box-sizing: border-box;
+  align-self: center;
+  width: calc(100% - 2 * var(--space-1));
+  min-width: 0;
+  margin: var(--space-1);
 }
 
 .business-account-fund-fields input,
@@ -69,8 +95,21 @@
   resize: vertical;
 }
 
+.business-account-fund-fields input,
+.business-account-fund-fields textarea {
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-input);
+  color: var(--color-text);
+  font: inherit;
+}
+
 @media (max-width: 40rem) {
   .business-account-fund-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .business-account-fund-fields > :is(label, .ui-popup-select) {
     grid-template-columns: minmax(0, 1fr);
   }
   .business-account-summary, .business-account-tabs { padding-inline: var(--space-3); }

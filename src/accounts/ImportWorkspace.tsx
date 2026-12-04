@@ -617,7 +617,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
       </div>
     </section>
 
-    <Modal title="Upload transaction CSV" open={showUpload} onClose={() => setShowUpload(false)} footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowUpload(false)}>Cancel</ActionButton>}>
+    <Modal className="import-upload-modal" title="Upload transaction CSV" open={showUpload} onClose={() => setShowUpload(false)} footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowUpload(false)}>Cancel</ActionButton>}>
       <div className="import-file-field">
         <label htmlFor="transaction-import-file">CSV file</label>
         <input

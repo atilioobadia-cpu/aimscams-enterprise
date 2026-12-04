@@ -260,16 +260,18 @@ export default function TellerPage() {
 
         {tab === 'history' && (
           <>
-            <div className="clients-filters accounts-list-filters teller-list-filters">
+            <div className="clients-filters accounts-list-filters teller-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search">
-                <span className="visually-hidden">Search transactions</span>
-                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={historySearch} placeholder="Search transactions" onChange={(event) => setHistorySearch(event.target.value)} /></span>
+                <span className="accounts-filter-label">Search</span>
+                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search transactions" value={historySearch} placeholder="Search transactions" onChange={(event) => setHistorySearch(event.target.value)} /></span>
               </label>
+              <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setHistorySearch('')}>Clear filters</ActionButton>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={history.reload}>Refresh</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowHistoryColumns((value) => !value)} aria-label="Show or hide columns" title="Columns" aria-expanded={showHistoryColumns} aria-controls="teller-history-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
+              </div>
             </div>
             <ColumnVisibilityMenu open={showHistoryColumns} id="teller-history-columns">
               {historyColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleHistoryColumns.has(column)} onChange={() => toggleHistoryColumn(column)} />{column}</label>)}
@@ -310,16 +312,18 @@ export default function TellerPage() {
 
         {tab === 'requests' && (
           <>
-            <div className="clients-filters accounts-list-filters teller-list-filters">
+            <div className="clients-filters accounts-list-filters teller-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search">
-                <span className="visually-hidden">Search requests</span>
-                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={requestSearch} placeholder="Search requests" onChange={(event) => setRequestSearch(event.target.value)} /></span>
+                <span className="accounts-filter-label">Search</span>
+                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search requests" value={requestSearch} placeholder="Search requests" onChange={(event) => setRequestSearch(event.target.value)} /></span>
               </label>
+              <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setRequestSearch('')}>Clear filters</ActionButton>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={requests.reload}>Refresh</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowRequestColumns((value) => !value)} aria-label="Show or hide columns" title="Columns" aria-expanded={showRequestColumns} aria-controls="teller-request-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
+              </div>
             </div>
             <ColumnVisibilityMenu open={showRequestColumns} id="teller-request-columns">
               {requestColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleRequestColumns.has(column)} onChange={() => toggleRequestColumn(column)} />{column}</label>)}

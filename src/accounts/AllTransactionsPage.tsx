@@ -140,24 +140,26 @@ export default function AllTransactionsPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="All transactions">
-        <div className="clients-filters accounts-list-filters all-transaction-filters">
+        <div className="clients-filters accounts-list-filters all-transaction-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search all transactions</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span>
+            <span className="accounts-filter-label">Search</span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search all transactions" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
           <PopupSelect ariaLabel="Status filter" label="Status" value={statusFilter} options={TRANSACTION_STATUS_OPTIONS} onChange={setStatusFilter} floatingMenu />
           <PopupSelect ariaLabel="Transaction type filter" label="Type" value={typeFilter} options={TYPE_OPTIONS} onChange={setTypeFilter} floatingMenu />
-          <label htmlFor="all-transactions-start-date">Start date
+          <label className="accounts-filter-date" htmlFor="all-transactions-start-date"><span>Start date</span>
             <DatePicker id="all-transactions-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label htmlFor="all-transactions-end-date">End date
+          <label className="accounts-filter-date" htmlFor="all-transactions-end-date"><span>End date</span>
             <DatePicker id="all-transactions-end-date" value={endDate} onChange={setEndDate} />
           </label>
+          <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={transactions.reload}>Refresh</ActionButton>
           <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((value) => !value)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="all-transaction-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="all-transaction-columns">
           {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}

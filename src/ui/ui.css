@@ -189,8 +189,8 @@
   min-height: 0;
   margin: -4px 0 -4px calc(-1 * var(--space-3));
   padding: 0 var(--space-3);
-  background: #000;
-  color: #ffffff;
+  background: transparent;
+  color: var(--color-ink-on-blue);
   font-size: var(--font-size-title);
   font-weight: 400;
   overflow-wrap: anywhere;
@@ -204,6 +204,7 @@
   margin-left: auto;
   content: '';
   background: url('../assets/mfsl_logo_systm.png') center / contain no-repeat;
+  filter: brightness(0) invert(1);
 }
 
 .ui-modal-header-actions {
@@ -220,7 +221,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #ffffff;
+  color: var(--color-danger);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -231,7 +232,7 @@
 
 .ui-modal-close:hover {
   background: transparent;
-  color: #ffffff;
+  color: var(--color-danger);
 }
 
 .ui-modal-close:focus-visible {
@@ -258,7 +259,7 @@
 .ui-modal-footer::before {
   margin-right: auto;
   content: '© Alpha Integrated Management System';
-  color: #ffffff;
+  color: var(--color-text-muted);
   font-size: 10px;
   font-weight: 400;
 }
@@ -272,9 +273,9 @@
   gap: var(--space-2);
   min-height: 40px;
   padding: 4px var(--space-3);
-  border-top: 1px solid #000;
-  background: #000;
-  color: #ffffff;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text);
 }
 
 .ui-modal-footer .button-primary { border: 1px solid var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }

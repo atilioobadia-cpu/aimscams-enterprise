@@ -216,7 +216,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         title={editing ? 'Edit loan product' : 'Create loan product'}
         open
         onClose={() => navigate('/settings/products')}
-        className="product-wizard"
+        className="product-wizard product-aligned-wizard"
         footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="loan-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
       >
         <form id="loan-product-form" className="product-form" onSubmit={handleSubmit}>
@@ -224,30 +224,30 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <legend>Basic</legend>
             <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
             <ProductSelectField label="Status" value={status} options={['Active', 'Inactive']} onChange={setStatus} />
-            <label>Loan Type<input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
+            <label><span>Loan Type</span><input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Terms</legend>
-            <label>Minimum Loan Amount<input type="number" value={minLoanAmount} onChange={(e) => setMinLoanAmount(e.target.value)} /></label>
-            <label>Maximum Loan Amount<input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
-            <label>Tenure Min<input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
-            <label>Tenure Max<input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
+            <label><span>Minimum Loan Amount</span><input type="number" value={minLoanAmount} onChange={(e) => setMinLoanAmount(e.target.value)} /></label>
+            <label><span>Maximum Loan Amount</span><input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
+            <label><span>Tenure Min</span><input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
+            <label><span>Tenure Max</span><input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
             <ProductSelectField label="Tenure Unit" value={tenureUnit} options={TENURE_UNITS} onChange={setTenureUnit} />
-            <label>Grace Period<input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
+            <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
             <label><input type="checkbox" checked={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.checked)} /> Interest On Grace Period</label>
-            <label>Multiplier On Savings<input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
-            <label>Multiplier On Shares<input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
+            <label><span>Multiplier On Savings</span><input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
+            <label><span>Multiplier On Shares</span><input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Settings</legend>
-            <label>Before Due Date Notification Days<input type="number" value={beforeDueDateNotif} onChange={(e) => setBeforeDueDateNotif(e.target.value)} /></label>
-            <label>Number of Grace Period Before Moving Into Arrear<input type="number" value={gracePeriodBeforeArrear} onChange={(e) => setGracePeriodBeforeArrear(e.target.value)} /></label>
-            <label>Over Due Date Notification Days<input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
-            <label>Number Of Days Before Becoming NPA<input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
-            <label>After Default Notification Days<input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
-            <label>Loan Provisioning<input value={loanProvisioning} onChange={(e) => setLoanProvisioning(e.target.value)} /></label>
+            <label><span>Before Due Date Notification Days</span><input type="number" value={beforeDueDateNotif} onChange={(e) => setBeforeDueDateNotif(e.target.value)} /></label>
+            <label><span>Number of Grace Period Before Moving Into Arrear</span><input type="number" value={gracePeriodBeforeArrear} onChange={(e) => setGracePeriodBeforeArrear(e.target.value)} /></label>
+            <label><span>Over Due Date Notification Days</span><input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
+            <label><span>Number Of Days Before Becoming NPA</span><input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
+            <label><span>After Default Notification Days</span><input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
+            <label><span>Loan Provisioning</span><input value={loanProvisioning} onChange={(e) => setLoanProvisioning(e.target.value)} /></label>
             <label><input type="checkbox" checked={enableMultipleDisbursements} onChange={(e) => setEnableMultipleDisbursements(e.target.checked)} /> Enable Multiple Disbursements (Loan Tranche)</label>
             <label><input type="checkbox" checked={enableMultipleLoans} onChange={(e) => setEnableMultipleLoans(e.target.checked)} /> Enable Multiple Loans</label>
             <label><input type="checkbox" checked={quickLoan} onChange={(e) => setQuickLoan(e.target.checked)} /> Quick Loan</label>
@@ -256,33 +256,33 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
           <fieldset>
             <legend>Interest</legend>
-            <label>Interest Rate<input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
+            <label><span>Interest Rate</span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
             <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
             <ProductSelectField label="Interest Rate Calculation Method" value={interestCalcMethod} options={INTEREST_CALC_METHODS} onChange={setInterestCalcMethod} />
             <label><input type="checkbox" checked={fixedYearlyInterest} onChange={(e) => setFixedYearlyInterest(e.target.checked)} /> Fixed Yearly Interest</label>
             <ProductSelectField label="Configure Type" value={configureType} options={CONFIGURE_TYPES} onChange={setConfigureType} />
             <ProductSelectField label="Accrual Interest Calculation Term" value={accrualTerm} options={ACCRUAL_TERMS} onChange={setAccrualTerm} />
             <label><input type="checkbox" checked={accrueAfterMaturity} onChange={(e) => setAccrueAfterMaturity(e.target.checked)} /> Accrue interest after maturity</label>
-            <label>% cap on principal Borrowed is required<input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
+            <label><span>% cap on principal Borrowed is required</span><input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Repayments</legend>
             <ProductSelectField label="Repayment Strategy" value={repaymentStrategy} options={REPAYMENT_STRATEGIES} onChange={setRepaymentStrategy} />
-            <label>Advance Payment Strategy<input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
+            <label><span>Advance Payment Strategy</span><input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
             <ProductSelectField label="Advance Payments Adjustment" value={advancePaymentsAdjustment} options={ADVANCE_ADJUSTMENTS} onChange={setAdvancePaymentsAdjustment} />
-            <label>Pre-closure Interest Calculation<input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
+            <label><span>Pre-closure Interest Calculation</span><input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
             <label><input type="checkbox" checked={recalcOnRepayment} onChange={(e) => setRecalcOnRepayment(e.target.checked)} /> Recalculate Interest On Repayment</label>
             <label><input type="checkbox" checked={recalcOnAccrual} onChange={(e) => setRecalcOnAccrual(e.target.checked)} /> Recalculate Interest On Accrual</label>
-            <label>Interest Compounding On<input value={interestCompoundingOn} onChange={(e) => setInterestCompoundingOn(e.target.value)} /></label>
+            <label><span>Interest Compounding On</span><input value={interestCompoundingOn} onChange={(e) => setInterestCompoundingOn(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Guarantors and Collateral</legend>
             <ProductSelectField label="Guarantors" value={guarantors} options={GUARANTORS} onChange={setGuarantors} />
-            <label>Minimum Number Of Guarantors<input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
+            <label><span>Minimum Number Of Guarantors</span><input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
             <ProductSelectField label="Collateral Type" value={collateralType} options={COLLATERAL_TYPES} onChange={setCollateralType} />
-            <label>Collateral Ratio<input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
+            <label><span>Collateral Ratio</span><input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
           </fieldset>
 
         </form>

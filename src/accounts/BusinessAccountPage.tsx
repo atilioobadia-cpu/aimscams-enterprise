@@ -276,6 +276,7 @@ export default function BusinessAccountPage() {
 
       <Modal
         title="Add funds"
+        className="business-account-fund-modal"
         open={showAddFundsDialog}
         onClose={() => setShowAddFundsDialog(false)}
         footer={(
@@ -294,7 +295,7 @@ export default function BusinessAccountPage() {
                 <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" defaultValue="0" min="1" max="10000000000" required /></label>
                 <label><span className="required-label-text">Payer <span className="required-marker" aria-hidden="true">*</span></span><input type="text" required /></label>
                 <PopupSelect ariaLabel="Provider" label="Provider *" value={provider} options={[{ value: '', label: 'Select a provider' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }]} onChange={setProvider} floatingMenu />
-                <label>Message<textarea></textarea></label>
+                <label><span>Message</span><textarea></textarea></label>
               </fieldset>
       </Modal>
     </>

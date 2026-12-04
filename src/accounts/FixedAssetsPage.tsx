@@ -78,6 +78,7 @@ export default function FixedAssetsPage() {
 
       <Modal
         title="Add fixed asset"
+        className="asset-editor-modal"
         open={showAddDialog}
         onClose={() => setShowAddDialog(false)}
         footer={(
@@ -100,15 +101,15 @@ export default function FixedAssetsPage() {
                   { value: 'PURCHASED', label: 'Purchased Asset' },
                   { value: 'FIXED_GRANT', label: 'Fixed Grant Asset' },
                 ]} onChange={setAssetStatus} floatingMenu />
-                <label>Description<textarea></textarea></label>
-                <label>Serial number<input type="text" /></label>
-                <label htmlFor="asset-warranty-expiry">Warranty expiry<DatePicker id="asset-warranty-expiry" /></label>
+                <label><span>Description</span><textarea></textarea></label>
+                <label><span>Serial number</span><input type="text" /></label>
+                <label htmlFor="asset-warranty-expiry"><span>Warranty expiry</span><DatePicker id="asset-warranty-expiry" /></label>
                 <PopupSelect ariaLabel="Creditor ledger" label="Creditor's ledger" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
                 <PopupSelect ariaLabel="Payment method" label="Payment method" value={paymentMethod} options={[
                   { value: 'CASH', label: 'Cash' }, { value: 'JOURNAL', label: 'Journal' },
                 ]} onChange={setPaymentMethod} floatingMenu />
-                <label>Increase in value<input type="number" defaultValue="0" /></label>
-                <label htmlFor="asset-value-increase-date">Increase in value entry date<DatePicker id="asset-value-increase-date" /></label>
+                <label><span>Increase in value</span><input type="number" defaultValue="0" /></label>
+                <label htmlFor="asset-value-increase-date"><span>Increase in value entry date</span><DatePicker id="asset-value-increase-date" /></label>
                 <PopupSelect ariaLabel="Depreciation method" label="Depreciation method *" value={depreciationMethod} options={[
                   { value: '', label: 'Select depreciation method' }, { value: 'NONE', label: 'No depreciation' },
                   { value: 'STRAIGHT_LINE', label: 'Straight line' }, { value: 'DIMINISHING_BALANCE', label: 'Diminishing Balance' },
@@ -116,13 +117,13 @@ export default function FixedAssetsPage() {
                 <PopupSelect ariaLabel="Averaging method" label="Averaging method *" value={averagingMethod} options={[
                   { value: '', label: 'Select averaging method' }, { value: 'MONTHLY', label: 'Monthly' }, { value: 'YEARLY', label: 'Yearly' },
                 ]} onChange={setAveragingMethod} floatingMenu />
-                <label>Effective life (years)<input type="number" defaultValue="0" /></label>
-                <label>Depreciation during the year<input type="number" defaultValue="0" /></label>
-                <label>Accumulated depreciation<input type="number" defaultValue="0" /></label>
-                <label>Fair / book value<input type="number" defaultValue="0" /></label>
-                <label>Supplier name<input type="text" /></label>
-                <label>Supplier company<input type="text" /></label>
-                <label className="asset-field-full">Supplier address<textarea></textarea></label>
+                <label><span>Effective life (years)</span><input type="number" defaultValue="0" /></label>
+                <label><span>Depreciation during the year</span><input type="number" defaultValue="0" /></label>
+                <label><span>Accumulated depreciation</span><input type="number" defaultValue="0" /></label>
+                <label><span>Fair / book value</span><input type="number" defaultValue="0" /></label>
+                <label><span>Supplier name</span><input type="text" /></label>
+                <label><span>Supplier company</span><input type="text" /></label>
+                <label className="asset-field-full"><span>Supplier address</span><textarea></textarea></label>
         </fieldset>
       </Modal>
 

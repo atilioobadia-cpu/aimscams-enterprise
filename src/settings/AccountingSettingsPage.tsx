@@ -91,7 +91,10 @@ export default function AccountingSettingsPage() {
         listAccountingCategories(controller.signal),
         listCashBankAccounts(controller.signal),
         listTaxRates(controller.signal),
-        getAccountingSettings(controller.signal),
+        getAccountingSettings(controller.signal).catch((failure: unknown) => {
+          if (isApiError(failure) && failure.status === 404) return null;
+          throw failure;
+        }),
       ]);
       if (controller.signal.aborted) return;
       setLedgers(l);
@@ -210,7 +213,7 @@ export default function AccountingSettingsPage() {
         ) : loading ? (
           <LoadingState label="Loading accounting settings…" />
         ) : tab === 'interBranch' ? (
-          <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} saving={saving} onSave={saveInterBranchLedger} />
+          <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} />
         ) : tab === 'general' ? (
           <GeneralSettingsTab settings={accountingSettings} />
         ) : tab === 'financialYear' ? (
@@ -237,6 +240,7 @@ export default function AccountingSettingsPage() {
 
       <Modal
         title="Create financial year"
+        className="accounting-editor"
         open={showFinancialYearDialog}
         onClose={() => { if (!saving) setShowFinancialYearDialog(false); }}
         footer={(
@@ -248,7 +252,7 @@ export default function AccountingSettingsPage() {
       >
         <div className="branch-section-body">
           <label className="branch-field"><span className="required-label-text">Label <span className="required-marker" aria-hidden="true">*</span></span><input className="input" name="financialYearLabel" maxLength={64} value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} /></label>
-          <label className="branch-field">Prefix<input className="input" name="financialYearPrefix" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
+          <label className="branch-field"><span>Prefix</span><input className="input" name="financialYearPrefix" maxLength={32} value={yearPrefix} onChange={(event) => setYearPrefix(event.target.value)} /></label>
           <div className="branch-field"><span>Start date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearStart} onChange={setYearStart} ariaLabel="Financial year start date" /></div>
           <div className="branch-field"><span>End date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></div>
           <label className="branch-check"><input type="checkbox" name="financialYearActive" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
@@ -257,6 +261,7 @@ export default function AccountingSettingsPage() {
 
       <Modal
         title="Update account"
+        className="accounting-editor"
         open={editingAccount !== null}
         onClose={() => setEditingAccount(null)}
         footer={(
@@ -271,7 +276,7 @@ export default function AccountingSettingsPage() {
             <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
             <input className="input" name="cashBankAccountName" value={editName} onChange={(e) => setEditName(e.target.value)} />
           </div>
-          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+          <div className="branch-field">
             <span>Type <span className="required-marker" aria-hidden="true">*</span></span>
             <SearchableSelect
               options={[{ value: 'Cash', label: 'Cash' }, { value: 'Bank', label: 'Bank' }]}
@@ -280,7 +285,7 @@ export default function AccountingSettingsPage() {
               placeholder="Select or type to search"
             />
           </div>
-          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+          <div className="branch-field">
             <span>General ledger code <span className="required-marker" aria-hidden="true">*</span></span>
             <SearchableSelect
               options={ledgers.map((l) => ({ value: l.code, label: `${l.code} ${l.name}` }))}
@@ -294,6 +299,7 @@ export default function AccountingSettingsPage() {
 
       <Modal
         title="Add tax rate"
+        className="accounting-editor"
         open={showTaxRateDialog}
         onClose={() => setShowTaxRateDialog(false)}
         footer={(
@@ -308,21 +314,18 @@ export default function AccountingSettingsPage() {
             <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
             <input className="input" name="taxRateName" value={taxRateName} onChange={(e) => setTaxRateName(e.target.value)} />
           </div>
-          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+          <div className="branch-field">
             <span>Code <span className="required-marker" aria-hidden="true">*</span></span>
             <input className="input" name="taxRateCode" value={taxRateCode} onChange={(e) => setTaxRateCode(e.target.value)} />
           </div>
-          <div className="branch-field" style={{ marginTop: 'var(--space-3)' }}>
+          <div className="branch-field">
             <span>Description</span>
             <input className="input" name="taxRateDescription" value={taxRateDescription} onChange={(e) => setTaxRateDescription(e.target.value)} />
           </div>
-          <label className="branch-check" style={{ marginTop: 'var(--space-3)' }}>
+          <label className="branch-check">
             <input type="checkbox" name="taxRateActive" checked={taxRateActive} onChange={(e) => setTaxRateActive(e.target.checked)} />
             <span><strong>Active</strong></span>
           </label>
-          <p className="branch-section-note" style={{ marginTop: 'var(--space-3)' }}>
-            Tax components can be added after creating the tax rate.
-          </p>
         </div>
       </Modal>
     </>
@@ -330,11 +333,9 @@ export default function AccountingSettingsPage() {
 }
 
 function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null }) {
-  if (!settings) {
-    return <EmptyState title="No accounting settings." description="No accounting settings are configured for this institution." />;
-  }
   return (
     <div className="branch-section-body">
+      {!settings && <p role="status">Accounting settings are unavailable. These fields are read-only and cannot be configured here yet.</p>}
       <div className="branch-table-wrap">
         <table className="branch-table">
           <caption className="visually-hidden">General accounting settings</caption>
@@ -348,25 +349,25 @@ function GeneralSettingsTab({ settings }: { settings: AccountingSettings | null 
           </thead>
           <tbody>
             <tr>
-              <th scope="row">{settings.decimalPlaces}</th>
-              <td>{settings.countryId ?? 'N/A'}</td>
-              <td>{settings.taxPercentage}</td>
-              <td>{settings.taxAmount}</td>
+              <th scope="row">{settings?.decimalPlaces ?? 'Not available'}</th>
+              <td>{settings?.countryId ?? 'Not available'}</td>
+              <td>{settings?.taxPercentage ?? 'Not available'}</td>
+              <td>{settings?.taxAmount ?? 'Not available'}</td>
             </tr>
           </tbody>
         </table>
       </div>
       <div style={{ marginTop: 'var(--space-3)' }}>
-        <p className="branch-section-note"><strong>Currency symbol:</strong> {settings.currencySymbol || 'N/A'}</p>
-        <p className="branch-section-note"><strong>Currency format:</strong> {settings.currencyFormat || 'N/A'}</p>
-        <p className="branch-section-note"><strong>Date format:</strong> {settings.dateFormat || 'N/A'}</p>
-        <p className="branch-section-note"><strong>Timezone:</strong> {settings.timezone || 'N/A'}</p>
+        <p className="branch-section-note"><strong>Currency symbol:</strong> {settings?.currencySymbol || 'Not available'}</p>
+        <p className="branch-section-note"><strong>Currency format:</strong> {settings?.currencyFormat || 'Not available'}</p>
+        <p className="branch-section-note"><strong>Date format:</strong> {settings?.dateFormat || 'Not available'}</p>
+        <p className="branch-section-note"><strong>Timezone:</strong> {settings?.timezone || 'Not available'}</p>
       </div>
     </div>
   );
 }
 
-function InterBranchTab({ ledgers, savedLedgerId, saving, onSave }: { ledgers: CoaLedger[]; savedLedgerId: string | null; saving: boolean; onSave: (ledgerId: string | null) => void }) {
+function InterBranchTab({ ledgers, savedLedgerId, configured, saving, onSave }: { ledgers: CoaLedger[]; savedLedgerId: string | null; configured: boolean; saving: boolean; onSave: (ledgerId: string | null) => void }) {
   const [selected, setSelected] = useState(savedLedgerId ?? '');
   useEffect(() => setSelected(savedLedgerId ?? ''), [savedLedgerId]);
   const options: SearchableOption[] = ledgers.map((ledger) => ({
@@ -378,6 +379,7 @@ function InterBranchTab({ ledgers, savedLedgerId, saving, onSave }: { ledgers: C
   return (
     <div className="branch-section-body">
       <p className="ui-data-source">Institution accounting setting</p>
+      {!configured && <p className="branch-section-note" role="status">Accounting settings are not available for this institution. The ledger cannot be saved until they are configured.</p>}
       <p className="branch-section-note">
         Select the ledger code used to post inter-branch transactions.
       </p>
@@ -390,14 +392,15 @@ function InterBranchTab({ ledgers, savedLedgerId, saving, onSave }: { ledgers: C
           placeholder="Select or type to search"
           aria-label="Inter-branch ledger code"
           name="interBranchLedgerCode"
+          disabled={!configured}
         />
       </div>
       <div className="branch-form-footer" style={{ marginTop: 'var(--space-3)' }}>
         <div className="branch-form-footer-start">
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSelected('')} disabled={!selected || saving}>Reset</ActionButton>
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSelected('')} disabled={!configured || !selected || saving}>Reset</ActionButton>
         </div>
         <div className="branch-form-footer-end">
-          <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => onSave(selected || null)} disabled={!isChanged || saving}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => onSave(selected || null)} disabled={!configured || !isChanged || saving}>{saving ? 'Saving…' : 'Save'}</ActionButton>
         </div>
       </div>
     </div>

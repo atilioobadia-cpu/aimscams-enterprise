@@ -437,7 +437,7 @@ export default function RoleManagementPage() {
               <legend>Details</legend>
               <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input className="input" value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
               <label><span className="required-label-text">Display Name <span className="required-marker" aria-hidden="true">*</span></span><input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
-              <label className="role-field-full">Role description<textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+              <label className="role-field-full"><span>Role description</span><textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
             </fieldset>
           )}
           {tab === 'permissions' && (

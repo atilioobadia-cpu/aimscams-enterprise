@@ -290,12 +290,10 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                       value={draft.code}
                       maxLength={15}
                       aria-invalid={Boolean(errors.code)}
-                      aria-describedby={errors.code ? 'branch-code-error' : 'branch-code-hint'}
+                      aria-describedby={errors.code ? 'branch-code-error' : undefined}
                       onChange={(event) => update({ code: event.target.value.toUpperCase() })}
                     />
-                    {errors.code
-                      ? <small className="branch-field-error" id="branch-code-error">{errors.code}</small>
-                      : <small className="branch-field-hint" id="branch-code-hint">2 to 15 letters, digits or spaces. Leave empty if the branch has no code.</small>}
+                    {errors.code && <small className="branch-field-error" id="branch-code-error">{errors.code}</small>}
                   </label>
 
                   <label className="branch-field branch-grid-span">
@@ -361,9 +359,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                       aria-invalid={Boolean(errors.employees)}
                       onChange={(event) => update({ employees: event.target.value })}
                     />
-                    {errors.employees
-                      ? <small className="branch-field-error">{errors.employees}</small>
-                      : <small className="branch-field-hint">Headcount at this branch, not user accounts.</small>}
+                    {errors.employees && <small className="branch-field-error">{errors.employees}</small>}
                   </label>
 
                   <label className="branch-check branch-grid-span">
@@ -375,11 +371,6 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                     />
                     <span>
                       <strong>Set as default branch</strong>
-                      <small>
-                        {editing && branch?.isDefault
-                          ? 'This is the current default branch. Promote another branch before clearing the flag.'
-                          : 'The first branch becomes the default automatically. The previous default becomes a normal branch.'}
-                      </small>
                     </span>
                   </label>
                 </div>

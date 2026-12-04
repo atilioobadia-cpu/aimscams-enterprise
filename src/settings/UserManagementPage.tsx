@@ -349,12 +349,11 @@ export default function UserManagementPage() {
         )}
       >
           <div className="user-editor-body">
-            <p className="user-editor-note">Fields marked <span className="required-marker" aria-hidden="true">*</span> are required.</p>
             <form id="user-form" onSubmit={handleSubmit}>
               <fieldset className="user-details">
                 <legend>User details</legend>
                 <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
-                <label>Middle Name<input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
+                <label><span>Middle Name</span><input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
                 <label><span className="required-label-text">Surname <span className="required-marker" aria-hidden="true">*</span></span><input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
                 <label><span className="required-label-text">Email Address <span className="required-marker" aria-hidden="true">*</span></span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={!!editingId} /></label>
                 <div className="user-field"><label htmlFor="country-code"><span className="required-label-text">Country code <span className="required-marker" aria-hidden="true">*</span></span></label>
