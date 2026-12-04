@@ -144,7 +144,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       <div className="shell-heading">
         <div><h1>{title}</h1></div>
         <div className="panel-actions report-panel-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport}>Download</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)}>Download</ActionButton>
         </div>
       </div>
       <section className="shell-panel" aria-label={title}>

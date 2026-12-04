@@ -18,6 +18,24 @@ test('savings report does not present incomplete rows when a lookup fails', asyn
   await page.goto('/reports/saving/Saving');
   await expect(page.getByText('Could not load report details.')).toBeVisible();
   await expect(page.getByRole('row', { name: /SA-001/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled();
+});
+
+test('unconfigured reports cannot be downloaded', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.goto('/accounting/reports/TrialBalanceReport');
+  await expect(page.getByText('No report data is configured for this view.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled();
+});
+
+test('configured reports can be downloaded after loading', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/access/savings-accounts', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/clients', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/settings/savings-products', (route) => route.fulfill({ json: [] }));
+  await page.goto('/reports/saving/Saving');
+  await expect(page.getByText('No rows match this report.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
 });
 
 test('journal book shows persisted journal lines and exports the visible rows', async ({ page }) => {
