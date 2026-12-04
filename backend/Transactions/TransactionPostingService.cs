@@ -742,6 +742,10 @@ public sealed class TransactionPostingService(
                 return "The loan's remaining approved amount changed before approval.";
             if (loan.DisbursedPrincipalMinorUnits > 0)
                 return "An additional tranche requires an approved schedule revision before posting.";
+            var expectedFee = loan.ManagementFeeChargedMinorUnits == 0
+                ? decimal.ToInt64(decimal.Round(approvedMinor * 0.05m, 0, MidpointRounding.AwayFromZero)) : 0;
+            if (transaction.LoanManagementFeeMinorUnits != expectedFee || principal < expectedFee)
+                return "The approved loan amount or management fee changed before approval; create a new transaction.";
             loan.DisbursedPrincipalMinorUnits += principal;
             loan.ManagementFeeChargedMinorUnits += transaction.LoanManagementFeeMinorUnits;
             loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;

@@ -280,6 +280,23 @@ public class TransactionEndpointTests
                 item.Action == "loan-transaction-approved" && item.Outcome == "conflict" &&
                 item.EntityId == created.Id.ToString()));
             storedLoan.Tenure = 4;
+            storedLoan.LoanAmount = 1_200m;
+            var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
+            application.PrincipalAmount = 1_200m;
+            await db.SaveChangesAsync();
+        }
+        var changedPrincipalApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic changed approved amount." });
+        Assert.Equal(HttpStatusCode.Conflict, changedPrincipalApproval.StatusCode);
+        using (var verificationScope = fixture.App.Services.CreateScope())
+        {
+            var db = verificationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+            var storedLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            Assert.Equal(0, storedLoan.DisbursedPrincipalMinorUnits);
+            storedLoan.LoanAmount = 1_000m;
+            var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
+            application.PrincipalAmount = 1_000m;
             await db.SaveChangesAsync();
         }
         var disbursementApproval = await client.PostAsJsonAsync(
