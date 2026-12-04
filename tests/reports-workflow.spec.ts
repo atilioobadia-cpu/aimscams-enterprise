@@ -90,6 +90,24 @@ test('savings report can retry after a lookup failure', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
 });
 
+test('arrears and outstanding reports use saved loan accounts', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/access/loan-accounts', (route) => route.fulfill({
+    json: [
+      { accountNumber: 'LA-001', memberName: 'Arrears member', productName: 'Product A', status: 'ACTIVE', loanAmount: 1000, balance: 300, overdueDays: 10 },
+      { accountNumber: 'LA-002', memberName: 'Current member', productName: 'Product B', status: 'ACTIVE', loanAmount: 1000, balance: 500, overdueDays: 0 },
+      { accountNumber: 'LA-003', memberName: 'Settled member', productName: 'Product C', status: 'CLOSED', loanAmount: 1000, balance: 0, overdueDays: 0 },
+    ],
+  }));
+  await page.goto('/reports/loan/LoanArrears');
+  await expect(page.getByRole('row', { name: /Arrears member/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Current member/ })).toHaveCount(0);
+  await page.goto('/reports/loan/LoanOutstanding');
+  await expect(page.getByRole('row', { name: /Arrears member/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Current member/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Settled member/ })).toHaveCount(0);
+});
+
 test('journal book shows persisted journal lines and exports the visible rows', async ({ page }) => {
   await mockSignedIn(page);
   await mockTransactionApi(page, {
