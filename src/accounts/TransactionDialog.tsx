@@ -650,7 +650,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       </div>
       <div className="client-preview-body">
         {hasAccountStep && (
-          <fieldset className="client-preview-fields" hidden={step !== 0}>
+          <fieldset className="client-preview-fields" hidden={step < 0}>
             <legend>Account & client information</legend>
             <div className="client-preview-field"><span>Search account *</span>
               <SearchableSelect
@@ -669,7 +669,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
             {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">{isLoanRepayment ? 'No open loans are available for repayment.' : 'No accounts are available for this transaction.'}</p>}
           </fieldset>
         )}
-        <fieldset className="client-preview-fields" hidden={hasAccountStep ? step !== 1 : step !== 0}>
+        <fieldset className="client-preview-fields" hidden={hasAccountStep ? step < 1 : step < 0}>
           <legend>{hasAccountStep ? 'Transaction details' : sections[0]}</legend>
           {fields.map((field) => (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
@@ -713,7 +713,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           {isLoanRepayment && repaymentQuoteError && <p className="client-preview-note" role="alert">{repaymentQuoteError}</p>}
           {type === 'Disburse Loan' && <p className="client-preview-note">The product’s approved management fee and net cash will be checked against the loan record before submission.</p>}
         </fieldset>
-        <fieldset className="client-preview-fields transaction-posting-section" hidden={step !== postingStep}>
+        <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep}>
           <legend>Posting</legend>
           {!canCreate ? (
             <ForbiddenState message="Your role cannot create transactions." />
