@@ -30,8 +30,8 @@ test('registration accordion stays fixed, gated and disconnected', async ({ page
   expect(after?.y).toBe(before.y);
 
   const reference = dialog.getByLabel('Reference number');
-  await expect(reference).toHaveCSS('height', '36px');
-  await expect(dialog.locator('.client-wizard-section-actions:not([hidden]) button')).toHaveCSS('height', '36px');
+  await expect(reference).toHaveCSS('height', '32px');
+  await expect(dialog.locator('.client-wizard-section-actions:not([hidden]) button')).toHaveCSS('height', '32px');
   await reference.click();
   await expect(reference).toHaveCSS('outline-style', 'none');
   await expect(reference).toHaveAttribute('data-pointer-focus', '');

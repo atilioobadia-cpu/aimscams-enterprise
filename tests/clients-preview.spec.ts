@@ -198,8 +198,8 @@ test('registration fields have consistent size and a visible focus cue', async (
   await page.keyboard.press('Tab');
   await page.mouse.move(0, 0);
   for (const { control, focusTarget } of fields) {
-    await expect(control).toHaveCSS('height', '36px');
-    await expect(control).toHaveCSS('border-top-color', 'rgb(174, 178, 184)');
+    await expect(control).toHaveCSS('height', '32px');
+    await expect(control).toHaveCSS('border-top-color', 'rgb(119, 119, 119)');
     const before = await control.boundingBox();
     await focusTarget.focus();
     await expect(focusTarget).toHaveCSS('outline-color', 'rgb(7, 134, 199)');
