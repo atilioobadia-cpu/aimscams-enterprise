@@ -630,7 +630,7 @@
   .message-filters .accounts-search { grid-column: 1 / -1; }
   .message-credit-summary small { width: 100%; margin-left: 0; }
   .reconciliation-filters { grid-template-columns: 1fr; }
-  .ui-modal:has(.online-transaction-wizard-body) { width: calc(100vw - 16px); }
+  .ui-modal:has(.online-transaction-wizard-body) { width: min(var(--wizard-width), calc(100vw - 16px)); }
   .loan-application-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .loan-application-fields { grid-template-columns: 1fr; }
   .online-initiate-fields > :is(label, .ui-popup-select) { grid-template-columns: minmax(0, 1fr); }
