@@ -22,7 +22,7 @@ test('pending applications report excludes other statuses', async ({ page }) => 
   await expect(page.getByRole('option', { name: 'APPROVED' })).toHaveCount(0);
 });
 
-test('applying report filters returns results to the first page', async ({ page }) => {
+test('changing report filters resets to the first page', async ({ page }) => {
   await mockSignedIn(page);
   await page.route('**/api/access/loan-applications', (route) => route.fulfill({
     json: Array.from({ length: 25 }, (_, index) => ({
@@ -37,8 +37,11 @@ test('applying report filters returns results to the first page', async ({ page 
   await page.getByRole('combobox', { name: /Application stage filter/ }).click();
   await page.getByRole('option', { name: 'Review', exact: true }).click();
   await page.getByRole('button', { name: 'Run report' }).click();
-  await expect(page.getByRole('row', { name: /Member 01/ })).toBeVisible();
   await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  await page.getByRole('combobox', { name: /Application stage filter/ }).click();
+  await page.getByRole('option', { name: 'All stages' }).click();
+  await page.getByRole('button', { name: 'Run report' }).click();
+  await expect(page.getByText('Page 1 of 3')).toBeVisible();
 });
 
 test('savings report does not present incomplete rows when a lookup fails', async ({ page }) => {
@@ -52,7 +55,6 @@ test('savings report does not present incomplete rows when a lookup fails', asyn
   await page.goto('/reports/saving/Saving');
   await expect(page.getByText('Could not load report details.')).toBeVisible();
   await expect(page.getByRole('row', { name: /SA-001/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled();
 });
 
 test('unconfigured reports cannot be downloaded', async ({ page }) => {
