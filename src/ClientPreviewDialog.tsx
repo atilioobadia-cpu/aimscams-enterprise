@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
@@ -110,6 +110,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const [step, setStep] = useState(0);
+  const [furthestStep, setFurthestStep] = useState(0);
   const [branch, setBranch] = useState('');
   const [policyId, setPolicyId] = useState('');
   const [joiningDate, setJoiningDate] = useState('');
@@ -134,6 +135,50 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   }));
   const requiredFieldsComplete = Boolean(policyId && joiningDate && branch && fullName.trim());
   const canCreate = requiredFieldsComplete && !registrationOptions.loading && !registrationOptions.error && !saving;
+  const membershipComplete = Boolean(policyId && joiningDate && branch) && !registrationOptions.loading && !registrationOptions.error;
+  const personalComplete = Boolean(fullName.trim());
+
+  function canOpenSection(index: number) {
+    return index <= furthestStep && (index === 0 || membershipComplete) && (index <= 1 || personalComplete);
+  }
+
+  function sectionHeader(index: number) {
+    return (
+      <button
+        type="button"
+        className="client-wizard-section-header"
+        aria-expanded={step === index}
+        aria-controls={`client-section-${index}`}
+        disabled={!canOpenSection(index) || saving}
+        onClick={() => setStep(index)}
+      >
+        <span>{sections[index]}</span>
+        <ChevronDown size={17} aria-hidden="true" />
+      </button>
+    );
+  }
+
+  function sectionNext(index: number) {
+    const complete = index === 0 ? membershipComplete : index === 1 ? personalComplete : true;
+    return (
+      <div className="client-wizard-section-actions" hidden={step !== index}>
+        <ActionButton
+          type="button"
+          icon={<ArrowRight />}
+          iconPosition="end"
+          className="button-primary"
+          disabled={!complete || saving}
+          onClick={() => {
+            if (!complete) return;
+            setFurthestStep((current) => Math.max(current, index + 1));
+            setStep(index + 1);
+          }}
+        >
+          Next
+        </ActionButton>
+      </div>
+    );
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -208,8 +253,8 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        <fieldset className="client-preview-fields" hidden={step !== 0}>
-          <legend>Membership details</legend>
+        {sectionHeader(0)}
+        <fieldset id="client-section-0" className="client-preview-fields" hidden={step !== 0} aria-label="Membership details">
           <FormPopupSelect floatingMenu label="Policy *" value={policyId} disabled={registrationOptions.loading || policyOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading policies…' : policyOptions.length ? 'Select a policy' : 'No approved policies' }, ...policyOptions]} onChange={setPolicyId} />
           <label className="client-preview-field">
             <span className="client-preview-field-label">Member ID</span>
@@ -224,16 +269,18 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <FormPopupSelect floatingMenu label="Client manager (optional)" value={clientManagerUserId} disabled={registrationOptions.loading || clientManagerOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading users…' : clientManagerOptions.length ? 'Select a client manager' : 'No active users available' }, ...clientManagerOptions]} onChange={setClientManagerUserId} />
           <FormPopupSelect floatingMenu label="Group name" value={groupId} disabled={registrationOptions.loading || groupOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading groups…' : groupOptions.length ? 'No group' : 'No groups available' }, ...groupOptions]} onChange={setGroupId} />
         </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 1}>
-          <legend>Personal details</legend>
+        {sectionNext(0)}
+        {sectionHeader(1)}
+        <fieldset id="client-section-1" className="client-preview-fields" hidden={step !== 1} aria-label="Personal details">
           <ClientFormField label="Full name *" value={fullName} onChange={setFullName} />
           <FormPopupSelect floatingMenu label="Gender" value={profile.gender} options={[{ value: '', label: 'Select gender' }, ...genderOptions]} onChange={(gender) => setProfile((current) => ({ ...current, gender }))} />
           <label className="client-preview-field" htmlFor="client-date-of-birth"><span className="client-preview-field-label">Date of birth</span><DatePicker id="client-date-of-birth" ariaLabel="Date of birth" monthYearSelection value={profile.dateOfBirth} onChange={(value) => setProfile((current) => ({ ...current, dateOfBirth: value }))} /></label>
           <FormPopupSelect floatingMenu label="Nationality" value={profile.nationality} options={[{ value: '', label: 'Select nationality' }, ...nationalityOptions]} onChange={(nationality) => setProfile((current) => ({ ...current, nationality }))} />
           <FormPopupSelect floatingMenu label="Marital status" value={profile.maritalStatus} options={[{ value: '', label: 'Select marital status' }, ...maritalStatusOptions]} onChange={(maritalStatus) => setProfile((current) => ({ ...current, maritalStatus }))} />
         </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 2}>
-          <legend>Contact details</legend>
+        {sectionNext(1)}
+        {sectionHeader(2)}
+        <fieldset id="client-section-2" className="client-preview-fields" hidden={step !== 2} aria-label="Contact details">
           <div className="client-preview-field client-preview-phone-field">
             <span className="client-preview-field-label">Mobile number</span>
             <div className="client-preview-phone-controls">
@@ -244,13 +291,15 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <ClientFormField label="Email address" value={profile.email} onChange={(value) => setProfile((current) => ({ ...current, email: value }))} type="email" />
           <ClientFormField label="Physical location" {...profileField('physicalLocation')} />
         </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 3}>
-          <legend>Identity number</legend>
+        {sectionNext(2)}
+        {sectionHeader(3)}
+        <fieldset id="client-section-3" className="client-preview-fields" hidden={step !== 3} aria-label="Identity number">
           <ClientFormField label="National ID number" {...profileField('nationalIdNumber')} />
           <ClientFormField label="Tax number" {...profileField('taxNumber')} />
         </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 4}>
-          <legend>Residence</legend>
+        {sectionNext(3)}
+        {sectionHeader(4)}
+        <fieldset id="client-section-4" className="client-preview-fields" hidden={step !== 4} aria-label="Residence">
           <ClientFormField label="House number" {...profileField('houseNumber')} />
           <ClientFormField label="Address line 1" {...profileField('addressLine1')} />
           <ClientFormField label="Address line 2" {...profileField('addressLine2')} />
@@ -260,8 +309,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <ClientFormField label="Country" {...profileField('country')} />
           <ClientFormField label="Pincode / zip" {...profileField('pincodeZip')} />
         </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 5}>
-          <legend>Employment</legend>
+        {sectionNext(4)}
+        {sectionHeader(5)}
+        <fieldset id="client-section-5" className="client-preview-fields" hidden={step !== 5} aria-label="Employment">
           <ClientFormField label="Company name" {...profileField('companyName')} />
           <ClientFormField label="Company address" {...profileField('companyAddress')} />
           <ClientFormField label="Contract type" {...profileField('contractType')} />
@@ -271,7 +321,6 @@ export default function ClientPreviewDialog({ onClose }: Props) {
       </div>
       <div className="client-preview-actions">
         <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-        <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
         <ActionButton type="button" icon={<Save />} className="button-primary" disabled={!canCreate} onClick={() => void createClient()}>Create</ActionButton>
       </div>
     </dialog>
