@@ -110,16 +110,18 @@ export default function RequestsPage() {
         />
 
         <div id="request-views-panel" aria-labelledby={`request-views-tab-${tab}`} role="tabpanel">
-          <div className="clients-filters accounts-list-filters">
+          <div className="clients-filters accounts-list-filters accounts-compact-filters">
             <label className="clients-search accounts-search">
-              <span className="visually-hidden">Search requests</span>
-              <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search requests" onChange={(event) => setSearch(event.target.value)} /></span>
+              <span className="accounts-filter-label">Search</span>
+              <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search requests" value={search} placeholder="Search requests" onChange={(event) => setSearch(event.target.value)} /></span>
             </label>
-            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
-            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={requests.reload}>Refresh</ActionButton>
-            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((value) => !value)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="request-columns">
-              <TableColumnsSplit size={16} aria-hidden="true" />
-            </button>
+            <div className="accounts-filter-actions">
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={requests.reload}>Refresh</ActionButton>
+              <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((value) => !value)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="request-columns">
+                <TableColumnsSplit size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <ColumnVisibilityMenu open={showColumnMenu} id="request-columns">
             {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
