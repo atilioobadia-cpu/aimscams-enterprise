@@ -484,11 +484,12 @@ function ChargeEditorDialog({
                 value={draft.generalLedgerCode}
                 onChange={(value) => setDraft((current) => ({ ...current, generalLedgerCode: value }))}
                 fallbackLabel={draft.generalLedgerCode}
-                disabled={options.ledgersLoading || options.ledgersUnavailable}
+                disabled
                 filterOnly={!options.ledgersLoading && (options.ledgersUnavailable || options.ledgerOptions.length === 0)}
                 emptyMessage={options.ledgersLoading ? 'Loading…' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
-                placeholder={options.ledgersLoading ? 'Loading…' : 'Select or type to search'}
+                placeholder="Unavailable"
               />
+              <small>Ledger assignment is not available for charges.</small>
             </div>
             <div className="product-form-field">
               <label htmlFor={`${formId}-tax-rates`}>Tax Rates</label>
@@ -500,11 +501,12 @@ function ChargeEditorDialog({
                 value={draft.taxRates}
                 onChange={(value) => setDraft((current) => ({ ...current, taxRates: value }))}
                 fallbackLabel={draft.taxRates}
-                disabled={options.taxRatesLoading || options.taxRatesUnavailable}
+                disabled
                 filterOnly={!options.taxRatesLoading && (options.taxRatesUnavailable || options.taxRateOptions.length === 0)}
                 emptyMessage={options.taxRatesLoading ? 'Loading…' : options.taxRatesUnavailable ? 'Unavailable' : 'No options'}
-                placeholder={options.taxRatesLoading ? 'Loading…' : 'Select or type to search'}
+                placeholder="Unavailable"
               />
+              <small>Tax assignment is not available for charges.</small>
             </div>
           </fieldset>
         </form>

@@ -590,6 +590,10 @@ test.describe('Product setup coverage', () => {
     await page.getByRole('button', { name: 'Add charge' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add charge' });
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'General Ledger Code' })).toBeDisabled();
+    await expect(dialog.getByRole('combobox', { name: 'Tax Rates' })).toBeDisabled();
+    await expect(dialog.getByText('Ledger assignment is not available for charges.')).toBeVisible();
+    await expect(dialog.getByText('Tax assignment is not available for charges.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
     await dialog.getByRole('combobox', { name: 'Loan product' }).click();
     await dialog.getByRole('listitem').filter({ hasText: 'Synthetic loan product' }).click();
