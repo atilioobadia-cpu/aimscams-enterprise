@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, X } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Save, Search, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
 import {
   CREDIT_APPROVAL_SECTION,
   CREDIT_EDIT_SECTIONS,
@@ -572,9 +571,12 @@ export default function PoliciesPage() {
     <div className="shell-heading"><h1>Policies</h1><div className="panel-actions">{actions}</div></div>
     <section className="shell-panel clients-panel" aria-label="Policies">
       <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { setTab(value as Tab); setSearch(''); setStatus(''); setPage(1); }} />
-      <div className="clients-filters accounts-list-filters">
-        <label className="clients-filter-search"><span className="clients-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+      <div className="clients-filters accounts-list-filters accounts-compact-filters">
+        <label className="clients-filter-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
         {tab !== 'holidays' && <FormPopupSelect label="Status" value={status} options={[{ value: '', label: 'All statuses' }, ...['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))]} onChange={(value) => { setStatus(value); setPage(1); }} />}
+        <div className="accounts-filter-actions">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatus(''); }}>Clear filters</ActionButton>
+        </div>
       </div>
       {tab === 'holidays' && <HolidayCalendar holidays={holidays.rows} onAdd={() => setShowHolidayDialog(true)} />}
       <div className="grid-wrap clients-table-scroll">
