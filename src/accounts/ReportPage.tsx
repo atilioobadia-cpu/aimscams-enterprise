@@ -137,31 +137,33 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
 
   return (
     <>
-      <div className="shell-heading"><div><h1>{title}</h1></div></div>
-      <section className="shell-panel" aria-label={title}>
-        <div className="shell-panel-header">
-          <div className="panel-actions report-panel-actions">
-            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport}>Download</ActionButton>
-          </div>
+      <div className="shell-heading">
+        <div><h1>{title}</h1></div>
+        <div className="panel-actions report-panel-actions">
+          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport}>Download</ActionButton>
         </div>
-        <div className="clients-filters accounts-list-filters report-filters">
+      </div>
+      <section className="shell-panel" aria-label={title}>
+        <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
           {filters.filter((filter) => !/^(submit|clear|download|date range)(?:\s+.*)?$/i.test(filter.trim())).map((filter) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
             const normalized = label.toLowerCase();
             if (normalized.includes('start date') || normalized.includes('from date')) {
-              return <label key={filter} htmlFor="report-start-date">{label}<DatePicker id="report-start-date" value={startDate} onChange={setStartDate} /></label>;
+              return <label key={filter} className="accounts-filter-date" htmlFor="report-start-date"><span>{label}</span><DatePicker id="report-start-date" value={startDate} onChange={setStartDate} /></label>;
             }
             if (normalized.includes('end date') || normalized.includes('to date')) {
-              return <label key={filter} htmlFor="report-end-date">{label}<DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
+              return <label key={filter} className="accounts-filter-date" htmlFor="report-end-date"><span>{label}</span><DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
             }
             const field = filterFields[label];
             return <PopupSelect key={filter} ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || records.length === 0} />;
           })}
+          <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
           {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>}
           <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); }}>Run report</ActionButton>
+          </div>
         </div>
         {cols.length > 0 && <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
