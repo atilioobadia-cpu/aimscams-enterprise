@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Settings;
 
@@ -32,7 +33,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         return product;
     }
 
-    public async Task<LoanProduct> CreateAsync(Guid institutionId, LoanProduct input, CancellationToken cancellationToken)
+    public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
         foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
         await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
@@ -46,6 +47,10 @@ public sealed class LoanProductService(EnterpriseDbContext db)
             charge.LoanProductId = input.Id;
         }
         db.LoanProducts.Add(input);
+        if (input.ManagementFeeRatePercent is not null)
+            db.AuditEvents.Add(AuditEvent.Record(institutionId, actorUserId,
+                "loan-product-management-fee-configured", "success", "loan-product-service",
+                input.CreatedAt, "LoanProduct", input.Id.ToString()));
         await db.SaveChangesAsync(cancellationToken);
         return input;
     }

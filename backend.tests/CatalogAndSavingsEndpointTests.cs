@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +18,37 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class CatalogAndSavingsEndpointTests
 {
+    [Fact]
+    public async Task Creating_configured_product_records_fee_configuration_actor()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.create");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
+            db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.PostAsJsonAsync("/api/settings/loan-products",
+            new { name = "Configured product", managementFeeRatePercent = 5m, managementFeeLedgerId = ledgerId });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var product = await response.Content.ReadFromJsonAsync<LoanProduct>();
+        Assert.NotNull(product);
+        using var verify = app.Services.CreateScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.True(await dbVerify.AuditEvents.AnyAsync(item =>
+            item.InstitutionId == institutionId && item.TargetUserId == userId &&
+            item.Action == "loan-product-management-fee-configured" && item.Outcome == "success" &&
+            item.EntityId == product.Id.ToString()));
+    }
+
     [Fact]
     public async Task Negative_loan_charge_values_are_rejected_on_create_and_update()
     {

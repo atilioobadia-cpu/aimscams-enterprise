@@ -1444,7 +1444,7 @@ app.MapPost("/api/settings/loan-products", async (HttpContext context, [FromBody
     if (user is null) return Results.Forbid();
     try
     {
-        var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
+        var created = await service.CreateAsync(user.InstitutionId, user.Id, input, cancellationToken);
         return Results.Created($"/api/settings/loan-products/{created.Id}", created);
     }
     catch (ArgumentException error)

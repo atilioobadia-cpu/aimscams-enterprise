@@ -80,23 +80,23 @@ public class ManagementFeeConfigurationTests
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution,
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
             new LoanProduct { Name = "Missing ledger", ManagementFeeRatePercent = 5m }, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution,
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
             new LoanProduct { Name = "Other ledger", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = Guid.NewGuid() }, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution,
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
             new LoanProduct { Name = "Invalid rate", ManagementFeeRatePercent = 101m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution,
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
             new LoanProduct { Name = "Missing rate", ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Guid.NewGuid(),
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Guid.NewGuid(), Guid.NewGuid(),
             new LoanProduct { Name = "Wrong institution", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
         ledger.IsActive = false;
         await db.SaveChangesAsync();
-        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution,
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
             new LoanProduct { Name = "Inactive ledger", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
         ledger.IsActive = true;
         await db.SaveChangesAsync();
-        var product = await service.CreateAsync(institution,
+        var product = await service.CreateAsync(institution, Guid.NewGuid(),
             new LoanProduct { Name = "Configured", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None);
         Assert.Equal(5m, product.ManagementFeeRatePercent);
         Assert.Equal(ledger.Id, product.ManagementFeeLedgerId);
