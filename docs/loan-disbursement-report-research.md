@@ -24,6 +24,17 @@ Sources: [CGAP financial definitions, P1](https://www.cgap.org/sites/default/fil
   loan reversal workflow is needed to keep the loan balance and schedule
   synchronized. Earlier suggestions that this workflow already supports loan
   reversals were incorrect.
+- The owner confirmed that the 5% management fee is correct. The posting
+  service currently hard-codes it for the first disbursement, using the
+  approved loan principal and rounding to minor units. The owner has not yet
+  specified whether this rate applies to every product and institution.
+- `LoanProduct.Charges` already stores charge definitions, and
+  `LoanAccountService` copies those definitions to `LoanAccount.Charges`.
+  However, the posting service currently rejects loans with positive
+  configured charges because their ledger mappings are not implemented. Those
+  copied charges must not be treated as working management-fee configuration.
+  Future configuration should preserve an approved, auditable loan-specific
+  snapshot so product changes do not alter existing loan terms.
 - A journal stores both posting date and value date. They are not necessarily
   the same. The report must state which is used and avoid losing historical
   postings when reversal support is introduced.
