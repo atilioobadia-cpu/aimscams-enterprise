@@ -590,6 +590,7 @@ test.describe('Product setup coverage', () => {
     await page.getByRole('button', { name: 'Add charge' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add charge' });
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+    await expect(dialog.getByText('Charge amounts and posting are not configured here.')).toBeVisible();
     await expect(dialog.getByRole('combobox', { name: 'General Ledger Code' })).toBeDisabled();
     await expect(dialog.getByRole('combobox', { name: 'Tax Rates' })).toBeDisabled();
     await expect(dialog.getByText('Ledger assignment is not available for charges.')).toBeVisible();
@@ -597,6 +598,9 @@ test.describe('Product setup coverage', () => {
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
     await dialog.getByRole('combobox', { name: 'Loan product' }).click();
     await dialog.getByRole('listitem').filter({ hasText: 'Synthetic loan product' }).click();
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic new fee');
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 
     const { menu } = await openPopupSelect(page, 'Charge Type');
     const optionNames = (await menu.getByRole('option').allTextContents()).map((name) => name.trim()).sort();
@@ -605,7 +609,7 @@ test.describe('Product setup coverage', () => {
     await expect(menu.getByRole('option', { name: 'Fixed', exact: true })).toHaveCount(0);
     await menu.getByRole('option', { name: 'Fee', exact: true }).click();
 
-    await dialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic new fee');
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByText('Charge created.')).toBeVisible();

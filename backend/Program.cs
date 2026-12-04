@@ -1371,6 +1371,8 @@ app.MapPost("/api/settings/charges", async (HttpContext context, [FromBody] Loan
     if (user is null) return Results.Forbid();
     if (input.LoanProductId == Guid.Empty)
         return Results.BadRequest(new { message = "Select a loan product for this charge." });
+    if (string.IsNullOrWhiteSpace(input.ChargeName) || string.IsNullOrWhiteSpace(input.ChargeFeeType))
+        return Results.BadRequest(new { message = "Enter a charge name and type." });
     try
     {
         var created = await service.CreateAsync(user.InstitutionId, input.LoanProductId, input, cancellationToken);
@@ -1386,6 +1388,8 @@ app.MapPut("/api/settings/charges/{id:guid}", async (HttpContext context, Guid i
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.edit", cancellationToken);
     if (user is null) return Results.Forbid();
+    if (string.IsNullOrWhiteSpace(input.ChargeName) || string.IsNullOrWhiteSpace(input.ChargeFeeType))
+        return Results.BadRequest(new { message = "Enter a charge name and type." });
     try
     {
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);

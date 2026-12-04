@@ -70,6 +70,10 @@ public class CatalogAndSavingsEndpointTests
             new { chargeName = "Synthetic fee" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
             new { loanProductId = otherProductId, chargeName = "Synthetic fee" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = " ", chargeFeeType = "Fee" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = "Synthetic fee", chargeFeeType = " " })).StatusCode);
         var created = await client.PostAsJsonAsync("/api/settings/charges",
             new { loanProductId = productId, chargeName = "Synthetic fee" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);

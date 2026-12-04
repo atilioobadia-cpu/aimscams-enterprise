@@ -269,7 +269,6 @@ function ProductRecordDialog<T extends ProductRow>({
   const editing = state?.mode === 'edit';
   const creating = state?.mode === 'create';
   const formMode = editing || creating;
-
   return (
     <Modal
       title={creating ? `Create ${title}` : editing ? `Edit ${title}` : `${title} details`}
@@ -412,6 +411,8 @@ function ChargeEditorDialog({
     const documented: readonly string[] = CHARGE_TYPE_OPTIONS;
     return current && !documented.includes(current) ? [current, ...documented] : [...documented];
   }, [draft.chargeFeeType]);
+  const canSave = Boolean(draft.chargeName.trim() && draft.chargeFeeType.trim()) &&
+    (!creating || Boolean(draft.loanProductId && !options.productsLoading && !options.productsUnavailable));
 
   return (
     <Modal
@@ -422,7 +423,7 @@ function ChargeEditorDialog({
       footer={formMode ? (
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
-          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || (creating && (!draft.loanProductId || options.productsLoading || options.productsUnavailable))}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || !canSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
         </>
       ) : (
         <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
@@ -434,11 +435,13 @@ function ChargeEditorDialog({
           className="product-form"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!canSave || saving) return;
             void onSave(state.record, draft, state.mode === 'create' ? 'create' : 'edit');
           }}
         >
           <fieldset>
             <legend>Charge details</legend>
+            <p role="status">Charge amounts and posting are not configured here.</p>
             {creating && <div className="product-form-field">
               <label htmlFor={`${formId}-product`}>Loan product <span className="required-marker" aria-hidden="true">*</span></label>
               <SearchableSelect
