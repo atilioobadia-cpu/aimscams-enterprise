@@ -346,7 +346,10 @@ test.describe('System form coverage', () => {
     await page.route(
       (url) => url.pathname === '/api/settings/loan-products/loan-product-1',
       async (route) => {
-        if (route.request().method() === 'GET') return route.fulfill({ json: loanProduct });
+        if (route.request().method() === 'GET') return route.fulfill({ json: {
+          ...loanProduct,
+          charges: [{ id: 'charge-1', chargeName: 'Synthetic fee', chargeFeeType: 'Percentage', component: 'Loan Amount', value: 5, paymentMode: 'Payment Upon Processing And Disbursement' }],
+        } });
         updatedBody = route.request().postDataJSON() as Record<string, unknown>;
         return route.fulfill({ json: { ...loanProduct, ...updatedBody } });
       },
@@ -365,8 +368,23 @@ test.describe('System form coverage', () => {
       name: 'Synthetic edited loan product',
       status: 'Active',
       interestRate: 12,
+      charges: [{ id: 'charge-1', chargeName: 'Synthetic fee', chargeFeeType: 'Percentage', component: 'Loan Amount', value: 5, paymentMode: 'Payment Upon Processing And Disbursement' }],
     });
     await expect(page).toHaveURL(/\/settings\/products$/);
+  });
+
+  test('loan product edit does not save when existing charges are unavailable', async ({ page }) => {
+    await mockSignedIn(page);
+    let updates = 0;
+    await page.route('**/api/settings/loan-products/loan-product-1', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: loanProduct });
+      updates += 1;
+      return route.fulfill({ json: loanProduct });
+    });
+
+    await page.goto('/settings/products/loan/loan-product-1/edit');
+    await expect(page.getByText('Loan product charges could not be loaded.')).toBeVisible();
+    expect(updates).toBe(0);
   });
 
   test('savings product form creates and edits products with POST and PUT', async ({ page }) => {

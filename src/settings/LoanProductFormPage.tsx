@@ -28,6 +28,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [loading, setLoading] = useState(editing);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [charges, setCharges] = useState<unknown[]>([]);
 
   // Basic
   const [name, setName] = useState('');
@@ -95,6 +96,8 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       .then((r) => { if (!r.ok) throw new Error('Failed to load.'); return r.json(); })
       .then((data) => {
         if (controller.signal.aborted) return;
+        if (!Array.isArray(data.charges)) throw new Error('Loan product charges could not be loaded.');
+        setCharges(data.charges);
         setName(data.name || '');
         setStatus(data.status || 'Active');
         setLoanType(data.loanType || '');
@@ -186,7 +189,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         minimumGuarantors: Number(minGuarantors),
         collateralType,
         collateralRatio: Number(collateralRatio),
-        charges: [],
+        charges,
       };
       const url = productId ? `/api/settings/loan-products/${productId}` : '/api/settings/loan-products';
       const method = productId ? 'PUT' : 'POST';
