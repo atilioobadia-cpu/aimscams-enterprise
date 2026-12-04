@@ -68,6 +68,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
             .Include(p => p.Charges)
             .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Loan product not found.");
+        if ((input.ManagementFeeRatePercent is not null && input.ManagementFeeRatePercent != existing.ManagementFeeRatePercent) ||
+            (input.ManagementFeeLedgerId is not null && input.ManagementFeeLedgerId != existing.ManagementFeeLedgerId))
+            throw new ArgumentException("Changing management fee terms is not available yet.");
         if (input.Charges is null || input.Charges.Count != existing.Charges.Count || existing.Charges.Any(current =>
             !input.Charges.Any(submitted =>
                 submitted.Id == current.Id &&

@@ -7,6 +7,36 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class ManagementFeeConfigurationTests
 {
     [Fact]
+    public async Task Product_update_rejects_explicit_fee_changes_instead_of_ignoring_them()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        var product = new LoanProduct
+        {
+            Id = Guid.NewGuid(), InstitutionId = institution, Name = "Original",
+            ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledgerId
+        };
+        db.LoanProducts.Add(product);
+        await db.SaveChangesAsync();
+        var service = new LoanProductService(db);
+        var edit = await service.GetByIdAsync(institution, product.Id, CancellationToken.None);
+        Assert.NotNull(edit);
+        edit.Name = "Changed";
+        edit.ManagementFeeRatePercent = 8m;
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.UpdateAsync(institution, product.Id, edit, CancellationToken.None));
+        db.ChangeTracker.Clear();
+        var saved = await db.LoanProducts.SingleAsync();
+        Assert.Equal("Original", saved.Name);
+        Assert.Equal(5m, saved.ManagementFeeRatePercent);
+        Assert.Equal(ledgerId, saved.ManagementFeeLedgerId);
+    }
+
+    [Fact]
     public async Task Product_fee_requires_active_income_ledger_in_same_institution()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
