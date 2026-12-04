@@ -23,7 +23,7 @@ export function PageHeader({ title, trail, actions, meta }: PageHeaderProps) {
             <nav className="ui-breadcrumbs" aria-label="Breadcrumb">
               <ol>
                 {trail.map((crumb, index) => (
-                  <li key={`${crumb.label}-${index}`}>
+                  <li key={crumb.label}>
                     {index > 0 && <span className="ui-breadcrumb-separator" aria-hidden="true">›</span>}
                     <span>{crumb.label}</span>
                   </li>

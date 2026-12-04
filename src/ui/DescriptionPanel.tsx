@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 type DescriptionStep = {
   number: number;
@@ -38,7 +38,7 @@ export default function DescriptionPanel({
           <nav className="ui-description-breadcrumb" aria-label="Breadcrumb">
             <ol>
               {breadcrumb.map((item, index) => (
-                <li key={`${item}-${index}`}>
+                <li key={item}>
                   {index > 0 && <span className="ui-breadcrumb-separator"> &gt; </span>}
                   {item}
                 </li>
@@ -67,8 +67,8 @@ export default function DescriptionPanel({
         <section className="ui-description-notes">
           <h3>Notes</h3>
           <ul>
-            {notes.map((note, index) => (
-              <li key={index}>{note}</li>
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
             ))}
           </ul>
         </section>

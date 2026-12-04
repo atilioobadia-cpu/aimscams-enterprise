@@ -941,6 +941,14 @@ app.MapPost("/api/accounting/groups", async (HttpContext context, CreateCoaGroup
     return group is null ? Results.BadRequest(new { message = error }) : Results.Created($"/api/accounting/groups/{group.Id}", group);
 }).RequireAuthorization();
 
+app.MapPut("/api/accounting/groups/{id:guid}", async (HttpContext context, Guid id, UpdateCoaGroupRequest input, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (group, error) = await coa.UpdateGroupAsync(user.InstitutionId, id, input, cancellationToken);
+    return group is null ? Results.BadRequest(new { message = error }) : Results.Ok(group);
+}).RequireAuthorization();
+
 app.MapPost("/api/accounting/ledgers", async (HttpContext context, CreateCoaLedgerRequest input, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);

@@ -58,6 +58,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   const exportColumns = cols.filter((column) => visibleColumns.has(column));
   const cellCount = exportColumns.length + 1;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken intentionally retriggers the report fetch.
   useEffect(() => {
     if (!dataEndpoint) {
       setRecords([]);
