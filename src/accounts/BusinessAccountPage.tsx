@@ -90,7 +90,7 @@ export default function BusinessAccountPage() {
         {/* Collection and Disbursements tab */}
         {tab === 'collection' && (
           <>
-            <div className="clients-filters accounts-list-filters">
+            <div className="clients-filters accounts-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search"><span className="visually-hidden">Search collections and disbursements</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span></label>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-collection-columns">
@@ -122,7 +122,7 @@ export default function BusinessAccountPage() {
         {/* Quick Loan tab */}
         {tab === 'quickloan' && (
           <>
-            <div className="clients-filters accounts-list-filters">
+            <div className="clients-filters accounts-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search"><span className="visually-hidden">Search quick loan transactions</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span></label>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-quickloan-columns">
@@ -154,7 +154,7 @@ export default function BusinessAccountPage() {
         {/* Expenditure tab */}
         {tab === 'expenditure' && (
           <>
-            <div className="clients-filters accounts-list-filters">
+            <div className="clients-filters accounts-list-filters accounts-compact-filters">
               <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
                 <input type="checkbox" checked={convenienceFee} onChange={() => setConvenienceFee(!convenienceFee)} />
                 Convenience Fee
@@ -190,7 +190,7 @@ export default function BusinessAccountPage() {
         {/* Transactions tab */}
         {tab === 'transactions' && (
           <>
-            <div className="clients-filters accounts-list-filters">
+            <div className="clients-filters accounts-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search"><span className="visually-hidden">Search business transactions</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span></label>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-transaction-columns">
