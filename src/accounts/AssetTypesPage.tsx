@@ -51,24 +51,24 @@ export default function AssetTypesPage() {
         <div>
           <h1>Asset types</h1>
         </div>
+        <div className="panel-actions">
+            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add asset type</ActionButton>
+        </div>
       </div>
       <section className="shell-panel" aria-label="Asset types">
-        <div className="shell-panel-header">
-          <div className="panel-actions">
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAssetTypeDialog(true)}>Add asset type</ActionButton>
-          </div>
-        </div>
         <PageTabs idPrefix="asset-management" ariaLabel="Asset management sections" options={[{ value: 'type', label: 'Asset types' }, { value: 'allocation', label: 'Asset allocations' }]} value={tab} onChange={(next) => { setTab(next); setShowColumnMenu(false); }} />
 
         <div id="asset-management-panel" aria-labelledby={`asset-management-tab-${tab}`} role="tabpanel">
         {tab === 'type' && (
           <>
-            <div className="clients-filters accounts-list-filters">
-              <label className="clients-search accounts-search"><span className="visually-hidden">Search asset types</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search asset types" onChange={(event) => setSearch(event.target.value)} /></span></label>
+            <div className="clients-filters accounts-list-filters accounts-compact-filters">
+              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search asset types" value={search} placeholder="Search asset types" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-type-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
+              </div>
             </div>
             <ColumnVisibilityMenu open={showColumnMenu} id="asset-type-columns">{assetTypeColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleTypeColumns.has(column)} onChange={() => toggleTypeColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
             <div className="loan-applications-table-wrap">
@@ -94,14 +94,16 @@ export default function AssetTypesPage() {
 
         {tab === 'allocation' && (
           <>
-            <div className="clients-filters accounts-list-filters">
-              <label className="clients-search accounts-search"><span className="visually-hidden">Search asset allocations</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search allocations" onChange={(event) => setSearch(event.target.value)} /></span></label>
-              <label>Filter by name<input type="search" value={allocationName} placeholder="Name" onChange={(event) => setAllocationName(event.target.value)} /></label>
+            <div className="clients-filters accounts-list-filters accounts-compact-filters">
+              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search asset allocations" value={search} placeholder="Search allocations" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <label className="accounts-search"><span className="accounts-filter-label">Name</span><span className="clients-search-field"><input type="search" value={allocationName} placeholder="Name" onChange={(event) => setAllocationName(event.target.value)} /></span></label>
               <PopupSelect ariaLabel="Asset type filter" label="Asset type" value={allocationType} options={[{ value: '', label: 'Asset types unavailable' }]} onChange={setAllocationType} floatingMenu disabled />
+              <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setAllocationName(''); setAllocationType(''); }}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-allocation-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
+              </div>
             </div>
             <ColumnVisibilityMenu open={showColumnMenu} id="asset-allocation-columns">{assetAllocationColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleAllocationColumns.has(column)} onChange={() => toggleAllocationColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
             <div className="loan-applications-table-wrap">
