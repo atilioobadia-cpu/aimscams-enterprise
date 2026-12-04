@@ -655,7 +655,7 @@ public sealed class TransactionPostingService(
             || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
             || application.PrincipalAmount != loan.LoanAmount)
             return "The linked loan application is no longer approved or does not match this loan account.";
-        if (loan.Charges.Any(charge => charge.Value > 0))
+        if (loan.Charges.Any(charge => charge.Value != 0))
             return "This product has additional configured charges that need approved posting mappings before loan transactions can proceed.";
         if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase) &&
             (loan.ManagementFeeRatePercent is not null || loan.ManagementFeeLedgerId is not null))
@@ -729,7 +729,7 @@ public sealed class TransactionPostingService(
             || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
             || application.PrincipalAmount != loan.LoanAmount)
             return "The linked loan application is no longer approved or does not match this loan account.";
-        if (loan.Charges.Any(charge => charge.Value > 0))
+        if (loan.Charges.Any(charge => charge.Value != 0))
             return "Configured loan charges require approved posting mappings before approval.";
         if (transaction.LoanOperation == "DISBURSEMENT" &&
             (loan.ManagementFeeRatePercent is not null || loan.ManagementFeeLedgerId is not null))

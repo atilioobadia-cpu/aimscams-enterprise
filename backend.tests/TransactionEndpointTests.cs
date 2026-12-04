@@ -157,6 +157,23 @@ public class TransactionEndpointTests
                 new PostingLineInput(fixture.IncomeLedger, 0, 5_000, "ManagementFee")
             ],
             new LoanPostingInput(loan.Id, "DISBURSEMENT", 100_000, 0, 0, 0, 5_000));
+        using (var chargeScope = fixture.App.Services.CreateScope())
+        {
+            var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanAccountCharges.Add(new LoanAccountCharge
+            {
+                Id = Guid.NewGuid(), LoanAccountId = loan.Id, ChargeName = "Invalid synthetic charge", Value = -1m
+            });
+            await db.SaveChangesAsync();
+        }
+        var invalidChargeResponse = await client.PostAsJsonAsync("/api/transactions", disbursement);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidChargeResponse.StatusCode);
+        using (var chargeScope = fixture.App.Services.CreateScope())
+        {
+            var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanAccountCharges.Remove(await db.LoanAccountCharges.SingleAsync(item => item.LoanAccountId == loan.Id));
+            await db.SaveChangesAsync();
+        }
         using (var configurationScope = fixture.App.Services.CreateScope())
         {
             var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -186,6 +203,25 @@ public class TransactionEndpointTests
 
         client.DefaultRequestHeaders.Remove("X-Test-User");
         client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+        using (var chargeScope = fixture.App.Services.CreateScope())
+        {
+            var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanAccountCharges.Add(new LoanAccountCharge
+            {
+                Id = Guid.NewGuid(), LoanAccountId = loan.Id, ChargeName = "Invalid synthetic charge", Value = -1m
+            });
+            await db.SaveChangesAsync();
+        }
+        var invalidChargeApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic invalid charge." });
+        Assert.Equal(HttpStatusCode.Conflict, invalidChargeApproval.StatusCode);
+        using (var chargeScope = fixture.App.Services.CreateScope())
+        {
+            var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+            db.LoanAccountCharges.Remove(await db.LoanAccountCharges.SingleAsync(item => item.LoanAccountId == loan.Id));
+            await db.SaveChangesAsync();
+        }
         using (var configurationScope = fixture.App.Services.CreateScope())
         {
             var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
