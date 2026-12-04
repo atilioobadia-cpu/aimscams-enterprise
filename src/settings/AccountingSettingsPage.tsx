@@ -15,7 +15,7 @@ import { useToast } from '../ui/Toast';
 import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 import './AccountingSettings.css';
-
+import './accounting-settings.css';
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
 type AccountingColumn = { key: string; label: string };
 
@@ -635,10 +635,12 @@ function AccountingListTools({
 }) {
   return (
     <div className="accounting-list-tools-wrap">
-      <div className="clients-filters accounts-list-filters accounting-list-tools">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search {label}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${id}`} value={search} placeholder={`Search ${label}`} onChange={(event) => onSearch(event.target.value)} /></span></label>
-        <button type="button" className="button-secondary" onClick={() => onSearch('')} disabled={!search}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
-        <button type="button" className="button-secondary accounts-columns-toggle" onClick={onToggleColumns} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={id}><TableColumnsSplit size={16} aria-hidden="true" /></button>
+      <div className="clients-filters accounts-list-filters accounting-list-tools accounts-compact-filters">
+        <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${id}`} aria-label={`Search ${label}`} value={search} placeholder={`Search ${label}`} onChange={(event) => onSearch(event.target.value)} /></span></label>
+        <div className="accounts-filter-actions">
+          <button type="button" className="button-secondary" onClick={() => onSearch('')} disabled={!search}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={onToggleColumns} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={id}><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        </div>
       </div>
       <ColumnVisibilityMenu open={showColumns} id={id}>
         {columns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" name={`${id}-column-${column.key}`} checked={visibleColumns.has(column.key)} onChange={() => onVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}
