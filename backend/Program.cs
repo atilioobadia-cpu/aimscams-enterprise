@@ -1472,6 +1472,38 @@ app.MapPut("/api/settings/loan-products/{id:guid}", async (HttpContext context, 
     }
 }).RequireAuthorization();
 
+app.MapPut("/api/settings/loan-products/{id:guid}/management-fee", async (
+    HttpContext context, Guid id, [FromBody] ManagementFeeConfigurationRequest input,
+    [FromServices] LoanProductService service, [FromServices] UserManager<StaffUser> users,
+    [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        await service.ConfigureManagementFeeAsync(user.InstitutionId, user.Id, id, input, cancellationToken);
+        return Results.NoContent();
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { message = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.NotFound(new { message = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapGet("/api/settings/management-fee-ledgers", async (
+    HttpContext context, [FromServices] LoanProductService service,
+    [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants,
+    CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    return Results.Ok(await service.ListManagementFeeLedgersAsync(user.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
 app.MapDelete("/api/settings/loan-products/{id:guid}", async (HttpContext context, Guid id, [FromServices] LoanProductService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.delete", cancellationToken);

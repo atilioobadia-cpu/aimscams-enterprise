@@ -48,9 +48,21 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         }
         db.LoanProducts.Add(input);
         if (input.ManagementFeeRatePercent is not null)
+        {
+            db.ManagementFeeConfigurations.Add(new ManagementFeeConfiguration
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institutionId,
+                LoanProductId = input.Id,
+                ActorUserId = actorUserId,
+                NewRatePercent = input.ManagementFeeRatePercent,
+                NewLedgerId = input.ManagementFeeLedgerId,
+                OccurredAt = input.CreatedAt
+            });
             db.AuditEvents.Add(AuditEvent.Record(institutionId, actorUserId,
                 "loan-product-management-fee-configured", "success", "loan-product-service",
                 input.CreatedAt, "LoanProduct", input.Id.ToString()));
+        }
         await db.SaveChangesAsync(cancellationToken);
         return input;
     }
@@ -66,6 +78,49 @@ public sealed class LoanProductService(EnterpriseDbContext db)
                                        ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && ledgerGroup.GroupType == "Income"
                                  select ledger.Id).AnyAsync(cancellationToken);
         if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
+    }
+
+    public async Task ConfigureManagementFeeAsync(
+        Guid institutionId, Guid actorUserId, Guid productId,
+        ManagementFeeConfigurationRequest request, CancellationToken cancellationToken)
+    {
+        await ValidateManagementFeeAsync(institutionId, request.RatePercent, request.LedgerId, cancellationToken);
+        var product = await db.LoanProducts.SingleOrDefaultAsync(
+            item => item.Id == productId && item.InstitutionId == institutionId, cancellationToken);
+        if (product is null) throw new InvalidOperationException("Loan product not found.");
+        if (product.ManagementFeeRatePercent == request.RatePercent &&
+            product.ManagementFeeLedgerId == request.LedgerId) return;
+
+        var occurredAt = DateTimeOffset.UtcNow;
+        db.ManagementFeeConfigurations.Add(new ManagementFeeConfiguration
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            LoanProductId = product.Id,
+            ActorUserId = actorUserId,
+            PreviousRatePercent = product.ManagementFeeRatePercent,
+            PreviousLedgerId = product.ManagementFeeLedgerId,
+            NewRatePercent = request.RatePercent,
+            NewLedgerId = request.LedgerId,
+            OccurredAt = occurredAt
+        });
+        product.ManagementFeeRatePercent = request.RatePercent;
+        product.ManagementFeeLedgerId = request.LedgerId;
+        product.UpdatedAt = occurredAt;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ManagementFeeLedgerOption>> ListManagementFeeLedgersAsync(
+        Guid institutionId, CancellationToken cancellationToken)
+    {
+        return await (from ledger in db.CoaLedgers.AsNoTracking()
+                      join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
+                      where ledger.InstitutionId == institutionId && ledger.IsActive &&
+                            ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
+                            ledgerGroup.GroupType == "Income"
+                      orderby ledger.Code, ledger.Name
+                      select new ManagementFeeLedgerOption(ledger.Id, ledger.Code, ledger.Name))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)

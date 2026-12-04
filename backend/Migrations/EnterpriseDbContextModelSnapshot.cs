@@ -2052,6 +2052,43 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("LoanProductCharges");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.ManagementFeeConfiguration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("NewLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("NewRatePercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PreviousLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("PreviousRatePercent")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "LoanProductId", "OccurredAt");
+
+                    b.ToTable("ManagementFeeConfigurations");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Settings.MembershipPolicy", b =>
                 {
                     b.Property<Guid>("Id")

@@ -7,9 +7,18 @@ import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { ProductSelectField } from './ProductSelectField';
+import { PopupSelect } from '../ui/PopupSelect';
 import './ProductSettings.css';
 
 type LoanProductFormPageProps = { productId?: string };
+type ManagementFeeLedgerOption = { id: string; code: string; name: string };
+
+function isManagementFeeLedgerOption(value: unknown): value is ManagementFeeLedgerOption {
+  if (typeof value !== 'object' || value === null) return false;
+  return 'id' in value && typeof value.id === 'string'
+    && 'code' in value && typeof value.code === 'string'
+    && 'name' in value && typeof value.name === 'string';
+}
 
 const TENURE_UNITS = ['Months', 'Weeks', 'Days'];
 const INTEREST_RATE_TYPES = ['Fixed', 'Variable'];
@@ -29,6 +38,12 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [charges, setCharges] = useState<unknown[]>([]);
+  const [managementFeeRate, setManagementFeeRate] = useState('');
+  const [managementFeeLedgerId, setManagementFeeLedgerId] = useState('');
+  const [managementFeeLedgers, setManagementFeeLedgers] = useState<ManagementFeeLedgerOption[]>([]);
+  const [loadingManagementFeeLedgers, setLoadingManagementFeeLedgers] = useState(true);
+  const [managementFeeLedgerError, setManagementFeeLedgerError] = useState<string | null>(null);
+  const [savingManagementFee, setSavingManagementFee] = useState(false);
 
   // Basic
   const [name, setName] = useState('');
@@ -86,6 +101,28 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/settings/management-fee-ledgers', { credentials: 'include', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Income ledgers could not be loaded.');
+        const ledgers: unknown = await response.json();
+        if (!Array.isArray(ledgers) || !ledgers.every(isManagementFeeLedgerOption)) {
+          throw new Error('Income ledger response was invalid.');
+        }
+        setManagementFeeLedgers(ledgers);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setManagementFeeLedgerError(error instanceof Error ? error.message : 'Income ledgers could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingManagementFeeLedgers(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (!productId) { setLoading(false); return; }
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -99,6 +136,8 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         if (!Array.isArray(data.charges)) throw new Error('Loan product charges could not be loaded.');
         setCharges(data.charges);
         setName(data.name || '');
+        setManagementFeeRate(data.managementFeeRatePercent == null ? '' : String(data.managementFeeRatePercent));
+        setManagementFeeLedgerId(data.managementFeeLedgerId || '');
         setStatus(data.status || 'Active');
         setLoanType(data.loanType || '');
         setMinLoanAmount(String(data.minimumLoanAmount ?? 0));
@@ -211,6 +250,40 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
     }
   }
 
+  async function saveManagementFee() {
+    if (!productId) {
+      show('Save the loan product before configuring its management fee.', 'error');
+      return;
+    }
+    const rate = managementFeeRate.trim() === '' ? null : Number(managementFeeRate);
+    if (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
+      show('Enter a management fee percentage from 0 to 100.', 'error');
+      return;
+    }
+    if ((rate === null) !== (managementFeeLedgerId === '')) {
+      show('Select both a management fee percentage and an income ledger, or clear both to disable the fee.', 'error');
+      return;
+    }
+    setSavingManagementFee(true);
+    try {
+      const response = await fetch(`/api/settings/loan-products/${productId}/management-fee`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify({ ratePercent: rate, ledgerId: managementFeeLedgerId || null }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error?.message || 'Management fee configuration could not be saved.');
+      }
+      show('Management fee configuration saved.', 'success');
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Management fee configuration could not be saved.', 'error');
+    } finally {
+      setSavingManagementFee(false);
+    }
+  }
+
   if (loading) return <LoadingState label="Loading…" />;
   if (loadError) return <ErrorState message={loadError} />;
 
@@ -241,6 +314,53 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <label><input type="checkbox" checked={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.checked)} /> Interest On Grace Period</label>
             <label><span>Multiplier On Savings</span><input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
             <label><span>Multiplier On Shares</span><input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Management fee</legend>
+            <p>New loans copy these terms. Existing loan accounts keep their saved terms.</p>
+            {managementFeeLedgerError && <p role="alert">{managementFeeLedgerError}</p>}
+            <label>
+              <span>Fee percentage</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={managementFeeRate}
+                onChange={(event) => setManagementFeeRate(event.target.value)}
+                aria-describedby="management-fee-help"
+              />
+            </label>
+            <div className="product-form-field">
+              <PopupSelect
+                ariaLabel="Income ledger"
+                label="Income ledger"
+                value={managementFeeLedgerId}
+                options={[
+                  { value: '', label: 'No ledger selected' },
+                  ...(managementFeeLedgerId && !managementFeeLedgers.some((ledger) => ledger.id === managementFeeLedgerId)
+                    ? [{ value: managementFeeLedgerId, label: `Unavailable configured ledger (${managementFeeLedgerId})` }]
+                    : []),
+                  ...managementFeeLedgers.map((ledger) => ({
+                    value: ledger.id,
+                    label: `${ledger.code} · ${ledger.name}`,
+                  })),
+                ]}
+                onChange={setManagementFeeLedgerId}
+                floatingMenu
+              />
+            </div>
+            <p id="management-fee-help">Clear both fields to disable the fee. This setting does not enable posting until fee posting is available.</p>
+            <ActionButton
+              type="button"
+              icon={<Save />}
+              className="button-secondary"
+              onClick={() => void saveManagementFee()}
+              disabled={!editing || loadingManagementFeeLedgers || savingManagementFee || Boolean(managementFeeLedgerError)}
+            >
+              {savingManagementFee ? 'Saving fee…' : 'Save fee configuration'}
+            </ActionButton>
           </fieldset>
 
           <fieldset>

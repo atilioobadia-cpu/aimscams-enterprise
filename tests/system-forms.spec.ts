@@ -308,6 +308,8 @@ test.describe('System form coverage', () => {
     let loanList: Record<string, unknown>[] = [];
 
     await mockSignedIn(page);
+    await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
+      route.fulfill({ json: [{ id: 'income-ledger-1', code: 'INC-001', name: 'Synthetic fee income' }] }));
 
     await page.route((url) => url.pathname === '/api/settings/loan-products', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: loanList });
@@ -343,11 +345,18 @@ test.describe('System form coverage', () => {
 
     loanList = [loanProduct];
     await page.reload();
+    let managementFeeBody: Record<string, unknown> | null = null;
+    await page.route('**/api/settings/loan-products/loan-product-1/management-fee', async (route) => {
+      managementFeeBody = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 204 });
+    });
     await page.route(
       (url) => url.pathname === '/api/settings/loan-products/loan-product-1',
       async (route) => {
         if (route.request().method() === 'GET') return route.fulfill({ json: {
           ...loanProduct,
+          managementFeeRatePercent: 5,
+          managementFeeLedgerId: 'income-ledger-1',
           charges: [{ id: 'charge-1', chargeName: 'Synthetic fee', chargeFeeType: 'Percentage', component: 'Loan Amount', value: 5, paymentMode: 'Payment Upon Processing And Disbursement' }],
         } });
         updatedBody = route.request().postDataJSON() as Record<string, unknown>;
@@ -359,6 +368,13 @@ test.describe('System form coverage', () => {
     await expect(page).toHaveURL(/\/settings\/products\/loan\/loan-product-1\/edit$/);
     const editForm = page.getByRole('dialog', { name: 'Edit loan product' });
     await expect(editForm.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Synthetic loan product');
+    await expect(editForm.getByRole('spinbutton', { name: 'Fee percentage' })).toHaveValue('5');
+    await editForm.getByRole('spinbutton', { name: 'Fee percentage' }).fill('7.5');
+    await choosePopupOption(page, 'Income ledger', 'INC-001 · Synthetic fee income');
+    await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
+    await expect(page.getByText('Management fee configuration saved.')).toBeVisible();
+    await expect.poll(() => managementFeeBody).not.toBeNull();
+    expect(managementFeeBody).toMatchObject({ ratePercent: 7.5, ledgerId: 'income-ledger-1' });
     await editForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic edited loan product');
     await editForm.getByRole('button', { name: 'Save', exact: true }).click();
 

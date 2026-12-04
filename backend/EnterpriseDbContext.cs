@@ -43,6 +43,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<AccountingSettings> AccountingSettings => Set<AccountingSettings>();
     public DbSet<LoanProduct> LoanProducts => Set<LoanProduct>();
     public DbSet<LoanProductCharge> LoanProductCharges => Set<LoanProductCharge>();
+    public DbSet<ManagementFeeConfiguration> ManagementFeeConfigurations => Set<ManagementFeeConfiguration>();
     public DbSet<SavingsProduct> SavingsProducts => Set<SavingsProduct>();
     public DbSet<SavingsProductCharge> SavingsProductCharges => Set<SavingsProductCharge>();
     public DbSet<InterestRate> InterestRates => Set<InterestRate>();
@@ -196,6 +197,16 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(c => c.ChargeFeeType).HasMaxLength(32);
             entity.Property(c => c.Component).HasMaxLength(64);
             entity.Property(c => c.PaymentMode).HasMaxLength(64);
+        });
+        builder.Entity<ManagementFeeConfiguration>(entity =>
+        {
+            entity.HasKey(configuration => configuration.Id);
+            entity.HasIndex(configuration => new
+            {
+                configuration.InstitutionId,
+                configuration.LoanProductId,
+                configuration.OccurredAt
+            });
         });
         builder.Entity<LoanAccountCharge>(entity =>
         {

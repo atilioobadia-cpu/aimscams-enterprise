@@ -19,6 +19,64 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class CatalogAndSavingsEndpointTests
 {
     [Fact]
+    public async Task Management_fee_configuration_is_validated_scoped_and_historically_audited()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.edit", "settings.product.view");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Synthetic product" });
+            db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
+            db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+            var expenseGroup = new CoaGroup { Id = Guid.NewGuid(), InstitutionId = institutionId, GroupType = "Expense" };
+            db.CoaGroups.Add(expenseGroup);
+            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = expenseGroup.Id });
+            var otherInstitutionGroup = new CoaGroup { Id = Guid.NewGuid(), InstitutionId = Guid.NewGuid(), GroupType = "Income" };
+            db.CoaGroups.Add(otherInstitutionGroup);
+            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = otherInstitutionGroup.InstitutionId, GroupId = otherInstitutionGroup.Id });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var ledgers = await client.GetFromJsonAsync<ManagementFeeLedgerOption[]>("/api/settings/management-fee-ledgers");
+        Assert.NotNull(ledgers);
+        Assert.Single(ledgers);
+        Assert.Equal(ledgerId, ledgers[0].Id);
+        var endpoint = $"/api/settings/loan-products/{productId}/management-fee";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 101m, ledgerId })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId = Guid.NewGuid() })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = (decimal?)null, ledgerId = (Guid?)null })).StatusCode);
+
+        using var verify = app.Services.CreateScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var product = await dbVerify.LoanProducts.SingleAsync(item => item.Id == productId);
+        Assert.Null(product.ManagementFeeRatePercent);
+        Assert.Null(product.ManagementFeeLedgerId);
+        var history = await dbVerify.ManagementFeeConfigurations
+            .Where(item => item.LoanProductId == productId).OrderBy(item => item.OccurredAt).ToListAsync();
+        Assert.Equal(2, history.Count);
+        Assert.Equal(userId, history[0].ActorUserId);
+        Assert.Equal(5m, history[0].NewRatePercent);
+        Assert.Equal(ledgerId, history[0].NewLedgerId);
+        Assert.Equal(5m, history[1].PreviousRatePercent);
+        Assert.Equal(ledgerId, history[1].PreviousLedgerId);
+        Assert.Null(history[1].NewRatePercent);
+        Assert.Null(history[1].NewLedgerId);
+    }
+
+    [Fact]
     public async Task Creating_configured_product_records_fee_configuration_actor()
     {
         var userId = Guid.NewGuid();
@@ -43,6 +101,10 @@ public class CatalogAndSavingsEndpointTests
         Assert.NotNull(product);
         using var verify = app.Services.CreateScope();
         var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var feeHistory = await dbVerify.ManagementFeeConfigurations.SingleAsync();
+        Assert.Equal(userId, feeHistory.ActorUserId);
+        Assert.Equal(5m, feeHistory.NewRatePercent);
+        Assert.Equal(ledgerId, feeHistory.NewLedgerId);
         Assert.True(await dbVerify.AuditEvents.AnyAsync(item =>
             item.InstitutionId == institutionId && item.TargetUserId == userId &&
             item.Action == "loan-product-management-fee-configured" && item.Outcome == "success" &&
