@@ -349,7 +349,7 @@ export default function RoleManagementPage() {
               <span className="clients-filter-label">Search</span>
               <span className="clients-search-field">
                 <Search size={16} aria-hidden="true" />
-                <input type="search" aria-label="Search roles" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+                <input type="search" id="search-roles" name="search-roles" aria-label="Search roles" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
               </span>
             </label>
             <div className="clients-filter-actions">
