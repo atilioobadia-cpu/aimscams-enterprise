@@ -156,29 +156,29 @@ export default function EntriesPage() {
     <>
       <div className="shell-heading">
         <div><h1>Entries</h1></div>
+        <div className="panel-actions">
+          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadEntries}>Download</ActionButton>
+        </div>
       </div>
       <section className="shell-panel" aria-label="Entries">
-        <div className="shell-panel-header">
-          <div className="panel-actions">
-            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadEntries}>Download</ActionButton>
-          </div>
-        </div>
-        <div className="clients-filters accounts-list-filters">
+        <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search entries</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search entries" onChange={(event) => setSearch(event.target.value)} /></span>
+            <span className="accounts-filter-label">Search</span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search entries" value={search} placeholder="Search entries" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
           <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryTypeFilter} options={entryTypeOptions} onChange={setEntryTypeFilter} floatingMenu disabled={loading || rows.length === 0} />
-          <label htmlFor="entries-start-date">Start date
+          <label className="accounts-filter-date" htmlFor="entries-start-date"><span>Start date</span>
             <DatePicker id="entries-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label htmlFor="entries-end-date">End date
+          <label className="accounts-filter-date" htmlFor="entries-end-date"><span>End date</span>
             <DatePicker id="entries-end-date" value={endDate} onChange={setEndDate} />
           </label>
+          <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
           <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="entry-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="entry-columns">
           {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
