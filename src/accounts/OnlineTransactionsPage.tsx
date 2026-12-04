@@ -200,18 +200,18 @@ export default function OnlineTransactionsPage() {
         )}
       >
           <div className="online-transaction-wizard-body">
-            <div className="clients-filters accounts-list-filters reconciliation-filters" style={{ marginBottom: 'var(--space-3)', alignItems: 'end' }}>
+            <div className="clients-filters accounts-list-filters reconciliation-filters accounts-compact-filters">
               <PopupSelect ariaLabel="Select provider" label="Select provider" value={reconciliationProvider} options={[
                 { value: '', label: 'Select provider' }, { value: 'MPESA', label: 'MPESA' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }, { value: 'NMB', label: 'NMB' },
               ]} onChange={setReconciliationProvider} floatingMenu />
-              <label htmlFor="reconciliation-from-date">Select from date
+              <label className="accounts-filter-date" htmlFor="reconciliation-from-date"><span>Select from date</span>
                 <DatePicker id="reconciliation-from-date" value={reconciliationFrom} onChange={setReconciliationFrom} />
               </label>
-              <label htmlFor="reconciliation-to-date">Select to date
+              <label className="accounts-filter-date" htmlFor="reconciliation-to-date"><span>Select to date</span>
                 <DatePicker id="reconciliation-to-date" value={reconciliationTo} onChange={setReconciliationTo} />
               </label>
-              <input type="file" style={{ display: 'none' }} id="recon-attach" />
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-2)', alignSelf: 'flex-end' }}>
+              <div className="accounts-filter-actions">
+                <input type="file" style={{ display: 'none' }} id="recon-attach" />
                 <ActionButton type="button" icon={<Paperclip />} className="button-secondary" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach provider statement" title="Attach provider statement" />
                 <span className="online-transaction-attach-note">Attach a provider statement to reconcile.</span>
               </div>
