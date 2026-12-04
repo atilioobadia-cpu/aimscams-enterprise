@@ -13,7 +13,7 @@ Primary references:
 - Wakandi CAMS: UI and workflow reference only.
 - Frappe Lending: lending business-rule and accounting reference.
 - Mifos/Apache Fineract: core banking, GL mapping and regulatory-reporting reference.
-- TCDC Core SACCOS System guidelines: system requirements and compliance/reporting reference.
+- TCDC guidelines: SACCOS system requirements and compliance/reporting reference.
 - BOT/TCDC regulations: legal and supervisory requirements.
 
 ## 2. Exact regulatory sources
