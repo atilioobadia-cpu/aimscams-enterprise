@@ -136,8 +136,9 @@ test('new client membership section stays gated and dismissible', async ({ page 
   await calendar.getByLabel('Calendar month').selectOption('0');
   await calendar.getByLabel('Calendar year').selectOption('2026');
   await calendar.locator('[data-date="2026-01-10"]').click();
+  const memberId = dialog.getByLabel('Member ID');
   const referenceNumber = dialog.getByLabel('Reference number');
-  await expect(dialog.getByLabel('Member ID')).toHaveCount(0);
+  await expect(memberId).toHaveText('SYN-M-001');
   await expect(referenceNumber).toHaveValue('SYN-R-001');
   await expect(referenceNumber).toHaveAttribute('readonly', '');
 

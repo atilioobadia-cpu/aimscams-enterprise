@@ -236,6 +236,10 @@ export default function ClientPreviewDialog({ onClose }: Props) {
             <FormPopupSelect floatingMenu label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Search…' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
             <FormPopupSelect floatingMenu label="Client manager (optional)" value={clientManagerUserId} disabled={registrationOptions.loading || clientManagerOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading users…' : clientManagerOptions.length ? 'Search…' : 'No active users available' }, ...clientManagerOptions]} onChange={setClientManagerUserId} />
             <FormPopupSelect floatingMenu label="Group name" value={groupId} disabled={registrationOptions.loading || groupOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading groups…' : groupOptions.length ? 'Search…' : 'No groups available' }, ...groupOptions]} onChange={setGroupId} />
+            <p className="client-preview-generated-id">
+              <span>Generated member ID</span>
+              <output aria-label="Member ID">{registrationOptions.nextMemberNo}</output>
+            </p>
           </fieldset>
         );
       case 1:
