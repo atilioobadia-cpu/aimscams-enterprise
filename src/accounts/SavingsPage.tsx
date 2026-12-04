@@ -302,7 +302,7 @@ export default function SavingsPage() {
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" aria-label="Search savings accounts" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-savings-accounts" aria-label="Search savings accounts" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect

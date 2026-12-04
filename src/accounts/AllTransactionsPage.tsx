@@ -143,7 +143,7 @@ export default function AllTransactionsPage() {
         <div className="clients-filters accounts-list-filters all-transaction-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search all transactions" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-all-transactions" aria-label="Search all transactions" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
           <PopupSelect ariaLabel="Status filter" label="Status" value={statusFilter} options={TRANSACTION_STATUS_OPTIONS} onChange={setStatusFilter} floatingMenu />
           <PopupSelect ariaLabel="Transaction type filter" label="Type" value={typeFilter} options={TYPE_OPTIONS} onChange={setTypeFilter} floatingMenu />

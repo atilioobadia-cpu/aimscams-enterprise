@@ -159,7 +159,7 @@ export default function LedgerEntriesPage() {
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search ledger entries" value={search} placeholder="Search ledger entries" onChange={(event) => setSearch(event.target.value)} /></span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-ledger-entries" aria-label="Search ledger entries" value={search} placeholder="Search ledger entries" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
           <PopupSelect ariaLabel="Ledger filter" label="Ledger" value={ledgerFilter} options={ledgerSelectOptions} onChange={setLedgerFilter} floatingMenu disabled={optionsLoading || Boolean(optionsError)} />
           <label className="accounts-filter-date" htmlFor="ledger-entries-start-date"><span>Start date</span>

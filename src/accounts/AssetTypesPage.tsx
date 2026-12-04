@@ -62,7 +62,7 @@ export default function AssetTypesPage() {
         {tab === 'type' && (
           <>
             <div className="clients-filters accounts-list-filters accounts-compact-filters">
-              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search asset types" value={search} placeholder="Search asset types" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-asset-types" aria-label="Search asset types" value={search} placeholder="Search asset types" onChange={(event) => setSearch(event.target.value)} /></span></label>
               <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-type-columns">
@@ -95,8 +95,8 @@ export default function AssetTypesPage() {
         {tab === 'allocation' && (
           <>
             <div className="clients-filters accounts-list-filters accounts-compact-filters">
-              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search asset allocations" value={search} placeholder="Search allocations" onChange={(event) => setSearch(event.target.value)} /></span></label>
-              <label className="accounts-search"><span className="accounts-filter-label">Name</span><span className="clients-search-field"><input type="search" value={allocationName} placeholder="Name" onChange={(event) => setAllocationName(event.target.value)} /></span></label>
+              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-asset-allocations" aria-label="Search asset allocations" value={search} placeholder="Search allocations" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <label className="accounts-search"><span className="accounts-filter-label">Name</span><span className="clients-search-field"><input type="search" name="search-allocation-name" aria-label="Search asset allocations by name" value={allocationName} placeholder="Name" onChange={(event) => setAllocationName(event.target.value)} /></span></label>
               <PopupSelect ariaLabel="Asset type filter" label="Asset type" value={allocationType} options={[{ value: '', label: 'Asset types unavailable' }]} onChange={setAllocationType} floatingMenu disabled />
               <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setAllocationName(''); setAllocationType(''); }}>Clear filters</ActionButton>

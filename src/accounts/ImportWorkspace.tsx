@@ -570,7 +570,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
       )}
       {actionError && <p className="import-inline-error" role="alert">{actionError}</p>}
       <div className="clients-filters accounts-list-filters import-list-filters accounts-compact-filters">
-        <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label={`Search ${singular.toLowerCase()} imports`} value={search} placeholder={`Search ${singular.toLowerCase()} imports`} onChange={(event) => setSearch(event.target.value)} /></span></label>
+        <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${singular.toLowerCase().replace(/\s+/g, '-')}-imports`} aria-label={`Search ${singular.toLowerCase()} imports`} value={search} placeholder={`Search ${singular.toLowerCase()} imports`} onChange={(event) => setSearch(event.target.value)} /></span></label>
         <PopupSelect ariaLabel="Import status filter" label="Status" value={status} options={STATUS_OPTIONS} onChange={setStatus} floatingMenu />
         <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatus(''); }}>Clear filters</ActionButton>

@@ -138,7 +138,7 @@ export default function LoansPage() {
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" aria-label="Search loans" value={search} placeholder="Search loans" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-loans" aria-label="Search loans" value={search} placeholder="Search loans" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect

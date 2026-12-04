@@ -47,7 +47,7 @@ export default function FixedAssetsPage() {
       </div>
       <section className="shell-panel" aria-label="Fixed assets">
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
-          <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search fixed assets" value={search} placeholder="Search fixed assets" onChange={(event) => setSearch(event.target.value)} /></span></label>
+          <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-fixed-assets" aria-label="Search fixed assets" value={search} placeholder="Search fixed assets" onChange={(event) => setSearch(event.target.value)} /></span></label>
           <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
           <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="fixed-asset-columns">

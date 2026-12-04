@@ -95,7 +95,7 @@ export default function ClientsPreview() {
               <span className="clients-filter-label">Search</span>
               <span className="clients-search-field">
                 <Search size={16} aria-hidden="true" />
-                <input type="search" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+                <input type="search" name="search-clients" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
               </span>
             </label>
             <PopupSelect

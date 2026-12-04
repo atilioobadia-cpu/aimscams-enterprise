@@ -263,7 +263,7 @@ export default function TellerPage() {
             <div className="clients-filters accounts-list-filters teller-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search">
                 <span className="accounts-filter-label">Search</span>
-                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search transactions" value={historySearch} placeholder="Search transactions" onChange={(event) => setHistorySearch(event.target.value)} /></span>
+                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-transactions" aria-label="Search transactions" value={historySearch} placeholder="Search transactions" onChange={(event) => setHistorySearch(event.target.value)} /></span>
               </label>
               <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setHistorySearch('')}>Clear filters</ActionButton>
@@ -315,7 +315,7 @@ export default function TellerPage() {
             <div className="clients-filters accounts-list-filters teller-list-filters accounts-compact-filters">
               <label className="clients-search accounts-search">
                 <span className="accounts-filter-label">Search</span>
-                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search requests" value={requestSearch} placeholder="Search requests" onChange={(event) => setRequestSearch(event.target.value)} /></span>
+                <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-requests" aria-label="Search requests" value={requestSearch} placeholder="Search requests" onChange={(event) => setRequestSearch(event.target.value)} /></span>
               </label>
               <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setRequestSearch('')}>Clear filters</ActionButton>

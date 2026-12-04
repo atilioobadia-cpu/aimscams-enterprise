@@ -47,7 +47,7 @@ export default function SharesDepositDialog({ onClose }: Props) {
         <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Account & client information</legend>
-          <label><span className="required-label-text">Search account <span className="required-marker" aria-hidden="true">*</span></span><input type="search" value={searchAccount} onChange={(e) => setSearchAccount(e.target.value)} placeholder="Search for an account" /></label>
+          <label><span className="required-label-text">Search account <span className="required-marker" aria-hidden="true">*</span></span><input type="search" name="search-account" aria-label="Search account" value={searchAccount} onChange={(e) => setSearchAccount(e.target.value)} placeholder="Search for an account" /></label>
           <label>Selected account<input type="text" value={selectedAccount} onChange={(e) => setSelectedAccount(e.target.value)} placeholder="Use the search field above to find and select an account" disabled /></label>
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 1}>

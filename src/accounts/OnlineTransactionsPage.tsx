@@ -92,7 +92,7 @@ export default function OnlineTransactionsPage() {
         <div className="clients-filters accounts-list-filters online-transaction-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search online transactions" value={search} placeholder="Search online transactions" onChange={(e) => setSearch(e.target.value)} /></span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-online-transactions" aria-label="Search online transactions" value={search} placeholder="Search online transactions" onChange={(e) => setSearch(e.target.value)} /></span>
           </label>
           <PopupSelect ariaLabel="Status filter" label="Status" value={statusFilter} options={[
             { value: '', label: 'All statuses' }, { value: 'PENDING', label: 'Pending' }, { value: 'COMPLETED', label: 'Completed' }, { value: 'FAILED', label: 'Failed' }, { value: 'CANCELLED', label: 'Cancelled' },

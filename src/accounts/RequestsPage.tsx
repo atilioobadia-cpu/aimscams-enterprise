@@ -113,7 +113,7 @@ export default function RequestsPage() {
           <div className="clients-filters accounts-list-filters accounts-compact-filters">
             <label className="clients-search accounts-search">
               <span className="accounts-filter-label">Search</span>
-              <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search requests" value={search} placeholder="Search requests" onChange={(event) => setSearch(event.target.value)} /></span>
+              <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-requests" aria-label="Search requests" value={search} placeholder="Search requests" onChange={(event) => setSearch(event.target.value)} /></span>
             </label>
             <div className="accounts-filter-actions">
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
