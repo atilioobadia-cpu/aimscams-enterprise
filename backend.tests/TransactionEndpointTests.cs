@@ -157,6 +157,24 @@ public class TransactionEndpointTests
                 new PostingLineInput(fixture.IncomeLedger, 0, 5_000, "ManagementFee")
             ],
             new LoanPostingInput(loan.Id, "DISBURSEMENT", 100_000, 0, 0, 0, 5_000));
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.ManagementFeeRatePercent = 8m;
+            configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
+            await db.SaveChangesAsync();
+        }
+        var blocked = await client.PostAsJsonAsync("/api/transactions", disbursement);
+        Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.ManagementFeeRatePercent = null;
+            configuredLoan.ManagementFeeLedgerId = null;
+            await db.SaveChangesAsync();
+        }
         var createdResponse = await client.PostAsJsonAsync("/api/transactions", disbursement);
         Assert.True(createdResponse.StatusCode == HttpStatusCode.Created, await createdResponse.Content.ReadAsStringAsync());
         var created = await createdResponse.Content.ReadFromJsonAsync<TransactionView>();
@@ -168,6 +186,26 @@ public class TransactionEndpointTests
 
         client.DefaultRequestHeaders.Remove("X-Test-User");
         client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.ManagementFeeRatePercent = 8m;
+            configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
+            await db.SaveChangesAsync();
+        }
+        var blockedApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic controlled disbursement." });
+        Assert.Equal(HttpStatusCode.Conflict, blockedApproval.StatusCode);
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.ManagementFeeRatePercent = null;
+            configuredLoan.ManagementFeeLedgerId = null;
+            await db.SaveChangesAsync();
+        }
         var disbursementApproval = await client.PostAsJsonAsync(
             $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic controlled disbursement." });
         Assert.True(disbursementApproval.StatusCode == HttpStatusCode.OK, await disbursementApproval.Content.ReadAsStringAsync());

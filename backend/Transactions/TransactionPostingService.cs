@@ -164,6 +164,12 @@ public sealed class TransactionPostingService(
         if (transaction.MakerUserId == userId)
             return await FailAsync(scope, "transaction-approved", "A maker cannot approve their own transaction.", 403,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        if (transaction.LoanOperation == "DISBURSEMENT" && transaction.LoanAccountId is Guid configuredLoanId &&
+            await db.LoanAccounts.AsNoTracking().AnyAsync(loan =>
+                loan.Id == configuredLoanId && loan.InstitutionId == institutionId &&
+                (loan.ManagementFeeRatePercent != null || loan.ManagementFeeLedgerId != null), cancellationToken))
+            return await FailAsync(scope, "loan-transaction-approved", "Configured management fee posting is not available yet.", 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
 
         FinancialTransaction? reversalSource = null;
         JournalEntry? sourceJournal = null;
@@ -643,6 +649,9 @@ public sealed class TransactionPostingService(
             return "The linked loan application is no longer approved or does not match this loan account.";
         if (loan.Charges.Any(charge => charge.Value > 0))
             return "This product has additional configured charges that need approved posting mappings before loan transactions can proceed.";
+        if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase) &&
+            (loan.ManagementFeeRatePercent is not null || loan.ManagementFeeLedgerId is not null))
+            return "Configured management fee posting is not available yet.";
         if (request.Lines.Any(line => line.Component is not ("Principal" or "Cash" or "Interest" or "Charges" or "Penalties" or "ManagementFee")))
             return "Every loan journal line must identify a supported loan component.";
 
@@ -714,6 +723,9 @@ public sealed class TransactionPostingService(
             return "The linked loan application is no longer approved or does not match this loan account.";
         if (loan.Charges.Any(charge => charge.Value > 0))
             return "Configured loan charges require approved posting mappings before approval.";
+        if (transaction.LoanOperation == "DISBURSEMENT" &&
+            (loan.ManagementFeeRatePercent is not null || loan.ManagementFeeLedgerId is not null))
+            return "Configured management fee posting is not available yet.";
         if (transaction.LoanOperation == "DISBURSEMENT")
         {
             var principal = transaction.LoanPrincipalMinorUnits;
