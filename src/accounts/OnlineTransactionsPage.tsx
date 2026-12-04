@@ -157,7 +157,7 @@ export default function OnlineTransactionsPage() {
         )}
       >
           <div className="online-transaction-wizard-body">
-            {initiateStep === 0 && (
+            {initiateStep >= 0 && (
               <fieldset className="loan-application-fields online-initiate-fields">
                 <legend>Account confirmation</legend>
                 <PopupSelect ariaLabel="Client" label="Client *" value={client} options={[{ value: '', label: 'Client options unavailable' }]} onChange={setClient} floatingMenu disabled />
@@ -168,7 +168,7 @@ export default function OnlineTransactionsPage() {
                 <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
               </fieldset>
             )}
-            {initiateStep === 1 && (
+            {initiateStep >= 1 && (
               <fieldset className="loan-application-fields online-initiate-fields">
                 <legend>Provider confirmation</legend>
                 <PopupSelect ariaLabel="Source account type" label="Source account type *" value={sourceAccountType} options={[
@@ -177,7 +177,7 @@ export default function OnlineTransactionsPage() {
                 <PopupSelect ariaLabel="Source account" label="Source account *" value={sourceMnoAccount} options={[{ value: '', label: 'Provider accounts unavailable' }]} onChange={setSourceMnoAccount} floatingMenu disabled />
               </fieldset>
             )}
-            {initiateStep === 2 && (
+            {initiateStep >= 2 && (
               <fieldset className="loan-application-fields">
                 <legend>Transaction confirmation</legend>
                 <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Submission unavailable.</p>

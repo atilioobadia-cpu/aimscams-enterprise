@@ -598,7 +598,7 @@ export default function LoanApplicationsPage() {
           </div>
           <div className="loan-application-body">
             <form id="loan-application-form" onSubmit={handleSubmit}>
-              <fieldset className="loan-application-fields" hidden={step !== 0}>
+              <fieldset className="loan-application-fields" hidden={step < 0}>
                 <legend>Application details</legend>
                 <div className="loan-application-field"><span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect
@@ -666,7 +666,7 @@ export default function LoanApplicationsPage() {
                 </div>
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 1}>
+              <fieldset className="loan-application-fields" hidden={step < 1}>
                 <legend>Additional details</legend>
                 <label><span>Debt Capacity</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
                 <label><span>Insider Relationship</span><input value={insiderRelationship} onChange={(e) => setInsiderRelationship(e.target.value)} /></label>
@@ -675,7 +675,7 @@ export default function LoanApplicationsPage() {
                 <label><span>Purpose</span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 2}>
+              <fieldset className="loan-application-fields" hidden={step < 2}>
                 <legend>Next of kin</legend>
                 <label><span>Full Name</span><input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} /></label>
                 <label><span>Phone</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
@@ -683,7 +683,7 @@ export default function LoanApplicationsPage() {
                 <label><span>ID Number</span><input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 3}>
+              <fieldset className="loan-application-fields" hidden={step < 3}>
                 <legend>Payment destination</legend>
                 <div className="loan-application-field"><span>Destination</span>
                   <PopupSelect
@@ -712,7 +712,7 @@ export default function LoanApplicationsPage() {
                 )}
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 4}>
+              <fieldset className="loan-application-fields" hidden={step < 4}>
                 <legend>Review and notes</legend>
                 <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>

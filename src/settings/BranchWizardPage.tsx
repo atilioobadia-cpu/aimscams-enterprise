@@ -263,11 +263,10 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </div>
             )}
 
-            {step === 0 && (
-              <section className="shell-panel branch-section">
-                <header className="shell-panel-header">
-                  <h2>Details</h2>
-                </header>
+            <section className="shell-panel branch-section">
+              <header className="shell-panel-header">
+                <h2>Details</h2>
+              </header>
                 <div className="branch-section-body branch-grid branch-grid--two">
                   <label className="branch-field">
                     <span>Branch name <span className="branch-required" aria-hidden="true">{'*'}</span></span>
@@ -375,9 +374,8 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                   </label>
                 </div>
               </section>
-            )}
 
-            {step === 1 && (
+            {step >= 1 && (
               <section className="shell-panel branch-section">
                 <header className="shell-panel-header">
                   <h2><Clock3 size={14} aria-hidden="true" />Opening hours</h2>
@@ -443,7 +441,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </section>
             )}
 
-            {step === 2 && (
+            {step >= 2 && (
               <section className="shell-panel branch-section">
                 <header className="shell-panel-header">
                   <h2><MapPin size={14} aria-hidden="true" />Special dates</h2>
