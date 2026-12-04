@@ -1095,8 +1095,8 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
 function ProductSearch({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
   return (
     <label className="product-search">
-      <span className="visually-hidden">Search {label}</span>
-      <span className="product-search-control"><Search size={16} aria-hidden="true" /><input id={`search-${label.replace(/\s+/g, '-')}`} name={`search-${label.replace(/\s+/g, '-')}`} type="search" value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span>
+      <span className="product-search-label">Search</span>
+      <span className="product-search-control"><Search size={16} aria-hidden="true" /><input id={`search-${label.replace(/\s+/g, '-')}`} name={`search-${label.replace(/\s+/g, '-')}`} type="search" aria-label={`Search ${label}`} value={value} placeholder={`Search ${label}`} onChange={(event) => onChange(event.target.value)} /></span>
     </label>
   );
 }
