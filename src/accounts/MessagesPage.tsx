@@ -72,15 +72,17 @@ export default function MessagesPage() {
         <PageTabs idPrefix="message-service" ariaLabel="Message service sections" options={(Object.keys(tabLabels) as MessageTab[]).map((key) => ({ value: key, label: tabLabels[key] }))} value={tab} onChange={(key) => { setTab(key); setShowColumnMenu(false); clearFilters(); }} />
 
         <div id="message-service-panel" aria-labelledby={`message-service-tab-${tab}`} role="tabpanel">
-        <div className="clients-filters accounts-list-filters message-filters">
-          <label className="clients-search accounts-search"><span className="visually-hidden">Search {tabEmptyLabels[tab]}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search ${tabEmptyLabels[tab]}`} onChange={(event) => setSearch(event.target.value)} /></span></label>
-          {(tab === 'logs' || tab === 'messages' || tab === 'segments') && <label htmlFor="messages-start-date">Start date<DatePicker id="messages-start-date" value={startDate} onChange={setStartDate} /></label>}
-          {(tab === 'logs' || tab === 'messages' || tab === 'segments') && <label htmlFor="messages-end-date">End date<DatePicker id="messages-end-date" value={endDate} onChange={setEndDate} /></label>}
+        <div className="clients-filters accounts-list-filters message-filters accounts-compact-filters">
+          <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label={`Search ${tabEmptyLabels[tab]}`} value={search} placeholder={`Search ${tabEmptyLabels[tab]}`} onChange={(event) => setSearch(event.target.value)} /></span></label>
+          {(tab === 'logs' || tab === 'messages' || tab === 'segments') && <label className="accounts-filter-date" htmlFor="messages-start-date"><span>Start date</span><DatePicker id="messages-start-date" value={startDate} onChange={setStartDate} /></label>}
+          {(tab === 'logs' || tab === 'messages' || tab === 'segments') && <label className="accounts-filter-date" htmlFor="messages-end-date"><span>End date</span><DatePicker id="messages-end-date" value={endDate} onChange={setEndDate} /></label>}
           {(tab === 'logs' || tab === 'messages') && <PopupSelect ariaLabel="Message type filter" label="Type" value="" options={[{ value: '', label: 'Types unavailable' }]} onChange={() => undefined} floatingMenu disabled />}
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
-          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls={`message-${tab}-columns`}>
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
+          <div className="accounts-filter-actions">
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
+            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls={`message-${tab}-columns`}>
+              <TableColumnsSplit size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id={`message-${tab}-columns`}>
           {columns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visible.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}

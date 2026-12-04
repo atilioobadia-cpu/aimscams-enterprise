@@ -1,19 +1,85 @@
-.message-template-fields label {
+.message-credit-summary { display: flex; gap: var(--space-3); padding: var(--space-2) 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+
+.clients-filters.accounts-list-filters.accounts-compact-filters {
+  grid-template-columns: repeat(3, minmax(0, 320px));
+  gap: 0;
+  padding: var(--space-2);
+  background: var(--color-surface);
+}
+
+.accounts-compact-filters .clients-search.accounts-search,
+.accounts-compact-filters .ui-popup-select {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-1);
-  margin-bottom: 0;
+  grid-template-columns: 104px minmax(0, 1fr);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.message-template-fields input,
-.message-template-fields .ui-popup-select {
-  width: 100%;
+.accounts-compact-filters .accounts-filter-label,
+.accounts-compact-filters .ui-popup-select-label {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.accounts-compact-filters .clients-search-field,
+.accounts-compact-filters .ui-popup-select-control {
+  width: auto;
   min-width: 0;
+  height: var(--control-height);
+  margin: var(--space-1);
+  border: 1px solid var(--color-border-strong);
 }
 
-@media (max-width: 40rem) {
-  .message-template-fields {
+.accounts-compact-filters .clients-search-field input {
+  height: 100%;
+  border: 0;
+  outline: 0;
+}
+
+.accounts-compact-filters .accounts-filter-date {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.accounts-compact-filters .accounts-filter-date > span {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.accounts-compact-filters .accounts-filter-date .ui-date-picker {
+  width: auto;
+  min-width: 0;
+  margin: var(--space-1);
+}
+
+.accounts-compact-filters .accounts-filter-date .ui-date-picker-trigger {
+  height: var(--control-height);
+}
+
+.accounts-compact-filters .accounts-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+@media (max-width: 900px) {
+  .clients-filters.accounts-list-filters.accounts-compact-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .clients-filters.accounts-list-filters.accounts-compact-filters {
     grid-template-columns: minmax(0, 1fr);
   }
 }
