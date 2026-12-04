@@ -457,10 +457,12 @@ public sealed class TransactionPostingService(
         return TransactionResult.Ok(reversal);
     }
 
-    public async Task<IReadOnlyList<LoanDisbursementReportRow>> GetLoanDisbursementsAsync(
-        BranchScope scope, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task<LoanDisbursementReportPage> GetLoanDisbursementsAsync(
+        BranchScope scope, DateOnly from, DateOnly to, int page, int pageSize, CancellationToken cancellationToken)
     {
         if (from > to) throw new ArgumentException("The start date must not be after the end date.");
+        if (page < 1 || pageSize is < 1 or > 500 || (long)(page - 1) * pageSize > int.MaxValue)
+            throw new ArgumentException("Invalid page or page size.");
 
         var transactions = ApplyBranchScope(
             db.FinancialTransactions.AsNoTracking().Where(transaction =>
@@ -472,13 +474,17 @@ public sealed class TransactionPostingService(
                 transaction.ValueDate >= from && transaction.ValueDate <= to),
             scope);
 
-        return await transactions.OrderBy(transaction => transaction.ValueDate)
+        var total = await transactions.LongCountAsync(cancellationToken);
+        var rows = await transactions.OrderBy(transaction => transaction.ValueDate)
             .ThenBy(transaction => transaction.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(transaction => new LoanDisbursementReportRow(
                 transaction.Id, transaction.Number, transaction.LoanAccountId!.Value,
                 transaction.ValueDate, transaction.Currency, transaction.LoanPrincipalMinorUnits,
                 transaction.LoanManagementFeeMinorUnits))
             .ToListAsync(cancellationToken);
+        return new LoanDisbursementReportPage(rows, total, page, pageSize);
     }
 
     public async Task<IReadOnlyList<TransactionView>> ListAsync(

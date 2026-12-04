@@ -34,10 +34,14 @@ public class LoanDisbursementReportTests
 
         var service = new TransactionPostingService(db, TimeProvider.System);
         var scope = new BranchScope(institution, Guid.NewGuid(), false, [branch]);
-        var rows = await service.GetLoanDisbursementsAsync(scope, date, date, CancellationToken.None);
+        var first = await service.GetLoanDisbursementsAsync(scope, date, date, 1, 500, CancellationToken.None);
+        var second = await service.GetLoanDisbursementsAsync(scope, date, date, 2, 500, CancellationToken.None);
 
-        Assert.Equal(501, rows.Count);
-        Assert.All(rows, row => Assert.Equal(100, row.PrincipalMinorUnits));
+        Assert.Equal(501, first.Total);
+        Assert.Equal(500, first.Rows.Count);
+        Assert.Single(second.Rows);
+        Assert.Equal(501, first.Rows.Concat(second.Rows).Select(row => row.Id).Distinct().Count());
+        Assert.All(first.Rows.Concat(second.Rows), row => Assert.Equal(100, row.PrincipalMinorUnits));
     }
 
     [Fact]
@@ -50,7 +54,7 @@ public class LoanDisbursementReportTests
         var scope = new BranchScope(Guid.NewGuid(), Guid.NewGuid(), true, []);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.GetLoanDisbursementsAsync(
-            scope, new DateOnly(2026, 2, 1), new DateOnly(2026, 1, 31), CancellationToken.None));
+            scope, new DateOnly(2026, 2, 1), new DateOnly(2026, 1, 31), 1, 100, CancellationToken.None));
     }
 
     [Fact]
@@ -74,12 +78,31 @@ public class LoanDisbursementReportTests
         var service = new TransactionPostingService(db, TimeProvider.System);
         var scope = new BranchScope(institution, Guid.NewGuid(), false, [branch]);
 
-        var row = Assert.Single(await service.GetLoanDisbursementsAsync(scope, date, date, CancellationToken.None));
+        var result = await service.GetLoanDisbursementsAsync(scope, date, date, 1, 100, CancellationToken.None);
+        var row = Assert.Single(result.Rows);
 
         Assert.Equal(accountId, row.LoanAccountId);
         Assert.Equal(date, row.ValueDate);
         Assert.Equal("TZS", row.Currency);
         Assert.Equal(12345, row.PrincipalMinorUnits);
         Assert.Equal(125, row.ManagementFeeMinorUnits);
+    }
+
+    [Theory]
+    [InlineData(0, 100)]
+    [InlineData(1, 0)]
+    [InlineData(1, 501)]
+    [InlineData(int.MaxValue, 500)]
+    public async Task Rejects_invalid_pagination(int page, int pageSize)
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var service = new TransactionPostingService(db, TimeProvider.System);
+        var scope = new BranchScope(Guid.NewGuid(), Guid.NewGuid(), true, []);
+        var date = new DateOnly(2026, 1, 1);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.GetLoanDisbursementsAsync(scope, date, date, page, pageSize, CancellationToken.None));
     }
 }

@@ -204,6 +204,12 @@ public sealed record TransactionResult(
     public static TransactionResult Fail(string error, int statusCode = 400) => new(null, error, statusCode);
 }
 
+public sealed record LoanDisbursementReportPage(
+    IReadOnlyList<LoanDisbursementReportRow> Rows,
+    long Total,
+    int Page,
+    int PageSize);
+
 public sealed record LoanDisbursementReportRow(
     Guid Id,
     string TransactionNumber,
