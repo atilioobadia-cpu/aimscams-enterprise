@@ -86,7 +86,7 @@ test('registration options drive policies, branches, groups and identifier previ
   await expect(group.menu.getByRole('option', { name: 'Synthetic group two', exact: true })).toBeVisible();
   await group.menu.getByRole('option', { name: 'Synthetic group one', exact: true }).click();
 
-  await expect(clientDialog.getByLabel('Member ID')).toHaveText('SYN-M-001');
+  await expect(clientDialog.getByLabel('Member ID')).toHaveCount(0);
   await expect(clientDialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
   await expect(clientDialog.getByLabel('Reference number')).toHaveAttribute('readonly', '');
 
@@ -109,7 +109,7 @@ test('registration options drive policies, branches, groups and identifier previ
   await expect(groupDialog.getByRole('combobox', { name: /^Group name:/ })).toHaveCount(0);
 });
 
-test('individual registration uses a gated accordion and advances by completed section', async ({ page }) => {
+test('individual registration follows group field layout and gates accordion progress', async ({ page }) => {
   await preparePage(page);
   await page.getByRole('button', { name: 'Add Client' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add Client' });
@@ -124,11 +124,11 @@ test('individual registration uses a gated accordion and advances by completed s
   const dateLabel = await dialog.locator('label[for="client-joining-date"] .client-preview-field-label').boundingBox();
   const dateControl = await dialog.locator('#client-joining-date').boundingBox();
   if (!dateLabel || !dateControl) throw new Error('Membership date field is not visible.');
-  expect(dateControl.y).toBeGreaterThan(dateLabel.y);
+  expect(dateControl.x).toBeGreaterThan(dateLabel.x);
   const referenceLabel = await dialog.getByText('Reference number', { exact: true }).boundingBox();
   const referenceControl = await dialog.getByLabel('Reference number').boundingBox();
   if (!referenceLabel || !referenceControl) throw new Error('Reference number field is not visible.');
-  expect(referenceControl.y).toBeGreaterThan(referenceLabel.y);
+  expect(referenceControl.x).toBeGreaterThan(referenceLabel.x);
 
   await fillIndividualRequirements(page, dialog);
   await expect(dialog.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();

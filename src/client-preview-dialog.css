@@ -192,13 +192,6 @@
   transform: rotate(180deg);
 }
 
-.client-individual-registration-wizard .client-preview-fields:not([hidden]) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4) var(--space-4);
-  padding: var(--space-3) var(--space-2);
-  border: 0;
-}
-
 .client-individual-registration-wizard .client-preview-fields legend {
   position: absolute;
   width: 1px;
@@ -209,94 +202,6 @@
   white-space: nowrap;
   clip-path: inset(50%);
 }
-
-.client-registration-wizard.client-individual-registration-wizard .client-preview-fields > :is(label, .ui-form-select-row, .client-preview-phone-field) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 5px;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  color: var(--color-text);
-}
-
-.client-individual-registration-wizard .client-preview-field-label,
-.client-individual-registration-wizard .ui-form-select-label {
-  min-height: 16px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.client-individual-registration-wizard .client-preview-fields input,
-.client-individual-registration-wizard .client-preview-fields select,
-.client-individual-registration-wizard .client-preview-fields .ui-popup-select-control,
-.client-individual-registration-wizard .client-preview-fields .ui-date-picker-trigger {
-  box-sizing: border-box;
-  width: 100%;
-  height: 32px;
-  min-height: 32px;
-  margin: 0;
-  padding: 3px 7px;
-  border: 1px solid #777;
-  border-radius: 0;
-  background: var(--color-input);
-  color: var(--color-text);
-  font-size: var(--font-size-small);
-}
-
-.client-individual-registration-wizard .client-preview-fields .ui-popup-select-control,
-.client-individual-registration-wizard .client-preview-fields .ui-date-picker {
-  width: 100%;
-  margin: 0;
-}
-
-.client-individual-registration-wizard .client-preview-fields .ui-popup-select-trigger {
-  padding: 0 7px;
-  font-size: var(--font-size-small);
-}
-
-.client-individual-registration-wizard .client-preview-fields .ui-date-picker-trigger {
-  justify-content: space-between;
-}
-
-.client-individual-registration-wizard .client-preview-fields .client-preview-generated-id {
-  grid-column: 1 / -1;
-}
-
-.client-individual-registration-wizard .client-preview-generated-id {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 11px;
-}
-
-.client-individual-registration-wizard .client-preview-generated-id output {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.client-individual-registration-wizard .client-preview-phone-controls {
-  display: grid;
-  grid-template-columns: minmax(110px, 0.4fr) minmax(0, 0.6fr);
-  gap: var(--space-2);
-  min-width: 0;
-  padding: 0;
-}
-
-.client-individual-registration-wizard .client-preview-phone-controls > input {
-  width: 100%;
-}
-
 .client-registration-sections .client-wizard-section-actions {
   display: flex;
   justify-content: flex-end;
@@ -319,15 +224,4 @@
 .client-preview-dialog.client-form-dialog.client-individual-registration-wizard {
   height: fit-content;
   max-height: calc(100dvh - 24px);
-}
-
-@media (max-width: 700px) {
-  .client-individual-registration-wizard .client-preview-fields:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .client-individual-registration-wizard .client-preview-fields .client-preview-generated-id {
-    grid-column: auto;
-  }
 }
