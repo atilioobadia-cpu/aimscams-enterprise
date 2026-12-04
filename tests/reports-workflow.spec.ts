@@ -38,6 +38,22 @@ test('configured reports can be downloaded after loading', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
 });
 
+test('savings report can retry after a lookup failure', async ({ page }) => {
+  await mockSignedIn(page);
+  let clientRequests = 0;
+  await page.route('**/api/access/savings-accounts', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/clients', (route) => {
+    clientRequests += 1;
+    return clientRequests === 1 ? route.fulfill({ status: 500 }) : route.fulfill({ json: [] });
+  });
+  await page.route('**/api/settings/savings-products', (route) => route.fulfill({ json: [] }));
+  await page.goto('/reports/saving/Saving');
+  await expect(page.getByText('Could not load report details.')).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('No rows match this report.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+});
+
 test('journal book shows persisted journal lines and exports the visible rows', async ({ page }) => {
   await mockSignedIn(page);
   await mockTransactionApi(page, {

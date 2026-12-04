@@ -42,6 +42,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   const [loading, setLoading] = useState(Boolean(dataEndpoint));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [filterDraft, setFilterDraft] = useState<Record<string, string>>({});
   const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>({});
   const [appliedStartDate, setAppliedStartDate] = useState('');
@@ -98,7 +99,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [dataEndpoint, relatedLookups]);
+  }, [dataEndpoint, relatedLookups, reloadToken]);
 
   function getFilterOptions(field: string) {
     const values = [...new Set(records.map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -178,7 +179,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             <tbody>
               {loading ? <tr><td colSpan={cellCount}><LoadingState label="Loading report rows" /></td></tr>
                 : forbidden ? <tr><td colSpan={cellCount}><ForbiddenState /></td></tr>
-                  : loadError ? <tr><td colSpan={cellCount}><ErrorState message={loadError} /></td></tr>
+                  : loadError ? <tr><td colSpan={cellCount}><ErrorState message={loadError} onRetry={() => setReloadToken((token) => token + 1)} /></td></tr>
                     : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No report data is configured for this view.</td></tr>
                       : visibleRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No rows match this report.</td></tr>
                         : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
