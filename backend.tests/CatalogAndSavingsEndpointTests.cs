@@ -49,15 +49,25 @@ public class CatalogAndSavingsEndpointTests
         Assert.Single(ledgers);
         Assert.Equal(ledgerId, ledgers[0].Id);
         var endpoint = $"/api/settings/loan-products/{productId}/management-fee";
+        using var snapshotScope = app.Services.CreateScope();
+        var initialVersion = (await snapshotScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
+            .LoanProducts.AsNoTracking().SingleAsync(item => item.Id == productId)).UpdatedAt;
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
-            new { ratePercent = 101m, ledgerId })).StatusCode);
+            new { ratePercent = 101m, ledgerId, expectedUpdatedAt = initialVersion })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
-            new { ratePercent = 5m, ledgerId = Guid.NewGuid() })).StatusCode);
-
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId = Guid.NewGuid(), expectedUpdatedAt = initialVersion })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
             new { ratePercent = 5m, ledgerId })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync(endpoint,
-            new { ratePercent = (decimal?)null, ledgerId = (Guid?)null })).StatusCode);
+
+        var configured = await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId, expectedUpdatedAt = initialVersion });
+        Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
+        var configuredVersion = await configured.Content.ReadFromJsonAsync<ManagementFeeConfigurationResult>();
+        Assert.NotNull(configuredVersion);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 8m, ledgerId, expectedUpdatedAt = initialVersion })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = (decimal?)null, ledgerId = (Guid?)null, expectedUpdatedAt = configuredVersion.UpdatedAt })).StatusCode);
 
         using var verify = app.Services.CreateScope();
         var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();

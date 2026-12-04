@@ -348,13 +348,14 @@ test.describe('System form coverage', () => {
     let managementFeeBody: Record<string, unknown> | null = null;
     await page.route('**/api/settings/loan-products/loan-product-1/management-fee', async (route) => {
       managementFeeBody = route.request().postDataJSON() as Record<string, unknown>;
-      return route.fulfill({ status: 204 });
+      return route.fulfill({ json: { updatedAt: '2026-12-04T09:01:00Z' } });
     });
     await page.route(
       (url) => url.pathname === '/api/settings/loan-products/loan-product-1',
       async (route) => {
         if (route.request().method() === 'GET') return route.fulfill({ json: {
           ...loanProduct,
+          updatedAt: '2026-12-04T09:00:00Z',
           managementFeeRatePercent: 5,
           managementFeeLedgerId: 'income-ledger-1',
           charges: [{ id: 'charge-1', chargeName: 'Synthetic fee', chargeFeeType: 'Percentage', component: 'Loan Amount', value: 5, paymentMode: 'Payment Upon Processing And Disbursement' }],
@@ -374,7 +375,12 @@ test.describe('System form coverage', () => {
     await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
     await expect(page.getByText('Management fee configuration saved.')).toBeVisible();
     await expect.poll(() => managementFeeBody).not.toBeNull();
-    expect(managementFeeBody).toMatchObject({ ratePercent: 7.5, ledgerId: 'income-ledger-1' });
+    expect(managementFeeBody).toMatchObject({ ratePercent: 7.5, ledgerId: 'income-ledger-1', expectedUpdatedAt: '2026-12-04T09:00:00Z' });
+    await editForm.getByRole('spinbutton', { name: 'Fee percentage' }).fill('8');
+    await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
+    await expect.poll(() => managementFeeBody).toMatchObject({
+      ratePercent: 8, ledgerId: 'income-ledger-1', expectedUpdatedAt: '2026-12-04T09:01:00Z',
+    });
     await editForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic edited loan product');
     await editForm.getByRole('button', { name: 'Save', exact: true }).click();
 

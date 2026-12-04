@@ -180,6 +180,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(p => p.LoanType).HasMaxLength(64);
             entity.Property(p => p.ManagementFeeRatePercent).IsConcurrencyToken();
             entity.Property(p => p.ManagementFeeLedgerId).IsConcurrencyToken();
+            entity.Property(p => p.UpdatedAt).IsConcurrencyToken();
             entity.Property(p => p.TenureUnit).HasMaxLength(16);
             entity.Property(p => p.InterestRateType).HasMaxLength(16);
             entity.Property(p => p.InterestRateCalculationMethod).HasMaxLength(64);

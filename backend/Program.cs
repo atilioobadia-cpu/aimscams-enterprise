@@ -1485,8 +1485,8 @@ app.MapPut("/api/settings/loan-products/{id:guid}/management-fee", async (
     if (user is null) return Results.Forbid();
     try
     {
-        await service.ConfigureManagementFeeAsync(user.InstitutionId, user.Id, id, input, cancellationToken);
-        return Results.NoContent();
+        var result = await service.ConfigureManagementFeeAsync(user.InstitutionId, user.Id, id, input, cancellationToken);
+        return Results.Ok(result);
     }
     catch (DbUpdateConcurrencyException)
     {

@@ -13,5 +13,6 @@ public sealed class ManagementFeeConfiguration
     public DateTimeOffset OccurredAt { get; set; }
 }
 
-public sealed record ManagementFeeConfigurationRequest(decimal? RatePercent, Guid? LedgerId);
+public sealed record ManagementFeeConfigurationRequest(decimal? RatePercent, Guid? LedgerId, DateTimeOffset? ExpectedUpdatedAt);
+public sealed record ManagementFeeConfigurationResult(DateTimeOffset UpdatedAt);
 public sealed record ManagementFeeLedgerOption(Guid Id, string Code, string Name);

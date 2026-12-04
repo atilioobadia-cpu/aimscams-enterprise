@@ -80,18 +80,25 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
     }
 
-    public async Task ConfigureManagementFeeAsync(
+    public async Task<ManagementFeeConfigurationResult> ConfigureManagementFeeAsync(
         Guid institutionId, Guid actorUserId, Guid productId,
         ManagementFeeConfigurationRequest request, CancellationToken cancellationToken)
     {
+        if (request.ExpectedUpdatedAt is null)
+            throw new ArgumentException("Reload the product before changing management fee terms.");
         await ValidateManagementFeeAsync(institutionId, request.RatePercent, request.LedgerId, cancellationToken);
         var product = await db.LoanProducts.SingleOrDefaultAsync(
             item => item.Id == productId && item.InstitutionId == institutionId, cancellationToken);
         if (product is null) throw new InvalidOperationException("Loan product not found.");
+        if (product.UpdatedAt != request.ExpectedUpdatedAt)
+            throw new DbUpdateConcurrencyException("Management fee terms may have changed.");
         if (product.ManagementFeeRatePercent == request.RatePercent &&
-            product.ManagementFeeLedgerId == request.LedgerId) return;
+            product.ManagementFeeLedgerId == request.LedgerId) return new(product.UpdatedAt);
 
-        var occurredAt = DateTimeOffset.UtcNow;
+        var now = DateTimeOffset.UtcNow;
+        var occurredAt = new DateTimeOffset(now.Ticks - now.Ticks % 10, TimeSpan.Zero);
+        if (occurredAt <= product.UpdatedAt)
+            occurredAt = new DateTimeOffset(product.UpdatedAt.UtcTicks - product.UpdatedAt.UtcTicks % 10 + 10, TimeSpan.Zero);
         db.ManagementFeeConfigurations.Add(new ManagementFeeConfiguration
         {
             Id = Guid.NewGuid(),
@@ -108,6 +115,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         product.ManagementFeeLedgerId = request.LedgerId;
         product.UpdatedAt = occurredAt;
         await db.SaveChangesAsync(cancellationToken);
+        return new(product.UpdatedAt);
     }
 
     public async Task<IReadOnlyList<ManagementFeeLedgerOption>> ListManagementFeeLedgersAsync(

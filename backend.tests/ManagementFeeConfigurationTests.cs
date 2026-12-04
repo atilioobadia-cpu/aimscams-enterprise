@@ -20,15 +20,16 @@ public class ManagementFeeConfigurationTests
         staleDb.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
         staleDb.LoanProducts.Add(new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Product" });
         await staleDb.SaveChangesAsync();
+        var initialVersion = (await staleDb.LoanProducts.SingleAsync()).UpdatedAt;
         await using var otherDb = new EnterpriseDbContext(options);
         var otherService = new LoanProductService(otherDb);
         await otherService.ConfigureManagementFeeAsync(institutionId, Guid.NewGuid(), productId,
-            new ManagementFeeConfigurationRequest(5m, ledgerId), CancellationToken.None);
+            new ManagementFeeConfigurationRequest(5m, ledgerId, initialVersion), CancellationToken.None);
 
         var staleService = new LoanProductService(staleDb);
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
             staleService.ConfigureManagementFeeAsync(institutionId, Guid.NewGuid(), productId,
-                new ManagementFeeConfigurationRequest(8m, ledgerId), CancellationToken.None));
+                new ManagementFeeConfigurationRequest(8m, ledgerId, initialVersion), CancellationToken.None));
         await using var verifyDb = new EnterpriseDbContext(options);
         Assert.Equal(5m, (await verifyDb.LoanProducts.SingleAsync()).ManagementFeeRatePercent);
     }

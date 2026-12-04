@@ -40,6 +40,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [charges, setCharges] = useState<unknown[]>([]);
   const [managementFeeRate, setManagementFeeRate] = useState('');
   const [managementFeeLedgerId, setManagementFeeLedgerId] = useState('');
+  const [managementFeeVersion, setManagementFeeVersion] = useState<string | null>(null);
   const [managementFeeLedgers, setManagementFeeLedgers] = useState<ManagementFeeLedgerOption[]>([]);
   const [loadingManagementFeeLedgers, setLoadingManagementFeeLedgers] = useState(true);
   const [managementFeeLedgerError, setManagementFeeLedgerError] = useState<string | null>(null);
@@ -138,6 +139,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         setName(data.name || '');
         setManagementFeeRate(data.managementFeeRatePercent == null ? '' : String(data.managementFeeRatePercent));
         setManagementFeeLedgerId(data.managementFeeLedgerId || '');
+        setManagementFeeVersion(typeof data.updatedAt === 'string' ? data.updatedAt : null);
         setStatus(data.status || 'Active');
         setLoanType(data.loanType || '');
         setMinLoanAmount(String(data.minimumLoanAmount ?? 0));
@@ -255,6 +257,10 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       show('Save the loan product before configuring its management fee.', 'error');
       return;
     }
+    if (!managementFeeVersion) {
+      show('Reload the loan product before configuring its management fee.', 'error');
+      return;
+    }
     const rate = managementFeeRate.trim() === '' ? null : Number(managementFeeRate);
     if (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
       show('Enter a management fee percentage from 0 to 100.', 'error');
@@ -270,12 +276,19 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
-        body: JSON.stringify({ ratePercent: rate, ledgerId: managementFeeLedgerId || null }),
+        body: JSON.stringify({ ratePercent: rate, ledgerId: managementFeeLedgerId || null, expectedUpdatedAt: managementFeeVersion }),
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error?.message || 'Management fee configuration could not be saved.');
       }
+      setManagementFeeVersion(null);
+      const result: unknown = await response.json().catch(() => null);
+      if (typeof result !== 'object' || result === null || !('updatedAt' in result) || typeof result.updatedAt !== 'string') {
+        setManagementFeeVersion(null);
+        throw new Error('Fee saved, but the updated version could not be read. Reload the product.');
+      }
+      setManagementFeeVersion(result.updatedAt);
       show('Management fee configuration saved.', 'success');
     } catch (error) {
       show(error instanceof Error ? error.message : 'Management fee configuration could not be saved.', 'error');
