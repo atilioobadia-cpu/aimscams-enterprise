@@ -7,6 +7,19 @@ import {
   reconciliationFixture,
 } from './helpers/transaction-fixtures';
 
+test('pending applications report excludes other statuses', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/access/loan-applications', (route) => route.fulfill({
+    json: [
+      { id: 'pending-1', memberName: 'Pending member', status: ' pending ' },
+      { id: 'approved-1', memberName: 'Approved member', status: 'APPROVED' },
+    ],
+  }));
+  await page.goto('/reports/loan/PendingLoanApplications');
+  await expect(page.getByRole('row', { name: /Pending member/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Approved member/ })).toHaveCount(0);
+});
+
 test('savings report does not present incomplete rows when a lookup fails', async ({ page }) => {
   await mockSignedIn(page);
   await page.route('**/api/access/savings-accounts', (route) => route.fulfill({

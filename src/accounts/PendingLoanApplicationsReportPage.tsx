@@ -1,9 +1,13 @@
 import ReportPage from './ReportPage';
 
+const isPendingApplication = (record: Record<string, unknown>) =>
+  String(record.status ?? '').trim().toLocaleUpperCase() === 'PENDING';
+
 export default function PendingLoanApplicationsReportPage() {
   return <ReportPage
     title="Pending Loan Applications"
     dataEndpoint="/api/access/loan-applications"
+    recordPredicate={isPendingApplication}
     filters={["Application status", "Application stage", "Product name", "Submit", "Clear"]}
     columns={[
       "Created date",
