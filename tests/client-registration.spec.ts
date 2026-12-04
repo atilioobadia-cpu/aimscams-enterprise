@@ -297,7 +297,7 @@ test('registration dialogs fit 320px, stay fixed and keep keyboard focus', async
   expect(movedBox?.x).toBe(box.x);
   expect(movedBox?.y).toBe(box.y);
 
-  await expect(dialog.locator('.ui-form-select-row').first()).toHaveCSS('height', '32px');
+  await expect(dialog.locator('.ui-form-select-row .ui-popup-select-control').first()).toHaveCSS('height', '32px');
   await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toHaveCSS('height', '32px');
   const branchTrigger = page.getByRole('combobox', { name: /^Branch name \*:/ });
   await dialog.getByLabel('Reference number').focus();
