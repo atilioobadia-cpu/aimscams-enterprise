@@ -569,11 +569,13 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
         </div>
       )}
       {actionError && <p className="import-inline-error" role="alert">{actionError}</p>}
-      <div className="clients-filters accounts-list-filters import-list-filters">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search {singular.toLowerCase()} imports</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search ${singular.toLowerCase()} imports`} onChange={(event) => setSearch(event.target.value)} /></span></label>
+      <div className="clients-filters accounts-list-filters import-list-filters accounts-compact-filters">
+        <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label={`Search ${singular.toLowerCase()} imports`} value={search} placeholder={`Search ${singular.toLowerCase()} imports`} onChange={(event) => setSearch(event.target.value)} /></span></label>
         <PopupSelect ariaLabel="Import status filter" label="Status" value={status} options={STATUS_OPTIONS} onChange={setStatus} floatingMenu />
-        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatus(''); }}>Clear filters</ActionButton>
-        <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumns((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls="import-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        <div className="accounts-filter-actions">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatus(''); }}>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumns((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls="import-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        </div>
       </div>
       <ColumnVisibilityMenu open={showColumns} id="import-columns">{columns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
       <div className="loan-applications-table-wrap">
