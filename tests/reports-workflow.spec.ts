@@ -22,6 +22,25 @@ test('pending applications report excludes other statuses', async ({ page }) => 
   await expect(page.getByRole('option', { name: 'APPROVED' })).toHaveCount(0);
 });
 
+test('applying report filters returns results to the first page', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/access/loan-applications', (route) => route.fulfill({
+    json: Array.from({ length: 25 }, (_, index) => ({
+      id: `application-${index}`,
+      memberName: `Member ${String(index + 1).padStart(2, '0')}`,
+      status: 'PENDING',
+      stage: index < 15 ? 'Review' : 'Other',
+    })),
+  }));
+  await page.goto('/reports/loan/PendingLoanApplications');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('combobox', { name: /Application stage filter/ }).click();
+  await page.getByRole('option', { name: 'Review', exact: true }).click();
+  await page.getByRole('button', { name: 'Run report' }).click();
+  await expect(page.getByRole('row', { name: /Member 01/ })).toBeVisible();
+  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+});
+
 test('savings report does not present incomplete rows when a lookup fails', async ({ page }) => {
   await mockSignedIn(page);
   await page.route('**/api/access/savings-accounts', (route) => route.fulfill({

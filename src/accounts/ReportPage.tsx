@@ -54,7 +54,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     const recordDate = String(record[dateField] ?? '').slice(0, 10);
     return Boolean(recordDate) && (!appliedStartDate || recordDate >= appliedStartDate) && (!appliedEndDate || recordDate <= appliedEndDate);
   }), [records, appliedFilters, appliedStartDate, appliedEndDate, dateField, recordPredicate]);
-  const { pagination, visibleRows, page, pageSize } = usePagedRows(filteredRecords, title, 'report rows');
+  const { pagination, visibleRows, page, pageSize, setPage } = usePagedRows(filteredRecords, title, 'report rows');
   const exportColumns = cols.filter((column) => visibleColumns.has(column));
   const cellCount = exportColumns.length + 1;
 
@@ -122,6 +122,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setAppliedFilters({});
     setAppliedStartDate('');
     setAppliedEndDate('');
+    setPage(1);
   }
 
   function cellText(record: ReportRecord, column: string) {
@@ -167,7 +168,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
           {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>}
-          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); }}>Run report</ActionButton>
+          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); setPage(1); }}>Run report</ActionButton>
           </div>
         </div>
         {cols.length > 0 && <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
