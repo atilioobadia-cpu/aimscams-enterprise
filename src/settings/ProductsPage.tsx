@@ -1002,7 +1002,7 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error?.error || `Failed to ${creating ? 'create' : 'update'} charge.`);
+        throw new Error(error?.message || error?.error || `Failed to ${creating ? 'create' : 'update'} charge.`);
       }
       show(creating ? 'Charge created.' : 'Charge updated.', 'success');
       setDialog(null);

@@ -17,6 +17,38 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class CatalogAndSavingsEndpointTests
 {
+    [Fact]
+    public async Task Creating_a_charge_requires_an_explicit_product_in_the_same_institution()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var otherProductId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.create");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.AddRange(
+                new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Synthetic product" },
+                new LoanProduct { Id = otherProductId, InstitutionId = Guid.NewGuid(), Name = "Other institution" });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { chargeName = "Synthetic fee" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = otherProductId, chargeName = "Synthetic fee" })).StatusCode);
+        var created = await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = "Synthetic fee" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var verifyScope = app.Services.CreateScope();
+        var saved = await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().LoanProductCharges.SingleAsync();
+        Assert.Equal(productId, saved.LoanProductId);
+    }
+
     private static WebApplicationFactory<Program> CreateApp(string database) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {

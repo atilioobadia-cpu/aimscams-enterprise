@@ -1369,12 +1369,17 @@ app.MapPost("/api/settings/charges", async (HttpContext context, [FromBody] Loan
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.create", cancellationToken);
     if (user is null) return Results.Forbid();
-    // Need a loan product ID - use the first one or require it
-    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var product = await db.LoanProducts.FirstOrDefaultAsync(p => p.InstitutionId == user.InstitutionId, cancellationToken);
-    if (product is null) return Results.BadRequest(new { error = "No loan product found. Create a loan product first." });
-    var created = await service.CreateAsync(user.InstitutionId, product.Id, input, cancellationToken);
-    return Results.Created($"/api/settings/charges/{created.Id}", created);
+    if (input.LoanProductId == Guid.Empty)
+        return Results.BadRequest(new { message = "Select a loan product for this charge." });
+    try
+    {
+        var created = await service.CreateAsync(user.InstitutionId, input.LoanProductId, input, cancellationToken);
+        return Results.Created($"/api/settings/charges/{created.Id}", created);
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.BadRequest(new { message = "The selected loan product is unavailable." });
+    }
 }).RequireAuthorization();
 
 app.MapPut("/api/settings/charges/{id:guid}", async (HttpContext context, Guid id, [FromBody] LoanProductCharge input, [FromServices] ChargeService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
