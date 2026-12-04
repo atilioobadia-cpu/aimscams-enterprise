@@ -41,12 +41,16 @@ type ProductField = {
 type ProductDraft = Record<string, string | number>;
 type RecordDialogState<T extends ProductRow> = { mode: 'view' | 'edit' | 'create'; record: T };
 type ChargeDraft = {
+  loanProductId: string;
   chargeName: string;
   chargeFeeType: string;
   generalLedgerCode: string;
   taxRates: string;
 };
 type ChargeEditorOptions = {
+  productOptions: SearchableOption[];
+  productsLoading: boolean;
+  productsUnavailable: boolean;
   ledgerOptions: SearchableOption[];
   taxRateOptions: SearchableOption[];
   ledgersLoading: boolean;
@@ -164,11 +168,12 @@ const interestRateFields: readonly ProductField[] = [
 const CHARGE_TYPE_OPTIONS = ['Fee', 'Penalty'] as const;
 
 function emptyChargeDraft(): ChargeDraft {
-  return { chargeName: '', chargeFeeType: '', generalLedgerCode: '', taxRates: '' };
+  return { loanProductId: '', chargeName: '', chargeFeeType: '', generalLedgerCode: '', taxRates: '' };
 }
 
 function chargeDraftFromRecord(record: ProductRow): ChargeDraft {
   return {
+    loanProductId: String(record.loanProductId ?? ''),
     chargeName: String(record.chargeName ?? ''),
     chargeFeeType: String(record.chargeFeeType ?? record.chargeType ?? record.type ?? ''),
     generalLedgerCode: String(record.generalLedgerCode ?? ''),
@@ -417,7 +422,7 @@ function ChargeEditorDialog({
       footer={formMode ? (
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
-          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || (creating && (!draft.loanProductId || options.productsLoading || options.productsUnavailable))}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
         </>
       ) : (
         <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
@@ -434,6 +439,21 @@ function ChargeEditorDialog({
         >
           <fieldset>
             <legend>Charge details</legend>
+            {creating && <div className="product-form-field">
+              <label htmlFor={`${formId}-product`}>Loan product <span className="required-marker" aria-hidden="true">*</span></label>
+              <SearchableSelect
+                id={`${formId}-product`}
+                name="loanProductId"
+                aria-label="Loan product"
+                options={options.productOptions}
+                value={draft.loanProductId}
+                onChange={(value) => setDraft((current) => ({ ...current, loanProductId: value }))}
+                disabled={options.productsLoading || options.productsUnavailable}
+                filterOnly={!options.productsLoading && options.productOptions.length === 0}
+                emptyMessage={options.productsLoading ? 'Loading…' : options.productsUnavailable ? 'Unavailable' : 'No products'}
+                placeholder={options.productsLoading ? 'Loading…' : 'Select a loan product'}
+              />
+            </div>}
             <div className="product-form-field">
               <label htmlFor={`${formId}-charge-name`}>Charge Name <span className="required-marker" aria-hidden="true">*</span></label>
               <input
@@ -906,6 +926,9 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   const [dialog, setDialog] = useState<RecordDialogState<ProductRow> | null>(null);
   const [saving, setSaving] = useState(false);
   const [ledgerOptions, setLedgerOptions] = useState<SearchableOption[]>([]);
+  const [productOptions, setProductOptions] = useState<SearchableOption[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsUnavailable, setProductsUnavailable] = useState(false);
   const [taxRateOptions, setTaxRateOptions] = useState<SearchableOption[]>([]);
   const [ledgersLoading, setLedgersLoading] = useState(true);
   const [taxRatesLoading, setTaxRatesLoading] = useState(true);
@@ -918,6 +941,25 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
     setTaxRatesLoading(true);
     setLedgersUnavailable(false);
     setTaxRatesUnavailable(false);
+
+    void fetch('/api/settings/loan-products', { credentials: 'include', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Products unavailable');
+        const products: unknown = await response.json();
+        if (!Array.isArray(products)) throw new Error('Products unavailable');
+        const choices: SearchableOption[] = [];
+        for (const product of products) {
+          if (product && typeof product === 'object' && typeof product.id === 'string' && typeof product.name === 'string')
+            choices.push({ value: product.id, label: product.name });
+        }
+        if (!controller.signal.aborted) setProductOptions(choices);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProductsUnavailable(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProductsLoading(false);
+      });
 
     // General ledger and tax selections are displayed for documentation parity.
     // The charge API does not persist them, so they are not sent in save payloads.
@@ -986,7 +1028,7 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
       };
       // Preserve supported charge fields from the loaded record. Do not send
       // generalLedgerCode, taxRates or taxInclusive: the API does not persist them.
-      const body = mode === 'create' ? documented : {
+      const body = mode === 'create' ? { ...documented, loanProductId: draft.loanProductId } : {
         ...documented,
         component: String(charge.component ?? ''),
         value: Number(charge.value ?? 0),
@@ -1015,6 +1057,9 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   }
 
   const editorOptions: ChargeEditorOptions = {
+    productOptions,
+    productsLoading,
+    productsUnavailable,
     ledgerOptions,
     taxRateOptions,
     ledgersLoading,

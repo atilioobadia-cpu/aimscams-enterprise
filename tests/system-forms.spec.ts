@@ -572,6 +572,8 @@ test.describe('Product setup coverage', () => {
 
     await mockSignedIn(page);
     await mockChargeOptions(page);
+    await page.route((url) => url.pathname === '/api/settings/loan-products', (route) =>
+      route.fulfill({ json: [loanProduct] }));
     await page.route((url) => url.pathname === '/api/settings/charges', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: [productCharge] });
       if (route.request().method() === 'POST') {
@@ -588,6 +590,9 @@ test.describe('Product setup coverage', () => {
     await page.getByRole('button', { name: 'Add charge' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add charge' });
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+    await dialog.getByRole('combobox', { name: 'Loan product' }).click();
+    await dialog.getByRole('listitem').filter({ hasText: 'Synthetic loan product' }).click();
 
     const { menu } = await openPopupSelect(page, 'Charge Type');
     const optionNames = (await menu.getByRole('option').allTextContents()).map((name) => name.trim()).sort();
@@ -601,8 +606,8 @@ test.describe('Product setup coverage', () => {
 
     await expect(page.getByText('Charge created.')).toBeVisible();
     await expect.poll(() => createdBody).not.toBeNull();
-    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName']);
-    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee' });
+    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName', 'loanProductId']);
+    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee', loanProductId: loanProduct.id });
   });
 
   test('fee and penalties view fields, update payload, and row action keyboard navigation', async ({ page }) => {
