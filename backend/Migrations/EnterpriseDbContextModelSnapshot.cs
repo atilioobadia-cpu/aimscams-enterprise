@@ -1938,9 +1938,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<Guid?>("ManagementFeeLedgerId")
+                        .IsConcurrencyToken()
                         .HasColumnType("uuid");
 
                     b.Property<decimal?>("ManagementFeeRatePercent")
+                        .IsConcurrencyToken()
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("MaximumLoanAmount")

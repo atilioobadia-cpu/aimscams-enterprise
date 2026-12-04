@@ -261,7 +261,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       return;
     }
     if ((rate === null) !== (managementFeeLedgerId === '')) {
-      show('Select both a management fee percentage and an income ledger, or clear both to disable the fee.', 'error');
+      show('Select both a management fee percentage and an income ledger, or clear both to leave the fee unconfigured.', 'error');
       return;
     }
     setSavingManagementFee(true);
@@ -351,7 +351,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
                 floatingMenu
               />
             </div>
-            <p id="management-fee-help">Clear both fields to disable the fee. This setting does not enable posting until fee posting is available.</p>
+            <p id="management-fee-help">Clearing both fields leaves the fee unconfigured; it does not disable the legacy 5% rule. Configured fee posting is not available yet.</p>
             <ActionButton
               type="button"
               icon={<Save />}

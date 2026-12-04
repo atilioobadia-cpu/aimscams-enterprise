@@ -1462,6 +1462,10 @@ app.MapPut("/api/settings/loan-products/{id:guid}", async (HttpContext context, 
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
         return Results.NoContent();
     }
+    catch (DbUpdateConcurrencyException)
+    {
+        return Results.Conflict(new { message = "Management fee terms changed while saving. Reload the product." });
+    }
     catch (ArgumentException error)
     {
         return Results.Conflict(new { message = error.Message });
@@ -1483,6 +1487,10 @@ app.MapPut("/api/settings/loan-products/{id:guid}/management-fee", async (
     {
         await service.ConfigureManagementFeeAsync(user.InstitutionId, user.Id, id, input, cancellationToken);
         return Results.NoContent();
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        return Results.Conflict(new { message = "Management fee terms changed while saving. Reload and review them." });
     }
     catch (ArgumentException error)
     {

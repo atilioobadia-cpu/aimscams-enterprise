@@ -7,6 +7,33 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class ManagementFeeConfigurationTests
 {
     [Fact]
+    public async Task Concurrent_fee_update_rejects_stale_tracked_terms()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        await using var staleDb = new EnterpriseDbContext(options);
+        staleDb.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
+        staleDb.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+        staleDb.LoanProducts.Add(new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Product" });
+        await staleDb.SaveChangesAsync();
+        await using var otherDb = new EnterpriseDbContext(options);
+        var otherService = new LoanProductService(otherDb);
+        await otherService.ConfigureManagementFeeAsync(institutionId, Guid.NewGuid(), productId,
+            new ManagementFeeConfigurationRequest(5m, ledgerId), CancellationToken.None);
+
+        var staleService = new LoanProductService(staleDb);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            staleService.ConfigureManagementFeeAsync(institutionId, Guid.NewGuid(), productId,
+                new ManagementFeeConfigurationRequest(8m, ledgerId), CancellationToken.None));
+        await using var verifyDb = new EnterpriseDbContext(options);
+        Assert.Equal(5m, (await verifyDb.LoanProducts.SingleAsync()).ManagementFeeRatePercent);
+    }
+
+    [Fact]
     public async Task Product_update_rejects_explicit_fee_changes_instead_of_ignoring_them()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
