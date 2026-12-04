@@ -26,6 +26,8 @@ public sealed class LoanAccount
     public long DisbursedPrincipalMinorUnits { get; set; }
     public long RepaidPrincipalMinorUnits { get; set; }
     public long ManagementFeeChargedMinorUnits { get; set; }
+    public decimal? ManagementFeeRatePercent { get; set; }
+    public Guid? ManagementFeeLedgerId { get; set; }
     public DateOnly? InstallmentStartDate { get; set; }
     public int OverdueDays { get; set; }
     public string? ProvisioningStatus { get; set; }

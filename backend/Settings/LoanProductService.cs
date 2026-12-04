@@ -34,6 +34,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task<LoanProduct> CreateAsync(Guid institutionId, LoanProduct input, CancellationToken cancellationToken)
     {
+        await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
         input.Id = Guid.NewGuid();
         input.InstitutionId = institutionId;
         input.CreatedAt = DateTimeOffset.UtcNow;
@@ -46,6 +47,19 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         db.LoanProducts.Add(input);
         await db.SaveChangesAsync(cancellationToken);
         return input;
+    }
+
+    private async Task ValidateManagementFeeAsync(Guid institutionId, decimal? rate, Guid? ledgerId, CancellationToken cancellationToken)
+    {
+        if (rate is null && ledgerId is null) return;
+        if (rate is null || rate < 0 || rate > 100 || ledgerId is null)
+            throw new ArgumentException("Select an income ledger and a management fee percentage from 0 to 100.");
+        var validLedger = await (from ledger in db.CoaLedgers
+                                 join ledgerGroup in db.CoaGroups on ledger.GroupId equals ledgerGroup.Id
+                                 where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
+                                       ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && ledgerGroup.GroupType == "Income"
+                                 select ledger.Id).AnyAsync(cancellationToken);
+        if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
     }
 
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)

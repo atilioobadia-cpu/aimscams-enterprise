@@ -388,6 +388,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<long>("ManagementFeeChargedMinorUnits")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("ManagementFeeLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ManagementFeeRatePercent")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("MaximumLoanAmount")
                         .HasColumnType("numeric");
 
@@ -1930,6 +1936,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("ManagementFeeLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ManagementFeeRatePercent")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("MaximumLoanAmount")
                         .HasColumnType("numeric");

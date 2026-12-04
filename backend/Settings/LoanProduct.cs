@@ -13,6 +13,8 @@ public sealed class LoanProduct
     public string Name { get; set; } = "";
     public string Status { get; set; } = "Active";
     public string LoanType { get; set; } = "";
+    public decimal? ManagementFeeRatePercent { get; set; }
+    public Guid? ManagementFeeLedgerId { get; set; }
 
     // Terms
     public decimal MinimumLoanAmount { get; set; }

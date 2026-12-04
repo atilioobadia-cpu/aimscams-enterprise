@@ -43,6 +43,8 @@ public sealed class LoanAccountService(EnterpriseDbContext db)
             MemberName = client.FullName,
             ProductId = product.Id,
             ProductName = product.Name,
+            ManagementFeeRatePercent = product.ManagementFeeRatePercent,
+            ManagementFeeLedgerId = product.ManagementFeeLedgerId,
             LoanOfficerId = application.LoanOfficerId,
             LoanOfficerName = application.LoanOfficerName,
             Status = "NEW",

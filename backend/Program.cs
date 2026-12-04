@@ -1434,8 +1434,15 @@ app.MapPost("/api/settings/loan-products", async (HttpContext context, [FromBody
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.create", cancellationToken);
     if (user is null) return Results.Forbid();
-    var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
-    return Results.Created($"/api/settings/loan-products/{created.Id}", created);
+    try
+    {
+        var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
+        return Results.Created($"/api/settings/loan-products/{created.Id}", created);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { message = error.Message });
+    }
 }).RequireAuthorization();
 
 app.MapPut("/api/settings/loan-products/{id:guid}", async (HttpContext context, Guid id, [FromBody] LoanProduct input, [FromServices] LoanProductService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
