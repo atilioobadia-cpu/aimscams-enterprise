@@ -457,6 +457,30 @@ public sealed class TransactionPostingService(
         return TransactionResult.Ok(reversal);
     }
 
+    public async Task<IReadOnlyList<LoanDisbursementReportRow>> GetLoanDisbursementsAsync(
+        BranchScope scope, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        if (from > to) throw new ArgumentException("The start date must not be after the end date.");
+
+        var transactions = ApplyBranchScope(
+            db.FinancialTransactions.AsNoTracking().Where(transaction =>
+                transaction.InstitutionId == scope.InstitutionId &&
+                transaction.Status == TransactionStatus.Posted &&
+                transaction.LoanOperation == "DISBURSEMENT" &&
+                transaction.LoanAccountId != null &&
+                transaction.ReversalOfId == null &&
+                transaction.ValueDate >= from && transaction.ValueDate <= to),
+            scope);
+
+        return await transactions.OrderBy(transaction => transaction.ValueDate)
+            .ThenBy(transaction => transaction.Id)
+            .Select(transaction => new LoanDisbursementReportRow(
+                transaction.Id, transaction.Number, transaction.LoanAccountId!.Value,
+                transaction.ValueDate, transaction.Currency, transaction.LoanPrincipalMinorUnits,
+                transaction.LoanManagementFeeMinorUnits))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<TransactionView>> ListAsync(
         BranchScope scope, string? status, string? type, string? search,
         int take, CancellationToken cancellationToken)

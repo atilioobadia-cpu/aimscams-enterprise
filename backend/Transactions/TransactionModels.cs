@@ -204,6 +204,15 @@ public sealed record TransactionResult(
     public static TransactionResult Fail(string error, int statusCode = 400) => new(null, error, statusCode);
 }
 
+public sealed record LoanDisbursementReportRow(
+    Guid Id,
+    string TransactionNumber,
+    Guid LoanAccountId,
+    DateOnly ValueDate,
+    string Currency,
+    long PrincipalMinorUnits,
+    long ManagementFeeMinorUnits);
+
 public sealed record TransactionView(
     Guid Id,
     Guid InstitutionId,
