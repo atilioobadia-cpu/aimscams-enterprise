@@ -99,7 +99,7 @@ test('client filters are operable with the keyboard', async ({ page }) => {
   await expect(page.getByText('Synthetic client', { exact: true })).toBeVisible();
 });
 
-test('new client membership preview is disconnected and dismissible', async ({ page }) => {
+test('new client membership section stays gated and dismissible', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await mockSignedIn(page);
   await page.route((url) => url.pathname === '/api/clients/registration-options', (route) => route.fulfill({
@@ -138,37 +138,16 @@ test('new client membership preview is disconnected and dismissible', async ({ p
   await calendar.locator('[data-date="2026-01-10"]').click();
   const memberId = dialog.getByLabel('Member ID');
   const referenceNumber = dialog.getByLabel('Reference number');
-  await expect(memberId).toHaveValue('SYN-M-001');
+  await expect(memberId).toHaveText('SYN-M-001');
   await expect(referenceNumber).toHaveValue('SYN-R-001');
-  await expect(memberId).toHaveAttribute('readonly', '');
   await expect(referenceNumber).toHaveAttribute('readonly', '');
 
   const next = dialog.getByRole('button', { name: 'Next', exact: true });
-  const back = dialog.getByRole('button', { name: 'Back', exact: true });
-  await next.click();
-  await expect(dialog.getByText('Personal details', { exact: true })).toBeVisible();
-  await dialog.getByLabel('Full name').fill('Synthetic person');
-  await next.click();
-  await dialog.getByLabel('Email address').fill('synthetic@example.test');
-  await next.click();
-  await expect(dialog.getByText('Identity number', { exact: true })).toBeVisible();
-  await next.click();
-  await expect(dialog.getByText('Residence', { exact: true })).toBeVisible();
-  await next.click();
-  await expect(dialog.getByText('Employment', { exact: true })).toBeVisible();
-  await dialog.getByLabel('Company name').fill('Synthetic company');
-
-  await back.click();
-  await expect(dialog.getByText('Residence', { exact: true })).toBeVisible();
-  await back.click();
-  await back.click();
-  await expect(dialog.getByLabel('Email address')).toHaveValue('synthetic@example.test');
-  await back.click();
-  await expect(dialog.getByLabel('Full name')).toHaveValue('Synthetic person');
-  await back.click();
-  await expect(dialog.getByText('Membership details', { exact: true })).toBeVisible();
+  await expect(next).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Personal details', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Membership details', exact: true })).toBeVisible();
   await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
-  await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(open).toBeFocused();
@@ -219,8 +198,8 @@ test('registration fields have consistent size and a visible focus cue', async (
   await page.keyboard.press('Tab');
   await page.mouse.move(0, 0);
   for (const { control, focusTarget } of fields) {
-    await expect(control).toHaveCSS('height', '32px');
-    await expect(control).toHaveCSS('border-top-color', 'rgb(119, 119, 119)');
+    await expect(control).toHaveCSS('height', '36px');
+    await expect(control).toHaveCSS('border-top-color', 'rgb(174, 178, 184)');
     const before = await control.boundingBox();
     await focusTarget.focus();
     await expect(focusTarget).toHaveCSS('outline-color', 'rgb(7, 134, 199)');

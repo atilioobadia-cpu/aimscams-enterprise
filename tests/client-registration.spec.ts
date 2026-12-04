@@ -86,9 +86,8 @@ test('registration options drive policies, branches, groups and identifier previ
   await expect(group.menu.getByRole('option', { name: 'Synthetic group two', exact: true })).toBeVisible();
   await group.menu.getByRole('option', { name: 'Synthetic group one', exact: true }).click();
 
-  await expect(clientDialog.getByLabel('Member ID')).toHaveValue('SYN-M-001');
+  await expect(clientDialog.getByLabel('Member ID')).toHaveText('SYN-M-001');
   await expect(clientDialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
-  await expect(clientDialog.getByLabel('Member ID')).toHaveAttribute('readonly', '');
   await expect(clientDialog.getByLabel('Reference number')).toHaveAttribute('readonly', '');
 
   await clientDialog.getByRole('button', { name: 'Close', exact: true }).click();
@@ -110,6 +109,48 @@ test('registration options drive policies, branches, groups and identifier previ
   await expect(groupDialog.getByRole('combobox', { name: /^Group name:/ })).toHaveCount(0);
 });
 
+test('individual registration uses a gated accordion and advances by completed section', async ({ page }) => {
+  await preparePage(page);
+  await page.getByRole('button', { name: 'Add Client' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Client' });
+  const membership = dialog.getByRole('button', { name: 'Membership details', exact: true });
+  const personal = dialog.getByRole('button', { name: 'Personal details', exact: true });
+  const contact = dialog.getByRole('button', { name: 'Contact details', exact: true });
+
+  await expect(membership).toHaveAttribute('aria-expanded', 'true');
+  await expect(personal).toBeDisabled();
+  await expect(contact).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  const dateLabel = await dialog.locator('label[for="client-joining-date"] .client-preview-field-label').boundingBox();
+  const dateControl = await dialog.locator('#client-joining-date').boundingBox();
+  if (!dateLabel || !dateControl) throw new Error('Membership date field is not visible.');
+  expect(dateControl.y).toBeGreaterThan(dateLabel.y);
+  const referenceLabel = await dialog.getByText('Reference number', { exact: true }).boundingBox();
+  const referenceControl = await dialog.getByLabel('Reference number').boundingBox();
+  if (!referenceLabel || !referenceControl) throw new Error('Reference number field is not visible.');
+  expect(referenceControl.y).toBeGreaterThan(referenceLabel.y);
+
+  await fillIndividualRequirements(page, dialog);
+  await expect(dialog.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+
+  await expect(membership).toHaveAttribute('aria-expanded', 'false');
+  await expect(personal).toHaveAttribute('aria-expanded', 'true');
+  await expect(personal).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Synthetic Person');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(personal).toHaveAttribute('aria-expanded', 'false');
+  await expect(contact).toHaveAttribute('aria-expanded', 'true');
+  await expect(dialog.getByLabel('Mobile number')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Membership details', exact: true }).click();
+  await expect(membership).toHaveAttribute('aria-expanded', 'true');
+  await expect(dialog.getByRole('combobox', { name: 'Policy *' })).toBeVisible();
+});
+
 test('add client saves the wizard through POST and closes only on success', async ({ page }) => {
   const consoleErrors = watchConsoleErrors(page);
   let submitted: Record<string, unknown> | undefined;
@@ -129,12 +170,14 @@ test('add client saves the wizard through POST and closes only on success', asyn
   await group.menu.getByRole('option', { name: 'Synthetic group one', exact: true }).click();
 
   const create = dialog.getByRole('button', { name: 'Create', exact: true });
-  await expect(create).toBeDisabled();
+  await expect(create).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(create).toBeDisabled();
   await dialog.getByLabel('Full name').fill('Synthetic Person');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await dialog.getByLabel('Mobile number').fill('0700000001');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(create).toBeEnabled();
   await create.click();
   await expect(dialog).toHaveCount(0);
@@ -208,6 +251,10 @@ test('create shows API errors, remains open and prevents duplicate saves', async
   await fillIndividualRequirements(page, dialog);
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await dialog.getByLabel('Full name').fill('Synthetic Person');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
 
   const create = dialog.getByRole('button', { name: 'Create', exact: true });
   await create.click();
@@ -297,8 +344,8 @@ test('registration dialogs fit 320px, stay fixed and keep keyboard focus', async
   expect(movedBox?.x).toBe(box.x);
   expect(movedBox?.y).toBe(box.y);
 
-  await expect(dialog.locator('.ui-form-select-row').first()).toHaveCSS('height', '32px');
-  await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toHaveCSS('height', '32px');
+  await expect(dialog.locator('.ui-form-select-row .ui-popup-select-control').first()).toHaveCSS('height', '36px');
+  await expect(dialog.locator('.client-wizard-section-actions:not([hidden]) button')).toHaveCSS('height', '36px');
   const branchTrigger = page.getByRole('combobox', { name: /^Branch name \*:/ });
   await dialog.getByLabel('Reference number').focus();
   await page.keyboard.press('Tab');
