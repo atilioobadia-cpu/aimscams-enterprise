@@ -268,8 +268,16 @@ public sealed class TransactionPostingService(
 
         var loanError = await ApplyLoanPostingAsync(scope, transaction, transaction.ValueDate, cancellationToken);
         if (loanError is not null)
+        {
+            if (dbTransaction is not null)
+            {
+                await dbTransaction.RollbackAsync(cancellationToken);
+                await dbTransaction.DisposeAsync();
+            }
+            db.ChangeTracker.Clear();
             return await FailAsync(scope, "loan-transaction-approved", loanError, 409,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        }
 
         transaction.Status = TransactionStatus.Posted;
         transaction.CheckerUserId = userId;

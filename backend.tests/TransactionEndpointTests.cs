@@ -204,6 +204,23 @@ public class TransactionEndpointTests
             var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
             configuredLoan.ManagementFeeRatePercent = null;
             configuredLoan.ManagementFeeLedgerId = null;
+            var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
+            application.Status = "Rejected";
+            await db.SaveChangesAsync();
+        }
+        var staleApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Synthetic stale application." });
+        Assert.Equal(HttpStatusCode.Conflict, staleApproval.StatusCode);
+        using (var verificationScope = fixture.App.Services.CreateScope())
+        {
+            var db = verificationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+            Assert.Empty(await db.JournalLines.ToListAsync());
+            Assert.Empty(await db.LedgerBalances.ToListAsync());
+            var storedLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            Assert.Equal(0, storedLoan.DisbursedPrincipalMinorUnits);
+            var application = await db.LoanApplications.SingleAsync(item => item.Id == applicationId);
+            application.Status = "Approved";
             await db.SaveChangesAsync();
         }
         var disbursementApproval = await client.PostAsJsonAsync(
