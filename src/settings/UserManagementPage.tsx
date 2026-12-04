@@ -280,11 +280,13 @@ export default function UserManagementPage() {
       />
       <section className="shell-panel" aria-label="User management">
         {!forbidden && !error && !loading && <>
-          <div className="clients-filters accounts-list-filters user-list-filters">
-            <label className="clients-search accounts-search"><span className="visually-hidden">Search users</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search users" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+          <div className="clients-filters accounts-list-filters user-list-filters accounts-compact-filters">
+            <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-users" aria-label="Search users" value={search} placeholder="Search users" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
             <PopupSelect ariaLabel="User status filter" label="Status" value={statusFilter} options={[{ value: '', label: 'All statuses' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} onChange={(value) => { setStatusFilter(value); setPage(1); }} floatingMenu />
-            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setPage(1); }}>Clear filters</ActionButton>
-            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="users-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+            <div className="accounts-filter-actions">
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setPage(1); }}>Clear filters</ActionButton>
+              <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="users-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+            </div>
           </div>
           <ColumnVisibilityMenu open={showColumnMenu} id="users-columns">{USER_COLUMNS.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
         </>}
