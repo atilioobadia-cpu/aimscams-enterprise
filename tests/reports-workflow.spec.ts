@@ -18,6 +18,8 @@ test('pending applications report excludes other statuses', async ({ page }) => 
   await page.goto('/reports/loan/PendingLoanApplications');
   await expect(page.getByRole('row', { name: /Pending member/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Approved member/ })).toHaveCount(0);
+  await page.getByRole('combobox', { name: /Application status filter/ }).click();
+  await expect(page.getByRole('option', { name: 'APPROVED' })).toHaveCount(0);
 });
 
 test('savings report does not present incomplete rows when a lookup fails', async ({ page }) => {
