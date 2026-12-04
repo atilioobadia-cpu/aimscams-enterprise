@@ -35,11 +35,13 @@ export function SettingsCatalogWorkspace({ id, title, columns = [], tabs, create
       </div>
       {tabs && <PageTabs idPrefix={`${id}-sections`} ariaLabel={`${title} sections`} options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))} value={activeTab} onChange={(next) => { setActiveTab(next); setSearch(''); setShowColumns(false); }} className="settings-catalog-tabs" />}
       <div id={`${id}-sections-panel`} {...tabPanelProps}>
-      <div className="clients-filters accounts-list-filters settings-catalog-filters">
-        <label className="clients-search accounts-search"><span className="visually-hidden">Search {title.toLowerCase()}</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder={`Search unavailable until ${title.toLowerCase()} service is connected`} onChange={(event) => setSearch(event.target.value)} disabled /></span></label>
+      <div className="clients-filters accounts-list-filters settings-catalog-filters accounts-compact-filters">
+        <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" aria-label={`Search ${title.toLowerCase()}`} value={search} placeholder={`Search unavailable until ${title.toLowerCase()} service is connected`} onChange={(event) => setSearch(event.target.value)} disabled /></span></label>
         <PopupSelect ariaLabel={`${title} status filter`} label="Status" value="" options={[{ value: '', label: 'All statuses' }]} onChange={() => undefined} floatingMenu disabled />
-        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clear} disabled>Clear filters</ActionButton>
-        <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumns((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={columnMenuId}><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        <div className="accounts-filter-actions">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clear} disabled>Clear filters</ActionButton>
+          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumns((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumns} aria-controls={columnMenuId}><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        </div>
       </div>
       <ColumnVisibilityMenu open={showColumns} id={columnMenuId}>{activeColumns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
       <div className="loan-applications-table-wrap">
