@@ -10,6 +10,14 @@ import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
 
+function maskNationalId(value: string): string {
+  if (value.length <= 5) return value;
+  const prefix = value.slice(0, 3);
+  const suffix = value.slice(-2);
+  const stars = '*'.repeat(value.length - 5);
+  return `${prefix}${stars}${suffix}`;
+}
+
 type Client = {
   id: string;
   memberNo?: string | null;
@@ -186,17 +194,17 @@ export default function ClientsPreview() {
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
                       <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
-                      {colVisible('Member ID') && <td>{c.memberNo || '—'}</td>}
+                      {colVisible('Member ID') && <td>{c.memberNo || 'N/A'}</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
-                      {colVisible('National ID') && <td>{c.nationalId ?? '—'}</td>}
+                      {colVisible('National ID') && <td>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</td>}
                       {colVisible('Type') && <td>{c.clientType}</td>}
-                      {colVisible('Phone number') && <td>{c.phone ?? '—'}</td>}
-                      {colVisible('Email address') && <td>{c.email ?? '—'}</td>}
+                      {colVisible('Phone number') && <td>{c.phone ?? 'N/A'}</td>}
+                      {colVisible('Email address') && <td>{c.email ?? 'N/A'}</td>}
                       {colVisible('Status') && <td>{c.status}</td>}
-                      {colVisible('KYC status') && <td>{c.kycStatus ?? '—'}</td>}
-                      {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : '—'}</td>}
-                      {colVisible('Group name') && <td>{c.groupId ?? '—'}</td>}
+                      {colVisible('KYC status') && <td>{c.kycStatus ?? 'N/A'}</td>}
+                      {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : 'N/A'}</td>}
+                      {colVisible('Group name') && <td>{c.groupId ?? 'N/A'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
                     </tr>
                   );

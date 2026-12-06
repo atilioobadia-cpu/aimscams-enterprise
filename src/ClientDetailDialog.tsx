@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 
+function maskNationalId(value: string): string {
+  if (value.length <= 5) return value;
+  const prefix = value.slice(0, 3);
+  const suffix = value.slice(-2);
+  const stars = '*'.repeat(value.length - 5);
+  return `${prefix}${stars}${suffix}`;
+}
+
 type ClientDetail = {
   id: string;
   fullName: string;
@@ -84,27 +92,27 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <div className="client-detail-section">
                     <h3>Membership details</h3>
                     <dl>
-                      <dt>Member ID</dt><dd>{client.memberNo ?? 'Not displayed'}</dd>
+                      <dt>Member ID</dt><dd>{client.memberNo ?? 'N/A'}</dd>
                       <dt>Full name</dt><dd>{client.fullName}</dd>
                       <dt>Reference number</dt><dd>{client.referenceNo}</dd>
                       <dt>Status</dt><dd>{client.status}</dd>
                       <dt>Type</dt><dd>{client.clientType}</dd>
-                      <dt>Date of joining</dt><dd>{client.joinedAt ? new Date(client.joinedAt).toLocaleDateString() : 'Not displayed'}</dd>
+                      <dt>Date of joining</dt><dd>{client.joinedAt ? new Date(client.joinedAt).toLocaleDateString() : 'N/A'}</dd>
                     </dl>
                   </div>
                   <div className="client-detail-section">
                     <h3>Contact details</h3>
                     <dl>
-                      <dt>Phone number</dt><dd>{client.phone ?? '—'}</dd>
+                      <dt>Phone number</dt><dd>{client.phone ?? 'N/A'}</dd>
                       <dt>Phone verified</dt><dd>{client.phoneVerified ? 'Yes' : 'No'}</dd>
-                      <dt>Email address</dt><dd>{client.email ?? '—'}</dd>
+                      <dt>Email address</dt><dd>{client.email ?? 'N/A'}</dd>
                       <dt>Email verified</dt><dd>{client.emailVerified ? 'Yes' : 'No'}</dd>
                     </dl>
                   </div>
                   <div className="client-detail-section">
                     <h3>Personal details</h3>
                     <dl>
-                      <dt>National ID</dt><dd>{client.nationalId ?? 'Not displayed'}</dd>
+                      <dt>National ID</dt><dd>{client.nationalId ? maskNationalId(client.nationalId) : 'N/A'}</dd>
                       <dt>KYC status</dt><dd>{client.kycStatus}</dd>
                     </dl>
                   </div>
