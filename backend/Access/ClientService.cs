@@ -182,6 +182,22 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         return client;
     }
 
+    public async Task<Client> UpdateProfileAsync(Guid institutionId, Guid clientId, string profileJson, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.FirstOrDefaultAsync(
+            c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+        if (client is null) throw new InvalidOperationException("Client not found.");
+
+        client.ProfileJson = profileJson;
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "client-profile-updated", "success", "client-service",
+            DateTimeOffset.UtcNow, "Client", clientId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return client;
+    }
+
     private static DateTimeOffset NormalizeUtc(DateTimeOffset value) =>
         value == default ? DateTimeOffset.UtcNow : value.ToUniversalTime();
 }
