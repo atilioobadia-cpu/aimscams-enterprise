@@ -92,11 +92,17 @@ test('savings report can retry after a lookup failure', async ({ page }) => {
 
 test('arrears and outstanding reports use saved loan accounts', async ({ page }) => {
   await mockSignedIn(page);
-  await page.route('**/api/access/loan-accounts', (route) => route.fulfill({
+  const loanAccounts = [
+    { accountNumber: 'LA-001', memberName: 'Arrears member', productName: 'Product A', status: 'ACTIVE', loanAmount: 1000, balance: 300, overdueDays: 10 },
+    { accountNumber: 'LA-002', memberName: 'Current member', productName: 'Product B', status: 'ACTIVE', loanAmount: 1000, balance: 500, overdueDays: 0 },
+    { accountNumber: 'LA-003', memberName: 'Settled member', productName: 'Product C', status: 'CLOSED', loanAmount: 1000, balance: 0, overdueDays: 0 },
+  ];
+  await page.route('**/api/access/loan-accounts', (route) => route.fulfill({ json: loanAccounts }));
+  await page.route('**/api/access/loan-arrears', (route) => route.fulfill({
     json: [
-      { accountNumber: 'LA-001', memberName: 'Arrears member', productName: 'Product A', status: 'ACTIVE', loanAmount: 1000, balance: 300, overdueDays: 10 },
-      { accountNumber: 'LA-002', memberName: 'Current member', productName: 'Product B', status: 'ACTIVE', loanAmount: 1000, balance: 500, overdueDays: 0 },
-      { accountNumber: 'LA-003', memberName: 'Settled member', productName: 'Product C', status: 'CLOSED', loanAmount: 1000, balance: 0, overdueDays: 0 },
+      { ...loanAccounts[0], scheduleStatus: 'Available', scheduledPrincipalAndInterestMinorUnits: 300 },
+      { ...loanAccounts[1], scheduleStatus: 'Available', scheduledPrincipalAndInterestMinorUnits: 0 },
+      { ...loanAccounts[2], scheduleStatus: 'Available', scheduledPrincipalAndInterestMinorUnits: 0 },
     ],
   }));
   await page.goto('/reports/loan/LoanArrears');
