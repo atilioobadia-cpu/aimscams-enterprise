@@ -18,6 +18,18 @@ function maskNationalId(value: string): string {
   return `${prefix}${stars}${suffix}`;
 }
 
+function maskEmail(value: string): string {
+  const atIndex = value.indexOf('@');
+  if (atIndex < 0) return maskNationalId(value);
+  const local = value.slice(0, atIndex);
+  const domain = value.slice(atIndex);
+  if (local.length <= 5) return value;
+  const prefix = local.slice(0, 3);
+  const suffix = local.slice(-2);
+  const stars = '*'.repeat(local.length - 5);
+  return `${prefix}${stars}${suffix}${domain}`;
+}
+
 type Client = {
   id: string;
   memberNo?: string | null;
@@ -200,7 +212,7 @@ export default function ClientsPreview() {
                       {colVisible('National ID') && <td>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</td>}
                       {colVisible('Type') && <td>{c.clientType}</td>}
                       {colVisible('Phone number') && <td>{c.phone ?? 'N/A'}</td>}
-                      {colVisible('Email address') && <td>{c.email ?? 'N/A'}</td>}
+                      {colVisible('Email address') && <td>{c.email ? maskEmail(c.email) : 'N/A'}</td>}
                       {colVisible('Status') && <td>{c.status}</td>}
                       {colVisible('KYC status') && <td>{c.kycStatus ?? 'N/A'}</td>}
                       {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : 'N/A'}</td>}

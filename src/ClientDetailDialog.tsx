@@ -10,6 +10,18 @@ function maskNationalId(value: string): string {
   return `${prefix}${stars}${suffix}`;
 }
 
+function maskEmail(value: string): string {
+  const atIndex = value.indexOf('@');
+  if (atIndex < 0) return maskNationalId(value);
+  const local = value.slice(0, atIndex);
+  const domain = value.slice(atIndex);
+  if (local.length <= 5) return value;
+  const prefix = local.slice(0, 3);
+  const suffix = local.slice(-2);
+  const stars = '*'.repeat(local.length - 5);
+  return `${prefix}${stars}${suffix}${domain}`;
+}
+
 type ClientDetail = {
   id: string;
   fullName: string;
@@ -105,7 +117,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <dl>
                       <dt>Phone number</dt><dd>{client.phone ?? 'N/A'}</dd>
                       <dt>Phone verified</dt><dd>{client.phoneVerified ? 'Yes' : 'No'}</dd>
-                      <dt>Email address</dt><dd>{client.email ?? 'N/A'}</dd>
+                      <dt>Email address</dt><dd>{client.email ? maskEmail(client.email) : 'N/A'}</dd>
                       <dt>Email verified</dt><dd>{client.emailVerified ? 'Yes' : 'No'}</dd>
                     </dl>
                   </div>
