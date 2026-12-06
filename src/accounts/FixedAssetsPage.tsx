@@ -40,20 +40,20 @@ export default function FixedAssetsPage() {
         <div>
           <h1>Fixed assets</h1>
         </div>
-      </div>
-      <section className="shell-panel" aria-label="Fixed assets">
-        <div className="shell-panel-header">
-          <div className="panel-actions">
+        <div className="panel-actions">
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddDialog(true)}>Add fixed asset</ActionButton>
             <ActionButton type="button" icon={<Upload />} className="button-secondary" onClick={() => setShowImportDialog(true)}>Import assets</ActionButton>
-          </div>
         </div>
-        <div className="clients-filters accounts-list-filters">
-          <label className="clients-search accounts-search"><span className="visually-hidden">Search fixed assets</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search fixed assets" onChange={(event) => setSearch(event.target.value)} /></span></label>
+      </div>
+      <section className="shell-panel" aria-label="Fixed assets">
+        <div className="clients-filters accounts-list-filters accounts-compact-filters">
+          <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-fixed-assets" aria-label="Search fixed assets" value={search} placeholder="Search fixed assets" onChange={(event) => setSearch(event.target.value)} /></span></label>
+          <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
           <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="fixed-asset-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="fixed-asset-columns">{ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}</ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
@@ -78,6 +78,7 @@ export default function FixedAssetsPage() {
 
       <Modal
         title="Add fixed asset"
+        className="asset-editor-modal"
         open={showAddDialog}
         onClose={() => setShowAddDialog(false)}
         footer={(
@@ -100,15 +101,15 @@ export default function FixedAssetsPage() {
                   { value: 'PURCHASED', label: 'Purchased Asset' },
                   { value: 'FIXED_GRANT', label: 'Fixed Grant Asset' },
                 ]} onChange={setAssetStatus} floatingMenu />
-                <label>Description<textarea></textarea></label>
-                <label>Serial number<input type="text" /></label>
-                <label htmlFor="asset-warranty-expiry">Warranty expiry<DatePicker id="asset-warranty-expiry" /></label>
+                <label><span>Description</span><textarea></textarea></label>
+                <label><span>Serial number</span><input type="text" /></label>
+                <label htmlFor="asset-warranty-expiry"><span>Warranty expiry</span><DatePicker id="asset-warranty-expiry" /></label>
                 <PopupSelect ariaLabel="Creditor ledger" label="Creditor's ledger" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
                 <PopupSelect ariaLabel="Payment method" label="Payment method" value={paymentMethod} options={[
                   { value: 'CASH', label: 'Cash' }, { value: 'JOURNAL', label: 'Journal' },
                 ]} onChange={setPaymentMethod} floatingMenu />
-                <label>Increase in value<input type="number" defaultValue="0" /></label>
-                <label htmlFor="asset-value-increase-date">Increase in value entry date<DatePicker id="asset-value-increase-date" /></label>
+                <label><span>Increase in value</span><input type="number" defaultValue="0" /></label>
+                <label htmlFor="asset-value-increase-date"><span>Increase in value entry date</span><DatePicker id="asset-value-increase-date" /></label>
                 <PopupSelect ariaLabel="Depreciation method" label="Depreciation method *" value={depreciationMethod} options={[
                   { value: '', label: 'Select depreciation method' }, { value: 'NONE', label: 'No depreciation' },
                   { value: 'STRAIGHT_LINE', label: 'Straight line' }, { value: 'DIMINISHING_BALANCE', label: 'Diminishing Balance' },
@@ -116,13 +117,13 @@ export default function FixedAssetsPage() {
                 <PopupSelect ariaLabel="Averaging method" label="Averaging method *" value={averagingMethod} options={[
                   { value: '', label: 'Select averaging method' }, { value: 'MONTHLY', label: 'Monthly' }, { value: 'YEARLY', label: 'Yearly' },
                 ]} onChange={setAveragingMethod} floatingMenu />
-                <label>Effective life (years)<input type="number" defaultValue="0" /></label>
-                <label>Depreciation during the year<input type="number" defaultValue="0" /></label>
-                <label>Accumulated depreciation<input type="number" defaultValue="0" /></label>
-                <label>Fair / book value<input type="number" defaultValue="0" /></label>
-                <label>Supplier name<input type="text" /></label>
-                <label>Supplier company<input type="text" /></label>
-                <label className="asset-field-full">Supplier address<textarea></textarea></label>
+                <label><span>Effective life (years)</span><input type="number" defaultValue="0" /></label>
+                <label><span>Depreciation during the year</span><input type="number" defaultValue="0" /></label>
+                <label><span>Accumulated depreciation</span><input type="number" defaultValue="0" /></label>
+                <label><span>Fair / book value</span><input type="number" defaultValue="0" /></label>
+                <label><span>Supplier name</span><input type="text" /></label>
+                <label><span>Supplier company</span><input type="text" /></label>
+                <label className="asset-field-full"><span>Supplier address</span><textarea></textarea></label>
         </fieldset>
       </Modal>
 

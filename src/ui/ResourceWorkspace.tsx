@@ -228,26 +228,28 @@ function ResourceWorkspaceInner({
             {!readOnly && <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>{newLabel}</ActionButton>}
           </div>
         </div>
-        <div className="clients-filters accounts-list-filters" style={{ marginBottom: 'var(--space-3)' }}>
+        <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search {title.toLowerCase()}</span>
+            <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" name={`${storageKey}-search`} value={search} placeholder={`Search ${title.toLowerCase()}`} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name={`${storageKey}-search`} aria-label={`Search ${title.toLowerCase()}`} value={search} placeholder={`Search ${title.toLowerCase()}`} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</ActionButton>
-          <button
-            type="button"
-            className="button-secondary accounts-columns-toggle"
-            onClick={() => setShowColumnMenu((open) => !open)}
-            aria-label="Show or hide columns"
-            title="Columns"
-            aria-expanded={showColumnMenu}
-            aria-controls={`${storageKey}-columns`}
-          >
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
+          <div className="accounts-filter-actions">
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setPage(1); }}>Clear filters</ActionButton>
+            <button
+              type="button"
+              className="button-secondary accounts-columns-toggle"
+              onClick={() => setShowColumnMenu((open) => !open)}
+              aria-label="Show or hide columns"
+              title="Columns"
+              aria-expanded={showColumnMenu}
+              aria-controls={`${storageKey}-columns`}
+            >
+              <TableColumnsSplit size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id={`${storageKey}-columns`}>
           {[...columns.map((column) => ({ key: column.key, label: column.header })), { key: 'Actions', label: 'Actions' }].map((column) => (

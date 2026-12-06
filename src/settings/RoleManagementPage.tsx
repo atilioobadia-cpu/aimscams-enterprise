@@ -35,6 +35,9 @@ type RoleView = {
 const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: string }[] }[] = [
   { group: 'Settings', permissions: [
     { code: 'settings.organisation.view', label: 'Settings Organisation: Read' },
+    { code: 'settings.regulatory.view', label: 'Institution applicability: Read' },
+    { code: 'settings.regulatory.edit', label: 'Institution applicability: Submit evidence' },
+    { code: 'settings.regulatory.verify', label: 'Institution applicability: Verify evidence' },
     { code: 'settings.accounting.view', label: 'Settings Accounting: Read' },
     { code: 'settings.accounting.edit', label: 'Settings Accounting: Edit' },
     { code: 'settings.accounting.delete', label: 'Settings Accounting: Delete' },
@@ -86,6 +89,7 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
     { code: 'savings.delete', label: 'Saving Account: Delete' },
   ]},
   { group: 'Transactions', permissions: [
+    { code: 'transactions.create', label: 'Transaction: Create' },
     { code: 'transactions.view', label: 'Transaction: Read' },
     { code: 'transactions.edit', label: 'Transaction: Edit' },
     { code: 'transactions.delete', label: 'Transaction: Delete' },
@@ -348,7 +352,7 @@ export default function RoleManagementPage() {
               <span className="clients-filter-label">Search</span>
               <span className="clients-search-field">
                 <Search size={16} aria-hidden="true" />
-                <input type="search" aria-label="Search roles" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+                <input type="search" id="search-roles" name="search-roles" aria-label="Search roles" value={search} placeholder="Search roles" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
               </span>
             </label>
             <div className="clients-filter-actions">
@@ -436,7 +440,7 @@ export default function RoleManagementPage() {
               <legend>Details</legend>
               <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input className="input" value={name} onChange={(e) => setName(e.target.value)} required disabled={!!editingId} /></label>
               <label><span className="required-label-text">Display Name <span className="required-marker" aria-hidden="true">*</span></span><input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required /></label>
-              <label className="role-field-full">Role description<textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+              <label className="role-field-full"><span>Role description</span><textarea className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
             </fieldset>
           )}
           {tab === 'permissions' && (

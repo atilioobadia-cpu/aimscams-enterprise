@@ -191,7 +191,8 @@ for (const route of ROUTES) {
     expect(atTop.footer.logo?.width).toBeLessThanOrEqual(atTop.footer.width - 16);
     expect(atTop.footer.bottom).toBeLessThanOrEqual(atTop.viewport.height + 0.5);
     expect(Math.abs(atTop.footer.gapToSidebarBottom)).toBeLessThanOrEqual(1);
-    expect(atTop.main.paddingRight).toBe(24);
+    const expectedRightPadding = (page.viewportSize()?.width ?? 1280) <= 600 ? 12 : 16;
+    expect(atTop.main.paddingRight).toBe(expectedRightPadding);
     expect(atTop.main.paddingBottom).toBeGreaterThanOrEqual(16);
     expect(atTop.main.contentRight).toBeLessThanOrEqual(atTop.viewport.width + 0.5);
     expect(atTop.overflowElements).toEqual([]);

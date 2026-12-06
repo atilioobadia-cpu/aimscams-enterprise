@@ -20,12 +20,14 @@ import '../accounts/loan-applications.css';
 type ClientOption = { id: string; fullName: string; referenceNo: string; status: string };
 type LoanProductOption = {
   id: string; name: string; status: string; interestRate: number; interestRateCalculationMethod: string;
+  interestRatePeriod?: string | null;
   minimumLoanAmount: number; maximumLoanAmount: number; tenureMin: number; tenureMax: number;
   tenureUnit: string; gracePeriod: number; interestOnGracePeriod: boolean;
 };
 
 type LoanApplicationView = {
   id: string;
+  linkedLoanAccountId?: string | null;
   memberName: string;
   productName: string;
   loanOfficerName: string;
@@ -61,9 +63,11 @@ const INTEREST_METHODS = [
 ];
 
 const INTEREST_RATE_PERIODS = [
+  { value: '', label: 'Not configured' },
   { value: 'Month', label: 'Per Month' },
   { value: 'Year', label: 'Per Year' },
   { value: 'Week', label: 'Per Week' },
+  { value: 'Day', label: 'Per Day' },
 ];
 
 const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Review and notes'];
@@ -99,7 +103,7 @@ export default function LoanApplicationsPage() {
   const [tenure, setTenure] = useState('');
   const [tenurePeriod, setTenurePeriod] = useState('Months');
   const [interestRate, setInterestRate] = useState('');
-  const [interestRatePeriod, setInterestRatePeriod] = useState('Month');
+  const [interestRatePeriod, setInterestRatePeriod] = useState('');
   const [calcMethod, setCalcMethod] = useState('REDUCING_BALANCE_EQUAL_INSTALLMENT');
   const [gracePeriod, setGracePeriod] = useState('0');
   const [interestOnGrace, setInterestOnGrace] = useState('False');
@@ -345,7 +349,7 @@ export default function LoanApplicationsPage() {
 
   function resetForm() {
     setMemberName(''); setClientId(''); setProductName(''); setProductId(''); setPrincipalAmount(''); setTenure('');
-    setTenurePeriod('Months'); setInterestRate(''); setInterestRatePeriod('Month');
+    setTenurePeriod('Months'); setInterestRate(''); setInterestRatePeriod('');
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setDescription(''); setPurpose('');
     setNomineeName(''); setNomineePhone(''); setNomineeRelation(''); setNomineeIdNumber('');
@@ -366,6 +370,21 @@ export default function LoanApplicationsPage() {
       return;
     }
     show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
+    void load();
+  }
+
+  async function createLoanAccount(application: LoanApplicationView) {
+    const response = await fetch(`/api/access/loan-applications/${application.id}/create-loan-account`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { ...(await csrfHeaders()) },
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      show(payload?.message || 'Could not create the loan account.', 'error');
+      return;
+    }
+    show('Loan account created. Find it under Loans > New.', 'success');
     void load();
   }
 
@@ -399,13 +418,13 @@ export default function LoanApplicationsPage() {
             New application
           </ActionButton>
         </div>
-        <div className="clients-filters accounts-list-filters">
+        <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search loan applications</span>
-            <div className="clients-search-field">
+            <span className="accounts-filter-label">Search</span>
+            <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" value={search} placeholder="Search applications" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-            </div>
+              <input type="search" name="search-loan-applications" aria-label="Search loan applications" value={search} placeholder="Search applications" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </span>
           </label>
           <PopupSelect
             ariaLabel="Product filter"
@@ -431,6 +450,7 @@ export default function LoanApplicationsPage() {
             onChange={(value) => { setStageFilter(value); setPage(1); }}
             floatingMenu
           />
+          <div className="accounts-filter-actions">
           <button type="button" className="button-secondary" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStageFilter(''); setPage(1); }}>
             Clear filters
           </button>
@@ -445,6 +465,7 @@ export default function LoanApplicationsPage() {
           >
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="loan-application-columns">
           {ALL_COLUMNS.map((column) => (
@@ -485,6 +506,8 @@ export default function LoanApplicationsPage() {
                     const actions: RowAction[] = a.status === 'Pending' ? [
                       { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
+                    ] : a.status.trim().toLocaleUpperCase() === 'APPROVED' && !a.linkedLoanAccountId ? [
+                      { ariaLabel: `Create loan account for ${a.memberName}`, label: 'Create loan account', onSelect: () => { void createLoanAccount(a); } },
                     ] : [];
                     return (
                     <tr
@@ -513,7 +536,7 @@ export default function LoanApplicationsPage() {
                       {colVisible('Loan amount') && <td>{`TSh ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       {colVisible('Actions') && (
                         <td>
-                          {a.status.trim().toLocaleUpperCase() === 'PENDING' ? (
+                          {actions.length > 0 ? (
                             <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
                           ) : (
                             <span aria-hidden="true">—</span>
@@ -578,7 +601,7 @@ export default function LoanApplicationsPage() {
           </div>
           <div className="loan-application-body">
             <form id="loan-application-form" onSubmit={handleSubmit}>
-              <fieldset className="loan-application-fields" hidden={step !== 0}>
+              <fieldset className="loan-application-fields" hidden={step < 0}>
                 <legend>Application details</legend>
                 <div className="loan-application-field"><span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect
@@ -608,6 +631,7 @@ export default function LoanApplicationsPage() {
                         setInterestRate(String(product.interestRate ?? ''));
                         setGracePeriod(String(product.gracePeriod ?? 0));
                         setInterestOnGrace(product.interestOnGracePeriod ? 'True' : 'False');
+                        setInterestRatePeriod(product.interestRatePeriod ?? '');
                         const method = INTEREST_METHODS.find((option) => option.label.toLocaleLowerCase() === product.interestRateCalculationMethod?.toLocaleLowerCase());
                         if (method) setCalcMethod(method.value);
                         const period = TENURE_PERIODS.find((option) => option.value.toLocaleLowerCase() === product.tenureUnit?.toLocaleLowerCase());
@@ -623,16 +647,16 @@ export default function LoanApplicationsPage() {
                 <label><span className="required-label-text">Principal Amount (TSh) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
                 <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Tenure period</span>
-                  <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} />
+                  <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} disabled={!selectedProduct} />
                 </div>
-                <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} required /></label>
+                <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} readOnly={Boolean(selectedProduct)} required /></label>
                 <div className="loan-application-field"><span>Interest rate period</span>
-                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
+                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} disabled={!selectedProduct} />
                 </div>
                 <div className="loan-application-field"><span>Interest calculation method</span>
-                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} />
+                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled={!selectedProduct} />
                 </div>
-                <label>Grace Period<input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
+                <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} readOnly={Boolean(selectedProduct)} /></label>
                 <div className="loan-application-field"><span>Installment start date</span>
                   <DatePicker value={installmentStartDate} onChange={setInstallmentStartDate} ariaLabel="Installment start date" placeholder="Select a date" />
                 </div>
@@ -642,28 +666,29 @@ export default function LoanApplicationsPage() {
                     value={interestOnGrace}
                     options={[{ value: 'False', label: 'No' }, { value: 'True', label: 'Yes' }]}
                     onChange={setInterestOnGrace}
+                    disabled={!selectedProduct}
                   />
                 </div>
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 1}>
+              <fieldset className="loan-application-fields" hidden={step < 1}>
                 <legend>Additional details</legend>
-                <label>Debt Capacity<input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
-                <label>Insider Relationship<input value={insiderRelationship} onChange={(e) => setInsiderRelationship(e.target.value)} /></label>
-                <label>Economic Sector<input value={economicSector} onChange={(e) => setEconomicSector(e.target.value)} /></label>
-                <label>Description<textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-                <label>Purpose<input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
+                <label><span>Debt Capacity</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
+                <label><span>Insider Relationship</span><input value={insiderRelationship} onChange={(e) => setInsiderRelationship(e.target.value)} /></label>
+                <label><span>Economic Sector</span><input value={economicSector} onChange={(e) => setEconomicSector(e.target.value)} /></label>
+                <label><span>Description</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+                <label><span>Purpose</span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 2}>
+              <fieldset className="loan-application-fields" hidden={step < 2}>
                 <legend>Next of kin</legend>
-                <label>Full Name<input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} /></label>
-                <label>Phone<input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
-                <label>Relation<input value={nomineeRelation} onChange={(e) => setNomineeRelation(e.target.value)} /></label>
-                <label>ID Number<input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
+                <label><span>Full Name</span><input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} /></label>
+                <label><span>Phone</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
+                <label><span>Relation</span><input value={nomineeRelation} onChange={(e) => setNomineeRelation(e.target.value)} /></label>
+                <label><span>ID Number</span><input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 3}>
+              <fieldset className="loan-application-fields" hidden={step < 3}>
                 <legend>Payment destination</legend>
                 <div className="loan-application-field"><span>Destination</span>
                   <PopupSelect
@@ -679,23 +704,22 @@ export default function LoanApplicationsPage() {
                 </div>
                 {paymentDestination === 'BANK' && (
                   <>
-                    <label>Bank Name<input value={bankName} onChange={(e) => setBankName(e.target.value)} /></label>
-                    <label>Account Name<input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} /></label>
-                    <label>Account Number<input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} /></label>
+                    <label><span>Bank Name</span><input value={bankName} onChange={(e) => setBankName(e.target.value)} /></label>
+                    <label><span>Account Name</span><input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} /></label>
+                    <label><span>Account Number</span><input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} /></label>
                   </>
                 )}
                 {paymentDestination === 'MNO' && (
                   <>
-                    <label>Provider<input value={mnoProvider} onChange={(e) => setMnoProvider(e.target.value)} /></label>
-                    <label>Wallet Number<input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} /></label>
+                    <label><span>Provider</span><input value={mnoProvider} onChange={(e) => setMnoProvider(e.target.value)} /></label>
+                    <label><span>Wallet Number</span><input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} /></label>
                   </>
                 )}
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 4}>
+              <fieldset className="loan-application-fields" hidden={step < 4}>
                 <legend>Review and notes</legend>
-                <p>Check the information entered above before saving this application.</p>
-                <label>Application notes<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
+                <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
               {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}

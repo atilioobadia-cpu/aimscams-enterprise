@@ -1,11 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/nunito/wght.css';
 import './tokens.css';
 import './ui/ui.css';
 import App from './App';
 import { trackPointerFieldFocus } from './input-modality';
 import './style.css';
 import './buttons.css';
+import './ui/reference-ui.css';
+import './ui/description-panel.css';
 
 const root = document.getElementById('root');
 if (!root) {

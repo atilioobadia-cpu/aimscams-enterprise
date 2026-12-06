@@ -57,6 +57,17 @@ public sealed class EmailChallenge
         return true;
     }
 
+    public void Invalidate()
+    {
+        if (Consumed)
+        {
+            return;
+        }
+
+        Consumed = true;
+        Version = Guid.NewGuid();
+    }
+
     private byte[] CalculateVerifier(string code, byte[] key) =>
         HMACSHA256.HashData(key, Encoding.UTF8.GetBytes($"{Id:N}:{UserId:N}:{Purpose}:{code}"));
 

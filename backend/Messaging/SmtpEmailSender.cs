@@ -14,28 +14,18 @@ public sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSender
         CancellationToken cancellationToken,
         string? htmlBody = null)
     {
-        var host = configuration["Email:SmtpHost"];
-        var port = configuration["Email:SmtpPort"];
-        var sender = configuration["Email:Sender"];
-        var username = configuration["Email:Username"];
-        var password = configuration["Email:Password"];
-        if (string.IsNullOrWhiteSpace(host) || !int.TryParse(port, out var parsedPort) ||
-            parsedPort is < 1 or > 65535 || string.IsNullOrWhiteSpace(sender) ||
-            string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
-        {
-            throw new InvalidOperationException("Email delivery is not configured.");
-        }
+        var settings = EmailRuntimeConfiguration.ReadSmtpSettings(configuration);
 
         var emailValidator = new EmailAddressAttribute();
         if (string.IsNullOrWhiteSpace(recipient) || !emailValidator.IsValid(recipient) ||
-            !emailValidator.IsValid(sender) || string.IsNullOrWhiteSpace(subject) ||
+            !emailValidator.IsValid(settings.Sender) || string.IsNullOrWhiteSpace(subject) ||
             subject.Contains('\r') || subject.Contains('\n') || body is null)
         {
             throw new ArgumentException("Invalid email message.");
         }
 
         var message = new MimeMessage();
-        message.From.Add(MailboxAddress.Parse(sender));
+        message.From.Add(MailboxAddress.Parse(settings.Sender));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = subject;
         message.MessageId = MimeKit.Utils.MimeUtils.GenerateMessageId();
@@ -50,9 +40,19 @@ public sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSender
         message.Body = bodyBuilder.ToMessageBody();
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(host, parsedPort, SecureSocketOptions.StartTls, cancellationToken);
-        await client.AuthenticateAsync(username, password, cancellationToken);
+        await client.ConnectAsync(settings.Host, settings.Port, SecureSocketOptions.StartTls, cancellationToken);
+        await client.AuthenticateAsync(settings.Username, settings.Password, cancellationToken);
         await client.SendAsync(message, cancellationToken);
-        await client.DisconnectAsync(true, cancellationToken);
+
+        // SMTP has accepted the message at this point. A QUIT/disconnect failure
+        // must not turn that accepted send into a reported delivery failure.
+        try
+        {
+            await client.DisconnectAsync(true, cancellationToken);
+        }
+        catch (Exception)
+        {
+            // Dispose closes the connection; acceptance remains the send result.
+        }
     }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { getOrganisationSettings, getOnlineCollectionSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings } from './account';
 import './branches.css';
 
@@ -28,7 +28,10 @@ export default function AccountSettingsPage() {
 
     try {
       const [org, collection] = await Promise.all([
-        getOrganisationSettings(controller.signal),
+        getOrganisationSettings(controller.signal).catch((failure: unknown) => {
+          if (isApiError(failure) && failure.status === 404) return null;
+          throw failure;
+        }),
         getOnlineCollectionSettings(controller.signal),
       ]);
       if (controller.signal.aborted) return;
@@ -76,27 +79,24 @@ export default function AccountSettingsPage() {
 }
 
 function InfoTab({ organisation, onlineCollection }: { organisation: OrganisationSettings | null; onlineCollection: OnlineCollectionSettings | null }) {
-  if (!organisation) {
-    return <EmptyState title="No organisation settings." description="No organisation settings are configured for this institution." />;
-  }
-
   const rows: [string, string][] = [
-    ['Credit union name', organisation.name],
-    ['Description', organisation.description || 'N/A'],
-    ['Address', organisation.address || 'N/A'],
-    ['Registration number', organisation.registrationNumber || 'N/A'],
-    ['License number', organisation.licenceNumber || 'N/A'],
-    ['Tax number', organisation.taxNumber || 'N/A'],
-    ['Module type', organisation.moduleTypeName || 'N/A'],
-    ['Mode', organisation.mode || 'N/A'],
-    ['Stage', stageLabel(organisation.stage)],
-    ['KYC status', kycLabel(organisation.kycStatus)],
-    ['Wakandi id', organisation.wakandiId || 'N/A'],
-    ['Transaction PIN', organisation.mpin || 'N/A'],
+    ['Credit union name', organisation?.name || 'Not available'],
+    ['Description', organisation?.description || 'Not available'],
+    ['Address', organisation?.address || 'Not available'],
+    ['Registration number', organisation?.registrationNumber || 'Not available'],
+    ['License number', organisation?.licenceNumber || 'Not available'],
+    ['Tax number', organisation?.taxNumber || 'Not available'],
+    ['Module type', organisation?.moduleTypeName || 'Not available'],
+    ['Mode', organisation?.mode || 'Not available'],
+    ['Stage', organisation ? stageLabel(organisation.stage) : 'Not available'],
+    ['KYC status', organisation ? kycLabel(organisation.kycStatus) : 'Not available'],
+    ['Wakandi id', organisation?.wakandiId || 'Not available'],
+    ['Transaction PIN', organisation?.mpin || 'Not available'],
   ];
 
   return (
     <div className="settings-general-body">
+      {!organisation && <p role="status">Organisation settings are unavailable. These fields are read-only and cannot be configured here yet.</p>}
       <dl className="settings-general-info-grid">
         {rows.map(([label, value]) => (
           <div key={label} className="settings-general-info-item">
@@ -106,7 +106,7 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
         ))}
       </dl>
 
-      <section className="settings-general-collections" aria-labelledby="online-collections-heading">
+      {organisation && <section className="settings-general-collections" aria-labelledby="online-collections-heading">
         <h2 id="online-collections-heading">Online collections</h2>
         <dl className="settings-general-collection-grid">
           <div className="settings-general-info-item">
@@ -123,7 +123,7 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
           </div>
         </dl>
         <p>Payments with a non-account reference use the preferred product; if no matching account exists, they go to Need Attention.</p>
-      </section>
+      </section>}
     </div>
   );
 }

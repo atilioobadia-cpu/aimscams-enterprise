@@ -27,7 +27,7 @@
 
 .client-detail-dialog { width: min(920px, calc(100vw - 24px)); }
 .client-preview-dialog.client-form-dialog { width: min(var(--wizard-width), calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); }
-.client-preview-dialog.client-form-dialog.client-registration-wizard { width: min(1040px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); }
+.client-preview-dialog.client-form-dialog.client-registration-wizard { width: min(1040px, calc(100vw - 24px)); height: fit-content; min-height: min(420px, calc(100dvh - 24px)); max-height: min(720px, calc(100dvh - 24px)); }
 .client-preview-dialog::backdrop {
   background: rgb(10 14 18 / 42%);
   transition: background-color 160ms ease;
@@ -39,9 +39,10 @@
 .client-preview-close { order: 2; }
 .client-preview-close:hover { background: transparent; color: #fff; }
 .client-preview-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.client-preview-body { min-height: 0; padding: 10px; overflow-y: auto; }
+.client-preview-body { min-height: 0; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
 .client-form-dialog .client-preview-body { flex: 0 1 auto; }
 .client-form-dialog > .client-preview-body { padding-bottom: 0; }
+.client-form-dialog.client-registration-wizard .client-preview-body { flex: 1 1 auto; }
 .client-preview-body > p { margin: 0 0 8px; }
 .client-preview-steps { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .client-preview-steps button { min-height: 32px; padding: 4px 8px; border: 1px solid var(--color-border-strong); background: var(--color-surface-3); color: var(--color-text); }
@@ -69,13 +70,25 @@
 .client-preview-fields .ui-date-picker { align-self: center; width: calc(100% - 10px); margin: 0 5px; }
 .client-form-dialog .client-preview-fields .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
 .client-form-dialog :is(input, button):focus-visible { outline-color: var(--color-focus); }
-.client-preview-actions { position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid #000; background: #000; }
-.client-form-dialog .client-preview-actions { margin-inline: -10px; }
+.client-preview-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid #000; background: #000; }
 .client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: #fff; font-size: 10px; font-weight: 400; }
 .client-preview-dialog button { box-sizing: border-box; min-height: 32px; }
 .client-preview-actions .ui-action-button { min-height: 32px; padding: 4px 9px; gap: 6px; font-size: 12px; }
 .client-preview-actions .ui-action-button-icon { display: inline-flex; }
 .client-preview-actions .ui-action-button-icon svg { width: 14px; height: 14px; }
+.client-form-dialog .client-preview-header h2 { background: transparent; color: var(--color-ink-on-blue); }
+.client-form-dialog .client-preview-header::after { filter: brightness(0) invert(1); }
+.client-form-dialog .client-preview-actions { border-color: var(--color-border); background: var(--color-surface-3); }
+.client-form-dialog .client-preview-actions::before { color: var(--color-text-muted); }
+.client-registration-wizard .client-preview-fields { gap: var(--space-1) var(--space-2); }
+.client-registration-wizard .client-preview-fields > :is(label, .ui-form-select-row) { grid-template-columns: minmax(110px, 33%) minmax(0, 1fr); }
+.client-preview-phone-field { box-sizing: border-box; display: grid; grid-column: 1 / -1; grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; box-shadow: inset 0 -1px 0 var(--color-border); background: var(--color-surface-2); color: var(--color-text-muted); }
+.client-registration-wizard .client-preview-phone-field { grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr); }
+.client-preview-phone-controls { display: grid; grid-template-columns: minmax(145px, 0.38fr) minmax(0, 0.62fr); align-items: center; gap: 5px; min-width: 0; padding: 0 5px; }
+.client-preview-phone-controls > input { width: 100%; margin: 0; }
+.client-preview-phone-code { min-width: 0; }
+.client-preview-phone-code .ui-popup-select-control { width: 100%; height: 32px; border: 1px solid #777; border-radius: 0; background: var(--color-input); }
+.client-preview-phone-code .ui-popup-select-trigger { padding: 0 7px; font-size: var(--font-size-small); }
 .client-preview-dialog :is(button, input, select):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .client-form-dialog .client-preview-fields :is(input, select, button):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 @media (forced-colors: active) {
@@ -113,6 +126,10 @@
 @media (max-width: 700px) {
   .client-preview-fields { grid-template-columns: 1fr; }
   .client-preview-fields legend { grid-column: 1; }
+  .client-registration-wizard .client-preview-fields > :is(label, .ui-form-select-row),
+  .client-registration-wizard .client-preview-phone-field { grid-template-columns: minmax(0, 1fr); }
+  .client-registration-wizard .client-preview-field-label,
+  .client-registration-wizard .ui-form-select-label { min-height: 28px; }
   .client-detail-summary { grid-template-columns: 1fr; }
 }
 
@@ -121,6 +138,7 @@
   .client-preview-header::after { flex-basis: 76px; width: 76px; height: 20px; }
   .client-preview-close { width: 26px; height: 26px; min-height: 26px; }
   .client-preview-body { padding: 10px; }
+  .client-preview-phone-controls { grid-template-columns: minmax(105px, 0.42fr) minmax(0, 0.58fr); gap: 4px; }
   .client-detail-section dl { grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1fr); }
 }
 

@@ -1,0 +1,21 @@
+.loan-reconciliation-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem 1.25rem;
+  margin: 1rem 0 0;
+}
+
+.loan-reconciliation-summary > div {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-color, #d5dbe2);
+  border-radius: 0.3rem;
+}
+
+.loan-reconciliation-summary dt {
+  color: var(--text-muted, #596579);
+}
+
+.loan-reconciliation-summary dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+}

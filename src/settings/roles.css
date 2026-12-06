@@ -21,12 +21,34 @@
 .ui-modal #role-form input:not([type="checkbox"]), .ui-modal #role-form textarea { box-sizing: border-box; width: 100%; min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-input); color: var(--color-text); }
 .ui-modal #role-form textarea { min-height: 76px; padding: var(--space-2); resize: vertical; }
 .ui-modal #role-form .role-field-full { grid-column: 1 / -1; }
+.ui-modal #role-form .role-form-details { gap: var(--space-1) var(--space-2); }
+.ui-modal #role-form .role-form-details > label {
+  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
+  align-content: stretch;
+  gap: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.ui-modal #role-form .role-form-details > label.role-field-full { grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr); }
+.ui-modal #role-form .role-form-details > label > span {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.ui-modal #role-form .role-form-details > label > :is(input, textarea) {
+  align-self: center;
+  width: calc(100% - 2 * var(--space-1));
+  min-width: 0;
+  margin: var(--space-1);
+}
 .ui-modal #role-form .role-form-permissions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .ui-modal #role-form .role-form-permissions > label { grid-column: 1 / -1; display: flex; align-items: center; }
 .ui-modal #role-form .role-form-permissions > div { min-width: 0; padding: var(--space-2); border-bottom: 1px solid var(--color-border); }
 .ui-modal #role-form .role-form-permissions > div > strong { display: block; margin-bottom: var(--space-2); color: var(--color-text); }
 .ui-modal #role-form .role-form-permissions > div > label { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-1) 0; }
-@media (max-width: 720px) { .role-list-filters { grid-template-columns: minmax(0, 1fr); } .ui-modal #role-form fieldset, .ui-modal #role-form .role-form-permissions { grid-template-columns: 1fr; } .ui-modal #role-form .role-form-permissions > label { grid-column: 1; } }
+@media (max-width: 720px) { .role-list-filters { grid-template-columns: minmax(0, 1fr); } .ui-modal #role-form fieldset, .ui-modal #role-form .role-form-permissions { grid-template-columns: 1fr; } .ui-modal #role-form .role-form-permissions > label { grid-column: 1; } .ui-modal #role-form .role-form-details > label, .ui-modal #role-form .role-form-details > label.role-field-full { grid-template-columns: minmax(0, 1fr); } }
 
 .role-permissions-preview { min-width: 96px; }
 .role-permissions-preview summary { color: var(--color-blue-strong); cursor: pointer; font-weight: 600; }

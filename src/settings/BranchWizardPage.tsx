@@ -263,11 +263,10 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </div>
             )}
 
-            {step === 0 && (
-              <section className="shell-panel branch-section">
-                <header className="shell-panel-header">
-                  <h2>Details</h2>
-                </header>
+            <section className="shell-panel branch-section">
+              <header className="shell-panel-header">
+                <h2>Details</h2>
+              </header>
                 <div className="branch-section-body branch-grid branch-grid--two">
                   <label className="branch-field">
                     <span>Branch name <span className="branch-required" aria-hidden="true">{'*'}</span></span>
@@ -290,12 +289,10 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                       value={draft.code}
                       maxLength={15}
                       aria-invalid={Boolean(errors.code)}
-                      aria-describedby={errors.code ? 'branch-code-error' : 'branch-code-hint'}
+                      aria-describedby={errors.code ? 'branch-code-error' : undefined}
                       onChange={(event) => update({ code: event.target.value.toUpperCase() })}
                     />
-                    {errors.code
-                      ? <small className="branch-field-error" id="branch-code-error">{errors.code}</small>
-                      : <small className="branch-field-hint" id="branch-code-hint">2 to 15 letters, digits or spaces. Leave empty if the branch has no code.</small>}
+                    {errors.code && <small className="branch-field-error" id="branch-code-error">{errors.code}</small>}
                   </label>
 
                   <label className="branch-field branch-grid-span">
@@ -361,9 +358,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                       aria-invalid={Boolean(errors.employees)}
                       onChange={(event) => update({ employees: event.target.value })}
                     />
-                    {errors.employees
-                      ? <small className="branch-field-error">{errors.employees}</small>
-                      : <small className="branch-field-hint">Headcount at this branch, not user accounts.</small>}
+                    {errors.employees && <small className="branch-field-error">{errors.employees}</small>}
                   </label>
 
                   <label className="branch-check branch-grid-span">
@@ -375,18 +370,12 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
                     />
                     <span>
                       <strong>Set as default branch</strong>
-                      <small>
-                        {editing && branch?.isDefault
-                          ? 'This is the current default branch. Promote another branch before clearing the flag.'
-                          : 'The first branch becomes the default automatically. The previous default becomes a normal branch.'}
-                      </small>
                     </span>
                   </label>
                 </div>
               </section>
-            )}
 
-            {step === 1 && (
+            {step >= 1 && (
               <section className="shell-panel branch-section">
                 <header className="shell-panel-header">
                   <h2><Clock3 size={14} aria-hidden="true" />Opening hours</h2>
@@ -452,7 +441,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </section>
             )}
 
-            {step === 2 && (
+            {step >= 2 && (
               <section className="shell-panel branch-section">
                 <header className="shell-panel-header">
                   <h2><MapPin size={14} aria-hidden="true" />Special dates</h2>

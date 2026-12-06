@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Aimscams.Enterprise.Api.Access;
 
 /// <summary>
@@ -14,5 +16,7 @@ public sealed class SavingsAccount
     public string? AccountName { get; set; }
     public string Type { get; set; } = "Savings";
     public string Status { get; set; } = "Active";
+    [ConcurrencyCheck]
+    public long BalanceMinorUnits { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

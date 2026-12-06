@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, X } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Save, Search, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
 import {
   CREDIT_APPROVAL_SECTION,
   CREDIT_EDIT_SECTIONS,
@@ -230,12 +229,12 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
         <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="membershipPolicyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <FormPopupSelect label="Member Type *" value={memberType} options={[{ value: 'Individual', label: 'Individual' }, { value: 'Group', label: 'Group' }]} onChange={(value) => setMemberType(value as 'Individual' | 'Group')} />
         <FormPopupSelect label="Status *" value={status} options={['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))} onChange={(value) => setStatus(value as PolicyStatus)} />
-        <label className="policy-field-wide">Description<textarea name="membershipPolicyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label className="policy-field-wide"><span>Description</span><textarea name="membershipPolicyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       </div></section>
       <section className="policy-form-section"><h3>Membership Rules</h3><div className="policy-form-grid">
-        <label>Minimum Next of Kin<input type="number" name="minimumNextOfKin" min="0" max="20" value={minKin} onChange={(event) => setMinKin(event.target.value)} /></label>
-        <label>Maximum Next of Kin<input type="number" name="maximumNextOfKin" min="0" max="20" value={maxKin} onChange={(event) => setMaxKin(event.target.value)} /></label>
-        <label>Dormant Days<input type="number" name="dormantDays" min="0" max="36500" value={dormantDays} onChange={(event) => setDormantDays(event.target.value)} /></label>
+        <label><span>Minimum Next of Kin</span><input type="number" name="minimumNextOfKin" min="0" max="20" value={minKin} onChange={(event) => setMinKin(event.target.value)} /></label>
+        <label><span>Maximum Next of Kin</span><input type="number" name="maximumNextOfKin" min="0" max="20" value={maxKin} onChange={(event) => setMaxKin(event.target.value)} /></label>
+        <label><span>Dormant Days</span><input type="number" name="dormantDays" min="0" max="36500" value={dormantDays} onChange={(event) => setDormantDays(event.target.value)} /></label>
       </div><div className="policy-check-grid">
         <label><input type="checkbox" name="isSavings" checked={isSavings} onChange={(event) => setIsSavings(event.target.checked)} />Is Savings</label>
         <label><input type="checkbox" name="isShares" checked={isShares} onChange={(event) => setIsShares(event.target.checked)} />Is Shares</label>
@@ -246,7 +245,7 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
         <label><input type="checkbox" name="autoActiveUponDeposit" checked={autoActive} onChange={(event) => setAutoActive(event.target.checked)} />Auto Active Upon Deposit</label>
       </div></section>
       {memberType === 'Group' && <section className="policy-form-section"><h3>Group Settings</h3><div className="policy-form-grid">
-        {['Group Type', 'Minimum Number of Members', 'Maximum Number of Members', 'Minimum Number of Signatories', 'Minimum Share Required'].map((label) => <label key={label}>{label}<input name={`groupSetting-${label.replace(/\s+/g, '-')}`} disabled placeholder="Not set" /></label>)}
+        {['Group Type', 'Minimum Number of Members', 'Maximum Number of Members', 'Minimum Number of Signatories', 'Minimum Share Required'].map((label) => <label key={label}><span>{label}</span><input name={`groupSetting-${label.replace(/\s+/g, '-')}`} disabled placeholder="Not set" /></label>)}
       </div><label className="policy-unavailable-toggle"><input type="checkbox" name="allowMultipleGroups" disabled />Allow Member In Multiple Groups</label></section>}
       <section className="policy-form-section"><h3>Allow Minors</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="allowMinors" disabled />Allow Minors</label></section>
       <section className="policy-form-section"><h3>Mandatory Savings</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableMandatorySavings" disabled />Enable Mandatory Savings</label></section>
@@ -398,7 +397,7 @@ function CreditPolicyDialog({ policy, onClose, onSaved }: { policy: CreditPolicy
         <label><span>Code <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyCode" maxLength={64} value={code} onChange={(event) => setCode(event.target.value)} /></label>
         <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <FormPopupSelect label="Status *" value={status} options={['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))} onChange={(value) => setStatus(value as PolicyStatus)} />
-        <label className="policy-field-wide">Description<textarea name="policyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        <label className="policy-field-wide"><span>Description</span><textarea name="policyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       </div></section>
       <section className="policy-form-section"><h3>Policy configuration</h3>
         <PageTabs idPrefix="credit-policy-editor" ariaLabel="Credit policy configuration sections" options={CREDIT_EDIT_SECTIONS.map((item) => ({ value: item.value, label: item.label }))} value={section} onChange={setSection} />
@@ -511,8 +510,8 @@ function HolidayDialog({ branches, onClose, onSaved }: { branches: Branch[]; onC
     <div className="client-preview-header"><h2 id="holiday-dialog-title">Add Holiday</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
     <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form"><section className="policy-form-section"><h3>Holiday Details</h3><div className="policy-form-grid">
       <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="holidayName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <div className="policy-form-label">Date <span className="required-marker">*</span><DatePicker required value={holidayDate} onChange={setHolidayDate} ariaLabel="Holiday date" /></div>
-      <div className="policy-form-label">Branch<SearchableSelect name="holidayBranch" aria-label="Branch" value={branchId} options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} onChange={setBranchId} placeholder="All branches" /></div>
+      <div className="policy-form-label"><span>Date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker required value={holidayDate} onChange={setHolidayDate} ariaLabel="Holiday date" /></div>
+      <div className="policy-form-label"><span>Branch</span><SearchableSelect name="holidayBranch" aria-label="Branch" value={branchId} options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} onChange={setBranchId} placeholder="All branches" /></div>
     </div></section>{error && <p className="form-error" role="alert">{error}</p>}
       <section className="policy-form-section"><label className="policy-unavailable-toggle"><input type="checkbox" name="recurringHoliday" disabled />Recurring holiday</label><ActionButton type="button" icon={<Plus />} className="button-secondary" disabled>Add another holiday</ActionButton></section>
       <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
@@ -572,9 +571,12 @@ export default function PoliciesPage() {
     <div className="shell-heading"><h1>Policies</h1><div className="panel-actions">{actions}</div></div>
     <section className="shell-panel clients-panel" aria-label="Policies">
       <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { setTab(value as Tab); setSearch(''); setStatus(''); setPage(1); }} />
-      <div className="clients-filters accounts-list-filters">
-        <label className="clients-filter-search"><span className="clients-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
+      <div className="clients-filters accounts-list-filters accounts-compact-filters">
+        <label className="clients-filter-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
         {tab !== 'holidays' && <FormPopupSelect label="Status" value={status} options={[{ value: '', label: 'All statuses' }, ...['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))]} onChange={(value) => { setStatus(value); setPage(1); }} />}
+        <div className="accounts-filter-actions">
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatus(''); }}>Clear filters</ActionButton>
+        </div>
       </div>
       {tab === 'holidays' && <HolidayCalendar holidays={holidays.rows} onAdd={() => setShowHolidayDialog(true)} />}
       <div className="grid-wrap clients-table-scroll">

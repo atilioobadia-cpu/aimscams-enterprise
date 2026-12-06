@@ -232,7 +232,7 @@ test('dashboard remains within viewport in each view', async ({ page }) => {
 test('dashboard has no banned strings and no removed chart identifiers in UI', async ({ page }) => {
   await mockSignedIn(page);
   await page.goto('/dashboard');
-  const body = await page.content();
+  const body = await page.locator('body').textContent();
   for (const text of bannedTexts) {
     expect(body).not.toContain(text);
   }
@@ -266,7 +266,7 @@ test('signed-in header shows profile and handles failed logout', async ({ page }
 
 test('successful profile logout returns to sign in', async ({ page }) => {
   await mockSignedIn(page, { name: 'Synthetic staff' });
-  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 200 }));
+  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 204 }));
   await page.goto('/dashboard');
   await page.getByLabel('Account menu for Synthetic staff').click();
   await page.getByRole('button', { name: 'Log out' }).click();

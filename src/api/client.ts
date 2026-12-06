@@ -64,6 +64,35 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+function assertJsonResponse(response: Response): void {
+  if (response.status === 204) return;
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+  if (contentType.includes('application/json') || contentType.includes('+json')) return;
+  throw new ApiError(
+    502,
+    'unavailable',
+    'The API returned an unexpected response. Check API routing and try again.',
+  );
+}
+
+async function throwForResponse(response: Response, payload: unknown): Promise<never> {
+  const envelope = typeof payload === 'object' && payload !== null ? (payload as ErrorEnvelope) : {};
+  const message = typeof envelope.message === 'string' && envelope.message.trim()
+    ? envelope.message
+    : messageForStatus(response.status);
+  const error = new ApiError(
+    response.status,
+    codeForStatus(response.status),
+    message,
+    payload,
+  );
+  if (response.status === 401) {
+    clearCsrfToken();
+    window.dispatchEvent(new CustomEvent(sessionExpiredEvent, { detail: error }));
+  }
+  throw error;
+}
+
 export type ApiRequestOptions = Omit<RequestInit, 'body'> & {
   body?: unknown;
 };
@@ -72,43 +101,39 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   const { body, headers, ...rest } = options;
   const method = String(rest.method ?? 'GET').toUpperCase();
   const isUnsafe = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+  const isForm = body instanceof FormData;
   const response = await fetch(path, {
     ...rest,
     credentials: 'include',
     headers: {
       Accept: 'application/json',
-      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined || isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(isUnsafe ? await csrfHeaders() : {}),
       ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
   });
 
   const payload = await readBody(response);
 
-  if (!response.ok) {
-    const envelope = typeof payload === 'object' && payload !== null ? (payload as ErrorEnvelope) : {};
-    const message = typeof envelope.message === 'string' && envelope.message.trim()
-      ? envelope.message
-      : messageForStatus(response.status);
-    const error = new ApiError(
-      response.status,
-      codeForStatus(response.status),
-      message,
-      payload,
-    );
-    if (response.status === 401) {
-      clearCsrfToken();
-      window.dispatchEvent(new CustomEvent(sessionExpiredEvent, { detail: error }));
-    }
-    throw error;
-  }
-
+  if (!response.ok) await throwForResponse(response, payload);
+  assertJsonResponse(response);
   return payload as T;
 }
 
 export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return apiRequest<T>(path, { method: 'GET', signal });
+}
+
+export async function apiGetBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(path, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: '*/*' },
+    signal,
+  });
+  if (!response.ok) await throwForResponse(response, await readBody(response));
+  return response.blob();
 }
 
 export function apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {

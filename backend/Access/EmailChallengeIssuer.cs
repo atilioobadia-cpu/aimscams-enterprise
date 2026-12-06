@@ -1,4 +1,6 @@
 using System.Text.Encodings.Web;
+using System.Diagnostics;
+using Aimscams.Enterprise.Api.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 // Resolve IEmailSender to our custom interface, not ASP.NET Identity's generic one
@@ -54,30 +56,61 @@ public sealed class EmailChallengeIssuer
 
         if (recent.Count >= MaximumPerHour || recent.Any(created => now - created < MinimumInterval))
         {
+            this.logger.LogWarning(
+                "OTP request throttled. Flow {Flow}; correlation {CorrelationId}; category rate-limited.",
+                purpose, CorrelationId());
             return ChallengeIssueResult.Throttled;
         }
 
         var (challenge, code) = EmailChallenge.Create(user.Id, purpose, Key.Value, now);
         this.db.EmailChallenges.Add(challenge);
         await this.db.SaveChangesAsync(cancellationToken);
+        var correlationId = CorrelationId();
+        this.logger.LogInformation(
+            "OTP challenge persisted. Flow {Flow}; correlation {CorrelationId}.",
+            purpose, correlationId);
         var email = CreateOtpEmail(purpose, code);
 
         try
         {
+            this.logger.LogInformation(
+                "OTP email send started. Flow {Flow}; correlation {CorrelationId}.",
+                purpose, correlationId);
             await this.mailer.SendAsync(user.Email, email.Subject, email.TextBody, cancellationToken, email.HtmlBody);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             this.logger.LogWarning(
-                "OTP delivery failed for user {UserId} purpose {Purpose}: {ErrorType}: {ErrorMessage}",
-                user.Id, purpose, error.GetType().Name, error.Message);
+                "OTP email was not accepted by SMTP. Flow {Flow}; correlation {CorrelationId}; category {Category}; detail {Detail}.",
+                purpose, correlationId,
+                EmailRuntimeConfiguration.FailureCategory(error),
+                EmailRuntimeConfiguration.FailureDetail(error));
             this.db.EmailChallenges.Remove(challenge);
             await this.db.SaveChangesAsync(cancellationToken);
             return ChallengeIssueResult.Undeliverable;
         }
 
+        var superseded = await this.db.EmailChallenges
+            .Where(item => item.UserId == user.Id && item.Purpose == purpose &&
+                item.Id != challenge.Id && !item.Consumed)
+            .ToListAsync(cancellationToken);
+        foreach (var previous in superseded)
+        {
+            previous.Invalidate();
+        }
+        if (superseded.Count > 0)
+        {
+            await this.db.SaveChangesAsync(cancellationToken);
+        }
+
+        this.logger.LogInformation(
+            "OTP email accepted by SMTP. Flow {Flow}; correlation {CorrelationId}.",
+            purpose, correlationId);
         return new ChallengeIssueResult(challenge, code, false, false);
     }
+
+    private static string CorrelationId() =>
+        Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N");
 
     private static (string Subject, string TextBody, string HtmlBody) CreateOtpEmail(string purpose, string code)
     {

@@ -256,7 +256,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
       title={editing ? 'Edit savings product' : 'Create savings product'}
       open
       onClose={() => navigate('/settings/products')}
-      className="product-wizard"
+      className="product-wizard product-aligned-wizard"
       footer={
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton>
@@ -271,13 +271,13 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
           <legend>Details</legend>
           <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(event) => setName(event.target.value)} required /></label>
           <ProductSelectField label="Type *" value={type} options={SAVINGS_TYPES} onChange={setType} />
-          <label>Description<textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+          <label><span>Description</span><textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         </fieldset>
         <fieldset>
           <legend>Terms</legend>
-          <label>Minimum Balance<input type="number" value={minimumBalance} onChange={(event) => setMinimumBalance(event.target.value)} /></label>
-          <label>Minimum Transaction Amount<input type="number" value={minimumTransactionAmount} onChange={(event) => setMinimumTransactionAmount(event.target.value)} /></label>
-          <label>Maximum Transaction Amount<input type="number" value={maximumTransactionAmount} onChange={(event) => setMaximumTransactionAmount(event.target.value)} /></label>
+          <label><span>Minimum Balance</span><input type="number" value={minimumBalance} onChange={(event) => setMinimumBalance(event.target.value)} /></label>
+          <label><span>Minimum Transaction Amount</span><input type="number" value={minimumTransactionAmount} onChange={(event) => setMinimumTransactionAmount(event.target.value)} /></label>
+          <label><span>Maximum Transaction Amount</span><input type="number" value={maximumTransactionAmount} onChange={(event) => setMaximumTransactionAmount(event.target.value)} /></label>
           <div className="product-form-field">
             <PopupSelect label="Permission" ariaLabel="Permission" value={permission} options={textOptions(PERMISSION_OPTIONS, 'Select a permission')} onChange={setPermission} floatingMenu />
           </div>
@@ -337,7 +337,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
           <div className="product-form-field">
             <PopupSelect label="Interest Payout Account Name" ariaLabel="Interest Payout Account Name" value={interestPayoutAccountName} options={interestPayoutOptions} onChange={selectInterestPayoutAccountName} disabled={ledgersLoading} floatingMenu />
           </div>
-          <label>Interest Payout General Ledger Code<input value={interestPayoutGeneralLedgerCode} onChange={(event) => setInterestPayoutGeneralLedgerCode(event.target.value)} /></label>
+          <label><span>Interest Payout General Ledger Code</span><input value={interestPayoutGeneralLedgerCode} onChange={(event) => setInterestPayoutGeneralLedgerCode(event.target.value)} /></label>
         </fieldset>
       </form>
     </Modal>

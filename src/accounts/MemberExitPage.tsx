@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHeader } from '../ui/PageHeader';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useToast } from '../ui/Toast';
+import '../settings/branches.css';
+
+type Client = { id: string; fullName: string; referenceNo: string; status: string; memberNo: string };
+
+export default function MemberExitPage() {
+  const { show } = useToast();
+  const [clients, setClients] = useState<Client[]>([]);
+  const [selected, setSelected] = useState('');
+  const [reason, setReason] = useState('');
+  const [action, setAction] = useState<'exit' | 'suspend' | 'reactivate'>('suspend');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const c = new AbortController();
+    controllerRef.current = c;
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const res = await fetch('/api/clients', { credentials: 'include', signal: c.signal });
+      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
+      if (!res.ok) { setError('Could not load members.'); setLoading(false); return; }
+      const data = await res.json();
+      setClients(Array.isArray(data) ? data : (data.items ?? []));
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') setError('Could not load members.');
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
+
+  const submit = async () => {
+    if (!selected) { show('Select a member.', 'error'); return; }
+    if ((action === 'exit' || action === 'suspend') && !reason.trim()) { show('Reason is required.', 'error'); return; }
+    setSubmitting(true);
+    try {
+      const url = action === 'exit' ? `/api/clients/${selected}/exit`
+        : action === 'suspend' ? `/api/clients/${selected}/suspend`
+        : `/api/clients/${selected}/reactivate`;
+      const res = await fetch(url, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: action === 'reactivate' ? undefined : JSON.stringify(reason),
+      });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Operation failed.', 'error'); return; }
+      show(`Member ${action}d successfully.`, 'success');
+      setReason(''); setSelected('');
+      await load();
+    } finally { setSubmitting(false); }
+  };
+
+  if (loading) return <LoadingState />;
+  if (forbidden) return <ForbiddenState />;
+  if (error) return <ErrorState message={error} onRetry={load} />;
+
+  return (
+    <div className="page">
+      <PageHeader title="Member exit and suspension" />
+      <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
+        <label>Member
+          <select value={selected} onChange={e => setSelected(e.target.value)}>
+            <option value="">Select member...</option>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.memberNo} - {c.fullName} ({c.status})</option>)}
+          </select>
+        </label>
+        <label>Action
+          <select value={action} onChange={e => setAction(e.target.value as 'exit' | 'suspend' | 'reactivate')}>
+            <option value="suspend">Suspend</option>
+            <option value="exit">Exit</option>
+            <option value="reactivate">Reactivate</option>
+          </select>
+        </label>
+        {action !== 'reactivate' && <label>Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>}
+        <button type="button" onClick={submit} disabled={submitting}>{submitting ? 'Processing...' : 'Submit'}</button>
+      </div>
+    </div>
+  );
+}

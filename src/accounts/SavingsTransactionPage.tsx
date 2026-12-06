@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHeader } from '../ui/PageHeader';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useToast } from '../ui/Toast';
+import { csrfHeaders } from '../api/csrf';
+import '../settings/branches.css';
+
+type SavingsAccount = { id: string; accountNumber: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
+
+export default function SavingsTransactionPage() {
+  const { show } = useToast();
+  const [accounts, setAccounts] = useState<SavingsAccount[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState<string>('');
+  const [amount, setAmount] = useState('');
+  const [type, setType] = useState<'Savings Deposit' | 'Savings Withdrawal'>('Savings Deposit');
+  const [reference, setReference] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const c = new AbortController();
+    controllerRef.current = c;
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const res = await fetch('/api/access/savings-accounts', { credentials: 'include', signal: c.signal });
+      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
+      if (!res.ok) { setError('Could not load savings accounts.'); setLoading(false); return; }
+      const data = await res.json();
+      setAccounts(Array.isArray(data) ? data : (data.items ?? []));
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') setError('Could not load savings accounts.');
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
+
+  const submit = async () => {
+    if (!selectedAccount || !amount) { show('Select an account and enter an amount.', 'error'); return; }
+    setSubmitting(true);
+    try {
+      const csrf = await csrfHeaders();
+      const res = await fetch('/api/transactions', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...csrf },
+        body: JSON.stringify({
+          type, category: 'Client Transaction', amountMinorUnits: Math.round(parseFloat(amount) * 100),
+          currency: 'TZS', feeMinorUnits: 0, taxMinorUnits: 0, reference, narration: `${type} via savings screen`,
+          valueDate: new Date().toISOString().slice(0, 10), sourceReference: `SAV-${Date.now()}`,
+          idempotencyKey: `idem-sav-${Date.now()}`, lines: [], savingsAccountId: selectedAccount,
+        }),
+      });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Transaction failed.', 'error'); return; }
+      show(`${type} submitted for approval.`, 'success');
+      setAmount(''); setReference('');
+      await load();
+    } finally { setSubmitting(false); }
+  };
+
+  if (loading) return <LoadingState />;
+  if (forbidden) return <ForbiddenState />;
+  if (error) return <ErrorState message={error} onRetry={load} />;
+
+  const acct = accounts.find(a => a.id === selectedAccount);
+
+  return (
+    <div className="page">
+      <PageHeader title="Savings transactions" />
+      <div className="card" style={{ padding: '1rem', maxWidth: 640, marginBottom: '1rem' }}>
+        <label>Account
+          <select value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)}>
+            <option value="">Select account...</option>
+            {accounts.map(a => <option key={a.id} value={a.id}>{a.accountNumber} - {a.memberName}</option>)}
+          </select>
+        </label>
+        {acct && <p>Balance: {(acct.balanceMinorUnits / 100).toFixed(2)} {acct.currency} | Status: {acct.status}</p>}
+        <label>Type
+          <select value={type} onChange={e => setType(e.target.value as 'Savings Deposit' | 'Savings Withdrawal')}>
+            <option value="Savings Deposit">Deposit</option>
+            <option value="Savings Withdrawal">Withdrawal</option>
+          </select>
+        </label>
+        <label>Amount (major units)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <label>Reference<input value={reference} onChange={e => setReference(e.target.value)} /></label>
+        <button type="button" onClick={submit} disabled={submitting}>{submitting ? 'Submitting...' : 'Submit'}</button>
+      </div>
+      <div className="card" style={{ padding: '1rem' }}>
+        <h3>Accounts</h3>
+        {accounts.length === 0 ? <EmptyState title="No savings accounts." /> : (
+          <table>
+            <thead><tr><th>Account</th><th>Member</th><th>Balance</th><th>Status</th></tr></thead>
+            <tbody>{accounts.map(a => (
+              <tr key={a.id}><td>{a.accountNumber}</td><td>{a.memberName}</td><td>{(a.balanceMinorUnits / 100).toFixed(2)}</td><td>{a.status}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

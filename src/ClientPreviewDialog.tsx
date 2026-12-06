@@ -1,18 +1,43 @@
-import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
+import { useAuth } from './session/AuthProvider';
 import { ActionButton } from './ui/ActionButton';
 import { DatePicker } from './ui/DatePicker';
 import { FormPopupSelect } from './ui/FormPopupSelect';
-import { RequiredText } from './ui/RequiredText';
+import { PopupSelect } from './ui/PopupSelect';
 import { closeDialogWithMotion } from './ui/dialogMotion';
-import { useAuth } from './session/AuthProvider';
+import { RequiredText } from './ui/RequiredText';
 import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 
 type Props = { onClose: () => void };
 
 const sections = ['Membership details', 'Personal details', 'Contact details', 'Identity number', 'Residence', 'Employment'];
+const genderOptions = ['Male', 'Female', 'Custom'].map((label) => ({ value: label, label }));
+const maritalStatusOptions = ['Married', 'Single', 'Divorced', 'Other'].map((label) => ({ value: label, label }));
+const nationalityOptions = ['Tanzanian', 'Kenyan', 'Ugandan', 'Other'].map((label) => ({ value: label, label }));
+const phoneCountryCodes = [
+  { value: '+255', label: '+255 Tanzania' },
+  { value: '+254', label: '+254 Kenya' },
+  { value: '+256', label: '+256 Uganda' },
+  { value: '+250', label: '+250 Rwanda' },
+  { value: '+257', label: '+257 Burundi' },
+  { value: '+27', label: '+27 South Africa' },
+  { value: '+44', label: '+44 United Kingdom' },
+  { value: '+1', label: '+1 United States / Canada' },
+  { value: '+91', label: '+91 India' },
+  { value: '+971', label: '+971 United Arab Emirates' },
+];
+
+function normalizePhoneNumber(countryCode: string, enteredNumber: string): string | null {
+  const callingCode = countryCode.replace(/\D/g, '');
+  let nationalNumber = enteredNumber.replace(/\D/g, '');
+  if (!callingCode || !nationalNumber) return null;
+  if (nationalNumber.startsWith(callingCode)) nationalNumber = nationalNumber.slice(callingCode.length);
+  nationalNumber = nationalNumber.replace(/^0+/, '');
+  return nationalNumber ? `+${callingCode}${nationalNumber}` : null;
+}
 
 type ClientFormFieldProps = {
   label: string;
@@ -90,6 +115,8 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   const [joiningDate, setJoiningDate] = useState('');
   const [fullName, setFullName] = useState('');
   const [groupId, setGroupId] = useState('');
+  const [clientManagerUserId, setClientManagerUserId] = useState('');
+  const [phoneCountryCode, setPhoneCountryCode] = useState('+255');
   const [profile, setProfile] = useState<ClientProfile>(emptyClientProfile);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -101,6 +128,10 @@ export default function ClientPreviewDialog({ onClose }: Props) {
     .map((policy) => ({ value: policy.id, label: policy.name }));
   const branchOptions = registrationOptions.branches.map((option) => ({ value: option.id, label: option.name }));
   const groupOptions = registrationOptions.groups.map((option) => ({ value: option.id, label: option.name }));
+  const clientManagerOptions = registrationOptions.clientManagers.map((option) => ({
+    value: option.id,
+    label: option.email ? `${option.name} (${option.email})` : option.name,
+  }));
   const requiredFieldsComplete = Boolean(policyId && joiningDate && branch && fullName.trim());
   const canCreate = requiredFieldsComplete && !registrationOptions.loading && !registrationOptions.error && !saving;
 
@@ -139,6 +170,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
     setSaveError('');
 
     const selectedGroupName = registrationOptions.groups.find((option) => option.id === groupId)?.name ?? '';
+    const normalizedPhone = normalizePhoneNumber(phoneCountryCode, profile.phone);
     const payload = {
       clientType: 'INDIVIDUAL',
       branchId: branch,
@@ -146,10 +178,11 @@ export default function ClientPreviewDialog({ onClose }: Props) {
       fullName: fullName.trim(),
       joinedAt: joiningDate,
       groupId: groupId || null,
-      phone: profile.phone || null,
+      clientManagerUserId: clientManagerUserId || null,
+      phone: normalizedPhone,
       email: profile.email || null,
       nationalId: profile.nationalIdNumber || null,
-      profileJson: JSON.stringify({ ...profile, groupName: selectedGroupName }),
+      profileJson: JSON.stringify({ ...profile, phone: normalizedPhone ?? '', phoneCountryCode, groupName: selectedGroupName }),
     };
 
     let completed = false;
@@ -188,20 +221,26 @@ export default function ClientPreviewDialog({ onClose }: Props) {
             <input aria-label="Reference number" value={registrationOptions.nextReferenceNo} readOnly />
           </label>
           <FormPopupSelect floatingMenu label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
-          <FormPopupSelect floatingMenu label="Client manager (optional)" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
+          <FormPopupSelect floatingMenu label="Client manager (optional)" value={clientManagerUserId} disabled={registrationOptions.loading || clientManagerOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading users…' : clientManagerOptions.length ? 'Select a client manager' : 'No active users available' }, ...clientManagerOptions]} onChange={setClientManagerUserId} />
           <FormPopupSelect floatingMenu label="Group name" value={groupId} disabled={registrationOptions.loading || groupOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading groups…' : groupOptions.length ? 'No group' : 'No groups available' }, ...groupOptions]} onChange={setGroupId} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 1}>
           <legend>Personal details</legend>
           <ClientFormField label="Full name *" value={fullName} onChange={setFullName} />
-          <ClientFormField label="Gender" {...profileField('gender')} />
+          <FormPopupSelect floatingMenu label="Gender" value={profile.gender} options={[{ value: '', label: 'Select gender' }, ...genderOptions]} onChange={(gender) => setProfile((current) => ({ ...current, gender }))} />
           <label className="client-preview-field" htmlFor="client-date-of-birth"><span className="client-preview-field-label">Date of birth</span><DatePicker id="client-date-of-birth" ariaLabel="Date of birth" monthYearSelection value={profile.dateOfBirth} onChange={(value) => setProfile((current) => ({ ...current, dateOfBirth: value }))} /></label>
-          <ClientFormField label="Nationality" {...profileField('nationality')} />
-          <ClientFormField label="Marital status" {...profileField('maritalStatus')} />
+          <FormPopupSelect floatingMenu label="Nationality" value={profile.nationality} options={[{ value: '', label: 'Select nationality' }, ...nationalityOptions]} onChange={(nationality) => setProfile((current) => ({ ...current, nationality }))} />
+          <FormPopupSelect floatingMenu label="Marital status" value={profile.maritalStatus} options={[{ value: '', label: 'Select marital status' }, ...maritalStatusOptions]} onChange={(maritalStatus) => setProfile((current) => ({ ...current, maritalStatus }))} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 2}>
           <legend>Contact details</legend>
-          <ClientFormField label="Phone number" value={profile.phone} onChange={(value) => setProfile((current) => ({ ...current, phone: value }))} type="tel" />
+          <div className="client-preview-field client-preview-phone-field">
+            <span className="client-preview-field-label">Mobile number</span>
+            <div className="client-preview-phone-controls">
+              <PopupSelect ariaLabel="Country code" value={phoneCountryCode} options={phoneCountryCodes} onChange={setPhoneCountryCode} floatingMenu menuMaxHeight={220} className="client-preview-phone-code" />
+              <input aria-label="Mobile number" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="773500811 or 0773500811" value={profile.phone} onChange={(event) => setProfile((current) => ({ ...current, phone: event.target.value }))} />
+            </div>
+          </div>
           <ClientFormField label="Email address" value={profile.email} onChange={(value) => setProfile((current) => ({ ...current, email: value }))} type="email" />
           <ClientFormField label="Physical location" {...profileField('physicalLocation')} />
         </fieldset>

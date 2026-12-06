@@ -83,33 +83,33 @@ export default function OnlineTransactionsPage() {
         <div>
           <h1>Online transactions</h1>
         </div>
+        <div className="panel-actions online-transaction-page-actions">
+          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowInitiate(true)}>Initiate online transaction</ActionButton>
+          <ActionButton type="button" icon={<RefreshCw />} className="button-secondary" onClick={() => setShowReconciliation(true)}>Online transaction reconciliation</ActionButton>
+        </div>
       </div>
       <section className="shell-panel" aria-label="Online transactions">
-        <div className="shell-panel-header">
-          <div className="panel-actions">
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowInitiate(true)}>Initiate Online Transaction</ActionButton>
-            <ActionButton type="button" icon={<RefreshCw />} className="button-secondary" onClick={() => setShowReconciliation(true)}>Online Transaction Reconciliation</ActionButton>
-          </div>
-        </div>
-        <div className="clients-filters accounts-list-filters online-transaction-filters">
+        <div className="clients-filters accounts-list-filters online-transaction-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search online transactions</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search online transactions" onChange={(e) => setSearch(e.target.value)} /></span>
+            <span className="accounts-filter-label">Search</span>
+            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-online-transactions" aria-label="Search online transactions" value={search} placeholder="Search online transactions" onChange={(e) => setSearch(e.target.value)} /></span>
           </label>
           <PopupSelect ariaLabel="Status filter" label="Status" value={statusFilter} options={[
             { value: '', label: 'All statuses' }, { value: 'PENDING', label: 'Pending' }, { value: 'COMPLETED', label: 'Completed' }, { value: 'FAILED', label: 'Failed' }, { value: 'CANCELLED', label: 'Cancelled' },
           ]} onChange={setStatusFilter} floatingMenu />
           <PopupSelect ariaLabel="Payment provider filter" label="Payment provider" value={providerFilter} options={[{ value: '', label: 'All providers' }]} onChange={setProviderFilter} floatingMenu />
-          <label htmlFor="online-transactions-start-date">Start date
+          <label className="accounts-filter-date" htmlFor="online-transactions-start-date"><span>Start date</span>
             <DatePicker id="online-transactions-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label htmlFor="online-transactions-end-date">End date
+          <label className="accounts-filter-date" htmlFor="online-transactions-end-date"><span>End date</span>
             <DatePicker id="online-transactions-end-date" value={endDate} onChange={setEndDate} />
           </label>
+          <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); setProviderFilter(''); setStartDate(''); setEndDate(''); }}>Clear filters</ActionButton>
           <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="online-transaction-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="online-transaction-columns">
           {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
@@ -152,13 +152,13 @@ export default function OnlineTransactionsPage() {
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeInitiate}>Cancel</ActionButton>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={initiateStep === 0} onClick={() => setInitiateStep((step) => Math.max(0, step - 1))}>Back</ActionButton>
             <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={initiateStep === initiateSections.length - 1} onClick={advanceInitiateStep}>Next</ActionButton>
-            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Online transaction initiation is unavailable until the transaction API and provider accounts are connected.">Submit transaction</ActionButton>
+            <ActionButton type="button" icon={<Plus />} className="button-primary" disabled title="Online transaction initiation is unavailable.">Submit transaction</ActionButton>
           </>
         )}
       >
           <div className="online-transaction-wizard-body">
-            {initiateStep === 0 && (
-              <fieldset className="loan-application-fields">
+            {initiateStep >= 0 && (
+              <fieldset className="loan-application-fields online-initiate-fields">
                 <legend>Account confirmation</legend>
                 <PopupSelect ariaLabel="Client" label="Client *" value={client} options={[{ value: '', label: 'Client options unavailable' }]} onChange={setClient} floatingMenu disabled />
                 <PopupSelect ariaLabel="Transaction type" label="Transaction type *" value={transactionType} options={[
@@ -168,8 +168,8 @@ export default function OnlineTransactionsPage() {
                 <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
               </fieldset>
             )}
-            {initiateStep === 1 && (
-              <fieldset className="loan-application-fields">
+            {initiateStep >= 1 && (
+              <fieldset className="loan-application-fields online-initiate-fields">
                 <legend>Provider confirmation</legend>
                 <PopupSelect ariaLabel="Source account type" label="Source account type *" value={sourceAccountType} options={[
                   { value: '', label: 'Select type' }, { value: 'MNO', label: 'Mobile money' }, { value: 'BANK', label: 'Bank' },
@@ -177,10 +177,10 @@ export default function OnlineTransactionsPage() {
                 <PopupSelect ariaLabel="Source account" label="Source account *" value={sourceMnoAccount} options={[{ value: '', label: 'Provider accounts unavailable' }]} onChange={setSourceMnoAccount} floatingMenu disabled />
               </fieldset>
             )}
-            {initiateStep === 2 && (
+            {initiateStep >= 2 && (
               <fieldset className="loan-application-fields">
                 <legend>Transaction confirmation</legend>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Review the transaction details before submitting. Submission is unavailable until the online transaction API and provider account options are connected.</p>
+                <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Submission unavailable.</p>
               </fieldset>
             )}
             {formError && <p className="form-error" role="alert">{formError}</p>}
@@ -200,18 +200,18 @@ export default function OnlineTransactionsPage() {
         )}
       >
           <div className="online-transaction-wizard-body">
-            <div className="clients-filters accounts-list-filters reconciliation-filters" style={{ marginBottom: 'var(--space-3)', alignItems: 'end' }}>
+            <div className="clients-filters accounts-list-filters reconciliation-filters accounts-compact-filters">
               <PopupSelect ariaLabel="Select provider" label="Select provider" value={reconciliationProvider} options={[
                 { value: '', label: 'Select provider' }, { value: 'MPESA', label: 'MPESA' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }, { value: 'NMB', label: 'NMB' },
               ]} onChange={setReconciliationProvider} floatingMenu />
-              <label htmlFor="reconciliation-from-date">Select from date
+              <label className="accounts-filter-date" htmlFor="reconciliation-from-date"><span>Select from date</span>
                 <DatePicker id="reconciliation-from-date" value={reconciliationFrom} onChange={setReconciliationFrom} />
               </label>
-              <label htmlFor="reconciliation-to-date">Select to date
+              <label className="accounts-filter-date" htmlFor="reconciliation-to-date"><span>Select to date</span>
                 <DatePicker id="reconciliation-to-date" value={reconciliationTo} onChange={setReconciliationTo} />
               </label>
-              <input type="file" style={{ display: 'none' }} id="recon-attach" />
-              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'var(--space-2)', alignSelf: 'flex-end' }}>
+              <div className="accounts-filter-actions">
+                <input type="file" style={{ display: 'none' }} id="recon-attach" />
                 <ActionButton type="button" icon={<Paperclip />} className="button-secondary" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach provider statement" title="Attach provider statement" />
                 <span className="online-transaction-attach-note">Attach a provider statement to reconcile.</span>
               </div>

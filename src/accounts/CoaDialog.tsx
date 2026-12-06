@@ -106,20 +106,20 @@ export default function CoaDialog({ mode, groups, ledger, onClose, onCreated }: 
                 { value: 'Asset', label: 'Asset' }, { value: 'Liability', label: 'Liability' }, { value: 'Equity', label: 'Equity' }, { value: 'Income', label: 'Income' }, { value: 'Expense', label: 'Expense' },
               ]]} onChange={setGroupType} floatingMenu />
               <span className="coa-field"><span>Parent group</span><SearchableSelect name="parentGroupId" aria-label="Parent group" value={parentGroupId} options={groups.map((group) => ({ value: group.id, label: `${group.code ? `${group.code} · ` : ''}${group.name}` }))} onChange={setParentGroupId} placeholder="No parent group" /></span>
-              <label>Sort order<input className="input" type="number" min="0" max="100000" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} /></label>
+              <label><span>Sort order</span><input className="input" type="number" min="0" max="100000" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} /></label>
             </>
           ) : (
             <>
               <span className="coa-field"><span className="required-label-text">Parent group <span className="required-marker" aria-hidden="true">*</span></span><SearchableSelect name="ledgerGroupId" aria-label="Parent group" value={ledgerGroupId} options={groups.map((group) => ({ value: group.id, label: `${group.code ? `${group.code} · ` : ''}${group.name}` }))} onChange={setLedgerGroupId} /></span>
-              <label>Opening Balance (TZS)<input className="input" type="number" min="0" step="0.01" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} /></label>
+              <label><span>Opening Balance (TZS)</span><input className="input" type="number" min="0" step="0.01" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} /></label>
               <PopupSelect ariaLabel="Opening Balance DC" label="Opening Balance DC" value={openingBalanceDc} options={[{ value: 'Debit', label: 'Debit' }, { value: 'Credit', label: 'Credit' }]} onChange={setOpeningBalanceDc} floatingMenu />
               <span className="coa-field"><span>Opening Date</span><DatePicker name="openingDate" value={openingDate} onChange={setOpeningDate} ariaLabel="Opening Date" /></span>
               <span className="coa-field"><span>Bank or cash account</span><SearchableSelect name="bankCashAccountId" aria-label="Bank or cash account" value={bankCashAccountId} options={bankAccounts.map((account) => ({ value: account.id, label: `${account.accountNumber ? `${account.accountNumber} · ` : ''}${account.name}` }))} onChange={setBankCashAccountId} /></span>
               <label className="coa-check"><input type="checkbox" checked={reconciliation} onChange={(event) => setReconciliation(event.target.checked)} />Reconciliation</label>
               <span className="coa-field"><span>Category</span><SearchableSelect name="categoryId" aria-label="Category" value={categoryId} options={categories.map((category) => ({ value: category.id, label: `${category.code ? `${category.code} · ` : ''}${category.name}` }))} onChange={setCategoryId} /></span>
               <span className="coa-field"><span>Maturity Date</span><DatePicker name="maturityDate" value={maturityDate} onChange={setMaturityDate} ariaLabel="Maturity Date" /></span>
-              <label className="coa-field-full">Notes<textarea className="input" value={notes} maxLength={2048} onChange={(event) => setNotes(event.target.value)} /></label>
-              <label className="coa-field-full">Description<textarea className="input" value={description} maxLength={512} onChange={(event) => setDescription(event.target.value)} /></label>
+              <label className="coa-field-full"><span>Notes</span><textarea className="input" value={notes} maxLength={2048} onChange={(event) => setNotes(event.target.value)} /></label>
+              <label className="coa-field-full"><span>Description</span><textarea className="input" value={description} maxLength={512} onChange={(event) => setDescription(event.target.value)} /></label>
             </>
           )}
         </fieldset>

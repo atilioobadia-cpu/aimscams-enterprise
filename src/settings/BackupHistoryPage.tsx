@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PageHeader } from '../ui/PageHeader';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import './branches.css';
+
+type BackupRecord = {
+  id: string;
+  startedAt: string;
+  completedAt: string | null;
+  databaseName: string;
+  status: string;
+  filePath: string | null;
+  fileSizeBytes: number | null;
+  sha256: string | null;
+  error: string | null;
+  triggerSource: string;
+};
+
+export default function BackupHistoryPage() {
+  const [records, setRecords] = useState<BackupRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [running, setRunning] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const load = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const res = await fetch('/api/monitoring/backup/history', { credentials: 'include', signal: controller.signal });
+      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
+      if (!res.ok) { setError('Could not load backup history.'); setLoading(false); return; }
+      const data = await res.json();
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') setError('Could not load backup history.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
+
+  const runBackup = async () => {
+    setRunning(true);
+    try {
+      const res = await fetch('/api/monitoring/backup/run', { method: 'POST', credentials: 'include' });
+      if (!res.ok) { setError('Backup failed.'); return; }
+      await load();
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  if (loading) return <LoadingState />;
+  if (forbidden) return <ForbiddenState />;
+  if (error) return <ErrorState message={error} onRetry={load} />;
+
+  return (
+    <div className="page">
+      <PageHeader title="Backup execution history" />
+      <button type="button" onClick={runBackup} disabled={running}>{running ? 'Running...' : 'Run backup now'}</button>
+      {records.length === 0 ? (
+        <p style={{ marginTop: '1rem' }}>No backup records yet.</p>
+      ) : (
+        <table style={{ marginTop: '1rem' }}>
+          <thead><tr><th>Started</th><th>Status</th><th>Database</th><th>Size</th><th>Source</th><th>Error</th></tr></thead>
+          <tbody>
+            {records.map(r => (
+              <tr key={r.id}>
+                <td>{r.startedAt}</td>
+                <td>{r.status}</td>
+                <td>{r.databaseName}</td>
+                <td>{r.fileSizeBytes ?? '—'}</td>
+                <td>{r.triggerSource}</td>
+                <td>{r.error ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

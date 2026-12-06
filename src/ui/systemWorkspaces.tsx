@@ -645,4 +645,3 @@ export function AllTransactionsWorkspace() { return <SystemWorkspace name="allTr
 export function PoliciesWorkspace() { return <SystemWorkspace name="policies" />; }
 export function AutoDebitWorkspace() { return <SystemWorkspace name="autoDebit" />; }
 export function ServicesWorkspace() { return <SystemWorkspace name="services" />; }
-export function LoanProvisioningWorkspace() { return <SystemWorkspace name="loanProvisioning" embedded />; }

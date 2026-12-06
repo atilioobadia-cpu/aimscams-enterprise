@@ -13,6 +13,8 @@ public sealed class LoanProduct
     public string Name { get; set; } = "";
     public string Status { get; set; } = "Active";
     public string LoanType { get; set; } = "";
+    public decimal? ManagementFeeRatePercent { get; set; }
+    public Guid? ManagementFeeLedgerId { get; set; }
 
     // Terms
     public decimal MinimumLoanAmount { get; set; }
@@ -40,6 +42,7 @@ public sealed class LoanProduct
     // Interest
     public decimal InterestRate { get; set; }
     public string InterestRateType { get; set; } = "Fixed";
+    public string? InterestRatePeriod { get; set; }
     public string InterestRateCalculationMethod { get; set; } = "Reducing Balance With Equal Installment";
     public bool FixedYearlyInterest { get; set; }
     public string ConfigureType { get; set; } = "Accrual";

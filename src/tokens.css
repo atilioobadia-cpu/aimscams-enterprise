@@ -29,7 +29,7 @@
   --color-warning: #a85c00;
   --color-danger: #b42318;
   /* Typography */
-  --font-family: "Nunito", "Segoe UI", Arial, sans-serif;
+  --font-family: "Nunito Variable", "Nunito", "Segoe UI", Arial, sans-serif;
   --font-size-base: 13px;
   --font-size-small: 12px;
   --font-size-micro: 10px;
@@ -38,8 +38,8 @@
   /* Control and structure sizes */
   --control-height: 32px;
   --button-height: 32px;
-  --grid-row-height: 34px;
-  --grid-header-height: 34px;
+  --grid-row-height: 32px;
+  --grid-header-height: 32px;
   --tab-height: 40px;
   --wizard-width: 880px;
   --appbar-height: 48px;
@@ -47,7 +47,7 @@
 
   --sidebar-width: 200px;
   --sidebar-width-collapsed: 56px;
-  --nav-item-height: 40px;
+  --nav-item-height: 34px;
   --nav-icon-size: 16px;
   --nav-bubble-size: 32px;
   --nav-bubble-bottom: 120px;

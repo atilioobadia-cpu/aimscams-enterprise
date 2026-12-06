@@ -2,6 +2,12 @@
 
 ## Latest user approvals
 
+For the controlled 4-week loan test, the user chose weekly installments and
+confirmed half-away-from-zero rounding for exact half-minor-unit calculations.
+The user also chose the loan product settings as the source of product terms
+and repayment strategy. This test choice does not make weekly frequency the
+default for every loan product.
+
 The user approved partial and multiple disbursements; interest on actual
 disbursed outstanding principal; a one-time management fee of 5% of the
 approved amount deducted from the first disbursement; a 3.5% monthly nominal
@@ -23,11 +29,13 @@ The user approved the calendar-month daily accrual method, superseding the
 previously approved Actual/365 basis and the 42% annual-rate proposal. For each
 day, calculate interest on outstanding disbursed principal at 3.5% divided by
 the actual number of days in that calendar month. Aggregate daily interest
-monthly and round the monthly total, subject to the final rounding policy.
+monthly and round the monthly total. Exact half-minor-unit ties use half away
+from zero, confirmed by the user on 2026-12-01 for weekly installment
+calculations and the 5% management fee. Worked examples must still confirm the
+calculation stage and residual treatment.
 For example, unchanged principal of TZS 1,000,000 for a full calendar month
-accrues TZS 35,000 before final rounding. The treatment of the disbursement
-day, same-day repayments and rounding ties remains to be confirmed before
-enabling posting or schedules.
+accrues TZS 35,000 before final rounding. The treatment of the disbursement day
+and same-day repayments remains to be confirmed before production posting.
 The user confirmed that the first gross disbursement must be at least the
 management fee, equal to 5% of the approved loan amount. Reject a smaller
 first disbursement rather than requiring a separate fee shortfall payment.
@@ -48,7 +56,8 @@ On 2026-11-14, the user confirmed:
 - In the user's example, a loan amount of 1,000,000 has a management fee of
   50,000, so the client receives 950,000. Interest is calculated on the loan
   amount of 1,000,000, not the net amount received.
-- Rounding: two decimal places.
+- Rounding: two decimal places; exact half-minor-unit ties are rounded half
+  away from zero (user confirmed 2026-12-01).
 - Repayment allocation order: penalties, fees, principal, then interest.
 - Partial repayments are allocated sequentially using that same priority.
   Unpaid amounts remain outstanding as arrears in their respective components.
@@ -64,8 +73,12 @@ On 2026-11-14, the user confirmed:
 - Refunds: an administrator approves the refund and returns the money within
   48 hours.
 
-These inputs do not specify a complete calculation or posting policy. They are
-not yet implemented or validated against an approved repayment schedule.
+The implementation currently covers a synthetic single-disbursement weekly
+loan with no additional configured charges and no arrears. It refuses extra
+charges, additional tranches, delinquent repayments, overpayments, and loan
+reversals where the required linked accounting/schedule workflow is not yet
+implemented. This narrow path has an automated in-memory E2E test; it has not
+been migrated into or exercised against the running local database.
 
 ## Details to confirm before implementation
 
@@ -73,10 +86,13 @@ not yet implemented or validated against an approved repayment schedule.
   months, final-installment rounding, and whether the rate varies by product.
 - Multiple disbursements: how each disbursement date affects interest and the
   repayment schedule, including an approved worked example.
+- Production schedule approval: validate weekly calculations with approved
+  worked examples, including monthly boundary periods and final residuals.
 - Management fee: treatment of partial disbursement, if allowed, and whether
   the fee varies by product.
-- Rounding: the tie-breaking method, calculation stage, currency and treatment
-  of residual amounts. Two decimal places alone do not settle these details.
+- Rounding: calculation stage, currency and treatment of residual amounts still
+  need worked-example verification. Exact ties are settled as half away from
+  zero.
 - Allocation: how early payments and payments spanning installments are
   handled, with approved examples.
 - Restructuring and rescheduling: approval, effective dates, recalculation and

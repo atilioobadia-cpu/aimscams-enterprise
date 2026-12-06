@@ -1,4 +1,4 @@
-import { apiGet, apiSend } from '../api/client';
+import { ApiError, apiGet, apiSend } from '../api/client';
 
 /**
  * Branch data contracts. They mirror the Enterprise API views, which in turn
@@ -290,10 +290,19 @@ export function timeToMinute(value: string): number | null {
 
 export function listBranches(search: string, signal?: AbortSignal): Promise<Branch[]> {
   const query = search.trim();
-  return apiGet<Branch[]>(
+  return apiGet<unknown>(
     `/api/settings/branches${query ? `?search=${encodeURIComponent(query)}` : ''}`,
     signal,
-  );
+  ).then((value) => {
+    if (!Array.isArray(value) || value.some((item) =>
+      typeof item !== 'object' || item === null ||
+      typeof (item as Partial<Branch>).id !== 'string' ||
+      typeof (item as Partial<Branch>).name !== 'string'
+    )) {
+      throw new ApiError(502, 'unavailable', 'The branch service returned an invalid response. Check the API connection.');
+    }
+    return value as Branch[];
+  });
 }
 
 export function getBranch(id: string, signal?: AbortSignal): Promise<Branch> {

@@ -3,7 +3,7 @@ import { ArrowRight, Megaphone, RotateCcw, Search } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import '../accounts/loan-applications.css';
-
+import './active-campaigns-page.css';
 export default function ActiveCampaignsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -17,12 +17,14 @@ export default function ActiveCampaignsPage() {
             <h2>Running campaigns</h2>
             <p>Review launched campaigns and monitor progress when the campaign service is connected.</p>
           </div>
-          <div className="clients-filters accounts-list-filters active-campaign-filters">
-            <label className="clients-search accounts-search"><span className="visually-hidden">Search active campaigns</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search campaigns" onChange={(event) => setSearch(event.target.value)} /></span></label>
+          <div className="clients-filters accounts-list-filters active-campaign-filters accounts-compact-filters">
+            <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-campaigns" aria-label="Search campaigns" value={search} placeholder="Search campaigns" onChange={(event) => setSearch(event.target.value)} /></span></label>
             <PopupSelect ariaLabel="Campaign status" label="Status" value={statusFilter} options={[
               { value: '', label: 'All statuses' }, { value: 'Scheduled', label: 'Scheduled' }, { value: 'Active', label: 'Active' }, { value: 'Paused', label: 'Paused' }, { value: 'Cancelled', label: 'Cancelled' }, { value: 'Completed', label: 'Completed' },
             ]} onChange={setStatusFilter} floatingMenu />
-            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); }}>Clear filters</ActionButton>
+            <div className="accounts-filter-actions">
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setStatusFilter(''); }}>Clear filters</ActionButton>
+            </div>
           </div>
           <div className="campaigns-empty-state">
             <span className="campaigns-empty-icon"><Megaphone size={22} aria-hidden="true" /></span>

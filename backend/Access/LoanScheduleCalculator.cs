@@ -1,0 +1,271 @@
+namespace Aimscams.Enterprise.Api.Access;
+
+public enum LoanRepaymentComponent
+{
+    Charges,
+    Interest,
+    Principal
+}
+
+/// <summary>Deterministic schedule math using the approved product terms.</summary>
+public static class LoanScheduleCalculator
+{
+    public static IReadOnlyList<LoanScheduleInstallment> BuildSchedule(
+        LoanAccount loan, DateOnly disbursementDate, long principalMinorUnits)
+    {
+        ValidateTerms(loan);
+        if (principalMinorUnits <= 0)
+            throw new ArgumentOutOfRangeException(nameof(principalMinorUnits));
+
+        var interval = loan.TenureUnit.Trim().ToLowerInvariant() switch
+        {
+            "day" or "days" => (Days: 1, Months: 0),
+            "week" or "weeks" => (Days: 7, Months: 0),
+            "month" or "months" => (Days: 0, Months: 1),
+            _ => throw new InvalidOperationException("The saved loan tenure unit is not supported by the schedule engine.")
+        };
+        var dueDates = new List<DateOnly>(loan.Tenure);
+        var dueDate = loan.InstallmentStartDate is { } start && start > disbursementDate
+            ? start
+            : AddInterval(disbursementDate, interval.Days, interval.Months);
+        dueDates.Add(dueDate);
+        while (dueDates.Count < loan.Tenure)
+        {
+            dueDate = AddInterval(dueDate, interval.Days, interval.Months);
+            dueDates.Add(dueDate);
+        }
+
+        var periodRates = new List<decimal>(dueDates.Count);
+        var periodStart = disbursementDate;
+        foreach (var date in dueDates)
+        {
+            var rate = 0m;
+            for (var day = periodStart; day <= date; day = day.AddDays(1))
+                rate += DailyRate(loan.InterestRate, loan.InterestRatePeriod ?? "", day);
+            periodRates.Add(rate);
+            periodStart = date.AddDays(1);
+        }
+
+        var growth = 1m;
+        var discountedPayments = 0m;
+        for (var i = 0; i < periodRates.Count; i++)
+        {
+            growth *= 1m + periodRates[i];
+            var suffix = 1m;
+            for (var j = i + 1; j < periodRates.Count; j++) suffix *= 1m + periodRates[j];
+            discountedPayments += suffix;
+        }
+        var paymentMinor = decimal.Round(principalMinorUnits * growth / discountedPayments, 0, MidpointRounding.AwayFromZero);
+        var remainingPrincipal = principalMinorUnits;
+        var result = new List<LoanScheduleInstallment>(dueDates.Count);
+        var monthlyExactInterest = new Dictionary<int, decimal>();
+        var monthlyRoundedInterest = new Dictionary<int, long>();
+        periodStart = disbursementDate;
+        for (var i = 0; i < dueDates.Count; i++)
+        {
+            var exactByMonth = new Dictionary<int, decimal>();
+            for (var day = periodStart; day <= dueDates[i]; day = day.AddDays(1))
+            {
+                var month = day.Year * 100 + day.Month;
+                exactByMonth[month] = exactByMonth.GetValueOrDefault(month) +
+                    remainingPrincipal * DailyRate(loan.InterestRate, loan.InterestRatePeriod ?? "", day);
+            }
+
+            long interest = 0;
+            foreach (var (month, exactAmount) in exactByMonth.OrderBy(item => item.Key))
+            {
+                var cumulativeExact = monthlyExactInterest.GetValueOrDefault(month) + exactAmount;
+                var cumulativeRounded = decimal.ToInt64(decimal.Round(cumulativeExact, 0, MidpointRounding.AwayFromZero));
+                interest += cumulativeRounded - monthlyRoundedInterest.GetValueOrDefault(month);
+                monthlyExactInterest[month] = cumulativeExact;
+                monthlyRoundedInterest[month] = cumulativeRounded;
+            }
+
+            var principal = i == dueDates.Count - 1
+                ? remainingPrincipal
+                : Math.Min(remainingPrincipal, decimal.ToInt64(paymentMinor) - interest);
+            var chargesPerInstallment = CalculateRepaymentChargesPerInstallment(loan, principalMinorUnits, dueDates.Count);
+            if (principal <= 0) throw new InvalidOperationException("The product terms do not produce a positive principal installment.");
+            result.Add(new LoanScheduleInstallment
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = loan.InstitutionId,
+                LoanAccountId = loan.Id,
+                Sequence = i + 1,
+                DueDate = dueDates[i],
+                PrincipalDueMinorUnits = principal,
+                InterestDueMinorUnits = interest,
+                ChargesDueMinorUnits = chargesPerInstallment,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            remainingPrincipal -= principal;
+            periodStart = dueDates[i].AddDays(1);
+        }
+        return result;
+    }
+
+    public static void ValidateTerms(LoanAccount loan)
+    {
+        if (loan.Tenure is < 1 or > 520)
+            throw new InvalidOperationException("The saved loan tenure must be between 1 and 520 periods.");
+        if (loan.InterestRate < 0)
+            throw new InvalidOperationException("The saved loan interest rate cannot be negative.");
+        if (!string.Equals(loan.InterestRateType, "Fixed", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Variable interest rates are not supported by the schedule engine.");
+        if (loan.GracePeriod > 0)
+            throw new InvalidOperationException("Positive grace periods are not supported by the schedule engine.");
+        var calculationMethod = NormalizeCalculationMethod(loan.InterestRateCalculationMethod);
+        if (calculationMethod != "REDUCINGBALANCEEQUALINSTALLMENT")
+            throw new InvalidOperationException("The saved interest calculation method is not supported by the schedule engine.");
+        if (string.IsNullOrWhiteSpace(loan.TenureUnit))
+            throw new InvalidOperationException("The saved loan tenure unit is missing.");
+        var tenureUnit = loan.TenureUnit.Trim().ToLowerInvariant();
+        if (tenureUnit is not ("day" or "days" or "week" or "weeks" or "month" or "months"))
+            throw new InvalidOperationException("The saved loan tenure unit is not supported by the schedule engine.");
+        var ratePeriod = NormalizeRatePeriod(loan.InterestRatePeriod ?? "");
+        if (ratePeriod == "Year")
+            throw new InvalidOperationException("A yearly rate requires an approved day-count convention before this product can be used.");
+        if (loan.FixedYearlyInterest)
+            throw new InvalidOperationException("The fixed yearly interest setting is not supported by the schedule engine.");
+        if (!string.Equals(loan.ConfigureType, "Accrual", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Only accrual-configured loan products are supported by the schedule engine.");
+        if (!string.Equals(loan.AccrualInterestCalculationTerm, "On Due Date", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Interest configured to accrue on disbursement is not supported by the schedule engine.");
+        if (loan.AccrueInterestAfterMaturity)
+            throw new InvalidOperationException("Interest accrual after maturity is not supported by the schedule engine.");
+        if (loan.CapOnPrincipalBorrowed is not null)
+            throw new InvalidOperationException("A cap on principal borrowed is not supported by the schedule engine.");
+        if (loan.RecalculateInterestOnRepayment || loan.RecalculateInterestOnAccrual)
+            throw new InvalidOperationException("Product interest recalculation settings are not supported by the schedule engine.");
+        if (!string.IsNullOrWhiteSpace(loan.InterestCompoundingOn))
+            throw new InvalidOperationException("Interest compounding settings are not supported by the schedule engine.");
+    }
+
+    private static DateOnly AddInterval(DateOnly date, int days, int months) =>
+        months > 0 ? date.AddMonths(months) : date.AddDays(days);
+
+    private static decimal DailyRate(decimal ratePercent, string ratePeriod, DateOnly date)
+    {
+        var rate = ratePercent / 100m;
+        return NormalizeRatePeriod(ratePeriod) switch
+        {
+            "Day" => rate,
+            "Week" => rate / 7m,
+            "Month" => rate / DateTime.DaysInMonth(date.Year, date.Month),
+            "Year" =>
+                rate / 12m / DateTime.DaysInMonth(date.Year, date.Month),
+            _ => throw new InvalidOperationException("The saved interest rate period is not supported by the schedule engine.")
+        };
+    }
+
+    public static string NormalizeRatePeriod(string period) => period.Trim().ToLowerInvariant() switch
+    {
+        "day" or "daily" => "Day",
+        "week" or "weekly" => "Week",
+        "month" or "monthly" => "Month",
+        "year" or "yearly" or "annual" or "annually" => "Year",
+        _ => throw new InvalidOperationException("The saved interest rate period is not supported by the schedule engine.")
+    };
+
+    public static string NormalizeCalculationMethod(string method)
+    {
+        var normalized = new string((method ?? string.Empty).Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        return normalized == "REDUCINGBALANCEWITHEQUALINSTALLMENT"
+            ? "REDUCINGBALANCEEQUALINSTALLMENT"
+            : normalized;
+    }
+
+    public static (long Principal, long Interest, long Charges, long Penalties) AllocateRepayment(
+        IReadOnlyList<LoanScheduleInstallment> installments,
+        string repaymentStrategy,
+        long amountMinorUnits,
+        DateOnly valueDate)
+    {
+        if (amountMinorUnits <= 0) throw new ArgumentOutOfRangeException(nameof(amountMinorUnits));
+        var due = installments.Where(item => item.DueDate <= valueDate)
+            .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToList();
+        if (due.Count == 0) throw new InvalidOperationException("No installment is due on the selected repayment date.");
+
+        var remaining = amountMinorUnits;
+        long principalPaid = 0;
+        long interestPaid = 0;
+        long chargesPaid = 0;
+        long penaltiesPaid = 0;
+        var order = ParseRepaymentStrategy(repaymentStrategy);
+        foreach (var installment in due)
+        {
+            foreach (var component in order)
+            {
+                if (component == LoanRepaymentComponent.Interest)
+                {
+                    var outstanding = installment.InterestDueMinorUnits - installment.InterestPaidMinorUnits;
+                    var applied = Math.Min(remaining, outstanding);
+                    interestPaid += applied;
+                    remaining -= applied;
+                }
+                else if (component == LoanRepaymentComponent.Principal)
+                {
+                    var outstanding = installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits;
+                    var applied = Math.Min(remaining, outstanding);
+                    principalPaid += applied;
+                    remaining -= applied;
+                }
+                else if (component == LoanRepaymentComponent.Charges)
+                {
+                    var outstanding = installment.ChargesDueMinorUnits - installment.ChargesPaidMinorUnits;
+                    var applied = Math.Min(remaining, outstanding);
+                    chargesPaid += applied;
+                    remaining -= applied;
+                }
+                if (remaining == 0) break;
+            }
+            if (remaining == 0) break;
+        }
+        if (remaining != 0)
+            throw new InvalidOperationException("The repayment exceeds the amount currently due; process an approved refund or settlement flow first.");
+        return (principalPaid, interestPaid, chargesPaid, penaltiesPaid);
+    }
+
+    public static IReadOnlyList<LoanRepaymentComponent> ParseRepaymentStrategy(string repaymentStrategy)
+    {
+        if (string.IsNullOrWhiteSpace(repaymentStrategy))
+            throw new InvalidOperationException("The saved repayment strategy is missing.");
+
+        var components = repaymentStrategy
+            .Replace(" and ", ",", StringComparison.OrdinalIgnoreCase)
+            .Split(',', StringSplitOptions.TrimEntries);
+        var order = new List<LoanRepaymentComponent>(components.Length);
+        foreach (var component in components)
+        {
+            var parsed = component.ToLowerInvariant() switch
+            {
+                "charges" => LoanRepaymentComponent.Charges,
+                "interest" => LoanRepaymentComponent.Interest,
+                "principal" => LoanRepaymentComponent.Principal,
+                _ => throw new InvalidOperationException("The saved repayment strategy contains an unsupported component.")
+            };
+            if (order.Contains(parsed))
+                throw new InvalidOperationException("The saved repayment strategy contains a duplicate component.");
+            order.Add(parsed);
+        }
+
+        if (order.Count == 0)
+            throw new InvalidOperationException("The saved repayment strategy has no components.");
+        return order;
+    }
+    private static long CalculateRepaymentChargesPerInstallment(LoanAccount loan, long principalMinorUnits, int installmentCount)
+    {
+        if (installmentCount <= 0) return 0;
+        var totalCharges = 0m;
+        foreach (var charge in loan.Charges)
+        {
+            if (!string.Equals(charge.PaymentMode, "Payment Upon Loan Repayment", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var chargeAmount = charge.ChargeFeeType.Trim().Equals("Percentage", StringComparison.OrdinalIgnoreCase)
+                ? principalMinorUnits * charge.Value / 100m
+                : charge.Value * 100m;
+            totalCharges += chargeAmount;
+        }
+        return decimal.ToInt64(decimal.Round(totalCharges / installmentCount, 0, MidpointRounding.AwayFromZero));
+    }
+}
