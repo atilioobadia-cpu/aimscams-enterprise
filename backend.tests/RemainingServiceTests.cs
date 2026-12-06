@@ -22,8 +22,12 @@ public class RemainingServiceTests
         var userId = Guid.NewGuid();
         db.Clients.Add(new Client
         {
-            Id = clientId, InstitutionId = instId, FullName = "Test Member",
-            ReferenceNo = "REF1", Status = "ACTIVE", JoinedAt = DateTimeOffset.UtcNow
+            Id = clientId,
+            InstitutionId = instId,
+            FullName = "Test Member",
+            ReferenceNo = "REF1",
+            Status = "ACTIVE",
+            JoinedAt = DateTimeOffset.UtcNow
         });
         await db.SaveChangesAsync();
         var service = new ClientService(db, new NumberSequenceService(db));
@@ -44,8 +48,12 @@ public class RemainingServiceTests
         var clientId = Guid.NewGuid();
         db.Clients.Add(new Client
         {
-            Id = clientId, InstitutionId = instId, FullName = "Test Member 2",
-            ReferenceNo = "REF2", Status = "ACTIVE", JoinedAt = DateTimeOffset.UtcNow
+            Id = clientId,
+            InstitutionId = instId,
+            FullName = "Test Member 2",
+            ReferenceNo = "REF2",
+            Status = "ACTIVE",
+            JoinedAt = DateTimeOffset.UtcNow
         });
         await db.SaveChangesAsync();
         var service = new ClientService(db, new NumberSequenceService(db));
@@ -62,8 +70,12 @@ public class RemainingServiceTests
         var clientId = Guid.NewGuid();
         db.Clients.Add(new Client
         {
-            Id = clientId, InstitutionId = instId, FullName = "Test Member 3",
-            ReferenceNo = "REF3", Status = "SUSPENDED", JoinedAt = DateTimeOffset.UtcNow
+            Id = clientId,
+            InstitutionId = instId,
+            FullName = "Test Member 3",
+            ReferenceNo = "REF3",
+            Status = "SUSPENDED",
+            JoinedAt = DateTimeOffset.UtcNow
         });
         await db.SaveChangesAsync();
         var service = new ClientService(db, new NumberSequenceService(db));
@@ -93,8 +105,12 @@ public class RemainingServiceTests
         var clientId = Guid.NewGuid();
         db.Clients.Add(new Client
         {
-            Id = clientId, InstitutionId = instId, FullName = "Group Member",
-            ReferenceNo = "REF5", Status = "ACTIVE", JoinedAt = DateTimeOffset.UtcNow
+            Id = clientId,
+            InstitutionId = instId,
+            FullName = "Group Member",
+            ReferenceNo = "REF5",
+            Status = "ACTIVE",
+            JoinedAt = DateTimeOffset.UtcNow
         });
         await db.SaveChangesAsync();
         var service = new MemberGroupService(db, TimeProvider.System);
@@ -118,8 +134,12 @@ public class RemainingServiceTests
         var clientId = Guid.NewGuid();
         db.Clients.Add(new Client
         {
-            Id = clientId, InstitutionId = instId, FullName = "Dup Member",
-            ReferenceNo = "REF6", Status = "ACTIVE", JoinedAt = DateTimeOffset.UtcNow
+            Id = clientId,
+            InstitutionId = instId,
+            FullName = "Dup Member",
+            ReferenceNo = "REF6",
+            Status = "ACTIVE",
+            JoinedAt = DateTimeOffset.UtcNow
         });
         await db.SaveChangesAsync();
         var service = new MemberGroupService(db, TimeProvider.System);
@@ -152,18 +172,38 @@ public class RemainingServiceTests
         var jeId = Guid.NewGuid();
         db.FinancialTransactions.Add(new FinancialTransaction
         {
-            Id = txId, InstitutionId = instId, Number = "T1", Type = "Deposit", Category = "Client",
-            Status = TransactionStatus.Posted, AmountMinorUnits = 1000, Currency = "TZS",
-            Reference = "REF", Narration = "N", ValueDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            SourceReference = "SRC1", IdempotencyKey = "IDEM1", RequestFingerprint = "FP",
-            LinesJson = "[]", MakerUserId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            Id = txId,
+            InstitutionId = instId,
+            Number = "T1",
+            Type = "Deposit",
+            Category = "Client",
+            Status = TransactionStatus.Posted,
+            AmountMinorUnits = 1000,
+            Currency = "TZS",
+            Reference = "REF",
+            Narration = "N",
+            ValueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            SourceReference = "SRC1",
+            IdempotencyKey = "IDEM1",
+            RequestFingerprint = "FP",
+            LinesJson = "[]",
+            MakerUserId = Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
         db.JournalEntries.Add(new JournalEntry
         {
-            Id = jeId, InstitutionId = instId, TransactionId = txId, Number = "JE1",
-            PostingDate = DateOnly.FromDateTime(DateTime.UtcNow), ValueDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            Currency = "TZS", TotalDebitMinorUnits = 1000, TotalCreditMinorUnits = 1000,
-            ActorUserId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow
+            Id = jeId,
+            InstitutionId = instId,
+            TransactionId = txId,
+            Number = "JE1",
+            PostingDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            ValueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Currency = "TZS",
+            TotalDebitMinorUnits = 1000,
+            TotalCreditMinorUnits = 1000,
+            ActorUserId = Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow
         });
         db.JournalLines.AddRange(
             new JournalLine { Id = Guid.NewGuid(), InstitutionId = instId, JournalEntryId = jeId, LedgerId = assetLedgerId, LedgerCode = "1000", LedgerName = "Cash", LineNo = 1, DebitMinorUnits = 1000, CreditMinorUnits = 0, Component = "Cash", Memo = "M" },

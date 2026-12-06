@@ -72,7 +72,7 @@ export default function WriteOffRecoveryPage() {
       <PageHeader title="Write-off and recovery" />
       <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
         <label>Operation
-          <select value={operation} onChange={e => setOperation(e.target.value as any)}>
+          <select value={operation} onChange={e => setOperation(e.target.value as 'WRITE_OFF' | 'RECOVERY')}>
             <option value="WRITE_OFF">Write-off</option>
             <option value="RECOVERY">Recovery</option>
           </select>

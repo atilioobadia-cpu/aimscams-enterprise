@@ -65,18 +65,18 @@ public sealed class PenaltyPostingSettingsService(EnterpriseDbContext db, TimePr
 
         // Validate debit = active Asset ledger
         var debitValid = await (from l in db.CoaLedgers.AsNoTracking()
-                               join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
-                               where l.Id == input.DebitLedgerId && l.InstitutionId == institutionId && l.IsActive
-                                     && g.InstitutionId == institutionId && g.IsActive && g.GroupType == "Asset"
-                               select l.Id).AnyAsync(cancellationToken);
+                                join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
+                                where l.Id == input.DebitLedgerId && l.InstitutionId == institutionId && l.IsActive
+                                      && g.InstitutionId == institutionId && g.IsActive && g.GroupType == "Asset"
+                                select l.Id).AnyAsync(cancellationToken);
         if (!debitValid) return (null, "The debit ledger must be an active Asset ledger.");
 
         // Validate credit = active Income ledger
         var creditValid = await (from l in db.CoaLedgers.AsNoTracking()
-                                join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
-                                where l.Id == input.CreditLedgerId && l.InstitutionId == institutionId && l.IsActive
-                                      && g.InstitutionId == institutionId && g.IsActive && g.GroupType == "Income"
-                                select l.Id).AnyAsync(cancellationToken);
+                                 join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
+                                 where l.Id == input.CreditLedgerId && l.InstitutionId == institutionId && l.IsActive
+                                       && g.InstitutionId == institutionId && g.IsActive && g.GroupType == "Income"
+                                 select l.Id).AnyAsync(cancellationToken);
         if (!creditValid) return (null, "The credit ledger must be an active Income ledger.");
 
         var actorExists = await db.Users.AnyAsync(u => u.Id == input.SystemActorUserId && u.InstitutionId == institutionId, cancellationToken);

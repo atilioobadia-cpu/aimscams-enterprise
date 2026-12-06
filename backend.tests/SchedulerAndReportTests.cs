@@ -57,18 +57,38 @@ public class SchedulerAndReportTests
         var jeId = Guid.NewGuid();
         db.FinancialTransactions.Add(new FinancialTransaction
         {
-            Id = txId, InstitutionId = instId, Number = "T1", Type = "Deposit", Category = "Client",
-            Status = TransactionStatus.Posted, AmountMinorUnits = 500, Currency = "TZS",
-            Reference = "REF", Narration = "N", ValueDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            SourceReference = "SRC1", IdempotencyKey = "IDEM1", RequestFingerprint = "FP",
-            LinesJson = "[]", MakerUserId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            Id = txId,
+            InstitutionId = instId,
+            Number = "T1",
+            Type = "Deposit",
+            Category = "Client",
+            Status = TransactionStatus.Posted,
+            AmountMinorUnits = 500,
+            Currency = "TZS",
+            Reference = "REF",
+            Narration = "N",
+            ValueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            SourceReference = "SRC1",
+            IdempotencyKey = "IDEM1",
+            RequestFingerprint = "FP",
+            LinesJson = "[]",
+            MakerUserId = Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
         });
         db.JournalEntries.Add(new JournalEntry
         {
-            Id = jeId, InstitutionId = instId, TransactionId = txId, Number = "JE1",
-            PostingDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)), ValueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)),
-            Currency = "TZS", TotalDebitMinorUnits = 500, TotalCreditMinorUnits = 500,
-            ActorUserId = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow
+            Id = jeId,
+            InstitutionId = instId,
+            TransactionId = txId,
+            Number = "JE1",
+            PostingDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)),
+            ValueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)),
+            Currency = "TZS",
+            TotalDebitMinorUnits = 500,
+            TotalCreditMinorUnits = 500,
+            ActorUserId = Guid.NewGuid(),
+            CreatedAt = DateTimeOffset.UtcNow
         });
         db.JournalLines.AddRange(
             new JournalLine { Id = Guid.NewGuid(), InstitutionId = instId, JournalEntryId = jeId, LedgerId = assetLedgerId, LedgerCode = "1000", LedgerName = "Cash", LineNo = 1, DebitMinorUnits = 500, CreditMinorUnits = 0, Component = "Cash", Memo = "M" },
@@ -94,9 +114,15 @@ public class SchedulerAndReportTests
         var loanId = Guid.NewGuid();
         db.LoanAccounts.Add(new LoanAccount
         {
-            Id = loanId, InstitutionId = instId, AccountNumber = "LN-OV",
-            MemberName = "Test", ProductName = "Test", Status = "ACTIVE",
-            LoanAmount = 100000m, Balance = 100000m, InterestRate = 12m
+            Id = loanId,
+            InstitutionId = instId,
+            AccountNumber = "LN-OV",
+            MemberName = "Test",
+            ProductName = "Test",
+            Status = "ACTIVE",
+            LoanAmount = 100000m,
+            Balance = 100000m,
+            InterestRate = 12m
         });
         var assetGroupId = Guid.NewGuid();
         var liabGroupId = Guid.NewGuid();
@@ -127,9 +153,16 @@ public class SchedulerAndReportTests
         var loanId = Guid.NewGuid();
         db.LoanAccounts.Add(new LoanAccount
         {
-            Id = loanId, InstitutionId = instId, AccountNumber = "LN-RT",
-            MemberName = "Test", ProductName = "Test", Status = "ACTIVE",
-            Tenure = 12, LoanAmount = 100000m, Balance = 100000m, InterestRate = 12m
+            Id = loanId,
+            InstitutionId = instId,
+            AccountNumber = "LN-RT",
+            MemberName = "Test",
+            ProductName = "Test",
+            Status = "ACTIVE",
+            Tenure = 12,
+            LoanAmount = 100000m,
+            Balance = 100000m,
+            InterestRate = 12m
         });
         await db.SaveChangesAsync();
         var service = new RestructuringService(db, TimeProvider.System);

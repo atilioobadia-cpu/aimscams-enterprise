@@ -73,7 +73,7 @@ export default function MemberExitPage() {
           </select>
         </label>
         <label>Action
-          <select value={action} onChange={e => setAction(e.target.value as any)}>
+          <select value={action} onChange={e => setAction(e.target.value as 'exit' | 'suspend' | 'reactivate')}>
             <option value="suspend">Suspend</option>
             <option value="exit">Exit</option>
             <option value="reactivate">Reactivate</option>

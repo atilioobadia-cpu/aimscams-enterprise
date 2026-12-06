@@ -80,7 +80,7 @@ export default function SavingsTransactionPage() {
         </label>
         {acct && <p>Balance: {(acct.balanceMinorUnits / 100).toFixed(2)} {acct.currency} | Status: {acct.status}</p>}
         <label>Type
-          <select value={type} onChange={e => setType(e.target.value as any)}>
+          <select value={type} onChange={e => setType(e.target.value as 'Savings Deposit' | 'Savings Withdrawal')}>
             <option value="Savings Deposit">Deposit</option>
             <option value="Savings Withdrawal">Withdrawal</option>
           </select>

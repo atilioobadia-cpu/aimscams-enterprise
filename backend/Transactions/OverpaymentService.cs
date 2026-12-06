@@ -134,17 +134,31 @@ public sealed class OverpaymentService(EnterpriseDbContext db, TimeProvider cloc
 
         db.JournalLines.Add(new JournalLine
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, JournalEntryId = journal.Id,
-            LedgerId = overpaymentLedger.Id, LedgerCode = overpaymentLedger.Code, LedgerName = overpaymentLedger.Name,
-            LineNo = 1, DebitMinorUnits = 0, CreditMinorUnits = record.AmountMinorUnits,
-            Component = "OverpaymentLiability", Memo = transaction.Reference
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            JournalEntryId = journal.Id,
+            LedgerId = overpaymentLedger.Id,
+            LedgerCode = overpaymentLedger.Code,
+            LedgerName = overpaymentLedger.Name,
+            LineNo = 1,
+            DebitMinorUnits = 0,
+            CreditMinorUnits = record.AmountMinorUnits,
+            Component = "OverpaymentLiability",
+            Memo = transaction.Reference
         });
         db.JournalLines.Add(new JournalLine
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, JournalEntryId = journal.Id,
-            LedgerId = cashLedger.Id, LedgerCode = cashLedger.Code, LedgerName = cashLedger.Name,
-            LineNo = 2, DebitMinorUnits = record.AmountMinorUnits, CreditMinorUnits = 0,
-            Component = "Cash", Memo = transaction.Reference
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            JournalEntryId = journal.Id,
+            LedgerId = cashLedger.Id,
+            LedgerCode = cashLedger.Code,
+            LedgerName = cashLedger.Name,
+            LineNo = 2,
+            DebitMinorUnits = record.AmountMinorUnits,
+            CreditMinorUnits = 0,
+            Component = "Cash",
+            Memo = transaction.Reference
         });
 
         record.Status = "Resolved";

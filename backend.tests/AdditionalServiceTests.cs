@@ -76,9 +76,16 @@ public class AdditionalServiceTests
         {
             db.LoanAccounts.Add(new LoanAccount
             {
-                Id = Guid.NewGuid(), InstitutionId = instId, AccountNumber = $"LN-{days}",
-                MemberName = "Test", ProductName = "Test", Status = "ACTIVE",
-                OverdueDays = days, LoanAmount = 100000m, Balance = 100000m, InterestRate = 12m
+                Id = Guid.NewGuid(),
+                InstitutionId = instId,
+                AccountNumber = $"LN-{days}",
+                MemberName = "Test",
+                ProductName = "Test",
+                Status = "ACTIVE",
+                OverdueDays = days,
+                LoanAmount = 100000m,
+                Balance = 100000m,
+                InterestRate = 12m
             });
         }
         await db.SaveChangesAsync();
@@ -103,9 +110,16 @@ public class AdditionalServiceTests
         var loanId = Guid.NewGuid();
         db.LoanAccounts.Add(new LoanAccount
         {
-            Id = loanId, InstitutionId = instId, AccountNumber = "LN-R3",
-            MemberName = "Test", ProductName = "Test", Status = "ACTIVE",
-            Tenure = 12, LoanAmount = 100000m, Balance = 100000m, InterestRate = 12m
+            Id = loanId,
+            InstitutionId = instId,
+            AccountNumber = "LN-R3",
+            MemberName = "Test",
+            ProductName = "Test",
+            Status = "ACTIVE",
+            Tenure = 12,
+            LoanAmount = 100000m,
+            Balance = 100000m,
+            InterestRate = 12m
         });
         await db.SaveChangesAsync();
         var service = new RestructuringService(db, TimeProvider.System);

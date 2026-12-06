@@ -103,9 +103,16 @@ public class NewServiceTests
         var loanId = Guid.NewGuid();
         db.LoanAccounts.Add(new LoanAccount
         {
-            Id = loanId, InstitutionId = instId, AccountNumber = "LN-TEST2",
-            MemberName = "Test2", ProductName = "Test", Status = "ACTIVE",
-            OverdueDays = 10, LoanAmount = 50000m, Balance = 50000m, InterestRate = 12m
+            Id = loanId,
+            InstitutionId = instId,
+            AccountNumber = "LN-TEST2",
+            MemberName = "Test2",
+            ProductName = "Test",
+            Status = "ACTIVE",
+            OverdueDays = 10,
+            LoanAmount = 50000m,
+            Balance = 50000m,
+            InterestRate = 12m
         });
         await db.SaveChangesAsync();
         var service = new ArrearsClassificationService(db, TimeProvider.System);
@@ -153,9 +160,16 @@ public class NewServiceTests
         var loanId = Guid.NewGuid();
         db.LoanAccounts.Add(new LoanAccount
         {
-            Id = loanId, InstitutionId = instId, AccountNumber = "LN-R",
-            MemberName = "Test", ProductName = "Test", Status = "ACTIVE",
-            Tenure = 12, LoanAmount = 100000m, Balance = 100000m, InterestRate = 12m
+            Id = loanId,
+            InstitutionId = instId,
+            AccountNumber = "LN-R",
+            MemberName = "Test",
+            ProductName = "Test",
+            Status = "ACTIVE",
+            Tenure = 12,
+            LoanAmount = 100000m,
+            Balance = 100000m,
+            InterestRate = 12m
         });
         await db.SaveChangesAsync();
         var service = new RestructuringService(db, TimeProvider.System);
@@ -175,9 +189,16 @@ public class NewServiceTests
         var userId = Guid.NewGuid();
         db.LoanAccounts.Add(new LoanAccount
         {
-            Id = loanId, InstitutionId = instId, AccountNumber = "LN-R2",
-            MemberName = "Test", ProductName = "Test", Status = "ACTIVE",
-            Tenure = 12, LoanAmount = 100000m, Balance = 100000m, InterestRate = 12m
+            Id = loanId,
+            InstitutionId = instId,
+            AccountNumber = "LN-R2",
+            MemberName = "Test",
+            ProductName = "Test",
+            Status = "ACTIVE",
+            Tenure = 12,
+            LoanAmount = 100000m,
+            Balance = 100000m,
+            InterestRate = 12m
         });
         await db.SaveChangesAsync();
         var service = new RestructuringService(db, TimeProvider.System);
