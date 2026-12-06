@@ -21,6 +21,7 @@ const loanProduct = {
   maximumLoanAmount: 1000000,
   interestRate: 12,
   interestRateType: 'Fixed',
+  interestRatePeriod: 'Month',
   tenureMin: 1,
   tenureMax: 12,
   tenureUnit: 'Months',
