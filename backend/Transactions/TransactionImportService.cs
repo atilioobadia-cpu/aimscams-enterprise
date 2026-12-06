@@ -452,7 +452,9 @@ public sealed class TransactionImportService(
         LoadActiveLedgersAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         var activeLedgers = await db.CoaLedgers.AsNoTracking()
-            .Where(ledger => ledger.InstitutionId == institutionId && ledger.IsActive)
+            .Where(ledger => ledger.InstitutionId == institutionId && ledger.IsActive &&
+                db.CoaGroups.Any(group => group.Id == ledger.GroupId &&
+                    group.InstitutionId == institutionId && group.IsActive))
             .OrderBy(ledger => ledger.Code)
             .ThenBy(ledger => ledger.CreatedAt)
             .ThenBy(ledger => ledger.Id)

@@ -42,6 +42,7 @@ public sealed class LoanProduct
     // Interest
     public decimal InterestRate { get; set; }
     public string InterestRateType { get; set; } = "Fixed";
+    public string? InterestRatePeriod { get; set; }
     public string InterestRateCalculationMethod { get; set; } = "Reducing Balance With Equal Installment";
     public bool FixedYearlyInterest { get; set; }
     public string ConfigureType { get; set; } = "Accrual";

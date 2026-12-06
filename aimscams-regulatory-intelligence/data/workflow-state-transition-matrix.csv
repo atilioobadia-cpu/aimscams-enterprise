@@ -1,0 +1,4 @@
+workflow,state,transition,actor,side_effect,source,evidence_status
+"Loan application","Draft","Submitted","Maker","Audit event","GN 675","PARTIALLY VERIFIED"
+"Transaction","Draft","Submitted","Maker","Audit event","TransactionPostingService","PARTIALLY VERIFIED"
+"Transaction","Submitted","Posted","Checker","Journal and ledger update","TransactionPostingService","PARTIALLY VERIFIED"

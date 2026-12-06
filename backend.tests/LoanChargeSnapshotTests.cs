@@ -7,6 +7,51 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class LoanChargeSnapshotTests
 {
     [Fact]
+    public async Task Product_without_rate_period_cannot_create_a_loan_account()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var institution = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var applicationId = Guid.NewGuid();
+        await using var db = new EnterpriseDbContext(options);
+        db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, FullName = "Synthetic member", ReferenceNo = "TEST" });
+        db.LoanProducts.Add(new LoanProduct
+        {
+            Id = productId,
+            InstitutionId = institution,
+            Name = "Synthetic loan",
+            Status = "Active",
+            MinimumLoanAmount = 1,
+            MaximumLoanAmount = 1_000,
+            TenureMin = 1,
+            TenureMax = 12,
+            TenureUnit = "Months",
+            InterestRateType = "Fixed"
+        });
+        db.LoanApplications.Add(new LoanApplication
+        {
+            Id = applicationId,
+            InstitutionId = institution,
+            ClientId = clientId,
+            ProductId = productId,
+            PrincipalAmount = 100m,
+            Tenure = 1,
+            TenurePeriod = "Months",
+            Status = "Approved"
+        });
+        await db.SaveChangesAsync();
+
+        var (account, error) = await new LoanAccountService(db, TimeProvider.System).CreateFromApprovedApplicationAsync(
+            institution, applicationId, Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Null(account);
+        Assert.Equal("Configure an interest rate period on the loan product before approving this application.", error);
+        Assert.Empty(await db.LoanAccounts.ToListAsync());
+    }
+
+    [Fact]
     public async Task Product_charge_changes_do_not_rewrite_existing_loan_terms()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
@@ -20,19 +65,37 @@ public class LoanChargeSnapshotTests
         db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, FullName = "Synthetic member", ReferenceNo = "TEST" });
         db.LoanProducts.Add(new LoanProduct
         {
-            Id = productId, InstitutionId = institution, Name = "Synthetic loan", Status = "Active",
-            ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = feeLedgerId,
+            Id = productId,
+            InstitutionId = institution,
+            Name = "Synthetic loan",
+            Status = "Active",
+            MinimumLoanAmount = 1m,
+            MaximumLoanAmount = 1_000m,
+            TenureMin = 1,
+            TenureMax = 12,
+            TenureUnit = "Months",
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            ManagementFeeRatePercent = 5m,
+            ManagementFeeLedgerId = feeLedgerId,
             Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Management fee",
                 ChargeFeeType = "Percentage", Component = "Loan Amount", Value = 5 }]
         });
         db.LoanApplications.Add(new LoanApplication
         {
-            Id = applicationId, InstitutionId = institution, ClientId = clientId, ProductId = productId,
-            PrincipalAmount = 1000m, Status = "Approved"
+            Id = applicationId,
+            InstitutionId = institution,
+            ClientId = clientId,
+            ProductId = productId,
+            PrincipalAmount = 1000m,
+            Tenure = 1,
+            TenurePeriod = "Months",
+            InterestRatePeriod = "Month",
+            Status = "Approved"
         });
         await db.SaveChangesAsync();
 
-        var (account, error) = await new LoanAccountService(db).CreateFromApprovedApplicationAsync(
+        var (account, error) = await new LoanAccountService(db, TimeProvider.System).CreateFromApprovedApplicationAsync(
             institution, applicationId, Guid.NewGuid(), CancellationToken.None);
         Assert.Null(error);
         Assert.NotNull(account);

@@ -260,6 +260,35 @@ function getSections(type: string): string[] {
   return ['Account & client information', 'Transaction details'];
 }
 
+const LOAN_OPERATIONS = {
+  'Disburse Loan': 'DISBURSEMENT',
+  'Loan Repayment': 'REPAYMENT',
+  'Loan Provision': 'PROVISION',
+  'Loan Provision Release': 'PROVISION_RELEASE',
+  'Loan Interest Accrual': 'ACCRUE_INTEREST',
+  'Loan Interest Suspense': 'NON_ACCRUAL',
+  'Loan Interest Restore': 'ACCRUAL_RESTORE',
+  'Loan Write Off': 'WRITE_OFF',
+  'Loan Recovery': 'RECOVERY',
+} as const;
+
+type LoanOperationType = keyof typeof LOAN_OPERATIONS;
+
+function loanComponents(type: string): string[] {
+  switch (type) {
+    case 'Disburse Loan': return ['Principal', 'Cash', 'ManagementFee'];
+    case 'Loan Repayment': return ['Cash', 'Principal', 'InterestReceivable', 'Interest', 'Charges', 'Penalties'];
+    case 'Loan Provision': return ['ProvisionExpense', 'ProvisionLiability'];
+    case 'Loan Provision Release': return ['ProvisionLiability', 'ProvisionIncome'];
+    case 'Loan Interest Accrual': return ['InterestReceivable', 'Interest'];
+    case 'Loan Interest Suspense': return ['Interest', 'InterestReceivable'];
+    case 'Loan Interest Restore': return ['InterestReceivable', 'Interest'];
+    case 'Loan Write Off': return ['ProvisionLiability', 'ProvisionExpense', 'WriteOffPrincipal'];
+    case 'Loan Recovery': return ['Cash', 'RecoveryIncome'];
+    default: return [];
+  }
+}
+
 /** Amounts and dates are entered once in the posting section, not repeated in each transaction template. */
 const POSTING_ONLY_FIELDS = new Set([
   'amount', 'taxAmount', 'debitAmount', 'creditAmount', 'totalAmount',
@@ -267,6 +296,7 @@ const POSTING_ONLY_FIELDS = new Set([
 ]);
 
 function templateFields(type: string): Field[] {
+  if (type in LOAN_OPERATIONS && type !== 'Loan Repayment' && type !== 'Disburse Loan') return getFields(type);
   if (type === 'Loan Repayment') return getFields(type).filter((field) => ['amount', 'transactionMode', 'reference', 'receiptNo', 'chequeNo', 'narration'].includes(field.key));
   if (type === 'Disburse Loan') return getFields(type).filter((field) => ['amount', 'paymentMethod', 'referenceNo'].includes(field.key));
   return getFields(type).filter((field) => !POSTING_ONLY_FIELDS.has(field.key));
@@ -359,6 +389,9 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   const [postingOptionsForbidden, setPostingOptionsForbidden] = useState(false);
   const [repaymentQuote, setRepaymentQuote] = useState<LoanRepaymentQuote | null>(null);
   const [repaymentQuoteError, setRepaymentQuoteError] = useState<string | null>(null);
+  const [recoveryNotices, setRecoveryNotices] = useState<SearchableOption[]>([]);
+  const [recoveryNoticesLoading, setRecoveryNoticesLoading] = useState(false);
+  const [recoveryNoticesError, setRecoveryNoticesError] = useState<string | null>(null);
   const [postingLines, setPostingLines] = useState<PostingLineDraft[]>(() => [
     { key: 'line-1', ledgerId: '', component: '', debit: '', credit: '', errors: [] },
     { key: 'line-2', ledgerId: '', component: '', debit: '', credit: '', errors: [] },
@@ -374,7 +407,10 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
 
   const sections = getSections(type);
   const fields = templateFields(type);
-  const isLoanTransaction = type === 'Disburse Loan' || type === 'Loan Repayment';
+  const loanOperation = Object.hasOwn(LOAN_OPERATIONS, type)
+    ? LOAN_OPERATIONS[type as LoanOperationType]
+    : null;
+  const isLoanTransaction = loanOperation !== null;
   const isLoanRepayment = type === 'Loan Repayment';
   const hasAccountStep = sections.length > 1;
   const postingStep = sections.length;
@@ -447,7 +483,13 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           }
           if (isLoanRepayment) {
             const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
-            if (status !== 'ACTIVE' && status !== 'DISBURSED') return [];
+            if (status !== 'ACTIVE' && status !== 'DISBURSED' && status !== 'DELINQUENT') return [];
+          }
+          if (isLoanTransaction && type !== 'Loan Repayment') {
+            const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
+            if (type === 'Disburse Loan' && status !== 'NEW') return [];
+            if (type === 'Loan Recovery' && status !== 'WRITTEN_OFF') return [];
+            if (type !== 'Disburse Loan' && type !== 'Loan Recovery' && !['ACTIVE', 'DELINQUENT'].includes(status)) return [];
           }
           if (endpoint === '/api/clients') {
             if (!('fullName' in item) || typeof item.fullName !== 'string') return [];
@@ -471,7 +513,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       })
       .finally(() => { if (!controller.signal.aborted) setAccountsLoading(false); });
     return () => controller.abort();
-  }, [hasAccountStep, isLoanRepayment, type]);
+  }, [hasAccountStep, isLoanRepayment, isLoanTransaction, type]);
 
   useEffect(() => {
     if (!needsLedgers && !needsCashBank) return;
@@ -507,8 +549,41 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       initial.selectedAccount = '';
     }
     templateFields(type).forEach((f) => { initial[f.key] = ''; });
+    if (type === 'Loan Recovery') initial.recoveryNoticeId = '';
     return initial;
   });
+
+  useEffect(() => {
+    const loanId = formValues.selectedAccount;
+    if (type !== 'Loan Recovery' || !loanId) {
+      setRecoveryNotices([]);
+      setRecoveryNoticesError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setRecoveryNoticesLoading(true);
+    setRecoveryNoticesError(null);
+    apiGet<unknown>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, controller.signal)
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error('Recovery notices could not be read.');
+        const today = localDate();
+        const options = data.flatMap((value: unknown): SearchableOption[] => {
+          if (typeof value !== 'object' || value === null || !('id' in value) || typeof value.id !== 'string' ||
+              !('earliestRecoveryOn' in value) || typeof value.earliestRecoveryOn !== 'string' ||
+              !('issuedOn' in value) || typeof value.issuedOn !== 'string' ||
+              !('deliveryMethod' in value) || typeof value.deliveryMethod !== 'string' ||
+              !('evidenceReference' in value) || typeof value.evidenceReference !== 'string') return [];
+          if (value.earliestRecoveryOn > today) return [];
+          return [{ value: value.id, label: `${value.deliveryMethod} · ${value.issuedOn} · ${value.evidenceReference} (eligible ${value.earliestRecoveryOn})` }];
+        });
+        setRecoveryNotices(options);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) setRecoveryNoticesError(cause instanceof Error ? cause.message : 'Recovery notices could not be loaded.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setRecoveryNoticesLoading(false); });
+    return () => controller.abort();
+  }, [formValues.selectedAccount, type]);
   const selectedLoanFeeTerms = formValues.selectedAccount
     ? loanFeeTermsByAccount[formValues.selectedAccount]
     : undefined;
@@ -624,7 +699,8 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   const isBalanced = postingTotals.debit > 0 && postingTotals.debit === postingTotals.credit;
   const postingReady = canCreate && !postingOptionsLoading && !postingOptionsForbidden
     && postingOptionsError === null && postingLedgerOptions.length > 0 && isBalanced
-    && (!isLoanRepayment || repaymentQuote !== null);
+    && (!isLoanRepayment || repaymentQuote !== null)
+    && (type !== 'Loan Recovery' || Boolean(formValues.recoveryNoticeId));
 
   function validatePosting(): string | null {
     if (!sourceReference.trim()) return 'Enter a source reference.';
@@ -634,6 +710,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       return managementFeeConfigurationError ?? 'The management fee configuration is unavailable.';
     }
     if (isLoanRepayment && !repaymentQuote) return repaymentQuoteError || 'Wait for the repayment allocation to load.';
+    if (type === 'Loan Recovery' && !formValues.recoveryNoticeId) return 'Select a recovery notice whose notice period has elapsed.';
     if (postingLines.length < 2) return 'A journal needs at least two posting lines.';
     const seen = new Set<string>();
     const components = new Set<string>();
@@ -694,14 +771,32 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     const componentTotal = (component: string, debit: boolean) => postingLines
       .filter((line) => line.component === component)
       .reduce((total, line) => total + (parseMinorUnits(debit ? line.debit : line.credit) ?? 0), 0);
+    const componentDebitOrCredit = (component: string, debit: boolean) => componentTotal(component, debit);
+    const loanPrincipalMinorUnits = type === 'Disburse Loan'
+      ? componentDebitOrCredit('Principal', true)
+      : type === 'Loan Repayment'
+        ? componentDebitOrCredit('Principal', false)
+        : type === 'Loan Write Off'
+          ? componentDebitOrCredit('WriteOffPrincipal', false)
+        : type === 'Loan Recovery'
+          ? componentDebitOrCredit('RecoveryIncome', false)
+          : type === 'Loan Provision'
+            ? componentDebitOrCredit('ProvisionLiability', false)
+            : type === 'Loan Provision Release'
+              ? componentDebitOrCredit('ProvisionLiability', true)
+              : 0;
+    const loanInterestMinorUnits = type === 'Loan Interest Suspense'
+      ? componentDebitOrCredit('Interest', true)
+      : componentDebitOrCredit('Interest', false) + componentDebitOrCredit('InterestReceivable', false);
     const loanPosting = isLoanTransaction ? {
       loanAccountId: formValues.selectedAccount,
-      operation: isLoanRepayment ? 'REPAYMENT' as const : 'DISBURSEMENT' as const,
-      principalMinorUnits: componentTotal('Principal', !isLoanRepayment),
-      interestMinorUnits: componentTotal('Interest', false),
+      operation: loanOperation ?? 'DISBURSEMENT',
+      principalMinorUnits: loanPrincipalMinorUnits,
+      interestMinorUnits: loanInterestMinorUnits,
       chargesMinorUnits: componentTotal('Charges', false),
       penaltiesMinorUnits: componentTotal('Penalties', false),
       managementFeeMinorUnits: componentTotal('ManagementFee', false),
+      ...(formValues.recoveryNoticeId ? { recoveryNoticeId: formValues.recoveryNoticeId } : {}),
     } : undefined;
     setSaving(true);
     setFormError(null);
@@ -766,6 +861,23 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
         )}
         <fieldset className="client-preview-fields" hidden={hasAccountStep ? step < 1 : step < 0}>
           <legend>{hasAccountStep ? 'Transaction details' : sections[0]}</legend>
+          {type === 'Loan Recovery' && (
+            <label htmlFor="loan-recovery-notice">Recovery notice *
+              <SearchableSelect
+                id="loan-recovery-notice"
+                aria-label="Recovery notice"
+                value={formValues.recoveryNoticeId || ''}
+                options={recoveryNotices}
+                onChange={(value) => updateField('recoveryNoticeId', value)}
+                placeholder={recoveryNoticesLoading ? 'Loading notices…' : 'Select an eligible notice'}
+                disabled={recoveryNoticesLoading || recoveryNotices.length === 0}
+                filterOnly={!recoveryNoticesLoading && (recoveryNoticesError !== null || recoveryNotices.length === 0)}
+                emptyMessage={recoveryNoticesError ? 'Unavailable' : 'No eligible notices'}
+              />
+              {recoveryNoticesError && <span className="client-preview-note" role="alert">{recoveryNoticesError}</span>}
+              {!recoveryNoticesLoading && !recoveryNoticesError && recoveryNotices.length === 0 && <span className="client-preview-note">No recorded notice has completed its 14-day period.</span>}
+            </label>
+          )}
           {fields.map((field) => (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
               <span className="client-preview-field-label">{field.label}</span>
@@ -854,9 +966,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
                           value={line.component}
                           options={[
                             { value: '', label: 'Select component' },
-                            ...(isLoanRepayment
-                              ? ['Cash', 'Principal', 'Interest', 'Charges', 'Penalties']
-                              : ['Principal', 'Cash', 'ManagementFee']).map((component) => ({ value: component, label: component === 'ManagementFee' ? 'Management fee' : component })),
+                            ...loanComponents(type).map((component) => ({ value: component, label: component.replace(/([a-z])([A-Z])/g, '$1 $2') })),
                           ]}
                           onChange={(component) => updatePostingLine(line.key, { component })}
                           disabled={saving}

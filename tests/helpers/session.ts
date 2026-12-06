@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 export const ALL_PERMISSIONS = [
-  'dashboard.members.view', 'clients.view', 'loans.view', 'loans.edit',
+  'dashboard.members.view', 'clients.view', 'clients.edit', 'loans.view', 'loans.edit',
   'savings.view', 'savings.create', 'savings.edit', 'savings.delete',
   'transactions.view', 'transactions.create', 'transactions.approve', 'transactions.reverse',
   'accounting.view', 'accounting.entries.create', 'messages.view', 'reports.view',

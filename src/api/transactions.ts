@@ -35,12 +35,14 @@ export type PostingLineInput = {
 
 export type LoanPostingInput = {
   loanAccountId: string;
-  operation: 'DISBURSEMENT' | 'REPAYMENT';
+  operation: 'DISBURSEMENT' | 'REPAYMENT' | 'PROVISION' | 'PROVISION_RELEASE' |
+    'ACCRUE_INTEREST' | 'NON_ACCRUAL' | 'ACCRUAL_RESTORE' | 'WRITE_OFF' | 'RECOVERY';
   principalMinorUnits: number;
   interestMinorUnits: number;
   chargesMinorUnits: number;
   penaltiesMinorUnits: number;
   managementFeeMinorUnits: number;
+  recoveryNoticeId?: string;
 };
 
 export type LoanRepaymentQuote = {

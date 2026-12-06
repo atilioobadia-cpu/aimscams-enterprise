@@ -14,7 +14,9 @@ public class LoanProductChargeConcurrencyTests
         var institutionId = Guid.NewGuid();
         var product = new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Name = "Synthetic product",
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Name = "Synthetic product",
             Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }]
         };
         db.LoanProducts.Add(product);
@@ -42,7 +44,9 @@ public class LoanProductChargeConcurrencyTests
         var chargeId = Guid.NewGuid();
         var product = new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Name = "Before",
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Name = "Before",
             Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Synthetic fee", Value = 5 }]
         };
         db.LoanProducts.Add(product);

@@ -81,10 +81,54 @@ public class TransactionEndpointTests
     }
 
     [Fact]
+    public async Task Checker_cannot_post_to_a_ledger_whose_parent_group_was_deactivated()
+    {
+        var fixture = await NewFixtureAsync(
+            makerPermissions: [TransactionPermissions.Create, TransactionPermissions.View],
+            checkerPermissions: [TransactionPermissions.Approve, TransactionPermissions.View, "accounting.view"]);
+
+        using var client = fixture.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var createResponse = await client.PostAsJsonAsync("/api/transactions", fixture.Request("TXN-INACTIVE-GROUP-0001"));
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content.ReadFromJsonAsync<TransactionView>();
+        Assert.NotNull(created);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/transactions/{created.Id}/submit", null)).StatusCode);
+
+        using (var scope = fixture.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var group = await db.CoaGroups.SingleAsync(item => item.Id == fixture.GroupId);
+            group.IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+        var optionsResponse = await client.GetAsync("/api/transactions/posting-options");
+        Assert.Equal(HttpStatusCode.OK, optionsResponse.StatusCode);
+        var options = await optionsResponse.Content.ReadFromJsonAsync<PostingOptionsView>();
+        Assert.NotNull(options);
+        Assert.DoesNotContain(options.Ledgers, ledger => ledger.Id == fixture.DebitLedger || ledger.Id == fixture.CreditLedger);
+
+        var approveResponse = await client.PostAsJsonAsync(
+            $"/api/transactions/{created.Id}/approve", new { reason = "Parent COA group is inactive." });
+        Assert.Equal(HttpStatusCode.Conflict, approveResponse.StatusCode);
+        Assert.Contains("no longer available", await approveResponse.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        using var verifyScope = fixture.App.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.False(await verifyDb.JournalEntries.AnyAsync(item => item.TransactionId == created.Id));
+        Assert.Equal(TransactionStatus.PendingApproval,
+            (await verifyDb.FinancialTransactions.SingleAsync(item => item.Id == created.Id)).Status);
+        await fixture.App.DisposeAsync();
+    }
+
+    [Fact]
     public async Task Synthetic_weekly_loan_can_be_disbursed_quoted_and_repaid_end_to_end()
     {
         var fixture = await NewFixtureAsync(
-            makerPermissions: [TransactionPermissions.Create, TransactionPermissions.View, TransactionPermissions.Reverse],
+            makerPermissions: [TransactionPermissions.Create, TransactionPermissions.View, TransactionPermissions.Reverse, "loans.view", "loans.edit"],
             checkerPermissions: [TransactionPermissions.Approve, TransactionPermissions.View, "accounting.view"]);
         var clientId = Guid.NewGuid();
         var productId = Guid.NewGuid();
@@ -111,9 +155,13 @@ public class TransactionEndpointTests
             ManagementFeeRatePercent = 8m,
             ManagementFeeLedgerId = fixture.IncomeLedger,
             InterestRate = 3.5m,
-            InterestRateType = "Monthly",
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
             InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
-            RepaymentStrategy = "Interest, Principal",
+            RepaymentStrategy = "Charges, Interest and Principal",
+            GracePeriodBeforeArrear = 0,
+            DaysBeforeNPA = 30,
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-30),
             Charges = []
         };
         using (var scope = fixture.App.Services.CreateScope())
@@ -158,7 +206,7 @@ public class TransactionEndpointTests
                 TenurePeriod = "Weeks",
                 InterestRate = 3.5m,
                 InterestRatePeriod = "Monthly",
-                InterestCalculationMethod = "Reducing Balance With Equal Installment",
+                InterestCalculationMethod = "REDUCING_BALANCE_EQUAL_INSTALLMENT",
                 Status = "Approved"
             });
             db.LoanAccounts.Add(loan);
@@ -182,7 +230,10 @@ public class TransactionEndpointTests
             var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             db.LoanAccountCharges.Add(new LoanAccountCharge
             {
-                Id = Guid.NewGuid(), LoanAccountId = loan.Id, ChargeName = "Invalid synthetic charge", Value = -1m
+                Id = Guid.NewGuid(),
+                LoanAccountId = loan.Id,
+                ChargeName = "Invalid synthetic charge",
+                Value = -1m
             });
             await db.SaveChangesAsync();
         }
@@ -250,7 +301,10 @@ public class TransactionEndpointTests
             var db = chargeScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             db.LoanAccountCharges.Add(new LoanAccountCharge
             {
-                Id = Guid.NewGuid(), LoanAccountId = loan.Id, ChargeName = "Invalid synthetic charge", Value = -1m
+                Id = Guid.NewGuid(),
+                LoanAccountId = loan.Id,
+                ChargeName = "Invalid synthetic charge",
+                Value = -1m
             });
             await db.SaveChangesAsync();
         }
@@ -378,6 +432,16 @@ public class TransactionEndpointTests
 
         client.DefaultRequestHeaders.Remove("X-Test-User");
         client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var scheduleResponse = await client.GetAsync($"/api/access/loan-accounts/{loan.Id}/schedule");
+        Assert.Equal(HttpStatusCode.OK, scheduleResponse.StatusCode);
+        var visibleSchedule = await scheduleResponse.Content.ReadFromJsonAsync<List<LoanScheduleInstallment>>();
+        Assert.NotNull(visibleSchedule);
+        Assert.Equal(4, visibleSchedule.Count);
+        Assert.Equal([1, 2, 3, 4], visibleSchedule.Select(item => item.Sequence));
+        Assert.Equal(new DateOnly(2026, 12, 8), visibleSchedule[0].DueDate);
+
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
         using var scheduleScope = fixture.App.Services.CreateScope();
         var scheduleDb = scheduleScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
         var firstInstallment = await scheduleDb.LoanScheduleInstallments
@@ -427,11 +491,348 @@ public class TransactionEndpointTests
         Assert.Contains(await finalDb.JournalLines.ToListAsync(), line => line.Component == "ManagementFee");
         Assert.Contains(await finalDb.JournalLines.ToListAsync(), line => line.Component == "Interest");
 
+        var secondInstallment = await finalDb.LoanScheduleInstallments
+            .Where(item => item.LoanAccountId == loan.Id).OrderBy(item => item.Sequence).Skip(1).FirstAsync();
+        var lateValueDate = secondInstallment.DueDate.AddDays(5);
+        var secondInstallmentTotal = secondInstallment.PrincipalDueMinorUnits + secondInstallment.InterestDueMinorUnits;
+        var latePaymentAmount = secondInstallmentTotal / 2;
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var lateQuoteResponse = await client.GetAsync(
+            $"/api/transactions/loan-repayment-quote?loanAccountId={loan.Id}&amountMinorUnits={latePaymentAmount}&valueDate={lateValueDate:yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.OK, lateQuoteResponse.StatusCode);
+        var lateQuote = await lateQuoteResponse.Content.ReadFromJsonAsync<LoanRepaymentQuote>();
+        Assert.NotNull(lateQuote);
+        var lateRepayment = new CreateTransactionRequest(
+            "Loan Repayment", "Client Transaction", latePaymentAmount, "TZS", 0, 0,
+            "SYNTH-REPAY-LATE-001", "Synthetic late partial repayment", lateValueDate.ToString("yyyy-MM-dd"),
+            "SYNTH-REPAY-LATE-001", "idem-synth-repay-late-001",
+            [
+                new PostingLineInput(fixture.DebitLedger, latePaymentAmount, 0, "Cash"),
+                new PostingLineInput(fixture.CreditLedger, 0, lateQuote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(fixture.IncomeLedger, 0, lateQuote.InterestMinorUnits, "Interest")
+            ],
+            new LoanPostingInput(loan.Id, "REPAYMENT", lateQuote.PrincipalMinorUnits,
+                lateQuote.InterestMinorUnits, lateQuote.ChargesMinorUnits, lateQuote.PenaltiesMinorUnits, 0));
+        var lateRepaymentResponse = await client.PostAsJsonAsync("/api/transactions", lateRepayment);
+        Assert.True(lateRepaymentResponse.StatusCode == HttpStatusCode.Created,
+            await lateRepaymentResponse.Content.ReadAsStringAsync());
+        var lateRepaymentTransaction = await lateRepaymentResponse.Content.ReadFromJsonAsync<TransactionView>();
+        Assert.NotNull(lateRepaymentTransaction);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsync($"/api/transactions/{lateRepaymentTransaction.Id}/submit", null)).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+        var lateApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{lateRepaymentTransaction.Id}/approve", new { reason = "Synthetic late repayment." });
+        Assert.Equal(HttpStatusCode.OK, lateApproval.StatusCode);
+        using (var delinquencyScope = fixture.App.Services.CreateScope())
+        {
+            var db = delinquencyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var delinquentLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            Assert.Equal("DELINQUENT", delinquentLoan.Status);
+            Assert.Equal(5, delinquentLoan.OverdueDays);
+            var schedules = await db.LoanScheduleInstallments.Where(item => item.LoanAccountId == loan.Id).ToListAsync();
+            var arrears = LoanDelinquencyService.Calculate(delinquentLoan, schedules, lateValueDate);
+            Assert.True(arrears.ScheduledPrincipalAndInterestMinorUnits > 0);
+            Assert.Equal(5, arrears.DaysPastDue);
+        }
+
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        using var cureScope = fixture.App.Services.CreateScope();
+        var cureDb = cureScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var unpaidSecond = await cureDb.LoanScheduleInstallments.SingleAsync(item => item.Id == secondInstallment.Id);
+        var cureAmount = unpaidSecond.PrincipalDueMinorUnits - unpaidSecond.PrincipalPaidMinorUnits +
+            unpaidSecond.InterestDueMinorUnits - unpaidSecond.InterestPaidMinorUnits;
+        var cureDate = lateValueDate.AddDays(1);
+        var cureQuoteResponse = await client.GetAsync(
+            $"/api/transactions/loan-repayment-quote?loanAccountId={loan.Id}&amountMinorUnits={cureAmount}&valueDate={cureDate:yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.OK, cureQuoteResponse.StatusCode);
+        var cureQuote = await cureQuoteResponse.Content.ReadFromJsonAsync<LoanRepaymentQuote>();
+        Assert.NotNull(cureQuote);
+        var cureLines = new List<PostingLineInput>
+        {
+            new(fixture.DebitLedger, cureAmount, 0, "Cash")
+        };
+        if (cureQuote.PrincipalMinorUnits > 0)
+            cureLines.Add(new PostingLineInput(fixture.CreditLedger, 0, cureQuote.PrincipalMinorUnits, "Principal"));
+        if (cureQuote.InterestMinorUnits > 0)
+            cureLines.Add(new PostingLineInput(fixture.IncomeLedger, 0, cureQuote.InterestMinorUnits, "Interest"));
+        var cureRepayment = new CreateTransactionRequest(
+            "Loan Repayment", "Client Transaction", cureAmount, "TZS", 0, 0,
+            "SYNTH-REPAY-CURE-001", "Synthetic cure repayment", cureDate.ToString("yyyy-MM-dd"),
+            "SYNTH-REPAY-CURE-001", "idem-synth-repay-cure-001",
+            cureLines,
+            new LoanPostingInput(loan.Id, "REPAYMENT", cureQuote.PrincipalMinorUnits,
+                cureQuote.InterestMinorUnits, cureQuote.ChargesMinorUnits, cureQuote.PenaltiesMinorUnits, 0));
+        var cureResponse = await client.PostAsJsonAsync("/api/transactions", cureRepayment);
+        Assert.True(cureResponse.StatusCode == HttpStatusCode.Created,
+            await cureResponse.Content.ReadAsStringAsync());
+        var cureTransaction = await cureResponse.Content.ReadFromJsonAsync<TransactionView>();
+        Assert.NotNull(cureTransaction);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsync($"/api/transactions/{cureTransaction.Id}/submit", null)).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+        var cureApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{cureTransaction.Id}/approve", new { reason = "Synthetic arrears cure." });
+        Assert.Equal(HttpStatusCode.OK, cureApproval.StatusCode);
+        using (var cureVerifyScope = fixture.App.Services.CreateScope())
+        {
+            var db = cureVerifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var curedLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            Assert.Equal("ACTIVE", curedLoan.Status);
+            Assert.Equal(0, curedLoan.OverdueDays);
+            var journaledRepayments = await db.JournalEntries.CountAsync(item =>
+                item.TransactionId == lateRepaymentTransaction.Id || item.TransactionId == cureTransaction.Id);
+            Assert.Equal(2, journaledRepayments);
+            Assert.Equal(2, await db.TransactionApprovals.CountAsync(item =>
+                item.TransactionId == lateRepaymentTransaction.Id || item.TransactionId == cureTransaction.Id));
+        }
+
+        var provisionExpenseLedgerId = Guid.NewGuid();
+        var provisionLiabilityLedgerId = Guid.NewGuid();
+        var ruleId = Guid.NewGuid();
+        long provisionAmount;
+        using (var provisionSetup = fixture.App.Services.CreateScope())
+        {
+            var db = provisionSetup.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var expenseGroupId = Guid.NewGuid();
+            var liabilityGroupId = Guid.NewGuid();
+            db.CoaGroups.AddRange(
+                new CoaGroup { Id = expenseGroupId, InstitutionId = fixture.InstitutionId, Name = "Synthetic provision expense", Code = "PE", GroupType = "Expense" },
+                new CoaGroup { Id = liabilityGroupId, InstitutionId = fixture.InstitutionId, Name = "Synthetic provision liability", Code = "PL", GroupType = "Liability" });
+            db.CoaLedgers.AddRange(
+                new CoaLedger { Id = provisionExpenseLedgerId, InstitutionId = fixture.InstitutionId, GroupId = expenseGroupId, Name = "Synthetic provision expense", Code = "5100" },
+                new CoaLedger { Id = provisionLiabilityLedgerId, InstitutionId = fixture.InstitutionId, GroupId = liabilityGroupId, Name = "Synthetic provision liability", Code = "2200" });
+            db.LoanProvisioningRules.Add(new LoanProvisioningRule
+            {
+                Id = ruleId,
+                InstitutionId = fixture.InstitutionId,
+                Code = "SYNTH-PROVISION",
+                Name = "Synthetic test provisioning rule",
+                MeasurementBasis = "SCHEDULED_PRINCIPAL_OUTSTANDING",
+                Criteria = [new LoanProvisioningCriterion
+                {
+                    Id = Guid.NewGuid(), InstitutionId = fixture.InstitutionId, Category = "Current",
+                    DaysFrom = 0, DaysTo = 30, RateBasisPoints = 1000,
+                    ExpenseLedgerId = provisionExpenseLedgerId, LiabilityLedgerId = provisionLiabilityLedgerId,
+                    IncomeLedgerId = fixture.IncomeLedger
+                }]
+            });
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.LoanProvisioning = "SYNTH-PROVISION";
+            await db.SaveChangesAsync();
+            var outstanding = await db.LoanScheduleInstallments.Where(item => item.LoanAccountId == loan.Id)
+                .SumAsync(item => item.PrincipalDueMinorUnits - item.PrincipalPaidMinorUnits);
+            provisionAmount = LoanProvisioningRuleService.CalculateTargetMinorUnits(
+                "SCHEDULED_PRINCIPAL_OUTSTANDING", outstanding, 1000);
+        }
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var provisionRequest = new CreateTransactionRequest(
+            "Loan Provision", "Loan Provision", provisionAmount, "TZS", 0, 0,
+            "SYNTH-PROVISION-001", "Synthetic configured provision", cureDate.ToString("yyyy-MM-dd"),
+            "SYNTH-PROVISION-001", "idem-synth-provision-001",
+            [
+                new PostingLineInput(provisionExpenseLedgerId, provisionAmount, 0, "ProvisionExpense"),
+                new PostingLineInput(provisionLiabilityLedgerId, 0, provisionAmount, "ProvisionLiability")
+            ],
+            new LoanPostingInput(loan.Id, "PROVISION", provisionAmount, 0, 0, 0, 0));
+        var provisionResponse = await client.PostAsJsonAsync("/api/transactions", provisionRequest);
+        Assert.True(provisionResponse.StatusCode == HttpStatusCode.Created, await provisionResponse.Content.ReadAsStringAsync());
+        var provisionTransaction = await provisionResponse.Content.ReadFromJsonAsync<TransactionView>();
+        Assert.NotNull(provisionTransaction);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/transactions/{provisionTransaction.Id}/submit", null)).StatusCode);
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+        var provisionApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{provisionTransaction.Id}/approve", new { reason = "Synthetic maker-checker provision posting." });
+        Assert.True(provisionApproval.StatusCode == HttpStatusCode.OK, await provisionApproval.Content.ReadAsStringAsync());
+        using (var provisionVerify = fixture.App.Services.CreateScope())
+        {
+            var db = provisionVerify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.Equal(provisionAmount, (await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id)).ProvisionedMinorUnits);
+            var provisionJournal = await db.JournalEntries.SingleAsync(entry => entry.TransactionId == provisionTransaction.Id);
+            var liabilityJournal = await db.JournalLines.SingleAsync(line =>
+                line.JournalEntryId == provisionJournal.Id && line.Component == "ProvisionLiability");
+            Assert.Equal(provisionLiabilityLedgerId, liabilityJournal.LedgerId);
+            Assert.Equal(provisionAmount, liabilityJournal.CreditMinorUnits);
+        }
+        var loanReconciliation = await client.GetFromJsonAsync<LoanLedgerReconciliationView>("/api/accounting/loan-reconciliation");
+        Assert.NotNull(loanReconciliation);
+        Assert.True(loanReconciliation.IsReconciled);
+        Assert.Equal(0, loanReconciliation.PrincipalVarianceMinorUnits);
+        Assert.Equal(0, loanReconciliation.ProvisionVarianceMinorUnits);
+
+        var asOfDate = LoanDelinquencyService.EastAfricaToday(DateTimeOffset.UtcNow);
+        long accruedInterest;
+        long writtenOffPrincipal;
+        long provisionToUse;
+        using (var exceptionSetup = fixture.App.Services.CreateScope())
+        {
+            var db = exceptionSetup.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.CreatedAt = DateTimeOffset.UtcNow.AddDays(-30);
+            configuredLoan.Status = "DELINQUENT";
+            configuredLoan.OverdueDays = 400;
+            var schedules = await db.LoanScheduleInstallments.Where(item => item.LoanAccountId == loan.Id).ToListAsync();
+            Assert.Contains(schedules, item => item.InterestDueMinorUnits > item.InterestPaidMinorUnits);
+            foreach (var schedule in schedules) schedule.DueDate = asOfDate.AddDays(-400);
+            accruedInterest = schedules.Sum(item => item.InterestDueMinorUnits - item.InterestPaidMinorUnits);
+            writtenOffPrincipal = configuredLoan.DisbursedPrincipalMinorUnits - configuredLoan.RepaidPrincipalMinorUnits;
+            provisionToUse = Math.Min(configuredLoan.ProvisionedMinorUnits, writtenOffPrincipal);
+            var rule = await db.LoanProvisioningRules.Include(item => item.Criteria)
+                .SingleAsync(item => item.InstitutionId == fixture.InstitutionId && item.Code == "SYNTH-PROVISION");
+            db.LoanProvisioningCriteria.Add(new LoanProvisioningCriterion
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = fixture.InstitutionId,
+                RuleId = rule.Id,
+                Category = "Loss",
+                DaysFrom = 366,
+                RateBasisPoints = 10_000,
+                ExpenseLedgerId = provisionExpenseLedgerId,
+                LiabilityLedgerId = provisionLiabilityLedgerId,
+                IncomeLedgerId = fixture.IncomeLedger
+            });
+            foreach (var (code, value) in new[]
+                     {
+                         (InstitutionRegulatoryAttribute.Jurisdiction, "Mainland Tanzania"),
+                         (InstitutionRegulatoryAttribute.LegalForm, "SACCOS"),
+                         (InstitutionRegulatoryAttribute.RegulatoryTier, "Tier 3")
+                     })
+            {
+                db.InstitutionRegulatoryFacts.Add(new InstitutionRegulatoryFact
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = fixture.InstitutionId,
+                    AttributeCode = code,
+                    Value = value,
+                    EvidenceTitle = "Test verified evidence",
+                    EvidenceReference = $"TEST-{code}",
+                    Status = InstitutionRegulatoryFactStatus.Verified,
+                    SubmittedByUserId = fixture.MakerId,
+                    VerifiedByUserId = fixture.CheckerId,
+                    SubmittedAt = DateTimeOffset.UtcNow,
+                    VerifiedAt = DateTimeOffset.UtcNow
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        async Task<TransactionView> PostApprovedLoanEvent(CreateTransactionRequest request, string reason)
+        {
+            client.DefaultRequestHeaders.Remove("X-Test-User");
+            client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+            var response = await client.PostAsJsonAsync("/api/transactions", request);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var created = await response.Content.ReadFromJsonAsync<TransactionView>();
+            Assert.NotNull(created);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/transactions/{created.Id}/submit", null)).StatusCode);
+            client.DefaultRequestHeaders.Remove("X-Test-User");
+            client.DefaultRequestHeaders.Add("X-Test-User", fixture.CheckerId.ToString());
+            var approval = await client.PostAsJsonAsync($"/api/transactions/{created.Id}/approve", new { reason });
+            Assert.True(approval.StatusCode == HttpStatusCode.OK, await approval.Content.ReadAsStringAsync());
+            var posted = await approval.Content.ReadFromJsonAsync<TransactionView>();
+            Assert.NotNull(posted);
+            return posted;
+        }
+
+        var accrualLines = new[]
+        {
+            new PostingLineInput(fixture.DebitLedger, accruedInterest, 0, "InterestReceivable"),
+            new PostingLineInput(fixture.IncomeLedger, 0, accruedInterest, "Interest")
+        };
+        await PostApprovedLoanEvent(new CreateTransactionRequest(
+            "Loan Interest Accrual", "Client Transaction", accruedInterest, "TZS", 0, 0,
+            "SYNTH-ACCRUAL-001", "Scheduled interest accrual", asOfDate.ToString("yyyy-MM-dd"),
+            "SYNTH-ACCRUAL-001", "idem-synth-accrual-001", accrualLines,
+            new LoanPostingInput(loan.Id, "ACCRUE_INTEREST", 0, accruedInterest, 0, 0, 0)),
+            "Verify scheduled interest accrual.");
+
+        await PostApprovedLoanEvent(new CreateTransactionRequest(
+            "Loan Interest Suspense", "Client Transaction", accruedInterest, "TZS", 0, 0,
+            "SYNTH-SUSPENSE-001", "Suspend recognized interest at non-accrual threshold", asOfDate.ToString("yyyy-MM-dd"),
+            "SYNTH-SUSPENSE-001", "idem-synth-suspense-001",
+            [
+                new PostingLineInput(fixture.IncomeLedger, accruedInterest, 0, "Interest"),
+                new PostingLineInput(fixture.DebitLedger, 0, accruedInterest, "InterestReceivable")
+            ], new LoanPostingInput(loan.Id, "NON_ACCRUAL", 0, accruedInterest, 0, 0, 0)),
+            "Verify GN 675 non-accrual journal.");
+
+        var uncoveredLoss = writtenOffPrincipal - provisionToUse;
+        var writeOffLines = new List<PostingLineInput>();
+        if (provisionToUse > 0) writeOffLines.Add(new PostingLineInput(provisionLiabilityLedgerId, provisionToUse, 0, "ProvisionLiability"));
+        if (uncoveredLoss > 0) writeOffLines.Add(new PostingLineInput(provisionExpenseLedgerId, uncoveredLoss, 0, "ProvisionExpense"));
+        writeOffLines.Add(new PostingLineInput(fixture.CreditLedger, 0, writtenOffPrincipal, "WriteOffPrincipal"));
+        await PostApprovedLoanEvent(new CreateTransactionRequest(
+            "Loan Write Off", "Client Transaction", writtenOffPrincipal, "TZS", 0, 0,
+            "SYNTH-WRITEOFF-001", "Write off after age condition", asOfDate.ToString("yyyy-MM-dd"),
+            "SYNTH-WRITEOFF-001", "idem-synth-writeoff-001", writeOffLines,
+            new LoanPostingInput(loan.Id, "WRITE_OFF", writtenOffPrincipal, 0, 0, 0, 0)),
+            "Verify approved loan write-off posting.");
+
+        using (var writtenOffScope = fixture.App.Services.CreateScope())
+        {
+            var db = writtenOffScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var writtenOff = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            Assert.Equal("WRITTEN_OFF", writtenOff.Status);
+            Assert.Equal(0, writtenOff.Balance);
+            Assert.Equal(writtenOffPrincipal, writtenOff.WrittenOffPrincipalMinorUnits);
+            Assert.Equal(accruedInterest, writtenOff.SuspendedInterestMinorUnits);
+            Assert.Equal(0, writtenOff.AccruedInterestMinorUnits);
+        }
+
+        var noticeDate = asOfDate.AddDays(-15);
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var noticeResponse = await client.PostAsJsonAsync($"/api/access/loan-accounts/{loan.Id}/recovery-notices", new
+        {
+            IssuedOn = noticeDate,
+            DeliveryMethod = "LETTER",
+            EvidenceReference = "TEST-DELIVERY-EVIDENCE-001"
+        });
+        Assert.Equal(HttpStatusCode.Created, noticeResponse.StatusCode);
+        var notice = await noticeResponse.Content.ReadFromJsonAsync<LoanRecoveryNotice>();
+        Assert.NotNull(notice);
+        Assert.Equal(noticeDate.AddDays(14), notice.EarliestRecoveryOn);
+
+        var recoveryAmount = Math.Min(5_000, writtenOffPrincipal);
+        await PostApprovedLoanEvent(new CreateTransactionRequest(
+            "Loan Recovery", "Client Transaction", recoveryAmount, "TZS", 0, 0,
+            "SYNTH-RECOVERY-001", "Post recovery after notice period", asOfDate.ToString("yyyy-MM-dd"),
+            "SYNTH-RECOVERY-001", "idem-synth-recovery-001",
+            [
+                new PostingLineInput(fixture.DebitLedger, recoveryAmount, 0, "Cash"),
+                new PostingLineInput(fixture.IncomeLedger, 0, recoveryAmount, "RecoveryIncome")
+            ], new LoanPostingInput(loan.Id, "RECOVERY", recoveryAmount, 0, 0, 0, 0, notice.Id)),
+            "Verify post-notice loan recovery.");
+
+        var exceptionReconciliation = await client.GetFromJsonAsync<LoanLedgerReconciliationView>("/api/accounting/loan-reconciliation");
+        Assert.NotNull(exceptionReconciliation);
+        Assert.True(exceptionReconciliation.IsReconciled,
+            $"Principal={exceptionReconciliation.PrincipalVarianceMinorUnits}; Provision={exceptionReconciliation.ProvisionVarianceMinorUnits}; Interest={exceptionReconciliation.AccruedInterestVarianceMinorUnits}; WriteOff={exceptionReconciliation.WrittenOffPrincipalVarianceMinorUnits}; Recovery={exceptionReconciliation.RecoveredAfterWriteOffVarianceMinorUnits}");
+        Assert.Equal(0, exceptionReconciliation.AccruedInterestVarianceMinorUnits);
+        Assert.Equal(0, exceptionReconciliation.WrittenOffPrincipalVarianceMinorUnits);
+        Assert.Equal(0, exceptionReconciliation.RecoveredAfterWriteOffVarianceMinorUnits);
+
         client.DefaultRequestHeaders.Remove("X-Test-User");
         client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
         var reversal = await client.PostAsJsonAsync($"/api/transactions/{repaymentTransaction.Id}/reverse",
             new { reason = "Synthetic loan reversal guard test.", idempotencyKey = "idem-synth-reversal-001" });
         Assert.Equal(HttpStatusCode.Conflict, reversal.StatusCode);
+
+        using (var branchScope = fixture.App.Services.CreateScope())
+        {
+            var db = branchScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            await ReassignUserGrantsAsync(db, fixture.InstitutionId, fixture.MakerId, fixture.OtherBranchId);
+        }
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/access/loan-accounts/{loan.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync($"/api/access/loan-accounts/{loan.Id}/schedule")).StatusCode);
         await fixture.App.DisposeAsync();
     }
 

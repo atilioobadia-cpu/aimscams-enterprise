@@ -25,12 +25,20 @@ public sealed class LoanAccount
     public decimal Balance { get; set; }
     public long DisbursedPrincipalMinorUnits { get; set; }
     public long RepaidPrincipalMinorUnits { get; set; }
+    public long ProvisionedMinorUnits { get; set; }
+    public long AccruedInterestMinorUnits { get; set; }
+    public long SuspendedInterestMinorUnits { get; set; }
+    public long WrittenOffPrincipalMinorUnits { get; set; }
+    public long RecoveredAfterWriteOffMinorUnits { get; set; }
+    public DateOnly? NonAccrualSince { get; set; }
+    public DateOnly? WrittenOffAt { get; set; }
     public long ManagementFeeChargedMinorUnits { get; set; }
     public decimal? ManagementFeeRatePercent { get; set; }
     public Guid? ManagementFeeLedgerId { get; set; }
     public DateOnly? InstallmentStartDate { get; set; }
     public int OverdueDays { get; set; }
     public string? ProvisioningStatus { get; set; }
+    public uint Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     // Terms
@@ -56,6 +64,7 @@ public sealed class LoanAccount
     // Interest
     public decimal InterestRate { get; set; }
     public string InterestRateType { get; set; } = "Fixed";
+    public string? InterestRatePeriod { get; set; }
     public string InterestRateCalculationMethod { get; set; } = "Reducing Balance With Equal Installment";
     public bool FixedYearlyInterest { get; set; }
     public string ConfigureType { get; set; } = "Accrual";
@@ -81,6 +90,26 @@ public sealed class LoanAccount
     public List<LoanAccountCharge> Charges { get; set; } = [];
 }
 
+/// <summary>Evidence that the required borrower recovery notice was issued.</summary>
+public sealed class LoanRecoveryNotice
+{
+    public Guid Id { get; set; }
+    public Guid InstitutionId { get; set; }
+    public Guid LoanAccountId { get; set; }
+    public DateOnly IssuedOn { get; set; }
+    public DateOnly EarliestRecoveryOn { get; set; }
+    public string DeliveryMethod { get; set; } = "";
+    public string EvidenceReference { get; set; } = "";
+    public string Status { get; set; } = "ISSUED";
+    public Guid IssuedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed record LoanRecoveryNoticeInput(
+    DateOnly IssuedOn,
+    string DeliveryMethod,
+    string EvidenceReference);
+
 /// <summary>Immutable scheduled installment amounts with mutable paid allocations.</summary>
 public sealed class LoanScheduleInstallment
 {
@@ -91,8 +120,12 @@ public sealed class LoanScheduleInstallment
     public DateOnly DueDate { get; set; }
     public long PrincipalDueMinorUnits { get; set; }
     public long InterestDueMinorUnits { get; set; }
+    public long ChargesDueMinorUnits { get; set; }
+    public long PenaltiesDueMinorUnits { get; set; }
     public long PrincipalPaidMinorUnits { get; set; }
     public long InterestPaidMinorUnits { get; set; }
+    public long ChargesPaidMinorUnits { get; set; }
+    public long PenaltiesPaidMinorUnits { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public uint Version { get; set; }
 }

@@ -1,0 +1,75 @@
+{
+  "status": "research fixture only; not executed",
+  "note": "One synthetic arithmetic fixture was independently calculated from the current code contract to exercise weekly schedule and loan-linked posting. It does not approve a zero-interest product, a 5% fee for any real product, account mappings, accounting treatment, or legal applicability. All amounts are integer minor units unless labeled TZS. No test was run.",
+  "test_cases": [
+    {
+      "id": "GT-SYN-LOAN-001",
+      "scenario": "Synthetic four-week zero-interest loan with a 5% management fee and first scheduled principal repayment",
+      "fixture_only": true,
+      "policy_approval": "None; synthetic algorithm fixture",
+      "inputs": {
+        "currency": "TZS",
+        "approved_principal_tzs": "1000.00",
+        "principal_minor_units": 100000,
+        "tenure": 4,
+        "tenure_unit": "Weeks",
+        "interest_rate_percent": "0",
+        "interest_rate_type": "Fixed",
+        "repayment_strategy": "Charges, Interest and Principal",
+        "management_fee_rate_percent": "5",
+        "disbursement_date": "2026-01-05",
+        "installment_start_date": null,
+        "repayment_value_date": "2026-01-12"
+      },
+      "independent_calculations": {
+        "management_fee_minor_units": 5000,
+        "management_fee_tzs": "50.00",
+        "net_disbursement_cash_minor_units": 95000,
+        "net_disbursement_cash_tzs": "950.00",
+        "weekly_interest_minor_units": [0, 0, 0, 0],
+        "weekly_principal_minor_units": [25000, 25000, 25000, 25000],
+        "due_dates": ["2026-01-12", "2026-01-19", "2026-01-26", "2026-02-02"],
+        "first_repayment_allocation_minor_units": {
+          "principal": 25000,
+          "interest": 0,
+          "charges": 0,
+          "penalties": 0
+        },
+        "outstanding_principal_after_first_repayment_minor_units": 75000,
+        "outstanding_principal_after_first_repayment_tzs": "750.00"
+      },
+      "expected_software_component_postings_not_approved_gl_mapping": {
+        "disbursement": [
+          {"component": "Principal", "debit_minor_units": 100000, "credit_minor_units": 0},
+          {"component": "Cash", "debit_minor_units": 0, "credit_minor_units": 95000},
+          {"component": "ManagementFee", "debit_minor_units": 0, "credit_minor_units": 5000}
+        ],
+        "repayment": [
+          {"component": "Cash", "debit_minor_units": 25000, "credit_minor_units": 0},
+          {"component": "Principal", "debit_minor_units": 0, "credit_minor_units": 25000}
+        ]
+      },
+      "expected_state_after_posted_disbursement": {
+        "loan_status": "ACTIVE",
+        "disbursed_principal_minor_units": 100000,
+        "loan_balance_minor_units": 100000,
+        "schedule_installments": 4
+      },
+      "expected_state_after_first_posted_repayment": {
+        "loan_status": "ACTIVE",
+        "repaid_principal_minor_units": 25000,
+        "loan_balance_minor_units": 75000,
+        "first_installment_principal_paid_minor_units": 25000
+      },
+      "limitations": [
+        "Synthetic values are not a real borrower offer or approved institutional terms.",
+        "The local code has additional configured-charge paths that reject nonzero product charges pending posting mappings.",
+        "Only weekly schedule generation is established by the inspected calculator.",
+        "No actual API, database, journal, UI, or test execution occurred.",
+        "Component directions describe current software validation only; actual COA accounts require Finance/auditor approval."
+      ],
+      "source": "backend/Access/LoanScheduleCalculator.cs; backend/Transactions/TransactionPostingService.cs; 10_CURRENT_IMPLEMENTATION_AUDIT.md",
+      "evidence_status": "Independently calculated synthetic expectation; source behavior unexecuted"
+    }
+  ]
+}

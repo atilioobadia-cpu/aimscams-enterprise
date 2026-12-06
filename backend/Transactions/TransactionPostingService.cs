@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Auditing;
+using Aimscams.Enterprise.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Transactions;
@@ -42,6 +43,11 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "loan-transaction-created", loanValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        var savingsValidation = await ValidateSavingsPostingAsync(scope, request, cancellationToken);
+        if (savingsValidation is not null)
+            return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
         var fingerprint = Fingerprint(request);
         var existing = await db.FinancialTransactions.AsNoTracking()
             .SingleOrDefaultAsync(transaction => transaction.InstitutionId == institutionId &&
@@ -65,6 +71,8 @@ public sealed class TransactionPostingService(
         var ledgerIds = request.Lines.Select(line => line.LedgerId).Distinct().ToList();
         var validLedgerCount = await db.CoaLedgers.CountAsync(
             ledger => ledger.InstitutionId == institutionId && ledger.IsActive &&
+                db.CoaGroups.Any(group => group.Id == ledger.GroupId &&
+                    group.InstitutionId == institutionId && group.IsActive) &&
                 ledgerIds.Contains(ledger.Id), cancellationToken);
         if (validLedgerCount != ledgerIds.Count)
             return await FailAsync(scope, "transaction-created", "Every posting line must use an active ledger from the approved chart of accounts.", 400,
@@ -87,12 +95,14 @@ public sealed class TransactionPostingService(
             Status = TransactionStatus.Draft,
             AmountMinorUnits = request.AmountMinorUnits,
             LoanAccountId = request.LoanPosting?.LoanAccountId,
+            SavingsAccountId = request.SavingsAccountId,
             LoanOperation = request.LoanPosting?.Operation.Trim().ToUpperInvariant(),
             LoanPrincipalMinorUnits = request.LoanPosting?.PrincipalMinorUnits ?? 0,
             LoanInterestMinorUnits = request.LoanPosting?.InterestMinorUnits ?? 0,
             LoanChargesMinorUnits = request.LoanPosting?.ChargesMinorUnits ?? 0,
             LoanPenaltiesMinorUnits = request.LoanPosting?.PenaltiesMinorUnits ?? 0,
             LoanManagementFeeMinorUnits = request.LoanPosting?.ManagementFeeMinorUnits ?? 0,
+            LoanRecoveryNoticeId = request.LoanPosting?.RecoveryNoticeId,
             Currency = request.Currency.Trim().ToUpperInvariant(),
             FeeMinorUnits = request.FeeMinorUnits,
             TaxMinorUnits = request.TaxMinorUnits,
@@ -199,7 +209,10 @@ public sealed class TransactionPostingService(
         var now = clock.GetUtcNow();
         var ledgerIds = lines.Select(line => line.LedgerId).Distinct().ToList();
         var ledgers = await db.CoaLedgers.AsNoTracking()
-            .Where(ledger => ledger.InstitutionId == institutionId && ledger.IsActive && ledgerIds.Contains(ledger.Id))
+            .Where(ledger => ledger.InstitutionId == institutionId && ledger.IsActive &&
+                db.CoaGroups.Any(group => group.Id == ledger.GroupId &&
+                    group.InstitutionId == institutionId && group.IsActive) &&
+                ledgerIds.Contains(ledger.Id))
             .ToDictionaryAsync(ledger => ledger.Id, cancellationToken);
         if (ledgers.Count != ledgerIds.Count)
             return await FailAsync(scope, "transaction-approved", "A posting ledger is no longer available in the approved chart of accounts.", 409,
@@ -260,6 +273,8 @@ public sealed class TransactionPostingService(
         }
 
         var loanError = await ApplyLoanPostingAsync(scope, transaction, transaction.ValueDate, cancellationToken);
+        if (loanError is null)
+            loanError = await ApplySavingsPostingAsync(scope, transaction, lines, cancellationToken);
         if (loanError is not null)
         {
             if (dbTransaction is not null)
@@ -307,6 +322,13 @@ public sealed class TransactionPostingService(
             await dbTransaction.RollbackAsync(cancellationToken);
             db.ChangeTracker.Clear();
             return await FailAsync(scope, "transaction-approved", "The loan or ledger balances changed while this approval was being posted. Refresh and review the transaction again.", 409,
+                "FinancialTransaction", id.ToString(), transaction.SourceReference, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (dbTransaction is not null && IsUniqueViolation(exception))
+        {
+            await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return await FailAsync(scope, "transaction-approved", "Another approval for this transaction or journal was posted first. Refresh and review the transaction again.", 409,
                 "FinancialTransaction", id.ToString(), transaction.SourceReference, cancellationToken);
         }
         return TransactionResult.Ok(transaction);
@@ -440,6 +462,7 @@ public sealed class TransactionPostingService(
             Category = original.Category,
             Status = TransactionStatus.PendingApproval,
             AmountMinorUnits = original.AmountMinorUnits,
+            SavingsAccountId = original.SavingsAccountId,
             Currency = original.Currency,
             FeeMinorUnits = original.FeeMinorUnits,
             TaxMinorUnits = original.TaxMinorUnits,
@@ -575,12 +598,67 @@ public sealed class TransactionPostingService(
         }).OrderBy(item => item.LedgerCode).ToList();
     }
 
+    public async Task<LoanLedgerReconciliationView> GetLoanReconciliationAsync(
+        Guid institutionId, CancellationToken cancellationToken)
+    {
+        var loanRows = await db.LoanAccounts.AsNoTracking()
+            .Where(loan => loan.InstitutionId == institutionId)
+            .Select(loan => new
+            {
+                loan.DisbursedPrincipalMinorUnits,
+                loan.RepaidPrincipalMinorUnits,
+                loan.WrittenOffPrincipalMinorUnits,
+                loan.ProvisionedMinorUnits,
+                loan.AccruedInterestMinorUnits,
+                loan.RecoveredAfterWriteOffMinorUnits
+            })
+            .ToListAsync(cancellationToken);
+        var journalRows = await (from line in db.JournalLines.AsNoTracking()
+                                 join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                 join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                                 where line.InstitutionId == institutionId && transaction.InstitutionId == institutionId
+                                 select new { line.Component, line.DebitMinorUnits, line.CreditMinorUnits })
+            .ToListAsync(cancellationToken);
+
+        var principalSubledger = loanRows.Sum(item => item.DisbursedPrincipalMinorUnits - item.RepaidPrincipalMinorUnits - item.WrittenOffPrincipalMinorUnits);
+        var provisionSubledger = loanRows.Sum(item => item.ProvisionedMinorUnits);
+        var accruedInterestSubledger = loanRows.Sum(item => item.AccruedInterestMinorUnits);
+        var writtenOffSubledger = loanRows.Sum(item => item.WrittenOffPrincipalMinorUnits);
+        var recoverySubledger = loanRows.Sum(item => item.RecoveredAfterWriteOffMinorUnits);
+        var principalJournal = journalRows.Where(item => string.Equals(item.Component, "Principal", StringComparison.OrdinalIgnoreCase))
+            .Sum(item => item.DebitMinorUnits - item.CreditMinorUnits);
+        var writeOffJournal = -journalRows.Where(item => string.Equals(item.Component, "WriteOffPrincipal", StringComparison.OrdinalIgnoreCase))
+            .Sum(item => item.DebitMinorUnits - item.CreditMinorUnits);
+        principalJournal -= writeOffJournal;
+        var provisionJournal = -journalRows.Where(item => string.Equals(item.Component, "ProvisionLiability", StringComparison.OrdinalIgnoreCase))
+            .Sum(item => item.DebitMinorUnits - item.CreditMinorUnits);
+        var accruedInterestJournal = journalRows.Where(item => string.Equals(item.Component, "InterestReceivable", StringComparison.OrdinalIgnoreCase))
+            .Sum(item => item.DebitMinorUnits - item.CreditMinorUnits);
+        var recoveryJournal = -journalRows.Where(item => string.Equals(item.Component, "RecoveryIncome", StringComparison.OrdinalIgnoreCase))
+            .Sum(item => item.DebitMinorUnits - item.CreditMinorUnits);
+
+        var loanJournalLines = journalRows.Count(item =>
+            string.Equals(item.Component, "Principal", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(item.Component, "WriteOffPrincipal", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(item.Component, "ProvisionLiability", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(item.Component, "InterestReceivable", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(item.Component, "RecoveryIncome", StringComparison.OrdinalIgnoreCase));
+        return new LoanLedgerReconciliationView(
+            principalSubledger, principalJournal, principalSubledger - principalJournal,
+            provisionSubledger, provisionJournal, provisionSubledger - provisionJournal,
+            accruedInterestSubledger, accruedInterestJournal, accruedInterestSubledger - accruedInterestJournal,
+            writtenOffSubledger, writeOffJournal, writtenOffSubledger - writeOffJournal,
+            recoverySubledger, recoveryJournal, recoverySubledger - recoveryJournal,
+            loanRows.Count, loanJournalLines);
+    }
+
     public async Task<PostingOptionsView> GetPostingOptionsAsync(
         Guid institutionId, CancellationToken cancellationToken)
     {
         var ledgers = await (from ledger in db.CoaLedgers.AsNoTracking()
                              join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
-                             where ledger.InstitutionId == institutionId && ledger.IsActive
+                             where ledger.InstitutionId == institutionId && ledger.IsActive &&
+                                 ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive
                              orderby ledger.Code
                              select new CoaOption(ledger.Id, ledger.Code, ledger.Name, ledgerGroup.GroupType))
             .ToListAsync(cancellationToken);
@@ -652,6 +730,55 @@ public sealed class TransactionPostingService(
         decimal.ToInt64(decimal.Round(
             approvedPrincipalMinorUnits * ratePercent / 100m, 0, MidpointRounding.AwayFromZero));
 
+    private async Task<string?> ValidateSavingsPostingAsync(
+        BranchScope scope, CreateTransactionRequest request, CancellationToken cancellationToken)
+    {
+        if (request.SavingsAccountId is not { } savingsId) return null;
+        var account = await db.SavingsAccounts.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == savingsId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (account is null) return "Savings account not found.";
+        if (!string.Equals(account.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            return "Savings account is not active.";
+        var client = await db.Clients.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == account.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (client is null) return "The member that owns this savings account was not found.";
+        if (!string.Equals(client.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+            return "The member that owns this savings account is not active.";
+        if (client.BranchId is { } clientBranchId && !scope.Allows(clientBranchId))
+            return "Savings account is outside your branch scope.";
+        if (request.AmountMinorUnits <= 0) return "Savings transaction amount must be positive.";
+        return null;
+    }
+
+    private async Task<string?> ApplySavingsPostingAsync(
+        BranchScope scope, FinancialTransaction transaction, IReadOnlyList<PostingLineInput> lines,
+        CancellationToken cancellationToken)
+    {
+        if (transaction.SavingsAccountId is not { } savingsId) return null;
+        var account = await db.SavingsAccounts.SingleOrDefaultAsync(
+            item => item.Id == savingsId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (account is null) return "Savings account is no longer available.";
+        if (!string.Equals(account.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            return "Savings account is not active.";
+        var product = await db.SavingsProducts.AsNoTracking().SingleOrDefaultAsync(
+            item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (product is null) return "The savings product for this account is no longer available.";
+        if (string.IsNullOrWhiteSpace(product.GeneralLedgerCode))
+            return "The savings product has no approved general ledger code, so the subsidiary balance cannot be updated.";
+        var ledger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(
+            item => item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode, cancellationToken);
+        if (ledger is null) return "The savings product ledger is not in the approved chart of accounts.";
+        var controlLines = lines.Where(line => line.LedgerId == ledger.Id).ToList();
+        if (controlLines.Count == 0)
+            return "The transaction does not post to the savings control ledger configured on the product.";
+        var delta = checked(controlLines.Sum(line => line.CreditMinorUnits) -
+            controlLines.Sum(line => line.DebitMinorUnits));
+        var updated = checked(account.BalanceMinorUnits + delta);
+        if (updated < 0) return "The withdrawal exceeds the available savings balance.";
+        account.BalanceMinorUnits = updated;
+        return null;
+    }
+
     private async Task<string?> ValidateLoanPostingAsync(
         BranchScope scope, Guid branchId, CreateTransactionRequest request, CancellationToken cancellationToken)
     {
@@ -673,13 +800,18 @@ public sealed class TransactionPostingService(
             || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
             || application.PrincipalAmount != loan.LoanAmount)
             return "The linked loan application is no longer approved or does not match this loan account.";
-        if (loan.Charges.Any(charge => charge.Value != 0))
-            return "This product has additional configured charges that need approved posting mappings before loan transactions can proceed.";
-        if (request.Lines.Any(line => line.Component is not ("Principal" or "Cash" or "Interest" or "Charges" or "Penalties" or "ManagementFee")))
+        if (request.Lines.Any(line => line.Component is not ("Principal" or "WriteOffPrincipal" or "Cash" or "Interest" or "InterestReceivable" or "RecoveryIncome" or "Charges" or "Penalties" or "ManagementFee" or "ProvisionExpense" or "ProvisionLiability" or "ProvisionIncome")))
             return "Every loan journal line must identify a supported loan component.";
+
+        var isProvision = string.Equals(posting.Operation, "PROVISION", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(posting.Operation, "PROVISION_RELEASE", StringComparison.OrdinalIgnoreCase);
+        if (!isProvision && loan.Charges.Any(charge => charge.Value < 0))
+            return "This product has additional configured charges that need approved posting mappings before loan transactions can proceed.";
+
 
         if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase))
         {
+            if (!string.Equals(request.Type, "Disburse Loan", StringComparison.OrdinalIgnoreCase)) return "Loan operation does not match the transaction type.";
             var feeConfigurationError = await ValidateManagementFeeConfigurationAsync(
                 scope.InstitutionId, loan, cancellationToken);
             if (feeConfigurationError is not null) return feeConfigurationError;
@@ -710,12 +842,56 @@ public sealed class TransactionPostingService(
             return null;
         }
 
+        if (isProvision)
+        {
+            var expectedType = posting.Operation.Equals("PROVISION", StringComparison.OrdinalIgnoreCase)
+                ? "Loan Provision" : "Loan Provision Release";
+            if (!string.Equals(request.Type, expectedType, StringComparison.OrdinalIgnoreCase))
+                return "Loan operation does not match the transaction type.";
+            if (loan.Status is not ("ACTIVE" or "DELINQUENT")) return "Provisioning requires an active or delinquent loan.";
+            var provisionError = await ValidateProvisioningPostingAsync(
+                scope.InstitutionId, loan, posting, request.AmountMinorUnits, request.ValueDate, request.Lines, cancellationToken);
+            if (provisionError is not null) return provisionError;
+            return null;
+        }
+
+        if (string.Equals(posting.Operation, "EARLY_SETTLEMENT", StringComparison.OrdinalIgnoreCase))
+        {
+            if (request.Type != "Loan Early Settlement" || loan.Status is not ("ACTIVE" or "DELINQUENT"))
+                return "Early settlement requires an open loan and the Loan Early Settlement transaction type.";
+            if (!DateOnly.TryParse(request.ValueDate, out var settlementDate)) return "A valid settlement date is required.";
+            var outstandingPrincipal = loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits;
+            if (outstandingPrincipal <= 0) return "There is no outstanding principal to settle.";
+            var accruedInterest = loan.AccruedInterestMinorUnits;
+            var scheds = await db.LoanScheduleInstallments.AsNoTracking()
+                .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id && item.DueDate <= settlementDate)
+                .ToListAsync(cancellationToken);
+            var scheduledUnpaidInterest = scheds.Sum(item => item.InterestDueMinorUnits - item.InterestPaidMinorUnits);
+            var additionalAccrual = scheduledUnpaidInterest - loan.AccruedInterestMinorUnits - loan.SuspendedInterestMinorUnits;
+            if (additionalAccrual > 0) accruedInterest = checked(accruedInterest + additionalAccrual);
+            if (posting.PrincipalMinorUnits != outstandingPrincipal || posting.InterestMinorUnits != accruedInterest ||
+                posting.ChargesMinorUnits != 0 || posting.PenaltiesMinorUnits != 0 || posting.ManagementFeeMinorUnits != 0 ||
+                request.AmountMinorUnits != outstandingPrincipal + accruedInterest)
+                return "Early settlement must cover the complete outstanding principal plus accrued interest to the settlement date.";
+            var accruedPaid = Math.Min(accruedInterest, loan.AccruedInterestMinorUnits + Math.Max(0, additionalAccrual));
+            if (!HasComponent(request.Lines, "Cash", request.AmountMinorUnits, true) ||
+                !HasComponent(request.Lines, "Principal", outstandingPrincipal, false) ||
+                !HasComponent(request.Lines, "InterestReceivable", Math.Min(accruedInterest, loan.AccruedInterestMinorUnits + Math.Max(0, additionalAccrual)), false) ||
+                !HasComponent(request.Lines, "Interest", accruedInterest - Math.Min(accruedInterest, loan.AccruedInterestMinorUnits + Math.Max(0, additionalAccrual)), false))
+                return "Posting lines must match the early settlement allocation.";
+            return null;
+        }
+
+        if (posting.Operation is "NON_ACCRUAL" or "ACCRUAL_RESTORE" or "WRITE_OFF" or "RECOVERY")
+            return await ValidateLoanExceptionPostingAsync(scope, loan, request, posting, cancellationToken);
+
+        if (posting.Operation == "ACCRUE_INTEREST")
+            return await ValidateInterestAccrualAsync(scope, loan, request, posting, cancellationToken);
+
         if (!string.Equals(posting.Operation, "REPAYMENT", StringComparison.OrdinalIgnoreCase)
             || !string.Equals(request.Type, "Loan Repayment", StringComparison.OrdinalIgnoreCase))
             return "Choose a supported loan operation.";
         if (loan.Status is not ("ACTIVE" or "DISBURSED" or "DELINQUENT")) return "This loan is not open for repayment.";
-        if (loan.Status == "DELINQUENT" || loan.OverdueDays > 0)
-            return "Arrears and penalty balances must be calculated and approved before this repayment can be posted.";
         if (posting.ManagementFeeMinorUnits != 0) return "Management fee is deducted at disbursement.";
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
@@ -727,12 +903,227 @@ public sealed class TransactionPostingService(
         if (posting.PrincipalMinorUnits != expectedAllocation.Principal || posting.InterestMinorUnits != expectedAllocation.Interest
             || posting.ChargesMinorUnits != expectedAllocation.Charges || posting.PenaltiesMinorUnits != expectedAllocation.Penalties)
             return "Repayment allocation does not match the saved schedule and product strategy.";
+        var accruedInterestPaid = Math.Min(expectedAllocation.Interest, loan.AccruedInterestMinorUnits);
         if (!HasComponent(request.Lines, "Cash", request.AmountMinorUnits, true)
             || !HasComponent(request.Lines, "Principal", expectedAllocation.Principal, false)
-            || !HasComponent(request.Lines, "Interest", expectedAllocation.Interest, false)
+            || !HasComponent(request.Lines, "InterestReceivable", accruedInterestPaid, false)
+            || !HasComponent(request.Lines, "Interest", expectedAllocation.Interest - accruedInterestPaid, false)
             || !HasComponent(request.Lines, "Charges", expectedAllocation.Charges, false)
             || !HasComponent(request.Lines, "Penalties", expectedAllocation.Penalties, false))
             return "Posting lines must match the repayment allocation.";
+        return null;
+    }
+
+    private async Task<string?> ValidateInterestAccrualAsync(
+        BranchScope scope, LoanAccount loan, CreateTransactionRequest request, LoanPostingInput posting,
+        CancellationToken cancellationToken)
+    {
+        if (request.Type != "Loan Interest Accrual" || loan.Status is not ("ACTIVE" or "DELINQUENT"))
+            return "Interest accrual requires an open loan and the Loan Interest Accrual transaction type.";
+        if (!DateOnly.TryParse(request.ValueDate, out var valueDate)) return "A valid accrual date is required.";
+        if (posting.PrincipalMinorUnits != 0 || posting.InterestMinorUnits <= 0 || posting.ChargesMinorUnits != 0 ||
+            posting.PenaltiesMinorUnits != 0 || posting.ManagementFeeMinorUnits != 0 || request.AmountMinorUnits != posting.InterestMinorUnits)
+            return "Interest accrual must contain only its positive interest amount.";
+        if (!string.Equals(loan.AccrualInterestCalculationTerm, "On Due Date", StringComparison.OrdinalIgnoreCase))
+            return "Only the product's saved On Due Date accrual setting is supported.";
+        if (loan.NonAccrualSince is not null)
+            return "New interest accrual is suspended until the loan is regularized.";
+        var schedules = await db.LoanScheduleInstallments.AsNoTracking()
+            .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id && item.DueDate <= valueDate)
+            .ToListAsync(cancellationToken);
+        if (schedules.Count == 0) return "No scheduled interest is due by the selected accrual date.";
+        var scheduledUnpaidInterest = schedules.Sum(item => item.InterestDueMinorUnits - item.InterestPaidMinorUnits);
+        var expectedAccrual = scheduledUnpaidInterest - loan.AccruedInterestMinorUnits - loan.SuspendedInterestMinorUnits;
+        if (expectedAccrual <= 0 || posting.InterestMinorUnits != expectedAccrual)
+            return "The accrual must equal newly due, unpaid scheduled interest after existing accrued and suspended balances.";
+        if (!HasComponent(request.Lines, "InterestReceivable", expectedAccrual, true) ||
+            !HasComponent(request.Lines, "Interest", expectedAccrual, false))
+            return "Interest accrual must debit InterestReceivable and credit Interest for the scheduled amount.";
+        return null;
+    }
+
+    private async Task<string?> ValidateLoanExceptionPostingAsync(
+        BranchScope scope,
+        LoanAccount loan,
+        CreateTransactionRequest request,
+        LoanPostingInput posting,
+        CancellationToken cancellationToken)
+    {
+        if (!DateOnly.TryParse(request.ValueDate, out var valueDate)) return "A valid loan event date is required.";
+        if (posting.PrincipalMinorUnits < 0 || posting.InterestMinorUnits < 0 || posting.PrincipalMinorUnits + posting.InterestMinorUnits != request.AmountMinorUnits ||
+            posting.ChargesMinorUnits != 0 || posting.PenaltiesMinorUnits != 0 || posting.ManagementFeeMinorUnits != 0)
+            return "The loan event amount does not match its principal or interest allocation.";
+
+        if ((posting.Operation is "NON_ACCRUAL" or "ACCRUAL_RESTORE" or "WRITE_OFF") &&
+            !await IsVerifiedMainlandTier3Async(scope.InstitutionId, cancellationToken))
+            return "This regulatory loan operation requires the institution's verified Mainland Tier 3 SACCOS profile.";
+
+        var schedules = await db.LoanScheduleInstallments.AsNoTracking()
+            .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
+            .ToListAsync(cancellationToken);
+        var classification = LoanRegulatoryClassificationService.Classify(schedules, valueDate);
+        var lines = request.Lines;
+        switch (posting.Operation)
+        {
+            case "NON_ACCRUAL":
+                if (request.Type != "Loan Interest Suspense" || loan.Status is not ("ACTIVE" or "DELINQUENT") ||
+                    classification?.NonAccrualThresholdReached != true)
+                    return "Non-accrual suspense requires an open loan at the approved 90-day delinquency threshold.";
+                if (loan.SuspendedInterestMinorUnits != 0 || posting.InterestMinorUnits != loan.AccruedInterestMinorUnits ||
+                    posting.InterestMinorUnits <= 0 || posting.PrincipalMinorUnits != 0)
+                    return "There is no unsuspended accrued interest balance to transfer to suspense.";
+                if (!HasComponent(lines, "Interest", request.AmountMinorUnits, true) ||
+                    !HasComponent(lines, "InterestReceivable", request.AmountMinorUnits, false))
+                    return "Suspend interest by reversing the recognized income against the existing interest receivable ledger.";
+                break;
+            case "ACCRUAL_RESTORE":
+                if (request.Type != "Loan Interest Restore" || loan.SuspendedInterestMinorUnits <= 0 ||
+                    classification?.DaysPastDue != 0)
+                    return "Suspended interest can be restored only after the loan is regularized.";
+                if (posting.InterestMinorUnits != loan.SuspendedInterestMinorUnits || posting.PrincipalMinorUnits != 0 ||
+                    !HasComponent(lines, "InterestReceivable", request.AmountMinorUnits, true) ||
+                    !HasComponent(lines, "Interest", request.AmountMinorUnits, false))
+                    return "Restore the complete suspended interest balance to receivable and recognized income.";
+                break;
+            case "WRITE_OFF":
+                if (request.Type != "Loan Write Off" || loan.Status is not ("ACTIVE" or "DELINQUENT") ||
+                    classification?.WriteOffAgeConditionReached != true)
+                    return "Write-off requires an open loan which has crossed the approved one-year delinquency condition.";
+                var outstanding = loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits;
+                if (outstanding <= 0 || posting.PrincipalMinorUnits != outstanding || posting.InterestMinorUnits != 0)
+                    return "Write-off must cover the complete outstanding principal balance.";
+                if (request.AmountMinorUnits != outstanding || loan.ProvisionedMinorUnits < 0)
+                    return "The write-off amount or saved provision balance is invalid.";
+                var provisionUsed = Math.Min(loan.ProvisionedMinorUnits, outstanding);
+                var unprovidedLoss = outstanding - provisionUsed;
+                if (!HasComponent(lines, "WriteOffPrincipal", outstanding, false) ||
+                    !HasComponent(lines, "ProvisionLiability", provisionUsed, true) ||
+                    !HasComponent(lines, "ProvisionExpense", unprovidedLoss, true))
+                    return "Write-off journal must clear principal against the existing provision and any uncovered loss.";
+                var rule = await db.LoanProvisioningRules.AsNoTracking().Include(item => item.Criteria)
+                    .SingleOrDefaultAsync(item => item.InstitutionId == scope.InstitutionId &&
+                        item.Code == loan.LoanProvisioning && item.Status == "ACTIVE", cancellationToken);
+                var criterion = rule is null || classification is null
+                    ? null
+                    : LoanProvisioningRuleService.MatchDays(rule, classification.DaysPastDue);
+                if (criterion is null) return "The active product provisioning rule is required for the write-off ledger contract.";
+                var provisionLine = lines.SingleOrDefault(line => string.Equals(line.Component, "ProvisionLiability", StringComparison.OrdinalIgnoreCase));
+                var lossLine = lines.SingleOrDefault(line => string.Equals(line.Component, "ProvisionExpense", StringComparison.OrdinalIgnoreCase));
+                var principalLine = lines.SingleOrDefault(line => string.Equals(line.Component, "WriteOffPrincipal", StringComparison.OrdinalIgnoreCase));
+                if ((provisionUsed > 0 && provisionLine?.LedgerId != criterion.LiabilityLedgerId) ||
+                    (unprovidedLoss > 0 && lossLine?.LedgerId != criterion.ExpenseLedgerId) ||
+                    principalLine is null)
+                    return "Use the existing mapped provision liability and expense ledgers and the approved loan principal ledger.";
+                break;
+            case "RECOVERY":
+                if (request.Type != "Loan Recovery" || loan.Status != "WRITTEN_OFF" || posting.PrincipalMinorUnits <= 0 || posting.InterestMinorUnits != 0)
+                    return "Recovery is available only for a written-off loan and must be allocated to principal.";
+                if (posting.PrincipalMinorUnits > loan.WrittenOffPrincipalMinorUnits - loan.RecoveredAfterWriteOffMinorUnits)
+                    return "The recovery exceeds the written-off principal still collectible.";
+                if (posting.RecoveryNoticeId is not { } noticeId) return "A valid, aged recovery notice is required before recovery.";
+                var notice = await db.LoanRecoveryNotices.AsNoTracking().SingleOrDefaultAsync(item =>
+                    item.Id == noticeId && item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id && item.Status == "ISSUED",
+                    cancellationToken);
+                if (notice is null || valueDate < notice.EarliestRecoveryOn)
+                    return "Recovery cannot post until the recorded written notice has completed its 14-day notice period.";
+                var recoveryRule = await db.LoanProvisioningRules.AsNoTracking().Include(item => item.Criteria)
+                    .Where(item => item.InstitutionId == scope.InstitutionId && item.Code == loan.LoanProvisioning && item.Status == "ACTIVE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                var recoveryCriterion = recoveryRule is null ? null : LoanProvisioningRuleService.MatchDays(recoveryRule, classification?.DaysPastDue ?? 0);
+                var recoveryLine = lines.SingleOrDefault(line => string.Equals(line.Component, "RecoveryIncome", StringComparison.OrdinalIgnoreCase));
+                if (!HasComponent(lines, "Cash", request.AmountMinorUnits, true) ||
+                    !HasComponent(lines, "RecoveryIncome", request.AmountMinorUnits, false) || recoveryCriterion is null ||
+                    recoveryLine?.LedgerId != recoveryCriterion.IncomeLedgerId)
+                    return "Recovery must debit cash and credit the income ledger configured on the product provisioning rule.";
+                break;
+            default:
+                return "Choose a supported loan exception operation.";
+        }
+        return null;
+    }
+
+    private async Task<bool> IsVerifiedMainlandTier3Async(Guid institutionId, CancellationToken cancellationToken)
+    {
+        var profile = await db.InstitutionRegulatoryFacts.AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId && item.Status == InstitutionRegulatoryFactStatus.Verified &&
+                item.Value != "" && item.EvidenceTitle != "" && item.EvidenceReference != "")
+            .Where(item => item.AttributeCode == InstitutionRegulatoryAttribute.Jurisdiction ||
+                item.AttributeCode == InstitutionRegulatoryAttribute.LegalForm ||
+                item.AttributeCode == InstitutionRegulatoryAttribute.RegulatoryTier)
+            .Select(item => new { item.AttributeCode, item.Value }).ToListAsync(cancellationToken);
+        var facts = profile.ToDictionary(item => item.AttributeCode, item =>
+            item.Value.Replace(" ", "", StringComparison.Ordinal)
+                .Replace("-", "", StringComparison.Ordinal)
+                .Replace("_", "", StringComparison.Ordinal).ToUpperInvariant(), StringComparer.Ordinal);
+        return facts.TryGetValue(InstitutionRegulatoryAttribute.Jurisdiction, out var jurisdiction) &&
+               (jurisdiction is "MAINLANDTANZANIA" or "TANZANIAMAINLAND") &&
+               facts.TryGetValue(InstitutionRegulatoryAttribute.LegalForm, out var legalForm) &&
+               (legalForm is "SACCOS" or "SAVINGSANDCREDITCOOPERATIVESOCIETY" or "SAVINGSANDCREDITCOOPERATIVESOCIETIES") &&
+               facts.TryGetValue(InstitutionRegulatoryAttribute.RegulatoryTier, out var tier) &&
+               (tier is "TIER3" or "TIER3SACCOS");
+    }
+
+    private async Task<string?> ValidateProvisioningPostingAsync(
+        Guid institutionId,
+        LoanAccount loan,
+        LoanPostingInput posting,
+        long transactionAmountMinorUnits,
+        string valueDateText,
+        IReadOnlyList<PostingLineInput> lines,
+        CancellationToken cancellationToken)
+    {
+        if (posting.InterestMinorUnits != 0 || posting.ChargesMinorUnits != 0 ||
+            posting.PenaltiesMinorUnits != 0 || posting.ManagementFeeMinorUnits != 0 ||
+            posting.PrincipalMinorUnits <= 0 || transactionAmountMinorUnits != posting.PrincipalMinorUnits)
+            return "A provisioning journal must contain only its positive provision adjustment amount.";
+        if (loan.ProvisionedMinorUnits < 0) return "The saved loan provision balance is invalid.";
+        if (string.IsNullOrWhiteSpace(loan.LoanProvisioning))
+            return "Select the institution-approved provisioning rule on the saved loan product before posting provisions.";
+        var rule = await db.LoanProvisioningRules.AsNoTracking()
+            .Include(item => item.Criteria)
+            .SingleOrDefaultAsync(item => item.InstitutionId == institutionId &&
+                item.Code == loan.LoanProvisioning.Trim().ToUpperInvariant() && item.Status == "ACTIVE", cancellationToken);
+        if (rule is null) return "The loan's saved provisioning rule is missing or inactive.";
+        if (!DateOnly.TryParse(valueDateText, out var asOfDate)) return "A valid provisioning date is required.";
+        var schedules = await db.LoanScheduleInstallments.AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId && item.LoanAccountId == loan.Id)
+            .ToListAsync(cancellationToken);
+        if (schedules.Count == 0) return "A saved loan schedule is required to calculate a provision.";
+        LoanRegulatoryClassification? classification;
+        try { classification = LoanRegulatoryClassificationService.Classify(schedules, asOfDate); }
+        catch (InvalidOperationException error) { return error.Message; }
+        if (classification is null) return "The saved loan schedule cannot be classified.";
+        var criterion = LoanProvisioningRuleService.MatchDays(rule, classification.DaysPastDue);
+        if (criterion is null) return "The active provisioning rule has no category for this loan's days past due.";
+        var outstandingPrincipal = schedules.Sum(item => item.PrincipalDueMinorUnits - item.PrincipalPaidMinorUnits);
+        long target;
+        try
+        {
+            target = LoanProvisioningRuleService.CalculateTargetMinorUnits(
+                rule.MeasurementBasis, outstandingPrincipal, criterion.RateBasisPoints);
+        }
+        catch (InvalidOperationException error) { return error.Message; }
+        var adjustment = target - loan.ProvisionedMinorUnits;
+        var isIncrease = string.Equals(posting.Operation, "PROVISION", StringComparison.OrdinalIgnoreCase);
+        if (adjustment == 0 || (isIncrease && adjustment < 0) || (!isIncrease && adjustment > 0) ||
+            (isIncrease ? adjustment : -adjustment) != posting.PrincipalMinorUnits)
+            return "The requested provision adjustment does not match the current schedule, active rule and already-posted provision balance.";
+
+        var validLines = isIncrease
+            ? HasComponent(lines, "ProvisionExpense", posting.PrincipalMinorUnits, true) &&
+              HasComponent(lines, "ProvisionLiability", posting.PrincipalMinorUnits, false) &&
+              lines.Count == 2
+            : HasComponent(lines, "ProvisionLiability", posting.PrincipalMinorUnits, true) &&
+              HasComponent(lines, "ProvisionIncome", posting.PrincipalMinorUnits, false) &&
+              lines.Count == 2;
+        if (!validLines) return "Journal lines must match the approved provision expense/liability or liability/income mapping.";
+        var expenseLine = lines.SingleOrDefault(line => string.Equals(line.Component, "ProvisionExpense", StringComparison.OrdinalIgnoreCase));
+        var liabilityLine = lines.SingleOrDefault(line => string.Equals(line.Component, "ProvisionLiability", StringComparison.OrdinalIgnoreCase));
+        var incomeLine = lines.SingleOrDefault(line => string.Equals(line.Component, "ProvisionIncome", StringComparison.OrdinalIgnoreCase));
+        if (isIncrease && (expenseLine?.LedgerId != criterion.ExpenseLedgerId || liabilityLine?.LedgerId != criterion.LiabilityLedgerId))
+            return "Use the active expense and liability ledgers saved on the matched provisioning category.";
+        if (!isIncrease && (liabilityLine?.LedgerId != criterion.LiabilityLedgerId || incomeLine?.LedgerId != criterion.IncomeLedgerId))
+            return "Use the active liability and income ledgers saved on the matched provisioning category.";
         return null;
     }
 
@@ -751,7 +1142,8 @@ public sealed class TransactionPostingService(
             || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
             || application.PrincipalAmount != loan.LoanAmount)
             return "The linked loan application is no longer approved or does not match this loan account.";
-        if (loan.Charges.Any(charge => charge.Value != 0))
+        var isProvision = transaction.LoanOperation is "PROVISION" or "PROVISION_RELEASE";
+        if (!isProvision && loan.Charges.Any(charge => charge.Value < 0))
             return "Configured loan charges require approved posting mappings before approval.";
         if (transaction.LoanOperation == "DISBURSEMENT")
         {
@@ -781,8 +1173,90 @@ public sealed class TransactionPostingService(
             loan.ManagementFeeChargedMinorUnits += transaction.LoanManagementFeeMinorUnits;
             loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;
             loan.Status = "ACTIVE";
-            try { db.LoanScheduleInstallments.AddRange(LoanScheduleCalculator.BuildWeeklySchedule(loan, valueDate, principal)); }
+            try { db.LoanScheduleInstallments.AddRange(LoanScheduleCalculator.BuildSchedule(loan, valueDate, principal)); }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) { return exception.Message; }
+        }
+        else if (isProvision)
+        {
+            if (loan.Status is not ("ACTIVE" or "DELINQUENT")) return "Provisioning requires an active or delinquent loan.";
+            var lines = transaction.ReadLines();
+            var provisionError = await ValidateProvisioningPostingAsync(
+                scope.InstitutionId, loan,
+                new LoanPostingInput(loan.Id, transaction.LoanOperation!, transaction.LoanPrincipalMinorUnits,
+                    transaction.LoanInterestMinorUnits, transaction.LoanChargesMinorUnits,
+                    transaction.LoanPenaltiesMinorUnits, transaction.LoanManagementFeeMinorUnits),
+                transaction.AmountMinorUnits, transaction.ValueDate.ToString("yyyy-MM-dd"), lines, cancellationToken);
+            if (provisionError is not null) return provisionError;
+            var delta = transaction.LoanOperation == "PROVISION"
+                ? transaction.LoanPrincipalMinorUnits
+                : -transaction.LoanPrincipalMinorUnits;
+            loan.ProvisionedMinorUnits = checked(loan.ProvisionedMinorUnits + delta);
+            loan.ProvisioningStatus = loan.ProvisionedMinorUnits > 0 ? "POSTED" : null;
+        }
+        else if (transaction.LoanOperation == "ACCRUE_INTEREST")
+        {
+            var posting = new LoanPostingInput(loan.Id, transaction.LoanOperation!, transaction.LoanPrincipalMinorUnits,
+                transaction.LoanInterestMinorUnits, transaction.LoanChargesMinorUnits, transaction.LoanPenaltiesMinorUnits,
+                transaction.LoanManagementFeeMinorUnits);
+            var request = new CreateTransactionRequest(transaction.Type, transaction.Category, transaction.AmountMinorUnits,
+                transaction.Currency, transaction.FeeMinorUnits, transaction.TaxMinorUnits, transaction.Reference,
+                transaction.Narration, transaction.ValueDate.ToString("yyyy-MM-dd"), transaction.SourceReference,
+                transaction.IdempotencyKey, transaction.ReadLines().ToList(), posting);
+            var accrualError = await ValidateInterestAccrualAsync(scope, loan, request, posting, cancellationToken);
+            if (accrualError is not null) return accrualError;
+            loan.AccruedInterestMinorUnits = checked(loan.AccruedInterestMinorUnits + transaction.LoanInterestMinorUnits);
+        }
+        else if (transaction.LoanOperation is "NON_ACCRUAL" or "ACCRUAL_RESTORE" or "WRITE_OFF" or "RECOVERY")
+        {
+            var posting = new LoanPostingInput(loan.Id, transaction.LoanOperation!, transaction.LoanPrincipalMinorUnits,
+                transaction.LoanInterestMinorUnits, transaction.LoanChargesMinorUnits, transaction.LoanPenaltiesMinorUnits,
+                transaction.LoanManagementFeeMinorUnits, transaction.LoanRecoveryNoticeId);
+            var request = new CreateTransactionRequest(transaction.Type, transaction.Category, transaction.AmountMinorUnits,
+                transaction.Currency, transaction.FeeMinorUnits, transaction.TaxMinorUnits, transaction.Reference,
+                transaction.Narration, transaction.ValueDate.ToString("yyyy-MM-dd"), transaction.SourceReference,
+                transaction.IdempotencyKey, transaction.ReadLines().ToList(), posting);
+            var exceptionError = await ValidateLoanExceptionPostingAsync(scope, loan, request, posting, cancellationToken);
+            if (exceptionError is not null) return exceptionError;
+            switch (transaction.LoanOperation)
+            {
+                case "NON_ACCRUAL":
+                    loan.AccruedInterestMinorUnits -= transaction.LoanInterestMinorUnits;
+                    loan.SuspendedInterestMinorUnits = checked(loan.SuspendedInterestMinorUnits + transaction.LoanInterestMinorUnits);
+                    loan.NonAccrualSince = valueDate;
+                    break;
+                case "ACCRUAL_RESTORE":
+                    loan.SuspendedInterestMinorUnits = 0;
+                    loan.AccruedInterestMinorUnits = checked(loan.AccruedInterestMinorUnits + transaction.LoanInterestMinorUnits);
+                    loan.NonAccrualSince = null;
+                    break;
+                case "WRITE_OFF":
+                    loan.WrittenOffPrincipalMinorUnits = transaction.LoanPrincipalMinorUnits;
+                    loan.ProvisionedMinorUnits = Math.Max(0, loan.ProvisionedMinorUnits - Math.Min(loan.ProvisionedMinorUnits, transaction.LoanPrincipalMinorUnits));
+                    loan.Balance = 0;
+                    loan.Status = "WRITTEN_OFF";
+                    loan.WrittenOffAt = valueDate;
+                    break;
+                case "RECOVERY": loan.RecoveredAfterWriteOffMinorUnits = checked(loan.RecoveredAfterWriteOffMinorUnits + transaction.LoanPrincipalMinorUnits); break;
+            }
+        }
+        else if (transaction.LoanOperation == "EARLY_SETTLEMENT")
+        {
+            var outstandingPrincipal = transaction.LoanPrincipalMinorUnits;
+            loan.RepaidPrincipalMinorUnits = checked(loan.RepaidPrincipalMinorUnits + outstandingPrincipal);
+            var accruedPaid = Math.Min(transaction.LoanInterestMinorUnits, loan.AccruedInterestMinorUnits);
+            loan.AccruedInterestMinorUnits = checked(loan.AccruedInterestMinorUnits - accruedPaid);
+            loan.Balance = 0m;
+            loan.Status = "CLOSED";
+            loan.OverdueDays = 0;
+            // mark all schedules as fully paid
+            var allSchedules = await db.LoanScheduleInstallments
+                .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
+                .ToListAsync(cancellationToken);
+            foreach (var s in allSchedules)
+            {
+                s.PrincipalPaidMinorUnits = s.PrincipalDueMinorUnits;
+                s.InterestPaidMinorUnits = s.InterestDueMinorUnits;
+            }
         }
         else if (transaction.LoanOperation == "REPAYMENT")
         {
@@ -794,16 +1268,53 @@ public sealed class TransactionPostingService(
             catch (InvalidOperationException exception) { return exception.Message; }
             if (allocation.Principal != transaction.LoanPrincipalMinorUnits || allocation.Interest != transaction.LoanInterestMinorUnits)
                 return "A different repayment changed the amount due; refresh the quote.";
-            ApplyScheduleAllocation(schedules, loan.RepaymentStrategy, allocation.Principal, allocation.Interest, valueDate);
+            var accruedPaid = Math.Min(allocation.Interest, loan.AccruedInterestMinorUnits);
+            var lines = transaction.ReadLines();
+            if (!HasComponent(lines, "InterestReceivable", accruedPaid, false) ||
+                !HasComponent(lines, "Interest", allocation.Interest - accruedPaid, false))
+                return "Accrued interest changed before approval; refresh the transaction and journal lines.";
+            ApplyScheduleAllocation(schedules, loan.RepaymentStrategy, allocation.Principal, allocation.Interest, allocation.Charges, allocation.Penalties, valueDate);
             loan.RepaidPrincipalMinorUnits += allocation.Principal;
+            loan.AccruedInterestMinorUnits -= accruedPaid;
+            loan.SuspendedInterestMinorUnits -= Math.Min(
+                loan.SuspendedInterestMinorUnits, allocation.Interest - accruedPaid);
             loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;
-            loan.Status = schedules.All(item => item.PrincipalPaidMinorUnits >= item.PrincipalDueMinorUnits
-                && item.InterestPaidMinorUnits >= item.InterestDueMinorUnits) ? "CLOSED" : "ACTIVE";
+            var isSettled = schedules.All(item => item.PrincipalPaidMinorUnits >= item.PrincipalDueMinorUnits
+                && item.InterestPaidMinorUnits >= item.InterestDueMinorUnits);
+            if (isSettled)
+            {
+                loan.Status = "CLOSED";
+                loan.OverdueDays = 0;
+            }
+            else
+            {
+                var holidays = await db.Holidays.AsNoTracking()
+                    .Where(item => item.InstitutionId == scope.InstitutionId &&
+                        item.HolidayDate <= valueDate &&
+                        (item.BranchId == null || item.BranchId == loan.BranchId))
+                    .Select(item => item.HolidayDate)
+                    .ToListAsync(cancellationToken);
+                var delinquency = LoanDelinquencyService.Calculate(
+                    loan, schedules, valueDate, holidays.ToHashSet());
+                loan.OverdueDays = delinquency.DaysPastDue;
+                loan.Status = delinquency.DaysPastDue > 0 ? "DELINQUENT" : "ACTIVE";
+            }
         }
         else return "The saved loan operation is invalid.";
 
         db.AuditEvents.Add(AuditEvent.Record(scope.InstitutionId, scope.UserId,
-            transaction.LoanOperation == "DISBURSEMENT" ? "loan-disbursement-posted" : "loan-repayment-posted",
+            transaction.LoanOperation switch
+            {
+                "DISBURSEMENT" => "loan-disbursement-posted",
+                "PROVISION" => "loan-provision-posted",
+                "PROVISION_RELEASE" => "loan-provision-released",
+                "ACCRUE_INTEREST" => "loan-interest-accrued",
+                "NON_ACCRUAL" => "loan-interest-suspended",
+                "ACCRUAL_RESTORE" => "loan-interest-restored",
+                "WRITE_OFF" => "loan-written-off",
+                "RECOVERY" => "loan-recovery-posted",
+                _ => "loan-repayment-posted"
+            },
             "success", "loan-posting-service", transaction.UpdatedAt,
             "LoanAccount", loan.Id.ToString(), transaction.Id.ToString()));
         return null;
@@ -820,26 +1331,38 @@ public sealed class TransactionPostingService(
 
     private static void ApplyScheduleAllocation(
         IReadOnlyList<LoanScheduleInstallment> schedules, string strategy,
-        long principal, long interest, DateOnly valueDate)
+        long principal, long interest, long charges, long penalties, DateOnly valueDate)
     {
         var principalRemaining = principal;
         var interestRemaining = interest;
-        var order = strategy.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        foreach (var installment in schedules.Where(item => item.DueDate <= valueDate)
-                     .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence))
-        foreach (var component in order)
+        var chargesRemaining = charges;
+        var penaltiesRemaining = penalties;
+        var order = LoanScheduleCalculator.ParseRepaymentStrategy(strategy);
+        foreach (var installment in schedules
+                     .Where(item => item.DueDate <= valueDate)
+                     .OrderBy(item => item.DueDate)
+                     .ThenBy(item => item.Sequence))
         {
-            if (component.Contains("Interest", StringComparison.OrdinalIgnoreCase))
+            foreach (var component in order)
             {
-                var applied = Math.Min(interestRemaining, installment.InterestDueMinorUnits - installment.InterestPaidMinorUnits);
-                installment.InterestPaidMinorUnits += applied;
-                interestRemaining -= applied;
-            }
-            else if (component.Contains("Principal", StringComparison.OrdinalIgnoreCase))
-            {
-                var applied = Math.Min(principalRemaining, installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits);
-                installment.PrincipalPaidMinorUnits += applied;
-                principalRemaining -= applied;
+                if (component == LoanRepaymentComponent.Interest)
+                {
+                    var applied = Math.Min(interestRemaining, installment.InterestDueMinorUnits - installment.InterestPaidMinorUnits);
+                    installment.InterestPaidMinorUnits += applied;
+                    interestRemaining -= applied;
+                }
+                else if (component == LoanRepaymentComponent.Principal)
+                {
+                    var applied = Math.Min(principalRemaining, installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits);
+                    installment.PrincipalPaidMinorUnits += applied;
+                    principalRemaining -= applied;
+                }
+                else if (component == LoanRepaymentComponent.Charges)
+                {
+                    var applied = Math.Min(chargesRemaining, installment.ChargesDueMinorUnits - installment.ChargesPaidMinorUnits);
+                    installment.ChargesPaidMinorUnits += applied;
+                    chargesRemaining -= applied;
+                }
             }
         }
     }
@@ -900,7 +1423,7 @@ public sealed class TransactionPostingService(
             request.Narration.Trim(),
             request.ValueDate,
             request.SourceReference.Trim(),
-            loan,
+            $"{loan}:{request.LoanPosting?.RecoveryNoticeId?.ToString() ?? ""}",
             lines);
     }
 
@@ -925,10 +1448,23 @@ public sealed class TransactionPostingService(
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey)) return "An idempotency key is required.";
         if (!DateOnly.TryParse(request.ValueDate, out _)) return "A valid value date is required.";
         var isLoanType = string.Equals(request.Type, "Disburse Loan", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(request.Type, "Loan Repayment", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(request.Type, "Loan Repayment", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(request.Type, "Loan Provision", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(request.Type, "Loan Provision Release", StringComparison.OrdinalIgnoreCase)
+            || request.Type is "Loan Interest Accrual" or "Loan Interest Suspense" or
+                "Loan Interest Restore" or "Loan Write Off" or "Loan Recovery";
         if (isLoanType != (request.LoanPosting is not null))
             return isLoanType ? "Link the loan account and its component allocations before submitting." : "Loan allocation details are only valid for loan transactions.";
         return ValidateLines(request.Lines);
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException exception)
+    {
+        for (var current = exception as Exception; current is not null; current = current.InnerException)
+        {
+            if (current is Npgsql.PostgresException { SqlState: "23505" }) return true;
+        }
+        return false;
     }
 
     private static string? ValidateLines(IReadOnlyList<PostingLineInput> lines)

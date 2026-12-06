@@ -44,8 +44,11 @@ public class ManagementFeeConfigurationTests
         var ledgerId = Guid.NewGuid();
         var product = new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institution, Name = "Original",
-            ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledgerId
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            Name = "Original",
+            ManagementFeeRatePercent = 5m,
+            ManagementFeeLedgerId = ledgerId
         };
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();
@@ -74,8 +77,11 @@ public class ManagementFeeConfigurationTests
         var ledgerId = Guid.NewGuid();
         var product = new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institution, Name = "Original",
-            ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledgerId
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            Name = "Original",
+            ManagementFeeRatePercent = 5m,
+            ManagementFeeLedgerId = ledgerId
         };
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();

@@ -1,5 +1,8 @@
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
+using Aimscams.Enterprise.Api.Backup;
+using Aimscams.Enterprise.Api.Transactions;
+using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Settings;
 using Aimscams.Enterprise.Api.Transactions;
@@ -19,6 +22,8 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<PasswordResetGrant> PasswordResetGrants => Set<PasswordResetGrant>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<Client> Clients => Set<Client>();
+    public DbSet<MemberGroup> MemberGroups => Set<MemberGroup>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<MembershipPolicy> MembershipPolicies => Set<MembershipPolicy>();
     public DbSet<CreditProductPolicy> CreditProductPolicies => Set<CreditProductPolicy>();
     public DbSet<Holiday> Holidays => Set<Holiday>();
@@ -26,18 +31,34 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<Loan> Loans => Set<Loan>();
     public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
+    public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();
+    public DbSet<LoanRecoveryNotice> LoanRecoveryNotices => Set<LoanRecoveryNotice>();
+    public DbSet<InterestAccrualJobRun> InterestAccrualJobRuns => Set<InterestAccrualJobRun>();
+    public DbSet<AccrualPostingSettings> AccrualPostingSettings => Set<AccrualPostingSettings>();
+    public DbSet<PenaltyPostingSettings> PenaltyPostingSettings => Set<PenaltyPostingSettings>();
+    public DbSet<DistributedRateLimitEntry> DistributedRateLimitEntries => Set<DistributedRateLimitEntry>();
+    public DbSet<BackupExecutionRecord> BackupExecutionRecords => Set<BackupExecutionRecord>();
+    public DbSet<PenaltyAccrualRun> PenaltyAccrualRuns => Set<PenaltyAccrualRun>();
+    public DbSet<OverpaymentRecord> OverpaymentRecords => Set<OverpaymentRecord>();
+    public DbSet<RestructuringApplication> RestructuringApplications => Set<RestructuringApplication>();
+    public DbSet<ArrearsClassificationRecord> ArrearsClassificationRecords => Set<ArrearsClassificationRecord>();
+    public DbSet<LoanProvisioningRule> LoanProvisioningRules => Set<LoanProvisioningRule>();
+    public DbSet<LoanProvisioningCriterion> LoanProvisioningCriteria => Set<LoanProvisioningCriterion>();
     public DbSet<RoleAccessGrant> RoleAccessGrants => Set<RoleAccessGrant>();
     public DbSet<Branch> Branches => Set<Branch>();
     public DbSet<BranchScheduleDay> BranchScheduleDays => Set<BranchScheduleDay>();
     public DbSet<BranchSpecialDate> BranchSpecialDates => Set<BranchSpecialDate>();
     public DbSet<OrganisationSettings> OrganisationSettings => Set<OrganisationSettings>();
+    public DbSet<InstitutionRegulatoryFact> InstitutionRegulatoryFacts => Set<InstitutionRegulatoryFact>();
     public DbSet<CoaGroup> CoaGroups => Set<CoaGroup>();
     public DbSet<CoaLedger> CoaLedgers => Set<CoaLedger>();
     public DbSet<FinancialYear> FinancialYears => Set<FinancialYear>();
     public DbSet<AccountingCategory> AccountingCategories => Set<AccountingCategory>();
     public DbSet<CashBankAccount> CashBankAccounts => Set<CashBankAccount>();
+    public DbSet<BankStatementLine> BankStatementLines => Set<BankStatementLine>();
+    public DbSet<BankReconciliationMatch> BankReconciliationMatches => Set<BankReconciliationMatch>();
     public DbSet<TaxRate> TaxRates => Set<TaxRate>();
     public DbSet<TaxComponent> TaxComponents => Set<TaxComponent>();
     public DbSet<AccountingSettings> AccountingSettings => Set<AccountingSettings>();
@@ -135,6 +156,31 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(settings => settings.WakandiId).HasMaxLength(64);
             entity.Property(settings => settings.Mpin).HasMaxLength(64);
         });
+        builder.Entity<InstitutionRegulatoryFact>(entity =>
+        {
+            entity.HasKey(fact => fact.Id);
+            entity.Property(fact => fact.AttributeCode).HasMaxLength(48).IsRequired();
+            entity.Property(fact => fact.Value).HasMaxLength(256).IsRequired();
+            entity.Property(fact => fact.EvidenceTitle).HasMaxLength(256).IsRequired();
+            entity.Property(fact => fact.EvidenceReference).HasMaxLength(512).IsRequired();
+            entity.Property(fact => fact.Status).HasMaxLength(24).IsRequired();
+            entity.Property(fact => fact.VerificationNote).HasMaxLength(512);
+            entity.Property(fact => fact.Version).IsConcurrencyToken();
+            entity.HasIndex(fact => new { fact.InstitutionId, fact.AttributeCode }).IsUnique();
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(fact => fact.SubmittedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(fact => fact.VerifiedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_InstitutionRegulatoryFacts_Institution",
+                    "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+                table.HasCheckConstraint("CK_InstitutionRegulatoryFacts_Status",
+                    "(\"Status\" = 'EvidenceSubmitted' AND \"VerifiedByUserId\" IS NULL AND \"VerifiedAt\" IS NULL) OR (\"Status\" = 'Verified' AND \"VerifiedByUserId\" IS NOT NULL AND \"VerifiedAt\" IS NOT NULL AND \"VerifiedByUserId\" <> \"SubmittedByUserId\")");
+                table.HasCheckConstraint("CK_InstitutionRegulatoryFacts_Values",
+                    "length(trim(\"Value\")) > 0 AND length(trim(\"EvidenceTitle\")) > 0 AND length(trim(\"EvidenceReference\")) > 0");
+            });
+        });
         builder.Entity<InterestRate>(entity =>
         {
             entity.HasKey(r => r.Id);
@@ -183,6 +229,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(p => p.UpdatedAt).IsConcurrencyToken();
             entity.Property(p => p.TenureUnit).HasMaxLength(16);
             entity.Property(p => p.InterestRateType).HasMaxLength(16);
+            entity.Property(p => p.InterestRatePeriod).HasMaxLength(16);
             entity.Property(p => p.InterestRateCalculationMethod).HasMaxLength(64);
             entity.Property(p => p.ConfigureType).HasMaxLength(32);
             entity.Property(p => p.AccrualInterestCalculationTerm).HasMaxLength(32);
@@ -242,7 +289,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(l => l.LoanOfficerName).HasMaxLength(128);
             entity.Property(l => l.Status).HasMaxLength(32).IsRequired();
             entity.Property(l => l.TenureUnit).HasMaxLength(16);
+            entity.Property(l => l.InterestRatePeriod).HasMaxLength(16);
             entity.Property(l => l.ProvisioningStatus).HasMaxLength(32);
+            entity.Property(l => l.Version).ValueGeneratedOnAddOrUpdate().IsConcurrencyToken()
+                .HasColumnType("xid").HasColumnName("xmin");
             entity.HasIndex(l => new { l.InstitutionId, l.AccountNumber }).IsUnique();
             entity.HasIndex(l => new { l.InstitutionId, l.LoanApplicationId }).IsUnique();
             entity.HasIndex(l => new { l.InstitutionId, l.BranchId });
@@ -256,6 +306,50 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
             entity.Property(item => item.Version).ValueGeneratedOnAddOrUpdate().IsConcurrencyToken()
                 .HasColumnType("xid").HasColumnName("xmin");
+        });
+        builder.Entity<LoanRecoveryNotice>(entity =>
+        {
+            entity.HasKey(notice => notice.Id);
+            entity.Property(notice => notice.DeliveryMethod).HasMaxLength(32).IsRequired();
+            entity.Property(notice => notice.EvidenceReference).HasMaxLength(256).IsRequired();
+            entity.Property(notice => notice.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(notice => new { notice.InstitutionId, notice.LoanAccountId, notice.IssuedOn });
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(notice => notice.LoanAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<LoanProvisioningRule>(entity =>
+        {
+            entity.HasKey(rule => rule.Id);
+            entity.Property(rule => rule.Code).HasMaxLength(64).IsRequired();
+            entity.Property(rule => rule.Name).HasMaxLength(128).IsRequired();
+            entity.Property(rule => rule.Status).HasMaxLength(16).IsRequired();
+            entity.Property(rule => rule.Description).HasMaxLength(512);
+            entity.Property(rule => rule.MeasurementBasis).HasMaxLength(64);
+            entity.HasIndex(rule => new { rule.InstitutionId, rule.Code }).IsUnique();
+            entity.HasIndex(rule => new { rule.InstitutionId, rule.Status });
+            entity.HasMany(rule => rule.Criteria).WithOne().HasForeignKey(criterion => criterion.RuleId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable(table => table.HasCheckConstraint("CK_LoanProvisioningRule_Status",
+                "\"Status\" IN ('ACTIVE', 'INACTIVE')"));
+        });
+        builder.Entity<LoanProvisioningCriterion>(entity =>
+        {
+            entity.HasKey(criterion => criterion.Id);
+            entity.Property(criterion => criterion.Category).HasMaxLength(64).IsRequired();
+            entity.HasIndex(criterion => new { criterion.InstitutionId, criterion.RuleId, criterion.DaysFrom }).IsUnique();
+            entity.HasOne<CoaLedger>().WithMany().HasForeignKey(criterion => criterion.LiabilityLedgerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CoaLedger>().WithMany().HasForeignKey(criterion => criterion.ExpenseLedgerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CoaLedger>().WithMany().HasForeignKey(criterion => criterion.IncomeLedgerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_LoanProvisioningCriterion_Range",
+                    "\"DaysFrom\" >= 0 AND (\"DaysTo\" IS NULL OR \"DaysTo\" >= \"DaysFrom\")");
+                table.HasCheckConstraint("CK_LoanProvisioningCriterion_Rate",
+                    "\"RateBasisPoints\" >= 0 AND \"RateBasisPoints\" <= 10000");
+            });
         });
         builder.Entity<SavingsAccount>(entity =>
         {
@@ -405,7 +499,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(entry => entry.Number).HasMaxLength(32).IsRequired();
             entity.Property(entry => entry.Currency).HasMaxLength(8).IsRequired();
             entity.HasIndex(entry => new { entry.InstitutionId, entry.Number }).IsUnique();
-            entity.HasIndex(entry => new { entry.InstitutionId, entry.TransactionId });
+            entity.HasIndex(entry => new { entry.InstitutionId, entry.TransactionId }).IsUnique();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_JournalEntry_BalancedTotals",
+                "\"TotalDebitMinorUnits\" > 0 AND \"TotalDebitMinorUnits\" = \"TotalCreditMinorUnits\""));
         });
         builder.Entity<JournalLine>(entity =>
         {
@@ -416,6 +513,13 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(line => line.Memo).HasMaxLength(128);
             entity.HasIndex(line => new { line.InstitutionId, line.JournalEntryId });
             entity.HasIndex(line => new { line.InstitutionId, line.LedgerId });
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_JournalLine_OneNonnegativeSide",
+                "\"DebitMinorUnits\" >= 0 AND \"CreditMinorUnits\" >= 0 AND " +
+                "((\"DebitMinorUnits\" > 0 AND \"CreditMinorUnits\" = 0) OR " +
+                "(\"CreditMinorUnits\" > 0 AND \"DebitMinorUnits\" = 0))"));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_JournalLine_PositiveLineNumber", "\"LineNo\" > 0"));
             entity.HasOne<JournalEntry>().WithMany().HasForeignKey(line => line.JournalEntryId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
@@ -539,6 +643,70 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(a => a.AccountCode).HasMaxLength(32).IsRequired();
             entity.HasIndex(a => new { a.InstitutionId, a.AccountNumber }).IsUnique();
         });
+        builder.Entity<BankStatementLine>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Reference).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(512);
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.ExceptionReason).HasMaxLength(512);
+            entity.HasIndex(x => new { x.InstitutionId, x.CashBankAccountId, x.ValueDate });
+            entity.HasIndex(x => new { x.InstitutionId, x.Reference });
+        });
+        builder.Entity<BankReconciliationMatch>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.MatchType).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(512);
+            entity.HasIndex(x => x.BankStatementLineId);
+            entity.HasIndex(x => new { x.InstitutionId, x.BankStatementLineId });
+        });
+        builder.Entity<InterestAccrualJobRun>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.TriggerSource).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Error).HasMaxLength(1024);
+            entity.Property(x => x.DetailsJson).HasColumnType("text");
+            entity.HasIndex(x => new { x.InstitutionId, x.StartedAt });
+        });
+        builder.Entity<AccrualPostingSettings>(entity =>
+        {
+            entity.HasKey(x => x.InstitutionId);
+            entity.Property(x => x.Currency).HasMaxLength(8).IsRequired();
+            entity.Property(x => x.UpdatedAt).IsRequired();
+        });
+        builder.Entity<PenaltyPostingSettings>(entity =>
+        {
+            entity.HasKey(x => x.InstitutionId);
+            entity.Property(x => x.Currency).HasMaxLength(8).IsRequired();
+            entity.Property(x => x.UpdatedAt).IsRequired();
+        });
+        builder.Entity<DistributedRateLimitEntry>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Policy).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PartitionKey).HasMaxLength(256).IsRequired();
+            entity.HasIndex(x => new { x.Policy, x.PartitionKey, x.WindowStart }).IsUnique();
+        });
+        builder.Entity<BackupExecutionRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.DatabaseName).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.TriggerSource).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => x.StartedAt);
+        });
+        builder.Entity<PenaltyAccrualRun>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.TriggerSource).HasMaxLength(32); });
+        builder.Entity<OverpaymentRecord>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.Currency).HasMaxLength(8); });
+        builder.Entity<RestructuringApplication>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.Reason).HasMaxLength(512); entity.Property(x => x.TenureUnit).HasMaxLength(16); });
+        builder.Entity<ArrearsClassificationRecord>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Classification).HasMaxLength(32); });
+        builder.Entity<LoanGuarantor>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.InstitutionId, x.LoanAccountId });
+            entity.HasIndex(x => new { x.InstitutionId, x.GuarantorClientId });
+        });
         builder.Entity<TaxRate>(entity =>
         {
             entity.HasKey(t => t.Id);
@@ -567,6 +735,17 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(s => s.DateFormat).HasMaxLength(32);
             entity.Property(s => s.Timezone).HasMaxLength(64);
             entity.Property(s => s.InterBranchLedgerId);
+        });
+        builder.Entity<MemberGroup>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            entity.HasIndex(x => new { x.InstitutionId, x.Name }).IsUnique();
+        });
+        builder.Entity<GroupMember>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => new { x.InstitutionId, x.GroupId, x.ClientId }).IsUnique();
         });
     }
 }

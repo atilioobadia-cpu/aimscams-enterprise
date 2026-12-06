@@ -16,6 +16,8 @@ public sealed class Client
     public bool EmailVerified { get; set; }
     public string? NationalId { get; set; }
     public string Status { get; set; } = "ACTIVE";
+    public DateTimeOffset? ExitedAt { get; set; }
+    public string? ExitReason { get; set; }
     public string KycStatus { get; set; } = "PENDING";
     public string? MemberNo { get; set; }
     public Guid? GroupId { get; set; }

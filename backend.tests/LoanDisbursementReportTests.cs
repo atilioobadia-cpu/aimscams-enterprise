@@ -18,10 +18,16 @@ public class LoanDisbursementReportTests
         for (var i = 0; i < 501; i++)
             db.FinancialTransactions.Add(new FinancialTransaction
             {
-                Id = Guid.NewGuid(), InstitutionId = institution, BranchId = branch,
-                Number = $"D-{i}", LoanAccountId = Guid.NewGuid(),
-                LoanOperation = "DISBURSEMENT", LoanPrincipalMinorUnits = 100,
-                Currency = "TZS", ValueDate = date, Status = TransactionStatus.Posted,
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                BranchId = branch,
+                Number = $"D-{i}",
+                LoanAccountId = Guid.NewGuid(),
+                LoanOperation = "DISBURSEMENT",
+                LoanPrincipalMinorUnits = 100,
+                Currency = "TZS",
+                ValueDate = date,
+                Status = TransactionStatus.Posted,
                 PostedAt = DateTimeOffset.UtcNow,
             });
         db.FinancialTransactions.AddRange(
@@ -69,10 +75,17 @@ public class LoanDisbursementReportTests
         var accountId = Guid.NewGuid();
         db.FinancialTransactions.Add(new FinancialTransaction
         {
-            Id = Guid.NewGuid(), InstitutionId = institution, BranchId = branch,
-            Number = "D-1", LoanAccountId = accountId, LoanOperation = "DISBURSEMENT",
-            LoanPrincipalMinorUnits = 12345, LoanManagementFeeMinorUnits = 125,
-            Currency = "TZS", ValueDate = date, Status = TransactionStatus.Posted,
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            BranchId = branch,
+            Number = "D-1",
+            LoanAccountId = accountId,
+            LoanOperation = "DISBURSEMENT",
+            LoanPrincipalMinorUnits = 12345,
+            LoanManagementFeeMinorUnits = 125,
+            Currency = "TZS",
+            ValueDate = date,
+            Status = TransactionStatus.Posted,
         });
         await db.SaveChangesAsync();
         var service = new TransactionPostingService(db, TimeProvider.System);

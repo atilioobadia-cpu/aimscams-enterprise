@@ -12,6 +12,7 @@ import './ProductSettings.css';
 
 type LoanProductFormPageProps = { productId?: string };
 type ManagementFeeLedgerOption = { id: string; code: string; name: string };
+type LoanProvisioningOption = { code: string; name: string; status: string };
 
 function isManagementFeeLedgerOption(value: unknown): value is ManagementFeeLedgerOption {
   if (typeof value !== 'object' || value === null) return false;
@@ -22,6 +23,7 @@ function isManagementFeeLedgerOption(value: unknown): value is ManagementFeeLedg
 
 const TENURE_UNITS = ['Months', 'Weeks', 'Days'];
 const INTEREST_RATE_TYPES = ['Fixed', 'Variable'];
+const INTEREST_RATE_PERIODS = ['Select period', 'Day', 'Week', 'Month'];
 const INTEREST_CALC_METHODS = ['Reducing Balance With Equal Installment', 'Reducing Balance With Equal Principal', 'Flat Rate'];
 const CONFIGURE_TYPES = ['Accrual', 'Cash'];
 const ACCRUAL_TERMS = ['On Due Date', 'On Disbursement'];
@@ -69,6 +71,9 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [daysBeforeNPA, setDaysBeforeNPA] = useState('0');
   const [afterDefaultNotif, setAfterDefaultNotif] = useState('0');
   const [loanProvisioning, setLoanProvisioning] = useState('');
+  const [provisioningRules, setProvisioningRules] = useState<LoanProvisioningOption[]>([]);
+  const [loadingProvisioningRules, setLoadingProvisioningRules] = useState(true);
+  const [provisioningRuleError, setProvisioningRuleError] = useState<string | null>(null);
   const [enableMultipleDisbursements, setEnableMultipleDisbursements] = useState(false);
   const [enableMultipleLoans, setEnableMultipleLoans] = useState(false);
   const [quickLoan, setQuickLoan] = useState(false);
@@ -77,6 +82,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   // Interest
   const [interestRate, setInterestRate] = useState('0');
   const [interestRateType, setInterestRateType] = useState('Fixed');
+  const [interestRatePeriod, setInterestRatePeriod] = useState('Select period');
   const [interestCalcMethod, setInterestCalcMethod] = useState('Reducing Balance With Equal Installment');
   const [fixedYearlyInterest, setFixedYearlyInterest] = useState(false);
   const [configureType, setConfigureType] = useState('Accrual');
@@ -124,6 +130,24 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/settings/loan-provisioning-rules', { credentials: 'include', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Provisioning rules could not be loaded.');
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows)) throw new Error('Provisioning rule response was invalid.');
+        setProvisioningRules(rows.filter((row): row is LoanProvisioningOption =>
+          typeof row === 'object' && row !== null && 'code' in row && typeof row.code === 'string' &&
+          'name' in row && typeof row.name === 'string' && 'status' in row && row.status === 'ACTIVE'));
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setProvisioningRuleError(error instanceof Error ? error.message : 'Provisioning rules could not be loaded.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoadingProvisioningRules(false); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (!productId) { setLoading(false); return; }
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -163,6 +187,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         setExcludeHolidays(data.excludeHolidaysOnArrears ?? false);
         setInterestRate(String(data.interestRate ?? 0));
         setInterestRateType(data.interestRateType || 'Fixed');
+        setInterestRatePeriod(data.interestRatePeriod || 'Select period');
         setInterestCalcMethod(data.interestRateCalculationMethod || 'Reducing Balance With Equal Installment');
         setFixedYearlyInterest(data.fixedYearlyInterest ?? false);
         setConfigureType(data.configureType || 'Accrual');
@@ -188,6 +213,10 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (interestRatePeriod === 'Select period') {
+      show('Select the product interest rate period.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       const body = {
@@ -213,6 +242,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         excludeHolidaysOnArrears: excludeHolidays,
         interestRate: Number(interestRate),
         interestRateType,
+        interestRatePeriod,
         interestRateCalculationMethod: interestCalcMethod,
         fixedYearlyInterest,
         configureType,
@@ -383,7 +413,18 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <label><span>Over Due Date Notification Days</span><input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
             <label><span>Number Of Days Before Becoming NPA</span><input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
             <label><span>After Default Notification Days</span><input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
-            <label><span>Loan Provisioning</span><input value={loanProvisioning} onChange={(e) => setLoanProvisioning(e.target.value)} /></label>
+            <div className="product-form-field">
+              <PopupSelect ariaLabel="Loan provisioning rule" label="Loan Provisioning" value={loanProvisioning}
+                options={[
+                  { value: '', label: 'No provisioning rule selected' },
+                  ...(loanProvisioning && !provisioningRules.some(rule => rule.code === loanProvisioning)
+                    ? [{ value: loanProvisioning, label: `Unavailable configured rule (${loanProvisioning})` }]
+                    : []),
+                  ...provisioningRules.map(rule => ({ value: rule.code, label: `${rule.code} · ${rule.name}` })),
+                ]}
+                onChange={setLoanProvisioning} disabled={loadingProvisioningRules || Boolean(provisioningRuleError)} floatingMenu />
+              {provisioningRuleError && <p role="alert">{provisioningRuleError}</p>}
+            </div>
             <label><input type="checkbox" checked={enableMultipleDisbursements} onChange={(e) => setEnableMultipleDisbursements(e.target.checked)} /> Enable Multiple Disbursements (Loan Tranche)</label>
             <label><input type="checkbox" checked={enableMultipleLoans} onChange={(e) => setEnableMultipleLoans(e.target.checked)} /> Enable Multiple Loans</label>
             <label><input type="checkbox" checked={quickLoan} onChange={(e) => setQuickLoan(e.target.checked)} /> Quick Loan</label>
@@ -394,6 +435,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <legend>Interest</legend>
             <label><span>Interest Rate</span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
             <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
+            <ProductSelectField label="Interest Rate Period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
             <ProductSelectField label="Interest Rate Calculation Method" value={interestCalcMethod} options={INTEREST_CALC_METHODS} onChange={setInterestCalcMethod} />
             <label><input type="checkbox" checked={fixedYearlyInterest} onChange={(e) => setFixedYearlyInterest(e.target.checked)} /> Fixed Yearly Interest</label>
             <ProductSelectField label="Configure Type" value={configureType} options={CONFIGURE_TYPES} onChange={setConfigureType} />

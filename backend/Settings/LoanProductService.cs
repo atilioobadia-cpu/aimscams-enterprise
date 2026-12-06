@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Settings;
@@ -35,6 +36,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
+        ValidateInterestRatePeriod(input.InterestRatePeriod);
+        ValidateRepaymentStrategy(input.RepaymentStrategy);
+        await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
         await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
         input.Id = Guid.NewGuid();
@@ -78,6 +82,17 @@ public sealed class LoanProductService(EnterpriseDbContext db)
                                        ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && ledgerGroup.GroupType == "Income"
                                  select ledger.Id).AnyAsync(cancellationToken);
         if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
+    }
+
+    private async Task ValidateProvisioningRuleAsync(
+        Guid institutionId, string? ruleCode, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(ruleCode) || ruleCode.Trim() is "N.A." or "N/A") return;
+        var normalized = ruleCode.Trim().ToUpperInvariant();
+        if (!await db.LoanProvisioningRules.AsNoTracking().AnyAsync(rule =>
+                rule.InstitutionId == institutionId && rule.Code == normalized && rule.Status == "ACTIVE",
+                cancellationToken))
+            throw new ArgumentException("Select an active provisioning rule configured for this institution.", nameof(ruleCode));
     }
 
     public async Task<ManagementFeeConfigurationResult> ConfigureManagementFeeAsync(
@@ -133,6 +148,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
     {
+        ValidateInterestRatePeriod(input.InterestRatePeriod);
+        ValidateRepaymentStrategy(input.RepaymentStrategy);
+        await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         var existing = await db.LoanProducts
             .Include(p => p.Charges)
             .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
@@ -176,6 +194,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.ExcludeHolidaysOnArrears = input.ExcludeHolidaysOnArrears;
         existing.InterestRate = input.InterestRate;
         existing.InterestRateType = input.InterestRateType;
+        existing.InterestRatePeriod = string.IsNullOrWhiteSpace(input.InterestRatePeriod)
+            ? null
+            : input.InterestRatePeriod.Trim();
         existing.InterestRateCalculationMethod = input.InterestRateCalculationMethod;
         existing.FixedYearlyInterest = input.FixedYearlyInterest;
         existing.ConfigureType = input.ConfigureType;
@@ -204,5 +225,27 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         if (existing is null) throw new InvalidOperationException("Loan product not found.");
         db.LoanProducts.Remove(existing);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void ValidateRepaymentStrategy(string strategy)
+    {
+        try
+        {
+            var components = LoanScheduleCalculator.ParseRepaymentStrategy(strategy);
+            if (!components.Contains(LoanRepaymentComponent.Interest) ||
+                !components.Contains(LoanRepaymentComponent.Principal))
+                throw new InvalidOperationException("The repayment strategy must include both interest and principal.");
+        }
+        catch (InvalidOperationException error)
+        {
+            throw new ArgumentException(error.Message, nameof(strategy), error);
+        }
+    }
+
+    private static void ValidateInterestRatePeriod(string? period)
+    {
+        if (string.IsNullOrWhiteSpace(period)) return;
+        if (period.Trim() is not ("Day" or "Week" or "Month"))
+            throw new ArgumentException("Interest rate period must be Day, Week or Month. Yearly rates require an approved day-count convention.", nameof(period));
     }
 }

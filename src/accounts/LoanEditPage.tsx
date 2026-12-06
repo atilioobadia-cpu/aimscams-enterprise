@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Save, X } from 'lucide-react';
-import { csrfHeaders } from '../api/csrf';
+import { ArrowLeft } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
 type LoanEditPageProps = { loanId?: string };
 
 export default function LoanEditPage({ loanId }: LoanEditPageProps) {
-  const { show } = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [saving, setSaving] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
 
   const [status, setStatus] = useState('');
@@ -57,37 +53,7 @@ export default function LoanEditPage({ loanId }: LoanEditPageProps) {
     return () => controllerRef.current?.abort();
   }, [load]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!loanId) return;
-    setSaving(true);
-    try {
-      const body = {
-        status,
-        balance: Number(balance),
-        overdueDays: Number(overdueDays),
-        provisioningStatus: provisioningStatus || null,
-      };
-      const res = await fetch(`/api/access/loan-accounts/${loanId}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to update loan.');
-      }
-      show('Loan updated.', 'success');
-      window.history.back();
-    } catch (err) {
-      show(err instanceof Error ? err.message : 'Failed to update loan.', 'error');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (forbidden) return <ForbiddenState message="Your role cannot edit loans." />;
+  if (forbidden) return <ForbiddenState message="Your role cannot view this loan." />;
   if (error) return <ErrorState message={error} />;
   if (loading) return <LoadingState label="Loading loan…" />;
 
@@ -95,25 +61,23 @@ export default function LoanEditPage({ loanId }: LoanEditPageProps) {
     <>
       <div className="shell-heading">
         <div>
-          <h1>Edit loan</h1>
+          <h1>Loan state</h1>
         </div>
       </div>
       <section className="shell-panel" aria-label="Edit loan">
-        <form onSubmit={handleSubmit}>
-          <fieldset>
-            <legend>Loan details</legend>
-            <label>Status<input value={status} onChange={(e) => setStatus(e.target.value)} /></label>
-            <label>Balance<input type="number" value={balance} onChange={(e) => setBalance(e.target.value)} /></label>
-            <label>Overdue days<input type="number" value={overdueDays} onChange={(e) => setOverdueDays(e.target.value)} /></label>
-            <label>Provisioning status<input value={provisioningStatus} onChange={(e) => setProvisioningStatus(e.target.value)} /></label>
-          </fieldset>
-          <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => window.history.back()}>Cancel</ActionButton>
-            <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
-              {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-            </ActionButton>
-          </div>
-        </form>
+        <p role="status" style={{ borderLeft: '4px solid var(--color-primary)', padding: 'var(--space-3)', background: 'var(--surface-subtle)' }}>
+          Loan balance and status are maintained by approved transactions and servicing workflows. Direct edits are disabled to preserve schedule, journal, and audit consistency.
+        </p>
+        <fieldset>
+          <legend>Loan details</legend>
+          <label>Status<input value={status} readOnly /></label>
+          <label>Balance<input type="number" value={balance} readOnly /></label>
+          <label>Overdue days<input type="number" value={overdueDays} readOnly /></label>
+          <label>Provisioning status<input value={provisioningStatus} readOnly /></label>
+        </fieldset>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
+          <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => window.history.back()}>Back</ActionButton>
+        </div>
       </section>
     </>
   );

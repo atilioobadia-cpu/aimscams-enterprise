@@ -17,12 +17,14 @@ public sealed class FinancialTransaction
     public string Status { get; set; } = TransactionStatus.Draft;
     public long AmountMinorUnits { get; set; }
     public Guid? LoanAccountId { get; set; }
+    public Guid? SavingsAccountId { get; set; }
     public string? LoanOperation { get; set; }
     public long LoanPrincipalMinorUnits { get; set; }
     public long LoanInterestMinorUnits { get; set; }
     public long LoanChargesMinorUnits { get; set; }
     public long LoanPenaltiesMinorUnits { get; set; }
     public long LoanManagementFeeMinorUnits { get; set; }
+    public Guid? LoanRecoveryNoticeId { get; set; }
     public string Currency { get; set; } = "";
     public long FeeMinorUnits { get; set; }
     public long TaxMinorUnits { get; set; }
@@ -169,7 +171,8 @@ public sealed record LoanPostingInput(
     long InterestMinorUnits,
     long ChargesMinorUnits,
     long PenaltiesMinorUnits,
-    long ManagementFeeMinorUnits);
+    long ManagementFeeMinorUnits,
+    Guid? RecoveryNoticeId = null);
 
 public sealed record LoanRepaymentQuote(
     Guid LoanAccountId,
@@ -193,7 +196,8 @@ public sealed record CreateTransactionRequest(
     string SourceReference,
     string IdempotencyKey,
     IReadOnlyList<PostingLineInput> Lines,
-    LoanPostingInput? LoanPosting = null);
+    LoanPostingInput? LoanPosting = null,
+    Guid? SavingsAccountId = null);
 
 public sealed record TransactionResult(
     FinancialTransaction? Transaction,
@@ -283,6 +287,31 @@ public sealed record LedgerBalanceView(
     long NetMinorUnits,
     long JournalNetMinorUnits,
     long VarianceMinorUnits);
+
+public sealed record LoanLedgerReconciliationView(
+    long PrincipalSubledgerMinorUnits,
+    long PrincipalJournalMinorUnits,
+    long PrincipalVarianceMinorUnits,
+    long ProvisionSubledgerMinorUnits,
+    long ProvisionLiabilityJournalMinorUnits,
+    long ProvisionVarianceMinorUnits,
+    long AccruedInterestSubledgerMinorUnits,
+    long AccruedInterestJournalMinorUnits,
+    long AccruedInterestVarianceMinorUnits,
+    long WrittenOffPrincipalSubledgerMinorUnits,
+    long WrittenOffPrincipalJournalMinorUnits,
+    long WrittenOffPrincipalVarianceMinorUnits,
+    long RecoveredAfterWriteOffSubledgerMinorUnits,
+    long RecoveredAfterWriteOffJournalMinorUnits,
+    long RecoveredAfterWriteOffVarianceMinorUnits,
+    int LoanAccountCount,
+    int LoanJournalLineCount)
+{
+    public bool HasSourceData => LoanAccountCount > 0 && LoanJournalLineCount > 0;
+    public bool IsReconciled => HasSourceData && PrincipalVarianceMinorUnits == 0 &&
+        ProvisionVarianceMinorUnits == 0 && AccruedInterestVarianceMinorUnits == 0 &&
+        WrittenOffPrincipalVarianceMinorUnits == 0 && RecoveredAfterWriteOffVarianceMinorUnits == 0;
+}
 
 public sealed record PostingOptionsView(
     IReadOnlyList<CoaOption> Ledgers,

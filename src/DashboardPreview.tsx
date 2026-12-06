@@ -51,7 +51,7 @@ type DashboardReport = {
   filterOptions: { branches: { value: string; label: string }[]; products: { value: string; label: string }[]; clientTypes: { value: string; label: string }[] };
 };
 type TableKey = 'loanProductInsights' | 'loanParSummary' | 'loanLossRatios' | 'loanGuarantorExposure' | 'churnedMembersByGender';
-type DashboardTable = { state: 'ready' | 'unavailable'; columns: string[]; rows: string[][] };
+type DashboardTable = { state: 'ready' | 'unavailable'; columns: string[]; rows: string[][]; reason: string | null };
 type DashboardFilters = { branch: string; product: string; clientType: string; startDate: string; endDate: string };
 type ViewContent = {
   metrics: { key?: MetricKey; label: string; icon: typeof Users }[];
@@ -198,10 +198,15 @@ function parseReport(value: unknown): DashboardReport | null {
     const candidate = isRecord(value.tables) ? value.tables[key] : undefined;
     if (!isRecord(candidate) || !Array.isArray(candidate.columns) || !candidate.columns.every((column) => typeof column === 'string') ||
       !Array.isArray(candidate.rows) || !candidate.rows.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === 'string'))) {
-      tables[key] = { state: 'unavailable', columns: columns[key], rows: unavailableRows[key] ?? [] };
+      tables[key] = { state: 'unavailable', columns: columns[key], rows: unavailableRows[key] ?? [], reason: null };
       continue;
     }
-    tables[key] = { state: candidate.state === 'ready' ? 'ready' : 'unavailable', columns: candidate.columns as string[], rows: candidate.rows as string[][] };
+    tables[key] = {
+      state: candidate.state === 'ready' ? 'ready' : 'unavailable',
+      columns: candidate.columns as string[],
+      rows: candidate.rows as string[][],
+      reason: typeof candidate.reason === 'string' ? candidate.reason : null,
+    };
   }
   const filterOptions = isRecord(value.filterOptions) ? value.filterOptions : {};
   const readOptions = (field: string) => Array.isArray(filterOptions[field])
@@ -226,7 +231,7 @@ function DashboardTableCard({ title, table }: { title: string; table: DashboardT
           </tbody>
         </table>
       </div>
-      {table.state === 'unavailable' && <p className="dashboard-table-status" role="status">Some values are unavailable</p>}
+      {table.state === 'unavailable' && <p className="dashboard-table-status" role="status">{table.reason ?? 'Some values are unavailable'}</p>}
     </article>
   );
 }

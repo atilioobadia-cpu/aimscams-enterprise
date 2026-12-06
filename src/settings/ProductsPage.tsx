@@ -15,7 +15,7 @@ import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
-import { LoanProvisioningWorkspace } from '../ui/systemWorkspaces';
+import { LoanProvisioningWorkspace } from './LoanProvisioningWorkspace';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { listCoaLedgers, listTaxRates } from './accounting-settings';
@@ -126,6 +126,7 @@ const loanDetailFields: readonly ProductField[] = [
   { key: 'excludeHolidaysOnArrears', label: 'Exclude holidays on arrears', section: 'Settings' },
   { key: 'interestRate', label: 'Interest rate', section: 'Interest' },
   { key: 'interestRateType', label: 'Interest rate type', section: 'Interest' },
+  { key: 'interestRatePeriod', label: 'Interest rate period', section: 'Interest' },
   { key: 'interestRateCalculationMethod', label: 'Interest rate calculation method', section: 'Interest' },
   { key: 'fixedYearlyInterest', label: 'Fixed yearly interest', section: 'Interest' },
   { key: 'configureType', label: 'Configure type', section: 'Interest' },
@@ -721,7 +722,7 @@ function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermiss
   const [viewing, setViewing] = useState<RecordDialogState<any> | null>(null);
   const columns: Column<any>[] = [
     { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
-    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% ${product.interestRateType}` },
+    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% ${product.interestRateType}${product.interestRatePeriod ? ` per ${product.interestRatePeriod}` : ' · Period not configured'}` },
     { key: 'minimumLoanAmount', header: 'Loan amount', render: (product) => `${money(product.minimumLoanAmount)} to ${money(product.maximumLoanAmount)}` },
     { key: 'tenureMin', header: 'Tenure', render: (product) => product.tenureMin == null || product.tenureMax == null || !product.tenureUnit ? 'N/A' : `${product.tenureUnit} ${product.tenureMin} to ${product.tenureMax}` },
     { key: 'status', header: 'Status', render: (product) => displayValue(product.status) },

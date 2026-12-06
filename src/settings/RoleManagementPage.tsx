@@ -35,6 +35,9 @@ type RoleView = {
 const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: string }[] }[] = [
   { group: 'Settings', permissions: [
     { code: 'settings.organisation.view', label: 'Settings Organisation: Read' },
+    { code: 'settings.regulatory.view', label: 'Institution applicability: Read' },
+    { code: 'settings.regulatory.edit', label: 'Institution applicability: Submit evidence' },
+    { code: 'settings.regulatory.verify', label: 'Institution applicability: Verify evidence' },
     { code: 'settings.accounting.view', label: 'Settings Accounting: Read' },
     { code: 'settings.accounting.edit', label: 'Settings Accounting: Edit' },
     { code: 'settings.accounting.delete', label: 'Settings Accounting: Delete' },

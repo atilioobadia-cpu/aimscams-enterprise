@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Save, X } from 'lucide-react';
+import { apiGet, apiSend, isApiError } from '../api/client';
+import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
+import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useAuth } from '../session/AuthProvider';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -45,6 +51,7 @@ type LoanDetailView = {
   excludeHolidaysOnArrears: boolean;
   interestRate: number;
   interestRateType: string;
+  interestRatePeriod: string | null;
   interestRateCalculationMethod: string;
   fixedYearlyInterest: boolean;
   configureType: string;
@@ -65,15 +72,51 @@ type LoanDetailView = {
   charges: LoanCharge[];
 };
 
+type LoanScheduleRow = {
+  id: string;
+  sequence: number;
+  dueDate: string;
+  principalDueMinorUnits: number;
+  interestDueMinorUnits: number;
+  principalPaidMinorUnits: number;
+  interestPaidMinorUnits: number;
+};
+
+type RecoveryNotice = {
+  id: string;
+  issuedOn: string;
+  earliestRecoveryOn: string;
+  deliveryMethod: string;
+  evidenceReference: string;
+  status: string;
+};
+
+function localDate(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
 type LoanDetailPageProps = { loanId?: string };
 
 export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
   const [loan, setLoan] = useState<LoanDetailView | null>(null);
+  const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [recoveryNotices, setRecoveryNotices] = useState<RecoveryNotice[]>([]);
+  const [noticeDialogOpen, setNoticeDialogOpen] = useState(false);
+  const [noticeIssuedOn, setNoticeIssuedOn] = useState(localDate);
+  const [noticeMethod, setNoticeMethod] = useState('LETTER');
+  const [noticeEvidenceReference, setNoticeEvidenceReference] = useState('');
+  const [noticeSaving, setNoticeSaving] = useState(false);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const { can } = useAuth();
   const { visibleRows, pagination } = usePagedRows(loan?.charges ?? [], 'Loan product charges', 'charges');
+  const { visibleRows: visibleSchedule, pagination: schedulePagination } = usePagedRows(schedule, 'Loan repayment schedule', 'schedule');
 
   const load = useCallback(async () => {
     if (!loanId) return;
@@ -83,8 +126,13 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
     setLoading(true);
     setError(null);
     setForbidden(false);
+    setScheduleLoading(true);
+    setScheduleError(null);
     try {
-      const res = await fetch(`/api/access/loan-accounts/${loanId}`, { credentials: 'include', signal: controller.signal });
+      const [res, scheduleRes] = await Promise.all([
+        fetch(`/api/access/loan-accounts/${loanId}`, { credentials: 'include', signal: controller.signal }),
+        fetch(`/api/access/loan-accounts/${loanId}/schedule`, { credentials: 'include', signal: controller.signal }),
+      ]);
       if (!res.ok) {
         if (res.status === 403) setForbidden(true);
         else if (res.status === 404) setError('Loan not found.');
@@ -94,10 +142,19 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
       const data = await res.json();
       if (controller.signal.aborted) return;
       setLoan(data);
+      if (scheduleRes.ok) {
+        setSchedule(await scheduleRes.json());
+      } else {
+        setSchedule([]);
+        setScheduleError(scheduleRes.status === 403
+          ? 'Your role cannot view the repayment schedule.'
+          : 'Could not load the repayment schedule.');
+      }
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load loan details.');
     } finally {
+      if (!controller.signal.aborted) setScheduleLoading(false);
       if (!controller.signal.aborted) setLoading(false);
     }
   }, [loanId]);
@@ -106,6 +163,39 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
     void load();
     return () => controllerRef.current?.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    apiGet<RecoveryNotice[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setRecoveryNotices(rows); })
+      .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
+    return () => controller.abort();
+  }, [loanId]);
+
+  async function recordRecoveryNotice() {
+    if (!loanId || !noticeIssuedOn || !noticeEvidenceReference.trim()) {
+      setNoticeError('Enter the notice date and the external delivery evidence reference.');
+      return;
+    }
+    setNoticeSaving(true);
+    setNoticeError(null);
+    try {
+      const notice = await apiSend<RecoveryNotice>('POST',
+        `/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, {
+          issuedOn: noticeIssuedOn,
+          deliveryMethod: noticeMethod,
+          evidenceReference: noticeEvidenceReference.trim(),
+        });
+      setRecoveryNotices((rows) => [notice, ...rows]);
+      setNoticeDialogOpen(false);
+      setNoticeEvidenceReference('');
+    } catch (cause: unknown) {
+      setNoticeError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Recovery notice could not be recorded.');
+    } finally {
+      setNoticeSaving(false);
+    }
+  }
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loans." />;
   if (error) return <ErrorState message={error} />;
@@ -127,6 +217,7 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
   );
 
   const bool = (v: boolean) => (v ? 'Yes' : 'No');
+  const money = (minorUnits: number) => `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   return (
     <>
@@ -167,7 +258,9 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
         </>)}
 
         {section('Interest', <>
-          {row('Interest Rate', `${loan.interestRate}% per ${loan.interestRateType}`)}
+          {row('Interest Rate', loan.interestRatePeriod
+            ? `${loan.interestRate}% ${loan.interestRateType} per ${loan.interestRatePeriod}`
+            : `${loan.interestRate}% ${loan.interestRateType} · Period not configured`)}
           {row('Interest Rate Calculation Method', loan.interestRateCalculationMethod)}
           {row('Fixed Yearly Interest', bool(loan.fixedYearlyInterest))}
           {row('Configure Type', loan.configureType)}
@@ -184,6 +277,72 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
           {row('Recalculate Interest On Repayment', bool(loan.recalculateInterestOnRepayment))}
           {row('Recalculate Interest On Accrual', bool(loan.recalculateInterestOnAccrual))}
           {row('Interest Compounding On', loan.interestCompoundingOn || 'N/A')}
+        </>)}
+
+        {section('Repayment Schedule', scheduleLoading ? (
+          <p role="status">Loading repayment schedule…</p>
+        ) : scheduleError ? (
+          <p role="alert">{scheduleError}</p>
+        ) : schedule.length === 0 ? (
+          <p style={{ color: 'var(--color-text-muted)' }}>The repayment schedule will appear after the loan is disbursed.</p>
+        ) : (
+          <div className="loan-applications-table-wrap">
+            <table className="loan-applications-table">
+              <thead>
+                <tr>
+                  <th scope="col">Installment</th>
+                  <th scope="col">Due date</th>
+                  <th scope="col">Principal due</th>
+                  <th scope="col">Interest due</th>
+                  <th scope="col">Total due</th>
+                  <th scope="col">Principal paid</th>
+                  <th scope="col">Interest paid</th>
+                  <th scope="col">Remaining</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleSchedule.map((item) => {
+                  const principalRemaining = item.principalDueMinorUnits - item.principalPaidMinorUnits;
+                  const interestRemaining = item.interestDueMinorUnits - item.interestPaidMinorUnits;
+                  return (
+                    <tr key={item.id}>
+                      <td>{item.sequence}</td>
+                      <td>{new Date(`${item.dueDate}T00:00:00`).toLocaleDateString('en-GB')}</td>
+                      <td>{money(item.principalDueMinorUnits)}</td>
+                      <td>{money(item.interestDueMinorUnits)}</td>
+                      <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
+                      <td>{money(item.principalPaidMinorUnits)}</td>
+                      <td>{money(item.interestPaidMinorUnits)}</td>
+                      <td>{money(principalRemaining + interestRemaining)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {schedulePagination}
+          </div>
+        ))}
+
+        {section('Recovery notices', <>
+          {(loan.status === 'DELINQUENT' || loan.status === 'WRITTEN_OFF') && can('loans.edit') && (
+            <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
+              setNoticeIssuedOn(localDate());
+              setNoticeError(null);
+              setNoticeDialogOpen(true);
+            }}>Record issued notice</ActionButton>
+          )}
+          {recoveryNotices.length === 0 ? (
+            <p style={{ color: 'var(--color-text-muted)' }}>No recovery notices have been recorded.</p>
+          ) : (
+            <div className="loan-applications-table-wrap">
+              <table className="loan-applications-table">
+                <thead><tr><th scope="col">Issued</th><th scope="col">Method</th><th scope="col">Evidence reference</th><th scope="col">Eligible from</th><th scope="col">Status</th></tr></thead>
+                <tbody>{recoveryNotices.map((notice) => <tr key={notice.id}>
+                  <td>{notice.issuedOn}</td><td>{notice.deliveryMethod}</td><td>{notice.evidenceReference}</td><td>{notice.earliestRecoveryOn}</td><td>{notice.status}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          )}
         </>)}
 
         {section('Guarantors and Collateral', <>
@@ -225,6 +384,22 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
           <button type="button" className="button-secondary" onClick={() => window.history.back()}>Back</button>
         </div>
       </section>
+      <Modal title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={noticeSaving} onClick={() => setNoticeDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={noticeSaving} onClick={() => { void recordRecoveryNotice(); }}>{noticeSaving ? 'Saving…' : 'Save evidence'}</ActionButton>
+        </>}>
+        <p>Record evidence after the written notice has actually been sent outside AIMSCAMS. The system sets the earliest recovery date 14 days after the issue date.</p>
+        <label htmlFor="recovery-notice-date">Notice issue date *</label>
+        <DatePicker id="recovery-notice-date" value={noticeIssuedOn} onChange={setNoticeIssuedOn} max={localDate()} />
+        <label>Delivery method *
+          <select value={noticeMethod} onChange={(event) => setNoticeMethod(event.target.value)}>
+            <option value="LETTER">Letter</option><option value="EMAIL">Email</option><option value="SMS">SMS</option>
+          </select>
+        </label>
+        <label>Delivery evidence reference *<input type="text" maxLength={256} value={noticeEvidenceReference} onChange={(event) => setNoticeEvidenceReference(event.target.value)} /></label>
+        {noticeError && <p role="alert">{noticeError}</p>}
+      </Modal>
     </>
   );
 }

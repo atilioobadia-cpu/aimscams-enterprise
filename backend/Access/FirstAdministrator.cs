@@ -65,6 +65,9 @@ public sealed class FirstAdministrator(
         var permissions = new[]
         {
             "settings.organisation.view",
+            "settings.regulatory.view",
+            "settings.regulatory.edit",
+            "settings.regulatory.verify",
             "settings.accounting.view",
             "settings.branch.view",
             "settings.branch.create",

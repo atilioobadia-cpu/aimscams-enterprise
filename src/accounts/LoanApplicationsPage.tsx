@@ -20,6 +20,7 @@ import '../accounts/loan-applications.css';
 type ClientOption = { id: string; fullName: string; referenceNo: string; status: string };
 type LoanProductOption = {
   id: string; name: string; status: string; interestRate: number; interestRateCalculationMethod: string;
+  interestRatePeriod?: string | null;
   minimumLoanAmount: number; maximumLoanAmount: number; tenureMin: number; tenureMax: number;
   tenureUnit: string; gracePeriod: number; interestOnGracePeriod: boolean;
 };
@@ -62,9 +63,11 @@ const INTEREST_METHODS = [
 ];
 
 const INTEREST_RATE_PERIODS = [
+  { value: '', label: 'Not configured' },
   { value: 'Month', label: 'Per Month' },
   { value: 'Year', label: 'Per Year' },
   { value: 'Week', label: 'Per Week' },
+  { value: 'Day', label: 'Per Day' },
 ];
 
 const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Review and notes'];
@@ -100,7 +103,7 @@ export default function LoanApplicationsPage() {
   const [tenure, setTenure] = useState('');
   const [tenurePeriod, setTenurePeriod] = useState('Months');
   const [interestRate, setInterestRate] = useState('');
-  const [interestRatePeriod, setInterestRatePeriod] = useState('Month');
+  const [interestRatePeriod, setInterestRatePeriod] = useState('');
   const [calcMethod, setCalcMethod] = useState('REDUCING_BALANCE_EQUAL_INSTALLMENT');
   const [gracePeriod, setGracePeriod] = useState('0');
   const [interestOnGrace, setInterestOnGrace] = useState('False');
@@ -346,7 +349,7 @@ export default function LoanApplicationsPage() {
 
   function resetForm() {
     setMemberName(''); setClientId(''); setProductName(''); setProductId(''); setPrincipalAmount(''); setTenure('');
-    setTenurePeriod('Months'); setInterestRate(''); setInterestRatePeriod('Month');
+    setTenurePeriod('Months'); setInterestRate(''); setInterestRatePeriod('');
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setDescription(''); setPurpose('');
     setNomineeName(''); setNomineePhone(''); setNomineeRelation(''); setNomineeIdNumber('');
@@ -628,6 +631,7 @@ export default function LoanApplicationsPage() {
                         setInterestRate(String(product.interestRate ?? ''));
                         setGracePeriod(String(product.gracePeriod ?? 0));
                         setInterestOnGrace(product.interestOnGracePeriod ? 'True' : 'False');
+                        setInterestRatePeriod(product.interestRatePeriod ?? '');
                         const method = INTEREST_METHODS.find((option) => option.label.toLocaleLowerCase() === product.interestRateCalculationMethod?.toLocaleLowerCase());
                         if (method) setCalcMethod(method.value);
                         const period = TENURE_PERIODS.find((option) => option.value.toLocaleLowerCase() === product.tenureUnit?.toLocaleLowerCase());
@@ -643,16 +647,16 @@ export default function LoanApplicationsPage() {
                 <label><span className="required-label-text">Principal Amount (TSh) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
                 <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Tenure period</span>
-                  <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} />
+                  <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} disabled={!selectedProduct} />
                 </div>
-                <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} required /></label>
+                <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} readOnly={Boolean(selectedProduct)} required /></label>
                 <div className="loan-application-field"><span>Interest rate period</span>
-                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
+                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} disabled={!selectedProduct} />
                 </div>
                 <div className="loan-application-field"><span>Interest calculation method</span>
-                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} />
+                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled={!selectedProduct} />
                 </div>
-                <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
+                <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} readOnly={Boolean(selectedProduct)} /></label>
                 <div className="loan-application-field"><span>Installment start date</span>
                   <DatePicker value={installmentStartDate} onChange={setInstallmentStartDate} ariaLabel="Installment start date" placeholder="Select a date" />
                 </div>
@@ -662,6 +666,7 @@ export default function LoanApplicationsPage() {
                     value={interestOnGrace}
                     options={[{ value: 'False', label: 'No' }, { value: 'True', label: 'Yes' }]}
                     onChange={setInterestOnGrace}
+                    disabled={!selectedProduct}
                   />
                 </div>
               </fieldset>

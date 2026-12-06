@@ -73,6 +73,13 @@ const typeIcons: Record<string, React.ComponentType<{ size?: number }>> = {
   'Savings Withdrawal': ArrowUpFromLine,
   'Loan Repayment': Banknote,
   'Disburse Loan': DollarSign,
+  'Loan Provision': Banknote,
+  'Loan Provision Release': RotateCcw,
+  'Loan Interest Accrual': DollarSign,
+  'Loan Interest Suspense': RotateCcw,
+  'Loan Interest Restore': RotateCcw,
+  'Loan Write Off': FileText,
+  'Loan Recovery': Banknote,
   'Apply Fee / Penalty': Receipt,
   'Reverse Fee/Penalty': Undo2,
   'Loan Application Fee': FileText,
@@ -95,7 +102,7 @@ const typeIcons: Record<string, React.ComponentType<{ size?: number }>> = {
 };
 
 const categories = [
-  { name: 'Client Transaction', types: ['Shares Deposit', 'Shares Withdrawal', 'Savings Deposit', 'Savings Withdrawal', 'Loan Repayment', 'Disburse Loan', 'Apply Fee / Penalty', 'Reverse Fee/Penalty', 'Loan Application Fee', 'Error Correction'] },
+  { name: 'Client Transaction', types: ['Shares Deposit', 'Shares Withdrawal', 'Savings Deposit', 'Savings Withdrawal', 'Loan Repayment', 'Disburse Loan', 'Loan Provision', 'Loan Provision Release', 'Loan Interest Accrual', 'Loan Interest Suspense', 'Loan Interest Restore', 'Loan Write Off', 'Loan Recovery', 'Apply Fee / Penalty', 'Reverse Fee/Penalty', 'Loan Application Fee', 'Error Correction'] },
   { name: 'General Ledger', types: ['Journal Entry', 'Expense Posting', 'Income Posting', 'Fee Application', 'Penalty Application', 'Reversal', 'Adjustment', 'Correction'] },
   { name: 'Till Administration', types: ['Till Opening', 'Till Closing', 'Till Transfer', 'Cash Deposit', 'Cash Withdrawal'] },
   { name: 'Bulk Transaction', types: ['Bulk Savings Deposit', 'Bulk Loan Repayment'] },

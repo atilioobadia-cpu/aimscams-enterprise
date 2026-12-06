@@ -20,6 +20,7 @@ interface ReportPageProps {
   resultMessage?: string;
   relatedLookups?: ReportLookup[];
   dateField?: string;
+  asOfDateParam?: string;
   recordPredicate?: (record: ReportRecord) => boolean;
 }
 
@@ -32,12 +33,14 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, dateField, recordPredicate }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, dateField, asOfDateParam, recordPredicate }: ReportPageProps) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [asOfDate, setAsOfDate] = useState('');
+  const [appliedAsOfDate, setAppliedAsOfDate] = useState('');
   const [records, setRecords] = useState<ReportRecord[]>([]);
   const [loading, setLoading] = useState(Boolean(dataEndpoint));
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,6 +50,11 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   const [appliedFilters, setAppliedFilters] = useState<Record<string, string>>({});
   const [appliedStartDate, setAppliedStartDate] = useState('');
   const [appliedEndDate, setAppliedEndDate] = useState('');
+  const requestEndpoint = useMemo(() => {
+    if (!dataEndpoint || !asOfDateParam || !appliedAsOfDate) return dataEndpoint;
+    const separator = dataEndpoint.includes('?') ? '&' : '?';
+    return `${dataEndpoint}${separator}${encodeURIComponent(asOfDateParam)}=${encodeURIComponent(appliedAsOfDate)}`;
+  }, [dataEndpoint, asOfDateParam, appliedAsOfDate]);
   const filteredRecords = useMemo(() => records.filter((record) => {
     if (recordPredicate && !recordPredicate(record)) return false;
     if (!Object.entries(appliedFilters).every(([field, value]) => !value || String(record[field] ?? '') === value)) return false;
@@ -60,7 +68,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken intentionally retriggers the report fetch.
   useEffect(() => {
-    if (!dataEndpoint) {
+    if (!requestEndpoint) {
       setRecords([]);
       setLoading(false);
       setLoadError(null);
@@ -72,7 +80,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setRecords([]);
     setLoadError(null);
     setForbidden(false);
-    apiGet<unknown>(dataEndpoint, controller.signal)
+    apiGet<unknown>(requestEndpoint, controller.signal)
       .then(async (payload) => {
         if (!Array.isArray(payload)) throw new Error('The report data response was not a list.');
         const rows = payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
@@ -100,7 +108,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [dataEndpoint, relatedLookups, reloadToken]);
+  }, [requestEndpoint, relatedLookups, reloadToken]);
 
   function getFilterOptions(field: string) {
     const values = [...new Set(records.filter((record) => !recordPredicate || recordPredicate(record)).map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -119,6 +127,8 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   function clearFilters() {
     setStartDate('');
     setEndDate('');
+    setAsOfDate('');
+    setAppliedAsOfDate('');
     setFilterDraft({});
     setAppliedFilters({});
     setAppliedStartDate('');
@@ -161,6 +171,9 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             if (normalized.includes('end date') || normalized.includes('to date')) {
               return <label key={filter} className="accounts-filter-date" htmlFor="report-end-date"><span>{label}</span><DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
             }
+            if (normalized === 'as of date') {
+              return <label key={filter} className="accounts-filter-date" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
+            }
             const field = filterFields[label];
             return <PopupSelect key={filter} ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || records.length === 0} />;
           })}
@@ -169,7 +182,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
           {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>}
-          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); setPage(1); }}>Run report</ActionButton>
+          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); setAppliedAsOfDate(asOfDate); setPage(1); }}>Run report</ActionButton>
           </div>
         </div>
         {cols.length > 0 && <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">

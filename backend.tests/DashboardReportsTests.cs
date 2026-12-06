@@ -109,9 +109,11 @@ public class DashboardReportsTests
         AssertMetric(report, "activeMembers", "1", "count");
         AssertMetric(report, "newMembersThisMonth", "1", "count");
         AssertMetric(report, "membersWithActiveLoans", "2", "count");
-        AssertMetric(report, "clientsWithOverdueLoanAccounts", "1", "count");
+        Assert.Equal("unavailable", report.Metrics["clientsWithOverdueLoanAccounts"].State);
+        Assert.False(string.IsNullOrWhiteSpace(report.Metrics["clientsWithOverdueLoanAccounts"].Reason));
         AssertMetric(report, "outstandingLoanPrincipal", "12348234", "minor-units");
-        AssertMetric(report, "principalInArrears", "12345678", "minor-units");
+        Assert.Equal("unavailable", report.Metrics["principalInArrears"].State);
+        Assert.False(string.IsNullOrWhiteSpace(report.Metrics["principalInArrears"].Reason));
         AssertMetric(report, "loansDisbursed", "1", "count");
         AssertMetric(report, "amountDisbursedMinor", "100000", "minor-units");
         AssertMetric(report, "loanApplicationsRecorded", "2", "count");
@@ -194,6 +196,222 @@ public class DashboardReportsTests
     }
 
     [Fact]
+    public async Task Loan_par_and_transaction_charts_use_schedules_and_posted_loan_events()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var asOf = LoanDelinquencyService.EastAfricaToday(now);
+        var overdueClient = NewClient(institution, branch, "ACTIVE", now.AddYears(-1), "overdue");
+        var currentClient = NewClient(institution, branch, "ACTIVE", now.AddYears(-1), "current");
+        var overdueLoanId = Guid.NewGuid();
+        var currentLoanId = Guid.NewGuid();
+        db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "PAR" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        db.RoleAccessGrants.Add(new RoleAccessGrant
+        {
+            Id = Guid.NewGuid(),
+            RoleId = roleId,
+            InstitutionId = institution,
+            BranchId = branch,
+            Permission = "dashboard.members.view",
+        });
+        db.Clients.AddRange(overdueClient, currentClient);
+        db.LoanAccounts.AddRange(
+            new LoanAccount
+            {
+                Id = overdueLoanId,
+                InstitutionId = institution,
+                BranchId = branch,
+                ClientId = overdueClient.Id,
+                AccountNumber = "PAR-OVERDUE",
+                ProductName = "Business",
+                Status = "ACTIVE",
+                Balance = 400m,
+                DisbursedPrincipalMinorUnits = 50_000,
+            },
+            new LoanAccount
+            {
+                Id = currentLoanId,
+                InstitutionId = institution,
+                BranchId = branch,
+                ClientId = currentClient.Id,
+                AccountNumber = "PAR-CURRENT",
+                ProductName = "Business",
+                Status = "ACTIVE",
+                Balance = 200m,
+                DisbursedPrincipalMinorUnits = 20_000,
+            });
+        db.LoanScheduleInstallments.AddRange(
+            new LoanScheduleInstallment
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                LoanAccountId = overdueLoanId,
+                Sequence = 1,
+                DueDate = asOf.AddDays(-30),
+                PrincipalDueMinorUnits = 50_000,
+                PrincipalPaidMinorUnits = 10_000,
+                InterestDueMinorUnits = 1_000,
+                InterestPaidMinorUnits = 500,
+            },
+            new LoanScheduleInstallment
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                LoanAccountId = currentLoanId,
+                Sequence = 1,
+                DueDate = asOf.AddDays(1),
+                PrincipalDueMinorUnits = 20_000,
+            });
+        var priorMonth = asOf.AddDays(1 - asOf.Day).AddMonths(-1).AddDays(1);
+        db.FinancialTransactions.AddRange(
+            new FinancialTransaction
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                BranchId = branch,
+                LoanAccountId = overdueLoanId,
+                LoanOperation = "DISBURSEMENT",
+                Status = TransactionStatus.Posted,
+                PostedAt = now,
+                ValueDate = priorMonth,
+                AmountMinorUnits = 50_000,
+                LoanPrincipalMinorUnits = 50_000,
+            },
+            new FinancialTransaction
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                BranchId = branch,
+                LoanAccountId = overdueLoanId,
+                LoanOperation = "REPAYMENT",
+                Status = TransactionStatus.Posted,
+                PostedAt = now,
+                ValueDate = priorMonth,
+                AmountMinorUnits = 6_000,
+                LoanPrincipalMinorUnits = 5_000,
+            },
+            new FinancialTransaction
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                BranchId = branch,
+                LoanAccountId = overdueLoanId,
+                LoanOperation = "REPAYMENT",
+                Status = TransactionStatus.PendingApproval,
+                ValueDate = priorMonth,
+                AmountMinorUnits = 90_000,
+                LoanPrincipalMinorUnits = 90_000,
+            });
+        await db.SaveChangesAsync();
+
+        var report = await new DashboardReports(db, new RoleGrantReader(db)).ReadAsync(userId, CancellationToken.None);
+
+        Assert.NotNull(report);
+        var par = report.Tables["loanParSummary"];
+        Assert.Equal("ready", par.State);
+        Assert.Equal(["1-30 days", "1", "1", "400.00", "66.67", "405.00"], par.Rows[1]);
+        Assert.Equal(["Current", "1", "1", "200.00", "33.33", "0.00"], par.Rows[0]);
+        Assert.Equal(["Total", "2", "2", "600.00", "100.00", "405.00"], par.Rows[^1]);
+        Assert.Equal("ready", report.Charts["riskSnapshotParBuckets"].State);
+        Assert.Equal("bar", report.Charts["riskSnapshotParBuckets"].Kind);
+        Assert.Equal(12, report.Charts["loanTransactionsAmount"].Labels.Count);
+        Assert.Equal(50_000, report.Charts["loanTransactionsAmount"].Series[0].Values.Sum(long.Parse));
+        Assert.Equal(6_000, report.Charts["loanTransactionsAmount"].Series[1].Values.Sum(long.Parse));
+    }
+
+    [Fact]
+    public async Task Loan_loss_ratio_table_uses_posted_events_and_checks_complete_history()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var client = NewClient(institution, branch, "ACTIVE", DateTimeOffset.UtcNow, "loss-ratio");
+        db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "LOSSRATIO" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        db.RoleAccessGrants.Add(new RoleAccessGrant
+        {
+            Id = Guid.NewGuid(),
+            RoleId = roleId,
+            InstitutionId = institution,
+            BranchId = branch,
+            Permission = "dashboard.members.view",
+        });
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            BranchId = branch,
+            ClientId = client.Id,
+            AccountNumber = "LOSS-1",
+            ProductName = "Business",
+            Status = "WRITTEN_OFF",
+            Balance = 0m,
+            DisbursedPrincipalMinorUnits = 1_000,
+            RepaidPrincipalMinorUnits = 100,
+            WrittenOffPrincipalMinorUnits = 900,
+            RecoveredAfterWriteOffMinorUnits = 100,
+        };
+        db.Clients.Add(client);
+        db.LoanAccounts.Add(loan);
+        var eventRows = new[]
+        {
+            ("DISBURSEMENT", 1_000L, new DateOnly(2026, 1, 1)),
+            ("REPAYMENT", 100L, new DateOnly(2026, 1, 2)),
+            ("WRITE_OFF", 900L, new DateOnly(2026, 1, 3)),
+            ("RECOVERY", 100L, new DateOnly(2026, 1, 4)),
+        };
+        foreach (var (operation, principal, valueDate) in eventRows)
+        {
+            db.FinancialTransactions.Add(new FinancialTransaction
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                BranchId = branch,
+                LoanAccountId = loan.Id,
+                LoanOperation = operation,
+                LoanPrincipalMinorUnits = principal,
+                AmountMinorUnits = principal,
+                Type = operation,
+                Category = "Loan",
+                Status = TransactionStatus.Posted,
+                Number = $"{operation}-{Guid.NewGuid():N}"[..18],
+                ValueDate = valueDate,
+                Currency = "TZS",
+                SourceReference = Guid.NewGuid().ToString(),
+                IdempotencyKey = Guid.NewGuid().ToString(),
+                RequestFingerprint = "test",
+                MakerUserId = userId,
+                CheckerUserId = Guid.NewGuid(),
+                PostedAt = DateTimeOffset.UtcNow,
+            });
+        }
+        await db.SaveChangesAsync();
+
+        var report = await new DashboardReports(db, new RoleGrantReader(db)).ReadAsync(
+            userId, CancellationToken.None,
+            startDate: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            endDate: new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
+
+        Assert.NotNull(report);
+        var ratios = report.Tables["loanLossRatios"];
+        Assert.Equal("ready", ratios.State);
+        Assert.Equal("189.47", ratios.Rows[0][1]);
+        Assert.Equal("11.11", ratios.Rows[1][1]);
+        Assert.Equal("168.42", ratios.Rows[2][1]);
+    }
+
+    [Fact]
     public async Task Monthly_charts_aggregate_only_scoped_clients_and_loans()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
@@ -257,7 +475,10 @@ public class DashboardReportsTests
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
         db.RoleAccessGrants.Add(new RoleAccessGrant
         {
-            Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institution, BranchId = branch,
+            Id = Guid.NewGuid(),
+            RoleId = roleId,
+            InstitutionId = institution,
+            BranchId = branch,
             Permission = "dashboard.members.view",
         });
         db.CashBankAccounts.Add(cashAccount);
@@ -277,19 +498,32 @@ public class DashboardReportsTests
             var journalId = Guid.NewGuid();
             db.JournalEntries.Add(new JournalEntry
             {
-                Id = journalId, InstitutionId = institution, TransactionId = transaction.Id,
-                Number = $"J-{Guid.NewGuid():N}"[..10], ValueDate = today, PostingDate = today, Currency = "TZS",
+                Id = journalId,
+                InstitutionId = institution,
+                TransactionId = transaction.Id,
+                Number = $"J-{Guid.NewGuid():N}"[..10],
+                ValueDate = today,
+                PostingDate = today,
+                Currency = "TZS",
             });
             db.JournalLines.AddRange(
                 new JournalLine
                 {
-                    Id = Guid.NewGuid(), InstitutionId = institution, JournalEntryId = journalId,
-                    LedgerId = cashLedger.Id, DebitMinorUnits = cashDebit, CreditMinorUnits = cashCredit,
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institution,
+                    JournalEntryId = journalId,
+                    LedgerId = cashLedger.Id,
+                    DebitMinorUnits = cashDebit,
+                    CreditMinorUnits = cashCredit,
                 },
                 new JournalLine
                 {
-                    Id = Guid.NewGuid(), InstitutionId = institution, JournalEntryId = journalId,
-                    LedgerId = otherLedger.Id, DebitMinorUnits = cashCredit, CreditMinorUnits = cashDebit,
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institution,
+                    JournalEntryId = journalId,
+                    LedgerId = otherLedger.Id,
+                    DebitMinorUnits = cashCredit,
+                    CreditMinorUnits = cashDebit,
                 });
         }
 
@@ -318,11 +552,21 @@ public class DashboardReportsTests
         Guid institution, Guid branch, string status, DateOnly transactionDate, DateTimeOffset? postedAt) =>
         new()
         {
-            Id = Guid.NewGuid(), InstitutionId = institution, BranchId = branch,
-            Number = $"T-{Guid.NewGuid():N}"[..10], Type = "Cash Deposit", Category = "Client Transaction",
-            Status = status, AmountMinorUnits = 1, Currency = "TZS", ValueDate = transactionDate,
-            SourceReference = Guid.NewGuid().ToString(), IdempotencyKey = Guid.NewGuid().ToString(),
-            RequestFingerprint = "test", MakerUserId = Guid.NewGuid(), PostedAt = postedAt,
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            BranchId = branch,
+            Number = $"T-{Guid.NewGuid():N}"[..10],
+            Type = "Cash Deposit",
+            Category = "Client Transaction",
+            Status = status,
+            AmountMinorUnits = 1,
+            Currency = "TZS",
+            ValueDate = transactionDate,
+            SourceReference = Guid.NewGuid().ToString(),
+            IdempotencyKey = Guid.NewGuid().ToString(),
+            RequestFingerprint = "test",
+            MakerUserId = Guid.NewGuid(),
+            PostedAt = postedAt,
         };
 
     [Fact]
