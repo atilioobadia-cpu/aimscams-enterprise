@@ -519,7 +519,7 @@ public sealed class TransactionPostingService(
 
     public async Task<IReadOnlyList<TransactionView>> ListAsync(
         BranchScope scope, string? status, string? type, string? search,
-        int take, CancellationToken cancellationToken)
+        Guid? clientId, int take, CancellationToken cancellationToken)
     {
         var query = ApplyBranchScope(
             db.FinancialTransactions.AsNoTracking().Where(transaction => transaction.InstitutionId == scope.InstitutionId),
@@ -528,6 +528,11 @@ public sealed class TransactionPostingService(
             query = query.Where(transaction => transaction.Status == status.Trim().ToUpperInvariant());
         if (!string.IsNullOrWhiteSpace(type))
             query = query.Where(transaction => transaction.Type == type);
+        if (clientId.HasValue)
+            query = query.Where(transaction => transaction.LoanAccountId.HasValue &&
+                db.LoanAccounts.Any(la => la.Id == transaction.LoanAccountId.Value && la.ClientId == clientId.Value) ||
+                transaction.SavingsAccountId.HasValue &&
+                db.SavingsAccounts.Any(sa => sa.Id == transaction.SavingsAccountId.Value && sa.ClientId == clientId.Value));
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();

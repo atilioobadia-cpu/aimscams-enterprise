@@ -2937,11 +2937,11 @@ app.MapGet("/api/reports/loan-disbursements", async (HttpContext context, DateOn
     });
 }).RequireAuthorization();
 
-app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, Guid? clientId, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
     if (scope is null) return Results.Forbid();
-    return Results.Ok(await posting.ListAsync(scope, status, type, search, take ?? 200, cancellationToken));
+    return Results.Ok(await posting.ListAsync(scope, status, type, search, clientId, take ?? 200, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/transactions/requests", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2956,6 +2956,18 @@ app.MapGet("/api/accounting/journal-lines", async (HttpContext context, Guid? le
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();
     return Results.Ok(await posting.GetJournalLinesAsync(scope, ledgerId, transactionId, from, to, take ?? 500, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/clients/{id:guid}/audit-events", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var events = await db.AuditEvents.AsNoTracking()
+        .Where(a => a.InstitutionId == user.InstitutionId && a.EntityId == id.ToString())
+        .OrderByDescending(a => a.OccurredAt)
+        .Take(50)
+        .ToListAsync(cancellationToken);
+    return Results.Ok(events);
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly? asOfDate, TrialBalanceService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
