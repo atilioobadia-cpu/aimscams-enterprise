@@ -14,6 +14,7 @@ type ClientDetail = {
   kycStatus: string;
   memberNo: string | null;
   groupId: string | null;
+  clientManagerUserId: string | null;
   joinedAt: string;
   phoneVerified: boolean;
   emailVerified: boolean;
@@ -128,6 +129,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       <dt>Status</dt><dd>{client.status}</dd>
                       <dt>Type</dt><dd>{client.clientType}</dd>
                       <dt>Date of joining</dt><dd>{client.joinedAt ? new Date(client.joinedAt).toLocaleDateString() : 'N/A'}</dd>
+                      <dt>Group ID</dt><dd>{client.groupId ?? 'N/A'}</dd>
                     </dl>
                   </div>
                   <div className="client-detail-section">
@@ -145,6 +147,68 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       <dt>National ID</dt><dd>{client.nationalId ?? 'N/A'}</dd>
                       <dt>KYC status</dt><dd>{client.kycStatus}</dd>
                     </dl>
+                  </div>
+                </div>
+              )}
+              {activeTab === 1 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Users</h3>
+                    <p>Client manager: {client.clientManagerUserId ?? 'N/A'}</p>
+                    <p>No separate user accounts linked to this client.</p>
+                  </div>
+                </div>
+              )}
+              {activeTab === 3 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Charges</h3>
+                    <p>Loan charges are managed via loan products and displayed on the loan detail page.</p>
+                  </div>
+                </div>
+              )}
+              {activeTab === 4 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Residence</h3>
+                    <p>No residence data recorded for this client.</p>
+                  </div>
+                </div>
+              )}
+              {activeTab === 5 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>KYC</h3>
+                    <dl>
+                      <dt>KYC status</dt><dd>{client.kycStatus}</dd>
+                      <dt>National ID</dt><dd>{client.nationalId ?? 'N/A'}</dd>
+                      <dt>Phone verified</dt><dd>{client.phoneVerified ? 'Yes' : 'No'}</dd>
+                      <dt>Email verified</dt><dd>{client.emailVerified ? 'Yes' : 'No'}</dd>
+                    </dl>
+                  </div>
+                </div>
+              )}
+              {activeTab === 6 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Income</h3>
+                    <p>No income data recorded for this client.</p>
+                  </div>
+                </div>
+              )}
+              {activeTab === 7 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Assets</h3>
+                    <p>No asset data recorded for this client.</p>
+                  </div>
+                </div>
+              )}
+              {activeTab === 8 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Bank</h3>
+                    <p>No bank details recorded for this client.</p>
                   </div>
                 </div>
               )}
@@ -188,7 +252,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   )}
                 </div>
               )}
-              {activeTab > 0 && activeTab !== 2 && activeTab !== 9 && activeTab !== 10 && activeTab !== 11 && (
+              {activeTab > 0 && activeTab !== 1 && activeTab !== 2 && activeTab !== 3 && activeTab !== 4 && activeTab !== 5 && activeTab !== 6 && activeTab !== 7 && activeTab !== 8 && activeTab !== 9 && activeTab !== 10 && activeTab !== 11 && (
                 <p className="client-detail-empty">No data available for this section yet.</p>
               )}
             </div>
