@@ -36,6 +36,8 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [accounts, setAccounts] = useState<{ savings: unknown[]; loans: unknown[] }>({ savings: [], loans: [] });
   const [history, setHistory] = useState<unknown[]>([]);
   const [auditEvents, setAuditEvents] = useState<unknown[]>([]);
+  const [branchName, setBranchName] = useState<string | null>(null);
+  const [managerName, setManagerName] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -51,6 +53,18 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         if (!data.ok) throw new Error('Failed');
         const json = await data.json();
         setClient(json);
+        if (json.branchId) {
+          fetch(`/api/settings/branches/${json.branchId}`, { credentials: 'include', signal: controller.signal })
+            .then(r => r.ok ? r.json() : null)
+            .then(b => { if (b) setBranchName(b.name ?? b.branchName ?? json.branchId); })
+            .catch(() => {});
+        }
+        if (json.clientManagerUserId) {
+          fetch(`/api/settings/users/${json.clientManagerUserId}`, { credentials: 'include', signal: controller.signal })
+            .then(r => r.ok ? r.json() : null)
+            .then(u => { if (u) setManagerName(u.fullName ?? u.name ?? json.clientManagerUserId); })
+            .catch(() => {});
+        }
         setLoading(false);
       } catch {
         if (controller.signal.aborted) return;
@@ -124,10 +138,10 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Membership details</h3>
                     <dl>
                       <dt>Member ID</dt><dd>{client.memberNo ?? 'N/A'}</dd>
-                      <dt>Client Manager</dt><dd>{client.clientManagerUserId ?? 'N/A'}</dd>
+                      <dt>Client Manager</dt><dd>{managerName ?? client.clientManagerUserId ?? 'N/A'}</dd>
                       <dt>Type</dt><dd>{client.clientType}</dd>
                       <dt>Reference Number</dt><dd>{client.referenceNo}</dd>
-                      <dt>Branch Name</dt><dd>{client.branchId ?? 'N/A'}</dd>
+                      <dt>Branch Name</dt><dd>{branchName ?? client.branchId ?? 'N/A'}</dd>
                       <dt>Policy</dt><dd>{client.membershipPolicyId ?? 'N/A'}</dd>
                       <dt>Date Of Joining</dt><dd>{client.joinedAt ? new Date(client.joinedAt).toLocaleDateString() : 'N/A'}</dd>
                       <dt>Group Name</dt><dd>{client.groupId ?? 'N/A'}</dd>
