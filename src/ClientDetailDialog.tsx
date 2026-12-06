@@ -14,10 +14,12 @@ type ClientDetail = {
   kycStatus: string;
   memberNo: string | null;
   groupId: string | null;
-  clientManagerUserId: string | null;
   joinedAt: string;
   phoneVerified: boolean;
   emailVerified: boolean;
+  clientManagerUserId: string | null;
+  branchId: string | null;
+  profileJson: string | null;
 };
 
 type Props = { clientId: string; onClose: () => void };
@@ -30,10 +32,10 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
+  // keyboardFocus removed - not used
   const [accounts, setAccounts] = useState<{ savings: unknown[]; loans: unknown[] }>({ savings: [], loans: [] });
   const [history, setHistory] = useState<unknown[]>([]);
   const [auditEvents, setAuditEvents] = useState<unknown[]>([]);
-  const [keyboardFocus, setKeyboardFocus] = useState(true);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -66,8 +68,8 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
       (async () => {
         try {
           const [savingsRes, loansRes] = await Promise.all([
-            fetch(`/api/access/savings-accounts?clientId=${clientId}`, { credentials: 'include', signal: controller.signal }),
-            fetch(`/api/access/loans?clientId=${clientId}`, { credentials: 'include', signal: controller.signal }),
+            fetch(`/api/access/savings-accounts`, { credentials: 'include', signal: controller.signal }),
+            fetch(`/api/loans?clientId=${clientId}`, { credentials: 'include', signal: controller.signal }),
           ]);
           const savings = savingsRes.ok ? await savingsRes.json() : [];
           const loans = loansRes.ok ? await loansRes.json() : [];
@@ -75,7 +77,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         } catch { /* ignore */ }
       })();
     }
-    if (activeTab === 10 || activeTab === 11) {
+    if (activeTab === 9 || activeTab === 10 || activeTab === 11) {
       (async () => {
         try {
           const res = await fetch(`/api/transactions?clientId=${clientId}`, { credentials: 'include', signal: controller.signal });
@@ -83,7 +85,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         } catch { /* ignore */ }
       })();
     }
-    if (activeTab === 9) {
+    if (activeTab === 8) {
       (async () => {
         try {
           const res = await fetch(`/api/clients/${clientId}/audit-events`, { credentials: 'include', signal: controller.signal });
@@ -98,10 +100,9 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     closeDialogWithMotion(dialogRef.current, onClose);
   }
 
+
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog client-detail-dialog${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-detail-title"
-      onPointerDownCapture={() => setKeyboardFocus(false)}
-      onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
+    <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" aria-labelledby="client-detail-title"
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
       <div className="client-preview-header">
         <h2 id="client-detail-title">{client?.fullName ?? 'Client details'}</h2>
@@ -130,6 +131,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       <dt>Type</dt><dd>{client.clientType}</dd>
                       <dt>Date of joining</dt><dd>{client.joinedAt ? new Date(client.joinedAt).toLocaleDateString() : 'N/A'}</dd>
                       <dt>Group ID</dt><dd>{client.groupId ?? 'N/A'}</dd>
+                      <dt>Client manager</dt><dd>{client.clientManagerUserId ?? 'N/A'}</dd>
                     </dl>
                   </div>
                   <div className="client-detail-section">
@@ -156,6 +158,22 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Users</h3>
                     <p>Client manager: {client.clientManagerUserId ?? 'N/A'}</p>
                     <p>No separate user accounts linked to this client.</p>
+                  </div>
+                </div>
+              )}
+              {activeTab === 2 && (
+                <div className="client-detail-summary">
+                  <div className="client-detail-section">
+                    <h3>Savings accounts</h3>
+                    {accounts.savings.length === 0 ? <p>No savings accounts.</p> : (
+                      <ul>{accounts.savings.map((a) => <li key={(a as { id?: string }).id ?? String(Math.random())}>{(a as { accountNumber?: string; status?: string }).accountNumber ?? 'N/A'} - {(a as { accountNumber?: string; status?: string }).status ?? 'N/A'}</li>)}</ul>
+                    )}
+                  </div>
+                  <div className="client-detail-section">
+                    <h3>Loan accounts</h3>
+                    {accounts.loans.length === 0 ? <p>No loan accounts.</p> : (
+                      <ul>{accounts.loans.map((l) => <li key={(l as { id?: string }).id ?? String(Math.random())}>{(l as { accountNumber?: string; status?: string }).accountNumber ?? 'N/A'} - {(l as { accountNumber?: string; status?: string }).status ?? 'N/A'}</li>)}</ul>
+                    )}
                   </div>
                 </div>
               )}
@@ -212,22 +230,6 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </div>
                 </div>
               )}
-              {activeTab === 2 && (
-                <div className="client-detail-summary">
-                  <div className="client-detail-section">
-                    <h3>Savings accounts</h3>
-                    {accounts.savings.length === 0 ? <p>No savings accounts.</p> : (
-                      <ul>{accounts.savings.map((a) => <li key={(a as { id?: string }).id ?? (a as { accountNumber?: string }).accountNumber}>{(a as { accountNumber?: string; status?: string }).accountNumber ?? 'N/A'} - {(a as { accountNumber?: string; status?: string }).status ?? 'N/A'}</li>)}</ul>
-                    )}
-                  </div>
-                  <div className="client-detail-section">
-                    <h3>Loan accounts</h3>
-                    {accounts.loans.length === 0 ? <p>No loan accounts.</p> : (
-                      <ul>{accounts.loans.map((l) => <li key={(l as { id?: string }).id ?? (l as { accountNumber?: string }).accountNumber}>{(l as { accountNumber?: string; status?: string }).accountNumber ?? 'N/A'} - {(l as { accountNumber?: string; status?: string }).status ?? 'N/A'}</li>)}</ul>
-                    )}
-                  </div>
-                </div>
-              )}
               {activeTab === 9 && (
                 <div className="client-detail-summary">
                   <h3>Verification history</h3>
@@ -251,9 +253,6 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <ul>{history.map((t) => <li key={(t as { id?: string }).id ?? (t as { number?: string }).number}>{(t as { number?: string; type?: string; status?: string }).number ?? 'N/A'} - {(t as { number?: string; type?: string; status?: string }).type ?? 'N/A'} - {(t as { number?: string; type?: string; status?: string }).status ?? 'N/A'}</li>)}</ul>
                   )}
                 </div>
-              )}
-              {activeTab > 0 && activeTab !== 1 && activeTab !== 2 && activeTab !== 3 && activeTab !== 4 && activeTab !== 5 && activeTab !== 6 && activeTab !== 7 && activeTab !== 8 && activeTab !== 9 && activeTab !== 10 && activeTab !== 11 && (
-                <p className="client-detail-empty">No data available for this section yet.</p>
               )}
             </div>
           </>
