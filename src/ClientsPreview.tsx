@@ -19,6 +19,10 @@ type Client = {
   referenceNo: string;
   phone: string | null;
   email: string | null;
+  nationalId?: string | null;
+  kycStatus?: string | null;
+  joinedAt?: string | null;
+  groupId?: string | null;
 };
 
 const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID', 'Type', 'Phone number', 'Email address', 'Status', 'KYC status', 'Date of joining', 'Group name'] as const;
@@ -185,14 +189,14 @@ export default function ClientsPreview() {
                       {colVisible('Member ID') && <td>{c.memberNo || '—'}</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
-                      {colVisible('National ID') && <td>Not displayed</td>}
+                      {colVisible('National ID') && <td>{c.nationalId ?? '—'}</td>}
                       {colVisible('Type') && <td>{c.clientType}</td>}
                       {colVisible('Phone number') && <td>{c.phone ?? '—'}</td>}
                       {colVisible('Email address') && <td>{c.email ?? '—'}</td>}
                       {colVisible('Status') && <td>{c.status}</td>}
-                      {colVisible('KYC status') && <td>Not displayed</td>}
-                      {colVisible('Date of joining') && <td>Not displayed</td>}
-                      {colVisible('Group name') && <td>Not displayed</td>}
+                      {colVisible('KYC status') && <td>{c.kycStatus ?? '—'}</td>}
+                      {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : '—'}</td>}
+                      {colVisible('Group name') && <td>{c.groupId ?? '—'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
                     </tr>
                   );
