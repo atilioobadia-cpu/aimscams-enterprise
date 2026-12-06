@@ -2,26 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 
-function maskNationalId(value: string): string {
-  if (value.length <= 5) return value;
-  const prefix = value.slice(0, 3);
-  const suffix = value.slice(-2);
-  const stars = '*'.repeat(value.length - 5);
-  return `${prefix}${stars}${suffix}`;
-}
-
-function maskEmail(value: string): string {
-  const atIndex = value.indexOf('@');
-  if (atIndex < 0) return maskNationalId(value);
-  const local = value.slice(0, atIndex);
-  const domain = value.slice(atIndex);
-  if (local.length <= 5) return value;
-  const prefix = local.slice(0, 3);
-  const suffix = local.slice(-2);
-  const stars = '*'.repeat(local.length - 5);
-  return `${prefix}${stars}${suffix}${domain}`;
-}
-
 type ClientDetail = {
   id: string;
   fullName: string;
@@ -117,14 +97,14 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <dl>
                       <dt>Phone number</dt><dd>{client.phone ?? 'N/A'}</dd>
                       <dt>Phone verified</dt><dd>{client.phoneVerified ? 'Yes' : 'No'}</dd>
-                      <dt>Email address</dt><dd>{client.email ? maskEmail(client.email) : 'N/A'}</dd>
+                      <dt>Email address</dt><dd>{client.email ?? 'N/A'}</dd>
                       <dt>Email verified</dt><dd>{client.emailVerified ? 'Yes' : 'No'}</dd>
                     </dl>
                   </div>
                   <div className="client-detail-section">
                     <h3>Personal details</h3>
                     <dl>
-                      <dt>National ID</dt><dd>{client.nationalId ? maskNationalId(client.nationalId) : 'N/A'}</dd>
+                      <dt>National ID</dt><dd>{client.nationalId ?? 'N/A'}</dd>
                       <dt>KYC status</dt><dd>{client.kycStatus}</dd>
                     </dl>
                   </div>
