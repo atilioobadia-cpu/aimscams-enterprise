@@ -87,7 +87,8 @@ await using (var connection = new NpgsqlConnection(admin))
         GRANT CONNECT ON DATABASE aimscams_enterprise_test TO "{operatorRole}";
         GRANT USAGE ON SCHEMA "{schema}" TO "{operatorRole}";
         GRANT SELECT, INSERT ON "{schema}"."AspNetUsers", "{schema}"."AspNetRoles",
-            "{schema}"."AspNetUserRoles", "{schema}"."BootstrapRecords" TO "{operatorRole}";
+            "{schema}"."AspNetUserRoles", "{schema}"."BootstrapRecords",
+            "{schema}"."RoleAccessGrants" TO "{operatorRole}";
         GRANT UPDATE ON "{schema}"."AspNetUsers" TO "{operatorRole}";
         """;
     await command.ExecuteNonQueryAsync();
@@ -115,7 +116,8 @@ await using (var connection = new NpgsqlConnection(admin))
     command.CommandText = $"""
         GRANT USAGE ON SCHEMA "{interactiveSchema}" TO "{operatorRole}";
         GRANT SELECT, INSERT ON "{interactiveSchema}"."AspNetUsers", "{interactiveSchema}"."AspNetRoles",
-            "{interactiveSchema}"."AspNetUserRoles", "{interactiveSchema}"."BootstrapRecords" TO "{operatorRole}";
+            "{interactiveSchema}"."AspNetUserRoles", "{interactiveSchema}"."BootstrapRecords",
+            "{interactiveSchema}"."RoleAccessGrants" TO "{operatorRole}";
         GRANT UPDATE ON "{interactiveSchema}"."AspNetUsers" TO "{operatorRole}";
         """;
     await command.ExecuteNonQueryAsync();
