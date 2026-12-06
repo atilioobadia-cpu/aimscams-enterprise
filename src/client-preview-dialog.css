@@ -122,6 +122,12 @@
 .client-detail-section dt { background: var(--color-surface-2); color: var(--color-text); font-weight: 600; }
 .client-detail-section dd { color: var(--color-text); }
 .client-detail-empty { color: var(--color-text-muted); font-size: 13px; padding: 12px 0; }
+.client-detail-content table { width: 100%; border-collapse: collapse; font-size: var(--font-size-small); margin: 8px 0; }
+.client-detail-content th, .client-detail-content td { padding: 6px 10px; border: 1px solid var(--color-border); text-align: left; }
+.client-detail-content th { background: var(--color-surface-3); font-weight: 600; color: var(--color-text); }
+.client-detail-content td { color: var(--color-text); }
+.client-detail-content tr:hover td { background: var(--color-hover); }
+.client-detail-content button { margin: 2px 4px; padding: 3px 8px; font-size: var(--font-size-small); cursor: pointer; }
 
 @media (max-width: 700px) {
   .client-preview-fields { grid-template-columns: 1fr; }
