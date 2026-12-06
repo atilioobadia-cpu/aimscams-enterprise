@@ -62,3 +62,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Equal calendar columns keep weekday headers aligned with every date cell. */
+.holiday-calendar-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.holiday-calendar-grid col {
+  width: 14.285714%;
+}
+
+.holiday-calendar-grid th,
+.holiday-calendar-grid td {
+  width: 14.285714%;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* Compact searchable lookups still need a visible keyboard focus indicator. */
+.policy-inline-select > div:focus-within {
+  outline: 2px solid rgb(8 123 181);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}

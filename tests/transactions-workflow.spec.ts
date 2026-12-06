@@ -7,7 +7,7 @@ import {
   transactionFixture,
 } from './helpers/transaction-fixtures';
 
-test('loan repayment offers only active or disbursed loan accounts', async ({ page }) => {
+test('loan repayment offers active, disbursed, and delinquent loan accounts', async ({ page }) => {
   await mockSignedIn(page);
   await page.route((url) => url.pathname === '/api/access/loan-accounts', (route) => route.fulfill({ json: [
     { id: 'loan-new', accountNumber: 'LN-NEW', memberName: 'Synthetic not disbursed', productName: 'Business loan', status: 'NEW' },
@@ -25,9 +25,10 @@ test('loan repayment offers only active or disbursed loan accounts', async ({ pa
   const account = dialog.getByRole('combobox', { name: 'Search account' });
   await account.click();
   const options = dialog.locator('ul li');
-  await expect(options).toHaveCount(2);
+  await expect(options).toHaveCount(3);
   await expect(options).toHaveText([
     /Synthetic active/,
+    /Synthetic delinquent/,
     /Synthetic disbursed/,
   ]);
 });

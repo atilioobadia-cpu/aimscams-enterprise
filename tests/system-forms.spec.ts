@@ -21,6 +21,7 @@ const loanProduct = {
   maximumLoanAmount: 1000000,
   interestRate: 12,
   interestRateType: 'Fixed',
+  interestRatePeriod: 'Month',
   tenureMin: 1,
   tenureMax: 12,
   tenureUnit: 'Months',
@@ -310,6 +311,8 @@ test.describe('System form coverage', () => {
     await mockSignedIn(page);
     await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
       route.fulfill({ json: [{ id: 'income-ledger-1', code: 'INC-001', name: 'Synthetic fee income' }] }));
+    await page.route((url) => url.pathname === '/api/settings/loan-provisioning-rules', (route) =>
+      route.fulfill({ json: [] }));
 
     await page.route((url) => url.pathname === '/api/settings/loan-products', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: loanList });
@@ -324,6 +327,7 @@ test.describe('System form coverage', () => {
     await expect(createForm).toBeVisible();
     await createForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic e2e loan product');
     await choosePopupOption(page, 'Status', 'Active');
+    await choosePopupOption(page, 'Interest Rate Period', 'Month');
     await createForm.getByRole('textbox', { name: 'Loan Type', exact: true }).fill('Synthetic');
     await createForm.getByRole('spinbutton', { name: 'Minimum Loan Amount', exact: true }).fill('100000');
     await createForm.getByRole('spinbutton', { name: 'Maximum Loan Amount', exact: true }).fill('500000');
@@ -789,23 +793,27 @@ test.describe('Product setup coverage', () => {
     expect(String(updatedBody?.endDate ?? '')).not.toBe('');
   });
 
-  test('loan provisioning form uses the documented name and active checkbox', async ({ page }) => {
+  test('loan provisioning workspace exposes the approved rule configuration form', async ({ page }) => {
     await mockSignedIn(page);
 
     await page.goto('/settings/products');
     await page.getByRole('tab', { name: 'Loan provisioning' }).click();
-    await expect(page.getByText('No data available.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Institution provisioning rules' })).toBeVisible();
+    await expect(page.getByText('No provisioning rules are configured.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add new' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add new' });
-    await expect(dialog.getByRole('textbox', { name: /^Provisioning name/ })).toBeVisible();
-    await expect(dialog.getByRole('checkbox', { name: 'Active' })).toBeChecked();
-
-    await dialog.getByRole('textbox', { name: /^Provisioning name/ }).fill('Synthetic provisioning');
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await expect(page.getByRole('cell', { name: 'Synthetic provisioning', exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Active', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add provisioning rule' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Rule code *' })).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Name *' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Provisioning rule status/ })).toContainText('Active');
+    await expect(dialog.getByRole('combobox', { name: /Provisioning measurement basis/ })).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Category *' })).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: 'Days from *' })).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: 'Provision rate (%) *' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Category 1 liability ledger/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Category 1 expense ledger/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Category 1 recovery income ledger/ })).toBeVisible();
   });
 
   test('loan product view groups fields under documented section headings', async ({ page }) => {

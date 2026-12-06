@@ -232,7 +232,7 @@ test('dashboard remains within viewport in each view', async ({ page }) => {
 test('dashboard has no banned strings and no removed chart identifiers in UI', async ({ page }) => {
   await mockSignedIn(page);
   await page.goto('/dashboard');
-  const body = await page.content();
+  const body = await page.locator('body').textContent();
   for (const text of bannedTexts) {
     expect(body).not.toContain(text);
   }
