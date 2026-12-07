@@ -7,11 +7,14 @@ export default defineConfig({
     watch: {
       ignored: ['**/backend/bin/**', '**/backend/obj/**'],
     },
+    // Ephemeral Cloudflare quick tunnels use *.trycloudflare.com hostnames.
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': 'http://127.0.0.1:5042',
     },
   },
   preview: {
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': 'http://127.0.0.1:5042',
     },
