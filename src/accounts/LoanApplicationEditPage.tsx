@@ -57,11 +57,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const close = () => { if (onClose) onClose(); else window.history.back(); };
   const { show } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -72,6 +67,14 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [status, setStatus] = useState('');
   const [stage, setStage] = useState('');
   const [activeTab, setActiveTab] = useState(0);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      try { dialog.showModal(); } catch { /* ignore */ }
+    }
+    return () => { if (dialog?.open) dialog.close(); };
+  }, [loading, data]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
