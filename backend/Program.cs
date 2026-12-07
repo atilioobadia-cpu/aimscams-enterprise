@@ -2418,18 +2418,48 @@ app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContex
     }
     var previousStatus = existing.Status;
     var previousStage = existing.Stage;
-    existing.Status = "Approved";
-    existing.Stage = "Approved";
-    existing.UpdatedAt = DateTimeOffset.UtcNow;
-    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = "Sanctions & Approval", Decision = "Approved", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
-    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-approved", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
-    var (account, error) = await loans.CreateFromApprovedApplicationAsync(user.InstitutionId, id, user.Id, cancellationToken);
-    if (account is null)
+
+    // Advance through the four review stages; only the final stage (Sanctions & Approval) books the loan.
+    string nextStage;
+    bool finalApproval;
+    if (string.Equals(existing.Stage, "KYC & Documentation", StringComparison.OrdinalIgnoreCase))
+        nextStage = "Guarantor & Collateral";
+    else if (string.Equals(existing.Stage, "Guarantor & Collateral", StringComparison.OrdinalIgnoreCase))
+        nextStage = "Eligibility & Credit Verification";
+    else if (string.Equals(existing.Stage, "Eligibility & Credit Verification", StringComparison.OrdinalIgnoreCase))
+        nextStage = "Sanctions & Approval";
+    else if (string.Equals(existing.Stage, "Sanctions & Approval", StringComparison.OrdinalIgnoreCase))
+    { nextStage = "Approved"; finalApproval = true; }
+    else
+        return Results.BadRequest(new { message = "Application is not in an approvable stage." });
+
+    finalApproval = nextStage == "Approved";
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = previousStage, Decision = "Approved", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
+    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-stage-approved", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
+
+    if (finalApproval)
     {
-        existing.Status = previousStatus;
-        existing.Stage = previousStage;
-        db.Entry(existing).State = EntityState.Unchanged;
-        return Results.BadRequest(new { message = error });
+        existing.Status = "Approved";
+        existing.Stage = "Approved";
+        existing.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        var (account, error) = await loans.CreateFromApprovedApplicationAsync(user.InstitutionId, id, user.Id, cancellationToken);
+        if (account is null)
+        {
+            existing.Status = previousStatus;
+            existing.Stage = previousStage;
+            db.Entry(existing).State = EntityState.Unchanged;
+            return Results.BadRequest(new { message = error });
+        }
+        return Results.NoContent();
+    }
+    else
+    {
+        existing.Stage = nextStage;
+        existing.Status = "Pending";
+        existing.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.NoContent();
     }
     return Results.NoContent();
 }).RequireAuthorization();
