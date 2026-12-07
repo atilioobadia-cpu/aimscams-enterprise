@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Building2, MoreVertical, Pencil, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
+import { MoreVertical, Pencil, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
@@ -8,7 +8,6 @@ import { DataGrid, type Column } from '../ui/DataGrid';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { ActionButton } from '../ui/ActionButton';
-import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { deleteBranch, listBranches, type Branch } from './branches';
@@ -19,7 +18,7 @@ import './branches.css';
 type BranchStatusFilter = '' | 'open' | 'closed';
 
 const statusOptions = [
-  { value: '', label: 'All statuses' },
+  { value: '', label: 'All' },
   { value: 'open', label: 'Open' },
   { value: 'closed', label: 'Closed' },
 ] as const;
@@ -320,11 +319,29 @@ export default function BranchListPage() {
       />
 
       <section className="shell-panel branches-panel" aria-label="Branch register">
-        <div className="clients-filters accounts-list-filters branch-list-filters">
-          <label className="clients-search accounts-search"><span className="visually-hidden">Search branches</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" value={search} placeholder="Search branches" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
-          <PopupSelect ariaLabel="Branch status filter" label="Status" value={status} options={statusOptions} onChange={(value) => { setStatus(value as BranchStatusFilter); setPage(1); }} floatingMenu />
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters} disabled={!hasFilters}>Clear filters</ActionButton>
-          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((current) => !current)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="branch-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+        <div className="branch-list-filters">
+          <div className="branch-filter-fields">
+            <label className="branch-filter-search">
+              <span className="branch-filter-label">Search</span>
+              <span className="branch-filter-search-control"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search branches" value={search} placeholder="Search branches" onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span>
+            </label>
+            <fieldset className="branch-filter-status">
+              <legend className="visually-hidden">Branch status filter</legend>
+              <span className="branch-filter-label" aria-hidden="true">Status</span>
+              <div className="branch-filter-options">
+                {statusOptions.map((option) => (
+                  <label key={option.value}>
+                    <input type="radio" name="branch-status-filter" value={option.value} checked={status === option.value} onChange={() => { setStatus(option.value); setPage(1); }} />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
+          <div className="branch-filter-actions">
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters} disabled={!hasFilters}>Clear filters</ActionButton>
+            <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((current) => !current)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="branch-columns"><TableColumnsSplit size={16} aria-hidden="true" /></button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="branch-columns">
           {columns.map((column) => <label key={String(column.key)} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(String(column.key))} onChange={() => setVisibleColumns((current) => { const next = new Set(current); const key = String(column.key); if (next.has(key)) next.delete(key); else next.add(key); return next; })} />{column.header}</label>)}
@@ -356,14 +373,6 @@ export default function BranchListPage() {
         )}
       </section>
 
-      {!loading && !error && !forbidden && filtered.length === 0 && canCreate && !hasFilters && (
-        <p className="branch-empty-action">
-          <Link className="button-primary" to="/settings/branch/add">
-            <Plus size={14} aria-hidden="true" />
-            Add branch
-          </Link>
-        </p>
-      )}
 
       <Modal
         title="Branch details"
@@ -402,10 +411,6 @@ export default function BranchListPage() {
         <p>Delete branch {pendingDelete?.name}? The default branch cannot be deleted, and branches linked to users, clients, tellers, or loans are protected.</p>
       </Modal>
 
-      <p className="branch-hint">
-        <Building2 size={14} aria-hidden="true" />
-        The default branch is listed first. Branch codes are optional.
-      </p>
     </>
   );
 }

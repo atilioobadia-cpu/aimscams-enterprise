@@ -1,0 +1,307 @@
+import { apiGet, apiGetBlob, apiRequest, apiSend } from './client';
+
+export type TransactionStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'POSTED' | 'REJECTED' | 'REVERSED';
+
+export type TransactionView = {
+  id: string;
+  institutionId: string;
+  branchId: string | null;
+  number: string;
+  type: string;
+  category: string;
+  status: TransactionStatus;
+  amountMinorUnits: number;
+  currency: string;
+  feeMinorUnits: number;
+  taxMinorUnits: number;
+  reference: string;
+  narration: string;
+  valueDate: string;
+  sourceReference: string;
+  makerUserId: string;
+  checkerUserId: string | null;
+  postedAt: string | null;
+  reversalOfId: string | null;
+  reversedById: string | null;
+  createdAt: string;
+};
+
+export type PostingLineInput = {
+  ledgerId: string;
+  debitMinorUnits: number;
+  creditMinorUnits: number;
+  component?: string;
+};
+
+export type LoanPostingInput = {
+  loanAccountId: string;
+  operation: 'DISBURSEMENT' | 'REPAYMENT' | 'PROVISION' | 'PROVISION_RELEASE' |
+    'ACCRUE_INTEREST' | 'NON_ACCRUAL' | 'ACCRUAL_RESTORE' | 'WRITE_OFF' | 'RECOVERY';
+  principalMinorUnits: number;
+  interestMinorUnits: number;
+  chargesMinorUnits: number;
+  penaltiesMinorUnits: number;
+  managementFeeMinorUnits: number;
+  recoveryNoticeId?: string;
+};
+
+export type LoanRepaymentQuote = {
+  loanAccountId: string;
+  amountMinorUnits: number;
+  principalMinorUnits: number;
+  interestMinorUnits: number;
+  chargesMinorUnits: number;
+  penaltiesMinorUnits: number;
+  valueDate: string;
+};
+
+export type CreateTransactionRequest = {
+  type: string;
+  category: string;
+  amountMinorUnits: number;
+  currency: string;
+  feeMinorUnits: number;
+  taxMinorUnits: number;
+  reference: string;
+  narration: string;
+  valueDate: string;
+  sourceReference: string;
+  idempotencyKey: string;
+  lines: PostingLineInput[];
+  loanPosting?: LoanPostingInput;
+};
+
+export type PostingOption = {
+  id: string;
+  code: string;
+  name: string;
+  groupType: string;
+};
+
+export type CashBankOption = {
+  id: string;
+  accountNumber: string;
+  name: string;
+  type: string;
+  accountCode: string;
+};
+
+export type TaxOption = {
+  id: string;
+  code: string;
+  name: string;
+  percentage: number;
+  components: { name: string; code: string; ledgerCode: string }[];
+};
+
+export type PostingOptions = {
+  ledgers: PostingOption[];
+  cashBankAccounts: CashBankOption[];
+  taxRates: TaxOption[];
+  interBranchLedgerId: string | null;
+};
+
+export type JournalLineView = {
+  id: string;
+  entryNumber: string;
+  transactionNumber: string;
+  transactionType: string;
+  postingDate: string;
+  ledgerCode: string;
+  ledgerName: string;
+  debitMinorUnits: number;
+  creditMinorUnits: number;
+  component: string | null;
+  memo: string;
+};
+
+export type LedgerBalanceView = {
+  ledgerId: string;
+  ledgerCode: string;
+  ledgerName: string;
+  debitMinorUnits: number;
+  creditMinorUnits: number;
+  netMinorUnits: number;
+  journalNetMinorUnits: number;
+  varianceMinorUnits: number;
+};
+
+export type ImportRowView = {
+  id: string;
+  rowNumber: number;
+  sourceReference: string;
+  type: string;
+  category: string;
+  amountMinorUnits: number;
+  currency: string;
+  debitLedgerCode: string;
+  creditLedgerCode: string;
+  valueDate: string;
+  reference: string;
+  narration: string;
+  feeMinorUnits: number;
+  taxMinorUnits: number;
+  status: string;
+  errors: string[];
+  transactionId: string | null;
+};
+
+export type ImportBatchStatus = 'PREVIEW' | 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'FAILED';
+
+export type ImportBatchView = {
+  id: string;
+  fileName: string;
+  reference: string;
+  status: ImportBatchStatus;
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  importedRows: number;
+  createdAt: string;
+  completedAt: string | null;
+  errors: string[];
+  rows: ImportRowView[];
+};
+
+export function newIdempotencyKey(prefix: string): string {
+  const random = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${random}`;
+}
+
+export function transactionQuery(options: {
+  search?: string;
+  status?: string;
+  type?: string;
+  take?: number;
+} = {}): string {
+  const params = new URLSearchParams();
+  if (options.search?.trim()) params.set('search', options.search.trim());
+  if (options.status?.trim()) params.set('status', options.status.trim());
+  if (options.type?.trim()) params.set('type', options.type.trim());
+  if (options.take && options.take > 0) params.set('take', String(options.take));
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export function getPostingOptions(signal?: AbortSignal): Promise<PostingOptions> {
+  return apiGet<PostingOptions>('/api/transactions/posting-options', signal);
+}
+
+export function getLoanRepaymentQuote(options: {
+  loanAccountId: string;
+  amountMinorUnits: number;
+  valueDate: string;
+}, signal?: AbortSignal): Promise<LoanRepaymentQuote> {
+  const params = new URLSearchParams({
+    loanAccountId: options.loanAccountId,
+    amountMinorUnits: String(options.amountMinorUnits),
+    valueDate: options.valueDate,
+  });
+  return apiGet<LoanRepaymentQuote>(`/api/transactions/loan-repayment-quote?${params.toString()}`, signal);
+}
+
+export function createTransaction(input: CreateTransactionRequest): Promise<TransactionView> {
+  return apiSend<TransactionView>('POST', '/api/transactions', input);
+}
+
+export function submitTransaction(id: string): Promise<TransactionView> {
+  return apiSend<TransactionView>('POST', `/api/transactions/${id}/submit`);
+}
+
+export function approveTransaction(id: string, reason: string): Promise<TransactionView> {
+  return apiSend<TransactionView>('POST', `/api/transactions/${id}/approve`, { reason });
+}
+
+export function rejectTransaction(id: string, reason: string): Promise<TransactionView> {
+  return apiSend<TransactionView>('POST', `/api/transactions/${id}/reject`, { reason });
+}
+
+export function reverseTransaction(id: string, reason: string, idempotencyKey: string): Promise<TransactionView> {
+  return apiSend<TransactionView>('POST', `/api/transactions/${id}/reverse`, { reason, idempotencyKey });
+}
+
+export function listTransactions(options: Parameters<typeof transactionQuery>[0] = {}): Promise<TransactionView[]> {
+  return apiGet<TransactionView[]>(`/api/transactions${transactionQuery(options)}`);
+}
+
+export function listPendingApprovalTransactions(): Promise<TransactionView[]> {
+  return apiGet<TransactionView[]>('/api/transactions/requests');
+}
+
+export function getJournalLines(options: {
+  ledgerId?: string;
+  transactionId?: string;
+  from?: string;
+  to?: string;
+  take?: number;
+} = {}): Promise<JournalLineView[]> {
+  const params = new URLSearchParams();
+  if (options.ledgerId) params.set('ledgerId', options.ledgerId);
+  if (options.transactionId) params.set('transactionId', options.transactionId);
+  if (options.from) params.set('from', options.from);
+  if (options.to) params.set('to', options.to);
+  params.set('take', String(options.take ?? 500));
+  return apiGet<JournalLineView[]>(`/api/accounting/journal-lines?${params.toString()}`);
+}
+
+export function getReconciliation(): Promise<LedgerBalanceView[]> {
+  return apiGet<LedgerBalanceView[]>('/api/accounting/reconciliation');
+}
+
+export function listImportBatches(options: { status?: string; take?: number } = {}): Promise<ImportBatchView[]> {
+  const params = new URLSearchParams();
+  if (options.status) params.set('status', options.status);
+  params.set('take', String(options.take ?? 100));
+  return apiGet<ImportBatchView[]>(`/api/imports/transactions?${params.toString()}`);
+}
+
+export function getImportBatch(id: string): Promise<ImportBatchView> {
+  return apiGet<ImportBatchView>(`/api/imports/transactions/${id}`);
+}
+
+export function uploadTransactionImport(file: File): Promise<ImportBatchView> {
+  const body = new FormData();
+  body.append('file', file);
+  return apiRequest<ImportBatchView>('/api/imports/transactions', { method: 'POST', body });
+}
+
+export type ImportRowUpdate = {
+  sourceReference: string;
+  type: string;
+  category: string;
+  amountMinorUnits: number;
+  currency: string;
+  debitLedgerCode: string;
+  creditLedgerCode: string;
+  valueDate: string;
+  reference: string;
+  narration: string;
+  feeMinorUnits: number;
+  taxMinorUnits: number;
+};
+
+export function updateImportRow(batchId: string, rowId: string, input: ImportRowUpdate): Promise<ImportBatchView> {
+  return apiSend<ImportBatchView>('PATCH', `/api/imports/transactions/${batchId}/rows/${rowId}`, input);
+}
+
+export function executeTransactionImport(id: string): Promise<ImportBatchView> {
+  return apiSend<ImportBatchView>('POST', `/api/imports/transactions/${id}/execute`);
+}
+
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadTransactionTemplate(): Promise<void> {
+  const blob = await apiGetBlob('/api/imports/transactions/template');
+  saveBlob(blob, 'transaction-import-template.csv');
+}

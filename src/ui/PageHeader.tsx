@@ -7,19 +7,30 @@ export type Crumb = {
 
 type PageHeaderProps = {
   title: string;
+  /** Retained for compatibility; route context is presented as a breadcrumb. */
   description?: string;
-  /** Retained for compatibility; compact page headers no longer render breadcrumbs. */
   trail?: Crumb[];
   actions?: ReactNode;
   meta?: ReactNode;
 };
 
-export function PageHeader({ title, description, actions, meta }: PageHeaderProps) {
+export function PageHeader({ title, trail, actions, meta }: PageHeaderProps) {
   return (
     <header className="ui-page-header">
       <div className="shell-heading">
         <div>
-          {description && <p className="shell-heading-description">{description}</p>}
+          {trail && trail.length > 0 && (
+            <nav className="ui-breadcrumbs" aria-label="Breadcrumb">
+              <ol>
+                {trail.map((crumb, index) => (
+                  <li key={crumb.label}>
+                    {index > 0 && <span className="ui-breadcrumb-separator" aria-hidden="true">›</span>}
+                    <span>{crumb.label}</span>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
           <h1>{title}</h1>
         </div>
         {meta}

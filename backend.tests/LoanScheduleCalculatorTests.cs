@@ -1,0 +1,261 @@
+using Aimscams.Enterprise.Api.Access;
+
+namespace Aimscams.Enterprise.Api.Tests;
+
+public class LoanScheduleCalculatorTests
+{
+    [Theory]
+    [InlineData("Days")]
+    [InlineData("Weeks")]
+    [InlineData("Months")]
+    public void Build_schedule_uses_the_saved_tenure_unit(string tenureUnit)
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = tenureUnit,
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment"
+        };
+        var disbursementDate = new DateOnly(2026, 1, 1);
+
+        var schedule = LoanScheduleCalculator.BuildSchedule(loan, disbursementDate, 100_003);
+
+        Assert.Equal(4, schedule.Count);
+        Assert.Equal(100_003, schedule.Sum(item => item.PrincipalDueMinorUnits));
+        Assert.All(schedule, item => Assert.True(item.PrincipalDueMinorUnits > 0));
+        Assert.True(schedule.Sum(item => item.InterestDueMinorUnits) > 0);
+        var expectedDates = tenureUnit switch
+        {
+            "Days" => new[] { new DateOnly(2026, 1, 2), new DateOnly(2026, 1, 3), new DateOnly(2026, 1, 4), new DateOnly(2026, 1, 5) },
+            "Weeks" => new[] { new DateOnly(2026, 1, 8), new DateOnly(2026, 1, 15), new DateOnly(2026, 1, 22), new DateOnly(2026, 1, 29) },
+            _ => new[] { new DateOnly(2026, 2, 1), new DateOnly(2026, 3, 1), new DateOnly(2026, 4, 1), new DateOnly(2026, 5, 1) }
+        };
+        Assert.Equal(expectedDates, schedule.Select(item => item.DueDate));
+    }
+
+    [Fact]
+    public void Build_schedule_rejects_unsupported_product_terms()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = "Quarter",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment"
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 100_003));
+    }
+
+    [Theory]
+    [InlineData("Year", "Fixed", 0)]
+    [InlineData("Month", "Variable", 0)]
+    [InlineData("Month", "Fixed", 1)]
+    public void Build_schedule_rejects_unconfigured_or_unsupported_terms(
+        string ratePeriod, string rateType, int gracePeriod)
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = rateType,
+            InterestRatePeriod = ratePeriod,
+            GracePeriod = gracePeriod,
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment"
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 100_003));
+    }
+
+    [Theory]
+    [InlineData("Cash", "On Due Date", false, false, false, false)]
+    [InlineData("Accrual", "On Disbursement", false, false, false, false)]
+    [InlineData("Accrual", "On Due Date", true, false, false, false)]
+    [InlineData("Accrual", "On Due Date", false, true, false, false)]
+    [InlineData("Accrual", "On Due Date", false, false, true, false)]
+    [InlineData("Accrual", "On Due Date", false, false, false, true)]
+    public void Build_schedule_rejects_saved_accrual_settings_it_does_not_process(
+        string configureType,
+        string accrualTerm,
+        bool afterMaturity,
+        bool recalculateOnRepayment,
+        bool recalculateOnAccrual,
+        bool hasCompounding)
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+            ConfigureType = configureType,
+            AccrualInterestCalculationTerm = accrualTerm,
+            AccrueInterestAfterMaturity = afterMaturity,
+            RecalculateInterestOnRepayment = recalculateOnRepayment,
+            RecalculateInterestOnAccrual = recalculateOnAccrual,
+            InterestCompoundingOn = hasCompounding ? "Monthly" : null
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 100_003));
+    }
+
+    [Fact]
+    public void Build_schedule_rejects_a_principal_cap_that_the_engine_does_not_apply()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+            CapOnPrincipalBorrowed = 75m
+        };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 100_003));
+    }
+
+    [Fact]
+    public void Four_week_monthly_rate_schedule_matches_the_approved_synthetic_example()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment"
+        };
+
+        var schedule = LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 100_007);
+
+        Assert.Equal(
+            [(24_623L, 903L), (24_930L, 596L), (25_127L, 399L), (25_327L, 200L)],
+            schedule.Select(item => (item.PrincipalDueMinorUnits, item.InterestDueMinorUnits)));
+        Assert.Equal(100_007, schedule.Sum(item => item.PrincipalDueMinorUnits));
+    }
+
+    [Fact]
+    public void Schedule_accrues_disbursement_and_due_dates_before_reducing_principal()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 1,
+            TenureUnit = "Days",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment"
+        };
+
+        var schedule = LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 30), 100_000);
+
+        Assert.Equal(new DateOnly(2026, 1, 31), schedule.Single().DueDate);
+        Assert.Equal(226, schedule.Single().InterestDueMinorUnits);
+    }
+
+    [Theory]
+    [InlineData(2026, 1, 1)]
+    [InlineData(2026, 1, 20)]
+    public void Schedule_rounds_each_calendar_month_total_once_after_daily_accrual(int year, int month, int dayOfMonth)
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 4,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment"
+        };
+        const long principal = 100_007;
+
+        var disbursementDate = new DateOnly(year, month, dayOfMonth);
+        var schedule = LoanScheduleCalculator.BuildSchedule(loan, disbursementDate, principal);
+
+        var outstanding = principal;
+        var installmentByDate = schedule.ToDictionary(item => item.DueDate);
+        var exactByMonth = new Dictionary<(int Year, int Month), decimal>();
+        for (var date = disbursementDate; date <= schedule[^1].DueDate; date = date.AddDays(1))
+        {
+            var key = (date.Year, date.Month);
+            exactByMonth[key] = exactByMonth.GetValueOrDefault(key) +
+                outstanding * 3.5m / 100m / DateTime.DaysInMonth(date.Year, date.Month);
+            if (installmentByDate.TryGetValue(date, out var installment))
+                outstanding -= installment.PrincipalDueMinorUnits;
+        }
+
+        var roundedCalendarMonthInterest = exactByMonth.Values.Sum(value =>
+            decimal.ToInt64(decimal.Round(value, 0, MidpointRounding.AwayFromZero)));
+        Assert.Equal(roundedCalendarMonthInterest,
+            schedule.Sum(item => item.InterestDueMinorUnits));
+    }
+
+    [Theory]
+    [InlineData("Charges, Interest and Principal", 10, 40)]
+    [InlineData("Principal, Interest and Charges", 50, 0)]
+    [InlineData("Interest, Principal and Charges", 10, 40)]
+    [InlineData("Interest, Principal", 10, 40)]
+    public void Allocate_repayment_respects_saved_strategy_order(
+        string strategy, long expectedPrincipal, long expectedInterest)
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installment = new LoanScheduleInstallment
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            LoanAccountId = Guid.NewGuid(),
+            Sequence = 1,
+            DueDate = dueDate,
+            PrincipalDueMinorUnits = 60,
+            InterestDueMinorUnits = 40,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment([installment], strategy, 50, dueDate);
+
+        Assert.Equal(expectedPrincipal, result.Principal);
+        Assert.Equal(expectedInterest, result.Interest);
+        Assert.Equal(50, result.Principal + result.Interest);
+    }
+
+    [Theory]
+    [InlineData("Charges, Charges and Principal")]
+    [InlineData("Interest, Fees and Principal")]
+    [InlineData("")]
+    public void Parse_repayment_strategy_rejects_unknown_or_duplicate_components(string strategy)
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            LoanScheduleCalculator.ParseRepaymentStrategy(strategy));
+    }
+}

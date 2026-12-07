@@ -80,6 +80,34 @@ public sealed class CoaService(EnterpriseDbContext db)
         return (group, null);
     }
 
+    public async Task<(CoaGroup? Group, string? Error)> UpdateGroupAsync(Guid institutionId, Guid id, UpdateCoaGroupRequest input, CancellationToken cancellationToken)
+    {
+        var group = await db.CoaGroups.SingleOrDefaultAsync(
+            item => item.Id == id && item.InstitutionId == institutionId, cancellationToken);
+        if (group is null) return (null, "The selected group is unavailable.");
+
+        var name = input.Name?.Trim() ?? group.Name;
+        var code = input.Code?.Trim() ?? group.Code;
+        var groupType = input.GroupType?.Trim() ?? group.GroupType;
+        if (name.Length is 0 or > 128 || code.Length > 32 || !GroupTypes.Contains(groupType, StringComparer.Ordinal))
+            return (null, "Enter a group name, valid group type, and a code no longer than 32 characters.");
+
+        if (input.ParentGroupId is Guid parentId && parentId != group.Id && !await db.CoaGroups.AnyAsync(
+                item => item.Id == parentId && item.InstitutionId == institutionId && item.IsActive,
+                cancellationToken))
+            return (null, "The selected parent group is unavailable.");
+
+        group.Name = name;
+        group.Code = code;
+        group.GroupType = groupType;
+        group.ParentGroupId = input.ClearParent ? null : (input.ParentGroupId ?? group.ParentGroupId);
+        group.SortOrder = Math.Clamp(input.SortOrder ?? group.SortOrder, 0, 100000);
+        group.IsActive = input.IsActive ?? group.IsActive;
+        group.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return (group, null);
+    }
+
     public async Task<(CoaLedger? Ledger, string? Error)> CreateLedgerAsync(Guid institutionId, CreateCoaLedgerRequest input, CancellationToken cancellationToken)
     {
         var name = input.Name?.Trim() ?? "";
@@ -165,5 +193,6 @@ public sealed class CoaService(EnterpriseDbContext db)
 }
 
 public sealed record CreateCoaGroupRequest(string Name, string? Code, string GroupType, Guid? ParentGroupId, int SortOrder);
+public sealed record UpdateCoaGroupRequest(string? Name, string? Code, string? GroupType, Guid? ParentGroupId, bool ClearParent, int? SortOrder, bool? IsActive);
 public sealed record CreateCoaLedgerRequest(string Name, string Code, Guid GroupId, string? Description, long? OpeningBalanceMinorUnits = null, string? OpeningBalanceDc = "Debit", DateOnly? OpeningDate = null, Guid? BankCashAccountId = null, bool Reconciliation = false, Guid? CategoryId = null, DateOnly? MaturityDate = null, string? Notes = null);
 public sealed record UpdateCoaLedgerRequest(string? Name, string? Code, Guid GroupId, string? Description, long? OpeningBalanceMinorUnits, string OpeningBalanceDc, DateOnly? OpeningDate, Guid? BankCashAccountId, bool Reconciliation, Guid? CategoryId, DateOnly? MaturityDate, string? Notes);

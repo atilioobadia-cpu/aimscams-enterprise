@@ -98,6 +98,20 @@ test.describe('System route coverage', () => {
     expect(childRouteExpectations).toHaveLength(9);
     await mockSignedIn(page);
 
+    // Product edit loads its form asynchronously and requires a valid persisted
+    // product (including charges) plus the supporting configuration lookups.
+    await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
+      route.fulfill({ json: [{ id: 'income-ledger-1', code: 'INC-001', name: 'Synthetic fee income' }] }));
+    await page.route((url) => url.pathname === '/api/settings/loan-provisioning-rules', (route) =>
+      route.fulfill({ json: [] }));
+    await page.route((url) => url.pathname === '/api/settings/loan-products/loan-product-1', (route) =>
+      route.fulfill({ json: {
+        id: 'loan-product-1', name: 'Synthetic loan product', status: 'Active', loanType: 'Synthetic',
+        minimumLoanAmount: 100000, maximumLoanAmount: 1000000, interestRate: 12,
+        interestRateType: 'Fixed', interestRatePeriod: 'Month', tenureMin: 1, tenureMax: 12,
+        tenureUnit: 'Months', charges: [],
+      } }));
+
     // Branch edit needs a concrete fixture because its h1 comes from the loaded branch.
     await page.route(
       (url) => url.pathname === '/api/settings/branches/branch-1',

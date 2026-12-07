@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, ChevronDown, LogOut, Mail, UserCog } from 'lucide-react';
+import { Building2, ChevronDown, LogOut, Mail, UserRound } from 'lucide-react';
 import logo from './assets/mfsl_logo_systm.png';
 import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
@@ -54,7 +54,7 @@ export default function ShellHeader() {
             if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
           }}>
             <summary aria-label={`Account menu for ${user.name}`}>
-              <span className="shell-avatar"><UserCog size={17} aria-hidden="true" /></span>
+              <span className="shell-avatar"><UserRound size={17} aria-hidden="true" /></span>
               <span className="shell-profile-name">{user.name}</span><ChevronDown size={14} aria-hidden="true" />
             </summary>
             <div className="shell-profile-menu">
@@ -69,7 +69,7 @@ export default function ShellHeader() {
         ) : (
           <div className="shell-session-state">
             {status === 'loading' ? 'Checking session' : status === 'unavailable' ? 'Session check failed' : null}
-            {status !== 'loading' && <Link to="/access"><span className="shell-avatar"><UserCog size={17} aria-hidden="true" /></span>Staff sign in</Link>}
+            {status !== 'loading' && <Link to="/access"><span className="shell-avatar"><UserRound size={17} aria-hidden="true" /></span>Staff sign in</Link>}
           </div>
         )}
       </div>

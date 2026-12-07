@@ -1,0 +1,214 @@
+{
+  "generatedAtUtc": "2026-11-28T08:15:55.374Z",
+  "baseUrl": "http://127.0.0.1:4178",
+  "data": "synthetic fixtures fulfilled by Playwright route mocking; no backend calls",
+  "results": [
+    {
+      "viewport": "desktop",
+      "name": "dashboard",
+      "path": "/dashboard",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-dashboard.png",
+      "rootTextLength": 422
+    },
+    {
+      "viewport": "desktop",
+      "name": "teller",
+      "path": "/transaction/teller-transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-teller.png",
+      "rootTextLength": 321
+    },
+    {
+      "viewport": "desktop",
+      "name": "all-transactions",
+      "path": "/transaction/all-transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-all-transactions.png",
+      "rootTextLength": 924
+    },
+    {
+      "viewport": "desktop",
+      "name": "requests",
+      "path": "/requests",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-requests.png",
+      "rootTextLength": 520
+    },
+    {
+      "viewport": "desktop",
+      "name": "online-transaction",
+      "path": "/transaction/online-transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-online-transaction.png",
+      "rootTextLength": 725
+    },
+    {
+      "viewport": "desktop",
+      "name": "import-transaction",
+      "path": "/import/transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-import-transaction.png",
+      "rootTextLength": 569
+    },
+    {
+      "viewport": "desktop",
+      "name": "chart-of-accounts",
+      "path": "/accounting/chart-of-accounts",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-chart-of-accounts.png",
+      "rootTextLength": 354
+    },
+    {
+      "viewport": "desktop",
+      "name": "accounting-entries",
+      "path": "/accounting/entries",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-accounting-entries.png",
+      "rootTextLength": 599
+    },
+    {
+      "viewport": "desktop",
+      "name": "accounting-ledger-entries",
+      "path": "/accounting/ledger-entries",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-accounting-ledger-entries.png",
+      "rootTextLength": 669
+    },
+    {
+      "viewport": "desktop",
+      "name": "accounting-journal-book",
+      "path": "/accounting/reports/JournalBook",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-accounting-journal-book.png",
+      "rootTextLength": 649
+    },
+    {
+      "viewport": "desktop",
+      "name": "accounting-reconciliation",
+      "path": "/accounting/reports/Reconciliation",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-accounting-reconciliation.png",
+      "rootTextLength": 541
+    },
+    {
+      "viewport": "desktop",
+      "name": "journal-entry-dialog",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-journal-entry-dialog.png"
+    },
+    {
+      "viewport": "desktop",
+      "name": "transaction-detail-dialog",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-transaction-detail-dialog.png"
+    },
+    {
+      "viewport": "desktop",
+      "name": "approval-dialog",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-approval-dialog.png"
+    },
+    {
+      "viewport": "desktop",
+      "name": "ledger-statement-unavailable",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-ledger-statement-unavailable.png"
+    },
+    {
+      "viewport": "desktop",
+      "name": "online-transaction-dialog",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/desktop-online-transaction-dialog.png"
+    },
+    {
+      "viewport": "mobile",
+      "name": "dashboard",
+      "path": "/dashboard",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-dashboard.png",
+      "rootTextLength": 422
+    },
+    {
+      "viewport": "mobile",
+      "name": "teller",
+      "path": "/transaction/teller-transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-teller.png",
+      "rootTextLength": 321
+    },
+    {
+      "viewport": "mobile",
+      "name": "all-transactions",
+      "path": "/transaction/all-transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-all-transactions.png",
+      "rootTextLength": 924
+    },
+    {
+      "viewport": "mobile",
+      "name": "requests",
+      "path": "/requests",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-requests.png",
+      "rootTextLength": 520
+    },
+    {
+      "viewport": "mobile",
+      "name": "online-transaction",
+      "path": "/transaction/online-transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-online-transaction.png",
+      "rootTextLength": 725
+    },
+    {
+      "viewport": "mobile",
+      "name": "import-transaction",
+      "path": "/import/transaction",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-import-transaction.png",
+      "rootTextLength": 569
+    },
+    {
+      "viewport": "mobile",
+      "name": "chart-of-accounts",
+      "path": "/accounting/chart-of-accounts",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-chart-of-accounts.png",
+      "rootTextLength": 354
+    },
+    {
+      "viewport": "mobile",
+      "name": "accounting-entries",
+      "path": "/accounting/entries",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-accounting-entries.png",
+      "rootTextLength": 599
+    },
+    {
+      "viewport": "mobile",
+      "name": "accounting-ledger-entries",
+      "path": "/accounting/ledger-entries",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-accounting-ledger-entries.png",
+      "rootTextLength": 669
+    },
+    {
+      "viewport": "mobile",
+      "name": "accounting-journal-book",
+      "path": "/accounting/reports/JournalBook",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-accounting-journal-book.png",
+      "rootTextLength": 649
+    },
+    {
+      "viewport": "mobile",
+      "name": "accounting-reconciliation",
+      "path": "/accounting/reports/Reconciliation",
+      "status": "captured",
+      "file": "evidence/visual-review-2026-11-28/mobile-accounting-reconciliation.png",
+      "rootTextLength": 541
+    }
+  ],
+  "consoleEvents": []
+}

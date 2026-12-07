@@ -3,11 +3,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
 
-public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed, Guid ChallengeId = default)
+public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFailed, bool NotFound, Guid ChallengeId = default)
 {
-    public static PasswordResetStartResult Accepted(Guid challengeId) => new(false, false, challengeId);
-    public static PasswordResetStartResult Throttled { get; } = new(true, false, Guid.NewGuid());
-    public static PasswordResetStartResult Undeliverable { get; } = new(false, true, Guid.NewGuid());
+    public static PasswordResetStartResult Accepted(Guid challengeId) => new(false, false, false, challengeId);
+    public static PasswordResetStartResult Throttled { get; } = new(true, false, false, Guid.NewGuid());
+    public static PasswordResetStartResult Undeliverable { get; } = new(false, true, false, Guid.NewGuid());
+    public static PasswordResetStartResult AccountNotFound { get; } = new(false, false, true, Guid.Empty);
 }
 
 public sealed record PasswordResetVerificationResult(
@@ -36,10 +37,15 @@ public sealed class PasswordResetService(
     {
         var now = clock.GetUtcNow();
         var user = await users.FindByEmailAsync((email ?? "").Trim());
-        if (user is null || user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
+        if (user is null)
+        {
+            // The requested email is not associated with any account.
+            return PasswordResetStartResult.AccountNotFound;
+        }
+        if (user.IsDisabled || !user.EmailConfirmed || !user.LockoutEnabled)
         {
             // Return an opaque challenge identifier so the response shape does not
-            // reveal whether the account exists.
+            // reveal further account state.
             return PasswordResetStartResult.Accepted(Guid.NewGuid());
         }
 

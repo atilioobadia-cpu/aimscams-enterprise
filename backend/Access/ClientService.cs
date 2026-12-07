@@ -1,3 +1,4 @@
+using Aimscams.Enterprise.Api.Auditing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
@@ -27,6 +28,7 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 InstitutionId = client.InstitutionId,
                 BranchId = client.BranchId,
                 MembershipPolicyId = client.MembershipPolicyId,
+                ClientManagerUserId = client.ClientManagerUserId,
                 ClientType = client.ClientType,
                 MemberNo = memberNo,
                 ReferenceNo = referenceNo,
@@ -39,7 +41,7 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 Status = client.Status,
                 KycStatus = client.KycStatus,
                 GroupId = client.GroupId,
-                JoinedAt = client.JoinedAt == default ? DateTimeOffset.UtcNow : client.JoinedAt,
+                JoinedAt = NormalizeUtc(client.JoinedAt),
                 ProfileJson = client.ProfileJson,
                 CreatedAt = DateTimeOffset.UtcNow,
                 UpdatedAt = DateTimeOffset.UtcNow
@@ -105,6 +107,7 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
 
         existing.BranchId = client.BranchId;
         existing.MembershipPolicyId = client.MembershipPolicyId;
+        existing.ClientManagerUserId = client.ClientManagerUserId;
         existing.ClientType = client.ClientType;
         existing.ReferenceNo = client.ReferenceNo;
         existing.FullName = client.FullName;
@@ -116,10 +119,85 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         existing.Status = client.Status;
         existing.KycStatus = client.KycStatus;
         existing.GroupId = client.GroupId;
-        existing.JoinedAt = client.JoinedAt;
+        existing.JoinedAt = NormalizeUtc(client.JoinedAt);
         existing.ProfileJson = client.ProfileJson;
         existing.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return existing;
     }
+
+    public async Task<Client> ExitAsync(Guid institutionId, Guid clientId, string reason, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.FirstOrDefaultAsync(
+            c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+        if (client is null) throw new InvalidOperationException("Client not found.");
+        if (client.Status == "EXITED") throw new InvalidOperationException("Client already exited.");
+
+        client.Status = "EXITED";
+        client.ExitedAt = DateTimeOffset.UtcNow;
+        client.ExitReason = reason;
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "client-exited", "success", "client-service",
+            DateTimeOffset.UtcNow, "Client", clientId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return client;
+    }
+
+    public async Task<Client> SuspendAsync(Guid institutionId, Guid clientId, string reason, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.FirstOrDefaultAsync(
+            c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+        if (client is null) throw new InvalidOperationException("Client not found.");
+        if (client.Status == "SUSPENDED") throw new InvalidOperationException("Client already suspended.");
+
+        client.Status = "SUSPENDED";
+        client.ExitReason = reason;
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "client-suspended", "success", "client-service",
+            DateTimeOffset.UtcNow, "Client", clientId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return client;
+    }
+
+    public async Task<Client> ReactivateAsync(Guid institutionId, Guid clientId, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.FirstOrDefaultAsync(
+            c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+        if (client is null) throw new InvalidOperationException("Client not found.");
+        if (client.Status == "ACTIVE") throw new InvalidOperationException("Client is already active.");
+
+        client.Status = "ACTIVE";
+        client.ExitedAt = null;
+        client.ExitReason = null;
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "client-reactivated", "success", "client-service",
+            DateTimeOffset.UtcNow, "Client", clientId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return client;
+    }
+
+    public async Task<Client> UpdateProfileAsync(Guid institutionId, Guid clientId, string profileJson, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.FirstOrDefaultAsync(
+            c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+        if (client is null) throw new InvalidOperationException("Client not found.");
+
+        client.ProfileJson = profileJson;
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "client-profile-updated", "success", "client-service",
+            DateTimeOffset.UtcNow, "Client", clientId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return client;
+    }
+
+    private static DateTimeOffset NormalizeUtc(DateTimeOffset value) =>
+        value == default ? DateTimeOffset.UtcNow : value.ToUniversalTime();
 }

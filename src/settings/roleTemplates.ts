@@ -8,6 +8,7 @@ export const STANDARD_ROLE_TEMPLATES: StandardRoleTemplate[] = [
   { name: 'Accountant', permissions: ['accounting.view', 'accounting.entries.create', 'transactions.view', 'reports.view', 'reports.download'] },
   { name: 'Admin', permissions: [
     'settings.organisation.view',
+    'settings.regulatory.view', 'settings.regulatory.edit', 'settings.regulatory.verify',
     'settings.accounting.view', 'settings.accounting.edit',
     'settings.branch.view', 'settings.branch.create', 'settings.branch.edit', 'settings.branch.delete',
     'settings.user.view', 'settings.user.create', 'settings.user.edit',

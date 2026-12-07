@@ -69,21 +69,36 @@ finally {
 
 $verifierPath = Join-Path $private 'verifier-key.dpapi'
 if (-not (Test-Path -LiteralPath $verifierPath)) {
-    $bytes = [byte[]]::new(32)
-    $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
-    $rng.GetBytes($bytes)
-    $rng.Dispose()
-    $encoded = [Convert]::ToBase64String($bytes)
-    $secure = ConvertTo-SecureString $encoded -AsPlainText -Force
-    $protected = $secure | ConvertFrom-SecureString
-    Set-Content -LiteralPath $verifierPath -Value $protected -NoNewline
+    throw 'Missing protected OTP verifier key. Startup will not generate or rotate this key.'
 }
-$encodedKey = (Get-Content -Raw -LiteralPath $verifierPath).Trim()
-$verifierSecure = ConvertTo-SecureString $encodedKey
-$verifierKey = [System.Net.NetworkCredential]::new('', $verifierSecure).Password
+try {
+    $encodedKey = (Get-Content -Raw -LiteralPath $verifierPath).Trim()
+    $verifierSecure = ConvertTo-SecureString $encodedKey
+    $verifierKey = [System.Net.NetworkCredential]::new('', $verifierSecure).Password
+    $verifierBytes = [Convert]::FromBase64String($verifierKey)
+    if ($verifierBytes.Length -lt 32 -or -not ($verifierBytes | Where-Object { $_ -ne 0 })) {
+        throw 'invalid key length or contents'
+    }
+}
+catch {
+    throw 'Protected OTP verifier key could not be read or is invalid. No key was changed.'
+}
+finally {
+    if ($null -ne $verifierBytes) {
+        [Array]::Clear($verifierBytes, 0, $verifierBytes.Length)
+    }
+}
 
 $env:ConnectionStrings__Enterprise = $conn
 $env:EmailChallenge__VerifierKey = $verifierKey
+$smtpPassword = $env:Email__Password
+if ([string]::IsNullOrWhiteSpace($smtpPassword)) {
+    $smtpPassword = [Environment]::GetEnvironmentVariable('Email__Password', 'User')
+}
+if ([string]::IsNullOrWhiteSpace($smtpPassword)) {
+    throw 'Missing SMTP password in the current process or user environment. No credential was changed.'
+}
+$env:Email__Password = $smtpPassword
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:DOTNET_ENVIRONMENT = 'Development'
 # These variables are process-scope only. The runtime password is loaded from
@@ -91,6 +106,27 @@ $env:DOTNET_ENVIRONMENT = 'Development'
 
 Push-Location $root
 try {
+    # Apply pending development migrations before serving requests. The API
+    # exposes this guarded mode explicitly; without it, the server could start
+    # against an older schema and fail later on otherwise healthy routes.
+    # Schema DDL is intentionally unavailable to enterprise_dev_app. Use the
+    # already-validated local cluster administrator only for this migration
+    # process, then restore the restricted runtime connection before launch.
+    $adminPassword = $adminCredential.GetNetworkCredential().Password
+    $migrationConnection = "Host=127.0.0.1;Port=55440;Database=$db;Username=$($adminCredential.UserName);Password=$adminPassword;"
+    try {
+        $env:ConnectionStrings__Enterprise = $migrationConnection
+        dotnet run --project backend/Aimscams.Enterprise.Api.csproj --configuration Release -- --migrate
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Enterprise database migrations failed. API startup was stopped.'
+        }
+    }
+    finally {
+        $env:ConnectionStrings__Enterprise = $conn
+        $adminPassword = $null
+        $migrationConnection = $null
+    }
+
     dotnet run --project backend/Aimscams.Enterprise.Api.csproj --configuration Release
 }
 finally {

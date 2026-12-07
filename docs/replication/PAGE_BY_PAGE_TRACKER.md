@@ -93,6 +93,10 @@ Captured live Wakandi structures were applied to five Enterprise workspaces:
 Exact header assertions were added to `tests/system-workspaces.spec.ts`, and
 `tests/helpers/expectations.ts` now expects `readOnly` for transaction import.
 The original closure run passed 110/110 frontend and 97/97 backend tests. The
+2026-11-27 current-state correction supersedes the read-only import statement
+in the table above: A-06 now has a locally implemented and tested editable
+import pipeline. See `TRANSACTION_IMPORT_VERIFICATION_2026-11-27.md` and
+`ACCEPTANCE_REGISTER.md`. Production acceptance remains `NO-GO`. The
 fresh audit run passed 116/116 frontend and 114/114 backend tests. Browser
 captures are in `evidence/acceptance-2026-11-18/`; failed attempts are preserved
 separately. These are source-structure and DOM checks, not visual review or

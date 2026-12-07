@@ -297,13 +297,13 @@ export default function SavingsPage() {
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
           </div>
         </div>
-        <div className="clients-filters accounts-list-filters">
+        <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search savings accounts</span>
-            <div className="clients-search-field">
+            <span className="accounts-filter-label">Search</span>
+            <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-            </div>
+              <input type="search" name="search-savings-accounts" aria-label="Search savings accounts" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </span>
           </label>
           <PopupSelect
             ariaLabel="Account type filter"
@@ -329,6 +329,7 @@ export default function SavingsPage() {
             onChange={(value) => { setProductFilter(value); setPage(1); }}
             floatingMenu
           />
+          <div className="accounts-filter-actions">
           <button type="button" className="button-secondary" onClick={() => { setSearch(''); setTypeFilter(''); setStatusFilter(''); setProductFilter(''); setPage(1); }}>
             Clear filters
           </button>
@@ -343,6 +344,7 @@ export default function SavingsPage() {
           >
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="savings-columns">
           {ALL_COLUMNS.map((column) => (
@@ -450,7 +452,7 @@ export default function SavingsPage() {
           </>
         }
       >
-        <form className="resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <form className="resource-form savings-account-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <label className="resource-field">
             <span>Account number</span>
             <input className="input" aria-label="Account number" value={draft.accountNumber} placeholder={editingId ? undefined : 'Pending'} disabled />

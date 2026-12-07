@@ -39,6 +39,7 @@ public class BranchEndpointTests
         var response = await client.GetAsync("/api/settings/branches");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         var list = await response.Content.ReadFromJsonAsync<List<BranchView>>();
         Assert.NotNull(list);
         Assert.Single(list);

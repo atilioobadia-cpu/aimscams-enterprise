@@ -33,6 +33,12 @@ require switching to its underlying technology.
 
 ## System-wide interaction standards
 
+- Use the approved Dashboard filter arrangement as the baseline for comparable
+  pages: compact shaded label cells, aligned 32px controls, and up to three
+  filter fields per row on desktop. Place clear or reset beside the final field
+  when space permits; keep other table actions accessible and aligned. Adapt to
+  two columns and then one on narrower screens without removing filters or
+  changing their behavior.
 - Keep page and panel headers concise: show the title and relevant actions
   without explanatory taglines. Keep essential form guidance near its fields.
 - Present errors inside a consistently padded and aligned state, with a clear
@@ -68,6 +74,16 @@ require switching to its underlying technology.
   fields, and actions across screens.
 - Align wizard labels and controls consistently. Use the shared popup dropdown
   treatment for wizard selects and retain visible keyboard focus states.
+- Use the approved Branches wizard field grid as the baseline for Enterprise
+  wizards: compact rows, aligned shaded label cells, consistent control heights,
+  and a single-column layout on narrow screens. Do not show explanatory helper
+  descriptions below wizard fields. Retain field labels, required indicators,
+  actionable validation errors, and information necessary for safe decisions.
+  Use the shared `--wizard-width` for wizard dialogs, constrained to the viewport,
+  while allowing each wizard's height to fit its content. Use a consistent blue
+  header with a white title and logo, and a neutral footer with readable text;
+  preserve their arrangement and actions. Separate
+  adjacent controls visibly, using the Branches wizard field inset as a guide.
 - Use the Enterprise blue for action buttons throughout the system, including
   secondary actions. Keep disabled and keyboard-focus states recognizable, and
   clearly label destructive actions instead of relying on color alone.

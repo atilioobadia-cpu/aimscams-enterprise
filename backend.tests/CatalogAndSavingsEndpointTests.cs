@@ -4,6 +4,7 @@ using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +18,273 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class CatalogAndSavingsEndpointTests
 {
+    [Fact]
+    public async Task Management_fee_configuration_is_validated_scoped_and_historically_audited()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.edit", "settings.product.view");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Synthetic product" });
+            db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
+            db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+            var expenseGroup = new CoaGroup { Id = Guid.NewGuid(), InstitutionId = institutionId, GroupType = "Expense" };
+            db.CoaGroups.Add(expenseGroup);
+            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = expenseGroup.Id });
+            var otherInstitutionGroup = new CoaGroup { Id = Guid.NewGuid(), InstitutionId = Guid.NewGuid(), GroupType = "Income" };
+            db.CoaGroups.Add(otherInstitutionGroup);
+            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = otherInstitutionGroup.InstitutionId, GroupId = otherInstitutionGroup.Id });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var ledgers = await client.GetFromJsonAsync<ManagementFeeLedgerOption[]>("/api/settings/management-fee-ledgers");
+        Assert.NotNull(ledgers);
+        Assert.Single(ledgers);
+        Assert.Equal(ledgerId, ledgers[0].Id);
+        var endpoint = $"/api/settings/loan-products/{productId}/management-fee";
+        using var snapshotScope = app.Services.CreateScope();
+        var initialVersion = (await snapshotScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
+            .LoanProducts.AsNoTracking().SingleAsync(item => item.Id == productId)).UpdatedAt;
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 101m, ledgerId, expectedUpdatedAt = initialVersion })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId = Guid.NewGuid(), expectedUpdatedAt = initialVersion })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId })).StatusCode);
+
+        var configured = await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 5m, ledgerId, expectedUpdatedAt = initialVersion });
+        Assert.Equal(HttpStatusCode.OK, configured.StatusCode);
+        var configuredVersion = await configured.Content.ReadFromJsonAsync<ManagementFeeConfigurationResult>();
+        Assert.NotNull(configuredVersion);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = 8m, ledgerId, expectedUpdatedAt = initialVersion })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(endpoint,
+            new { ratePercent = (decimal?)null, ledgerId = (Guid?)null, expectedUpdatedAt = configuredVersion.UpdatedAt })).StatusCode);
+
+        using var verify = app.Services.CreateScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var product = await dbVerify.LoanProducts.SingleAsync(item => item.Id == productId);
+        Assert.Null(product.ManagementFeeRatePercent);
+        Assert.Null(product.ManagementFeeLedgerId);
+        var history = await dbVerify.ManagementFeeConfigurations
+            .Where(item => item.LoanProductId == productId).OrderBy(item => item.OccurredAt).ToListAsync();
+        Assert.Equal(2, history.Count);
+        Assert.Equal(userId, history[0].ActorUserId);
+        Assert.Equal(5m, history[0].NewRatePercent);
+        Assert.Equal(ledgerId, history[0].NewLedgerId);
+        Assert.Equal(5m, history[1].PreviousRatePercent);
+        Assert.Equal(ledgerId, history[1].PreviousLedgerId);
+        Assert.Null(history[1].NewRatePercent);
+        Assert.Null(history[1].NewLedgerId);
+    }
+
+    [Fact]
+    public async Task Creating_configured_product_records_fee_configuration_actor()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var ledgerId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.create");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
+            db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.PostAsJsonAsync("/api/settings/loan-products",
+            new { name = "Configured product", managementFeeRatePercent = 5m, managementFeeLedgerId = ledgerId });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var product = await response.Content.ReadFromJsonAsync<LoanProduct>();
+        Assert.NotNull(product);
+        using var verify = app.Services.CreateScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var feeHistory = await dbVerify.ManagementFeeConfigurations.SingleAsync();
+        Assert.Equal(userId, feeHistory.ActorUserId);
+        Assert.Equal(5m, feeHistory.NewRatePercent);
+        Assert.Equal(ledgerId, feeHistory.NewLedgerId);
+        Assert.True(await dbVerify.AuditEvents.AnyAsync(item =>
+            item.InstitutionId == institutionId && item.TargetUserId == userId &&
+            item.Action == "loan-product-management-fee-configured" && item.Outcome == "success" &&
+            item.EntityId == product.Id.ToString()));
+    }
+
+    [Fact]
+    public async Task Loan_account_cannot_be_created_without_an_approved_application()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        var loanId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "loans.create", "loans.edit", "loans.delete");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanAccounts.Add(new LoanAccount
+            {
+                Id = loanId,
+                InstitutionId = institutionId,
+                AccountNumber = "EXISTING-LOAN",
+                ClientId = Guid.NewGuid(),
+                ProductId = Guid.NewGuid(),
+                LoanAmount = 100_000,
+                Status = "NEW",
+                Balance = 0,
+                Tenure = 12,
+                TenureUnit = "Months",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.PostAsJsonAsync("/api/access/loan-accounts", new LoanAccount
+        {
+            AccountNumber = "UNVALIDATED-LOAN",
+            ClientId = Guid.NewGuid(),
+            ProductId = Guid.NewGuid(),
+            LoanAmount = 100_000,
+            Balance = 100_000,
+            Status = "Disbursed",
+            Tenure = 12,
+            TenureUnit = "Months",
+            InterestRate = 3.5m,
+            InterestRatePeriod = "Month"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var verifyScope = app.Services.CreateScope();
+        Assert.Empty(await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
+            .LoanAccounts.Where(item => item.AccountNumber == "UNVALIDATED-LOAN").ToListAsync());
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/api/access/loan-accounts/{loanId}",
+            new LoanAccount { Status = "Disbursed", Balance = 100_000 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/access/loan-accounts/{loanId}")).StatusCode);
+        using var verifyMutationScope = app.Services.CreateScope();
+        var existingLoan = await verifyMutationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
+            .LoanAccounts.SingleAsync(item => item.Id == loanId);
+        Assert.Equal("NEW", existingLoan.Status);
+        Assert.Equal(0, existingLoan.Balance);
+    }
+
+    [Fact]
+    public async Task Negative_loan_charge_values_are_rejected_on_create_and_update()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var chargeId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.create", "settings.product.edit");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic product",
+                Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Existing fee", Value = 5 }]
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = "Fee", chargeFeeType = "Percentage", value = -1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/settings/charges/{chargeId}",
+            new { chargeName = "Fee", chargeFeeType = "Percentage", value = -1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/loan-products",
+            new { name = "Invalid product", charges = new[] { new { chargeName = "Fee", value = -1 } } })).StatusCode);
+        var invalidStrategy = await client.PostAsJsonAsync("/api/settings/loan-products",
+            new { name = "Invalid strategy", repaymentStrategy = "Charges, Interest and Principle" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidStrategy.StatusCode);
+        Assert.Contains("unsupported component", await invalidStrategy.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        using var verify = app.Services.CreateScope();
+        var dbVerify = verify.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Equal(5, (await dbVerify.LoanProductCharges.SingleAsync()).Value);
+        Assert.Single(await dbVerify.LoanProducts.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Product_update_rejects_stale_charge_list_without_removing_charges()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.edit");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic product",
+                Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }]
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.PutAsJsonAsync($"/api/settings/loan-products/{productId}",
+            new { name = "Edited", charges = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        using var verifyScope = app.Services.CreateScope();
+        var saved = await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().LoanProductCharges.SingleAsync();
+        Assert.Equal(5, saved.Value);
+    }
+
+    [Fact]
+    public async Task Creating_a_charge_requires_an_explicit_product_in_the_same_institution()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var otherProductId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "settings.product.create");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.AddRange(
+                new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Synthetic product" },
+                new LoanProduct { Id = otherProductId, InstitutionId = Guid.NewGuid(), Name = "Other institution" });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { chargeName = "Synthetic fee" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = otherProductId, chargeName = "Synthetic fee" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = " ", chargeFeeType = "Fee" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = "Synthetic fee", chargeFeeType = " " })).StatusCode);
+        var created = await client.PostAsJsonAsync("/api/settings/charges",
+            new { loanProductId = productId, chargeName = "Synthetic fee" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var verifyScope = app.Services.CreateScope();
+        var saved = await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().LoanProductCharges.SingleAsync();
+        Assert.Equal(productId, saved.LoanProductId);
+    }
+
     private static WebApplicationFactory<Program> CreateApp(string database) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
@@ -188,6 +456,7 @@ public class CatalogAndSavingsEndpointTests
             ReferenceNo = "TEST-CLIENT-001",
             FullName = "Synthetic test client",
             MembershipPolicyId = policyId,
+            JoinedAt = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(3)),
         });
 
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -196,10 +465,42 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(institutionId, saved.InstitutionId);
         Assert.Equal("9532000001", saved.MemberNo);
         Assert.Equal("130001", saved.ReferenceNo);
+        Assert.Equal(TimeSpan.Zero, saved.JoinedAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 0, 0, TimeSpan.Zero), saved.JoinedAt);
         Assert.NotEqual("TEST-CLIENT-001", saved.ReferenceNo);
         var persisted = await editorClient.GetFromJsonAsync<List<Client>>("/api/clients");
         Assert.NotNull(persisted);
         Assert.Contains(persisted, client => client.Id == saved.Id);
+    }
+
+    [Fact]
+    public async Task Client_update_normalizes_join_date_to_utc()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        Guid clientId;
+        using (var seedScope = app.Services.CreateScope())
+        {
+            await SeedUser(seedScope, userId, institutionId, "clients.view", "clients.edit");
+            policyId = await SeedMembershipPolicy(seedScope, institutionId);
+            clientId = await SeedClient(seedScope, institutionId, Guid.NewGuid(), policyId, "INDIVIDUAL", "Synthetic update client");
+        }
+
+        using var serviceScope = app.Services.CreateScope();
+        var service = serviceScope.ServiceProvider.GetRequiredService<ClientService>();
+        var updated = await service.UpdateAsync(new Client
+        {
+            Id = clientId,
+            InstitutionId = institutionId,
+            FullName = "Synthetic update client",
+            MembershipPolicyId = policyId,
+            JoinedAt = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.FromHours(3)),
+        }, CancellationToken.None);
+
+        Assert.Equal(TimeSpan.Zero, updated.JoinedAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 0, 0, TimeSpan.Zero), updated.JoinedAt);
     }
 
     [Fact]
@@ -209,11 +510,31 @@ public class CatalogAndSavingsEndpointTests
         var institutionId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         Guid policyId;
+        Guid productId;
         using (var scope = app.Services.CreateScope())
         {
             await SeedUser(scope, userId, institutionId,
                 "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve", "dashboard.members.view");
             policyId = await SeedMembershipPolicy(scope, institutionId);
+            productId = Guid.NewGuid();
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic workflow product",
+                Status = "Active",
+                MinimumLoanAmount = 50_000,
+                MaximumLoanAmount = 500_000,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRate = 3.5m,
+                InterestRatePeriod = "Month",
+                InterestRateType = "Fixed",
+                RepaymentStrategy = "Charges, Interest and Principal",
+            });
+            await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
@@ -232,9 +553,12 @@ public class CatalogAndSavingsEndpointTests
         {
             ClientId = member.Id,
             MemberName = member.FullName,
-            ProductName = "Workflow test product",
+            ProductId = productId,
+            ProductName = "Synthetic workflow product",
             PrincipalAmount = 100_000,
             Tenure = 6,
+            InterestRate = 3.5m,
+            InterestRatePeriod = "Month",
         });
         Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
         var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
@@ -246,6 +570,29 @@ public class CatalogAndSavingsEndpointTests
         var savedApplication = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
         Assert.NotNull(savedApplication);
         Assert.Equal("Approved", savedApplication.Status);
+        Assert.NotNull(savedApplication.LinkedLoanAccountId);
+
+        var loanCreation = await client.PostAsync(
+            $"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, loanCreation.StatusCode);
+        var loan = await loanCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(loan);
+        Assert.Equal(application.Id, loan.LoanApplicationId);
+        Assert.Equal("NEW", loan.Status);
+        Assert.Equal(100_000, loan.LoanAmount);
+        Assert.Equal(0, loan.Balance);
+        Assert.Equal("Fixed", loan.InterestRateType);
+        Assert.Equal("Month", loan.InterestRatePeriod);
+
+        var repeatedLoanCreation = await client.PostAsync(
+            $"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, repeatedLoanCreation.StatusCode);
+        var repeatedLoan = await repeatedLoanCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(repeatedLoan);
+        Assert.Equal(loan.Id, repeatedLoan.Id);
+        var loanRows = await client.GetFromJsonAsync<List<LoanAccount>>("/api/access/loan-accounts");
+        Assert.NotNull(loanRows);
+        Assert.Contains(loanRows, row => row.Id == loan.Id && row.Status == "NEW");
 
         var clientReportRows = await client.GetFromJsonAsync<List<Client>>("/api/clients");
         var applicationReportRows = await client.GetFromJsonAsync<List<LoanApplication>>("/api/access/loan-applications");
@@ -254,8 +601,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Contains(clientReportRows, row => row.Id == member.Id);
         Assert.Contains(applicationReportRows, row => row.Id == application.Id && row.Status == "Approved");
 
-        // This workflow verifies registration, application approval, and supported report sources.
-        // It intentionally stops before disbursement because no posting/ledger lifecycle exists yet.
+        // Disbursement and repayment remain transaction-posting workflows and are verified separately.
         using var dashboard = await client.GetAsync("/api/dashboard/reports");
         Assert.Equal(HttpStatusCode.OK, dashboard.StatusCode);
         using var dashboardPayload = System.Text.Json.JsonDocument.Parse(await dashboard.Content.ReadAsStringAsync());
@@ -321,6 +667,238 @@ public class CatalogAndSavingsEndpointTests
         var response = await client.GetAsync($"/api/access/loan-applications/{otherApplication}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Loan_arrears_report_derives_schedule_balances_and_respects_branch_scope()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var otherBranchId = Guid.NewGuid();
+        var loanId = Guid.NewGuid();
+        var outsideLoanId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedBranchScopedUser(scope, userId, institutionId, branchId, "reports.view", "settings.product.view");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanAccounts.AddRange(
+                new LoanAccount
+                {
+                    Id = loanId,
+                    InstitutionId = institutionId,
+                    BranchId = branchId,
+                    AccountNumber = "SYNTH-ARREARS-001",
+                    MemberName = "Synthetic member",
+                    ProductName = "Synthetic product",
+                    Status = "ACTIVE",
+                    GracePeriodBeforeArrear = 2,
+                    DaysBeforeNPA = 2,
+                    ExcludeHolidaysOnArrears = true,
+                    LoanAmount = 100m,
+                    Balance = 80m
+                },
+                new LoanAccount
+                {
+                    Id = outsideLoanId,
+                    InstitutionId = institutionId,
+                    BranchId = otherBranchId,
+                    AccountNumber = "SYNTH-ARREARS-OUTSIDE",
+                    MemberName = "Other synthetic member",
+                    Status = "ACTIVE",
+                    LoanAmount = 50m,
+                    Balance = 50m
+                });
+            db.LoanScheduleInstallments.AddRange(
+                new LoanScheduleInstallment
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institutionId,
+                    LoanAccountId = loanId,
+                    Sequence = 1,
+                    DueDate = new DateOnly(2026, 1, 10),
+                    PrincipalDueMinorUnits = 10_000,
+                    PrincipalPaidMinorUnits = 2_000,
+                    InterestDueMinorUnits = 2_000,
+                    InterestPaidMinorUnits = 500
+                },
+                new LoanScheduleInstallment
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institutionId,
+                    LoanAccountId = outsideLoanId,
+                    Sequence = 1,
+                    DueDate = new DateOnly(2026, 1, 10),
+                    PrincipalDueMinorUnits = 5_000
+                });
+            db.Holidays.Add(new Holiday
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institutionId,
+                BranchId = branchId,
+                Name = "Synthetic holiday",
+                HolidayDate = new DateOnly(2026, 1, 13)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.GetAsync("/api/access/loan-arrears?asOfDate=2026-01-15");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var rows = payload.RootElement.EnumerateArray().ToList();
+        var row = Assert.Single(rows);
+        Assert.Equal(loanId, row.GetProperty("id").GetGuid());
+        Assert.Equal("DELINQUENT", row.GetProperty("status").GetString());
+        Assert.Equal(2, row.GetProperty("overdueDays").GetInt32());
+        Assert.Equal("1-30", row.GetProperty("agingBucket").GetString());
+        Assert.Equal(8_000, row.GetProperty("overduePrincipalMinorUnits").GetInt64());
+        Assert.Equal(1_500, row.GetProperty("overdueInterestMinorUnits").GetInt64());
+        Assert.Equal(9_500, row.GetProperty("scheduledPrincipalAndInterestMinorUnits").GetInt64());
+        Assert.True(row.GetProperty("npaThresholdReached").GetBoolean(), row.GetRawText());
+        Assert.Equal("2026-01-15", row.GetProperty("asOfDate").GetString());
+
+        var unverifiedProvisioning = await client.GetAsync("/api/settings/loan-provisioning?asOfDate=2026-02-10");
+        Assert.Equal(HttpStatusCode.OK, unverifiedProvisioning.StatusCode);
+        using (var unverifiedPayload = JsonDocument.Parse(await unverifiedProvisioning.Content.ReadAsStringAsync()))
+        {
+            var unverifiedRow = Assert.Single(unverifiedPayload.RootElement.EnumerateArray());
+            Assert.Equal("Unverified: institution profile or current rules", unverifiedRow.GetProperty("regulatoryApplicability").GetString());
+            Assert.True(unverifiedRow.GetProperty("regulatoryClassification").ValueKind is JsonValueKind.Null);
+            Assert.True(unverifiedRow.GetProperty("minimumProvisionPercent").ValueKind is JsonValueKind.Null);
+            Assert.Equal(0, unverifiedRow.GetProperty("provisionAmountMinorUnits").GetInt64());
+            Assert.Equal("Unavailable until the applicable regime is verified",
+                unverifiedRow.GetProperty("recoveryActionStatus").GetString());
+        }
+
+        using (var profileScope = app.Services.CreateScope())
+        {
+            var db = profileScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var profileValues = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [InstitutionRegulatoryAttribute.Jurisdiction] = "Mainland Tanzania",
+                [InstitutionRegulatoryAttribute.LegalForm] = "SACCOS",
+                [InstitutionRegulatoryAttribute.RegulatoryTier] = "Tier 3"
+            };
+            foreach (var attribute in InstitutionRegulatoryAttribute.Required.Keys)
+            {
+                db.InstitutionRegulatoryFacts.Add(new InstitutionRegulatoryFact
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institutionId,
+                    AttributeCode = attribute,
+                    Value = profileValues.GetValueOrDefault(attribute, "Verified fixture value"),
+                    EvidenceTitle = "Isolated verification fixture",
+                    EvidenceReference = "fixture-only",
+                    Status = InstitutionRegulatoryFactStatus.Verified,
+                    SubmittedByUserId = userId,
+                    SubmittedAt = DateTimeOffset.UtcNow,
+                    VerifiedByUserId = Guid.NewGuid(),
+                    VerifiedAt = DateTimeOffset.UtcNow
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var verifiedProvisioning = await client.GetAsync("/api/settings/loan-provisioning?asOfDate=2026-02-10");
+        Assert.Equal(HttpStatusCode.OK, verifiedProvisioning.StatusCode);
+        using (var verifiedPayload = JsonDocument.Parse(await verifiedProvisioning.Content.ReadAsStringAsync()))
+        {
+            var verifiedRow = Assert.Single(verifiedPayload.RootElement.EnumerateArray());
+            Assert.Equal("Applicable: Mainland Tier 3 SACCOS", verifiedRow.GetProperty("regulatoryApplicability").GetString());
+            Assert.Equal("Especially Mentioned", verifiedRow.GetProperty("regulatoryClassification").GetString());
+            Assert.Equal(10m, verifiedRow.GetProperty("minimumProvisionPercent").GetDecimal());
+            Assert.Equal(0, verifiedRow.GetProperty("provisionAmountMinorUnits").GetInt64());
+            Assert.Equal("No provisioning rule is selected on this product",
+                verifiedRow.GetProperty("provisionAmountStatus").GetString());
+            Assert.Contains("14-day notice period", verifiedRow.GetProperty("recoveryActionStatus").GetString());
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.GetAsync("/api/access/loan-arrears?asOfDate=14-01-2026")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Loan_provisioning_rules_persist_criteria_and_only_reference_active_institution_ledgers()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var otherInstitution = Guid.NewGuid();
+        var foreignLedgerId = Guid.NewGuid();
+        var ledgers = new Guid[3];
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution, "settings.product.view", "settings.product.edit");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var groups = Enumerable.Range(0, 3).Select(index => new CoaGroup
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                Name = $"Synthetic provisioning group {index}",
+                Code = $"SYN-{index}",
+                GroupType = index == 0 ? "Liability" : index == 1 ? "Expense" : "Income",
+                IsActive = true
+            }).ToArray();
+            var crossInstitutionGroup = new CoaGroup
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = otherInstitution,
+                Name = "Other synthetic group",
+                Code = "OTHER",
+                GroupType = "Liability",
+                IsActive = true
+            };
+            var ledgerRows = groups.Select((group, index) => new CoaLedger
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                GroupId = group.Id,
+                Name = $"Synthetic provisioning ledger {index}",
+                Code = $"SYN-L{index}",
+                IsActive = true
+            }).ToArray();
+            ledgers = ledgerRows.Select(ledger => ledger.Id).ToArray();
+            var crossInstitutionLedger = new CoaLedger
+            {
+                Id = foreignLedgerId,
+                InstitutionId = otherInstitution,
+                GroupId = crossInstitutionGroup.Id,
+                Name = "Other synthetic ledger",
+                Code = "OTHER-L",
+                IsActive = true
+            };
+            db.CoaGroups.AddRange(groups);
+            db.CoaGroups.Add(crossInstitutionGroup);
+            db.CoaLedgers.AddRange(ledgerRows);
+            db.CoaLedgers.Add(crossInstitutionLedger);
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var rule = new LoanProvisioningRuleInput("SYNTH-PROV", "Synthetic approved test rule", "ACTIVE", null,
+            "SCHEDULED_PRINCIPAL_OUTSTANDING",
+        [
+            new("Current", 0, 30, 0, ledgers[0], ledgers[1], ledgers[2]),
+            new("Past due", 31, null, 1000, ledgers[0], ledgers[1], ledgers[2])
+        ]);
+        var created = await client.PostAsJsonAsync("/api/settings/loan-provisioning-rules", rule);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var list = await client.GetFromJsonAsync<List<LoanProvisioningRule>>("/api/settings/loan-provisioning-rules");
+        Assert.NotNull(list);
+        var persisted = Assert.Single(list);
+        Assert.Equal("SYNTH-PROV", persisted.Code);
+        Assert.Equal(2, persisted.Criteria.Count);
+        Assert.Equal(1000, persisted.Criteria.Single(item => item.Category == "Past due").RateBasisPoints);
+
+        rule = rule with { Criteria = [new("Current", 0, null, 100, foreignLedgerId, ledgers[1], ledgers[2])] };
+        var invalid = await client.PostAsJsonAsync("/api/settings/loan-provisioning-rules", rule);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Single(await client.GetFromJsonAsync<List<LoanProvisioningRule>>("/api/settings/loan-provisioning-rules") ?? []);
     }
 
     [Fact]

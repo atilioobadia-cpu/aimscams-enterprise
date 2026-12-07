@@ -71,6 +71,7 @@ test.describe('System workspace coverage', () => {
         await expect(page.getByRole('button', { name: 'Add group' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Add ledger' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Manage categories' })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Manage categories' })).toHaveAttribute('title', 'Category management is unavailable.');
       }
     }
   });
@@ -154,7 +155,7 @@ test.describe('System workspace coverage', () => {
     const statement = page.getByRole('region', { name: 'Ledger statement' });
     await expect(statement.getByRole('heading', { name: 'Ledger Statement' })).toBeVisible();
     await expect(statement).toContainText('Ledger Statement for [GL-001] Synthetic ledger');
-    await expect(statement.getByText('Ledger statements are not connected yet.')).toBeVisible();
+    await expect(statement.getByText('Statement unavailable.')).toBeVisible();
     await statement.getByRole('button', { name: 'Back to chart' }).click();
     await expect(chart).toBeVisible();
   });

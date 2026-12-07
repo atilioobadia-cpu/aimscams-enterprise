@@ -3,11 +3,13 @@ import { apiGet, isApiError } from './api/client';
 
 export type RegistrationBranchOption = { id: string; name: string; isDefault: boolean };
 export type RegistrationGroupOption = { id: string; name: string };
+export type RegistrationClientManagerOption = { id: string; name: string; email?: string | null };
 export type RegistrationPolicyOption = { id: string; name: string; memberType: 'Individual' | 'Group'; status: string };
 export type RegistrationOptions = {
   branches: RegistrationBranchOption[];
   membershipPolicies: RegistrationPolicyOption[];
   groups: RegistrationGroupOption[];
+  clientManagers: RegistrationClientManagerOption[];
   nextMemberNo: string;
   nextReferenceNo: string;
 };
@@ -16,6 +18,7 @@ const emptyOptions: RegistrationOptions = {
   branches: [],
   membershipPolicies: [],
   groups: [],
+  clientManagers: [],
   nextMemberNo: '',
   nextReferenceNo: '',
 };
@@ -25,6 +28,7 @@ function normalizeOptions(value: RegistrationOptions): RegistrationOptions {
     branches: Array.isArray(value?.branches) ? value.branches : [],
     membershipPolicies: Array.isArray(value?.membershipPolicies) ? value.membershipPolicies : [],
     groups: Array.isArray(value?.groups) ? value.groups : [],
+    clientManagers: Array.isArray(value?.clientManagers) ? value.clientManagers : [],
     nextMemberNo: typeof value?.nextMemberNo === 'string' ? value.nextMemberNo : '',
     nextReferenceNo: typeof value?.nextReferenceNo === 'string' ? value.nextReferenceNo : '',
   };

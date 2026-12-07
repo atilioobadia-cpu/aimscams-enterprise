@@ -7,6 +7,29 @@ Audit date: 2026-11-18. Branch: `feature/staff-access`. Code remediation commit:
 closure report. Earlier acceptance reports remain preserved as historical
 evidence.
 
+## Current status note — 2026-11-28
+
+This audit report is a historical 2026-11-18 baseline. Its findings that A-02
+had no transaction write path, A-06 was read-only, and branch scope was not
+enforced were true for that baseline. Local A-02 transaction processing and
+A-06 editable import are now implemented and tested, and branch scope is
+enforced on those paths and on journal-line and reconciliation reads. Current
+evidence is in `TRANSACTION_IMPORT_VERIFICATION_2026-11-27.md`; rule-level
+disposition is in `A02_A06_RULE_RECONCILIATION_2026-11-27.md`; and current status
+is in `ACCEPTANCE_REGISTER.md`. The fresh independent `qa-engineer` result is in
+`A02_A06_QA_REVIEW_2026-11-28.md`; it found no contradiction in the nine review
+areas and retained FAIL for final acceptance. Three further read-only reviews
+are recorded in `INDEPENDENT_SECURITY_REVIEW_2026-11-28.md`,
+`PRODUCTION_READINESS_REVIEW_2026-11-28.md` and
+`FRONTEND_API_REVIEW_2026-11-28.md`. Local transaction and reporting PostgreSQL
+harness runtime is PASS against a disposable database
+(`POSTGRESQL_RUNTIME_EVIDENCE_2026-11-28.md`); bootstrap is BLOCKED locally, and
+CI and production runtime are UNKNOWN. A fresh 27-image mock-API browser pack is
+recorded in `VISUAL_REVIEW_PACK_2026-11-28.md` and remains visually unapproved.
+Production acceptance remains `NO-GO`, and the remaining policy, integration,
+production evidence and system-wide scope work is recorded in
+`BLOCKERS_AND_DECISIONS.md`.
+
 ## A. Executive decision
 
 **NO-GO.**
@@ -32,8 +55,10 @@ I and L.
 
 The system is a React/TypeScript frontend with a minimal ASP.NET Core 10 API,
 EF Core/PostgreSQL persistence, ASP.NET Core Identity, ASP.NET Core antiforgery,
-and Playwright browser coverage. Financial write behavior is deliberately absent:
-transaction workspaces are read-only and labeled synthetic.
+and Playwright browser coverage. At the historical audit baseline, financial
+write behavior was deliberately absent and transaction workspaces were read-only.
+Later owner-directed work added the A-02/A-06 local implementation described in
+`A02_TRANSACTION_LIFECYCLE.md` and `A06_TRANSACTION_IMPORT.md`.
 
 | Layer | Current state | Acceptance status |
 |---|---|---|
@@ -41,7 +66,7 @@ transaction workspaces are read-only and labeled synthetic.
 | API | Cookie authentication, MFA-assured fallback policy, role grants, institution scoping, CSRF middleware, reset, OTP and dashboard report endpoints. | Locally verified; production proof absent. |
 | Domain and persistence | 27 EF migrations, 40 application tables, integer minor units for money. | Isolated rehearsal passes; production provenance absent. |
 | Integrations | Fail-closed `SmtpEmailSender`; no SMS provider invented. | Production host, credentials, delivery and SMS decision absent. |
-| Financial lifecycle | No posting, approval, reversal, journal or ledger-write implementation. | Cannot be accepted without approved rules. |
+| Financial lifecycle | Historical baseline had no posting, approval, reversal, journal or ledger-write implementation; later local implementation exists with synthetic PostgreSQL evidence. | Cannot be accepted without approved rules and production evidence. |
 | CI/CD | GitHub Actions workflow reviewed; local equivalents pass. | Remote CI unverified until push is explicitly authorized. |
 
 ## C. Acceptance register A-01 through A-06
@@ -49,11 +74,11 @@ transaction workspaces are read-only and labeled synthetic.
 | Id | Status | Local evidence | Remaining dependency |
 |---|---|---|---|
 | A-01 password reset | Open | Reset endpoints, expiry, lockout, single-use grants, password validation, session revocation, deterministic clock and concurrency guard are implemented. Synthetic frontend and backend tests pass. | Authorised live `/start`, `/verify`, `/complete` capture; real delivery and session-revocation proof; owner decision on phone/email versus Enterprise email OTP; production SMTP proof. |
-| A-02 transaction lifecycle | Open | Source-aligned read-only presentation; no financial write path. | Live workflow evidence and approved maker-checker, threshold, reversal, fee, balance, ledger, idempotency and audit rules before any implementation. |
+| A-02 transaction lifecycle | Open; local implementation and harness PASS | Source-aligned presentation plus local posting, approval, reversal, journal, ledger, idempotency, audit and branch-scope implementation. | Approved maker-checker, threshold, reversal, fee, balance and ledger rules; Finance integration; CI/production evidence; human visual review. |
 | A-03 database and recovery | Open | 27 migrations, no pending model changes, isolated migrate/backup/restore rehearsal passes with matching fingerprint. | Production migration provenance, backup records, rollback plan, change window and DBA sign-off. |
 | A-04 accounting approval | Open | Source-aligned COA/entries headers and explicit minor-unit labels; synthetic read-only data. | Authoritative COA, financial-year/category/tax/inter-branch rules, Q-004 decision and finance sign-off. |
 | A-05 notification readiness | Open | Email abstraction and fail-closed SMTP sender; fake sender in tests; no invented SMS. | Approved host/port, secret-store credentials, safe delivery test, TLS proof and SMS decision. |
-| A-06 transaction import | Open | `transactionImport` is explicitly synthetic-read-only; create label removed and tests updated. | Owner disposition on Q-005. |
+| A-06 transaction import | Open; local editable implementation | Real upload, preview, correction, duplicate blocking and execution through A-02 as `PENDING_APPROVAL`; no direct posting. | Fee/tax mappings, `IMPORTED` terminology, Finance integration, CI/production evidence and human visual review. |
 
 No item is marked accepted. Status semantics remain those in
 `ACCEPTANCE_REGISTER.md`: local implementation, automated testing, browser
@@ -70,8 +95,9 @@ separate statuses.
 - 31 mobile routes required horizontal scrolling inside table containers. The
   controls were reachable inside `overflow-x: auto` and not clipped.
 - Source-aligned headers were applied to chart of accounts, entries, teller,
-  online and all-transaction workspaces. Transaction import is labeled synthetic
-  read-only.
+  online and all-transaction workspaces. At the historical baseline, transaction
+  import was labeled synthetic read-only; the later owner-directed implementation
+  is editable and recorded in `A06_TRANSACTION_IMPORT.md`.
 - A source-inventory comparison found 96 of 127 source routes with no registered
   Enterprise route or test. Large areas remain absent or read-only: report hubs
   and subreports, message/campaign flows, import pipelines, KYC document flows,
@@ -295,8 +321,10 @@ The owner must resolve:
 - A-03: production migration/backup/rollback records and DBA sign-off.
 - A-04: authoritative COA, rules, mappings, Q-004 and finance sign-off.
 - A-05: SMTP host/credentials, safe delivery, TLS proof and SMS decision.
-- A-06: Q-005 disposition.
-- Visual: named reviewer for all 106 images.
+- A-06: fee/tax ledger mappings, `IMPORTED` terminology and Finance-approved
+  configuration; the editable-import disposition is already recorded in `D-038`.
+- Visual: named reviewer for the historical 106 images and the fresh 27-image
+  pack in `VISUAL_REVIEW_PACK_2026-11-28.md`.
 - Security: production CSRF origin/proxy/cookie proof, secret store and TLS chain.
 - Branch scope: whether branch-scoped grants may read resources with no
   `BranchId`, and the enforcement design for branch-bearing resources.
@@ -363,9 +391,11 @@ named owner:
 5. **Platform and messaging owners:** confirm SMTP host/port, place credentials
    in the approved secret store, provide a safe delivery test and TLS evidence,
    and decide whether SMS is required.
-6. **Product owner:** decide Q-005 and name the acceptance owner for transaction
-   import.
-7. **Human or vision-capable reviewer:** open all 106 images, compare them with
+6. **Product owner:** resolve the remaining A-06 import policy gaps for
+   fee/tax ledger mappings, `IMPORTED` terminology and Finance-approved
+   configuration. The editable-import disposition is recorded in `D-038`.
+7. **Human or vision-capable reviewer:** open the historical 106 images and the
+   fresh 27-image pack in `VISUAL_REVIEW_PACK_2026-11-28.md`, compare them with
    the reference and recorded live screens, and sign off or file defects in
    `VISUAL_ACCEPTANCE_REGISTER.md`.
 8. **Security owner:** provide production CSRF origin/proxy/cookie evidence,

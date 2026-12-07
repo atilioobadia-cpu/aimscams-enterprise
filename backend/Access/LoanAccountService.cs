@@ -1,56 +1,218 @@
 using Microsoft.EntityFrameworkCore;
+using Aimscams.Enterprise.Api.Settings;
+using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Access;
 
-public sealed class LoanAccountService(EnterpriseDbContext db)
+public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider clock)
 {
+    public async Task<(LoanAccount? Account, string? Error)> CreateFromApprovedApplicationAsync(
+        Guid institutionId, Guid applicationId, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var existingAccount = await db.LoanAccounts
+            .SingleOrDefaultAsync(account => account.InstitutionId == institutionId &&
+                account.LoanApplicationId == applicationId, cancellationToken);
+        if (existingAccount is not null) return (existingAccount, null);
+
+        var application = await db.LoanApplications
+            .SingleOrDefaultAsync(item => item.InstitutionId == institutionId && item.Id == applicationId, cancellationToken);
+        if (application is null) return (null, "Loan application not found.");
+        if (!string.Equals(application.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+            return (null, "Only an approved loan application can create a loan account.");
+        if (application.ClientId == Guid.Empty || application.ProductId == Guid.Empty || application.PrincipalAmount <= 0)
+            return (null, "The approved application is missing its client, product, or approved amount.");
+
+        var client = await db.Clients.AsNoTracking().SingleOrDefaultAsync(
+            item => item.InstitutionId == institutionId && item.Id == application.ClientId, cancellationToken);
+        if (client is null) return (null, "The application client is not available in this institution.");
+        var product = await db.LoanProducts.AsNoTracking().Include(item => item.Charges)
+            .SingleOrDefaultAsync(item => item.InstitutionId == institutionId && item.Id == application.ProductId, cancellationToken);
+        if (product is null) return (null, "The application loan product is not available in this institution.");
+        if (!string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            return (null, "The application loan product is no longer active.");
+        if (string.IsNullOrWhiteSpace(product.InterestRatePeriod))
+            return (null, "Configure an interest rate period on the loan product before approving this application.");
+        try
+        {
+            if (application.Tenure < product.TenureMin || application.Tenure > product.TenureMax ||
+                !string.Equals(application.TenurePeriod, product.TenureUnit, StringComparison.OrdinalIgnoreCase))
+                return (null, "The application tenure must match the saved loan product limits and unit.");
+            if (application.InterestRate != product.InterestRate ||
+                LoanScheduleCalculator.NormalizeRatePeriod(application.InterestRatePeriod) !=
+                LoanScheduleCalculator.NormalizeRatePeriod(product.InterestRatePeriod))
+                return (null, "The application interest rate and period must match the saved loan product terms.");
+            if (LoanScheduleCalculator.NormalizeCalculationMethod(application.InterestCalculationMethod) !=
+                LoanScheduleCalculator.NormalizeCalculationMethod(product.InterestRateCalculationMethod))
+                return (null, "The application interest calculation method must match the saved loan product.");
+        }
+        catch (InvalidOperationException)
+        {
+            return (null, "Configure a supported interest rate period and calculation method on the loan product.");
+        }
+        if (application.PrincipalAmount < product.MinimumLoanAmount || application.PrincipalAmount > product.MaximumLoanAmount)
+            return (null, "The application principal is outside the saved loan product amount limits.");
+        if (application.GracePeriod != product.GracePeriod || application.InterestOnGrace != product.InterestOnGracePeriod)
+            return (null, "The application grace terms must match the saved loan product.");
+
+        var now = DateTimeOffset.UtcNow;
+        var account = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            LoanApplicationId = application.Id,
+            BranchId = client.BranchId,
+            AccountNumber = $"LN-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            ClientId = client.Id,
+            MemberName = client.FullName,
+            ProductId = product.Id,
+            ProductName = product.Name,
+            ManagementFeeRatePercent = product.ManagementFeeRatePercent,
+            ManagementFeeLedgerId = product.ManagementFeeLedgerId,
+            LoanOfficerId = application.LoanOfficerId,
+            LoanOfficerName = application.LoanOfficerName,
+            Status = "NEW",
+            Tenure = application.Tenure,
+            TenureUnit = product.TenureUnit,
+            LoanAmount = application.PrincipalAmount,
+            Balance = 0,
+            InstallmentStartDate = application.InstallmentStartDate is { } installmentStart
+                ? DateOnly.FromDateTime(installmentStart.UtcDateTime)
+                : null,
+            MinimumLoanAmount = product.MinimumLoanAmount,
+            MaximumLoanAmount = product.MaximumLoanAmount,
+            GracePeriod = product.GracePeriod,
+            InterestOnGracePeriod = product.InterestOnGracePeriod,
+            InterestRate = product.InterestRate,
+            InterestRateType = product.InterestRateType,
+            InterestRatePeriod = product.InterestRatePeriod,
+            InterestRateCalculationMethod = product.InterestRateCalculationMethod,
+            GracePeriodBeforeArrear = product.GracePeriodBeforeArrear,
+            BeforeDueDateNotificationDays = product.BeforeDueDateNotificationDays,
+            OverDueDateNotificationDays = product.OverDueDateNotificationDays,
+            DaysBeforeNPA = product.DaysBeforeNPA,
+            AfterDefaultNotificationDays = product.AfterDefaultNotificationDays,
+            LoanProvisioning = product.LoanProvisioning,
+            EnableMultipleDisbursements = product.EnableMultipleDisbursements,
+            EnableMultipleLoans = product.EnableMultipleLoans,
+            QuickLoan = product.QuickLoan,
+            ExcludeHolidaysOnArrears = product.ExcludeHolidaysOnArrears,
+            FixedYearlyInterest = product.FixedYearlyInterest,
+            ConfigureType = product.ConfigureType,
+            AccrualInterestCalculationTerm = product.AccrualInterestCalculationTerm,
+            AccrueInterestAfterMaturity = product.AccrueInterestAfterMaturity,
+            CapOnPrincipalBorrowed = product.CapOnPrincipalBorrowed,
+            RepaymentStrategy = product.RepaymentStrategy,
+            AdvancePaymentStrategy = product.AdvancePaymentStrategy,
+            AdvancePaymentsAdjustment = product.AdvancePaymentsAdjustment,
+            PreClosureInterestCalculation = product.PreClosureInterestCalculation,
+            RecalculateInterestOnRepayment = product.RecalculateInterestOnRepayment,
+            RecalculateInterestOnAccrual = product.RecalculateInterestOnAccrual,
+            InterestCompoundingOn = product.InterestCompoundingOn,
+            Guarantors = product.Guarantors,
+            MinimumGuarantors = product.MinimumGuarantors,
+            CollateralType = product.CollateralType,
+            CollateralRatio = product.CollateralRatio,
+            CreatedAt = now,
+            Charges = product.Charges.Select(charge => new LoanAccountCharge
+            {
+                Id = Guid.NewGuid(),
+                PaymentMode = charge.PaymentMode,
+                PaymentUponLoanRepayment = charge.PaymentUponLoanRepayment,
+                ChargeName = charge.ChargeName,
+                ChargeFeeType = charge.ChargeFeeType,
+                Component = charge.Component,
+                Value = charge.Value
+            }).ToList()
+        };
+
+        try
+        {
+            LoanScheduleCalculator.ValidateTerms(account);
+        }
+        catch (InvalidOperationException error)
+        {
+            return (null, error.Message);
+        }
+
+        db.LoanAccounts.Add(account);
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "loan-account-created-from-approved-application", "success", "loan-account-service",
+            now, "LoanAccount", account.Id.ToString(), application.Id.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return (account, null);
+    }
+
     public async Task<IReadOnlyList<LoanAccount>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
     {
-        return await db.LoanAccounts
+        var loans = await db.LoanAccounts
             .AsNoTracking()
             .Where(l => l.InstitutionId == institutionId)
             .OrderBy(l => l.AccountNumber)
             .ToListAsync(cancellationToken);
+        await ApplyCurrentDelinquencyAsync(institutionId, loans, cancellationToken);
+        return loans;
     }
 
     public async Task<LoanAccount?> GetByIdAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
     {
-        return await db.LoanAccounts
+        var loan = await db.LoanAccounts
             .AsNoTracking()
             .FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == institutionId, cancellationToken);
+        if (loan is not null)
+            await ApplyCurrentDelinquencyAsync(institutionId, [loan], cancellationToken);
+        return loan;
     }
 
-    public async Task<LoanAccount> CreateAsync(Guid institutionId, LoanAccount input, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LoanScheduleInstallment>> GetScheduleAsync(
+        Guid institutionId, Guid loanAccountId, CancellationToken cancellationToken)
     {
-        input.Id = Guid.NewGuid();
-        input.InstitutionId = institutionId;
-        input.CreatedAt = DateTimeOffset.UtcNow;
-        if (string.IsNullOrWhiteSpace(input.AccountNumber))
+        return await db.LoanScheduleInstallments
+            .AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId && item.LoanAccountId == loanAccountId)
+            .OrderBy(item => item.Sequence)
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task ApplyCurrentDelinquencyAsync(
+        Guid institutionId,
+        IReadOnlyList<LoanAccount> loans,
+        CancellationToken cancellationToken)
+    {
+        if (loans.Count == 0) return;
+        var loanIds = loans.Select(loan => loan.Id).ToArray();
+        var schedules = await db.LoanScheduleInstallments.AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId && loanIds.Contains(item.LoanAccountId))
+            .ToListAsync(cancellationToken);
+        var schedulesByLoan = schedules.GroupBy(item => item.LoanAccountId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyCollection<LoanScheduleInstallment>)group.ToList());
+        var branchIds = loans.Where(loan => loan.BranchId.HasValue)
+            .Select(loan => loan.BranchId!.Value).Distinct().ToArray();
+        var holidays = await db.Holidays.AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId &&
+                (item.BranchId == null || branchIds.Contains(item.BranchId.Value)))
+            .ToListAsync(cancellationToken);
+        var asOfDate = LoanDelinquencyService.EastAfricaToday(clock.GetUtcNow());
+
+        foreach (var loan in loans)
         {
-            input.AccountNumber = $"LN-{Guid.NewGuid().ToString("N")[..8].ToUpper()}";
+            if (!schedulesByLoan.TryGetValue(loan.Id, out var loanSchedules) || loanSchedules.Count == 0)
+            {
+                // Do not turn a disbursed account with a missing schedule into a false current loan.
+                if (loan.DisbursedPrincipalMinorUnits == 0) loan.OverdueDays = 0;
+                continue;
+            }
+
+            var holidayDates = holidays.Where(item => item.BranchId is null || item.BranchId == loan.BranchId)
+                .Select(item => item.HolidayDate).ToHashSet();
+            var delinquency = LoanDelinquencyService.Calculate(loan, loanSchedules, asOfDate, holidayDates);
+            loan.OverdueDays = delinquency.DaysPastDue;
+            var isOpen = string.Equals(loan.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(loan.Status, "DISBURSED", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(loan.Status, "DELINQUENT", StringComparison.OrdinalIgnoreCase);
+            if (isOpen)
+                loan.Status = delinquency.DaysPastDue > 0 ? "DELINQUENT" :
+                    string.Equals(loan.Status, "DELINQUENT", StringComparison.OrdinalIgnoreCase) ? "ACTIVE" : loan.Status;
         }
-        db.LoanAccounts.Add(input);
-        await db.SaveChangesAsync(cancellationToken);
-        return input;
     }
 
-    public async Task UpdateAsync(Guid institutionId, Guid id, LoanAccount input, CancellationToken cancellationToken)
-    {
-        var existing = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == institutionId, cancellationToken);
-        if (existing is null) throw new InvalidOperationException("Loan account not found.");
-
-        existing.Status = input.Status;
-        existing.Balance = input.Balance;
-        existing.OverdueDays = input.OverdueDays;
-        existing.ProvisioningStatus = input.ProvisioningStatus;
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task DeleteAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
-    {
-        var existing = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == institutionId, cancellationToken);
-        if (existing is null) throw new InvalidOperationException("Loan account not found.");
-        db.LoanAccounts.Remove(existing);
-        await db.SaveChangesAsync(cancellationToken);
-    }
 }

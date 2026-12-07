@@ -51,7 +51,7 @@ type DashboardReport = {
   filterOptions: { branches: { value: string; label: string }[]; products: { value: string; label: string }[]; clientTypes: { value: string; label: string }[] };
 };
 type TableKey = 'loanProductInsights' | 'loanParSummary' | 'loanLossRatios' | 'loanGuarantorExposure' | 'churnedMembersByGender';
-type DashboardTable = { state: 'ready' | 'unavailable'; columns: string[]; rows: string[][] };
+type DashboardTable = { state: 'ready' | 'unavailable'; columns: string[]; rows: string[][]; reason: string | null };
 type DashboardFilters = { branch: string; product: string; clientType: string; startDate: string; endDate: string };
 type ViewContent = {
   metrics: { key?: MetricKey; label: string; icon: typeof Users }[];
@@ -198,10 +198,15 @@ function parseReport(value: unknown): DashboardReport | null {
     const candidate = isRecord(value.tables) ? value.tables[key] : undefined;
     if (!isRecord(candidate) || !Array.isArray(candidate.columns) || !candidate.columns.every((column) => typeof column === 'string') ||
       !Array.isArray(candidate.rows) || !candidate.rows.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === 'string'))) {
-      tables[key] = { state: 'unavailable', columns: columns[key], rows: unavailableRows[key] ?? [] };
+      tables[key] = { state: 'unavailable', columns: columns[key], rows: unavailableRows[key] ?? [], reason: null };
       continue;
     }
-    tables[key] = { state: candidate.state === 'ready' ? 'ready' : 'unavailable', columns: candidate.columns as string[], rows: candidate.rows as string[][] };
+    tables[key] = {
+      state: candidate.state === 'ready' ? 'ready' : 'unavailable',
+      columns: candidate.columns as string[],
+      rows: candidate.rows as string[][],
+      reason: typeof candidate.reason === 'string' ? candidate.reason : null,
+    };
   }
   const filterOptions = isRecord(value.filterOptions) ? value.filterOptions : {};
   const readOptions = (field: string) => Array.isArray(filterOptions[field])
@@ -226,7 +231,7 @@ function DashboardTableCard({ title, table }: { title: string; table: DashboardT
           </tbody>
         </table>
       </div>
-      {table.state === 'unavailable' && <p className="dashboard-table-status" role="status">Some values are unavailable</p>}
+      {table.state === 'unavailable' && <p className="dashboard-table-status" role="status">{table.reason ?? 'Some values are unavailable'}</p>}
     </article>
   );
 }
@@ -537,13 +542,13 @@ export default function DashboardPreview() {
                 <div className="dashboard-content">
                 {error && report && <p className="dashboard-inline-error" role="status">{error} Showing the last successfully loaded report.</p>}
                 {view !== 'Overview' && <fieldset className="dashboard-filter-bar" aria-label={`${view} dashboard filters`}>
-                  <PopupSelect ariaLabel="Branch filter" value={filters.branch} options={[{ value: '', label: 'All branches' }, ...(report?.filterOptions.branches ?? [])]} onChange={(branch) => setFilters((current) => ({ ...current, branch }))} />
-                  <span className="dashboard-filter-unavailable" title="Unavailable">Gender unavailable</span>
-                  <span className="dashboard-filter-unavailable" title="Unavailable">Age unavailable</span>
-                  <PopupSelect ariaLabel="Client type filter" value={filters.clientType} options={[{ value: '', label: 'All client types' }, ...(report?.filterOptions.clientTypes ?? [])]} onChange={(clientType) => setFilters((current) => ({ ...current, clientType }))} />
-                  <PopupSelect ariaLabel="Product filter" value={filters.product} options={[{ value: '', label: 'All products' }, ...(report?.filterOptions.products ?? [])]} onChange={(product) => setFilters((current) => ({ ...current, product }))} />
-                  <span className="dashboard-date-filter"><span>From</span><DatePicker name="startDateFilter" ariaLabel="Start date filter" value={filters.startDate} max={filters.endDate || undefined} onChange={(startDate) => setFilters((current) => ({ ...current, startDate }))} /></span>
-                  <span className="dashboard-date-filter"><span>To</span><DatePicker name="endDateFilter" ariaLabel="End date filter" value={filters.endDate} min={filters.startDate || undefined} onChange={(endDate) => setFilters((current) => ({ ...current, endDate }))} /></span>
+                  <div className="dashboard-filter-field"><span>Branch</span><div><PopupSelect ariaLabel="Branch filter" value={filters.branch} options={[{ value: '', label: 'All branches' }, ...(report?.filterOptions.branches ?? [])]} onChange={(branch) => setFilters((current) => ({ ...current, branch }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Gender</span><div><span className="dashboard-filter-unavailable">Unavailable</span></div></div>
+                  <div className="dashboard-filter-field"><span>Age</span><div><span className="dashboard-filter-unavailable">Unavailable</span></div></div>
+                  <div className="dashboard-filter-field"><span>Client type</span><div><PopupSelect ariaLabel="Client type filter" value={filters.clientType} options={[{ value: '', label: 'All client types' }, ...(report?.filterOptions.clientTypes ?? [])]} onChange={(clientType) => setFilters((current) => ({ ...current, clientType }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Product</span><div><PopupSelect ariaLabel="Product filter" value={filters.product} options={[{ value: '', label: 'All products' }, ...(report?.filterOptions.products ?? [])]} onChange={(product) => setFilters((current) => ({ ...current, product }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>From</span><div><DatePicker name="startDateFilter" ariaLabel="Start date filter" value={filters.startDate} max={filters.endDate || undefined} onChange={(startDate) => setFilters((current) => ({ ...current, startDate }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>To</span><div><DatePicker name="endDateFilter" ariaLabel="End date filter" value={filters.endDate} min={filters.startDate || undefined} onChange={(endDate) => setFilters((current) => ({ ...current, endDate }))} /></div></div>
                   <button className="dashboard-clear-filters" type="button" onClick={() => setFilters({ branch: '', product: '', clientType: '', startDate: '', endDate: '' })} disabled={!filters.branch && !filters.product && !filters.clientType && !filters.startDate && !filters.endDate}>Clear filters</button>
                 </fieldset>}
                 <div className="dashboard-metrics">

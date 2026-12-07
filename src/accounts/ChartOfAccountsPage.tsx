@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft } from 'lucide-react';
-import { apiGet, isApiError } from '../api/client';
+import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft, RotateCcw } from 'lucide-react';
+import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
@@ -9,7 +9,7 @@ import '../accounts/loan-applications.css';
 import './coa.css';
 import CoaDialog from './CoaDialog';
 
-type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number };
+type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number; isActive: boolean };
 type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean; openingBalanceMinorUnits?: number | null; openingBalanceDc?: string };
 
 type CoaNode = {
@@ -106,7 +106,62 @@ export default function ChartOfAccountsPage() {
   const [showAddGroup, setShowAddGroup] = useState(false);
   const [showAddLedger, setShowAddLedger] = useState(false);
   const [editingLedger, setEditingLedger] = useState<CoaLedgerRecord | null>(null);
+const [repairing, setRepairing] = useState(false);
   const tree = buildTree(groups, ledgers);
+
+const primaryGroupNames = ['Assets', 'Liabilities', 'Equity', 'Income', 'Expense'] as const;
+async function repairHierarchy() {
+  setRepairing(true);
+  setError(null);
+  try {
+    const current = await apiGet<CoaGroupRecord[]>('/api/accounting/groups');
+    const primaryByName = new Map<string, CoaGroupRecord>();
+    for (const name of primaryGroupNames) {
+      const existing = current.find((group) => group.name === name && group.parentGroupId === null);
+      if (existing) {
+        primaryByName.set(name, existing);
+        continue;
+      }
+      const created = await apiSend<CoaGroupRecord>('POST', '/api/accounting/groups', {
+        name,
+        code: '',
+        groupType: name === 'Assets' ? 'Asset' : name === 'Liabilities' ? 'Liability' : name === 'Equity' ? 'Equity' : name === 'Income' ? 'Income' : 'Expense',
+        parentGroupId: null,
+        sortOrder: primaryGroupNames.indexOf(name) * 1000,
+      });
+      primaryByName.set(name, created);
+    }
+    const typeToPrimary: Record<string, string> = {
+      Asset: 'Assets',
+      Liability: 'Liabilities',
+      Equity: 'Equity',
+      Income: 'Income',
+      Expense: 'Expense',
+    };
+    for (const group of current) {
+      if (primaryByName.has(group.name) && group.parentGroupId === null) continue;
+      if (group.parentGroupId !== null) continue;
+      const primaryName = typeToPrimary[group.groupType];
+      if (!primaryName) continue;
+      const primary = primaryByName.get(primaryName);
+      if (!primary || primary.id === group.id) continue;
+      await apiSend('PUT', `/api/accounting/groups/${group.id}`, {
+        name: group.name,
+        code: group.code,
+        groupType: group.groupType,
+        parentGroupId: primary.id,
+        clearParent: false,
+        sortOrder: group.sortOrder,
+        isActive: group.isActive,
+      });
+    }
+    setRefreshKey((key) => key + 1);
+  } catch (failure: unknown) {
+    setError(isApiError(failure) ? failure.message : 'Could not repair the chart of accounts hierarchy.');
+  } finally {
+    setRepairing(false);
+  }
+}
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey intentionally reloads the COA after save.
   useEffect(() => {
@@ -167,7 +222,7 @@ export default function ChartOfAccountsPage() {
             <p style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, margin: '0 0 var(--space-3)' }}>
               {selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement for [{selectedNode.code || selectedNode.name}] {selectedNode.name}
             </p>
-            <EmptyState title="Ledger statements are not connected yet." description="The backend currently provides chart groups and ledgers. Transaction-level ledger balances and statements need a journal/ledger service." />
+            <EmptyState title="Statement unavailable." description="This view does not load journal entries for the selected account." />
           </div>
         </section>
       </>
@@ -185,8 +240,9 @@ export default function ChartOfAccountsPage() {
         <div className="shell-panel-header">
           <div className="panel-actions">
             <ActionButton type="button" icon={<FolderPlus />} className="button-secondary" onClick={() => setShowAddGroup(true)}>Add group</ActionButton>
+<ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => void repairHierarchy()} disabled={repairing}>{repairing ? 'Repairing…' : 'Repair hierarchy'}</ActionButton>
             <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowAddLedger(true)} disabled={groups.length === 0} title={groups.length === 0 ? 'Add a group before adding a ledger.' : undefined}>Add ledger</ActionButton>
-            <ActionButton type="button" icon={<Pencil />} className="button-secondary" disabled title="Category management is unavailable until the chart of accounts API is connected">Manage categories</ActionButton>
+            <ActionButton type="button" icon={<Pencil />} className="button-secondary" disabled title="Category management is unavailable.">Manage categories</ActionButton>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--color-border)' }}>

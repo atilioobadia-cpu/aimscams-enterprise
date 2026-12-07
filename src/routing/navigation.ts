@@ -102,6 +102,7 @@ export const navigation: readonly NavItem[] = [
     icon: Settings,
     children: [
       target('/settings/account', 'General', Settings),
+      target('/settings/regulatory-profile', 'Institution profile', Shield),
       target('/settings/accounting-settings', 'Accounting', BookOpen),
       target('/settings/branch', 'Branches', Building2),
       target('/settings/products', 'Products', Package),

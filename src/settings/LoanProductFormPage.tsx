@@ -7,12 +7,23 @@ import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { ProductSelectField } from './ProductSelectField';
+import { PopupSelect } from '../ui/PopupSelect';
 import './ProductSettings.css';
 
 type LoanProductFormPageProps = { productId?: string };
+type ManagementFeeLedgerOption = { id: string; code: string; name: string };
+type LoanProvisioningOption = { code: string; name: string; status: string };
+
+function isManagementFeeLedgerOption(value: unknown): value is ManagementFeeLedgerOption {
+  if (typeof value !== 'object' || value === null) return false;
+  return 'id' in value && typeof value.id === 'string'
+    && 'code' in value && typeof value.code === 'string'
+    && 'name' in value && typeof value.name === 'string';
+}
 
 const TENURE_UNITS = ['Months', 'Weeks', 'Days'];
 const INTEREST_RATE_TYPES = ['Fixed', 'Variable'];
+const INTEREST_RATE_PERIODS = ['Select period', 'Day', 'Week', 'Month'];
 const INTEREST_CALC_METHODS = ['Reducing Balance With Equal Installment', 'Reducing Balance With Equal Principal', 'Flat Rate'];
 const CONFIGURE_TYPES = ['Accrual', 'Cash'];
 const ACCRUAL_TERMS = ['On Due Date', 'On Disbursement'];
@@ -28,6 +39,14 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [loading, setLoading] = useState(editing);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [charges, setCharges] = useState<unknown[]>([]);
+  const [managementFeeRate, setManagementFeeRate] = useState('');
+  const [managementFeeLedgerId, setManagementFeeLedgerId] = useState('');
+  const [managementFeeVersion, setManagementFeeVersion] = useState<string | null>(null);
+  const [managementFeeLedgers, setManagementFeeLedgers] = useState<ManagementFeeLedgerOption[]>([]);
+  const [loadingManagementFeeLedgers, setLoadingManagementFeeLedgers] = useState(true);
+  const [managementFeeLedgerError, setManagementFeeLedgerError] = useState<string | null>(null);
+  const [savingManagementFee, setSavingManagementFee] = useState(false);
 
   // Basic
   const [name, setName] = useState('');
@@ -52,6 +71,9 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [daysBeforeNPA, setDaysBeforeNPA] = useState('0');
   const [afterDefaultNotif, setAfterDefaultNotif] = useState('0');
   const [loanProvisioning, setLoanProvisioning] = useState('');
+  const [provisioningRules, setProvisioningRules] = useState<LoanProvisioningOption[]>([]);
+  const [loadingProvisioningRules, setLoadingProvisioningRules] = useState(true);
+  const [provisioningRuleError, setProvisioningRuleError] = useState<string | null>(null);
   const [enableMultipleDisbursements, setEnableMultipleDisbursements] = useState(false);
   const [enableMultipleLoans, setEnableMultipleLoans] = useState(false);
   const [quickLoan, setQuickLoan] = useState(false);
@@ -60,6 +82,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   // Interest
   const [interestRate, setInterestRate] = useState('0');
   const [interestRateType, setInterestRateType] = useState('Fixed');
+  const [interestRatePeriod, setInterestRatePeriod] = useState('Select period');
   const [interestCalcMethod, setInterestCalcMethod] = useState('Reducing Balance With Equal Installment');
   const [fixedYearlyInterest, setFixedYearlyInterest] = useState(false);
   const [configureType, setConfigureType] = useState('Accrual');
@@ -85,6 +108,46 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/settings/management-fee-ledgers', { credentials: 'include', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Income ledgers could not be loaded.');
+        const ledgers: unknown = await response.json();
+        if (!Array.isArray(ledgers) || !ledgers.every(isManagementFeeLedgerOption)) {
+          throw new Error('Income ledger response was invalid.');
+        }
+        setManagementFeeLedgers(ledgers);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setManagementFeeLedgerError(error instanceof Error ? error.message : 'Income ledgers could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingManagementFeeLedgers(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/settings/loan-provisioning-rules', { credentials: 'include', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Provisioning rules could not be loaded.');
+        const rows: unknown = await response.json();
+        if (!Array.isArray(rows)) throw new Error('Provisioning rule response was invalid.');
+        setProvisioningRules(rows.filter((row): row is LoanProvisioningOption =>
+          typeof row === 'object' && row !== null && 'code' in row && typeof row.code === 'string' &&
+          'name' in row && typeof row.name === 'string' && 'status' in row && row.status === 'ACTIVE'));
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setProvisioningRuleError(error instanceof Error ? error.message : 'Provisioning rules could not be loaded.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoadingProvisioningRules(false); });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (!productId) { setLoading(false); return; }
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -95,7 +158,12 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       .then((r) => { if (!r.ok) throw new Error('Failed to load.'); return r.json(); })
       .then((data) => {
         if (controller.signal.aborted) return;
+        if (!Array.isArray(data.charges)) throw new Error('Loan product charges could not be loaded.');
+        setCharges(data.charges);
         setName(data.name || '');
+        setManagementFeeRate(data.managementFeeRatePercent == null ? '' : String(data.managementFeeRatePercent));
+        setManagementFeeLedgerId(data.managementFeeLedgerId || '');
+        setManagementFeeVersion(typeof data.updatedAt === 'string' ? data.updatedAt : null);
         setStatus(data.status || 'Active');
         setLoanType(data.loanType || '');
         setMinLoanAmount(String(data.minimumLoanAmount ?? 0));
@@ -119,6 +187,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         setExcludeHolidays(data.excludeHolidaysOnArrears ?? false);
         setInterestRate(String(data.interestRate ?? 0));
         setInterestRateType(data.interestRateType || 'Fixed');
+        setInterestRatePeriod(data.interestRatePeriod || 'Select period');
         setInterestCalcMethod(data.interestRateCalculationMethod || 'Reducing Balance With Equal Installment');
         setFixedYearlyInterest(data.fixedYearlyInterest ?? false);
         setConfigureType(data.configureType || 'Accrual');
@@ -144,6 +213,10 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (interestRatePeriod === 'Select period') {
+      show('Select the product interest rate period.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       const body = {
@@ -169,6 +242,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         excludeHolidaysOnArrears: excludeHolidays,
         interestRate: Number(interestRate),
         interestRateType,
+        interestRatePeriod,
         interestRateCalculationMethod: interestCalcMethod,
         fixedYearlyInterest,
         configureType,
@@ -186,7 +260,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         minimumGuarantors: Number(minGuarantors),
         collateralType,
         collateralRatio: Number(collateralRatio),
-        charges: [],
+        charges,
       };
       const url = productId ? `/api/settings/loan-products/${productId}` : '/api/settings/loan-products';
       const method = productId ? 'PUT' : 'POST';
@@ -197,7 +271,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to save.');
+        throw new Error(err?.message || err?.error || 'Failed to save.');
       }
       show(editing ? 'Loan product updated.' : 'Loan product created.', 'success');
       window.history.back();
@@ -205,6 +279,51 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       show(err instanceof Error ? err.message : 'Failed to save.', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveManagementFee() {
+    if (!productId) {
+      show('Save the loan product before configuring its management fee.', 'error');
+      return;
+    }
+    if (!managementFeeVersion) {
+      show('Reload the loan product before configuring its management fee.', 'error');
+      return;
+    }
+    const rate = managementFeeRate.trim() === '' ? null : Number(managementFeeRate);
+    if (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
+      show('Enter a management fee percentage from 0 to 100.', 'error');
+      return;
+    }
+    if ((rate === null) !== (managementFeeLedgerId === '')) {
+      show('Select both a management fee percentage and an income ledger, or clear both to leave the fee unconfigured.', 'error');
+      return;
+    }
+    setSavingManagementFee(true);
+    try {
+      const response = await fetch(`/api/settings/loan-products/${productId}/management-fee`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify({ ratePercent: rate, ledgerId: managementFeeLedgerId || null, expectedUpdatedAt: managementFeeVersion }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error?.message || 'Management fee configuration could not be saved.');
+      }
+      setManagementFeeVersion(null);
+      const result: unknown = await response.json().catch(() => null);
+      if (typeof result !== 'object' || result === null || !('updatedAt' in result) || typeof result.updatedAt !== 'string') {
+        setManagementFeeVersion(null);
+        throw new Error('Fee saved, but the updated version could not be read. Reload the product.');
+      }
+      setManagementFeeVersion(result.updatedAt);
+      show('Management fee configuration saved.', 'success');
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Management fee configuration could not be saved.', 'error');
+    } finally {
+      setSavingManagementFee(false);
     }
   }
 
@@ -216,7 +335,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         title={editing ? 'Edit loan product' : 'Create loan product'}
         open
         onClose={() => navigate('/settings/products')}
-        className="product-wizard"
+        className="product-wizard product-aligned-wizard"
         footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="loan-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
       >
         <form id="loan-product-form" className="product-form" onSubmit={handleSubmit}>
@@ -224,30 +343,88 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <legend>Basic</legend>
             <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
             <ProductSelectField label="Status" value={status} options={['Active', 'Inactive']} onChange={setStatus} />
-            <label>Loan Type<input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
+            <label><span>Loan Type</span><input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Terms</legend>
-            <label>Minimum Loan Amount<input type="number" value={minLoanAmount} onChange={(e) => setMinLoanAmount(e.target.value)} /></label>
-            <label>Maximum Loan Amount<input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
-            <label>Tenure Min<input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
-            <label>Tenure Max<input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
+            <label><span>Minimum Loan Amount</span><input type="number" value={minLoanAmount} onChange={(e) => setMinLoanAmount(e.target.value)} /></label>
+            <label><span>Maximum Loan Amount</span><input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
+            <label><span>Tenure Min</span><input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
+            <label><span>Tenure Max</span><input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
             <ProductSelectField label="Tenure Unit" value={tenureUnit} options={TENURE_UNITS} onChange={setTenureUnit} />
-            <label>Grace Period<input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
+            <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
             <label><input type="checkbox" checked={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.checked)} /> Interest On Grace Period</label>
-            <label>Multiplier On Savings<input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
-            <label>Multiplier On Shares<input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
+            <label><span>Multiplier On Savings</span><input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
+            <label><span>Multiplier On Shares</span><input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Management fee</legend>
+            <p>New loans copy these terms. Existing loan accounts keep their saved terms.</p>
+            {managementFeeLedgerError && <p role="alert">{managementFeeLedgerError}</p>}
+            <label>
+              <span>Fee percentage</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="0.01"
+                value={managementFeeRate}
+                onChange={(event) => setManagementFeeRate(event.target.value)}
+                aria-describedby="management-fee-help"
+              />
+            </label>
+            <div className="product-form-field">
+              <PopupSelect
+                ariaLabel="Income ledger"
+                label="Income ledger"
+                value={managementFeeLedgerId}
+                options={[
+                  { value: '', label: 'No ledger selected' },
+                  ...(managementFeeLedgerId && !managementFeeLedgers.some((ledger) => ledger.id === managementFeeLedgerId)
+                    ? [{ value: managementFeeLedgerId, label: `Unavailable configured ledger (${managementFeeLedgerId})` }]
+                    : []),
+                  ...managementFeeLedgers.map((ledger) => ({
+                    value: ledger.id,
+                    label: `${ledger.code} · ${ledger.name}`,
+                  })),
+                ]}
+                onChange={setManagementFeeLedgerId}
+                floatingMenu
+              />
+            </div>
+            <p id="management-fee-help">Clearing both fields leaves the fee unconfigured; it does not disable the legacy 5% rule. Configured fee posting is not available yet.</p>
+            <ActionButton
+              type="button"
+              icon={<Save />}
+              className="button-secondary"
+              onClick={() => void saveManagementFee()}
+              disabled={!editing || loadingManagementFeeLedgers || savingManagementFee || Boolean(managementFeeLedgerError)}
+            >
+              {savingManagementFee ? 'Saving fee…' : 'Save fee configuration'}
+            </ActionButton>
           </fieldset>
 
           <fieldset>
             <legend>Settings</legend>
-            <label>Before Due Date Notification Days<input type="number" value={beforeDueDateNotif} onChange={(e) => setBeforeDueDateNotif(e.target.value)} /></label>
-            <label>Number of Grace Period Before Moving Into Arrear<input type="number" value={gracePeriodBeforeArrear} onChange={(e) => setGracePeriodBeforeArrear(e.target.value)} /></label>
-            <label>Over Due Date Notification Days<input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
-            <label>Number Of Days Before Becoming NPA<input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
-            <label>After Default Notification Days<input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
-            <label>Loan Provisioning<input value={loanProvisioning} onChange={(e) => setLoanProvisioning(e.target.value)} /></label>
+            <label><span>Before Due Date Notification Days</span><input type="number" value={beforeDueDateNotif} onChange={(e) => setBeforeDueDateNotif(e.target.value)} /></label>
+            <label><span>Number of Grace Period Before Moving Into Arrear</span><input type="number" value={gracePeriodBeforeArrear} onChange={(e) => setGracePeriodBeforeArrear(e.target.value)} /></label>
+            <label><span>Over Due Date Notification Days</span><input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
+            <label><span>Number Of Days Before Becoming NPA</span><input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
+            <label><span>After Default Notification Days</span><input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
+            <div className="product-form-field">
+              <PopupSelect ariaLabel="Loan provisioning rule" label="Loan Provisioning" value={loanProvisioning}
+                options={[
+                  { value: '', label: 'No provisioning rule selected' },
+                  ...(loanProvisioning && !provisioningRules.some(rule => rule.code === loanProvisioning)
+                    ? [{ value: loanProvisioning, label: `Unavailable configured rule (${loanProvisioning})` }]
+                    : []),
+                  ...provisioningRules.map(rule => ({ value: rule.code, label: `${rule.code} · ${rule.name}` })),
+                ]}
+                onChange={setLoanProvisioning} disabled={loadingProvisioningRules || Boolean(provisioningRuleError)} floatingMenu />
+              {provisioningRuleError && <p role="alert">{provisioningRuleError}</p>}
+            </div>
             <label><input type="checkbox" checked={enableMultipleDisbursements} onChange={(e) => setEnableMultipleDisbursements(e.target.checked)} /> Enable Multiple Disbursements (Loan Tranche)</label>
             <label><input type="checkbox" checked={enableMultipleLoans} onChange={(e) => setEnableMultipleLoans(e.target.checked)} /> Enable Multiple Loans</label>
             <label><input type="checkbox" checked={quickLoan} onChange={(e) => setQuickLoan(e.target.checked)} /> Quick Loan</label>
@@ -256,33 +433,34 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
           <fieldset>
             <legend>Interest</legend>
-            <label>Interest Rate<input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
+            <label><span>Interest Rate</span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
             <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
+            <ProductSelectField label="Interest Rate Period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
             <ProductSelectField label="Interest Rate Calculation Method" value={interestCalcMethod} options={INTEREST_CALC_METHODS} onChange={setInterestCalcMethod} />
             <label><input type="checkbox" checked={fixedYearlyInterest} onChange={(e) => setFixedYearlyInterest(e.target.checked)} /> Fixed Yearly Interest</label>
             <ProductSelectField label="Configure Type" value={configureType} options={CONFIGURE_TYPES} onChange={setConfigureType} />
             <ProductSelectField label="Accrual Interest Calculation Term" value={accrualTerm} options={ACCRUAL_TERMS} onChange={setAccrualTerm} />
             <label><input type="checkbox" checked={accrueAfterMaturity} onChange={(e) => setAccrueAfterMaturity(e.target.checked)} /> Accrue interest after maturity</label>
-            <label>% cap on principal Borrowed is required<input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
+            <label><span>% cap on principal Borrowed is required</span><input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Repayments</legend>
             <ProductSelectField label="Repayment Strategy" value={repaymentStrategy} options={REPAYMENT_STRATEGIES} onChange={setRepaymentStrategy} />
-            <label>Advance Payment Strategy<input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
+            <label><span>Advance Payment Strategy</span><input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
             <ProductSelectField label="Advance Payments Adjustment" value={advancePaymentsAdjustment} options={ADVANCE_ADJUSTMENTS} onChange={setAdvancePaymentsAdjustment} />
-            <label>Pre-closure Interest Calculation<input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
+            <label><span>Pre-closure Interest Calculation</span><input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
             <label><input type="checkbox" checked={recalcOnRepayment} onChange={(e) => setRecalcOnRepayment(e.target.checked)} /> Recalculate Interest On Repayment</label>
             <label><input type="checkbox" checked={recalcOnAccrual} onChange={(e) => setRecalcOnAccrual(e.target.checked)} /> Recalculate Interest On Accrual</label>
-            <label>Interest Compounding On<input value={interestCompoundingOn} onChange={(e) => setInterestCompoundingOn(e.target.value)} /></label>
+            <label><span>Interest Compounding On</span><input value={interestCompoundingOn} onChange={(e) => setInterestCompoundingOn(e.target.value)} /></label>
           </fieldset>
 
           <fieldset>
             <legend>Guarantors and Collateral</legend>
             <ProductSelectField label="Guarantors" value={guarantors} options={GUARANTORS} onChange={setGuarantors} />
-            <label>Minimum Number Of Guarantors<input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
+            <label><span>Minimum Number Of Guarantors</span><input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
             <ProductSelectField label="Collateral Type" value={collateralType} options={COLLATERAL_TYPES} onChange={setCollateralType} />
-            <label>Collateral Ratio<input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
+            <label><span>Collateral Ratio</span><input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
           </fieldset>
 
         </form>

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
+using System.Diagnostics;
+using Aimscams.Enterprise.Api.Messaging;
 using IEmailSender = Aimscams.Enterprise.Api.Messaging.IEmailSender;
 
 
@@ -13,7 +15,8 @@ public sealed class UserInvitationService(
     RoleManager<IdentityRole<Guid>> roles,
     EnterpriseDbContext db,
     IEmailSender mailer,
-    TimeProvider clock)
+    TimeProvider clock,
+    ILogger<UserInvitationService> logger)
 {
     public async Task<InviteUserResult> InviteAsync(
         Guid institutionId,
@@ -133,9 +136,12 @@ public sealed class UserInvitationService(
         {
             await mailer.SendAsync(email, subject, body, cancellationToken);
         }
-        catch (Exception)
+        catch (Exception error) when (error is not OperationCanceledException)
         {
-            // Invitation is still valid even if email delivery fails.
+            logger.LogWarning(
+                "Invitation email was not accepted by SMTP. Flow invitation; correlation {CorrelationId}; category {Category}.",
+                Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N"),
+                EmailRuntimeConfiguration.FailureCategory(error));
         }
 
         return new InviteUserResult(user.Id, invitation.Id);

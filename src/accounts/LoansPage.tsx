@@ -133,13 +133,13 @@ export default function LoansPage() {
             })}
           </div>
         </div>
-        <div className="clients-filters accounts-list-filters">
+        <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
-            <span className="visually-hidden">Search loans</span>
-            <div className="clients-search-field">
+            <span className="accounts-filter-label">Search</span>
+            <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" value={search} placeholder="Search loans" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-            </div>
+              <input type="search" name="search-loans" aria-label="Search loans" value={search} placeholder="Search loans" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+            </span>
           </label>
           <PopupSelect
             ariaLabel="Product filter"
@@ -165,6 +165,7 @@ export default function LoansPage() {
             onChange={(value) => { setStatusFilter(value); setPage(1); }}
             floatingMenu
           />
+          <div className="accounts-filter-actions">
           <button type="button" className="button-secondary" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStatusFilter(''); setPage(1); }}>
             Clear filters
           </button>
@@ -179,6 +180,7 @@ export default function LoansPage() {
           >
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="loan-columns">
           {ALL_COLUMNS.map((column) => (

@@ -117,6 +117,10 @@ export function updateInterBranchLedger(ledgerId: string | null): Promise<Accoun
   return apiSend<AccountingSettings>('PUT', '/api/accounting/settings/inter-branch-ledger', { ledgerId });
 }
 
+export function updateGeneralSettings(input: Partial<AccountingSettings>): Promise<AccountingSettings> {
+  return apiSend<AccountingSettings>('PUT', '/api/accounting/settings/general', input);
+}
+
 export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {
   return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
 }

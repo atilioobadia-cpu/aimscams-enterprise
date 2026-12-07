@@ -1,17 +1,19 @@
 import type { Page } from '@playwright/test';
 
 export const ALL_PERMISSIONS = [
-  'dashboard.members.view', 'clients.view', 'loans.view', 'loans.edit',
+  'dashboard.members.view', 'clients.view', 'clients.edit', 'loans.view', 'loans.edit',
   'savings.view', 'savings.create', 'savings.edit', 'savings.delete',
-  'transactions.view', 'accounting.view', 'messages.view', 'reports.view',
-  'imports.view', 'settings.organisation.view', 'settings.accounting.view',
+  'transactions.view', 'transactions.create', 'transactions.approve', 'transactions.reverse',
+  'accounting.view', 'accounting.entries.create', 'messages.view', 'reports.view',
+  'imports.view', 'imports.create', 'imports.execute',
+  'settings.organisation.view', 'settings.accounting.view',
   'settings.branch.view', 'settings.branch.create', 'settings.branch.edit', 'settings.branch.delete',
   'settings.product.view', 'settings.product.create', 'settings.product.edit',
   'settings.product.delete', 'settings.policy.view', 'settings.autodebit.view',
   'settings.user.view', 'settings.role.view',
 ] as const;
 
-type SignedInOptions = { name?: string; email?: string | null; permissions?: readonly string[] };
+type SignedInOptions = { userId?: string; name?: string; email?: string | null; permissions?: readonly string[] };
 
 /** Match client list/detail APIs without swallowing the registration-options endpoint. */
 export function isClientRecordUrl(url: URL) {
@@ -114,7 +116,7 @@ export async function mockSignedIn(page: Page, options: SignedInOptions = {}) {
   const isApiUrl = (url: URL) => url.pathname.startsWith('/api/');
   await page.route(isApiUrl, (route) => route.fulfill({ json: syntheticResponse(new URL(route.request().url()).pathname) }));
   await page.route((url) => isApiUrl(url) && url.pathname === '/api/auth/me', (route) => route.fulfill({
-    json: { authenticated: true, userId: 'synthetic-user', name: options.name ?? 'Synthetic staff', ...(email ? { email } : {}), permissions: [...permissions] },
+    json: { authenticated: true, userId: options.userId ?? 'synthetic-user', name: options.name ?? 'Synthetic staff', ...(email ? { email } : {}), permissions: [...permissions] },
   }));
 }
 

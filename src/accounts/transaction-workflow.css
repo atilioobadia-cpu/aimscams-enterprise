@@ -1,0 +1,341 @@
+/* Transaction posting and workflow dialogs. */
+
+.ui-modal-backdrop:has(.transaction-workflow-detail),
+.ui-modal-backdrop:has(.transaction-workflow-action) {
+  backdrop-filter: blur(3px);
+}
+
+.transaction-workflow-detail.ui-modal {
+  width: min(920px, calc(100vw - 24px));
+}
+
+.transaction-workflow-action.ui-modal {
+  width: min(480px, calc(100vw - 24px));
+}
+
+.transaction-detail-fields,
+.transaction-action-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-3);
+  margin: 0;
+}
+
+.transaction-detail-fields > div,
+.transaction-action-summary > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.transaction-detail-fields dt,
+.transaction-detail-fields dd,
+.transaction-action-summary dt,
+.transaction-action-summary dd {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.transaction-detail-fields dt,
+.transaction-action-summary dt {
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.transaction-detail-section {
+  margin-top: var(--space-3);
+}
+
+.transaction-detail-section h3 {
+  margin: 0 0 var(--space-2);
+  padding: 6px 8px;
+  border-left: 3px solid var(--color-blue);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.transaction-detail-note {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+
+.transaction-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+}
+
+.transaction-detail-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.transaction-detail-table th,
+.transaction-detail-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.transaction-detail-table th {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.transaction-detail-table td {
+  color: var(--color-text);
+}
+
+.transaction-detail-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.transaction-number-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-action-field {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.transaction-action-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: var(--color-input);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.transaction-action-field textarea:focus-visible {
+  border-color: var(--color-blue);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) {
+  gap: var(--space-1) var(--space-2);
+}
+
+.transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) > :is(label, .client-preview-field) {
+  display: grid;
+  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) > .client-preview-field > span {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) > :is(label, .client-preview-field) > :not(span) {
+  align-self: center;
+  width: calc(100% - 2 * var(--space-1));
+  min-width: 0;
+  margin: var(--space-1);
+}
+
+@media (max-width: 700px) {
+  .transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) > :is(label, .client-preview-field) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.transaction-posting-section .ui-state {
+  grid-column: 1 / -1;
+}
+
+.transaction-posting-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.7fr);
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.transaction-posting-controls label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.transaction-posting-controls input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: var(--color-input);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.transaction-posting-controls .ui-date-picker-trigger,
+.transaction-posting-controls .ui-popup-select-control {
+  height: 32px;
+}
+
+.transaction-posting-lines {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.transaction-posting-line {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.4fr) minmax(110px, 1fr) minmax(110px, 1fr) 32px;
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+
+.transaction-posting-line label,
+.transaction-posting-line .transaction-posting-label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.transaction-posting-line input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: var(--color-input);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.transaction-posting-line .ui-popup-select-control {
+  height: 32px;
+}
+
+.transaction-posting-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: var(--color-surface-3);
+  color: var(--color-danger);
+  cursor: pointer;
+}
+
+.transaction-posting-remove:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.transaction-posting-totals {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.transaction-posting-totals strong {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-posting-totals .is-balanced {
+  color: var(--color-success);
+}
+
+.transaction-posting-totals .is-unbalanced {
+  color: var(--color-danger);
+}
+
+.transaction-posting-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.transaction-posting-note[role='alert'] {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+@media (max-width: 700px) {
+  .transaction-detail-fields,
+  .transaction-action-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .transaction-posting-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .transaction-posting-line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+  }
+
+  .transaction-posting-line label:first-child,
+  .transaction-posting-line .transaction-posting-label {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-modal-backdrop:has(.transaction-workflow-detail),
+  .ui-modal-backdrop:has(.transaction-workflow-action) {
+    backdrop-filter: none;
+  }
+}

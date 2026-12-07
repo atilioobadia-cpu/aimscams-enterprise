@@ -10,6 +10,26 @@ import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
 
+function maskNationalId(value: string): string {
+  if (value.length <= 5) return value;
+  const prefix = value.slice(0, 3);
+  const suffix = value.slice(-2);
+  const stars = '*'.repeat(value.length - 5);
+  return `${prefix}${stars}${suffix}`;
+}
+
+function maskEmail(value: string): string {
+  const atIndex = value.indexOf('@');
+  if (atIndex < 0) return maskNationalId(value);
+  const local = value.slice(0, atIndex);
+  const domain = value.slice(atIndex);
+  if (local.length <= 5) return value;
+  const prefix = local.slice(0, 3);
+  const suffix = local.slice(-2);
+  const stars = '*'.repeat(local.length - 5);
+  return `${prefix}${stars}${suffix}${domain}`;
+}
+
 type Client = {
   id: string;
   memberNo?: string | null;
@@ -19,6 +39,10 @@ type Client = {
   referenceNo: string;
   phone: string | null;
   email: string | null;
+  nationalId?: string | null;
+  kycStatus?: string | null;
+  joinedAt?: string | null;
+  groupId?: string | null;
 };
 
 const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID', 'Type', 'Phone number', 'Email address', 'Status', 'KYC status', 'Date of joining', 'Group name'] as const;
@@ -95,7 +119,7 @@ export default function ClientsPreview() {
               <span className="clients-filter-label">Search</span>
               <span className="clients-search-field">
                 <Search size={16} aria-hidden="true" />
-                <input type="search" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+                <input type="search" name="search-clients" aria-label="Search clients" placeholder="Search clients" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
               </span>
             </label>
             <PopupSelect
@@ -182,17 +206,17 @@ export default function ClientsPreview() {
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
                       <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
-                      {colVisible('Member ID') && <td>{c.memberNo || '—'}</td>}
+                      {colVisible('Member ID') && <td>{c.memberNo || 'N/A'}</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
-                      {colVisible('National ID') && <td>Not displayed</td>}
+                      {colVisible('National ID') && <td>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</td>}
                       {colVisible('Type') && <td>{c.clientType}</td>}
-                      {colVisible('Phone number') && <td>{c.phone ?? '—'}</td>}
-                      {colVisible('Email address') && <td>{c.email ?? '—'}</td>}
+                      {colVisible('Phone number') && <td>{c.phone ?? 'N/A'}</td>}
+                      {colVisible('Email address') && <td>{c.email ? maskEmail(c.email) : 'N/A'}</td>}
                       {colVisible('Status') && <td>{c.status}</td>}
-                      {colVisible('KYC status') && <td>Not displayed</td>}
-                      {colVisible('Date of joining') && <td>Not displayed</td>}
-                      {colVisible('Group name') && <td>Not displayed</td>}
+                      {colVisible('KYC status') && <td>{c.kycStatus ?? 'N/A'}</td>}
+                      {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : 'N/A'}</td>}
+                      {colVisible('Group name') && <td>{c.groupId ?? 'N/A'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
                     </tr>
                   );

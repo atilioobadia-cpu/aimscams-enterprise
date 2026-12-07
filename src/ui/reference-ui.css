@@ -1,0 +1,160 @@
+/* Shared page and control geometry derived from the supplied IDRAS manual.
+   AIMSCAMS colors and product content remain sourced from the existing tokens
+   and route components. */
+
+.shell-main {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.shell-heading {
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.shell-heading h1 {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.ui-breadcrumbs {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-dim);
+  font-size: var(--font-size-small);
+  line-height: 1.25;
+}
+
+.ui-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-breadcrumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ui-breadcrumb-separator {
+  color: var(--color-text-dim);
+}
+
+.shell-panel,
+.dashboard-chart-panel,
+.dashboard-metric-card,
+.dashboard-tabs,
+.dashboard-filter-bar,
+.dashboard-table-panel {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.shell-panel-header {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.shell-panel-header h2 {
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+}
+
+.shell-main :is(.data-grid, .branch-table, .loan-applications-table, .dashboard-data-table) {
+  border-collapse: collapse;
+  border-radius: 0;
+  font-size: var(--font-size-small);
+}
+
+.shell-main :is(.data-grid, .branch-table, .loan-applications-table, .dashboard-data-table) thead th {
+  height: var(--grid-header-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.shell-main :is(.data-grid, .branch-table, .loan-applications-table, .dashboard-data-table) tbody td {
+  height: var(--grid-row-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.shell-main :is(.data-grid, .branch-table, .loan-applications-table, .dashboard-data-table) .data-grid-empty td {
+  height: 44px;
+  padding: var(--space-2);
+  text-align: center;
+  white-space: normal;
+}
+
+.shell-main :is(.data-grid, .branch-table, .loan-applications-table, .dashboard-data-table) tbody tr:hover {
+  background: var(--color-hover);
+}
+
+.grid-toolbar,
+.grid-footer,
+.ui-pagination {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ui-modal {
+  border-radius: 0;
+  box-shadow: var(--shadow-floating);
+}
+
+.ui-modal-header,
+.ui-modal-footer {
+  border-radius: 0;
+}
+
+.ui-modal-body {
+  flex: 1 1 auto;
+}
+
+.ui-modal-footer {
+  min-height: 44px;
+  flex-wrap: nowrap;
+}
+
+.ui-modal-footer :is(button, a) {
+  flex: 0 0 auto;
+}
+
+.ui-modal :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
+.ui-modal .ui-popup-select-control,
+.shell-main :is(.input, input:not([type='checkbox']):not([type='radio']), select, textarea),
+.shell-main .ui-popup-select-control,
+.shell-main .ui-date-picker-trigger {
+  border-radius: 0;
+}
+
+@media (max-width: 600px) {
+  .shell-main {
+    padding-inline: var(--space-3);
+    padding-bottom: var(--space-4);
+  }
+
+  .shell-heading {
+    padding-block: var(--space-3);
+  }
+
+  .shell-heading h1 {
+    font-size: 20px;
+  }
+
+  .ui-modal-footer {
+    flex-wrap: wrap;
+  }
+}

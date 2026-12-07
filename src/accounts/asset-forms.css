@@ -1,7 +1,11 @@
+.ui-modal.asset-editor-modal {
+  width: min(var(--wizard-width), calc(100vw - 24px));
+}
+
 .asset-editor-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-4);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -54,9 +58,34 @@
 .asset-editor-form .ui-popup-select { width: 100%; min-width: 0; }
 .asset-editor-form .ui-popup-select-label { color: var(--color-text-muted); font-size: var(--font-size-small); }
 .asset-editor-form .asset-field-full { grid-column: 1 / -1; }
+.asset-editor-form > :is(label, .ui-popup-select) {
+  display: grid;
+  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
+  align-content: stretch;
+  align-items: stretch;
+  gap: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.asset-editor-form > label.asset-field-full { grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr); }
+.asset-editor-form > :is(label, .ui-popup-select) > span:first-child {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.asset-editor-form > :is(label, .ui-popup-select) > :not(span:first-child) {
+  align-self: center;
+  width: calc(100% - 2 * var(--space-1));
+  min-width: 0;
+  margin: var(--space-1);
+}
 .asset-import-unavailable { margin: 0; color: var(--color-text-muted); line-height: 1.5; }
 
 @media (max-width: 560px) {
   .asset-editor-form { grid-template-columns: minmax(0, 1fr); }
   .asset-editor-form legend, .asset-editor-form .asset-field-full { grid-column: 1; }
+  .asset-editor-form > :is(label, .ui-popup-select),
+  .asset-editor-form > label.asset-field-full { grid-template-columns: minmax(0, 1fr); }
 }

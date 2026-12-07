@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Settings;
 
@@ -32,8 +34,13 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         return product;
     }
 
-    public async Task<LoanProduct> CreateAsync(Guid institutionId, LoanProduct input, CancellationToken cancellationToken)
+    public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
+        ValidateInterestRatePeriod(input.InterestRatePeriod);
+        ValidateRepaymentStrategy(input.RepaymentStrategy);
+        await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
+        foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
+        await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
         input.Id = Guid.NewGuid();
         input.InstitutionId = institutionId;
         input.CreatedAt = DateTimeOffset.UtcNow;
@@ -44,16 +51,123 @@ public sealed class LoanProductService(EnterpriseDbContext db)
             charge.LoanProductId = input.Id;
         }
         db.LoanProducts.Add(input);
+        if (input.ManagementFeeRatePercent is not null)
+        {
+            db.ManagementFeeConfigurations.Add(new ManagementFeeConfiguration
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institutionId,
+                LoanProductId = input.Id,
+                ActorUserId = actorUserId,
+                NewRatePercent = input.ManagementFeeRatePercent,
+                NewLedgerId = input.ManagementFeeLedgerId,
+                OccurredAt = input.CreatedAt
+            });
+            db.AuditEvents.Add(AuditEvent.Record(institutionId, actorUserId,
+                "loan-product-management-fee-configured", "success", "loan-product-service",
+                input.CreatedAt, "LoanProduct", input.Id.ToString()));
+        }
         await db.SaveChangesAsync(cancellationToken);
         return input;
     }
 
+    private async Task ValidateManagementFeeAsync(Guid institutionId, decimal? rate, Guid? ledgerId, CancellationToken cancellationToken)
+    {
+        if (rate is null && ledgerId is null) return;
+        if (rate is null || rate < 0 || rate > 100 || ledgerId is null)
+            throw new ArgumentException("Select an income ledger and a management fee percentage from 0 to 100.");
+        var validLedger = await (from ledger in db.CoaLedgers
+                                 join ledgerGroup in db.CoaGroups on ledger.GroupId equals ledgerGroup.Id
+                                 where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
+                                       ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && ledgerGroup.GroupType == "Income"
+                                 select ledger.Id).AnyAsync(cancellationToken);
+        if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
+    }
+
+    private async Task ValidateProvisioningRuleAsync(
+        Guid institutionId, string? ruleCode, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(ruleCode) || ruleCode.Trim() is "N.A." or "N/A") return;
+        var normalized = ruleCode.Trim().ToUpperInvariant();
+        if (!await db.LoanProvisioningRules.AsNoTracking().AnyAsync(rule =>
+                rule.InstitutionId == institutionId && rule.Code == normalized && rule.Status == "ACTIVE",
+                cancellationToken))
+            throw new ArgumentException("Select an active provisioning rule configured for this institution.", nameof(ruleCode));
+    }
+
+    public async Task<ManagementFeeConfigurationResult> ConfigureManagementFeeAsync(
+        Guid institutionId, Guid actorUserId, Guid productId,
+        ManagementFeeConfigurationRequest request, CancellationToken cancellationToken)
+    {
+        if (request.ExpectedUpdatedAt is null)
+            throw new ArgumentException("Reload the product before changing management fee terms.");
+        await ValidateManagementFeeAsync(institutionId, request.RatePercent, request.LedgerId, cancellationToken);
+        var product = await db.LoanProducts.SingleOrDefaultAsync(
+            item => item.Id == productId && item.InstitutionId == institutionId, cancellationToken);
+        if (product is null) throw new InvalidOperationException("Loan product not found.");
+        if (product.UpdatedAt != request.ExpectedUpdatedAt)
+            throw new DbUpdateConcurrencyException("Management fee terms may have changed.");
+        if (product.ManagementFeeRatePercent == request.RatePercent &&
+            product.ManagementFeeLedgerId == request.LedgerId) return new(product.UpdatedAt);
+
+        var now = DateTimeOffset.UtcNow;
+        var occurredAt = new DateTimeOffset(now.Ticks - now.Ticks % 10, TimeSpan.Zero);
+        if (occurredAt <= product.UpdatedAt)
+            occurredAt = new DateTimeOffset(product.UpdatedAt.UtcTicks - product.UpdatedAt.UtcTicks % 10 + 10, TimeSpan.Zero);
+        db.ManagementFeeConfigurations.Add(new ManagementFeeConfiguration
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            LoanProductId = product.Id,
+            ActorUserId = actorUserId,
+            PreviousRatePercent = product.ManagementFeeRatePercent,
+            PreviousLedgerId = product.ManagementFeeLedgerId,
+            NewRatePercent = request.RatePercent,
+            NewLedgerId = request.LedgerId,
+            OccurredAt = occurredAt
+        });
+        product.ManagementFeeRatePercent = request.RatePercent;
+        product.ManagementFeeLedgerId = request.LedgerId;
+        product.UpdatedAt = occurredAt;
+        await db.SaveChangesAsync(cancellationToken);
+        return new(product.UpdatedAt);
+    }
+
+    public async Task<IReadOnlyList<ManagementFeeLedgerOption>> ListManagementFeeLedgersAsync(
+        Guid institutionId, CancellationToken cancellationToken)
+    {
+        return await (from ledger in db.CoaLedgers.AsNoTracking()
+                      join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
+                      where ledger.InstitutionId == institutionId && ledger.IsActive &&
+                            ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
+                            ledgerGroup.GroupType == "Income"
+                      orderby ledger.Code, ledger.Name
+                      select new ManagementFeeLedgerOption(ledger.Id, ledger.Code, ledger.Name))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
     {
+        ValidateInterestRatePeriod(input.InterestRatePeriod);
+        ValidateRepaymentStrategy(input.RepaymentStrategy);
+        await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         var existing = await db.LoanProducts
             .Include(p => p.Charges)
             .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Loan product not found.");
+        if ((input.ManagementFeeRatePercent is not null && input.ManagementFeeRatePercent != existing.ManagementFeeRatePercent) ||
+            (input.ManagementFeeLedgerId is not null && input.ManagementFeeLedgerId != existing.ManagementFeeLedgerId))
+            throw new ArgumentException("Changing management fee terms is not available yet.");
+        if (input.Charges is null || input.Charges.Count != existing.Charges.Count || existing.Charges.Any(current =>
+            !input.Charges.Any(submitted =>
+                submitted.Id == current.Id &&
+                submitted.ChargeName == current.ChargeName &&
+                submitted.ChargeFeeType == current.ChargeFeeType &&
+                submitted.Component == current.Component &&
+                submitted.Value == current.Value &&
+                submitted.PaymentMode == current.PaymentMode &&
+                submitted.PaymentUponLoanRepayment == current.PaymentUponLoanRepayment)))
+            throw new ArgumentException("Loan product charges changed. Reload the product before saving.");
 
         // Update scalar fields
         existing.Name = input.Name;
@@ -80,6 +194,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.ExcludeHolidaysOnArrears = input.ExcludeHolidaysOnArrears;
         existing.InterestRate = input.InterestRate;
         existing.InterestRateType = input.InterestRateType;
+        existing.InterestRatePeriod = string.IsNullOrWhiteSpace(input.InterestRatePeriod)
+            ? null
+            : input.InterestRatePeriod.Trim();
         existing.InterestRateCalculationMethod = input.InterestRateCalculationMethod;
         existing.FixedYearlyInterest = input.FixedYearlyInterest;
         existing.ConfigureType = input.ConfigureType;
@@ -99,15 +216,6 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.CollateralRatio = input.CollateralRatio;
         existing.UpdatedAt = DateTimeOffset.UtcNow;
 
-        // Replace charges
-        db.LoanProductCharges.RemoveRange(existing.Charges);
-        foreach (var charge in input.Charges)
-        {
-            charge.Id = Guid.NewGuid();
-            charge.LoanProductId = id;
-            db.LoanProductCharges.Add(charge);
-        }
-
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -117,5 +225,27 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         if (existing is null) throw new InvalidOperationException("Loan product not found.");
         db.LoanProducts.Remove(existing);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void ValidateRepaymentStrategy(string strategy)
+    {
+        try
+        {
+            var components = LoanScheduleCalculator.ParseRepaymentStrategy(strategy);
+            if (!components.Contains(LoanRepaymentComponent.Interest) ||
+                !components.Contains(LoanRepaymentComponent.Principal))
+                throw new InvalidOperationException("The repayment strategy must include both interest and principal.");
+        }
+        catch (InvalidOperationException error)
+        {
+            throw new ArgumentException(error.Message, nameof(strategy), error);
+        }
+    }
+
+    private static void ValidateInterestRatePeriod(string? period)
+    {
+        if (string.IsNullOrWhiteSpace(period)) return;
+        if (period.Trim() is not ("Day" or "Week" or "Month"))
+            throw new ArgumentException("Interest rate period must be Day, Week or Month. Yearly rates require an approved day-count convention.", nameof(period));
     }
 }

@@ -2,14 +2,29 @@ import { useEffect, type ReactNode } from 'react';
 import ClientsPreview from './ClientsPreview';
 import DashboardPreview from './DashboardPreview';
 import AccountSettingsPage from './settings/AccountSettingsPage';
+import RegulatoryProfilePage from './settings/RegulatoryProfilePage';
 import UserManagementPage from './settings/UserManagementPage';
 import AccountingSettingsPage from './settings/AccountingSettingsPage';
+import AccrualSettingsPage from './settings/AccrualSettingsPage';
+import SchedulerAdminPage from './settings/SchedulerAdminPage';
+import MonitoringPage from './settings/MonitoringPage';
+import PenaltySettingsPage from './settings/PenaltySettingsPage';
+import BackupHistoryPage from './settings/BackupHistoryPage';
 import BranchListPage from './settings/BranchListPage';
 import BranchWizardPage from './settings/BranchWizardPage';
 import ProductsPage from './settings/ProductsPage';
 import RoleManagementPage from './settings/RoleManagementPage';
 import ShellLayout from './ShellLayout';
 import SavingsPage from './accounts/SavingsPage';
+import SavingsTransactionPage from './accounts/SavingsTransactionPage';
+import MemberExitPage from './accounts/MemberExitPage';
+import EarlySettlementPage from './accounts/EarlySettlementPage';
+import WriteOffRecoveryPage from './accounts/WriteOffRecoveryPage';
+import GuarantorCollateralPage from './accounts/GuarantorCollateralPage';
+import GroupMembershipPage from './accounts/GroupMembershipPage';
+import ArrearsClassificationPage from './accounts/ArrearsClassificationPage';
+import OverpaymentManagementPage from './accounts/OverpaymentManagementPage';
+import RestructuringManagementPage from './accounts/RestructuringManagementPage';
 import LoansPage from './accounts/LoansPage';
 import LoanDetailPage from './accounts/LoanDetailPage';
 import LoanProductFormPage from './settings/LoanProductFormPage';
@@ -132,7 +147,13 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/dashboard': () => <DashboardPreview />,
   '/clients': () => <ClientsPreview />,
   '/settings/account': () => <AccountSettingsPage />,
+  '/settings/regulatory-profile': () => <RegulatoryProfilePage />,
   '/settings/accounting-settings': () => <AccountingSettingsPage />,
+'/settings/accrual': () => <AccrualSettingsPage />,
+'/settings/scheduler': () => <SchedulerAdminPage />,
+'/settings/monitoring': () => <MonitoringPage />,
+'/settings/penalty': () => <PenaltySettingsPage />,
+'/settings/backup-history': () => <BackupHistoryPage />,
   '/settings/administrator': () => <UserManagementPage />,
   '/settings/branch': () => <BranchListPage />,
   '/account/loan/edit/:id': (params) => <LoanEditPage loanId={params.id} />,
@@ -141,6 +162,15 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/loan-application/edit/:id': (params) => <LoanApplicationEditPage applicationId={params.id} />,
   '/account/loan-application': () => <LoanApplicationsPage />,
   '/account/saving': () => <SavingsPage />,
+  '/account/saving/transactions': () => <SavingsTransactionPage />,
+  '/account/member-exit': () => <MemberExitPage />,
+  '/account/early-settlement': () => <EarlySettlementPage />,
+  '/account/write-off': () => <WriteOffRecoveryPage />,
+  '/account/guarantors': () => <GuarantorCollateralPage />,
+  '/account/groups': () => <GroupMembershipPage />,
+  '/account/arrears': () => <ArrearsClassificationPage />,
+  '/account/overpayments': () => <OverpaymentManagementPage />,
+  '/account/restructuring': () => <RestructuringManagementPage />,
 
   '/transaction/teller-transaction': () => <TellerPage />,
   '/transaction/online-transaction': () => <OnlineTransactionsPage />,

@@ -1,0 +1,125 @@
+.provisioning-rules-panel {
+  margin-bottom: 1rem;
+}
+
+.provisioning-rules-heading,
+.provisioning-criteria-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.provisioning-rules-heading h2,
+.provisioning-criteria-heading h3 {
+  margin: 0;
+}
+
+.provisioning-rules-heading p,
+.provisioning-basis-note {
+  margin: 0.35rem 0 0;
+  color: var(--text-muted, #596579);
+}
+
+.provisioning-table-scroll {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.provisioning-rules-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.provisioning-rules-table th,
+.provisioning-rules-table td {
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--border-color, #d5dbe2);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.provisioning-rules-table th {
+  background: var(--table-header-bg, #f5f7f9);
+  font-weight: 700;
+}
+
+.provisioning-empty {
+  height: 3.25rem;
+  text-align: center;
+  color: var(--text-muted, #596579);
+}
+
+.provisioning-rule-modal {
+  width: min(1120px, calc(100vw - 2rem));
+}
+
+.provisioning-rule-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.provisioning-rule-form > label,
+.provisioning-criterion > label,
+.provisioning-form-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.provisioning-form-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.provisioning-rule-form input,
+.provisioning-rule-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.provisioning-description,
+.provisioning-basis-note,
+.provisioning-criteria-heading,
+.provisioning-criterion {
+  grid-column: 1 / -1;
+}
+
+.provisioning-rule-form textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+.provisioning-criteria-heading {
+  margin-top: 0.5rem;
+}
+
+.provisioning-criterion {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border-color, #d5dbe2);
+  border-radius: 0.35rem;
+}
+
+.provisioning-criterion legend {
+  padding: 0 0.35rem;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .provisioning-rule-form,
+  .provisioning-criterion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .provisioning-rules-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

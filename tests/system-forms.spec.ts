@@ -21,6 +21,7 @@ const loanProduct = {
   maximumLoanAmount: 1000000,
   interestRate: 12,
   interestRateType: 'Fixed',
+  interestRatePeriod: 'Month',
   tenureMin: 1,
   tenureMax: 12,
   tenureUnit: 'Months',
@@ -308,6 +309,10 @@ test.describe('System form coverage', () => {
     let loanList: Record<string, unknown>[] = [];
 
     await mockSignedIn(page);
+    await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
+      route.fulfill({ json: [{ id: 'income-ledger-1', code: 'INC-001', name: 'Synthetic fee income' }] }));
+    await page.route((url) => url.pathname === '/api/settings/loan-provisioning-rules', (route) =>
+      route.fulfill({ json: [] }));
 
     await page.route((url) => url.pathname === '/api/settings/loan-products', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: loanList });
@@ -322,6 +327,7 @@ test.describe('System form coverage', () => {
     await expect(createForm).toBeVisible();
     await createForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic e2e loan product');
     await choosePopupOption(page, 'Status', 'Active');
+    await choosePopupOption(page, 'Interest Rate Period', 'Month');
     await createForm.getByRole('textbox', { name: 'Loan Type', exact: true }).fill('Synthetic');
     await createForm.getByRole('spinbutton', { name: 'Minimum Loan Amount', exact: true }).fill('100000');
     await createForm.getByRole('spinbutton', { name: 'Maximum Loan Amount', exact: true }).fill('500000');
@@ -343,10 +349,21 @@ test.describe('System form coverage', () => {
 
     loanList = [loanProduct];
     await page.reload();
+    let managementFeeBody: Record<string, unknown> | null = null;
+    await page.route('**/api/settings/loan-products/loan-product-1/management-fee', async (route) => {
+      managementFeeBody = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { updatedAt: '2026-12-04T09:01:00Z' } });
+    });
     await page.route(
       (url) => url.pathname === '/api/settings/loan-products/loan-product-1',
       async (route) => {
-        if (route.request().method() === 'GET') return route.fulfill({ json: loanProduct });
+        if (route.request().method() === 'GET') return route.fulfill({ json: {
+          ...loanProduct,
+          updatedAt: '2026-12-04T09:00:00Z',
+          managementFeeRatePercent: 5,
+          managementFeeLedgerId: 'income-ledger-1',
+          charges: [{ id: 'charge-1', chargeName: 'Synthetic fee', chargeFeeType: 'Percentage', component: 'Loan Amount', value: 5, paymentMode: 'Payment Upon Processing And Disbursement' }],
+        } });
         updatedBody = route.request().postDataJSON() as Record<string, unknown>;
         return route.fulfill({ json: { ...loanProduct, ...updatedBody } });
       },
@@ -356,6 +373,18 @@ test.describe('System form coverage', () => {
     await expect(page).toHaveURL(/\/settings\/products\/loan\/loan-product-1\/edit$/);
     const editForm = page.getByRole('dialog', { name: 'Edit loan product' });
     await expect(editForm.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Synthetic loan product');
+    await expect(editForm.getByRole('spinbutton', { name: 'Fee percentage' })).toHaveValue('5');
+    await editForm.getByRole('spinbutton', { name: 'Fee percentage' }).fill('7.5');
+    await choosePopupOption(page, 'Income ledger', 'INC-001 · Synthetic fee income');
+    await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
+    await expect(page.getByText('Management fee configuration saved.')).toBeVisible();
+    await expect.poll(() => managementFeeBody).not.toBeNull();
+    expect(managementFeeBody).toMatchObject({ ratePercent: 7.5, ledgerId: 'income-ledger-1', expectedUpdatedAt: '2026-12-04T09:00:00Z' });
+    await editForm.getByRole('spinbutton', { name: 'Fee percentage' }).fill('8');
+    await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
+    await expect.poll(() => managementFeeBody).toMatchObject({
+      ratePercent: 8, ledgerId: 'income-ledger-1', expectedUpdatedAt: '2026-12-04T09:01:00Z',
+    });
     await editForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic edited loan product');
     await editForm.getByRole('button', { name: 'Save', exact: true }).click();
 
@@ -365,8 +394,23 @@ test.describe('System form coverage', () => {
       name: 'Synthetic edited loan product',
       status: 'Active',
       interestRate: 12,
+      charges: [{ id: 'charge-1', chargeName: 'Synthetic fee', chargeFeeType: 'Percentage', component: 'Loan Amount', value: 5, paymentMode: 'Payment Upon Processing And Disbursement' }],
     });
     await expect(page).toHaveURL(/\/settings\/products$/);
+  });
+
+  test('loan product edit does not save when existing charges are unavailable', async ({ page }) => {
+    await mockSignedIn(page);
+    let updates = 0;
+    await page.route('**/api/settings/loan-products/loan-product-1', async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: loanProduct });
+      updates += 1;
+      return route.fulfill({ json: loanProduct });
+    });
+
+    await page.goto('/settings/products/loan/loan-product-1/edit');
+    await expect(page.getByText('Loan product charges could not be loaded.')).toBeVisible();
+    expect(updates).toBe(0);
   });
 
   test('savings product form creates and edits products with POST and PUT', async ({ page }) => {
@@ -554,6 +598,8 @@ test.describe('Product setup coverage', () => {
 
     await mockSignedIn(page);
     await mockChargeOptions(page);
+    await page.route((url) => url.pathname === '/api/settings/loan-products', (route) =>
+      route.fulfill({ json: [loanProduct] }));
     await page.route((url) => url.pathname === '/api/settings/charges', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: [productCharge] });
       if (route.request().method() === 'POST') {
@@ -570,6 +616,17 @@ test.describe('Product setup coverage', () => {
     await page.getByRole('button', { name: 'Add charge' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add charge' });
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+    await expect(dialog.getByText('Charge amounts and posting are not configured here.')).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'General Ledger Code' })).toBeDisabled();
+    await expect(dialog.getByRole('combobox', { name: 'Tax Rates' })).toBeDisabled();
+    await expect(dialog.getByText('Ledger assignment is not available for charges.')).toBeVisible();
+    await expect(dialog.getByText('Tax assignment is not available for charges.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+    await dialog.getByRole('combobox', { name: 'Loan product' }).click();
+    await dialog.getByRole('listitem').filter({ hasText: 'Synthetic loan product' }).click();
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+    await dialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic new fee');
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 
     const { menu } = await openPopupSelect(page, 'Charge Type');
     const optionNames = (await menu.getByRole('option').allTextContents()).map((name) => name.trim()).sort();
@@ -578,13 +635,13 @@ test.describe('Product setup coverage', () => {
     await expect(menu.getByRole('option', { name: 'Fixed', exact: true })).toHaveCount(0);
     await menu.getByRole('option', { name: 'Fee', exact: true }).click();
 
-    await dialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic new fee');
+    await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByText('Charge created.')).toBeVisible();
     await expect.poll(() => createdBody).not.toBeNull();
-    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName']);
-    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee' });
+    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName', 'loanProductId']);
+    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee', loanProductId: loanProduct.id });
   });
 
   test('fee and penalties view fields, update payload, and row action keyboard navigation', async ({ page }) => {
@@ -736,23 +793,27 @@ test.describe('Product setup coverage', () => {
     expect(String(updatedBody?.endDate ?? '')).not.toBe('');
   });
 
-  test('loan provisioning form uses the documented name and active checkbox', async ({ page }) => {
+  test('loan provisioning workspace exposes the approved rule configuration form', async ({ page }) => {
     await mockSignedIn(page);
 
     await page.goto('/settings/products');
     await page.getByRole('tab', { name: 'Loan provisioning' }).click();
-    await expect(page.getByText('No data available.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Institution provisioning rules' })).toBeVisible();
+    await expect(page.getByText('No provisioning rules are configured.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add new' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add new' });
-    await expect(dialog.getByRole('textbox', { name: /^Provisioning name/ })).toBeVisible();
-    await expect(dialog.getByRole('checkbox', { name: 'Active' })).toBeChecked();
-
-    await dialog.getByRole('textbox', { name: /^Provisioning name/ }).fill('Synthetic provisioning');
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await expect(page.getByRole('cell', { name: 'Synthetic provisioning', exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Active', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Add rule' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add provisioning rule' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Rule code *' })).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Name *' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Provisioning rule status/ })).toContainText('Active');
+    await expect(dialog.getByRole('combobox', { name: /Provisioning measurement basis/ })).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Category *' })).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: 'Days from *' })).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: 'Provision rate (%) *' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Category 1 liability ledger/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Category 1 expense ledger/ })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /Category 1 recovery income ledger/ })).toBeVisible();
   });
 
   test('loan product view groups fields under documented section headings', async ({ page }) => {

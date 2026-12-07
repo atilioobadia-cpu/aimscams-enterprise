@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -82,6 +83,74 @@ public class CsrfTokenTests
     }
 
     [Fact]
+    public async Task Form_upload_with_auth_cookie_and_no_token_is_rejected()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(client);
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent([0x61, 0x62, 0x63]), "file", "synthetic.csv");
+
+        var response = await client.PostAsync("/api/test-csrf/protected-form", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("csrf-token-invalid", body?.Code);
+    }
+
+    [Fact]
+    public async Task Form_upload_with_auth_cookie_and_valid_token_succeeds()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(client);
+        var token = await GetTokenAsync(client);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/test-csrf/protected-form");
+        request.Headers.Add("RequestVerificationToken", token);
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent([0x61, 0x62, 0x63]), "file", "synthetic.csv");
+        request.Content = content;
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Import_upload_with_auth_cookie_and_no_token_is_rejected()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(client);
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent([0x61, 0x62, 0x63]), "file", "synthetic.csv");
+
+        var response = await client.PostAsync("/api/imports/transactions", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+        Assert.Equal("csrf-token-invalid", body?.Code);
+    }
+
+    [Fact]
+    public async Task Import_upload_with_auth_cookie_and_valid_token_reaches_authorization()
+    {
+        await using var app = CreateTestApp();
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        await SignInAsync(client);
+        var token = await GetTokenAsync(client);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/imports/transactions");
+        request.Headers.Add("RequestVerificationToken", token);
+        using var content = new MultipartFormDataContent();
+        content.Add(new ByteArrayContent([0x61, 0x62, 0x63]), "file", "synthetic.csv");
+        request.Content = content;
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Safe_request_with_auth_cookie_does_not_need_token()
     {
         await using var app = CreateTestApp();
@@ -115,6 +184,7 @@ public class CsrfTokenTests
             builder.UseEnvironment("Development");
             builder.ConfigureServices(services =>
             {
+                services.AddDataProtection().UseEphemeralDataProtectionProvider();
                 services.AddTransient<IStartupFilter, CsrfTestEndpointFilter>();
                 services.Configure<CookieAuthenticationOptions>(
                     CookieAuthenticationDefaults.AuthenticationScheme,
@@ -152,6 +222,7 @@ public class CsrfTokenTests
             {
                 endpoints.MapGet("/api/test-csrf/safe", () => "safe").RequireAuthorization();
                 endpoints.MapPost("/api/test-csrf/protected", () => Results.NoContent()).RequireAuthorization();
+                endpoints.MapPost("/api/test-csrf/protected-form", (IFormFile file) => Results.NoContent()).RequireAuthorization();
             });
         };
     }
