@@ -3,6 +3,7 @@ import { csrfHeaders } from '../api/csrf';
 import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { useToast } from '../ui/Toast';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
 import { downloadLoanApplicationPdf } from '../ui/downloadLoanApplicationPdf';
@@ -78,6 +79,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [clientKycDocuments, setClientKycDocuments] = useState<any[]>([]);
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [notes, setNotes] = useState<any[]>([]);
@@ -116,6 +119,23 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           const c = await cr.json();
           if (c?.memberNo) d.memberNo = c.memberNo;
           setData({ ...d, memberNo: c?.memberNo ?? d.memberNo });
+          // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+          let kycDocs: any[] = [];
+          try {
+            const profile = typeof c?.profileJson === 'string' ? JSON.parse(c.profileJson) : c?.profileJson;
+            if (profile && Array.isArray(profile.kycDocuments)) {
+              // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+              kycDocs = profile.kycDocuments.map((d: any, i: number) => ({
+                id: d.id || `kyc-${i}`,
+                documentType: d.documentType || 'N/A',
+                fileName: d.documentName || 'N/A',
+                comments: d.comments || 'N/A',
+                uploadedAt: d.uploadedDate || null,
+                source: 'kyc',
+              }));
+            }
+          } catch { /* ignore */ }
+          setClientKycDocuments(kycDocs);
         }
       } catch { /* ignore */ }
     } catch {
@@ -375,16 +395,39 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             <td>{d.comments || 'N/A'}</td>
                             <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                             <td>
-                              <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
-                              {' '}
-                              <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
+                              <RowActionsMenu ariaLabel="Document actions" items={[
+                                { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
+                                { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
+                              ]} />
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                 }
-
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Client KYC documents</h4>
+                {clientKycDocuments.length === 0
+                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No KYC documents uploaded for this client.</p>
+                  : <table>
+                      <thead><tr><th>Document type</th><th>Attach document</th><th>Uploaded date</th><th>Comments</th><th>Actions</th></tr></thead>
+                      <tbody>
+                        {clientKycDocuments.map((d, i) => (
+                          <tr key={d.id || i}>
+                            <td>{d.documentType || 'N/A'}</td>
+                            <td>{d.fileName || 'N/A'}</td>
+                            <td>{d.uploadedAt || 'N/A'}</td>
+                            <td>{d.comments || 'N/A'}</td>
+                            <td>
+                              <RowActionsMenu ariaLabel="Document actions" items={[
+                                { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
+                                { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
+                              ]} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                }
               </>
             )}
             {viewedStage === 1 && (
@@ -607,9 +650,10 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                       <td>{d.comments || 'N/A'}</td>
                       <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                       <td>
-                        <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
-                        {' '}
-                        <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
+                        <RowActionsMenu ariaLabel="Document actions" items={[
+                          { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
+                          { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
+                        ]} />
                       </td>
                     </tr>
                   ))}
