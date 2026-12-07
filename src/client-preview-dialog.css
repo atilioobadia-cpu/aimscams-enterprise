@@ -204,6 +204,19 @@
 }
 .client-detail-table-panel > p,
 .client-detail-table-panel > div { grid-column: 1 / -1; }
+.client-detail-table-panel > form,
+.client-detail-section > form { grid-column: 1 / -1; }
+.client-detail-action-message { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--color-blue); background: var(--color-surface-3); color: var(--color-text); font-size: var(--font-size-small); }
+.client-detail-form { display: grid; gap: 8px; margin: 4px 0; padding: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); }
+.client-detail-form h4 { margin: 0; color: var(--color-text); font-size: var(--font-size-small); font-weight: 600; }
+.client-detail-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+.client-detail-form-field { box-sizing: border-box; display: grid; grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.2fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; box-shadow: inset 0 -1px 0 var(--color-border); background: var(--color-surface-2); }
+.client-detail-form-field > span { display: flex; align-items: center; min-width: 0; padding: 0 7px; border-right: 1px solid var(--color-border); background: var(--color-surface-3); color: var(--color-text); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.client-detail-form-field > input,
+.client-detail-form-field > select { box-sizing: border-box; width: calc(100% - 10px); min-width: 0; height: 32px; margin: 0 5px; padding: 3px 7px; border: 1px solid #777; border-radius: 0; background: var(--color-input); color: var(--color-text); font-size: var(--font-size-small); }
+.client-detail-form-field .ui-date-picker { align-self: center; width: calc(100% - 10px); margin: 0 5px; }
+.client-detail-form-field .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
+.client-detail-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .client-detail-statement-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .client-detail-statement-filters label { display: grid; flex: 0 1 180px; gap: 3px; min-width: 140px; color: var(--color-text-muted); font-size: var(--font-size-small); }
 .client-detail-statement-filters .client-statement-date-picker { width: 100%; }
@@ -278,6 +291,7 @@
   .client-registration-wizard .client-preview-field-label,
   .client-registration-wizard .ui-form-select-label { min-height: 28px; }
   .client-detail-summary { grid-template-columns: 1fr; }
+  .client-detail-form-fields { grid-template-columns: 1fr; }
   .client-detail-statement-filters label { flex-basis: 145px; }
 }
 

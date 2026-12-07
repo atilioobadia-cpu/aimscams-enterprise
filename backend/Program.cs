@@ -728,6 +728,18 @@ app.MapPut("/api/clients/{id:guid}/profile", async (HttpContext context, Guid id
     catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
 }).RequireAuthorization();
 
+app.MapPost("/api/clients/{id:guid}/kyc/approve", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var client = await clients.ApproveKycAsync(user.InstitutionId, id, user.Id, cancellationToken);
+        return Results.Ok(client);
+    }
+    catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+}).RequireAuthorization();
+
 app.MapGet("/api/groups", async (HttpContext context, MemberGroupService groups, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.view", cancellationToken);
@@ -2093,11 +2105,11 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}", async (HttpContext context,
         error = "Loan accounts cannot be deleted; correct them through an approved reversal or servicing workflow."
     });
 }).RequireAuthorization();
-app.MapGet("/api/access/savings-accounts", async (HttpContext context, [FromServices] SavingsAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/access/savings-accounts", async (HttpContext context, Guid? clientId, [FromServices] SavingsAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "savings.view", cancellationToken);
     if (user is null) return Results.Forbid();
-    var list = await service.ListAsync(user.InstitutionId, cancellationToken);
+    var list = await service.ListAsync(user.InstitutionId, clientId, cancellationToken);
     return Results.Ok(list);
 }).RequireAuthorization();
 

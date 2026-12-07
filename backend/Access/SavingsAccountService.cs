@@ -6,11 +6,16 @@ public sealed class SavingsAccountService(EnterpriseDbContext db, NumberSequence
 {
     private const int SequenceAttempts = 5;
 
-    public async Task<IReadOnlyList<SavingsAccount>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<SavingsAccount>> ListAsync(Guid institutionId, Guid? clientId, CancellationToken cancellationToken)
     {
-        return await db.SavingsAccounts
+        var query = db.SavingsAccounts
             .AsNoTracking()
-            .Where(a => a.InstitutionId == institutionId)
+            .Where(a => a.InstitutionId == institutionId);
+
+        if (clientId is { } scopedClientId && scopedClientId != Guid.Empty)
+            query = query.Where(a => a.ClientId == scopedClientId);
+
+        return await query
             .OrderBy(a => a.AccountNumber)
             .ToListAsync(cancellationToken);
     }

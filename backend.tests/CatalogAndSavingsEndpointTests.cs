@@ -641,6 +641,74 @@ public class CatalogAndSavingsEndpointTests
     }
 
     [Fact]
+    public async Task Savings_accounts_can_be_filtered_by_client()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var otherInstitution = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
+        var otherClientId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution, "savings.view");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.SavingsAccounts.AddRange(
+                new SavingsAccount { Id = Guid.NewGuid(), InstitutionId = institution, ClientId = clientId, AccountNumber = "SAV-A1" },
+                new SavingsAccount { Id = Guid.NewGuid(), InstitutionId = institution, ClientId = clientId, AccountNumber = "SAV-A2" },
+                new SavingsAccount { Id = Guid.NewGuid(), InstitutionId = institution, ClientId = otherClientId, AccountNumber = "SAV-B1" },
+                new SavingsAccount { Id = Guid.NewGuid(), InstitutionId = otherInstitution, ClientId = clientId, AccountNumber = "SAV-OTHER" });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.GetAsync($"/api/access/savings-accounts?clientId={clientId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var accounts = await response.Content.ReadFromJsonAsync<List<SavingsAccount>>();
+        Assert.NotNull(accounts);
+        Assert.Equal(new[] { "SAV-A1", "SAV-A2" }, accounts.Select(account => account.AccountNumber).ToArray());
+    }
+
+    [Fact]
+    public async Task Client_kyc_approval_sets_verified_status_and_records_audit_event()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var policyId = Guid.Empty;
+        var clientId = Guid.Empty;
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institution, "clients.view", "clients.edit");
+            policyId = await SeedMembershipPolicy(scope, institution);
+            clientId = await SeedClient(scope, institution, Guid.NewGuid(), policyId, "INDIVIDUAL", "KYC Synthetic Member");
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.PostAsync($"/api/clients/{clientId}/kyc/approve", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var updated = await response.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(updated);
+        Assert.Equal("VERIFIED", updated.KycStatus);
+
+        using var scopeAfter = app.Services.CreateScope();
+        var db = scopeAfter.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var saved = await db.Clients.AsNoTracking().SingleAsync(item => item.Id == clientId);
+        Assert.Equal("VERIFIED", saved.KycStatus);
+        var audit = await db.AuditEvents.AsNoTracking()
+            .SingleAsync(item => item.EntityId == clientId.ToString() && item.Action == "client-kyc-approved");
+        Assert.Equal("success", audit.Outcome);
+        Assert.Equal(userId, audit.TargetUserId);
+
+        var secondResponse = await client.PostAsync($"/api/clients/{clientId}/kyc/approve", null);
+        Assert.Equal(HttpStatusCode.BadRequest, secondResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task Loan_application_detail_rejects_another_institution()
     {
         var userId = Guid.NewGuid();

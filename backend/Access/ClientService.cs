@@ -198,6 +198,24 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         return client;
     }
 
+    public async Task<Client> ApproveKycAsync(Guid institutionId, Guid clientId, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var client = await db.Clients.FirstOrDefaultAsync(
+            c => c.Id == clientId && c.InstitutionId == institutionId, cancellationToken);
+        if (client is null) throw new InvalidOperationException("Client not found.");
+        if (string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Client KYC is already approved.");
+
+        client.KycStatus = "VERIFIED";
+        client.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId, "client-kyc-approved", "success", "client-service",
+            DateTimeOffset.UtcNow, "Client", clientId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return client;
+    }
+
     private static DateTimeOffset NormalizeUtc(DateTimeOffset value) =>
         value == default ? DateTimeOffset.UtcNow : value.ToUniversalTime();
 }
