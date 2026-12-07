@@ -1051,6 +1051,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                             {client.kycStatus !== 'VERIFIED' && (
                               <RowActionsMenu
                                 ariaLabel="KYC actions"
+                                container={dialogRef.current}
                                 items={[
                                   { ariaLabel: 'Edit', label: 'Edit', onSelect: () => openForm('kyc', document) },
                                   { ariaLabel: 'Approve', label: 'Approve', onSelect: () => void approveKyc() },

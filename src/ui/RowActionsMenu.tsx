@@ -15,11 +15,12 @@ type RowActionsMenuProps = {
   items: readonly RowAction[];
   orientation?: 'horizontal' | 'vertical';
   triggerClassName?: string;
+  container?: HTMLElement | null;
 };
 
 const MENU_WIDTH = 184;
 
-export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', triggerClassName }: RowActionsMenuProps) {
+export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', triggerClassName, container }: RowActionsMenuProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -127,7 +128,7 @@ export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', tri
             </button>
           ))}
         </div>,
-        document.body,
+        container ?? document.body,
       )}
     </>
   );
