@@ -770,7 +770,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               <span>Product <span aria-hidden="true">*</span></span>
               <select aria-label="Product" value={formDraft.productId ?? ''} onChange={(event) => updateDraft('productId', event.target.value)} required>
                 <option value="">{products.length === 0 ? 'No products available' : 'Select a product'}</option>
-                {products.map((product) => <option key={product.id} value={product.id}>{product.name} Ã‚Â· {product.type}</option>)}
+                {products.map((product) => <option key={product.id} value={product.id}>{product.name} Ãƒâ€šÃ‚Â· {product.type}</option>)}
               </select>
             </label>
             <label className="client-detail-form-field">
@@ -781,7 +781,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="client-detail-form-actions">
             <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'SavingÃ¢â‚¬Â¦' : 'Save'}</button>
+            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'SavingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Save'}</button>
           </div>
         </form>
       );
@@ -857,7 +857,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {formError && <p className="form-error" role="alert">{formError}</p>}
         <div className="client-detail-form-actions">
           <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'SavingÃ¢â‚¬Â¦' : 'Save'}</button>
+          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'SavingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Save'}</button>
         </div>
       </form>
     );
@@ -905,7 +905,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        {loading && <p role="status">Loading client detailsÃ¢â‚¬Â¦</p>}
+        {loading && <p role="status">Loading client detailsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p>}
         {error && <p role="alert">{error}</p>}
         {!loading && !error && client && (
           <>
@@ -917,77 +917,113 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
             {actionMessage && <p className="client-detail-action-message" role="status">{actionMessage}</p>}
             <div className="client-detail-content">
               {activeTab === 0 && (
-                <div className="client-detail-summary">
+                                <div className="client-detail-summary">
                   <div className="client-detail-section">
                     <h3>Membership details</h3>
-                    <dl>
-                      <dt>Member ID</dt><dd>{display(client.memberNo)}</dd>
-                      <dt>Client Manager</dt><dd>{display(managerName ?? manager?.name ?? client.clientManagerUserId)}</dd>
-                      <dt>Type</dt><dd>{display(client.clientType)}</dd>
-                      <dt>Reference Number</dt><dd>{display(client.referenceNo)}</dd>
-                      <dt>Branch Name</dt><dd>{display(branchName ?? (client.branchId ? lookupName(lookups.branches, client.branchId) : null))}</dd>
-                      <dt>Policy</dt><dd>{client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A'}</dd>
-                      <dt>Quick Loan Credit Limit</dt><dd>{display(profile.quickLoanCreditLimit)}</dd>
-                      <dt>Restricted from Quick Loan</dt><dd>{display(profile.restrictedFromQuickLoan)}</dd>
-                      <dt>Date Of Joining</dt><dd>{formatDate(client.joinedAt)}</dd>
-                      <dt>Group Name</dt><dd>{client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName)}</dd>
-                      <dt>Status</dt><dd>{display(client.status)}</dd>
-                      <dt>KYC Status</dt><dd>{client.kycStatus === 'VERIFIED' ? 'Approved' : display(client.kycStatus)}</dd>
-                    </dl>
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>Member ID</th><th>Client Manager</th><th>Type</th><th>Reference Number</th><th>Branch Name</th><th>Policy</th><th>Quick Loan Credit Limit</th><th>Restricted from Quick Loan</th><th>Date Of Joining</th><th>Group Name</th><th>Status</th><th>KYC Status</th></tr></thead>
+                        <tbody><tr>
+                          <td>{display(client.memberNo)}</td>
+                          <td>{display(managerName ?? manager?.name ?? client.clientManagerUserId)}</td>
+                          <td>{display(client.clientType)}</td>
+                          <td>{display(client.referenceNo)}</td>
+                          <td>{display(branchName ?? (client.branchId ? lookupName(lookups.branches, client.branchId) : null))}</td>
+                          <td>{client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A'}</td>
+                          <td>{display(profile.quickLoanCreditLimit)}</td>
+                          <td>{display(profile.restrictedFromQuickLoan)}</td>
+                          <td>{formatDate(client.joinedAt)}</td>
+                          <td>{client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName)}</td>
+                          <td>{display(client.status)}</td>
+                          <td>{client.kycStatus === 'VERIFIED' ? 'Approved' : display(client.kycStatus)}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
                   </div>
                   <div className="client-detail-section">
                     <h3>Contact information</h3>
-                    <dl>
-                      <dt>Email Address</dt><dd>{display(client.email)}</dd>
-                      <dt>Phone Number</dt><dd>{display(client.phone)}</dd>
-                      <dt>Physical Location</dt><dd>{display(profile.physicalLocation)}</dd>
-                      <dt>MNO</dt><dd>{display(profile.mno)}</dd>
-                    </dl>
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>Email Address</th><th>Phone Number</th><th>Physical Location</th><th>MNO</th></tr></thead>
+                        <tbody><tr>
+                          <td>{display(client.email)}</td>
+                          <td>{display(client.phone)}</td>
+                          <td>{display(profile.physicalLocation)}</td>
+                          <td>{display(profile.mno)}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
                   </div>
                   <div className="client-detail-section">
                     <h3>Personal details</h3>
-                    <dl>
-                      <dt>Full Name</dt><dd>{display(client.fullName)}</dd>
-                      <dt>Gender</dt><dd>{display(profile.gender)}</dd>
-                      <dt>Age</dt><dd>{ageFromDate(profile.dateOfBirth)}</dd>
-                      <dt>Nationality</dt><dd>{display(profile.nationality)}</dd>
-                      <dt>Date Of Birth</dt><dd>{formatDate(profile.dateOfBirth)}</dd>
-                      <dt>Marital Status</dt><dd>{display(profile.maritalStatus)}</dd>
-                      <dt>Father's Name</dt><dd>{display(profile.fatherName)}</dd>
-                      <dt>Spouse's Name</dt><dd>{display(profile.spouseName)}</dd>
-                    </dl>
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>Full Name</th><th>Gender</th><th>Age</th><th>Nationality</th><th>Date Of Birth</th><th>Marital Status</th><th>Father's Name</th><th>Spouse's Name</th></tr></thead>
+                        <tbody><tr>
+                          <td>{display(client.fullName)}</td>
+                          <td>{display(profile.gender)}</td>
+                          <td>{ageFromDate(profile.dateOfBirth)}</td>
+                          <td>{display(profile.nationality)}</td>
+                          <td>{formatDate(profile.dateOfBirth)}</td>
+                          <td>{display(profile.maritalStatus)}</td>
+                          <td>{display(profile.fatherName)}</td>
+                          <td>{display(profile.spouseName)}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
                   </div>
                   <div className="client-detail-section">
                     <h3>Identity Number</h3>
-                    <dl>
-                      <dt>National ID Number</dt><dd>{display(client.nationalId)}</dd>
-                      <dt>Tax Number</dt><dd>{display(profile.taxNumber)}</dd>
-                    </dl>
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>National ID Number</th><th>Tax Number</th></tr></thead>
+                        <tbody><tr>
+                          <td>{display(client.nationalId)}</td>
+                          <td>{display(profile.taxNumber)}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
                   </div>
                   <div className="client-detail-section">
                     <h3>Socio-Economic Data</h3>
-                    <dl>
-                      <dt>Person with disability (PWD)</dt><dd>{display(profile.personWithDisability)}</dd>
-                      <dt>Number Of Dependents</dt><dd>{display(profile.numberOfDependents)}</dd>
-                    </dl>
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>Person with disability (PWD)</th><th>Number Of Dependents</th></tr></thead>
+                        <tbody><tr>
+                          <td>{display(profile.personWithDisability)}</td>
+                          <td>{display(profile.numberOfDependents)}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
                   </div>
                   <div className="client-detail-section">
                     <h3>Standing Instructions</h3>
-                    {profile.standingInstructions ? <p>{profile.standingInstructions}</p> : <p>No data available</p>}
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>Standing Instructions</th></tr></thead>
+                        <tbody><tr>
+                          <td>{profile.standingInstructions ? profile.standingInstructions : 'No data available'}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
                   </div>
                   <div className="client-detail-section">
                     <h3>Next of Kin</h3>
                     <button type="button" onClick={() => openForm('nextOfKin')}>Edit</button>
-                    {Object.values(nextOfKin).some(Boolean) ? (
-                      <dl>
-                        <dt>Full Name</dt><dd>{display(nextOfKin.fullName)}</dd>
-                        <dt>Relationship</dt><dd>{display(nextOfKin.relationship)}</dd>
-                        <dt>Gender</dt><dd>{display(nextOfKin.gender)}</dd>
-                        <dt>Date Of Birth</dt><dd>{formatDate(nextOfKin.dateOfBirth)}</dd>
-                        <dt>Phone</dt><dd>{display(nextOfKin.phone)}</dd>
-                        <dt>Email</dt><dd>{display(nextOfKin.email)}</dd>
-                      </dl>
-                    ) : <p>Relationship: N/A</p>}
+                    <div className="client-detail-table-panel">
+                      <table>
+                        <thead><tr><th>Full Name</th><th>Relationship</th><th>Gender</th><th>Date Of Birth</th><th>Phone</th><th>Email</th></tr></thead>
+                        <tbody><tr>
+                          <td>{display(nextOfKin.fullName)}</td>
+                          <td>{display(nextOfKin.relationship)}</td>
+                          <td>{display(nextOfKin.gender)}</td>
+                          <td>{formatDate(nextOfKin.dateOfBirth)}</td>
+                          <td>{display(nextOfKin.phone)}</td>
+                          <td>{display(nextOfKin.email)}</td>
+                        </tr></tbody>
+                      </table>
+                    </div>
+                    {Object.values(nextOfKin).every((v) => !v) && <p>Relationship: N/A</p>}
                     {activeForm === 'nextOfKin' && renderForm()}
                   </div>
                 </div>
@@ -1019,7 +1055,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Savings accounts</h3>
                     <button type="button" onClick={() => openForm('saving')}>Add saving</button>
                     {activeForm === 'saving' && renderForm()}
-                    {accountsLoading ? <p>Loading accountsÃ¢â‚¬Â¦</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
+                    {accountsLoading ? <p>Loading accountsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
                       <table>
                         <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
                         <tbody>{savingsRows.map((account) => (
@@ -1038,7 +1074,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Share accounts</h3>
                     <button type="button" onClick={() => openForm('share')}>Add share</button>
                     {activeForm === 'share' && renderForm()}
-                    {accountsLoading ? <p>Loading accountsÃ¢â‚¬Â¦</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
+                    {accountsLoading ? <p>Loading accountsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
                       <table>
                         <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
                         <tbody>{shareRows.map((account) => (
@@ -1208,7 +1244,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
                     <tbody>
-                      {auditLoading ? <tr><td colSpan={7}>Loading verification historyÃ¢â‚¬Â¦</td></tr>
+                      {auditLoading ? <tr><td colSpan={7}>Loading verification historyÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</td></tr>
                         : auditEvents.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : auditEvents.map((event) => (
                           <tr key={event.id ?? `${event.action}-${event.occurredAt}`}>
                             <td>{formatDateTime(event.occurredAt)}</td>
@@ -1234,12 +1270,12 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <button type="button" onClick={() => window.print()} disabled={!statementLoaded || statementRows.length === 0}><Printer size={14} aria-hidden="true" />Print</button>
                     <button type="button" onClick={downloadStatement} disabled={!statementLoaded || statementRows.length === 0}><Download size={14} aria-hidden="true" />Download</button>
                   </div>
-                  {statementLoading ? <p role="status">Loading statementÃ¢â‚¬Â¦</p>
+                  {statementLoading ? <p role="status">Loading statementÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p>
                     : statementError ? <p role="alert">{statementError}</p>
                       : !statementLoaded || statementRows.length === 0 ? <p>No statement data found for selected date range.</p> : (
                     <table>
                       <thead><tr><th>S/N</th><th>Date</th><th>Transaction Number</th><th>Type</th><th>Status</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead>
-                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || 'Ã¢â‚¬â€'}</td><td>{row.narration || 'Ã¢â‚¬â€'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
+                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</td><td>{row.narration || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
                     </table>
                   )}
                 </div>
@@ -1247,7 +1283,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               {activeTab === 11 && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>History</h3>
-                  {historyLoading ? <p>Loading historyÃ¢â‚¬Â¦</p> : history.length === 0 ? <p>No history records found.</p> : (
+                  {historyLoading ? <p>Loading historyÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p> : history.length === 0 ? <p>No history records found.</p> : (
                     <table>
                       <thead><tr><th>Date</th><th>Number</th><th>Type</th><th>Status</th><th>Amount</th></tr></thead>
                       <tbody>{history.map((transaction) => (
