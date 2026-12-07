@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Save, X, ArrowLeft } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
-import { ActionButton } from '../ui/ActionButton';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
+import '../client-preview-dialog.css';
 
 type LoanApplicationDetailView = {
   id: string;
@@ -66,6 +65,14 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
   const [status, setStatus] = useState('');
   const [stage, setStage] = useState('');
   const [activeTab, setActiveTab] = useState(0);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [documents, setDocuments] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [notes, setNotes] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [stageHistory, setStageHistory] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [auditEvents, setAuditEvents] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     if (!applicationId) return;
@@ -101,6 +108,25 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
     return () => controllerRef.current?.abort();
   }, [load]);
 
+  useEffect(() => {
+    if (!applicationId || !data) return;
+    const fetchAll = async () => {
+      try {
+        const [docs, nts, hist, audits] = await Promise.all([
+          fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+          fetch(`/api/access/loan-applications/${applicationId}/notes`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+          fetch(`/api/access/loan-applications/${applicationId}/stage-history`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+          fetch(`/api/access/loan-applications/${applicationId}/audit-events`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+        ]);
+        setDocuments(Array.isArray(docs) ? docs : []);
+        setNotes(Array.isArray(nts) ? nts : []);
+        setStageHistory(Array.isArray(hist) ? hist : []);
+        setAuditEvents(Array.isArray(audits) ? audits : []);
+      } catch { /* ignore */ }
+    };
+    void fetchAll();
+  }, [applicationId, data]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!applicationId) return;
@@ -132,140 +158,241 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
 
   const currentStageIndex = STAGES.indexOf(stage);
   const fmtMoney = (n: number) => `TZS ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const display = (v: unknown) => (v == null || v === '' ? 'N/A' : String(v));
 
   return (
-    <>
-      <div className="shell-heading">
-        <div>
-          <h1>Loan application details</h1>
-          <p className="shell-subtitle">{data.memberName} — {data.productName}</p>
-        </div>
-        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-          <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => window.history.back()}>Back</ActionButton>
-        </div>
+    <div className="client-preview-dialog client-detail-dialog" style={{ position: 'static', margin: '0 auto', maxWidth: '1200px' }}>
+      <div className="client-preview-header">
+        <h2 id="loan-application-detail-title">{data.memberName || 'Loan application details'}</h2>
+        <button type="button" className="client-preview-close" onClick={() => window.history.back()} aria-label="Close" title="Back">&times;</button>
       </div>
-
-      {/* Summary card */}
-      <section className="shell-panel" aria-label="Application summary">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-          <div>
-            <div style={{ fontSize: 'var(--font-size-large)', fontWeight: 700 }}>{data.memberName}</div>
-            <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{data.productName}</div>
-          </div>
-          <span style={{ padding: '4px 10px', borderRadius: '4px', background: 'var(--color-surface-3)', fontWeight: 600, fontSize: 'var(--font-size-small)' }}>{data.status}</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan officer</div><div>{data.loanOfficerName || '—'}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Amount</div><div>{fmtMoney(data.principalAmount)}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Tenure</div><div>{data.tenure} {data.tenurePeriod}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Created</div><div>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : '—'}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Stage</div><div>{data.stage || '—'}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Interest rate</div><div>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Grace period</div><div>{data.gracePeriod ?? 0}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Payment destination</div><div>{data.paymentDestination || '—'}</div></div>
-        </div>
-      </section>
-
-      {/* Review stages */}
-      <section className="shell-panel" aria-label="Review stages" style={{ marginTop: 'var(--space-3)' }}>
-        <h2 style={{ fontSize: 'var(--font-size-medium)', margin: '0 0 var(--space-2)' }}>Review stages</h2>
-        <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-          {STAGES.map((s, i) => {
-            const done = currentStageIndex >= 0 && i < currentStageIndex;
-            const current = i === currentStageIndex;
-            return (
-              <div key={s} style={{
-                flex: '1 1 180px', padding: 'var(--space-2)', borderRadius: '4px',
-                border: `1px solid ${current ? 'var(--color-blue)' : 'var(--color-border)'}`,
-                background: current ? 'var(--color-surface-3)' : 'transparent',
-                opacity: done ? 0.7 : 1,
-              }}>
-                <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)' }}>{i + 1}. {s}</div>
-                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>
-                  {done ? 'Approved' : current ? 'Current step' : 'Pending'}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Tabs */}
-      <div className="client-detail-tabs" role="tablist" style={{ marginTop: 'var(--space-3)' }}>
-        {TABS.map((t, i) => (
-          <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-        ))}
-      </div>
-
-      {activeTab === 0 && (
-        <section className="shell-panel" aria-label="Application details" style={{ marginTop: 'var(--space-3)' }}>
-          <form onSubmit={handleSubmit}>
-            <fieldset>
-              <legend>Application details</legend>
-              <label>Status<input value={status} onChange={(e) => setStatus(e.target.value)} /></label>
-              <label>Stage
-                <select value={stage} onChange={(e) => setStage(e.target.value)}>
-                  {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </label>
-              <label>Purpose<input value={data.purpose || ''} readOnly /></label>
-              <label>Description<input value={data.description || ''} readOnly /></label>
-              <label>Economic sector<input value={data.economicSector || ''} readOnly /></label>
-              <label>Debt capacity<input value={data.debtCapacity ?? ''} readOnly /></label>
-              <label>Has guarantor<input value={data.hasGuarantor ? 'Yes' : 'No'} readOnly /></label>
-              <label>Has collateral<input value={data.hasCollateral ? 'Yes' : 'No'} readOnly /></label>
-              <label>Insider relationship<input value={data.insiderRelationship || ''} readOnly /></label>
-              <label>Remarks<input value={data.remarks || ''} readOnly /></label>
-              <label>Nominee name<input value={data.nomineeName || ''} readOnly /></label>
-              <label>Nominee phone<input value={data.nomineePhone || ''} readOnly /></label>
-              <label>Nominee relation<input value={data.nomineeRelation || ''} readOnly /></label>
-              <label>Nominee ID<input value={data.nomineeIdNumber || ''} readOnly /></label>
-              <label>Bank name<input value={data.bankName || ''} readOnly /></label>
-              <label>Bank account name<input value={data.bankAccountName || ''} readOnly /></label>
-              <label>Bank account number<input value={data.bankAccountNumber || ''} readOnly /></label>
-              <label>MNO provider<input value={data.mnoProvider || ''} readOnly /></label>
-              <label>MNO wallet<input value={data.mnoWalletNumber || ''} readOnly /></label>
-            </fieldset>
-            <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', marginTop: 'var(--space-3)' }}>
-              <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => window.history.back()}>Cancel</ActionButton>
-              <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>
-                {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
-              </ActionButton>
+      <div className="client-preview-body">
+        <div className="client-detail-summary">
+          <div className="client-detail-section">
+            <h3>Application summary</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Member</th><th>Loan product</th><th>Status</th><th>Stage</th><th>Requested amount</th><th>Tenure</th><th>Interest rate</th><th>Loan officer</th><th>Created</th></tr></thead>
+                <tbody><tr>
+                  <td>{display(data.memberName)}</td>
+                  <td>{display(data.productName)}</td>
+                  <td>{display(data.status)}</td>
+                  <td>{display(data.stage)}</td>
+                  <td>{fmtMoney(data.principalAmount)}</td>
+                  <td>{data.tenure} {data.tenurePeriod}</td>
+                  <td>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</td>
+                  <td>{display(data.loanOfficerName)}</td>
+                  <td>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : '—'}</td>
+                </tr></tbody>
+              </table>
             </div>
-          </form>
-        </section>
-      )}
+          </div>
 
-      {activeTab === 1 && (
-        <section className="shell-panel" aria-label="Documents" style={{ marginTop: 'var(--space-3)' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>No documents uploaded.</p>
-          <ActionButton type="button" icon={<Save />} className="button-secondary">Upload document</ActionButton>
-        </section>
-      )}
+          <div className="client-detail-section">
+            <h3>Review stages</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr>{STAGES.map((s) => <th key={s}>{s}</th>)}</tr></thead>
+                <tbody><tr>
+                  {STAGES.map((s, i) => {
+                    const done = currentStageIndex >= 0 && i < currentStageIndex;
+                    const current = i === currentStageIndex;
+                    return <td key={s}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>;
+                  })}
+                </tr></tbody>
+              </table>
+            </div>
+          </div>
 
-      {activeTab === 2 && (
-        <section className="shell-panel" aria-label="Approval history" style={{ marginTop: 'var(--space-3)' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>No approval history.</p>
-        </section>
-      )}
+          <div className="client-detail-section">
+            <h3>Application details</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Purpose</th><th>Description</th><th>Economic sector</th><th>Debt capacity</th><th>Grace period</th><th>Interest method</th><th>Payment destination</th><th>Has guarantor</th><th>Has collateral</th><th>Insider relationship</th><th>Remarks</th></tr></thead>
+                <tbody><tr>
+                  <td>{display(data.purpose)}</td>
+                  <td>{display(data.description)}</td>
+                  <td>{display(data.economicSector)}</td>
+                  <td>{data.debtCapacity ?? '—'}</td>
+                  <td>{data.gracePeriod ?? 0}</td>
+                  <td>{display(data.interestCalculationMethod)}</td>
+                  <td>{display(data.paymentDestination)}</td>
+                  <td>{data.hasGuarantor ? 'Yes' : 'No'}</td>
+                  <td>{data.hasCollateral ? 'Yes' : 'No'}</td>
+                  <td>{display(data.insiderRelationship)}</td>
+                  <td>{display(data.remarks)}</td>
+                </tr></tbody>
+              </table>
+            </div>
+            <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
+              <div className="client-detail-form-fields">
+                <label className="client-detail-form-field">
+                  <span>Status</span>
+                  <input aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} />
+                </label>
+                <label className="client-detail-form-field">
+                  <span>Stage</span>
+                  <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+                    {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="client-detail-form-actions">
+                <button type="button" onClick={() => window.history.back()} disabled={saving}>Cancel</button>
+                <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              </div>
+            </form>
+          </div>
 
-      {activeTab === 3 && (
-        <section className="shell-panel" aria-label="Notes" style={{ marginTop: 'var(--space-3)' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>No notes.</p>
-        </section>
-      )}
+          <div className="client-detail-section">
+            <h3>Nominee</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Name</th><th>Phone</th><th>Relation</th><th>ID number</th><th>Percentage</th></tr></thead>
+                <tbody><tr>
+                  <td>{display(data.nomineeName)}</td>
+                  <td>{display(data.nomineePhone)}</td>
+                  <td>{display(data.nomineeRelation)}</td>
+                  <td>{display(data.nomineeIdNumber)}</td>
+                  <td>{data.nomineePercentage ?? '—'}</td>
+                </tr></tbody>
+              </table>
+            </div>
+          </div>
 
-      {activeTab === 4 && (
-        <section className="shell-panel" aria-label="Score history" style={{ marginTop: 'var(--space-3)' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>No score history.</p>
-        </section>
-      )}
+          <div className="client-detail-section">
+            <h3>Bank details</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Bank name</th><th>Account name</th><th>Account number</th></tr></thead>
+                <tbody><tr>
+                  <td>{display(data.bankName)}</td>
+                  <td>{display(data.bankAccountName)}</td>
+                  <td>{display(data.bankAccountNumber)}</td>
+                </tr></tbody>
+              </table>
+            </div>
+          </div>
 
-      {activeTab === 5 && (
-        <section className="shell-panel" aria-label="Audit history" style={{ marginTop: 'var(--space-3)' }}>
-          <p style={{ color: 'var(--color-text-muted)' }}>No audit history.</p>
-        </section>
-      )}
-    </>
+          <div className="client-detail-section">
+            <h3>Additional</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>MNO provider</th><th>MNO wallet</th><th>Installment start</th><th>Disbursement preference</th></tr></thead>
+                <tbody><tr>
+                  <td>{display(data.mnoProvider)}</td>
+                  <td>{display(data.mnoWalletNumber)}</td>
+                  <td>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : '—'}</td>
+                  <td>{display(data.disbursementPreference)}</td>
+                </tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
+          {TABS.map((t, i) => (
+            <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
+          ))}
+        </nav>
+
+        {activeTab === 1 && (
+          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+            <h3>Documents</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th></tr></thead>
+                <tbody>
+                  {documents.length === 0 ? <tr><td colSpan={4}>No documents uploaded.</td></tr> : documents.map((d) => (
+                    <tr key={d.id}>
+                      <td>{d.documentType || '—'}</td>
+                      <td>{d.fileName || '—'}</td>
+                      <td>{d.comments || '—'}</td>
+                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 2 && (
+          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+            <h3>Approval history</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Date</th><th>Stage</th><th>Decision</th><th>Actor</th><th>Note</th><th>Score</th></tr></thead>
+                <tbody>
+                  {stageHistory.length === 0 ? <tr><td colSpan={6}>No approval history.</td></tr> : stageHistory.map((h) => (
+                    <tr key={h.id}>
+                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : '—'}</td>
+                      <td>{h.stage || '—'}</td>
+                      <td>{h.decision || '—'}</td>
+                      <td>{h.actorName || '—'}</td>
+                      <td>{h.note || '—'}</td>
+                      <td>{h.score ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 3 && (
+          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+            <h3>Notes</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Date</th><th>Author</th><th>Note</th></tr></thead>
+                <tbody>
+                  {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
+                    <tr key={n.id}>
+                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : '—'}</td>
+                      <td>{n.authorName || '—'}</td>
+                      <td>{n.note || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 4 && (
+          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+            <h3>Score history</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Date</th><th>Score</th><th>Source</th></tr></thead>
+                <tbody><tr><td colSpan={3}>No score history.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 5 && (
+          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+            <h3>Audit history</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Date and time</th><th>Action</th><th>Actor</th><th>Outcome</th></tr></thead>
+                <tbody>
+                  {auditEvents.length === 0 ? <tr><td colSpan={4}>No audit history.</td></tr> : auditEvents.map((e) => (
+                    <tr key={e.id}>
+                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : '—'}</td>
+                      <td>{e.action || '—'}</td>
+                      <td>{e.targetUserId || '—'}</td>
+                      <td>{e.outcome || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

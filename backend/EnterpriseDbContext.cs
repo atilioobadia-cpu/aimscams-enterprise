@@ -30,6 +30,9 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<SavingsAccount> SavingsAccounts => Set<SavingsAccount>();
     public DbSet<Loan> Loans => Set<Loan>();
     public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
+    public DbSet<LoanApplicationDocument> LoanApplicationDocuments => Set<LoanApplicationDocument>();
+    public DbSet<LoanApplicationNote> LoanApplicationNotes => Set<LoanApplicationNote>();
+    public DbSet<LoanApplicationStageHistory> LoanApplicationStageHistories => Set<LoanApplicationStageHistory>();
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
