@@ -119,7 +119,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           setData({ ...d, memberNo: c?.memberNo ?? d.memberNo });
           // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
           let kycDocs: any[] = [];
-          // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
           try {
             const profile = typeof c?.profileJson === 'string' ? JSON.parse(c.profileJson) : c?.profileJson;
             if (profile && Array.isArray(profile.kycDocuments)) {
@@ -391,7 +390,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             <td>{d.comments || 'N/A'}</td>
                             <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                             <td>
-                              <RowActionsMenu ariaLabel="Document actions" items={[
+                              <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
                                 { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
                                 { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
                               ]} />
@@ -406,8 +405,20 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             )}
             {viewedStage === 1 && (
               <>
-                <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>{data.hasGuarantor ? 'Guarantors registered.' : 'No data available'}</p>
-                <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>{data.hasCollateral ? 'Collateral registered.' : 'No data available'}</p>
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Guarantors</h4>
+                <div className="client-detail-table-panel">
+                  <table>
+                    <thead><tr><th>Name</th><th>Relation</th><th>Date of Birth</th><th>Phone Number</th><th>Address</th><th>Guarantee Type</th><th>Value</th></tr></thead>
+                    <tbody><tr><td colSpan={7}>No data available</td></tr></tbody>
+                  </table>
+                </div>
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Collaterals</h4>
+                <div className="client-detail-table-panel">
+                  <table>
+                    <thead><tr><th>Asset Name</th><th>Type</th><th>Current Valuation (TSh)</th><th>Block Amount (TSh)</th><th>Comment</th><th>Documents</th><th>Actions</th></tr></thead>
+                    <tbody><tr><td colSpan={7}>No data available</td></tr></tbody>
+                  </table>
+                </div>
               </>
             )}
             {viewedStage === 2 && (
