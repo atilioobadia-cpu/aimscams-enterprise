@@ -79,8 +79,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
-  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
-  const [clientKycDocuments, setClientKycDocuments] = useState<any[]>([]);
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [notes, setNotes] = useState<any[]>([]);
@@ -121,21 +119,21 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           setData({ ...d, memberNo: c?.memberNo ?? d.memberNo });
           // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
           let kycDocs: any[] = [];
+          // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
           try {
             const profile = typeof c?.profileJson === 'string' ? JSON.parse(c.profileJson) : c?.profileJson;
             if (profile && Array.isArray(profile.kycDocuments)) {
               // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
-              kycDocs = profile.kycDocuments.map((d: any, i: number) => ({
-                id: d.id || `kyc-${i}`,
-                documentType: d.documentType || 'N/A',
-                fileName: d.documentName || 'N/A',
-                comments: d.comments || 'N/A',
-                uploadedAt: d.uploadedDate || null,
-                source: 'kyc',
+              kycDocs = profile.kycDocuments.map((doc: any, i: number) => ({
+                id: doc.id || `kyc-${i}`,
+                documentType: doc.documentType || 'N/A',
+                fileName: doc.documentName || 'N/A',
+                comments: doc.comments || 'N/A',
+                uploadedAt: doc.uploadedDate || null,
               }));
             }
           } catch { /* ignore */ }
-          setClientKycDocuments(kycDocs);
+          setDocuments(kycDocs);
         }
       } catch { /* ignore */ }
     } catch {
@@ -164,13 +162,11 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     if (!applicationId || !data) return;
     const fetchAll = async () => {
       try {
-        const [docs, nts, hist, audits] = await Promise.all([
-          fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+        const [nts, hist, audits] = await Promise.all([
           fetch(`/api/access/loan-applications/${applicationId}/notes`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/stage-history`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/audit-events`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
         ]);
-        setDocuments(Array.isArray(docs) ? docs : []);
         setNotes(Array.isArray(nts) ? nts : []);
         setStageHistory(Array.isArray(hist) ? hist : []);
         setAuditEvents(Array.isArray(audits) ? audits : []);
@@ -382,7 +378,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           <div className="client-detail-table-panel">
             {viewedStage === 0 && (
               <>
-                <h4 style={{ margin: 'var(--space-2) 0' }}>Loan application documents</h4>
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Documents</h4>
                 {documents.length === 0
                   ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No documents uploaded.</p>
                   : <table>
@@ -405,29 +401,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                       </tbody>
                     </table>
                 }
-                <h4 style={{ margin: 'var(--space-2) 0' }}>Client KYC documents</h4>
-                {clientKycDocuments.length === 0
-                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No KYC documents uploaded for this client.</p>
-                  : <table>
-                      <thead><tr><th>Document type</th><th>Attach document</th><th>Uploaded date</th><th>Comments</th><th>Actions</th></tr></thead>
-                      <tbody>
-                        {clientKycDocuments.map((d, i) => (
-                          <tr key={d.id || i}>
-                            <td>{d.documentType || 'N/A'}</td>
-                            <td>{d.fileName || 'N/A'}</td>
-                            <td>{d.uploadedAt || 'N/A'}</td>
-                            <td>{d.comments || 'N/A'}</td>
-                            <td>
-                              <RowActionsMenu ariaLabel="Document actions" items={[
-                                { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
-                                { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
-                              ]} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                }
+
               </>
             )}
             {viewedStage === 1 && (
