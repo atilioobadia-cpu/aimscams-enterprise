@@ -48,7 +48,7 @@ type LoanApplicationDetailView = {
   mnoWalletNumber?: string | null;
 };
 
-const STAGES = ['KYC & Documentation', 'Credit Assessment', 'Approval', 'Disbursement'];
+const STAGES = ['KYC & Documentation', 'Guarantor & Collateral', 'Eligibility & Credit Verification', 'Sanctions & Approval'];
 
 const TABS = ['Application details', 'Documents', 'Approval history', 'Notes', 'Score history', 'Audit history'];
 
@@ -182,7 +182,7 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
               }}>
                 <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)' }}>{i + 1}. {s}</div>
                 <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>
-                  {done ? 'Completed' : current ? 'In progress' : 'Pending'}
+                  {done ? 'Approved' : current ? 'Current step' : 'Pending'}
                 </div>
               </div>
             );
