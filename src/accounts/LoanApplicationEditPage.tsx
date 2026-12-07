@@ -230,9 +230,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       <div className="client-preview-body">
         {/* Header card */}
         <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap', marginBottom: 'var(--space-2)' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '16px', color: 'var(--color-text-muted)' }}>
-              {initials || '—'}
+              {initials || 'N/A'}
             </div>
             <div style={{ flex: '1 1 200px' }}>
               <div style={{ fontWeight: 700, fontSize: '18px', textTransform: 'uppercase' }}>{data.memberName}</div>
@@ -240,21 +240,15 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 {data.memberNo ? <span style={{ color: 'var(--color-blue, teal)' }}>{data.memberNo}</span> : 'N/A'}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{data.status}</span></div>
-              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Product</div><div>{data.productName || 'N/A'}</div></div>
-              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Application Type</div><div>New</div></div>
-              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
-            </div>
             <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
               <button type="button" onClick={() => setActiveTab(0)}>Edit</button>
-              {data.status.trim().toUpperCase() === 'PENDING' && (
-                <>
-                  <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
-                  <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
-                </>
-              )}
             </div>
+          </div>
+          <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{data.status}</span></div>
+            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Product</div><div>{data.productName || 'N/A'}</div></div>
+            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Application Type</div><div>New</div></div>
+            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
           </div>
         </div>
 
@@ -346,23 +340,35 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           <div className="client-detail-summary">
             <div className="client-detail-section">
               <h3>Application details</h3>
-              <dl>
-                <dt>Purpose</dt><dd>{display(data.purpose)}</dd>
-                <dt>Description</dt><dd>{display(data.description)}</dd>
-                <dt>Economic sector</dt><dd>{display(data.economicSector)}</dd>
-                <dt>Debt capacity</dt><dd>{data.debtCapacity != null ? formatCurrency(data.debtCapacity) : 'N/A'}</dd>
-                <dt>Grace period</dt><dd>{data.gracePeriod ?? 0}</dd>
-                <dt>Interest method</dt><dd>{formatInterestMethod(data.interestCalculationMethod)}</dd>
-                <dt>Payment destination</dt><dd>{display(data.paymentDestination)}</dd>
-                <dt>Has guarantor</dt><dd>{data.hasGuarantor ? 'Yes' : 'No'}</dd>
-                <dt>Has collateral</dt><dd>{data.hasCollateral ? 'Yes' : 'No'}</dd>
-                <dt>Insider relationship</dt><dd>{display(data.insiderRelationship)}</dd>
-                <dt>Remarks</dt><dd>{display(data.remarks)}</dd>
-                <dt>Interest rate</dt><dd>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</dd>
-                <dt>Tenure</dt><dd>{data.tenure} {data.tenurePeriod}</dd>
-                <dt>Installment start</dt><dd>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'N/A'}</dd>
-                <dt>Disbursement preference</dt><dd>{display(data.disbursementPreference)}</dd>
-              </dl>
+              <div className="client-detail-table-panel">
+                <table>
+                  <thead><tr><th>Purpose</th><th>Description</th><th>Economic sector</th><th>Debt capacity</th><th>Grace period</th><th>Interest method</th><th>Payment destination</th><th>Has guarantor</th><th>Has collateral</th><th>Insider relationship</th><th>Remarks</th></tr></thead>
+                  <tbody><tr>
+                    <td>{display(data.purpose)}</td>
+                    <td>{display(data.description)}</td>
+                    <td>{display(data.economicSector)}</td>
+                    <td>{data.debtCapacity != null ? formatCurrency(data.debtCapacity) : 'N/A'}</td>
+                    <td>{data.gracePeriod ?? 0}</td>
+                    <td>{formatInterestMethod(data.interestCalculationMethod)}</td>
+                    <td>{display(data.paymentDestination)}</td>
+                    <td>{data.hasGuarantor ? 'Yes' : 'No'}</td>
+                    <td>{data.hasCollateral ? 'Yes' : 'No'}</td>
+                    <td>{display(data.insiderRelationship)}</td>
+                    <td>{display(data.remarks)}</td>
+                  </tr></tbody>
+                </table>
+              </div>
+              <div className="client-detail-table-panel" style={{ marginTop: 'var(--space-2)' }}>
+                <table>
+                  <thead><tr><th>Interest rate</th><th>Tenure</th><th>Installment start</th><th>Disbursement preference</th></tr></thead>
+                  <tbody><tr>
+                    <td>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</td>
+                    <td>{data.tenure} {data.tenurePeriod}</td>
+                    <td>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'N/A'}</td>
+                    <td>{display(data.disbursementPreference)}</td>
+                  </tr></tbody>
+                </table>
+              </div>
               <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
                 <div className="client-detail-form-fields">
                   <label className="client-detail-form-field">
@@ -385,22 +391,32 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
             <div className="client-detail-section">
               <h3>Nominee</h3>
-              <dl>
-                <dt>Name</dt><dd>{display(data.nomineeName)}</dd>
-                <dt>Phone</dt><dd>{display(data.nomineePhone)}</dd>
-                <dt>Relation</dt><dd>{display(data.nomineeRelation)}</dd>
-                <dt>ID number</dt><dd>{display(data.nomineeIdNumber)}</dd>
-                <dt>Percentage</dt><dd>{data.nomineePercentage ?? 'N/A'}</dd>
-              </dl>
+              <div className="client-detail-table-panel">
+                <table>
+                  <thead><tr><th>Name</th><th>Phone</th><th>Relation</th><th>ID number</th><th>Percentage</th></tr></thead>
+                  <tbody><tr>
+                    <td>{display(data.nomineeName)}</td>
+                    <td>{display(data.nomineePhone)}</td>
+                    <td>{display(data.nomineeRelation)}</td>
+                    <td>{display(data.nomineeIdNumber)}</td>
+                    <td>{data.nomineePercentage ?? 'N/A'}</td>
+                  </tr></tbody>
+                </table>
+              </div>
             </div>
 
             <div className="client-detail-section">
               <h3>Bank details</h3>
-              <dl>
-                <dt>Bank name</dt><dd>{display(data.bankName)}</dd>
-                <dt>Account name</dt><dd>{display(data.bankAccountName)}</dd>
-                <dt>Account number</dt><dd>{display(data.bankAccountNumber)}</dd>
-              </dl>
+              <div className="client-detail-table-panel">
+                <table>
+                  <thead><tr><th>Bank name</th><th>Account name</th><th>Account number</th></tr></thead>
+                  <tbody><tr>
+                    <td>{display(data.bankName)}</td>
+                    <td>{display(data.bankAccountName)}</td>
+                    <td>{display(data.bankAccountNumber)}</td>
+                  </tr></tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
