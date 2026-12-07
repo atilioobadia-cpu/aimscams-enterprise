@@ -339,6 +339,72 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </div>
         </div>
 
+        {/* Stage panel — content depends on the selected stage */}
+        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+          <h3>
+            {viewedStage === 0 && 'KYC & Documentation'}
+            {viewedStage === 1 && 'Guarantor & Collateral'}
+            {viewedStage === 2 && 'Credit Verification'}
+            {viewedStage === 3 && 'Sanctions & Approval'}
+          </h3>
+          <div className="client-detail-table-panel">
+            {viewedStage === 0 && (
+              documents.length === 0
+                ? <p style={{ padding: 'var(--space-2)' }}>No documents uploaded.</p>
+                : <table>
+                    <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
+                    <tbody>
+                      {documents.map((d) => (
+                        <tr key={d.id}>
+                          <td>{d.documentType || 'N/A'}</td>
+                          <td>{d.fileName || 'N/A'}</td>
+                          <td>{d.comments || 'N/A'}</td>
+                          <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                          <td>
+                            <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
+                            {' '}
+                            <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+            )}
+            {viewedStage === 1 && (
+              <>
+                <h4>Guarantors</h4>
+                <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>{data.hasGuarantor ? 'Guarantors registered.' : 'No data available'}</p>
+                <h4>Collaterals</h4>
+                <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>{data.hasCollateral ? 'Collateral registered.' : 'No data available'}</p>
+              </>
+            )}
+            {viewedStage === 2 && (
+              <table>
+                <thead><tr><th>Member Name</th><th>Member Id</th><th>Provider Name</th><th>CRB score</th><th>Last CRB Score Updated On</th><th>Actions</th></tr></thead>
+                <tbody><tr>
+                  <td>{data.memberName}</td>
+                  <td>{data.memberNo || 'N/A'}</td>
+                  <td>N/A</td>
+                  <td>N/A</td>
+                  <td>N/A</td>
+                  <td>—</td>
+                </tr></tbody>
+              </table>
+            )}
+            {viewedStage === 3 && (
+              <div style={{ padding: 'var(--space-2)' }}>
+                <p style={{ color: 'var(--color-text-muted)' }}>Sanction and approval details. Status: {data.status}</p>
+                {data.status.trim().toUpperCase() === 'PENDING' && (
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+                    <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
+                    <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
         <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
           {TABS.map((t, i) => (
             <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
