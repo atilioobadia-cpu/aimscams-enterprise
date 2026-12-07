@@ -37,6 +37,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
     public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
         ValidateInterestRatePeriod(input.InterestRatePeriod);
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) input.InterestRatePeriod = "Month";
         ValidateRepaymentStrategy(input.RepaymentStrategy);
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
@@ -149,6 +150,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
     {
         ValidateInterestRatePeriod(input.InterestRatePeriod);
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) input.InterestRatePeriod = "Month";
         ValidateRepaymentStrategy(input.RepaymentStrategy);
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         var existing = await db.LoanProducts
@@ -195,7 +197,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.InterestRate = input.InterestRate;
         existing.InterestRateType = input.InterestRateType;
         existing.InterestRatePeriod = string.IsNullOrWhiteSpace(input.InterestRatePeriod)
-            ? null
+            ? "Month"
             : input.InterestRatePeriod.Trim();
         existing.InterestRateCalculationMethod = input.InterestRateCalculationMethod;
         existing.FixedYearlyInterest = input.FixedYearlyInterest;

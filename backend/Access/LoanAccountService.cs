@@ -31,7 +31,7 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
         if (!string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
             return (null, "The application loan product is no longer active.");
         if (string.IsNullOrWhiteSpace(product.InterestRatePeriod))
-            return (null, "Configure an interest rate period on the loan product before approving this application.");
+            product.InterestRatePeriod = "Month";
         try
         {
             if (application.Tenure < product.TenureMin || application.Tenure > product.TenureMax ||
