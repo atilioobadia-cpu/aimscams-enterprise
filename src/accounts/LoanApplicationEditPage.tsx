@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
+import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
+import { downloadLoanApplicationPdf } from '../ui/downloadLoanApplicationPdf';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 import '../client-preview-dialog.css';
@@ -212,7 +214,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loan applications." />;
   if (error) return <ErrorState message={error} />;
-  if (loading) return <LoadingState label="Loading application…" />;
+  if (loading) return <LoadingState label="Loading applicationâ€¦" />;
   if (!data) return <ErrorState message="Application not found." />;
 
   const currentStageIndex = data.status.trim().toUpperCase() === 'APPROVED'
@@ -243,7 +245,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </div>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-              <button type="button" onClick={() => { if (applicationId) navigate(`/account/loan-application/edit/${applicationId}`); }}>Edit</button>
+              <button type="button" onClick={() => { if (applicationId) navigate(`/account/loan-application/edit/${applicationId}`); }}>
+                <Pencil size={14} /> Edit
+              </button>
+              <button type="button" onClick={() => downloadLoanApplicationPdf(data, documents)}>
+                <Download size={14} /> Download
+              </button>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
@@ -270,7 +277,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     color: done ? '#fff' : 'var(--color-text-muted)',
                     fontWeight: 700, fontSize: '12px', zIndex: 1, position: 'relative',
                   }}>
-                    {done ? '✓' : i + 1}
+                    {done ? 'âœ“' : i + 1}
                   </div>
                   <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: viewed ? 700 : 400, color: viewed ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
                     {s}
@@ -289,7 +296,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </div>
             )}
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>● Current step</div>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>â— Current step</div>
               <div style={{ fontWeight: 700 }}>{STAGES[viewedStage]}</div>
               <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Pending</span>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
@@ -322,7 +329,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             {' '}
                             <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
                           </>
-                        ) : '—'}
+                        ) : 'â€”'}
                       </td>
                     </tr>
                   );
@@ -386,7 +393,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 </div>
                 <div className="client-detail-form-actions">
                   <button type="button" onClick={close} disabled={saving}>Cancel</button>
-                  <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+                  <button type="submit" disabled={saving}>{saving ? 'Savingâ€¦' : 'Save'}</button>
                 </div>
               </form>
             </div>
