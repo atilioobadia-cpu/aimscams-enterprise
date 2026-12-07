@@ -159,74 +159,74 @@ const tabs = ['Summary', 'Users', 'Accounts', 'Charges', 'Residence', 'KYC', 'In
 
 const kycDocumentTypes = ['National ID', 'Nida Id', 'Voter ID', 'Military ID', 'Identity', 'Passport', 'Affidavit'];
 const bankNames = [
-  'ABSA BANK',
-  'ACCESS BANK',
-  'AFRICAN BANKING COOPERATION',
-  'AKIBA BANK LTD',
-  'AMANA BANK',
-  'AZANIA BANKCORP LIMITED',
-  'BANK OF AFRICA',
-  'BANK OF BARODA',
-  'BANK OF BARODA (TANZANIA) LIMITED',
-  'BANK OF INDIA',
-  'BANK OF TANZANIA',
-  'BARCLAYS BANK TANZANIA',
-  'BRAC BANK UGANDA',
-  'CAIRO INTERNATIONAL BANK',
-  'CANARA BANK',
-  'CENTENARY RURAL DEVELOPMENT',
-  'CHINA DASHENG BANK LIMITED',
-  'CITIBANK',
-  'COMMERCIAL BANK OF AFRICA',
-  'COMMERCIAL BANK OF CHINA',
-  'COOPERATIVE BANK OF KENYA',
-  'CRDB BANK LIMITED',
-  'DAR ES SALAAM COMMUNITY BANK',
-  'DFCU BANK',
-  'DIAMOND TRUST BANK',
-  'ECO BANK TANZANIA LTD',
-  'EQUITY BANK',
-  'EQUITY BANK TANZANIA',
-  'EXIM BANK',
-  'FAMILY BANK',
-  'FINANCE TRUST BANK',
-  'FIRST NATIONAL BANK TANZANIA',
-  'GLOBAL TRUST BANK',
-  'GT BANK (T) LTD',
-  'GUARDIAN BANK LIMITED',
-  'HABIB AFRICAN LTD',
-  'HOUSING FINANCE',
-  'I & M BANK',
-  'INTERNATIONAL COMMERCIAL BANK (TANZANIA) LTD',
-  'KENYA COMMERCIAL BANK',
-  'KILIMANJARO COOPERATIVE BANK',
-  'KINGDOM BANK',
-  'MAENDELEO BANK PLC',
-  'MKOMBOZI BANK',
-  'MWALIMU COMMERCIAL BANK',
-  'MWANGA COMMUNITY BANK',
-  'NATIONAL BANK OF KENYA',
-  'NATIONAL MICROFINANCE BANK',
-  'NBC BANK LIMITED',
-  'NCBA BANK KENYA PLC',
-  'NCBA BANK UGANDA LIMITED',
-  'NIC BANK',
-  'OPPORTUNITY BANK',
-  'PEOPLE BANK OF ZANZIBAR',
-  'POST BANK KENYA',
-  'POST BANK UGANDA LTD',
-  'PRIDE MICROFINANCE LTD',
-  'SELCOM MICROFINANCE BANK TANZANIA LIMITED',
-  'STANBIC BANK',
-  'STANDARD CHARTERED',
-  'TANZANIA INVESTMENTS BANK',
-  'TOP FINANCE BANK',
-  'TPB BANK PLC',
-  'TROPICAL AFRICA BANK',
-  'UBL BANK (TANZANIA) LTD',
-  'UCHUMI BANK LTD',
-  'UGAFODE MICRO FINANCE',
-  'UNITED BANK FOR AFRICA',
+  'ABSA BANK (ABSA)',
+  'ACCESS BANK (ACCESS)',
+  'AFRICAN BANKING COOPERATION (ABC)',
+  'AKIBA BANK LTD (AKIBA)',
+  'AMANA BANK (AMANA)',
+  'AZANIA BANKCORP LIMITED (AZANIA)',
+  'BANK OF AFRICA (BOA)',
+  'BANK OF BARODA (BOB)',
+  'BANK OF BARODA (TANZANIA) LIMITED (BOB)',
+  'BANK OF INDIA (BOI)',
+  'BANK OF TANZANIA (BOT)',
+  'BARCLAYS BANK TANZANIA (BARCLAYS)',
+  'BRAC BANK UGANDA (BRAC)',
+  'CAIRO INTERNATIONAL BANK (CIB)',
+  'CANARA BANK (CANARA)',
+  'CENTENARY RURAL DEVELOPMENT (CENTENARY)',
+  'CHINA DASHENG BANK LIMITED (CDB)',
+  'CITIBANK (CITI)',
+  'COMMERCIAL BANK OF AFRICA (CBA)',
+  'COMMERCIAL BANK OF CHINA (CBC)',
+  'COOPERATIVE BANK OF KENYA (COOP)',
+  'CRDB BANK LIMITED (CRDB)',
+  'DAR ES SALAAM COMMUNITY BANK (DCB)',
+  'DFCU BANK (DFCU)',
+  'DIAMOND TRUST BANK (DTB)',
+  'ECO BANK TANZANIA LTD (ECOBANK)',
+  'EQUITY BANK (EQUITY)',
+  'EQUITY BANK TANZANIA (EQUITY)',
+  'EXIM BANK (EXIM)',
+  'FAMILY BANK (FAMILY)',
+  'FINANCE TRUST BANK (FTB)',
+  'FIRST NATIONAL BANK TANZANIA (FNB)',
+  'GLOBAL TRUST BANK (GTB)',
+  'GT BANK (T) LTD (GTBANK)',
+  'GUARDIAN BANK LIMITED (GUARDIAN)',
+  'HABIB AFRICAN LTD (HABIB)',
+  'HOUSING FINANCE (HF)',
+  'I & M BANK (I&M)',
+  'INTERNATIONAL COMMERCIAL BANK (TANZANIA) LTD (ICB)',
+  'KENYA COMMERCIAL BANK (KCB)',
+  'KILIMANJARO COOPERATIVE BANK (KILIMANJARO)',
+  'KINGDOM BANK (KINGDOM)',
+  'MAENDELEO BANK PLC (MAENDELEO)',
+  'MKOMBOZI BANK (MKOMBOZI)',
+  'MWALIMU COMMERCIAL BANK (MCB)',
+  'MWANGA COMMUNITY BANK (MWANGA)',
+  'NATIONAL BANK OF KENYA (NBK)',
+  'NATIONAL MICROFINANCE BANK (NMB)',
+  'NBC BANK LIMITED (NBC)',
+  'NCBA BANK KENYA PLC (NCBA)',
+  'NCBA BANK UGANDA LIMITED (NCBA)',
+  'NIC BANK (NIC)',
+  'OPPORTUNITY BANK (OPPORTUNITY)',
+  'PEOPLE BANK OF ZANZIBAR (PBZ)',
+  'POST BANK KENYA (POSTBANK)',
+  'POST BANK UGANDA LTD (POSTBANK)',
+  'PRIDE MICROFINANCE LTD (PRIDE)',
+  'SELCOM MICROFINANCE BANK TANZANIA LIMITED (SELCOM)',
+  'STANBIC BANK (STANBIC)',
+  'STANDARD CHARTERED (STANCHART)',
+  'TANZANIA INVESTMENTS BANK (TIB)',
+  'TOP FINANCE BANK (TFB)',
+  'TPB BANK PLC (TPB)',
+  'TROPICAL AFRICA BANK (TAB)',
+  'UBL BANK (TANZANIA) LTD (UBL)',
+  'UCHUMI BANK LTD (UCHUMI)',
+  'UGAFODE MICRO FINANCE (UGAFODE)',
+  'UNITED BANK FOR AFRICA (UBA)',
 ];
 ;
 const chargeTypes = ['LOAN PENALTY', 'LOAN RESTRUCTURING FEE', 'INSURANCE', 'LOAN MANAGEMENT FEE', 'SERVICE FEE', 'OTHER'];
@@ -770,7 +770,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               <span>Product <span aria-hidden="true">*</span></span>
               <select aria-label="Product" value={formDraft.productId ?? ''} onChange={(event) => updateDraft('productId', event.target.value)} required>
                 <option value="">{products.length === 0 ? 'No products available' : 'Select a product'}</option>
-                {products.map((product) => <option key={product.id} value={product.id}>{product.name} Â· {product.type}</option>)}
+                {products.map((product) => <option key={product.id} value={product.id}>{product.name} Ã‚Â· {product.type}</option>)}
               </select>
             </label>
             <label className="client-detail-form-field">
@@ -781,7 +781,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="client-detail-form-actions">
             <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'Savingâ€¦' : 'Save'}</button>
+            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'SavingÃ¢â‚¬Â¦' : 'Save'}</button>
           </div>
         </form>
       );
@@ -857,7 +857,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {formError && <p className="form-error" role="alert">{formError}</p>}
         <div className="client-detail-form-actions">
           <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'Savingâ€¦' : 'Save'}</button>
+          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'SavingÃ¢â‚¬Â¦' : 'Save'}</button>
         </div>
       </form>
     );
@@ -905,7 +905,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        {loading && <p role="status">Loading client detailsâ€¦</p>}
+        {loading && <p role="status">Loading client detailsÃ¢â‚¬Â¦</p>}
         {error && <p role="alert">{error}</p>}
         {!loading && !error && client && (
           <>
@@ -1019,7 +1019,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Savings accounts</h3>
                     <button type="button" onClick={() => openForm('saving')}>Add saving</button>
                     {activeForm === 'saving' && renderForm()}
-                    {accountsLoading ? <p>Loading accountsâ€¦</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
+                    {accountsLoading ? <p>Loading accountsÃ¢â‚¬Â¦</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
                       <table>
                         <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
                         <tbody>{savingsRows.map((account) => (
@@ -1038,7 +1038,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Share accounts</h3>
                     <button type="button" onClick={() => openForm('share')}>Add share</button>
                     {activeForm === 'share' && renderForm()}
-                    {accountsLoading ? <p>Loading accountsâ€¦</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
+                    {accountsLoading ? <p>Loading accountsÃ¢â‚¬Â¦</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
                       <table>
                         <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
                         <tbody>{shareRows.map((account) => (
@@ -1208,7 +1208,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
                     <tbody>
-                      {auditLoading ? <tr><td colSpan={7}>Loading verification historyâ€¦</td></tr>
+                      {auditLoading ? <tr><td colSpan={7}>Loading verification historyÃ¢â‚¬Â¦</td></tr>
                         : auditEvents.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : auditEvents.map((event) => (
                           <tr key={event.id ?? `${event.action}-${event.occurredAt}`}>
                             <td>{formatDateTime(event.occurredAt)}</td>
@@ -1234,12 +1234,12 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <button type="button" onClick={() => window.print()} disabled={!statementLoaded || statementRows.length === 0}><Printer size={14} aria-hidden="true" />Print</button>
                     <button type="button" onClick={downloadStatement} disabled={!statementLoaded || statementRows.length === 0}><Download size={14} aria-hidden="true" />Download</button>
                   </div>
-                  {statementLoading ? <p role="status">Loading statementâ€¦</p>
+                  {statementLoading ? <p role="status">Loading statementÃ¢â‚¬Â¦</p>
                     : statementError ? <p role="alert">{statementError}</p>
                       : !statementLoaded || statementRows.length === 0 ? <p>No statement data found for selected date range.</p> : (
                     <table>
                       <thead><tr><th>S/N</th><th>Date</th><th>Transaction Number</th><th>Type</th><th>Status</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead>
-                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || 'â€”'}</td><td>{row.narration || 'â€”'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
+                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || 'Ã¢â‚¬â€'}</td><td>{row.narration || 'Ã¢â‚¬â€'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
                     </table>
                   )}
                 </div>
@@ -1247,7 +1247,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               {activeTab === 11 && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>History</h3>
-                  {historyLoading ? <p>Loading historyâ€¦</p> : history.length === 0 ? <p>No history records found.</p> : (
+                  {historyLoading ? <p>Loading historyÃ¢â‚¬Â¦</p> : history.length === 0 ? <p>No history records found.</p> : (
                     <table>
                       <thead><tr><th>Date</th><th>Number</th><th>Type</th><th>Status</th><th>Amount</th></tr></thead>
                       <tbody>{history.map((transaction) => (
