@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
+import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
@@ -57,6 +58,7 @@ type LoanApplicationEditPageProps = { applicationId?: string; onClose?: () => vo
 
 export default function LoanApplicationEditPage({ applicationId, onClose }: LoanApplicationEditPageProps) {
   const close = () => { if (onClose) onClose(); else window.history.back(); };
+  const { navigate } = useRouter();
   const { show } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [loading, setLoading] = useState(true);
@@ -241,7 +243,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </div>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-              <button type="button" onClick={() => setActiveTab(0)}>Edit</button>
+              <button type="button" onClick={() => { if (applicationId) navigate(`/account/loan-application/edit/${applicationId}`); }}>Edit</button>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
