@@ -124,7 +124,7 @@
 .client-detail-section dd { color: var(--color-text); }
 .client-detail-empty { color: var(--color-text-muted); font-size: 13px; padding: 12px 0; }
 .client-detail-table-panel,
-.client-detail-accounts-panel { min-width: 0; }
+.client-detail-accounts-panel { min-width: 0; overflow-x: auto; }
 .client-detail-table-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
