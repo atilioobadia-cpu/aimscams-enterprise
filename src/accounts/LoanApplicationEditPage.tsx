@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useToast } from '../ui/Toast';
+import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 import '../client-preview-dialog.css';
@@ -11,6 +12,7 @@ type LoanApplicationDetailView = {
   linkedLoanAccountId?: string | null;
   clientId: string;
   memberName: string;
+  memberNo?: string | null;
   productName: string;
   loanOfficerName: string;
   stage: string;
@@ -49,7 +51,7 @@ type LoanApplicationDetailView = {
 
 const STAGES = ['KYC & Documentation', 'Guarantor & Collateral', 'Eligibility & Credit Verification', 'Sanctions & Approval'];
 
-const TABS = ['Application details', 'Documents', 'Approval history', 'Notes', 'Score history', 'Audit history'];
+const TABS = ['Application details', 'Notes', 'Approval history', 'Score history', 'History', 'Documents'];
 
 type LoanApplicationEditPageProps = { applicationId?: string; onClose?: () => void };
 
@@ -66,7 +68,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [data, setData] = useState<LoanApplicationDetailView | null>(null);
   const [status, setStatus] = useState('');
   const [stage, setStage] = useState('');
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState(1); // Notes default to match Wakandi
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
@@ -76,6 +78,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [stageHistory, setStageHistory] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [auditEvents, setAuditEvents] = useState<any[]>([]);
+  const [noteDraft, setNoteDraft] = useState('');
 
   const load = useCallback(async () => {
     if (!applicationId) return;
@@ -183,137 +186,145 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     }
   }
 
+  async function handleAddNote() {
+    if (!applicationId || !noteDraft.trim()) return;
+    try {
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/notes`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify({ note: noteDraft }),
+      });
+      if (!res.ok) throw new Error('Failed to add note.');
+      setNoteDraft('');
+      const nts = await fetch(`/api/access/loan-applications/${applicationId}/notes`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []);
+      setNotes(Array.isArray(nts) ? nts : []);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to add note.', 'error');
+    }
+  }
+
   if (forbidden) return <ForbiddenState message="Your role cannot view loan applications." />;
   if (error) return <ErrorState message={error} />;
-  if (loading) return <LoadingState label="Loading applicationâ€¦" />;
+  if (loading) return <LoadingState label="Loading application…" />;
   if (!data) return <ErrorState message="Application not found." />;
 
-  const currentStageIndex = status.trim().toUpperCase() === 'APPROVED'
+  const currentStageIndex = data.status.trim().toUpperCase() === 'APPROVED'
     ? STAGES.length
-    : status.trim().toUpperCase() === 'REJECTED'
+    : data.status.trim().toUpperCase() === 'REJECTED'
       ? -1
-      : STAGES.indexOf(stage);
-  const fmtMoney = (n: number) => `TZS ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      : STAGES.indexOf(data.stage);
   const display = (v: unknown) => (v == null || v === '' ? 'N/A' : String(v));
+  const initials = data.memberName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
   return (
     <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" aria-labelledby="loan-application-detail-title" onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className="client-preview-header">
-        <h2 id="loan-application-detail-title">{data.memberName || 'Loan application details'}</h2>
+        <h2 id="loan-application-detail-title">Loan application</h2>
         <button type="button" className="client-preview-close" onClick={close} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        <div className="client-detail-summary">
-          <div className="client-detail-section">
-            <h3>Application summary</h3>
-            <dl>
-              <dt>Member</dt><dd>{display(data.memberName)}</dd>
-              <dt>Loan product</dt><dd>{display(data.productName)}</dd>
-              <dt>Status</dt><dd>{display(data.status)}</dd>
-              <dt>Stage</dt><dd>{display(data.stage)}</dd>
-              <dt>Requested amount</dt><dd>{fmtMoney(data.principalAmount)}</dd>
-              <dt>Tenure</dt><dd>{data.tenure} {data.tenurePeriod}</dd>
-              <dt>Interest rate</dt><dd>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</dd>
-              <dt>Loan officer</dt><dd>{display(data.loanOfficerName)}</dd>
-              <dt>Created</dt><dd>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : 'â€”'}</dd>
-            </dl>
-          </div>
-
-          <div className="client-detail-section">
-            <h3>Review stages</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Stage</th><th>Status</th><th>Assignee</th><th>Action</th></tr></thead>
-                <tbody>
-                  {STAGES.map((s, i) => {
-                    const done = currentStageIndex >= 0 && i < currentStageIndex;
-                    const current = i === currentStageIndex;
-                    return (
-                      <tr key={s}>
-                        <td>{i + 1}. {s}</td>
-                        <td>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
-                        <td>{current ? (data.loanOfficerName || '—') : done ? '—' : '—'}</td>
-                        <td>
-                          {current && data.status.trim().toUpperCase() === 'PENDING' ? (
-                            <>
-                              <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
-                              {' '}
-                              <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
-                            </>
-                          ) : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+        {/* Header card */}
+        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '16px', color: 'var(--color-text-muted)' }}>
+              {initials || '—'}
+            </div>
+            <div style={{ flex: '1 1 200px' }}>
+              <div style={{ fontWeight: 700, fontSize: '18px', textTransform: 'uppercase' }}>{data.memberName}</div>
+              <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>
+                {data.memberNo ? <span style={{ color: 'var(--color-blue, teal)' }}>{data.memberNo}</span> : 'N/A'}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{data.status}</span></div>
+              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Product</div><div>{data.productName || 'N/A'}</div></div>
+              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Application Type</div><div>New</div></div>
+              <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
+            </div>
+            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+              <button type="button" onClick={() => setActiveTab(0)}>Edit</button>
+              {data.status.trim().toUpperCase() === 'PENDING' && (
+                <>
+                  <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
+                  <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
+                </>
+              )}
+              {/* Download: no download function exists; gap reported */}
             </div>
           </div>
+        </div>
 
-          <div className="client-detail-section">
-            <h3>Application details</h3>
-            <dl>
-              <dt>Purpose</dt><dd>{display(data.purpose)}</dd>
-              <dt>Description</dt><dd>{display(data.description)}</dd>
-              <dt>Economic sector</dt><dd>{display(data.economicSector)}</dd>
-              <dt>Debt capacity</dt><dd>{data.debtCapacity ?? 'â€”'}</dd>
-              <dt>Grace period</dt><dd>{data.gracePeriod ?? 0}</dd>
-              <dt>Interest method</dt><dd>{display(data.interestCalculationMethod)}</dd>
-              <dt>Payment destination</dt><dd>{display(data.paymentDestination)}</dd>
-              <dt>Has guarantor</dt><dd>{data.hasGuarantor ? 'Yes' : 'No'}</dd>
-              <dt>Has collateral</dt><dd>{data.hasCollateral ? 'Yes' : 'No'}</dd>
-              <dt>Insider relationship</dt><dd>{display(data.insiderRelationship)}</dd>
-              <dt>Remarks</dt><dd>{display(data.remarks)}</dd>
-            </dl>
-            <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
-              <div className="client-detail-form-fields">
-                <label className="client-detail-form-field">
-                  <span>Status</span>
-                  <input aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} />
-                </label>
-                <label className="client-detail-form-field">
-                  <span>Stage</span>
-                  <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
-                    {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </label>
+        {/* Stepper card */}
+        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', padding: 'var(--space-3) 0', position: 'relative' }}>
+            {STAGES.map((s, i) => {
+              const done = currentStageIndex >= 0 && i < currentStageIndex;
+              const current = i === currentStageIndex;
+              return (
+                <div key={s} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+                  {i > 0 && <div style={{ position: 'absolute', top: '14px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
+                  <div style={{
+                    width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: `2px solid ${current ? 'var(--color-blue, #006da3)' : done ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
+                    background: done ? 'var(--color-text-muted)' : 'var(--color-surface)',
+                    color: done ? '#fff' : 'var(--color-text-muted)',
+                    fontWeight: 700, fontSize: '12px', zIndex: 1, position: 'relative',
+                  }}>
+                    {done ? '✓' : i + 1}
+                  </div>
+                  <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: current ? 700 : 400, color: current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
+                    {s}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ display: 'flex', background: 'var(--color-surface-3)', padding: 'var(--space-2)', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+            {currentStageIndex > 0 && (
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Previous step</div>
+                <div style={{ fontWeight: 700 }}>{STAGES[currentStageIndex - 1]}</div>
+                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Approved</span>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
               </div>
-              <div className="client-detail-form-actions">
-                <button type="button" onClick={close} disabled={saving}>Cancel</button>
-                <button type="submit" disabled={saving}>{saving ? 'Savingâ€¦' : 'Save'}</button>
-              </div>
-            </form>
+            )}
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>● Current step</div>
+              <div style={{ fontWeight: 700 }}>{STAGES[Math.max(0, currentStageIndex)] || '—'}</div>
+              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Pending</span>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
+              <div>{data.loanOfficerName || 'N/A'}</div>
+            </div>
           </div>
+        </div>
 
-          <div className="client-detail-section">
-            <h3>Nominee</h3>
-            <dl>
-              <dt>Name</dt><dd>{display(data.nomineeName)}</dd>
-              <dt>Phone</dt><dd>{display(data.nomineePhone)}</dd>
-              <dt>Relation</dt><dd>{display(data.nomineeRelation)}</dd>
-              <dt>ID number</dt><dd>{display(data.nomineeIdNumber)}</dd>
-              <dt>Percentage</dt><dd>{data.nomineePercentage ?? 'â€”'}</dd>
-            </dl>
+        {/* Stage panel */}
+        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--space-2) 0' }}>
+            <div style={{ fontWeight: 700 }}>{currentStageIndex >= 0 && currentStageIndex < STAGES.length ? STAGES[currentStageIndex] : 'Sanctions & Approval'}</div>
+            {/* Credit report button hidden: no integration exists */}
           </div>
-
-          <div className="client-detail-section">
-            <h3>Bank details</h3>
-            <dl>
-              <dt>Bank name</dt><dd>{display(data.bankName)}</dd>
-              <dt>Account name</dt><dd>{display(data.bankAccountName)}</dd>
-              <dt>Account number</dt><dd>{display(data.bankAccountNumber)}</dd>
-            </dl>
-          </div>
-
-          <div className="client-detail-section">
-            <h3>Additional</h3>
-            <dl>
-              <dt>MNO provider</dt><dd>{display(data.mnoProvider)}</dd>
-              <dt>MNO wallet</dt><dd>{display(data.mnoWalletNumber)}</dd>
-              <dt>Installment start</dt><dd>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'â€”'}</dd>
-              <dt>Disbursement preference</dt><dd>{display(data.disbursementPreference)}</dd>
-            </dl>
-          </div>
+          {currentStageIndex === 2 && (
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Member Name</th><th>Member Id</th><th>Provider Name</th><th>CRB score</th><th>Last CRB Score Updated On</th><th>Actions</th></tr></thead>
+                <tbody><tr><td colSpan={6}>No credit report data available.</td></tr></tbody>
+              </table>
+            </div>
+          )}
+          {currentStageIndex !== 2 && (
+            <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', padding: 'var(--space-2)' }}>
+              {currentStageIndex === 0 && 'KYC and document checklist from existing records.'}
+              {currentStageIndex === 1 && 'Guarantors and collateral from existing records.'}
+              {currentStageIndex === 3 && 'Sanction and approval details from existing records.'}
+              {currentStageIndex < 0 && 'Application rejected.'}
+              {currentStageIndex >= STAGES.length && 'Application approved.'}
+            </div>
+          )}
         </div>
 
         <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
@@ -322,19 +333,85 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           ))}
         </nav>
 
+        {activeTab === 0 && (
+          <div className="client-detail-summary">
+            <div className="client-detail-section">
+              <h3>Application details</h3>
+              <dl>
+                <dt>Purpose</dt><dd>{display(data.purpose)}</dd>
+                <dt>Description</dt><dd>{display(data.description)}</dd>
+                <dt>Economic sector</dt><dd>{display(data.economicSector)}</dd>
+                <dt>Debt capacity</dt><dd>{data.debtCapacity != null ? formatCurrency(data.debtCapacity) : 'N/A'}</dd>
+                <dt>Grace period</dt><dd>{data.gracePeriod ?? 0}</dd>
+                <dt>Interest method</dt><dd>{formatInterestMethod(data.interestCalculationMethod)}</dd>
+                <dt>Payment destination</dt><dd>{display(data.paymentDestination)}</dd>
+                <dt>Has guarantor</dt><dd>{data.hasGuarantor ? 'Yes' : 'No'}</dd>
+                <dt>Has collateral</dt><dd>{data.hasCollateral ? 'Yes' : 'No'}</dd>
+                <dt>Insider relationship</dt><dd>{display(data.insiderRelationship)}</dd>
+                <dt>Remarks</dt><dd>{display(data.remarks)}</dd>
+                <dt>Interest rate</dt><dd>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</dd>
+                <dt>Tenure</dt><dd>{data.tenure} {data.tenurePeriod}</dd>
+                <dt>Installment start</dt><dd>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'N/A'}</dd>
+                <dt>Disbursement preference</dt><dd>{display(data.disbursementPreference)}</dd>
+              </dl>
+              <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
+                <div className="client-detail-form-fields">
+                  <label className="client-detail-form-field">
+                    <span>Status</span>
+                    <input aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} />
+                  </label>
+                  <label className="client-detail-form-field">
+                    <span>Stage</span>
+                    <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+                      {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className="client-detail-form-actions">
+                  <button type="button" onClick={close} disabled={saving}>Cancel</button>
+                  <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+                </div>
+              </form>
+            </div>
+
+            <div className="client-detail-section">
+              <h3>Nominee</h3>
+              <dl>
+                <dt>Name</dt><dd>{display(data.nomineeName)}</dd>
+                <dt>Phone</dt><dd>{display(data.nomineePhone)}</dd>
+                <dt>Relation</dt><dd>{display(data.nomineeRelation)}</dd>
+                <dt>ID number</dt><dd>{display(data.nomineeIdNumber)}</dd>
+                <dt>Percentage</dt><dd>{data.nomineePercentage ?? 'N/A'}</dd>
+              </dl>
+            </div>
+
+            <div className="client-detail-section">
+              <h3>Bank details</h3>
+              <dl>
+                <dt>Bank name</dt><dd>{display(data.bankName)}</dd>
+                <dt>Account name</dt><dd>{display(data.bankAccountName)}</dd>
+                <dt>Account number</dt><dd>{display(data.bankAccountNumber)}</dd>
+              </dl>
+            </div>
+          </div>
+        )}
+
         {activeTab === 1 && (
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
-            <h3>Documents</h3>
-            <div className="client-detail-table-panel">
+            <h3>Notes</h3>
+            <textarea placeholder="Add your notes..." value={noteDraft} onChange={(e) => setNoteDraft(e.target.value)} style={{ width: '100%', minHeight: '80px' }} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-2)' }}>
+              <button type="button" onClick={() => void handleAddNote()}>Save note</button>
+            </div>
+            <div className="client-detail-table-panel" style={{ marginTop: 'var(--space-2)' }}>
               <table>
-                <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th></tr></thead>
+                <thead><tr><th>Date</th><th>Author</th><th>Note</th></tr></thead>
                 <tbody>
-                  {documents.length === 0 ? <tr><td colSpan={4}>No documents uploaded.</td></tr> : documents.map((d) => (
-                    <tr key={d.id}>
-                      <td>{d.documentType || 'â€”'}</td>
-                      <td>{d.fileName || 'â€”'}</td>
-                      <td>{d.comments || 'â€”'}</td>
-                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'â€”'}</td>
+                  {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
+                    <tr key={n.id}>
+                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : 'N/A'}</td>
+                      <td>{n.authorName || 'N/A'}</td>
+                      <td>{n.note || 'N/A'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -352,12 +429,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {stageHistory.length === 0 ? <tr><td colSpan={6}>No approval history.</td></tr> : stageHistory.map((h) => (
                     <tr key={h.id}>
-                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : 'â€”'}</td>
-                      <td>{h.stage || 'â€”'}</td>
-                      <td>{h.decision || 'â€”'}</td>
-                      <td>{h.actorName || 'â€”'}</td>
-                      <td>{h.note || 'â€”'}</td>
-                      <td>{h.score ?? 'â€”'}</td>
+                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : 'N/A'}</td>
+                      <td>{h.stage || 'N/A'}</td>
+                      <td>{h.decision || 'N/A'}</td>
+                      <td>{h.actorName || 'N/A'}</td>
+                      <td>{h.note || 'N/A'}</td>
+                      <td>{h.score ?? 'N/A'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -367,26 +444,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
         )}
 
         {activeTab === 3 && (
-          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
-            <h3>Notes</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Date</th><th>Author</th><th>Note</th></tr></thead>
-                <tbody>
-                  {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
-                    <tr key={n.id}>
-                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : 'â€”'}</td>
-                      <td>{n.authorName || 'â€”'}</td>
-                      <td>{n.note || 'â€”'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 4 && (
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
             <h3>Score history</h3>
             <div className="client-detail-table-panel">
@@ -398,19 +455,40 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </div>
         )}
 
-        {activeTab === 5 && (
+        {activeTab === 4 && (
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
-            <h3>Audit history</h3>
+            <h3>History</h3>
             <div className="client-detail-table-panel">
               <table>
                 <thead><tr><th>Date and time</th><th>Action</th><th>Actor</th><th>Outcome</th></tr></thead>
                 <tbody>
                   {auditEvents.length === 0 ? <tr><td colSpan={4}>No audit history.</td></tr> : auditEvents.map((e) => (
                     <tr key={e.id}>
-                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'â€”'}</td>
-                      <td>{e.action || 'â€”'}</td>
-                      <td>{e.targetUserId || 'â€”'}</td>
-                      <td>{e.outcome || 'â€”'}</td>
+                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
+                      <td>{e.action || 'N/A'}</td>
+                      <td>{e.targetUserId || 'N/A'}</td>
+                      <td>{e.outcome || 'N/A'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 5 && (
+          <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+            <h3>Documents</h3>
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th></tr></thead>
+                <tbody>
+                  {documents.length === 0 ? <tr><td colSpan={4}>No documents uploaded.</td></tr> : documents.map((d) => (
+                    <tr key={d.id}>
+                      <td>{d.documentType || 'N/A'}</td>
+                      <td>{d.fileName || 'N/A'}</td>
+                      <td>{d.comments || 'N/A'}</td>
+                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                     </tr>
                   ))}
                 </tbody>
