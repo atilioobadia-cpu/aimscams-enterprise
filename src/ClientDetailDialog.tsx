@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Download, Printer } from 'lucide-react';
 import './client-preview-dialog.css';
 import { closeDialogWithMotion } from './ui/dialogMotion';
+import { DatePicker } from './ui/DatePicker';
+import { apiGet } from './api/client';
+import { downloadCsv } from './ui/download';
 
 type ClientDetail = {
   id: string;
@@ -24,6 +28,17 @@ type ClientDetail = {
 };
 
 type Props = { clientId: string; onClose: () => void };
+type ClientTransaction = {
+  id: string;
+  number: string;
+  type: string;
+  status: string;
+  amountMinorUnits: number;
+  currency: string;
+  reference: string;
+  narration: string;
+  valueDate: string;
+};
 
 const tabs = ['Summary', 'Users', 'Accounts', 'Charges', 'Residence', 'KYC', 'Income', 'Assets', 'Bank', 'Verification history', 'Statement', 'History'];
 
@@ -35,6 +50,12 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [activeTab, setActiveTab] = useState(0);
   const [accounts, setAccounts] = useState<{ savings: unknown[]; loans: unknown[] }>({ savings: [], loans: [] });
   const [history, setHistory] = useState<unknown[]>([]);
+  const [statementRows, setStatementRows] = useState<ClientTransaction[]>([]);
+  const [statementStartDate, setStatementStartDate] = useState('');
+  const [statementEndDate, setStatementEndDate] = useState('');
+  const [statementLoading, setStatementLoading] = useState(false);
+  const [statementLoaded, setStatementLoaded] = useState(false);
+  const [statementError, setStatementError] = useState<string | null>(null);
   const [auditEvents, setAuditEvents] = useState<unknown[]>([]);
   const [branchName, setBranchName] = useState<string | null>(null);
   const [managerName, setManagerName] = useState<string | null>(null);
@@ -91,15 +112,16 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         } catch { /* ignore */ }
       })();
     }
-    if (activeTab === 9 || activeTab === 10 || activeTab === 11) {
+    if (activeTab === 11) {
       (async () => {
         try {
+          setHistory([]);
           const res = await fetch(`/api/transactions?clientId=${clientId}`, { credentials: 'include', signal: controller.signal });
           if (res.ok) { const data = await res.json(); setHistory(Array.isArray(data) ? data : []); }
         } catch { /* ignore */ }
       })();
     }
-    if (activeTab === 8) {
+    if (activeTab === 9) {
       (async () => {
         try {
           const res = await fetch(`/api/clients/${clientId}/audit-events`, { credentials: 'include', signal: controller.signal });
@@ -112,6 +134,54 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
 
   function closePreview() {
     closeDialogWithMotion(dialogRef.current, onClose);
+  }
+
+  async function submitStatement() {
+    if (statementStartDate && statementEndDate && statementStartDate > statementEndDate) {
+      setStatementRows([]);
+      setStatementLoaded(false);
+      setStatementError('Start date must be on or before end date.');
+      return;
+    }
+
+    setStatementLoading(true);
+    setStatementLoaded(false);
+    setStatementError(null);
+    setStatementRows([]);
+    const query = new URLSearchParams({ clientId, status: 'POSTED' });
+    if (statementStartDate) query.set('fromDate', statementStartDate);
+    if (statementEndDate) query.set('toDate', statementEndDate);
+    try {
+      const pageSize = 500;
+      const allRows: ClientTransaction[] = [];
+      let skip = 0;
+      while (true) {
+        query.set('skip', String(skip));
+        query.set('take', String(pageSize));
+        const page = await apiGet<ClientTransaction[]>(`/api/transactions?${query.toString()}`);
+        if (!Array.isArray(page)) throw new Error('The statement response was not a transaction list.');
+        allRows.push(...page);
+        setStatementRows([...allRows]);
+        if (page.length < pageSize) break;
+        skip += page.length;
+      }
+      setStatementRows(allRows);
+      setStatementLoaded(true);
+    } catch (requestError) {
+      setStatementError(requestError instanceof Error ? requestError.message : 'Could not load this statement.');
+    } finally {
+      setStatementLoading(false);
+    }
+  }
+
+  function statementAmount(row: ClientTransaction) {
+    return `${row.currency} ${(row.amountMinorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function downloadStatement() {
+    const columns = ['Date', 'Transaction Number', 'Type', 'Status', 'Reference', 'Description', 'Amount'];
+    const rows = statementRows.map((row) => [row.valueDate, row.number, row.type, row.status, row.reference, row.narration, statementAmount(row)]);
+    downloadCsv(`client-${client?.memberNo ?? clientId}-statement.csv`, columns, rows);
   }
 
   return (
@@ -198,7 +268,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 1 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Users</h3>
                   <table>
                     <thead><tr><th>Full Name</th><th>Email Address</th><th>Country code</th><th>Phone Number</th><th>Role</th></tr></thead>
@@ -207,7 +277,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 2 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-accounts-panel">
                   <div className="client-detail-section">
                     <h3>Savings accounts</h3>
                     <button type="button">Add saving</button>
@@ -226,7 +296,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 3 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Charges</h3>
                   <button type="button">Add Charge</button>
                   <table>
@@ -236,7 +306,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 4 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Residence</h3>
                   <button type="button">Add Residence</button>
                   <table>
@@ -246,7 +316,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 5 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>KYC</h3>
                   <button type="button">Add KYC Document</button>
                   <button type="button">Approve KYC</button>
@@ -257,7 +327,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 6 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Income</h3>
                   <button type="button">Add Income</button>
                   <table>
@@ -267,7 +337,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 7 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Assets</h3>
                   <button type="button">Add Asset</button>
                   <table>
@@ -277,7 +347,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 8 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Bank</h3>
                   <button type="button">Add Bank</button>
                   <table>
@@ -287,7 +357,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 9 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>Verification history</h3>
                   <table>
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
@@ -300,21 +370,27 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 10 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel client-detail-statement-panel">
                   <h3>Statement</h3>
-                  <div style={{ marginBottom: '0.5rem' }}>
-                    <input type="date" /> <input type="date" /> <button type="button">Submit</button> <button type="button" disabled>Print</button> <button type="button" disabled>Download</button>
+                  <div className="client-detail-statement-filters">
+                    <label htmlFor="client-statement-start-date">Start date<DatePicker id="client-statement-start-date" className="client-statement-date-picker" ariaLabel="Statement start date" value={statementStartDate} onChange={setStatementStartDate} /></label>
+                    <label htmlFor="client-statement-end-date">End date<DatePicker id="client-statement-end-date" className="client-statement-date-picker" ariaLabel="Statement end date" value={statementEndDate} onChange={setStatementEndDate} /></label>
+                    <button type="button" onClick={submitStatement} disabled={statementLoading}>Submit</button>
+                    <button type="button" onClick={() => window.print()} disabled={!statementLoaded || statementRows.length === 0}><Printer size={14} aria-hidden="true" />Print</button>
+                    <button type="button" onClick={downloadStatement} disabled={!statementLoaded || statementRows.length === 0}><Download size={14} aria-hidden="true" />Download</button>
                   </div>
-                  {history.length === 0 ? <p>No statement data found for selected date range.</p> : (
+                  {statementLoading ? <p role="status">Loading statement…</p>
+                    : statementError ? <p role="alert">{statementError}</p>
+                      : !statementLoaded || statementRows.length === 0 ? <p>No statement data found for selected date range.</p> : (
                     <table>
-                      <thead><tr><th>Number</th><th>Type</th><th>Status</th><th>Amount</th></tr></thead>
-                      <tbody>{history.map((t) => <tr key={(t as { id?: string }).id ?? (t as { number?: string }).number}><td>{(t as { number?: string }).number ?? 'N/A'}</td><td>{(t as { type?: string }).type ?? 'N/A'}</td><td>{(t as { status?: string }).status ?? 'N/A'}</td><td>{(((t as { amountMinorUnits?: number }).amountMinorUnits ?? 0) / 100).toFixed(2)}</td></tr>)}</tbody>
+                      <thead><tr><th>S/N</th><th>Date</th><th>Transaction Number</th><th>Type</th><th>Status</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead>
+                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || '—'}</td><td>{row.narration || '—'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
                     </table>
                   )}
                 </div>
               )}
               {activeTab === 11 && (
-                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-table-panel">
                   <h3>History</h3>
                   {history.length === 0 ? <p>No history records found.</p> : (
                     <table>
