@@ -422,7 +422,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   return (
                     <tr key={s}>
                       <td>{i + 1}. {s}</td>
-                      <td>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
+                      <td style={{ color: done ? '#16a34a' : current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)', fontWeight: done || current ? 700 : 400 }}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
                       <td>{current || done ? (data.loanOfficerName || 'N/A') : 'N/A'}</td>
                       <td>
                         {current && data.status.trim().toUpperCase() === 'PENDING' ? (
@@ -598,18 +598,18 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <div className="client-detail-form-fields">
                   <label className="client-detail-form-field">
                     <span>Status</span>
-                    <input aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} />
+                    <input aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} disabled={data.status.trim().toUpperCase() === 'APPROVED'} />
                   </label>
                   <label className="client-detail-form-field">
                     <span>Stage</span>
-                    <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+                    <select aria-label="Stage" value={stage} onChange={(e) => setStage(e.target.value)} disabled={data.status.trim().toUpperCase() === 'APPROVED'}>
                       {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </label>
                 </div>
                 <div className="client-detail-form-actions">
                   <button type="button" onClick={close} disabled={saving}>Cancel</button>
-                  <button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save'}</button>
+                  <button type="submit" disabled={saving || data.status.trim().toUpperCase() === 'APPROVED'}>{saving ? 'Saving...' : 'Save'}</button>
                 </div>
               </form>
             </div>
