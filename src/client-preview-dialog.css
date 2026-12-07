@@ -118,7 +118,7 @@
 .client-detail-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .client-detail-section { min-width: 0; }
 .client-detail-section h3 { margin: 0; padding: 7px 10px; border-left: 3px solid var(--color-blue); border-bottom: 1px solid var(--color-border); background: var(--color-surface-3); font-size: var(--font-size-small); color: var(--color-text); }
-.client-detail-section dl { display: grid; grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1fr); gap: 0; margin: 0; }
+.client-detail-section dl { display: grid; grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1fr) minmax(110px, 0.7fr) minmax(0, 1fr); gap: 0; margin: 0; }
 .client-detail-section dt, .client-detail-section dd { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); overflow-wrap: anywhere; }
 .client-detail-section dt { background: var(--color-surface-2); color: var(--color-text); font-weight: 600; }
 .client-detail-section dd { color: var(--color-text); }
@@ -301,7 +301,7 @@
   .client-preview-close { width: 26px; height: 26px; min-height: 26px; }
   .client-preview-body { padding: 10px; }
   .client-preview-phone-controls { grid-template-columns: minmax(105px, 0.42fr) minmax(0, 0.58fr); gap: 4px; }
-  .client-detail-section dl { grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1fr); }
+  .client-detail-section dl { grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

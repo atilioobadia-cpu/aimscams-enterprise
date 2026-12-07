@@ -985,7 +985,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                         <dt>Gender</dt><dd>{display(nextOfKin.gender)}</dd>
                         <dt>Date Of Birth</dt><dd>{formatDate(nextOfKin.dateOfBirth)}</dd>
                         <dt>Phone</dt><dd>{display(nextOfKin.phone)}</dd>
-                        <dt>LabelEmail</dt><dd>{display(nextOfKin.email)}</dd>
+                        <dt>Email</dt><dd>{display(nextOfKin.email)}</dd>
                       </dl>
                     ) : <p>Relationship: N/A</p>}
                     {activeForm === 'nextOfKin' && renderForm()}
