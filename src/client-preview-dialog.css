@@ -115,12 +115,11 @@
 .client-preview-dialog .client-detail-tabs button:hover { background: var(--color-hover); color: var(--color-text); }
 .client-preview-dialog .client-detail-tabs button.is-active { border-bottom-color: var(--color-blue); color: var(--color-text); font-weight: 700; }
 .client-detail-content { min-height: 120px; }
-.client-detail-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.client-detail-summary { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .client-detail-section { min-width: 0; }
 .client-detail-section h3 { margin: 0; padding: 7px 10px; border-left: 3px solid var(--color-blue); border-bottom: 1px solid var(--color-border); background: var(--color-surface-3); font-size: var(--font-size-small); color: var(--color-text); }
-.client-detail-section dl { display: grid; grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1fr) minmax(110px, 0.7fr) minmax(0, 1fr); gap: 0; margin: 0; border: 1px solid var(--color-border); }
-.client-detail-section dt, .client-detail-section dd { margin: 0; padding: 7px 10px; border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); overflow-wrap: anywhere; }
-.client-detail-section dt:nth-child(4n), .client-detail-section dd:nth-child(4n) { border-right: none; }
+.client-detail-section dl { display: grid; grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1fr); gap: 0; margin: 0; min-width: 320px; overflow-x: auto; }
+.client-detail-section dt, .client-detail-section dd { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); overflow-wrap: anywhere; }
 .client-detail-section dt { background: var(--color-surface-2); color: var(--color-text); font-weight: 600; }
 .client-detail-section dd { color: var(--color-text); }
 .client-detail-empty { color: var(--color-text-muted); font-size: 13px; padding: 12px 0; }
