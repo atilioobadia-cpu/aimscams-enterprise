@@ -1,4 +1,15 @@
 /* biome-ignore-all lint/complexity/noImportantStyles: print isolation must override screen styles */
+.loan-detail-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  overflow: auto;
+}
 .client-preview-dialog {
   position: fixed;
   top: 50%;

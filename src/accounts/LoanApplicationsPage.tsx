@@ -82,7 +82,6 @@ export default function LoanApplicationsPage() {
   const [showForm, setShowForm] = useState(false);
   const [viewingApplication, setViewingApplication] = useState<LoanApplicationView | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const detailDialogRef = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
   const [search, setSearch] = useState('');
@@ -252,11 +251,7 @@ export default function LoanApplicationsPage() {
     }
   }, [showForm]);
 
-  useEffect(() => {
-    if (detailId && detailDialogRef.current && !detailDialogRef.current.open) {
-      detailDialogRef.current.showModal();
-    }
-  }, [detailId]);
+  // dialog replaced by overlay div; no showModal needed
 
   function openApplicationForm() {
     resetForm();
@@ -525,7 +520,7 @@ export default function LoanApplicationsPage() {
                       className="client-row-clickable"
                       tabIndex={0}
                       aria-label={`Open loan application for ${a.memberName}`}
-                      onClick={() => setDetailId(a.id)}
+                      onClick={(event) => { event.stopPropagation(); setDetailId(a.id); }}
                       onKeyDown={(event) => {
                         const fromAction = event.target instanceof HTMLElement && Boolean(event.target.closest('button'));
                         if (!fromAction && (event.key === 'Enter' || event.key === ' ')) {
@@ -600,13 +595,11 @@ export default function LoanApplicationsPage() {
       </Modal>
 
       {detailId && (
-        <dialog
-          ref={detailDialogRef}
-          className="client-preview-dialog client-detail-dialog"
-          onCancel={(event) => { event.preventDefault(); setDetailId(null); }}
-        >
-          <LoanApplicationEditPage applicationId={detailId} onClose={() => setDetailId(null)} />
-        </dialog>
+        <div className="loan-detail-overlay" onClick={() => setDetailId(null)}>
+          <div className="client-preview-dialog client-detail-dialog" onClick={(event) => event.stopPropagation()}>
+            <LoanApplicationEditPage applicationId={detailId} onClose={() => setDetailId(null)} />
+          </div>
+        </div>
       )}
 
       {showForm && (
