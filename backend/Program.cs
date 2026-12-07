@@ -716,6 +716,18 @@ app.MapPost("/api/clients/{id:guid}/reactivate", async (HttpContext context, Gui
     catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
 }).RequireAuthorization();
 
+app.MapPut("/api/clients/{id:guid}/profile", async (HttpContext context, Guid id, [FromBody] string profileJson, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var client = await clients.UpdateProfileAsync(user.InstitutionId, id, profileJson, user.Id, cancellationToken);
+        return Results.Ok(client);
+    }
+    catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
+}).RequireAuthorization();
+
 app.MapGet("/api/groups", async (HttpContext context, MemberGroupService groups, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.view", cancellationToken);
@@ -2937,18 +2949,20 @@ app.MapGet("/api/reports/loan-disbursements", async (HttpContext context, DateOn
     });
 }).RequireAuthorization();
 
-app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, Guid? clientId, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, Guid? clientId, DateOnly? fromDate, DateOnly? toDate, int? skip, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
     if (scope is null) return Results.Forbid();
-    return Results.Ok(await posting.ListAsync(scope, status, type, search, clientId, take ?? 200, cancellationToken));
+    if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+        return Results.BadRequest(new { message = "Start date must be on or before end date." });
+    return Results.Ok(await posting.ListAsync(scope, status, type, search, clientId, fromDate, toDate, skip ?? 0, take ?? 200, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/transactions/requests", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
     if (scope is null) return Results.Forbid();
-    return Results.Ok(await posting.ListAsync(scope, TransactionStatus.PendingApproval, null, null, 200, cancellationToken));
+    return Results.Ok(await posting.ListAsync(scope, TransactionStatus.PendingApproval, null, null, null, null, null, 0, 200, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/journal-lines", async (HttpContext context, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>

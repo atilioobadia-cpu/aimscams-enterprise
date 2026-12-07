@@ -38,7 +38,7 @@ test('filters loaded synthetic clients and resets pagination', async ({ page }) 
   await expect(page.getByText('Synthetic client 12')).toBeVisible();
   await expect(page.getByText('1–1 of 1 clients')).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'National ID' })).toBeVisible();
-  await expect(page.getByText('Not displayed').first()).toBeVisible();
+  await expect(page.getByText('N/A').first()).toBeVisible();
 });
 
 test('client register remains usable at 320px', async ({ page }) => {

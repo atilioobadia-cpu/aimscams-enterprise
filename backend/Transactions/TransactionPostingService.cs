@@ -519,7 +519,7 @@ public sealed class TransactionPostingService(
 
     public async Task<IReadOnlyList<TransactionView>> ListAsync(
         BranchScope scope, string? status, string? type, string? search,
-        Guid? clientId, int take, CancellationToken cancellationToken)
+        Guid? clientId, DateOnly? fromDate, DateOnly? toDate, int skip, int take, CancellationToken cancellationToken)
     {
         var query = ApplyBranchScope(
             db.FinancialTransactions.AsNoTracking().Where(transaction => transaction.InstitutionId == scope.InstitutionId),
@@ -533,6 +533,10 @@ public sealed class TransactionPostingService(
                 db.LoanAccounts.Any(la => la.Id == transaction.LoanAccountId.Value && la.ClientId == clientId.Value) ||
                 transaction.SavingsAccountId.HasValue &&
                 db.SavingsAccounts.Any(sa => sa.Id == transaction.SavingsAccountId.Value && sa.ClientId == clientId.Value));
+        if (fromDate.HasValue)
+            query = query.Where(transaction => transaction.ValueDate >= fromDate.Value);
+        if (toDate.HasValue)
+            query = query.Where(transaction => transaction.ValueDate <= toDate.Value);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -541,7 +545,8 @@ public sealed class TransactionPostingService(
                 transaction.Narration.Contains(term));
         }
 
-        var rows = await query.OrderByDescending(transaction => transaction.CreatedAt)
+        var rows = await query.OrderByDescending(transaction => transaction.CreatedAt).ThenByDescending(transaction => transaction.Id)
+            .Skip(Math.Max(skip, 0))
             .Take(Math.Clamp(take, 1, 500))
             .ToListAsync(cancellationToken);
         return rows.Select(TransactionView.From).ToList();
