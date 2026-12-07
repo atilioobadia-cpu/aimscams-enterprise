@@ -58,10 +58,10 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const { show } = useToast();
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (onClose && dialogRef.current && !dialogRef.current.open) {
-      dialogRef.current.showModal();
-    }
-  }, [onClose]);
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -168,7 +168,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const display = (v: unknown) => (v == null || v === '' ? 'N/A' : String(v));
 
   return (
-    <div className="client-preview-dialog client-detail-dialog">
+    <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className="client-preview-header">
         <h2 id="loan-application-detail-title">{data.memberName || 'Loan application details'}</h2>
         <button type="button" className="client-preview-close" onClick={close} aria-label="Close" title="Close">&times;</button>
@@ -404,6 +404,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
