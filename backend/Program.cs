@@ -2181,6 +2181,8 @@ app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBo
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
     input.CreatedAt = DateTimeOffset.UtcNow;
+    if (input.LoanOfficerId == Guid.Empty) input.LoanOfficerId = user.Id;
+    if (string.IsNullOrWhiteSpace(input.LoanOfficerName)) input.LoanOfficerName = user.FullName ?? user.UserName ?? "";
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     db.LoanApplications.Add(input);
     await db.SaveChangesAsync(cancellationToken);
