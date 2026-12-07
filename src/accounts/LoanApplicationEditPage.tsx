@@ -160,7 +160,7 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
           <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Tenure</div><div>{data.tenure} {data.tenurePeriod}</div></div>
           <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Created</div><div>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : '—'}</div></div>
           <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Stage</div><div>{data.stage || '—'}</div></div>
-          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Interest rate</div><div>{data.interestRate ?? '—'} {data.interestRatePeriod || ''}</div></div>
+          <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Interest rate</div><div>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</div></div>
           <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Grace period</div><div>{data.gracePeriod ?? 0}</div></div>
           <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Payment destination</div><div>{data.paymentDestination || '—'}</div></div>
         </div>

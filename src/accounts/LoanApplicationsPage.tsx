@@ -102,8 +102,8 @@ export default function LoanApplicationsPage() {
   const [principalAmount, setPrincipalAmount] = useState('');
   const [tenure, setTenure] = useState('');
   const [tenurePeriod, setTenurePeriod] = useState('Months');
-  const [interestRate, setInterestRate] = useState('');
-  const [interestRatePeriod, setInterestRatePeriod] = useState('');
+  const [interestRate, setInterestRate] = useState('3.5');
+  const [interestRatePeriod, setInterestRatePeriod] = useState('Month');
   const [calcMethod, setCalcMethod] = useState('REDUCING_BALANCE_EQUAL_INSTALLMENT');
   const [gracePeriod, setGracePeriod] = useState('0');
   const [interestOnGrace, setInterestOnGrace] = useState('False');
@@ -349,7 +349,7 @@ export default function LoanApplicationsPage() {
 
   function resetForm() {
     setMemberName(''); setClientId(''); setProductName(''); setProductId(''); setPrincipalAmount(''); setTenure('');
-    setTenurePeriod('Months'); setInterestRate(''); setInterestRatePeriod('');
+    setTenurePeriod('Months'); setInterestRate('3.5'); setInterestRatePeriod('Month');
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setDescription(''); setPurpose('');
     setNomineeName(''); setNomineePhone(''); setNomineeRelation(''); setNomineeIdNumber('');
@@ -366,7 +366,8 @@ export default function LoanApplicationsPage() {
       headers: { ...(await csrfHeaders()) },
     });
     if (!response.ok) {
-      show(action === 'approve' ? 'Failed to approve.' : 'Failed to reject.', 'error');
+      const err = await response.json().catch(() => ({}));
+      show(err?.message || (action === 'approve' ? 'Failed to approve.' : 'Failed to reject.'), 'error');
       return;
     }
     show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
@@ -573,7 +574,7 @@ export default function LoanApplicationsPage() {
             <div><dt>Application stage</dt><dd>{viewingApplication.stage || '—'}</dd></div>
             <div><dt>Requested amount</dt><dd>{`TSh ${viewingApplication.loanAmount.toLocaleString()}`}</dd></div>
             <div><dt>Tenure</dt><dd>{viewingApplication.tenure} {viewingApplication.tenurePeriod}</dd></div>
-            <div><dt>Interest rate</dt><dd>{viewingApplication.interestRate ?? '—'}{viewingApplication.interestRatePeriod ? ` per ${viewingApplication.interestRatePeriod.toLowerCase()}` : ''}</dd></div>
+            <div><dt>Interest rate</dt><dd>{viewingApplication.interestRate ?? 3.5}% per {(viewingApplication.interestRatePeriod || 'Month').toLowerCase()}</dd></div>
             <div><dt>Interest method</dt><dd>{viewingApplication.interestCalculationMethod || '—'}</dd></div>
             <div><dt>Grace period</dt><dd>{viewingApplication.gracePeriod ?? '—'}</dd></div>
             <div><dt>Debt capacity</dt><dd>{viewingApplication.debtCapacity ?? '—'}</dd></div>
@@ -628,10 +629,10 @@ export default function LoanApplicationsPage() {
                       setProductId(value);
                       setProductName(product?.name ?? '');
                       if (product) {
-                        setInterestRate(String(product.interestRate ?? ''));
+                        setInterestRate(String(product.interestRate ?? 3.5));
                         setGracePeriod(String(product.gracePeriod ?? 0));
                         setInterestOnGrace(product.interestOnGracePeriod ? 'True' : 'False');
-                        setInterestRatePeriod(product.interestRatePeriod ?? '');
+                        setInterestRatePeriod(product.interestRatePeriod ?? 'Month');
                         const method = INTEREST_METHODS.find((option) => option.label.toLocaleLowerCase() === product.interestRateCalculationMethod?.toLocaleLowerCase());
                         if (method) setCalcMethod(method.value);
                         const period = TENURE_PERIODS.find((option) => option.value.toLocaleLowerCase() === product.tenureUnit?.toLocaleLowerCase());

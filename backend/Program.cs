@@ -2232,6 +2232,11 @@ app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContex
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
+    var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == existing.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (client is null || !string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.BadRequest(new { message = "Loan application cannot be approved until the client's KYC is approved." });
+    }
     var previousStatus = existing.Status;
     var previousStage = existing.Stage;
     existing.Status = "Approved";
