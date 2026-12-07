@@ -78,6 +78,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
+
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [notes, setNotes] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
@@ -299,19 +300,19 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Previous step</div>
                 <div style={{ fontWeight: 700 }}>{STAGES[viewedStage - 1]}</div>
-                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Approved</span>
+                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', fontSize: 'var(--font-size-small)', color: '#fff', background: (currentStageIndex >= 0 && viewedStage - 1 < currentStageIndex) ? '#16a34a' : '#dc2626' }}>
+                  {(currentStageIndex >= 0 && viewedStage - 1 < currentStageIndex) ? 'Approved' : 'Pending'}
+                </span>
                 <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
               </div>
             )}
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Current step</div>
               <div style={{ fontWeight: 700 }}>{STAGES[viewedStage]}</div>
-              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Pending</span>
+              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', fontSize: 'var(--font-size-small)', color: '#fff', background: data.status.trim().toUpperCase() === 'APPROVED' ? '#16a34a' : '#dc2626' }}>
+                {data.status.trim().toUpperCase() === 'APPROVED' ? 'Approved' : data.status.trim().toUpperCase() === 'REJECTED' ? 'Rejected' : 'Pending'}
+              </span>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
-              <div>{data.loanOfficerName || 'N/A'}</div>
             </div>
           </div>
         </div>
@@ -360,26 +361,31 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </h3>
           <div className="client-detail-table-panel">
             {viewedStage === 0 && (
-              documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).length === 0
-                ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No PDF documents uploaded.</p>
-                : <table>
-                    <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
-                    <tbody>
-                      {documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).map((d) => (
-                        <tr key={d.id}>
-                          <td>{d.documentType || 'N/A'}</td>
-                          <td>{d.fileName || 'N/A'}</td>
-                          <td>{d.comments || 'N/A'}</td>
-                          <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
-                          <td>
-                            <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
-                            {' '}
-                            <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              <>
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Loan application documents</h4>
+                {documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).length === 0
+                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No PDF documents uploaded.</p>
+                  : <table>
+                      <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
+                      <tbody>
+                        {documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).map((d) => (
+                          <tr key={d.id}>
+                            <td>{d.documentType || 'N/A'}</td>
+                            <td>{d.fileName || 'N/A'}</td>
+                            <td>{d.comments || 'N/A'}</td>
+                            <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                            <td>
+                              <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
+                              {' '}
+                              <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                }
+
+              </>
             )}
             {viewedStage === 1 && (
               <>
