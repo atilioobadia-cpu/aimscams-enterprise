@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
@@ -383,12 +383,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             {viewedStage === 0 && (
               <>
                 <h4 style={{ margin: 'var(--space-2) 0' }}>Loan application documents</h4>
-                {documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).length === 0
-                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No PDF documents uploaded.</p>
+                {documents.length === 0
+                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No documents uploaded.</p>
                   : <table>
                       <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                       <tbody>
-                        {documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).map((d) => (
+                        {documents.map((d) => (
                           <tr key={d.id}>
                             <td>{d.documentType || 'N/A'}</td>
                             <td>{d.fileName || 'N/A'}</td>
@@ -641,9 +641,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <table>
                 <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).length === 0
-                    ? <tr><td colSpan={5}>No PDF documents uploaded.</td></tr>
-                    : documents.filter((d) => (d.fileName || '').trim().toLowerCase().endsWith('.pdf')).map((d) => (
+                  {documents.length === 0
+                    ? <tr><td colSpan={5}>No documents uploaded.</td></tr>
+                    : documents.map((d) => (
                     <tr key={d.id}>
                       <td>{d.documentType || 'N/A'}</td>
                       <td>{d.fileName || 'N/A'}</td>
