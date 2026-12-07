@@ -79,6 +79,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [clientKycDocuments, setClientKycDocuments] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [notes, setNotes] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [stageHistory, setStageHistory] = useState<any[]>([]);
@@ -109,6 +111,22 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       setStage(d.stage || '');
       const idx = STAGES.indexOf(d.stage);
       setViewedStage(Math.max(idx, 0));
+      // fetch client for memberNo and KYC documents
+      try {
+        const cr = await fetch(`/api/clients/${d.clientId}`, { credentials: 'include', signal: controller.signal });
+        if (cr.ok) {
+          const c = await cr.json();
+          if (c?.memberNo) d.memberNo = c.memberNo;
+          setData({ ...d, memberNo: c?.memberNo ?? d.memberNo });
+          // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+          let kycDocs: any[] = [];
+          try {
+            const profile = typeof c?.profileJson === 'string' ? JSON.parse(c.profileJson) : c?.profileJson;
+            if (profile && Array.isArray(profile.kycDocuments)) kycDocs = profile.kycDocuments;
+          } catch { /* ignore */ }
+          setClientKycDocuments(kycDocs);
+        }
+      } catch { /* ignore */ }
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load application.');
@@ -214,7 +232,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loan applications." />;
   if (error) return <ErrorState message={error} />;
-  if (loading) return <LoadingState label="Loading applicationâ€¦" />;
+  if (loading) return <LoadingState label="Loading applicationÃ¢â‚¬Â¦" />;
   if (!data) return <ErrorState message="Application not found." />;
 
   const currentStageIndex = data.status.trim().toUpperCase() === 'APPROVED'
@@ -277,7 +295,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     color: done ? '#fff' : 'var(--color-text-muted)',
                     fontWeight: 700, fontSize: '12px', zIndex: 1, position: 'relative',
                   }}>
-                    {done ? 'âœ“' : i + 1}
+                    {done ? 'Ã¢Å“â€œ' : i + 1}
                   </div>
                   <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: viewed ? 700 : 400, color: viewed ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
                     {s}
@@ -296,7 +314,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </div>
             )}
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>â— Current step</div>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Ã¢â€”Â Current step</div>
               <div style={{ fontWeight: 700 }}>{STAGES[viewedStage]}</div>
               <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Pending</span>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
@@ -329,7 +347,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             {' '}
                             <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
                           </>
-                        ) : 'â€”'}
+                        ) : 'Ã¢â‚¬â€'}
                       </td>
                     </tr>
                   );
@@ -339,7 +357,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </div>
         </div>
 
-        {/* Stage panel — content depends on the selected stage */}
+        {/* Stage panel â€” content depends on the selected stage */}
         <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
           <h3>
             {viewedStage === 0 && 'KYC & Documentation'}
@@ -349,26 +367,47 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </h3>
           <div className="client-detail-table-panel">
             {viewedStage === 0 && (
-              documents.length === 0
-                ? <p style={{ padding: 'var(--space-2)' }}>No documents uploaded.</p>
-                : <table>
-                    <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
-                    <tbody>
-                      {documents.map((d) => (
-                        <tr key={d.id}>
-                          <td>{d.documentType || 'N/A'}</td>
-                          <td>{d.fileName || 'N/A'}</td>
-                          <td>{d.comments || 'N/A'}</td>
-                          <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
-                          <td>
-                            <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
-                            {' '}
-                            <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              <>
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Loan application documents</h4>
+                {documents.length === 0
+                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No documents uploaded.</p>
+                  : <table>
+                      <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
+                      <tbody>
+                        {documents.map((d) => (
+                          <tr key={d.id}>
+                            <td>{d.documentType || 'N/A'}</td>
+                            <td>{d.fileName || 'N/A'}</td>
+                            <td>{d.comments || 'N/A'}</td>
+                            <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                            <td>
+                              <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
+                              {' '}
+                              <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                }
+                <h4 style={{ margin: 'var(--space-2) 0' }}>Client KYC documents</h4>
+                {clientKycDocuments.length === 0
+                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No KYC documents uploaded for this client.</p>
+                  : <table>
+                      <thead><tr><th>Document type</th><th>Attach document</th><th>Uploaded date</th><th>Comments</th></tr></thead>
+                      <tbody>
+                        {clientKycDocuments.map((d, i) => (
+                          <tr key={d.id || i}>
+                            <td>{d.documentType || 'N/A'}</td>
+                            <td>{d.documentName || 'N/A'}</td>
+                            <td>{d.uploadedDate || 'N/A'}</td>
+                            <td>{d.comments || 'N/A'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                }
+              </>
             )}
             {viewedStage === 1 && (
               <>
@@ -387,7 +426,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <td>N/A</td>
                   <td>N/A</td>
                   <td>N/A</td>
-                  <td>—</td>
+                  <td>â€”</td>
                 </tr></tbody>
               </table>
             )}
@@ -459,7 +498,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 </div>
                 <div className="client-detail-form-actions">
                   <button type="button" onClick={close} disabled={saving}>Cancel</button>
-                  <button type="submit" disabled={saving}>{saving ? 'Savingâ€¦' : 'Save'}</button>
+                  <button type="submit" disabled={saving}>{saving ? 'SavingÃ¢â‚¬Â¦' : 'Save'}</button>
                 </div>
               </form>
             </div>

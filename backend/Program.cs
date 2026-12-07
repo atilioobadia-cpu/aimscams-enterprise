@@ -2167,6 +2167,11 @@ app.MapGet("/api/access/loan-applications/{id:guid}", async (HttpContext context
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var item = await db.LoanApplications.AsNoTracking()
         .FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (item is not null && string.IsNullOrWhiteSpace(item.MemberNo))
+    {
+        var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == item.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
+        if (client is not null) item.MemberNo = client.MemberNo;
+    }
     if (item is not null)
         item.LinkedLoanAccountId = await db.LoanAccounts.AsNoTracking()
             .Where(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id)
@@ -2184,6 +2189,11 @@ app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBo
     if (input.LoanOfficerId == Guid.Empty) input.LoanOfficerId = user.Id;
     if (string.IsNullOrWhiteSpace(input.LoanOfficerName)) input.LoanOfficerName = user.FullName ?? user.UserName ?? "";
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    if (string.IsNullOrWhiteSpace(input.MemberNo) && input.ClientId != Guid.Empty)
+    {
+        var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == input.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
+        if (client is not null) input.MemberNo = client.MemberNo;
+    }
     db.LoanApplications.Add(input);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/access/loan-applications/{input.Id}", input);

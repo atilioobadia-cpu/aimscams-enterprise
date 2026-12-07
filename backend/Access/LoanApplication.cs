@@ -14,6 +14,7 @@ public sealed class LoanApplication
     public Guid InstitutionId { get; set; }
     public Guid ClientId { get; set; }
     public string MemberName { get; set; } = "";
+    public string? MemberNo { get; set; }
     public Guid ProductId { get; set; }
     public string ProductName { get; set; } = "";
     public Guid LoanOfficerId { get; set; }

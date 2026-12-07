@@ -673,6 +673,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<string>("MemberNo")
+                        .HasColumnType("text");
+
                     b.Property<string>("MnoProvider")
                         .HasColumnType("text");
 
