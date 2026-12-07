@@ -210,7 +210,16 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </table>
             </div>
           </div>
+        </div>
 
+        <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
+          {TABS.map((t, i) => (
+            <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
+          ))}
+        </nav>
+
+        {activeTab === 0 && (
+        <div className="client-detail-summary">
           <div className="client-detail-section">
             <h3>Application details</h3>
             <div className="client-detail-table-panel">
@@ -296,12 +305,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             </div>
           </div>
         </div>
-
-        <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
-          {TABS.map((t, i) => (
-            <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-          ))}
-        </nav>
+        )}
 
         {activeTab === 1 && (
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
