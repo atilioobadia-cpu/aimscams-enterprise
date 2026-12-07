@@ -221,24 +221,32 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
           <div className="client-detail-section">
             <h3>Review stages</h3>
-            <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', padding: 'var(--space-2)' }}>
-              {STAGES.map((s, i) => {
-                const done = currentStageIndex >= 0 && i < currentStageIndex;
-                const current = i === currentStageIndex;
-                return (
-                  <div key={s} style={{
-                    flex: '1 1 180px', padding: 'var(--space-2)', borderRadius: '4px',
-                    border: `1px solid ${current ? 'var(--color-blue)' : 'var(--color-border)'}`,
-                    background: current ? 'var(--color-surface-3)' : 'transparent',
-                    opacity: done ? 0.7 : 1,
-                  }}>
-                    <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)' }}>{i + 1}. {s}</div>
-                    <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>
-                      {done ? 'Approved' : current ? 'Current step' : 'Pending'}
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="client-detail-table-panel">
+              <table>
+                <thead><tr><th>Stage</th><th>Status</th><th>Assignee</th><th>Action</th></tr></thead>
+                <tbody>
+                  {STAGES.map((s, i) => {
+                    const done = currentStageIndex >= 0 && i < currentStageIndex;
+                    const current = i === currentStageIndex;
+                    return (
+                      <tr key={s}>
+                        <td>{i + 1}. {s}</td>
+                        <td>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
+                        <td>{current ? (data.loanOfficerName || '—') : done ? '—' : '—'}</td>
+                        <td>
+                          {current && data.status.trim().toUpperCase() === 'PENDING' ? (
+                            <>
+                              <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
+                              {' '}
+                              <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
+                            </>
+                          ) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -275,12 +283,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <button type="submit" disabled={saving}>{saving ? 'Savingâ€¦' : 'Save'}</button>
               </div>
             </form>
-            {data.status.trim().toUpperCase() === 'PENDING' && (
-              <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
-                <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
-                <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
-              </div>
-            )}
           </div>
 
           <div className="client-detail-section">
