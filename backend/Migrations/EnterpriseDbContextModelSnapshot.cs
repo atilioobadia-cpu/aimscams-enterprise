@@ -752,6 +752,43 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("LoanApplications");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationCollateral", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AssetName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("BlockAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("CurrentValuation")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Document")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LoanApplicationCollaterals");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -764,9 +801,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<string>("Comments")
                         .HasColumnType("text");
 
+                    b.Property<string>("ContentType")
+                        .HasColumnType("text");
+
                     b.Property<string>("DocumentType")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<byte[]>("FileData")
+                        .HasColumnType("bytea");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -781,6 +824,59 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("LoanApplicationDocuments");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationGuarantor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AccountType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BlockedFundAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("BlockedFundStatus")
+                        .HasColumnType("text");
+
+                    b.Property<string>("GuarantorType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MemberId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MemberName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MemberRelationship")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Percentage")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("LoanApplicationGuarantors");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationNote", b =>
