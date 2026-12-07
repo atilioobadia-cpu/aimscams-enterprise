@@ -255,6 +255,38 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </div>
         </div>
 
+        {/* Review stages table */}
+        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+          <h3>Review stages</h3>
+          <div className="client-detail-table-panel">
+            <table>
+              <thead><tr><th>Stage</th><th>Status</th><th>Assignee</th><th>Action</th></tr></thead>
+              <tbody>
+                {STAGES.map((s, i) => {
+                  const done = currentStageIndex >= 0 && i < currentStageIndex;
+                  const current = i === currentStageIndex;
+                  return (
+                    <tr key={s}>
+                      <td>{i + 1}. {s}</td>
+                      <td>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
+                      <td>{current || done ? (data.loanOfficerName || 'N/A') : 'N/A'}</td>
+                      <td>
+                        {current && data.status.trim().toUpperCase() === 'PENDING' ? (
+                          <>
+                            <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
+                            {' '}
+                            <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
+                          </>
+                        ) : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         {/* Stepper card */}
         <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', padding: 'var(--space-3) 0', position: 'relative' }}>
