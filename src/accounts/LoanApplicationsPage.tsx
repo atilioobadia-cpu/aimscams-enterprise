@@ -595,8 +595,8 @@ export default function LoanApplicationsPage() {
       </Modal>
 
       {detailId && (
-        <div className="loan-detail-overlay" onClick={() => setDetailId(null)}>
-          <div className="client-preview-dialog client-detail-dialog" onClick={(event) => event.stopPropagation()}>
+        <div className="loan-detail-overlay">
+          <div className="client-preview-dialog client-detail-dialog">
             <LoanApplicationEditPage applicationId={detailId} onClose={() => setDetailId(null)} />
           </div>
         </div>
