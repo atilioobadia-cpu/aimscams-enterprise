@@ -51,9 +51,10 @@ const STAGES = ['KYC & Documentation', 'Guarantor & Collateral', 'Eligibility & 
 
 const TABS = ['Application details', 'Documents', 'Approval history', 'Notes', 'Score history', 'Audit history'];
 
-type LoanApplicationEditPageProps = { applicationId?: string };
+type LoanApplicationEditPageProps = { applicationId?: string; onClose?: () => void };
 
-export default function LoanApplicationEditPage({ applicationId }: LoanApplicationEditPageProps) {
+export default function LoanApplicationEditPage({ applicationId, onClose }: LoanApplicationEditPageProps) {
+  const close = () => { if (onClose) onClose(); else window.history.back(); };
   const { show } = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -164,7 +165,7 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
     <div className="client-preview-dialog client-detail-dialog" style={{ position: 'static', margin: '0 auto', maxWidth: '1200px' }}>
       <div className="client-preview-header">
         <h2 id="loan-application-detail-title">{data.memberName || 'Loan application details'}</h2>
-        <button type="button" className="client-preview-close" onClick={() => window.history.back()} aria-label="Close" title="Back">&times;</button>
+        <button type="button" className="client-preview-close" onClick={close} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
         <div className="client-detail-summary">
@@ -238,7 +239,7 @@ export default function LoanApplicationEditPage({ applicationId }: LoanApplicati
                 </label>
               </div>
               <div className="client-detail-form-actions">
-                <button type="button" onClick={() => window.history.back()} disabled={saving}>Cancel</button>
+                <button type="button" onClick={close} disabled={saving}>Cancel</button>
                 <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
               </div>
             </form>

@@ -4,11 +4,11 @@ import { apiGet, isApiError } from '../api/client';
 import { DatePicker } from '../ui/DatePicker';
 import { ArrowLeft, ArrowRight, Plus, Save, Search, X } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
-import { useRouter } from '../routing/router';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { closeDialogWithMotion } from '../ui/dialogMotion';
+import LoanApplicationEditPage from './LoanApplicationEditPage';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
@@ -75,13 +75,14 @@ const sections = ['Application details', 'Additional details', 'Next of kin', 'P
 
 export default function LoanApplicationsPage() {
   const { show } = useToast();
-  const { navigate } = useRouter();
   const [applications, setApplications] = useState<LoanApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [viewingApplication, setViewingApplication] = useState<LoanApplicationView | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detailDialogRef = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
   const [search, setSearch] = useState('');
@@ -250,6 +251,12 @@ export default function LoanApplicationsPage() {
       dialogRef.current.showModal();
     }
   }, [showForm]);
+
+  useEffect(() => {
+    if (detailId && detailDialogRef.current && !detailDialogRef.current.open) {
+      detailDialogRef.current.showModal();
+    }
+  }, [detailId]);
 
   function openApplicationForm() {
     resetForm();
@@ -518,12 +525,12 @@ export default function LoanApplicationsPage() {
                       className="client-row-clickable"
                       tabIndex={0}
                       aria-label={`Open loan application for ${a.memberName}`}
-                      onClick={() => navigate(`/account/loan-application/edit/${a.id}`)}
+                      onClick={() => setDetailId(a.id)}
                       onKeyDown={(event) => {
                         const fromAction = event.target instanceof HTMLElement && Boolean(event.target.closest('button'));
                         if (!fromAction && (event.key === 'Enter' || event.key === ' ')) {
                           event.preventDefault();
-                          navigate(`/account/loan-application/edit/${a.id}`);
+                          setDetailId(a.id);
                         }
                       }}
                     >
@@ -591,6 +598,16 @@ export default function LoanApplicationsPage() {
           </dl>
         )}
       </Modal>
+
+      {detailId && (
+        <dialog
+          ref={detailDialogRef}
+          className="client-preview-dialog client-detail-dialog"
+          onCancel={(event) => { event.preventDefault(); setDetailId(null); }}
+        >
+          <LoanApplicationEditPage applicationId={detailId} onClose={() => setDetailId(null)} />
+        </dialog>
+      )}
 
       {showForm && (
         <dialog
