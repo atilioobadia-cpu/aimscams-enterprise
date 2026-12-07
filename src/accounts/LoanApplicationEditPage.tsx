@@ -78,8 +78,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
-  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
-  const [clientKycDocuments, setClientKycDocuments] = useState<any[]>([]);
+
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [notes, setNotes] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
@@ -118,13 +117,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           const c = await cr.json();
           if (c?.memberNo) d.memberNo = c.memberNo;
           setData({ ...d, memberNo: c?.memberNo ?? d.memberNo });
-          // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
-          let kycDocs: any[] = [];
-          try {
-            const profile = typeof c?.profileJson === 'string' ? JSON.parse(c.profileJson) : c?.profileJson;
-            if (profile && Array.isArray(profile.kycDocuments)) kycDocs = profile.kycDocuments;
-          } catch { /* ignore */ }
-          setClientKycDocuments(kycDocs);
         }
       } catch { /* ignore */ }
     } catch {
@@ -390,23 +382,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                       </tbody>
                     </table>
                 }
-                <h4 style={{ margin: 'var(--space-2) 0' }}>Client KYC documents</h4>
-                {clientKycDocuments.length === 0
-                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No KYC documents uploaded for this client.</p>
-                  : <table>
-                      <thead><tr><th>Document type</th><th>Attach document</th><th>Uploaded date</th><th>Comments</th></tr></thead>
-                      <tbody>
-                        {clientKycDocuments.map((d, i) => (
-                          <tr key={d.id || i}>
-                            <td>{d.documentType || 'N/A'}</td>
-                            <td>{d.documentName || 'N/A'}</td>
-                            <td>{d.uploadedDate || 'N/A'}</td>
-                            <td>{d.comments || 'N/A'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                }
+
               </>
             )}
             {viewedStage === 1 && (
