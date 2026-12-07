@@ -70,6 +70,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [stage, setStage] = useState('');
   const [activeTab, setActiveTab] = useState(1); // Notes default to match Wakandi
 
+  const [viewedStage, setViewedStage] = useState<number>(0);
+
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
@@ -101,6 +103,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       setData(d);
       setStatus(d.status || '');
       setStage(d.stage || '');
+      const idx = STAGES.indexOf(d.stage);
+      setViewedStage(Math.max(idx, 0));
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load application.');
@@ -250,12 +254,57 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
                 </>
               )}
-              {/* Download: no download function exists; gap reported */}
             </div>
           </div>
         </div>
 
-        {/* Review stages table */}
+        {/* Stepper card */}
+        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', padding: 'var(--space-3) 0', position: 'relative' }}>
+            {STAGES.map((s, i) => {
+              const done = currentStageIndex >= 0 && i < currentStageIndex;
+              const viewed = i === viewedStage;
+              return (
+                <button type="button" key={s} onClick={() => setViewedStage(i)} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', cursor: 'pointer', border: 0, background: 'transparent', padding: 0, font: 'inherit', color: 'inherit' }}>
+                  {i > 0 && <div style={{ position: 'absolute', top: '14px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
+                  <div style={{
+                    width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: `2px solid ${viewed ? 'var(--color-blue, #006da3)' : done ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
+                    background: done ? 'var(--color-text-muted)' : 'var(--color-surface)',
+                    color: done ? '#fff' : 'var(--color-text-muted)',
+                    fontWeight: 700, fontSize: '12px', zIndex: 1, position: 'relative',
+                  }}>
+                    {done ? '✓' : i + 1}
+                  </div>
+                  <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: viewed ? 700 : 400, color: viewed ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
+                    {s}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ display: 'flex', background: 'var(--color-surface-3)', padding: 'var(--space-2)', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+            {viewedStage > 0 && (
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Previous step</div>
+                <div style={{ fontWeight: 700 }}>{STAGES[viewedStage - 1]}</div>
+                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Approved</span>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
+              </div>
+            )}
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>● Current step</div>
+              <div style={{ fontWeight: 700 }}>{STAGES[viewedStage]}</div>
+              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Pending</span>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
+              <div>{data.loanOfficerName || 'N/A'}</div>
+            </div>
+          </div>
+        </div>
+
         <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
           <h3>Review stages</h3>
           <div className="client-detail-table-panel">
@@ -285,78 +334,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </tbody>
             </table>
           </div>
-        </div>
-
-        {/* Stepper card */}
-        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', padding: 'var(--space-3) 0', position: 'relative' }}>
-            {STAGES.map((s, i) => {
-              const done = currentStageIndex >= 0 && i < currentStageIndex;
-              const current = i === currentStageIndex;
-              return (
-                <div key={s} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
-                  {i > 0 && <div style={{ position: 'absolute', top: '14px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
-                  <div style={{
-                    width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    border: `2px solid ${current ? 'var(--color-blue, #006da3)' : done ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
-                    background: done ? 'var(--color-text-muted)' : 'var(--color-surface)',
-                    color: done ? '#fff' : 'var(--color-text-muted)',
-                    fontWeight: 700, fontSize: '12px', zIndex: 1, position: 'relative',
-                  }}>
-                    {done ? '✓' : i + 1}
-                  </div>
-                  <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: current ? 700 : 400, color: current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
-                    {s}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div style={{ display: 'flex', background: 'var(--color-surface-3)', padding: 'var(--space-2)', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-            {currentStageIndex > 0 && (
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>Previous step</div>
-                <div style={{ fontWeight: 700 }}>{STAGES[currentStageIndex - 1]}</div>
-                <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Approved</span>
-                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
-              </div>
-            )}
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>● Current step</div>
-              <div style={{ fontWeight: 700 }}>{STAGES[Math.max(0, currentStageIndex)] || '—'}</div>
-              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', fontSize: 'var(--font-size-small)' }}>Pending</span>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
-              <div>{data.loanOfficerName || 'N/A'}</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Stage panel */}
-        <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--space-2) 0' }}>
-            <div style={{ fontWeight: 700 }}>{currentStageIndex >= 0 && currentStageIndex < STAGES.length ? STAGES[currentStageIndex] : 'Sanctions & Approval'}</div>
-            {/* Credit report button hidden: no integration exists */}
-          </div>
-          {currentStageIndex === 2 && (
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Member Name</th><th>Member Id</th><th>Provider Name</th><th>CRB score</th><th>Last CRB Score Updated On</th><th>Actions</th></tr></thead>
-                <tbody><tr><td colSpan={6}>No credit report data available.</td></tr></tbody>
-              </table>
-            </div>
-          )}
-          {currentStageIndex !== 2 && (
-            <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', padding: 'var(--space-2)' }}>
-              {currentStageIndex === 0 && 'KYC and document checklist from existing records.'}
-              {currentStageIndex === 1 && 'Guarantors and collateral from existing records.'}
-              {currentStageIndex === 3 && 'Sanction and approval details from existing records.'}
-              {currentStageIndex < 0 && 'Application rejected.'}
-              {currentStageIndex >= STAGES.length && 'Application approved.'}
-            </div>
-          )}
         </div>
 
         <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
