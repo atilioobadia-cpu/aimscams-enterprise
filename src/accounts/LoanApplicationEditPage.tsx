@@ -79,6 +79,10 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [guarantors, setGuarantors] = useState<any[]>([]);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [collaterals, setCollaterals] = useState<any[]>([]);
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [notes, setNotes] = useState<any[]>([]);
@@ -161,14 +165,18 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     if (!applicationId || !data) return;
     const fetchAll = async () => {
       try {
-        const [nts, hist, audits] = await Promise.all([
+        const [nts, hist, audits, gts, cls] = await Promise.all([
           fetch(`/api/access/loan-applications/${applicationId}/notes`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/stage-history`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/audit-events`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+          fetch(`/api/access/loan-applications/${applicationId}/guarantors`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+          fetch(`/api/access/loan-applications/${applicationId}/collaterals`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
         ]);
         setNotes(Array.isArray(nts) ? nts : []);
         setStageHistory(Array.isArray(hist) ? hist : []);
         setAuditEvents(Array.isArray(audits) ? audits : []);
+        setGuarantors(Array.isArray(gts) ? gts : []);
+        setCollaterals(Array.isArray(cls) ? cls : []);
       } catch { /* ignore */ }
     };
     void fetchAll();
@@ -408,15 +416,47 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <h4 style={{ margin: 'var(--space-2) 0' }}>Guarantors</h4>
                 <div className="client-detail-table-panel">
                   <table>
-                    <thead><tr><th>Name</th><th>Relation</th><th>Date of Birth</th><th>Phone Number</th><th>Address</th><th>Guarantee Type</th><th>Value</th></tr></thead>
-                    <tbody><tr><td colSpan={7}>No data available</td></tr></tbody>
+                    <thead><tr><th>Member Name</th><th>Member ID</th><th>Guarantor Type</th><th>Account Number</th><th>Account Type</th><th>Account Name</th><th>Percentage</th><th>Blocked Fund (Amount)</th><th>Blocked Fund (Status)</th><th>Member Relationship</th></tr></thead>
+                    <tbody>
+                      {guarantors.length === 0 ? <tr><td colSpan={10}>No data available</td></tr> : guarantors.map((g) => (
+                        <tr key={g.id}>
+                          <td>{g.memberName || 'N/A'}</td>
+                          <td>{g.memberId || 'N/A'}</td>
+                          <td>{g.guarantorType || 'N/A'}</td>
+                          <td>{g.accountNumber || 'N/A'}</td>
+                          <td>{g.accountType || 'N/A'}</td>
+                          <td>{g.accountName || 'N/A'}</td>
+                          <td>{g.percentage ?? 'N/A'}</td>
+                          <td>{g.blockedFundAmount != null ? formatCurrency(g.blockedFundAmount) : 'N/A'}</td>
+                          <td>{g.blockedFundStatus || 'N/A'}</td>
+                          <td>{g.memberRelationship || 'N/A'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
                   </table>
                 </div>
                 <h4 style={{ margin: 'var(--space-2) 0' }}>Collaterals</h4>
                 <div className="client-detail-table-panel">
                   <table>
                     <thead><tr><th>Asset Name</th><th>Type</th><th>Current Valuation (TSh)</th><th>Block Amount (TSh)</th><th>Comment</th><th>Documents</th><th>Actions</th></tr></thead>
-                    <tbody><tr><td colSpan={7}>No data available</td></tr></tbody>
+                    <tbody>
+                      {collaterals.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : collaterals.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.assetName || 'N/A'}</td>
+                          <td>{c.type || 'N/A'}</td>
+                          <td>{c.currentValuation != null ? formatCurrency(c.currentValuation) : 'N/A'}</td>
+                          <td>{c.blockAmount != null ? formatCurrency(c.blockAmount) : 'N/A'}</td>
+                          <td>{c.comment || 'N/A'}</td>
+                          <td>{c.document || 'N/A'}</td>
+                          <td>
+                            <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
+                              { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
+                              { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
+                            ]} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
                   </table>
                 </div>
               </>
