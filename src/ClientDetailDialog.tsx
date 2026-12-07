@@ -337,6 +337,16 @@ function ageFromDate(value: string): string {
   return age >= 0 ? String(age) : 'N/A';
 }
 
+function outstandingDays(dueDate: string | undefined, status: string | undefined): string {
+  if (!dueDate) return 'N/A';
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) return 'N/A';
+  const normalized = (status ?? '').toLowerCase();
+  if (normalized === 'paid' || normalized === 'waived') return '0';
+  const days = Math.floor((Date.now() - due.getTime()) / 86_400_000);
+  return String(Math.max(0, days));
+}
+
 function formatMoney(minorUnits: number): string {
   return `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -950,7 +960,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                           <td>{display(charge.chargesType)}</td>
                           <td>{formatDate(charge.creationDate)}</td>
                           <td>{formatDate(charge.dueDate)}</td>
-                          <td>{display(charge.outstandingDays)}</td>
+                          <td>{charge.outstandingDays || outstandingDays(charge.dueDate, charge.status)}</td>
                           <td>{display(charge.amount)}</td>
                           <td>{display(charge.outstandingAmount)}</td>
                           <td>{display(charge.status)}</td>
