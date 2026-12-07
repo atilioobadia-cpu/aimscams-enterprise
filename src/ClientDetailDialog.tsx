@@ -763,8 +763,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     }}
                     required={field.required && !value}
                   />
-                  {value && <span className="client-detail-file-name">{value}</span>}
-                  <small>Max: 5MB</small>
+
                 </label>
               );
             }
