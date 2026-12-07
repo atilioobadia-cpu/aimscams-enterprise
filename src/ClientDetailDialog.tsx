@@ -184,7 +184,7 @@ const profileForms: Record<ProfileFormKind, ProfileFormConfig> = {
     collection: 'kycDocuments',
     fields: [
       { key: 'documentType', label: 'Document Type', type: 'select', options: kycDocumentTypes, required: true },
-      { key: 'documentName', label: 'Document Name', required: true },
+      { key: 'documentName', label: 'Attach Document', required: true },
       { key: 'uploadedDate', label: 'Uploaded Date', type: 'date' },
       { key: 'comments', label: 'Comments' },
     ],
@@ -384,6 +384,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [formDraft, setFormDraft] = useState<Entry>({});
   const [formError, setFormError] = useState('');
   const [formSaving, setFormSaving] = useState(false);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState('');
 
   const profile = normalizeProfile(parseProfile(client?.profileJson ?? null));
@@ -513,15 +514,22 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     return lookups.clientManagers.find((manager) => manager.id === client.clientManagerUserId);
   }
 
-  function openForm(kind: FormKind) {
+  function openForm(kind: FormKind, entry?: Entry) {
     setActionMessage('');
     setFormError('');
     setActiveForm(kind);
     if (kind === 'saving' || kind === 'share') {
       setFormDraft({ productId: '', accountName: '', status: 'Active' });
+      setEditingEntryId(null);
+      return;
+    }
+    if (entry) {
+      setFormDraft({ ...entry });
+      setEditingEntryId(entry.id ?? null);
       return;
     }
     setFormDraft(kind === 'nextOfKin' ? { ...nextOfKin } : {});
+    setEditingEntryId(null);
   }
 
   function closeForm() {
@@ -529,6 +537,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     setFormDraft({});
     setFormError('');
     setFormSaving(false);
+    setEditingEntryId(null);
   }
 
   function updateDraft(key: string, value: string) {
@@ -579,7 +588,9 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     try {
       const payload: Record<string, unknown> = kind === 'nextOfKin'
         ? { ...profile, nextOfKin: { ...nextOfKin, ...formDraft } }
-        : { ...profile, [config.collection]: [...profile[config.collection], { id: crypto.randomUUID(), ...formDraft }] };
+        : editingEntryId
+          ? { ...profile, [config.collection]: profile[config.collection].map((entry) => entry.id === editingEntryId ? { ...entry, ...formDraft, id: editingEntryId } : entry) }
+          : { ...profile, [config.collection]: [...profile[config.collection], { id: crypto.randomUUID(), ...formDraft }] };
       await persistProfile(payload);
       setActionMessage('Saved.');
       closeForm();
@@ -707,7 +718,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     const config = profileForms[activeForm];
     return (
       <form className="client-detail-form" onSubmit={(event) => { event.preventDefault(); void submitForm(); }}>
-        <h4>{config.title}</h4>
+        <h4>{editingEntryId ? config.title.replace(/^Add /, 'Edit ') : config.title}</h4>
         <div className="client-detail-form-fields">
           {config.fields.map((field) => {
             const value = formDraft[field.key] ?? '';
@@ -1002,14 +1013,20 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <button type="button" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED'}>Approve KYC</button>
                   {activeForm === 'kyc' && renderForm()}
                   <table>
-                    <thead><tr><th>Document</th><th>Uploaded Date</th><th>Comments</th><th>Document Name</th></tr></thead>
+                    <thead><tr><th>Document</th><th>Uploaded Date</th><th>Comments</th><th>Attach Document</th><th>Actions</th></tr></thead>
                     <tbody>
-                      {profile.kycDocuments.length === 0 ? <tr><td colSpan={4}>No data available</td></tr> : profile.kycDocuments.map((document) => (
+                      {profile.kycDocuments.length === 0 ? <tr><td colSpan={5}>No data available</td></tr> : profile.kycDocuments.map((document) => (
                         <tr key={document.id}>
                           <td>{display(document.documentType)}</td>
                           <td>{formatDate(document.uploadedDate)}</td>
                           <td>{display(document.comments)}</td>
                           <td>{display(document.documentName)}</td>
+                          <td>
+                            {client.kycStatus !== 'VERIFIED' && (
+                              <button type="button" onClick={() => openForm('kyc', document)}>Edit</button>
+                            )}
+                            <button type="button" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED'}>Approve</button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
