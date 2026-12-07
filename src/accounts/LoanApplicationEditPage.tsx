@@ -515,14 +515,21 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             <h3>Documents</h3>
             <div className="client-detail-table-panel">
               <table>
-                <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th></tr></thead>
+                <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {documents.length === 0 ? <tr><td colSpan={4}>No documents uploaded.</td></tr> : documents.map((d) => (
+                  {documents.filter((d) => (d.fileName || '').toLowerCase().endsWith('.pdf')).length === 0
+                    ? <tr><td colSpan={5}>No PDF documents uploaded.</td></tr>
+                    : documents.filter((d) => (d.fileName || '').toLowerCase().endsWith('.pdf')).map((d) => (
                     <tr key={d.id}>
                       <td>{d.documentType || 'N/A'}</td>
                       <td>{d.fileName || 'N/A'}</td>
                       <td>{d.comments || 'N/A'}</td>
                       <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                      <td>
+                        <button type="button" onClick={() => show('Document file not available for viewing (file storage not implemented).', 'error')}>View</button>
+                        {' '}
+                        <button type="button" onClick={() => show('Document file not available for download (file storage not implemented).', 'error')}>Download</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
