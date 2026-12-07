@@ -139,6 +139,26 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     void fetchAll();
   }, [applicationId, data]);
 
+  async function changeApplicationStatus(action: 'approve' | 'reject') {
+    if (!applicationId) return;
+    try {
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/${action}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...(await csrfHeaders()) },
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        show(err?.message || (action === 'approve' ? 'Failed to approve.' : 'Failed to reject.'), 'error');
+        return;
+      }
+      show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
+      await load();
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to update application.', 'error');
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!applicationId) return;
@@ -168,7 +188,11 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   if (loading) return <LoadingState label="Loading applicationâ€¦" />;
   if (!data) return <ErrorState message="Application not found." />;
 
-  const currentStageIndex = STAGES.indexOf(stage);
+  const currentStageIndex = status.trim().toUpperCase() === 'APPROVED'
+    ? STAGES.length
+    : status.trim().toUpperCase() === 'REJECTED'
+      ? -1
+      : STAGES.indexOf(stage);
   const fmtMoney = (n: number) => `TZS ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const display = (v: unknown) => (v == null || v === '' ? 'N/A' : String(v));
 
@@ -197,18 +221,25 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
           <div className="client-detail-section">
             <h3>Review stages</h3>
-            <dl>
+            <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', padding: 'var(--space-2)' }}>
               {STAGES.map((s, i) => {
                 const done = currentStageIndex >= 0 && i < currentStageIndex;
                 const current = i === currentStageIndex;
                 return (
-                  <>
-                    <dt key={s}>{s}</dt>
-                    <dd key={`${s}-v`}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</dd>
-                  </>
+                  <div key={s} style={{
+                    flex: '1 1 180px', padding: 'var(--space-2)', borderRadius: '4px',
+                    border: `1px solid ${current ? 'var(--color-blue)' : 'var(--color-border)'}`,
+                    background: current ? 'var(--color-surface-3)' : 'transparent',
+                    opacity: done ? 0.7 : 1,
+                  }}>
+                    <div style={{ fontWeight: 600, fontSize: 'var(--font-size-small)' }}>{i + 1}. {s}</div>
+                    <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>
+                      {done ? 'Approved' : current ? 'Current step' : 'Pending'}
+                    </div>
+                  </div>
                 );
               })}
-            </dl>
+            </div>
           </div>
 
           <div className="client-detail-section">
@@ -244,6 +275,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <button type="submit" disabled={saving}>{saving ? 'Savingâ€¦' : 'Save'}</button>
               </div>
             </form>
+            {data.status.trim().toUpperCase() === 'PENDING' && (
+              <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+                <button type="button" onClick={() => void changeApplicationStatus('approve')}>Approve</button>
+                <button type="button" onClick={() => void changeApplicationStatus('reject')}>Reject</button>
+              </div>
+            )}
           </div>
 
           <div className="client-detail-section">
