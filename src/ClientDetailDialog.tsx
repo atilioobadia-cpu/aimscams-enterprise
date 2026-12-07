@@ -139,7 +139,7 @@ type ProfileData = {
 type DetailField = {
   key: string;
   label: string;
-  type?: 'text' | 'date' | 'number' | 'select';
+  type?: 'text' | 'date' | 'number' | 'select' | 'file';
   options?: string[];
   required?: boolean;
 };
@@ -184,7 +184,7 @@ const profileForms: Record<ProfileFormKind, ProfileFormConfig> = {
     collection: 'kycDocuments',
     fields: [
       { key: 'documentType', label: 'Document Type', type: 'select', options: kycDocumentTypes, required: true },
-      { key: 'documentName', label: 'Attach Document', required: true },
+      { key: 'documentName', label: 'Attach Document', type: 'file', required: true },
       { key: 'uploadedDate', label: 'Uploaded Date', type: 'date' },
       { key: 'comments', label: 'Comments' },
     ],
@@ -716,6 +716,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     }
 
     const config = profileForms[activeForm];
+    const missingRequired = config.fields.some((field) => field.required && !(formDraft[field.key] ?? '').trim());
     return (
       <form className="client-detail-form" onSubmit={(event) => { event.preventDefault(); void submitForm(); }}>
         <h4>{editingEntryId ? config.title.replace(/^Add /, 'Edit ') : config.title}</h4>
@@ -742,6 +743,31 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </label>
               );
             }
+            if (field.type === 'file') {
+              return (
+                <label className="client-detail-form-field" key={field.key}>
+                  <span>{field.label}{field.required ? ' *' : ''}</span>
+                  <input
+                    aria-label={field.label}
+                    type="file"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024) {
+                        setFormError('File must be 5MB or smaller.');
+                        event.target.value = '';
+                        return;
+                      }
+                      setFormError('');
+                      updateDraft(field.key, file.name);
+                    }}
+                    required={field.required && !value}
+                  />
+                  {value && <span className="client-detail-file-name">{value}</span>}
+                  <small>Max: 5MB</small>
+                </label>
+              );
+            }
             return (
               <label className="client-detail-form-field" key={field.key}>
                 <span>{field.label}{field.required ? ' *' : ''}</span>
@@ -760,7 +786,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {formError && <p className="form-error" role="alert">{formError}</p>}
         <div className="client-detail-form-actions">
           <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-          <button type="submit" disabled={formSaving}>{formSaving ? 'Saving…' : 'Save'}</button>
+          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'Saving…' : 'Save'}</button>
         </div>
       </form>
     );
