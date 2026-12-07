@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { apiGet, apiSend, isApiError } from './api/client';
 import { DatePicker } from './ui/DatePicker';
+import { RowActionsMenu } from './ui/RowActionsMenu';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { downloadCsv } from './ui/download';
 
@@ -860,7 +861,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       <dt>Date Of Joining</dt><dd>{formatDate(client.joinedAt)}</dd>
                       <dt>Group Name</dt><dd>{client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName)}</dd>
                       <dt>Status</dt><dd>{display(client.status)}</dd>
-                      <dt>KYC Status</dt><dd>{display(client.kycStatus)}</dd>
+                      <dt>KYC Status</dt><dd>{client.kycStatus === 'VERIFIED' ? 'Approved' : display(client.kycStatus)}</dd>
                     </dl>
                   </div>
                   <div className="client-detail-section">
@@ -1048,9 +1049,15 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                           <td>{display(document.documentName)}</td>
                           <td>
                             {client.kycStatus !== 'VERIFIED' && (
-                              <button type="button" onClick={() => openForm('kyc', document)}>Edit</button>
+                              <RowActionsMenu
+                                ariaLabel="KYC actions"
+                                items={[
+                                  { ariaLabel: 'Edit', label: 'Edit', onSelect: () => openForm('kyc', document) },
+                                  { ariaLabel: 'Approve', label: 'Approve', onSelect: () => void approveKyc() },
+                                ]}
+                              />
                             )}
-                            <button type="button" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED'}>Approve</button>
+                            {client.kycStatus === 'VERIFIED' && <span>Approved</span>}
                           </td>
                         </tr>
                       ))}
