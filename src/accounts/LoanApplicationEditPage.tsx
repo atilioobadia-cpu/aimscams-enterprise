@@ -68,13 +68,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [stage, setStage] = useState('');
   const [activeTab, setActiveTab] = useState(0);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) {
-      try { dialog.showModal(); } catch { /* ignore */ }
-    }
-    return () => { if (dialog?.open) dialog.close(); };
-  }, [loading, data]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
@@ -117,6 +110,15 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     void load();
     return () => controllerRef.current?.abort();
   }, [load]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dialog mounts only after data loads
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      try { dialog.showModal(); } catch { /* ignore */ }
+    }
+    return () => { if (dialog?.open) dialog.close(); };
+  }, [loading, data]);
 
   useEffect(() => {
     if (!applicationId || !data) return;
@@ -163,7 +165,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loan applications." />;
   if (error) return <ErrorState message={error} />;
-  if (loading) return <LoadingState label="Loading application…" />;
+  if (loading) return <LoadingState label="Loading applicationâ€¦" />;
   if (!data) return <ErrorState message="Application not found." />;
 
   const currentStageIndex = STAGES.indexOf(stage);
@@ -171,7 +173,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const display = (v: unknown) => (v == null || v === '' ? 'N/A' : String(v));
 
   return (
-    <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" onCancel={(event) => { event.preventDefault(); close(); }}>
+    <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" aria-labelledby="loan-application-detail-title" onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className="client-preview-header">
         <h2 id="loan-application-detail-title">{data.memberName || 'Loan application details'}</h2>
         <button type="button" className="client-preview-close" onClick={close} aria-label="Close" title="Close">&times;</button>
@@ -180,69 +182,50 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
         <div className="client-detail-summary">
           <div className="client-detail-section">
             <h3>Application summary</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Member</th><th>Loan product</th><th>Status</th><th>Stage</th><th>Requested amount</th><th>Tenure</th><th>Interest rate</th><th>Loan officer</th><th>Created</th></tr></thead>
-                <tbody><tr>
-                  <td>{display(data.memberName)}</td>
-                  <td>{display(data.productName)}</td>
-                  <td>{display(data.status)}</td>
-                  <td>{display(data.stage)}</td>
-                  <td>{fmtMoney(data.principalAmount)}</td>
-                  <td>{data.tenure} {data.tenurePeriod}</td>
-                  <td>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</td>
-                  <td>{display(data.loanOfficerName)}</td>
-                  <td>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : '—'}</td>
-                </tr></tbody>
-              </table>
-            </div>
+            <dl>
+              <dt>Member</dt><dd>{display(data.memberName)}</dd>
+              <dt>Loan product</dt><dd>{display(data.productName)}</dd>
+              <dt>Status</dt><dd>{display(data.status)}</dd>
+              <dt>Stage</dt><dd>{display(data.stage)}</dd>
+              <dt>Requested amount</dt><dd>{fmtMoney(data.principalAmount)}</dd>
+              <dt>Tenure</dt><dd>{data.tenure} {data.tenurePeriod}</dd>
+              <dt>Interest rate</dt><dd>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</dd>
+              <dt>Loan officer</dt><dd>{display(data.loanOfficerName)}</dd>
+              <dt>Created</dt><dd>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : 'â€”'}</dd>
+            </dl>
           </div>
 
           <div className="client-detail-section">
             <h3>Review stages</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr>{STAGES.map((s) => <th key={s}>{s}</th>)}</tr></thead>
-                <tbody><tr>
-                  {STAGES.map((s, i) => {
-                    const done = currentStageIndex >= 0 && i < currentStageIndex;
-                    const current = i === currentStageIndex;
-                    return <td key={s}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>;
-                  })}
-                </tr></tbody>
-              </table>
-            </div>
+            <dl>
+              {STAGES.map((s, i) => {
+                const done = currentStageIndex >= 0 && i < currentStageIndex;
+                const current = i === currentStageIndex;
+                return (
+                  <>
+                    <dt key={s}>{s}</dt>
+                    <dd key={`${s}-v`}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</dd>
+                  </>
+                );
+              })}
+            </dl>
           </div>
-        </div>
 
-        <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
-          {TABS.map((t, i) => (
-            <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-          ))}
-        </nav>
-
-        {activeTab === 0 && (
-        <div className="client-detail-summary">
           <div className="client-detail-section">
             <h3>Application details</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Purpose</th><th>Description</th><th>Economic sector</th><th>Debt capacity</th><th>Grace period</th><th>Interest method</th><th>Payment destination</th><th>Has guarantor</th><th>Has collateral</th><th>Insider relationship</th><th>Remarks</th></tr></thead>
-                <tbody><tr>
-                  <td>{display(data.purpose)}</td>
-                  <td>{display(data.description)}</td>
-                  <td>{display(data.economicSector)}</td>
-                  <td>{data.debtCapacity ?? '—'}</td>
-                  <td>{data.gracePeriod ?? 0}</td>
-                  <td>{display(data.interestCalculationMethod)}</td>
-                  <td>{display(data.paymentDestination)}</td>
-                  <td>{data.hasGuarantor ? 'Yes' : 'No'}</td>
-                  <td>{data.hasCollateral ? 'Yes' : 'No'}</td>
-                  <td>{display(data.insiderRelationship)}</td>
-                  <td>{display(data.remarks)}</td>
-                </tr></tbody>
-              </table>
-            </div>
+            <dl>
+              <dt>Purpose</dt><dd>{display(data.purpose)}</dd>
+              <dt>Description</dt><dd>{display(data.description)}</dd>
+              <dt>Economic sector</dt><dd>{display(data.economicSector)}</dd>
+              <dt>Debt capacity</dt><dd>{data.debtCapacity ?? 'â€”'}</dd>
+              <dt>Grace period</dt><dd>{data.gracePeriod ?? 0}</dd>
+              <dt>Interest method</dt><dd>{display(data.interestCalculationMethod)}</dd>
+              <dt>Payment destination</dt><dd>{display(data.paymentDestination)}</dd>
+              <dt>Has guarantor</dt><dd>{data.hasGuarantor ? 'Yes' : 'No'}</dd>
+              <dt>Has collateral</dt><dd>{data.hasCollateral ? 'Yes' : 'No'}</dd>
+              <dt>Insider relationship</dt><dd>{display(data.insiderRelationship)}</dd>
+              <dt>Remarks</dt><dd>{display(data.remarks)}</dd>
+            </dl>
             <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
               <div className="client-detail-form-fields">
                 <label className="client-detail-form-field">
@@ -258,57 +241,47 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </div>
               <div className="client-detail-form-actions">
                 <button type="button" onClick={close} disabled={saving}>Cancel</button>
-                <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+                <button type="submit" disabled={saving}>{saving ? 'Savingâ€¦' : 'Save'}</button>
               </div>
             </form>
           </div>
 
           <div className="client-detail-section">
             <h3>Nominee</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Name</th><th>Phone</th><th>Relation</th><th>ID number</th><th>Percentage</th></tr></thead>
-                <tbody><tr>
-                  <td>{display(data.nomineeName)}</td>
-                  <td>{display(data.nomineePhone)}</td>
-                  <td>{display(data.nomineeRelation)}</td>
-                  <td>{display(data.nomineeIdNumber)}</td>
-                  <td>{data.nomineePercentage ?? '—'}</td>
-                </tr></tbody>
-              </table>
-            </div>
+            <dl>
+              <dt>Name</dt><dd>{display(data.nomineeName)}</dd>
+              <dt>Phone</dt><dd>{display(data.nomineePhone)}</dd>
+              <dt>Relation</dt><dd>{display(data.nomineeRelation)}</dd>
+              <dt>ID number</dt><dd>{display(data.nomineeIdNumber)}</dd>
+              <dt>Percentage</dt><dd>{data.nomineePercentage ?? 'â€”'}</dd>
+            </dl>
           </div>
 
           <div className="client-detail-section">
             <h3>Bank details</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>Bank name</th><th>Account name</th><th>Account number</th></tr></thead>
-                <tbody><tr>
-                  <td>{display(data.bankName)}</td>
-                  <td>{display(data.bankAccountName)}</td>
-                  <td>{display(data.bankAccountNumber)}</td>
-                </tr></tbody>
-              </table>
-            </div>
+            <dl>
+              <dt>Bank name</dt><dd>{display(data.bankName)}</dd>
+              <dt>Account name</dt><dd>{display(data.bankAccountName)}</dd>
+              <dt>Account number</dt><dd>{display(data.bankAccountNumber)}</dd>
+            </dl>
           </div>
 
           <div className="client-detail-section">
             <h3>Additional</h3>
-            <div className="client-detail-table-panel">
-              <table>
-                <thead><tr><th>MNO provider</th><th>MNO wallet</th><th>Installment start</th><th>Disbursement preference</th></tr></thead>
-                <tbody><tr>
-                  <td>{display(data.mnoProvider)}</td>
-                  <td>{display(data.mnoWalletNumber)}</td>
-                  <td>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : '—'}</td>
-                  <td>{display(data.disbursementPreference)}</td>
-                </tr></tbody>
-              </table>
-            </div>
+            <dl>
+              <dt>MNO provider</dt><dd>{display(data.mnoProvider)}</dd>
+              <dt>MNO wallet</dt><dd>{display(data.mnoWalletNumber)}</dd>
+              <dt>Installment start</dt><dd>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'â€”'}</dd>
+              <dt>Disbursement preference</dt><dd>{display(data.disbursementPreference)}</dd>
+            </dl>
           </div>
         </div>
-        )}
+
+        <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
+          {TABS.map((t, i) => (
+            <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
+          ))}
+        </nav>
 
         {activeTab === 1 && (
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
@@ -319,10 +292,10 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {documents.length === 0 ? <tr><td colSpan={4}>No documents uploaded.</td></tr> : documents.map((d) => (
                     <tr key={d.id}>
-                      <td>{d.documentType || '—'}</td>
-                      <td>{d.fileName || '—'}</td>
-                      <td>{d.comments || '—'}</td>
-                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : '—'}</td>
+                      <td>{d.documentType || 'â€”'}</td>
+                      <td>{d.fileName || 'â€”'}</td>
+                      <td>{d.comments || 'â€”'}</td>
+                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'â€”'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -340,12 +313,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {stageHistory.length === 0 ? <tr><td colSpan={6}>No approval history.</td></tr> : stageHistory.map((h) => (
                     <tr key={h.id}>
-                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : '—'}</td>
-                      <td>{h.stage || '—'}</td>
-                      <td>{h.decision || '—'}</td>
-                      <td>{h.actorName || '—'}</td>
-                      <td>{h.note || '—'}</td>
-                      <td>{h.score ?? '—'}</td>
+                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : 'â€”'}</td>
+                      <td>{h.stage || 'â€”'}</td>
+                      <td>{h.decision || 'â€”'}</td>
+                      <td>{h.actorName || 'â€”'}</td>
+                      <td>{h.note || 'â€”'}</td>
+                      <td>{h.score ?? 'â€”'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -363,9 +336,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
                     <tr key={n.id}>
-                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : '—'}</td>
-                      <td>{n.authorName || '—'}</td>
-                      <td>{n.note || '—'}</td>
+                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : 'â€”'}</td>
+                      <td>{n.authorName || 'â€”'}</td>
+                      <td>{n.note || 'â€”'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -395,10 +368,10 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {auditEvents.length === 0 ? <tr><td colSpan={4}>No audit history.</td></tr> : auditEvents.map((e) => (
                     <tr key={e.id}>
-                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : '—'}</td>
-                      <td>{e.action || '—'}</td>
-                      <td>{e.targetUserId || '—'}</td>
-                      <td>{e.outcome || '—'}</td>
+                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'â€”'}</td>
+                      <td>{e.action || 'â€”'}</td>
+                      <td>{e.targetUserId || 'â€”'}</td>
+                      <td>{e.outcome || 'â€”'}</td>
                     </tr>
                   ))}
                 </tbody>
