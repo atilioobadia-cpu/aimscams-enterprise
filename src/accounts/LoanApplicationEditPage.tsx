@@ -74,6 +74,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [status, setStatus] = useState('');
   const [stage, setStage] = useState('');
   const [activeTab, setActiveTab] = useState(1);
+  // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
+  const [users, setUsers] = useState<any[]>([]);
+  const [assignedTo, setAssignedTo] = useState<string>('');
 
   const [viewedStage, setViewedStage] = useState<number>(0);
 
@@ -162,6 +165,13 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   }, [loading, data]);
 
   useEffect(() => {
+    fetch('/api/settings/users', { credentials: 'include' })
+      .then((r) => r.ok ? r.json() : [])
+      .then((u) => setUsers(Array.isArray(u) ? u : []))
+      .catch(() => setUsers([]));
+  }, []);
+
+  useEffect(() => {
     if (!applicationId || !data) return;
     const fetchAll = async () => {
       try {
@@ -224,6 +234,54 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleUploadDocument(file: File) {
+    if (!applicationId) return;
+    const form = new FormData();
+    form.append('file', file);
+    form.append('documentType', 'Document');
+    form.append('comments', '');
+    try {
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/documents/upload`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...(await csrfHeaders()) },
+        body: form,
+      });
+      if (!res.ok) throw new Error('Upload failed.');
+      show('Document uploaded.', 'success');
+      await load();
+      const docs = await fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []);
+      setDocuments(Array.isArray(docs) ? docs : []);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Upload failed.', 'error');
+    }
+  }
+
+  async function downloadDocument(docId: string, fileName: string) {
+    if (!applicationId) return;
+    try {
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/documents/${docId}/download`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Download failed.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || 'document';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Download failed.', 'error');
+    }
+  }
+
+  async function viewDocument(docId: string) {
+    if (!applicationId) return;
+    const url = `/api/access/loan-applications/${applicationId}/documents/${docId}/download`;
+    window.open(url, '_blank');
   }
 
   async function handleAddNote() {
@@ -337,6 +395,15 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               </span>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
             </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
+              <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} style={{ width: '100%' }}>
+                <option value="">Select user</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>{u.fullName || u.email || u.id}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -399,8 +466,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                             <td>
                               <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
-                                { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
-                                { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
+                                { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
+                                { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName) },
                               ]} />
                             </td>
                           </tr>
@@ -662,6 +729,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
         {activeTab === 5 && (
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
             <h3>Documents</h3>
+            <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
+              <input type="file" accept="application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUploadDocument(f); e.target.value = ''; }} />
+            </div>
             <div className="client-detail-table-panel">
               <table>
                 <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
@@ -675,9 +745,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                       <td>{d.comments || 'N/A'}</td>
                       <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                       <td>
-                        <RowActionsMenu ariaLabel="Document actions" items={[
-                          { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
-                          { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
+                        <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
+                          { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
+                          { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName) },
                         ]} />
                       </td>
                     </tr>

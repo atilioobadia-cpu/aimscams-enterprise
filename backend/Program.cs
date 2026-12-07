@@ -2264,6 +2264,46 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents", async (HttpCont
     return Results.Created($"/api/access/loan-applications/{id}/documents/{input.Id}", input);
 }).RequireAuthorization();
 
+app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var app = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (app is null) return Results.NotFound();
+    var form = await context.Request.ReadFormAsync(cancellationToken);
+    var file = form.Files.GetFile("file");
+    if (file is null || file.Length == 0) return Results.BadRequest(new { message = "A file is required." });
+    using var ms = new MemoryStream();
+    await file.CopyToAsync(ms, cancellationToken);
+    var doc = new LoanApplicationDocument
+    {
+        Id = Guid.NewGuid(),
+        InstitutionId = user.InstitutionId,
+        ApplicationId = id,
+        DocumentType = form["documentType"].ToString(),
+        FileName = file.FileName,
+        Comments = form["comments"].ToString(),
+        ContentType = file.ContentType,
+        FileData = ms.ToArray(),
+        UploadedAt = DateTimeOffset.UtcNow,
+    };
+    if (string.IsNullOrWhiteSpace(doc.DocumentType)) doc.DocumentType = "Document";
+    db.LoanApplicationDocuments.Add(doc);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-applications/{id}/documents/{doc.Id}", new { doc.Id, doc.DocumentType, doc.FileName, doc.Comments, doc.UploadedAt });
+}).RequireAuthorization().DisableAntiforgery();
+
+app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/download", async (HttpContext context, Guid id, Guid docId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var doc = await db.LoanApplicationDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id && d.InstitutionId == user.InstitutionId, cancellationToken);
+    if (doc is null || doc.FileData is null) return Results.NotFound();
+    return Results.File(doc.FileData, doc.ContentType ?? "application/octet-stream", doc.FileName);
+}).RequireAuthorization();
+
 app.MapGet("/api/access/loan-applications/{id:guid}/notes", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
@@ -2310,6 +2350,58 @@ app.MapGet("/api/access/loan-applications/{id:guid}/audit-events", async (HttpCo
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var events = await db.AuditEvents.AsNoTracking().Where(e => e.InstitutionId == user.InstitutionId && e.EntityType == "LoanApplication" && e.EntityId == id.ToString()).OrderByDescending(e => e.OccurredAt).ToListAsync(cancellationToken);
     return Results.Ok(events);
+}).RequireAuthorization();
+
+app.MapGet("/api/access/loan-applications/{id:guid}/guarantors", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var app = await db.LoanApplications.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (app is null) return Results.NotFound();
+    var list = await db.LoanApplicationGuarantors.AsNoTracking().Where(g => g.ApplicationId == id && g.InstitutionId == user.InstitutionId).ToListAsync(cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-applications/{id:guid}/guarantors", async (HttpContext context, Guid id, [FromBody] LoanApplicationGuarantor input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var app = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (app is null) return Results.NotFound();
+    input.Id = Guid.NewGuid();
+    input.InstitutionId = user.InstitutionId;
+    input.ApplicationId = id;
+    db.LoanApplicationGuarantors.Add(input);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-applications/{id}/guarantors/{input.Id}", input);
+}).RequireAuthorization();
+
+app.MapGet("/api/access/loan-applications/{id:guid}/collaterals", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var app = await db.LoanApplications.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (app is null) return Results.NotFound();
+    var list = await db.LoanApplicationCollaterals.AsNoTracking().Where(c => c.ApplicationId == id && c.InstitutionId == user.InstitutionId).ToListAsync(cancellationToken);
+    return Results.Ok(list);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-applications/{id:guid}/collaterals", async (HttpContext context, Guid id, [FromBody] LoanApplicationCollateral input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var app = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (app is null) return Results.NotFound();
+    input.Id = Guid.NewGuid();
+    input.InstitutionId = user.InstitutionId;
+    input.ApplicationId = id;
+    db.LoanApplicationCollaterals.Add(input);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-applications/{id}/collaterals/{input.Id}", input);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, LoanAccountService loans, CancellationToken cancellationToken) =>

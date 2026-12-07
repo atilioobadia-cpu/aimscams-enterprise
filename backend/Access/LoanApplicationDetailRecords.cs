@@ -8,6 +8,8 @@ public sealed class LoanApplicationDocument
     public string DocumentType { get; set; } = "";
     public string FileName { get; set; } = "";
     public string? Comments { get; set; }
+    public byte[]? FileData { get; set; }
+    public string? ContentType { get; set; }
     public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
