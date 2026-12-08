@@ -350,6 +350,10 @@ export default function LoanApplicationsPage() {
       invalidField.reportValidity();
       return;
     }
+    if (step === 3 && guarantors.length < 2) {
+      setFormError('Add at least 2 guarantors before continuing.');
+      return;
+    }
     setStep((current) => Math.min(current + 1, sections.length - 1));
   }
 
