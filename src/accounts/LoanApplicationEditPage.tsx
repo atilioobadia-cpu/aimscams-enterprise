@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { Pencil, Download } from 'lucide-react';
+import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { useToast } from '../ui/Toast';
@@ -63,6 +64,7 @@ type LoanApplicationEditPageProps = { applicationId?: string; onClose?: () => vo
 export default function LoanApplicationEditPage({ applicationId, onClose }: LoanApplicationEditPageProps) {
   const close = () => { if (onClose) onClose(); else window.history.back(); };
   const { show } = useToast();
+  const { navigate } = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -344,7 +346,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', flexShrink: 0 }}>
-              <button type="button" onClick={() => setActiveTab(0)}>
+              <button type="button" onClick={() => { if (applicationId) { close(); navigate(`/account/loan-application/edit/${applicationId}`); } }}>
                 <Pencil size={14} /> Edit
               </button>
               <button type="button" onClick={() => downloadLoanApplicationPdf(data, documents)}>
