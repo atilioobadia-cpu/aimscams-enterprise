@@ -9,6 +9,7 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { bankNames } from '../ClientDetailDialog';
+import { useRouter } from '../routing/router';
 import LoanApplicationEditPage from './LoanApplicationEditPage';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
@@ -90,6 +91,7 @@ type LoanApplicationsPageProps = { editId?: string };
 
 export default function LoanApplicationsPage({ editId }: LoanApplicationsPageProps = {}) {
   const { show } = useToast();
+  const { navigate } = useRouter();
   const [applications, setApplications] = useState<LoanApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -322,7 +324,11 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     (async () => {
       try {
         const res = await fetch(`/api/access/loan-applications/${editId}`, { credentials: 'include' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          show('Could not load this loan application.', 'error');
+          navigate('/account/loan-application', { replace: true });
+          return;
+        }
         const d = await res.json();
         resetForm();
         setClientId(d.clientId || '');
@@ -381,6 +387,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       setShowForm(false);
       resetForm();
     });
+    if (editId) navigate('/account/loan-application');
   }
 
   function advanceStep() {
@@ -491,7 +498,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       }
       show(editId ? 'Application updated.' : 'Application created.', 'success');
       if (editId) {
-        window.history.back();
+        navigate('/account/loan-application');
       } else {
         closeApplicationForm();
         void load();
@@ -664,7 +671,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 <tbody>
                   {visibleRows.map((a, index) => {
                     const actions: RowAction[] = a.status === 'Pending' ? [
-                      { ariaLabel: `Edit loan application ${a.memberName}`, label: 'Edit', onSelect: () => { setDetailId(a.id); } },
+                      { ariaLabel: `Edit loan application ${a.memberName}`, label: 'Edit', onSelect: () => { navigate(`/account/loan-application/edit/${a.id}`); } },
                       { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
                     ] : a.status.trim().toLocaleUpperCase() === 'APPROVED' && !a.linkedLoanAccountId ? [
