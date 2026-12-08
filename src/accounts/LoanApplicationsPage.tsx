@@ -181,11 +181,11 @@ export default function LoanApplicationsPage() {
   const colVisible = (name: string) => visibleColumns.has(name);
   const clientSelectOptions = [
     { value: '', label: 'Select a client' },
-    ...clientOptions.map((client) => ({ value: client.id, label: `${client.fullName} · ${client.referenceNo}` })),
+    ...clientOptions.map((client) => ({ value: client.id, label: `${client.fullName} Ãƒâ€šÃ‚Â· ${client.referenceNo}` })),
   ];
   const productSelectOptions = [
     { value: '', label: 'Select a loan product' },
-    ...productOptions.map((product) => ({ value: product.id, label: product.name + (product.status ? ` · ${product.status}` : '') })),
+    ...productOptions.map((product) => ({ value: product.id, label: product.name + (product.status ? ` Ãƒâ€šÃ‚Â· ${product.status}` : '') })),
   ];
   const selectedProduct = productOptions.find((product) => product.id === productId) ?? null;
 
@@ -533,7 +533,7 @@ export default function LoanApplicationsPage() {
         ) : error ? (
           <ErrorState message={error} onRetry={() => void load()} />
         ) : loading ? (
-          <LoadingState label="Loading loan applications…" />
+          <LoadingState label="Loading loan applicationsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦" />
         ) : (
           <>
             <div className="loan-applications-table-wrap">
@@ -584,14 +584,14 @@ export default function LoanApplicationsPage() {
                       {colVisible('Status') && <td>{a.status}</td>}
                       {colVisible('Tenure') && <td>{a.tenure}</td>}
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
-                      {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : '—'}</td>}
+                      {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</td>}
                       {colVisible('Loan amount') && <td>{`TSh ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       {colVisible('Actions') && (
                         <td>
                           {actions.length > 0 ? (
                             <RowActionsMenu ariaLabel={`Actions for loan application ${a.memberName}`} items={actions} />
                           ) : (
-                            <span aria-hidden="true">—</span>
+                            <span aria-hidden="true">ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â</span>
                           )}
                         </td>
                       )}
@@ -619,24 +619,24 @@ export default function LoanApplicationsPage() {
       >
         {viewingApplication && (
           <dl className="loan-account-detail-grid">
-            <div><dt>Member</dt><dd>{viewingApplication.memberName || '—'}</dd></div>
-            <div><dt>Loan product</dt><dd>{viewingApplication.productName || '—'}</dd></div>
-            <div><dt>Application status</dt><dd>{viewingApplication.status || '—'}</dd></div>
-            <div><dt>Application stage</dt><dd>{viewingApplication.stage || '—'}</dd></div>
+            <div><dt>Member</dt><dd>{viewingApplication.memberName || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Loan product</dt><dd>{viewingApplication.productName || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Application status</dt><dd>{viewingApplication.status || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Application stage</dt><dd>{viewingApplication.stage || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
             <div><dt>Requested amount</dt><dd>{`TSh ${viewingApplication.loanAmount.toLocaleString()}`}</dd></div>
             <div><dt>Tenure</dt><dd>{viewingApplication.tenure} {viewingApplication.tenurePeriod}</dd></div>
             <div><dt>Interest rate</dt><dd>{viewingApplication.interestRate ?? 3.5}% per {(viewingApplication.interestRatePeriod || 'Month').toLowerCase()}</dd></div>
-            <div><dt>Interest method</dt><dd>{viewingApplication.interestCalculationMethod || '—'}</dd></div>
-            <div><dt>Grace period</dt><dd>{viewingApplication.gracePeriod ?? '—'}</dd></div>
-            <div><dt>Debt capacity</dt><dd>{viewingApplication.debtCapacity ?? '—'}</dd></div>
-            <div><dt>Installment start</dt><dd>{viewingApplication.installmentStartDate ? new Date(viewingApplication.installmentStartDate).toLocaleDateString() : '—'}</dd></div>
-            <div><dt>Payment destination</dt><dd>{viewingApplication.paymentDestination || '—'}</dd></div>
-            <div><dt>Loan officer</dt><dd>{viewingApplication.loanOfficerName || '—'}</dd></div>
-            <div><dt>Created</dt><dd>{viewingApplication.createdDate ? new Date(viewingApplication.createdDate).toLocaleDateString() : '—'}</dd></div>
-            <div><dt>Economic sector</dt><dd>{viewingApplication.economicSector || '—'}</dd></div>
-            <div><dt>Purpose</dt><dd>{viewingApplication.purpose || '—'}</dd></div>
-            <div><dt>Description</dt><dd>{viewingApplication.description || '—'}</dd></div>
-            <div><dt>Remarks</dt><dd>{viewingApplication.remarks || '—'}</dd></div>
+            <div><dt>Interest method</dt><dd>{viewingApplication.interestCalculationMethod || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Grace period</dt><dd>{viewingApplication.gracePeriod ?? 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Debt capacity</dt><dd>{viewingApplication.debtCapacity ?? 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Installment start</dt><dd>{viewingApplication.installmentStartDate ? new Date(viewingApplication.installmentStartDate).toLocaleDateString() : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Payment destination</dt><dd>{viewingApplication.paymentDestination || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Loan officer</dt><dd>{viewingApplication.loanOfficerName || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Created</dt><dd>{viewingApplication.createdDate ? new Date(viewingApplication.createdDate).toLocaleDateString() : 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Economic sector</dt><dd>{viewingApplication.economicSector || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Purpose</dt><dd>{viewingApplication.purpose || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Description</dt><dd>{viewingApplication.description || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
+            <div><dt>Remarks</dt><dd>{viewingApplication.remarks || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</dd></div>
           </dl>
         )}
       </Modal>
@@ -716,7 +716,7 @@ export default function LoanApplicationsPage() {
                     floatingMenu
                   />
                 </div>
-                {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TSh {selectedProduct.minimumLoanAmount.toLocaleString()}–{selectedProduct.maximumLoanAmount.toLocaleString()} · {selectedProduct.tenureMin}–{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLocaleLowerCase()}</p>}
+                {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TSh {selectedProduct.minimumLoanAmount.toLocaleString()}ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“{selectedProduct.maximumLoanAmount.toLocaleString()} Ãƒâ€šÃ‚Â· {selectedProduct.tenureMin}ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLocaleLowerCase()}</p>}
                 <label><span className="required-label-text">Principal Amount (TSh) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
                 <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Tenure period</span>
@@ -743,27 +743,27 @@ export default function LoanApplicationsPage() {
                   />
                 </div>
                 {Number(principalAmount) > 0 && Number(tenure) > 0 && (
-                  <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
+                  <div className="loan-application-schedule client-detail-table-panel" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
                     <h4>Repayment Schedule</h4>
                     <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-small)' }}>
-                        <thead><tr><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>#</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Due Date</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Principal (TSh)</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Interest (TSh)</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Amount (TSh)</th></tr></thead>
+                      <table>
+                        <thead><tr><th >#</th><th >Due Date</th><th >Principal (TSh)</th><th >Interest (TSh)</th><th >Amount (TSh)</th></tr></thead>
                         <tbody>
                           {schedule.rows.map((r) => (
                             <tr key={r.idx}>
-                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.idx}</td>
-                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.dueDate}</td>
-                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td >{r.idx}</td>
+                              <td >{r.dueDate}</td>
+                              <td >{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td >{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td >{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           ))}
                           <tr>
-                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>Total</td>
-                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>-</td>
-                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td >Total</td>
+                            <td >-</td>
+                            <td >{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td >{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td >{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         </tbody>
                       </table>
@@ -850,7 +850,7 @@ export default function LoanApplicationsPage() {
                 <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
-              {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}
+              {formOptionsLoading && <LoadingState label="Loading clients and loan productsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦" />}
               {formOptionsError && <ErrorState message={formOptionsError} onRetry={() => void loadFormOptions()} />}
               {formError && <p className="form-error" role="alert">{formError}</p>}
             </form>
@@ -862,7 +862,7 @@ export default function LoanApplicationsPage() {
               <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
             ) : (
               <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
-                {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save application'}
+                {saving ? <><span className="ui-spinner" aria-hidden="true" /> SavingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</> : 'Save application'}
               </ActionButton>
             )}
           </footer>
