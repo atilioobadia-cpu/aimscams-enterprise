@@ -2484,6 +2484,54 @@ app.MapDelete("/api/access/loan-applications/{id:guid}/collaterals/{collateralId
     return Results.NoContent();
 }).RequireAuthorization();
 
+app.MapPut("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:guid}", async (HttpContext context, Guid id, Guid collateralId, [FromBody] LoanApplicationCollateral input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var existing = await db.LoanApplicationCollaterals.FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (existing is null) return Results.NotFound();
+    if (!string.IsNullOrWhiteSpace(input.AssetName)) existing.AssetName = input.AssetName;
+    if (!string.IsNullOrWhiteSpace(input.Type)) existing.Type = input.Type;
+    existing.CurrentValuation = input.CurrentValuation;
+    existing.BlockAmount = input.BlockAmount;
+    existing.Comment = input.Comment;
+    if (input.Document is not null) existing.Document = input.Document;
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(existing);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:guid}/document/upload", async (HttpContext context, Guid id, Guid collateralId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var collateral = await db.LoanApplicationCollaterals.FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (collateral is null) return Results.NotFound();
+    var form = await context.Request.ReadFormAsync(cancellationToken);
+    var file = form.Files.GetFile("file");
+    if (file is null || file.Length == 0) return Results.BadRequest(new { message = "A file is required." });
+    using var ms = new MemoryStream();
+    await file.CopyToAsync(ms, cancellationToken);
+    collateral.DocumentFileName = file.FileName;
+    collateral.DocumentContentType = file.ContentType;
+    collateral.DocumentData = ms.ToArray();
+    if (string.IsNullOrWhiteSpace(collateral.Document)) collateral.Document = file.FileName;
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(new { collateral.Id, collateral.DocumentFileName, collateral.Document });
+}).RequireAuthorization().DisableAntiforgery();
+
+app.MapGet("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:guid}/document/download", async (HttpContext context, Guid id, Guid collateralId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var collateral = await db.LoanApplicationCollaterals.AsNoTracking().FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (collateral is null || collateral.DocumentData is null) return Results.NotFound();
+    return Results.File(collateral.DocumentData, collateral.DocumentContentType ?? "application/octet-stream", collateral.DocumentFileName ?? "document");
+}).RequireAuthorization();
+
 app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, LoanAccountService loans, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.approve", cancellationToken);

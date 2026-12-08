@@ -792,6 +792,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<string>("Document")
                         .HasColumnType("text");
 
+                    b.Property<string>("DocumentContentType")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("DocumentData")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("DocumentFileName")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 

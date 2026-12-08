@@ -28,4 +28,7 @@ public sealed class LoanApplicationCollateral
     public decimal BlockAmount { get; set; }
     public string? Comment { get; set; }
     public string? Document { get; set; }
+    public string? DocumentFileName { get; set; }
+    public string? DocumentContentType { get; set; }
+    public byte[]? DocumentData { get; set; }
 }

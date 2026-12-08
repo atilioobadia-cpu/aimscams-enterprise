@@ -177,7 +177,11 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [collateralValuation, setCollateralValuation] = useState('0');
   const [collateralBlockAmount, setCollateralBlockAmount] = useState('0');
   const [collateralComment, setCollateralComment] = useState('');
-  const [collateralDocument, setCollateralDocument] = useState('');  // Loan documents
+  const [collateralDocument, setCollateralDocument] = useState('');
+  const [collateralId, setCollateralId] = useState('');
+  const [collateralDocumentFileName, setCollateralDocumentFileName] = useState('');
+  const [collateralDocumentFile, setCollateralDocumentFile] = useState<File | null>(null);
+  const [collateralDocumentInputKey, setCollateralDocumentInputKey] = useState(0);  // Loan documents
   const [loanDocType, setLoanDocType] = useState('');
   const [loanDocuments, setLoanDocuments] = useState<LoanDocumentRow[]>([]);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
@@ -398,7 +402,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           }));
         }
         if (collateralRes?.ok) {
-          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string }>;
+          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string; id?: string; documentFileName?: string }>;
           const collateral = savedCollaterals[0];
           if (collateral) {
             setCollateralOther(true);
@@ -408,6 +412,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             setCollateralBlockAmount(String(collateral.blockAmount ?? 0));
             setCollateralComment(collateral.comment ?? '');
             setCollateralDocument(collateral.document ?? '');
+            setCollateralId(collateral.id ?? '');
+            setCollateralDocumentFileName(collateral.documentFileName ?? '');
           }
         }
         if (documentRes?.ok) {
@@ -476,27 +482,32 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       setFormError('Fill all mandatory collateral fields before continuing.');
       return;
     }
+    if (step === 6 && loanDocuments.length === 0) {
+      setFormError('Upload at least one loan document before continuing.');
+      return;
+    }
     setStep((current) => Math.min(current + 1, sections.length - 1));
   }
 
   async function syncGuarantorsAndCollaterals(applicationId: string) {
     const headers = { 'Content-Type': 'application/json', ...(await csrfHeaders()) };
     if (editId) {
-      const [existingGuarantors, existingCollaterals] = await Promise.all([
-        fetch(`/api/access/loan-applications/${applicationId}/guarantors`, { credentials: 'include' })
-          .then((res) => (res.ok ? res.json() : [])).catch(() => []),
-        fetch(`/api/access/loan-applications/${applicationId}/collaterals`, { credentials: 'include' })
-          .then((res) => (res.ok ? res.json() : [])).catch(() => []),
-      ]);
+      const existingGuarantors = await fetch(`/api/access/loan-applications/${applicationId}/guarantors`, { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : [])).catch(() => []);
       for (const guarantor of existingGuarantors as Array<{ id: string }>) {
         await fetch(`/api/access/loan-applications/${applicationId}/guarantors/${guarantor.id}`, {
           method: 'DELETE', credentials: 'include', headers: await csrfHeaders(),
         }).catch(() => {});
       }
-      for (const collateral of existingCollaterals as Array<{ id: string }>) {
-        await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${collateral.id}`, {
-          method: 'DELETE', credentials: 'include', headers: await csrfHeaders(),
-        }).catch(() => {});
+      const existingCollaterals = await fetch(`/api/access/loan-applications/${applicationId}/collaterals`, { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : [])).catch(() => []);
+      if (!collateralOther) {
+        for (const collateral of existingCollaterals as Array<{ id: string }>) {
+          await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${collateral.id}`, {
+            method: 'DELETE', credentials: 'include', headers: await csrfHeaders(),
+          }).catch(() => {});
+        }
+        setCollateralId('');
       }
     }
     for (const guarantor of guarantors) {
@@ -515,19 +526,38 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       }).catch(() => {});
     }
     if (collateralOther) {
-      await fetch(`/api/access/loan-applications/${applicationId}/collaterals`, {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: JSON.stringify({
-          assetName: collateralAssetName,
-          type: collateralAssetType,
-          currentValuation: Number(collateralValuation) || 0,
-          blockAmount: Number(collateralBlockAmount) || 0,
-          comment: collateralComment || null,
-          document: collateralDocument || null,
-        }),
-      }).catch(() => {});
+      let targetCollateralId = collateralId;
+      const collateralBody = JSON.stringify({
+        assetName: collateralAssetName,
+        type: collateralAssetType,
+        currentValuation: Number(collateralValuation) || 0,
+        blockAmount: Number(collateralBlockAmount) || 0,
+        comment: collateralComment || null,
+        document: collateralDocument || null,
+      });
+      if (editId && targetCollateralId) {
+        await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${targetCollateralId}`, {
+          method: 'PUT', credentials: 'include', headers, body: collateralBody,
+        }).catch(() => {});
+      } else {
+        const res = await fetch(`/api/access/loan-applications/${applicationId}/collaterals`, {
+          method: 'POST', credentials: 'include', headers, body: collateralBody,
+        }).catch(() => null);
+        if (res?.ok) {
+          const created = await res.json().catch(() => ({}));
+          targetCollateralId = created?.id ?? targetCollateralId;
+          if (targetCollateralId) setCollateralId(targetCollateralId);
+        }
+      }
+      if (collateralDocumentFile && targetCollateralId) {
+        const form = new FormData();
+        form.append('file', collateralDocumentFile);
+        await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${targetCollateralId}/document/upload`, {
+          method: 'POST', credentials: 'include', headers: { ...(await csrfHeaders()) }, body: form,
+        }).catch(() => null);
+        setCollateralDocumentFile(null);
+        setCollateralDocumentInputKey((current) => current + 1);
+      }
     }
   }
 
@@ -732,7 +762,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue(''); setGuarantors([]); setAddingGuarantorType(null); setGuarantors([]); setAddingGuarantorType(null);
-    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument('');
+    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralId(''); setCollateralDocumentFileName(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey(0);
     setLoanDocType('');
     setLoanDocuments([]);
     setDocumentFile(null);
@@ -1212,7 +1242,17 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     <label><span>Current Valuation <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralValuation} onChange={(e) => setCollateralValuation(e.target.value)} /></label>
                     <label><span>Block Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralBlockAmount} onChange={(e) => setCollateralBlockAmount(e.target.value)} /></label>
                     <label><span>Comment <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralComment} onChange={(e) => setCollateralComment(e.target.value)} /></label>
-                    <label><span>Document</span><input value={collateralDocument} onChange={(e) => setCollateralDocument(e.target.value)} /></label>
+                    <label><span>Document</span>
+                      <input key={collateralDocumentInputKey} type="file" accept="application/pdf" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
+                    </label>
+                    {collateralDocumentFileName && collateralId && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <a href={`/api/access/loan-applications/${editId}/collaterals/${collateralId}/document/download`} target="_blank" rel="noreferrer">
+                          Download current document: {collateralDocumentFileName}
+                        </a>
+                      </div>
+                    )}
+                    {collateralDocumentFile && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Selected: {collateralDocumentFile.name}</p>}
                   </>
                 )}
               </fieldset>
