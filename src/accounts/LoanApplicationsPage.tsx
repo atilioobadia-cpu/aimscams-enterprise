@@ -654,6 +654,25 @@ export default function LoanApplicationsPage() {
             <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
           </div>
           <div className="loan-application-body">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', padding: 'var(--space-2) 0', marginBottom: 'var(--space-2)' }}>
+              {sections.map((s, i) => (
+                <div key={s} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+                  {i > 0 && <div style={{ position: 'absolute', top: '12px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
+                  <div style={{
+                    width: '24px', height: '24px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: `2px solid ${i === step ? 'var(--color-blue, #006da3)' : i < step ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
+                    background: i < step ? 'var(--color-text-muted)' : 'var(--color-surface)',
+                    color: i < step ? '#fff' : 'var(--color-text-muted)',
+                    fontWeight: 700, fontSize: '11px', zIndex: 1, position: 'relative',
+                  }}>
+                    {i < step ? '\u2713' : i + 1}
+                  </div>
+                  <div style={{ marginTop: '4px', fontSize: '10px', textAlign: 'center', fontWeight: i === step ? 700 : 400, color: i === step ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
+                    {s}
+                  </div>
+                </div>
+              ))}
+            </div>
             <form id="loan-application-form" onSubmit={handleSubmit}>
               <fieldset className="loan-application-fields" hidden={step < 0}>
                 <legend>Application details</legend>
@@ -705,10 +724,10 @@ export default function LoanApplicationsPage() {
                 </div>
                 <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} readOnly={Boolean(selectedProduct)} required /></label>
                 <div className="loan-application-field"><span>Interest rate period</span>
-                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} disabled={!selectedProduct} />
+                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} disabled={true} />
                 </div>
                 <div className="loan-application-field"><span>Interest calculation method</span>
-                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled={!selectedProduct} />
+                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled={true} />
                 </div>
                 <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} readOnly={Boolean(selectedProduct)} /></label>
                 <div className="loan-application-field"><span>Installment start date</span>
@@ -723,42 +742,42 @@ export default function LoanApplicationsPage() {
                     disabled={!selectedProduct}
                   />
                 </div>
-              </fieldset>
-
-              {Number(principalAmount) > 0 && Number(tenure) > 0 && (
-                <div className="loan-application-schedule" style={{ marginTop: 'var(--space-3)' }}>
-                  <h4>Repayment Schedule</h4>
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className="loan-applications-table">
-                      <thead><tr><th>#</th><th>Due Date</th><th>Principal (TSh)</th><th>Interest (TSh)</th><th>Amount (TSh)</th></tr></thead>
-                      <tbody>
-                        {schedule.rows.map((r) => (
-                          <tr key={r.idx}>
-                            <td>{r.idx}</td>
-                            <td>{r.dueDate}</td>
-                            <td>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                {Number(principalAmount) > 0 && Number(tenure) > 0 && (
+                  <div className="loan-application-schedule" style={{ marginTop: 'var(--space-3)' }}>
+                    <h4>Repayment Schedule</h4>
+                    <div style={{ overflowX: 'auto' }}>
+                      <table className="loan-applications-table">
+                        <thead><tr><th>#</th><th>Due Date</th><th>Principal (TSh)</th><th>Interest (TSh)</th><th>Amount (TSh)</th></tr></thead>
+                        <tbody>
+                          {schedule.rows.map((r) => (
+                            <tr key={r.idx}>
+                              <td>{r.idx}</td>
+                              <td>{r.dueDate}</td>
+                              <td>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            </tr>
+                          ))}
+                          <tr>
+                            <td>Total</td>
+                            <td>-</td>
+                            <td>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
-                        ))}
-                        <tr>
-                          <td>Total</td>
-                          <td>-</td>
-                          <td>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                          <td>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                          <td>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        </tr>
-                      </tbody>
-                    </table>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', marginTop: 'var(--space-2)', padding: 'var(--space-2)', background: 'var(--color-surface-3)' }}>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Monthly payment:</div><div>{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Over {Number(tenure)} payments:</div><div>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total interest:</div><div>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pay-off Date:</div><div>{schedule.payOffDate}</div></div>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', marginTop: 'var(--space-2)', padding: 'var(--space-2)', background: 'var(--color-surface-3)' }}>
-                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Monthly payment:</div><div>{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Over {Number(tenure)} payments:</div><div>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total interest:</div><div>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pay-off Date:</div><div>{schedule.payOffDate}</div></div>
-                  </div>
-                </div>
-              )}
+                )}
+
+              </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step < 1}>
                 <legend>Additional details</legend>
