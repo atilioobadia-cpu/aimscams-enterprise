@@ -12,7 +12,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { deleteBranch, listBranches, type Branch } from './branches';
 import { Modal } from '../ui/Modal';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import './branches.css';
 
 type BranchStatusFilter = '' | 'open' | 'closed';
@@ -179,7 +179,11 @@ function BranchActionsMenu({
 
 export default function BranchListPage() {
   const { navigate } = useRouter();
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const { can } = useAuth();
   const canCreate = can('settings.branch.create');
   const canEdit = can('settings.branch.edit');

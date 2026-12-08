@@ -51,6 +51,8 @@ test('editing a role submits the selected permissions', async ({ page }) => {
   await page.getByRole('button', { name: 'Permissions' }).click();
   await page.getByLabel('Client: Read').check();
   await page.getByRole('button', { name: 'Save' }).click();
+  await page.locator('dialog.notify-dialog').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Yes', exact: true }).click();
 
   await expect.poll(() => saved).not.toBeNull();
   expect(saved?.permissions).toContain('clients.view');
@@ -120,6 +122,9 @@ test('the user editor submits assigned roles when saving', async ({ page }) => {
   await editor.getByRole('textbox', { name: 'Phone Number' }).fill('123456789');
   await editor.getByLabel('Admin', { exact: true }).check();
   await editor.getByRole('button', { name: 'Save' }).click();
+  await page.locator('dialog.notify-dialog').waitFor({ state: 'visible' });
+  await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+  await page.waitForTimeout(2000);
 
   await expect.poll(() => saved).not.toBeNull();
   expect(saved?.roleNames).toEqual(['Admin']);

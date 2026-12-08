@@ -7,7 +7,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
 import { DatePicker } from '../ui/DatePicker';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import {
   createBranch,
   draftFromBranch,
@@ -39,7 +39,11 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
   const editing = Boolean(branchId);
   const { can } = useAuth();
   const { navigate } = useRouter();
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
 
   const [branch, setBranch] = useState<Branch | null>(null);
   const [draft, setDraft] = useState<BranchDraft>(() => emptyDraft(false));

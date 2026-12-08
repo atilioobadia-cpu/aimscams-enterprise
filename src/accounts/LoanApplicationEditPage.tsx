@@ -4,7 +4,7 @@ import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
 import { downloadLoanApplicationPdf } from '../ui/downloadLoanApplicationPdf';
 import '../settings/branches.css';
@@ -63,7 +63,11 @@ type LoanApplicationEditPageProps = { applicationId?: string; onClose?: () => vo
 
 export default function LoanApplicationEditPage({ applicationId, onClose }: LoanApplicationEditPageProps) {
   const close = () => { if (onClose) onClose(); else window.history.back(); };
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const { navigate } = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [loading, setLoading] = useState(true);
@@ -197,6 +201,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   async function changeApplicationStatus(action: 'approve' | 'reject') {
     if (!applicationId) return;
+    const ok = await notify.confirm({
+      title: action === 'approve' ? 'Approve this stage?' : 'Reject this application?',
+      message: `Loan application ${applicationId}.${action === 'reject' ? ' This cannot be undone.' : ''}`,
+      destructive: action === 'reject',
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/access/loan-applications/${applicationId}/${action}`, {
         method: 'POST',
@@ -609,7 +619,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <h3>Application details</h3>
               <div className="client-detail-table-panel">
                 <table>
-                  <thead><tr><th>Purpose</th><th>Description</th><th>Economic sector</th><th>Debt capacity</th><th>Grace period</th><th>Interest method</th><th>Payment destination</th><th>Has guarantor</th><th>Has collateral</th><th>Insider relationship</th><th>Remarks</th></tr></thead>
+                  <thead><tr><th>Purpose</th><th>Description</th><th>Economic sector</th><th>Debt capacity</th><th>Grace period</th><th>Interest method</th><th>Payment destination</th><th>Has guarantor</th><th>Has collateral</th><th>Insider relationship</th><th>Remarks</th><th>Created</th></tr></thead>
                   <tbody><tr>
                     <td>{display(data.purpose)}</td>
                     <td>{display(data.description)}</td>
@@ -622,6 +632,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     <td>{data.hasCollateral ? 'Yes' : 'No'}</td>
                     <td>{display(data.insiderRelationship)}</td>
                     <td>{display(data.remarks)}</td>
+                    <td>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : 'N/A'}</td>
                   </tr></tbody>
                 </table>
               </div>

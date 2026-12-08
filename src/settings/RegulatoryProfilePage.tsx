@@ -5,7 +5,7 @@ import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import './branches.css';
 
 type RequiredAttribute = { code: string; label: string };
@@ -33,7 +33,11 @@ const blankDraft: EvidenceDraft = { value: '', evidenceTitle: '', evidenceRefere
 
 export default function RegulatoryProfilePage() {
   const { can } = useAuth();
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [profile, setProfile] = useState<RegulatoryProfile | null>(null);
   const [drafts, setDrafts] = useState<Record<string, EvidenceDraft>>({});
   const [loading, setLoading] = useState(true);

@@ -11,7 +11,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { SearchableSelect } from '../ui/SearchableSelect';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
 
@@ -46,7 +46,11 @@ const OPENING_HOURS = ['Inside Opening Hours Only', 'Any Time'];
 const BACKDATED_OPTIONS = ['Today', 'Within X days', 'Current month', 'Current year', 'All time'];
 
 export default function UserManagementPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [users, setUsers] = useState<UserView[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');

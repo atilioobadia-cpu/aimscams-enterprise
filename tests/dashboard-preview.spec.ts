@@ -40,18 +40,14 @@ test('dashboard renders clean layout without banned text', async ({ page }, test
   await expect(page.locator('.dashboard-metric-card')).toHaveCount(4);
 
   await page.getByRole('tab', { name: 'Members' }).click();
-  await expect(page.getByRole('heading', { name: 'Members Growth (Cumulative)' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'New vs Recurring Members' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Registered Users Over Time' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Churned Members by Gender' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Member Growth' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Member Activity' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Loan Participation' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Loans' }).click();
-  await expect(page.getByRole('heading', { name: 'Disbursements by Product' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Loan Application Stages' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Loan Disbursement Trends' })).toBeVisible();
-  const trendPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Loan Disbursement Trends' }) });
-  await expect(trendPanel).toContainText('No trend data');
-  await expect(page.getByRole('heading', { name: 'Loan Product Insights' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Defaults by Loan Product' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Portfolio at Risk (PAR)' })).toBeVisible();
 
   expect(errors).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-clean.png'), fullPage: true });
@@ -96,11 +92,10 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Principal in arrears' }).locator('.dashboard-metric-value')).toHaveText('TZS 1,234,567');
 
   await page.getByRole('tab', { name: 'Members' }).click();
-  const memberChart = page.getByRole('img', { name: 'Registered Users Over Time chart' });
+  const memberChart = page.getByRole('img', { name: 'Member Growth chart' });
   await expect(memberChart).toBeVisible();
   await expect(memberChart.locator('text.dashboard-chart-axis-label')).toHaveText(['12', '8', '4', '0']);
-  await expect(page.getByRole('heading', { name: 'New vs Recurring Members' })).toBeVisible();
-  await expect(page.locator('.dashboard-chart-panel').filter({ has: page.getByRole('heading', { name: 'New vs Recurring Members' }) })).toContainText('No chart data');
+  await expect(page.getByRole('heading', { name: 'Member Growth' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Loans' }).click();
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Loans disbursed' }).locator('.dashboard-metric-value')).toHaveText('3');

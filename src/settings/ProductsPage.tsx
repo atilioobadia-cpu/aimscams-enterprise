@@ -14,7 +14,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import { LoanProvisioningWorkspace } from './LoanProvisioningWorkspace';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
@@ -808,7 +808,11 @@ function SavingsProductTab({ permissions, onCreate }: { permissions: ProductPerm
 
 function InterestRateTab({ permissions }: { permissions: ProductPermissions }) {
   const register = useProductRegister<any>('/api/settings/interest-rates', 'Interest rates', 'interest rate');
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [dialog, setDialog] = useState<RecordDialogState<any> | null>(null);
   const [saving, setSaving] = useState(false);
   const columns: Column<any>[] = [
@@ -927,7 +931,11 @@ function InterestRateTab({ permissions }: { permissions: ProductPermissions }) {
 }
 
 function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const register = useProductRegister<any>('/api/settings/charges', 'Charges', 'fee or penalty');
   const [dialog, setDialog] = useState<RecordDialogState<ProductRow> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -1098,7 +1106,11 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
 }
 
 function useProductDelete(endpoint: string, label: string, onDeleted: () => Promise<void> | void) {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [pending, setPending] = useState<{ id: string; name: string } | null>(null);
   const [saving, setSaving] = useState(false);
 

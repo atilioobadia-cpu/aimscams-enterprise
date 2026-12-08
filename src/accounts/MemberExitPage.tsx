@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Client = { id: string; fullName: string; referenceNo: string; status: string; memberNo: string };
 
 export default function MemberExitPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [clients, setClients] = useState<Client[]>([]);
   const [selected, setSelected] = useState('');
   const [reason, setReason] = useState('');
@@ -41,6 +45,8 @@ export default function MemberExitPage() {
   const submit = async () => {
     if (!selected) { show('Select a member.', 'error'); return; }
     if ((action === 'exit' || action === 'suspend') && !reason.trim()) { show('Reason is required.', 'error'); return; }
+    const ok = await notify.confirm({ title: `${action === 'exit' ? 'Exit' : action === 'suspend' ? 'Suspend' : 'Reactivate'} this member?`, message: `Member ${selected}. ${action === 'exit' || action === 'suspend' ? 'This cannot be undone.' : ''}`, destructive: action === 'exit' || action === 'suspend' });
+    if (!ok) return;
     setSubmitting(true);
     try {
       const url = action === 'exit' ? `/api/clients/${selected}/exit`

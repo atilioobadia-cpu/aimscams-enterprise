@@ -41,7 +41,7 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
   for (const ledger of ledgers) {
     const parent = nodes.get(ledger.groupId);
     if (!parent) continue;
-    const opening = ledger.openingBalanceMinorUnits == null ? '—' : `TSh ${(ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr'}`;
+    const opening = ledger.openingBalanceMinorUnits == null ? '—' : `TZS ${(ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr'}`;
     parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: '—', children: [] });
   }
 
@@ -259,8 +259,8 @@ async function repairHierarchy() {
             <span>Account Name</span>
             <span>Code</span>
             <span>Type</span>
-            <span>O/P Balance (TSh)</span>
-            <span>C/L Balance (TSh)</span>
+            <span>O/P Balance (TZS)</span>
+            <span>C/L Balance (TZS)</span>
             <span>Actions</span>
           </div>
           {tree.length === 0 ? <EmptyState title="No chart accounts are configured." description="Groups and ledger accounts will appear here when configured in the backend." /> : tree.map((node) => (

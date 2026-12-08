@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Guarantor = { id: string; loanAccountId: string; guarantorClientId: string; guarantorName: string; relationship: string; exposureMinorUnits: number };
 
 export default function GuarantorCollateralPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [guarantors, setGuarantors] = useState<Guarantor[]>([]);
   const [loanId, setLoanId] = useState('');
   const [guarantorClientId, setGuarantorClientId] = useState('');
@@ -41,6 +45,8 @@ export default function GuarantorCollateralPage() {
 
   const add = async () => {
     if (!loanId || !guarantorClientId) { show('Select loan and guarantor.', 'error'); return; }
+    const ok = await notify.confirm({ title: 'Add this guarantor?', message: 'The guarantor will be linked to the loan.', destructive: false });
+    if (!ok) return;
     setSubmitting(true);
     try {
       const res = await fetch(`/api/access/loan-accounts/${loanId}/guarantors?guarantorClientId=${guarantorClientId}&amountMinorUnits=0`, {

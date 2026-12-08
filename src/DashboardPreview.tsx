@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, Banknote, CircleAlert, RefreshCw, UserCheck, UserPlus, Users, WalletCards, TriangleAlert, UserRound, TrendingUp, UserMinus } from 'lucide-react';
+import { Activity, Banknote, CircleAlert, RefreshCw, UserCheck, UserPlus, Users, WalletCards, TriangleAlert, UserRound } from 'lucide-react';
 import { apiGet, isApiError } from './api/client';
 import { ErrorState, ForbiddenState, LoadingState } from './ui/States';
 import { PageTabs } from './ui/PageTabs';
@@ -86,38 +86,23 @@ const viewsContent: Record<View, ViewContent> = {
     metrics: [
       { key: 'activeMembers', label: 'Active members', icon: UserCheck },
       { key: 'newMembersThisMonth', label: 'New members this month', icon: UserPlus },
-      { key: undefined, label: 'Growth rate', icon: TrendingUp },
-      { key: undefined, label: 'Active youth members', icon: UserRound },
-      { key: undefined, label: 'Inactive over 90 days', icon: UserMinus },
-      { key: undefined, label: 'Average savings', icon: WalletCards },
       { key: 'membersWithActiveLoans', label: 'Members with active loans', icon: Banknote },
     ],
     charts: [
-      { title: 'Members Growth (Cumulative)', chartKind: 'line' },
-      { title: 'New vs Recurring Members', chartKind: 'bar' },
-      { key: 'memberGrowth', title: 'Registered Users Over Time', full: true },
-      { title: 'Churned Users Over Time', full: true, chartKind: 'line' },
-      { title: 'Members by Gender', chartKind: 'bar' },
-      { title: 'Members by Age Bands', chartKind: 'bar' },
-      { title: 'Members by Disability Status', chartKind: 'bar' },
-      { title: 'Members by Impairment Type', chartKind: 'bar' },
-      { table: 'churnedMembersByGender', title: 'Churned Members by Gender', full: true },
+      { key: 'memberGrowth', title: 'Member Growth', full: true },
+      { key: 'memberActivity', title: 'Member Activity' },
+      { key: 'loanParticipation', title: 'Loan Participation' },
     ],
   },
   Loans: {
     metrics: [
       { key: 'loansDisbursed', label: 'Loans disbursed', icon: Banknote },
       { key: 'amountDisbursedMinor', label: 'Amount disbursed', icon: Activity },
-      { key: undefined, label: 'Total defaults', icon: TriangleAlert },
     ],
     charts: [
-      { key: 'loanDisbursementsByProduct', title: 'Disbursements by Product' },
-      { key: 'loanApplicationsByStage', title: 'Loan Application Stages' },
       { key: 'loanDisbursementTrends', title: 'Loan Disbursement Trends', full: true },
-      { table: 'loanProductInsights', title: 'Loan Product Insights', full: true },
-      { table: 'loanParSummary', title: 'Loan PAR Summary', full: true },
-      { table: 'loanLossRatios', title: 'Loan Loss Ratios', full: true },
-      { table: 'loanGuarantorExposure', title: 'Loan Guarantor Exposure', full: true },
+      { key: 'defaultsByLoanProduct', title: 'Defaults by Loan Product' },
+      { key: 'portfolioAtRisk', title: 'Portfolio at Risk (PAR)' },
     ],
   },
 };
@@ -276,7 +261,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
       <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
-          <div className="dashboard-chart-empty" role="status" aria-label={noTrend ? undefined : '0 records'}>
+          <div className="dashboard-chart-empty" role="status" aria-label={noTrend ? undefined : 'No data'}>
             <strong>{noTrend ? 'No trend data' : '0'}</strong>
           </div>
         </div>

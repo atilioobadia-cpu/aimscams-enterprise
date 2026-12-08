@@ -24,7 +24,7 @@ import './requests-page.css';
 import './transaction-workflow.css';
 
 const ALL_COLUMNS = [
-  'Created', 'Transaction number', 'Type', 'Amount (TSh minor units)',
+  'Created', 'Transaction number', 'Type', 'Amount (TZS minor units)',
   'Status', 'Requester', 'Reference', 'Actions',
 ] as const;
 
@@ -68,7 +68,7 @@ export default function RequestsPage() {
       case 'Created': return formatDateTime(row.createdAt);
       case 'Transaction number': return row.number;
       case 'Type': return row.type;
-      case 'Amount (TSh minor units)': return formatMinorUnits(row.amountMinorUnits);
+      case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
       case 'Requester': return row.makerUserId || '—';
       case 'Reference': return row.reference || '—';

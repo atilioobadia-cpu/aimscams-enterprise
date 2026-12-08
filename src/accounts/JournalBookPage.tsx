@@ -12,8 +12,8 @@ export default function JournalBookPage() {
       'Posting date',
       'Ledger code',
       'Ledger name',
-      'Debit (TSh minor units)',
-      'Credit (TSh minor units)',
+      'Debit (TZS minor units)',
+      'Credit (TZS minor units)',
       'Memo',
     ]}
     columnFields={{
@@ -23,8 +23,8 @@ export default function JournalBookPage() {
       'Posting date': 'postingDate',
       'Ledger code': 'ledgerCode',
       'Ledger name': 'ledgerName',
-      'Debit (TSh minor units)': 'debitMinorUnits',
-      'Credit (TSh minor units)': 'creditMinorUnits',
+      'Debit (TZS minor units)': 'debitMinorUnits',
+      'Credit (TZS minor units)': 'creditMinorUnits',
       Memo: 'memo',
     }}
     dateField="postingDate"

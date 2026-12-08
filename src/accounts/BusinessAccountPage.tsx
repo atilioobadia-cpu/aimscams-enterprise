@@ -9,11 +9,11 @@ import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './business-account-page.css';
 
-const collectionColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TSh)', 'Actions'] as const;
-const quickLoanColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TSh)', 'Actions'] as const;
-const expenditureColumns = ['Timestamp', 'Transaction ID', 'Status', 'Type', 'Client/Member', 'Description', 'Amount (TSh)', 'Actions'] as const;
-const transactionColumns = ['Timestamp', 'Transaction ID', 'Status', 'Type', 'Description', 'Amount (TSh)', 'Actions'] as const;
-const invoiceColumns = ['Invoice Date', 'Invoice Id', 'Invoice Number', 'Name', 'Status', 'Duration', 'Created At', 'Invoice Amount (TSh)', 'Discount (TSh)', 'Action'] as const;
+const collectionColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TZS)', 'Actions'] as const;
+const quickLoanColumns = ['Timestamp', 'Transaction Id', 'Status', 'Settlement', 'Type', 'Description', 'Amount (TZS)', 'Actions'] as const;
+const expenditureColumns = ['Timestamp', 'Transaction ID', 'Status', 'Type', 'Client/Member', 'Description', 'Amount (TZS)', 'Actions'] as const;
+const transactionColumns = ['Timestamp', 'Transaction ID', 'Status', 'Type', 'Description', 'Amount (TZS)', 'Actions'] as const;
+const invoiceColumns = ['Invoice Date', 'Invoice Id', 'Invoice Number', 'Name', 'Status', 'Duration', 'Created At', 'Invoice Amount (TZS)', 'Discount (TZS)', 'Action'] as const;
 
 export default function BusinessAccountPage() {
   const [tab, setTab] = useState<'collection' | 'quickloan' | 'expenditure' | 'transactions' | 'feesettings' | 'invoices'>('collection');
@@ -67,8 +67,8 @@ export default function BusinessAccountPage() {
         <div style={{ padding: 'var(--space-3) var(--space-4)', borderBottom: '1px solid var(--color-border)' }}>
           <div style={{ display: 'flex', gap: 'var(--space-4)', flexWrap: 'wrap', marginBottom: 'var(--space-2)' }}>
             <span>Account ID: <strong>—</strong></span>
-            <span>Fees wallet (TSh): <strong>—</strong></span>
-            <span>Due amount (TSh): <strong>—</strong></span>
+            <span>Fees wallet (TZS): <strong>—</strong></span>
+            <span>Due amount (TZS): <strong>—</strong></span>
             <span>Status: <strong>—</strong></span>
           </div>
         </div>

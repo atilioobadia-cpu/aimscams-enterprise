@@ -135,7 +135,6 @@ import { RouterProvider, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
-import { ToastProvider } from './ui/Toast';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 
 /**
@@ -404,9 +403,7 @@ export default function App() {
   return (
     <RouterProvider>
       <AuthProvider>
-        <ToastProvider>
-          <AppRoutes />
-        </ToastProvider>
+        <AppRoutes />
       </AuthProvider>
     </RouterProvider>
   );

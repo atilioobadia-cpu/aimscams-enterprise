@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Classification = { id: string; loanAccountId: string; asOfDate: string; overdueDays: number; classification: string; classifiedAt: string };
 
 export default function ArrearsClassificationPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [records, setRecords] = useState<Classification[]>([]);
   const [loading, setLoading] = useState(true);
   const [classifying, setClassifying] = useState(false);
@@ -36,6 +40,8 @@ export default function ArrearsClassificationPage() {
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
 
   const classify = async () => {
+    const ok = await notify.confirm({ title: 'Run arrears classification?', message: 'This will classify loans into arrears buckets.', destructive: false });
+    if (!ok) return;
     setClassifying(true);
     try {
       const res = await fetch('/api/accounting/arrears-classification/run', { method: 'POST', credentials: 'include' });

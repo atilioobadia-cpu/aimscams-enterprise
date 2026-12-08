@@ -168,20 +168,20 @@ export default function ReconciliationReportPage() {
     columns={[
       'Ledger code',
       'Ledger name',
-      'Debit (TSh minor units)',
-      'Credit (TSh minor units)',
-      'Net (TSh minor units)',
-      'Journal net (TSh minor units)',
-      'Variance (TSh minor units)',
+      'Debit (TZS minor units)',
+      'Credit (TZS minor units)',
+      'Net (TZS minor units)',
+      'Journal net (TZS minor units)',
+      'Variance (TZS minor units)',
     ]}
     columnFields={{
       'Ledger code': 'ledgerCode',
       'Ledger name': 'ledgerName',
-      'Debit (TSh minor units)': 'debitMinorUnits',
-      'Credit (TSh minor units)': 'creditMinorUnits',
-      'Net (TSh minor units)': 'netMinorUnits',
-      'Journal net (TSh minor units)': 'journalNetMinorUnits',
-      'Variance (TSh minor units)': 'varianceMinorUnits',
+      'Debit (TZS minor units)': 'debitMinorUnits',
+      'Credit (TZS minor units)': 'creditMinorUnits',
+      'Net (TZS minor units)': 'netMinorUnits',
+      'Journal net (TZS minor units)': 'journalNetMinorUnits',
+      'Variance (TZS minor units)': 'varianceMinorUnits',
     }}
     />
   </>;

@@ -3,7 +3,6 @@ import './staff-access.css';
 import { clearCsrfToken, csrfHeaders } from './api/csrf';
 import { useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
-import { useToast } from './ui/Toast';
 
 const API_BASE = '';
 
@@ -12,7 +11,6 @@ type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password';
 export default function StaffAccess() {
   const { refresh } = useAuth();
   const { navigate } = useRouter();
-  const { show: showToast } = useToast();
   const [step, setStep] = useState<Step>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -178,25 +176,21 @@ export default function StaffAccess() {
       if (res.status === 429) {
         const message = 'Please wait before requesting another code.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       if (res.status === 404) {
         const message = 'This email is not associated with any account.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       if (res.status === 503) {
         const message = 'Email could not be sent. Contact support.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       if (!res.ok) {
         const message = 'Unable to resend the code.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       setChallengeId(data.challengeId);
@@ -206,11 +200,9 @@ export default function StaffAccess() {
         ? 'If the account is eligible, a new password reset code will arrive by email.'
         : 'A new sign-in code has been requested.';
       setInfo(message);
-      showToast(message, 'info');
     } catch {
       const message = 'Unable to connect to the server.';
       setError(message);
-      showToast(message, 'error');
     } finally {
       setLoading(false);
       setLoadingMessage('');
@@ -233,39 +225,33 @@ export default function StaffAccess() {
       if (res.status === 429) {
         const message = 'Too many requests. Please wait and try again.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       if (res.status === 404) {
         const message = 'This email is not associated with any account.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       if (res.status === 503) {
         const message = 'Email could not be sent. Contact support.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const message = 'Unable to start password recovery.';
         setError(message);
-        showToast(message, 'error');
         return;
       }
       setChallengeId(data?.challengeId ?? '');
       const message = 'If the account is eligible, a password reset code will arrive by email.';
       setInfo(message);
-      showToast(message, 'info');
       setCode('');
       setOtpSeconds(180);
       setStep('reset-verify');
     } catch {
       const message = 'Unable to connect to the server.';
       setError(message);
-      showToast(message, 'error');
     } finally {
       setLoading(false);
       setLoadingMessage('');

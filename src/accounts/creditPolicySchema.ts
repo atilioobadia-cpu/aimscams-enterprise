@@ -40,8 +40,8 @@ function field(label: string, key: string, section: string, kind: PolicyFieldKin
 }
 
 const termsFields: PolicyField[] = [
-  field('Minimum Loan Amount (TSh)', 'minimumLoanAmount', 'terms'),
-  field('Maximum Loan Amount (TSh)', 'maximumLoanAmount', 'terms'),
+  field('Minimum Loan Amount (TZS)', 'minimumLoanAmount', 'terms'),
+  field('Maximum Loan Amount (TZS)', 'maximumLoanAmount', 'terms'),
   field('Tenure Period', 'tenurePeriod', 'terms'),
   field('Grace Period', 'gracePeriod', 'terms'),
   field('Interest On Grace Period', 'interestOnGracePeriod', 'terms', 'boolean'),

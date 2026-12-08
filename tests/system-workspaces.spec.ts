@@ -85,7 +85,7 @@ test.describe('System workspace coverage', () => {
         title: 'All transactions',
         headers: [
           'Date', 'Session Date', 'Member Name', 'Transaction Number', 'Account Number',
-          'Type', 'Amount (TSh minor units)', 'Transaction Status', 'Transaction Reference ID',
+          'Type', 'Amount (TZS minor units)', 'Transaction Status', 'Transaction Reference ID',
           'Product Name', 'Source', 'Comment', 'User',
         ],
       },
@@ -95,7 +95,7 @@ test.describe('System workspace coverage', () => {
         headers: [
           'Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID',
           'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled',
-          'Amount (TSh)',
+          'Amount (TZS)',
         ],
       },
       {
@@ -103,7 +103,7 @@ test.describe('System workspace coverage', () => {
         title: 'Entries',
         headers: [
           'Date', 'Entry ID', 'Details', 'Entry Type', 'Status', 'Ledger Code',
-          'Ledger Name', 'Debit (TSh)', 'Credit (TSh)',
+          'Ledger Name', 'Debit (TZS)', 'Credit (TZS)',
         ],
       },
     ];
@@ -130,7 +130,7 @@ test.describe('System workspace coverage', () => {
 
     await page.goto('/accounting/chart-of-accounts');
     await expect(page.locator('.coa-table-header span')).toHaveText([
-      'Account Name', 'Code', 'Type', 'O/P Balance (TSh)', 'C/L Balance (TSh)', 'Actions',
+      'Account Name', 'Code', 'Type', 'O/P Balance (TZS)', 'C/L Balance (TZS)', 'Actions',
     ]);
   });
 
@@ -149,7 +149,7 @@ test.describe('System workspace coverage', () => {
     await expect(chart.getByRole('button', { name: 'Open statement for Synthetic ledger' })).toBeVisible();
     await expect(chart.getByText('GL-001')).toBeVisible();
     await expect(chart.getByText('Ledger', { exact: true })).toBeVisible();
-    await expect(chart.getByText('TSh 1,000.00 Dr')).toBeVisible();
+    await expect(chart.getByText('TZS 1,000.00 Dr')).toBeVisible();
 
     await chart.getByRole('button', { name: 'Open statement for Synthetic ledger' }).click();
     const statement = page.getByRole('region', { name: 'Ledger statement' });

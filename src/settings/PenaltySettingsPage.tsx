@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { notify } from '../ui/notify';
 import './branches.css';
 
 type Settings = { configured: boolean; debitLedgerId: string | null; creditLedgerId: string | null; systemActorUserId: string | null; currency: string; enabled: boolean; effectiveFrom: string | null; debitLedgerCode: string | null; creditLedgerCode: string | null };
@@ -49,6 +50,8 @@ export default function PenaltySettingsPage() {
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
 
   const save = async () => {
+    const ok = await notify.confirm({ title: 'Save penalty settings?', message: 'Penalty settings will be updated.', destructive: false });
+    if (!ok) return;
     setSaving(true);
     try {
       const res = await fetch('/api/accounting/penalty-posting/settings', {

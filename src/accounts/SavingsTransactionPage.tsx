@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import { csrfHeaders } from '../api/csrf';
 import '../settings/branches.css';
 
 type SavingsAccount = { id: string; accountNumber: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
 
 export default function SavingsTransactionPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [accounts, setAccounts] = useState<SavingsAccount[]>([]);
   const [selectedAccount, setSelectedAccount] = useState<string>('');
   const [amount, setAmount] = useState('');
@@ -42,6 +46,8 @@ export default function SavingsTransactionPage() {
 
   const submit = async () => {
     if (!selectedAccount || !amount) { show('Select an account and enter an amount.', 'error'); return; }
+    const ok = await notify.confirm({ title: `${type} this amount?`, message: `${type} of TZS ${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}.`, destructive: false });
+    if (!ok) return;
     setSubmitting(true);
     try {
       const csrf = await csrfHeaders();

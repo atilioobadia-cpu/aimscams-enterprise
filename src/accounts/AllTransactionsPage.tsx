@@ -31,7 +31,7 @@ const ALL_COLUMNS = [
   'Transaction Number',
   'Account Number',
   'Type',
-  'Amount (TSh minor units)',
+  'Amount (TZS minor units)',
   'Transaction Status',
   'Transaction Reference ID',
   'Product Name',
@@ -107,7 +107,7 @@ export default function AllTransactionsPage() {
       case 'Transaction Number': return row.number;
       case 'Account Number': return '—';
       case 'Type': return row.type;
-      case 'Amount (TSh minor units)': return formatMinorUnits(row.amountMinorUnits);
+      case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
       case 'Transaction Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
       case 'Transaction Reference ID': return row.reference || '—';
       case 'Product Name': return '—';

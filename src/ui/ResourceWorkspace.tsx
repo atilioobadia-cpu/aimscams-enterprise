@@ -10,7 +10,7 @@ import { DatePicker } from './DatePicker';
 import { PopupSelect } from './PopupSelect';
 import { ColumnVisibilityMenu } from './ColumnVisibilityMenu';
 import type { Crumb } from './PageHeader';
-import { ToastProvider, useToast } from './Toast';
+import { notify } from './notify';
 import './ui.css';
 import '../accounts/loan-applications.css';
 
@@ -104,7 +104,11 @@ function ResourceWorkspaceInner({
   emptyTitle = 'No records yet.',
   embedded = false,
 }: ResourceWorkspaceProps) {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [rows, setRows] = useState<ResourceRow[]>(() => readRows(storageKey, seed));
   const [search, setSearch] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
@@ -415,8 +419,6 @@ function ResourceWorkspaceInner({
 
 export function ResourceWorkspace(props: ResourceWorkspaceProps) {
   return (
-    <ToastProvider>
-      <ResourceWorkspaceInner {...props} />
-    </ToastProvider>
+    <ResourceWorkspaceInner {...props} />
   );
 }

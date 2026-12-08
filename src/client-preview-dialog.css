@@ -88,7 +88,6 @@
 .client-preview-actions .ui-action-button { min-height: 32px; padding: 4px 9px; gap: 6px; font-size: 12px; }
 .client-preview-actions .ui-action-button-icon { display: inline-flex; }
 .client-preview-actions .ui-action-button-icon svg { width: 14px; height: 14px; }
-.client-form-dialog .client-preview-header h2 { background: transparent; color: var(--color-ink-on-blue); }
 .client-form-dialog .client-preview-header::after { filter: brightness(0) invert(1); }
 .client-form-dialog .client-preview-actions { border-color: var(--color-border); background: var(--color-surface-3); }
 .client-form-dialog .client-preview-actions::before { color: var(--color-text-muted); }

@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Loan = { id: string; accountNumber: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
 
 export default function EarlySettlementPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [loans, setLoans] = useState<Loan[]>([]);
   const [selectedLoan, setSelectedLoan] = useState('');
   const [settlementAmount, setSettlementAmount] = useState('');
@@ -39,6 +43,8 @@ export default function EarlySettlementPage() {
 
   const submit = async () => {
     if (!selectedLoan || !settlementAmount) { show('Select a loan and enter settlement amount.', 'error'); return; }
+    const ok = await notify.confirm({ title: 'Submit early settlement?', message: `Early settlement of TZS ${Number(settlementAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}. This will be sent for approval.`, destructive: false });
+    if (!ok) return;
     setSubmitting(true);
     try {
       const res = await fetch('/api/transactions', {

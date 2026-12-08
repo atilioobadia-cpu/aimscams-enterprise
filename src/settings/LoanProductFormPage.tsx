@@ -5,7 +5,7 @@ import { csrfHeaders } from '../api/csrf';
 import { Modal } from '../ui/Modal';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import { ProductSelectField } from './ProductSelectField';
 import { PopupSelect } from '../ui/PopupSelect';
 import './ProductSettings.css';
@@ -34,7 +34,11 @@ const COLLATERAL_TYPES = ['Others', 'Property', 'Vehicle', 'None'];
 
 export default function LoanProductFormPage({ productId }: LoanProductFormPageProps) {
   const { navigate } = useRouter();
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const editing = Boolean(productId);
   const [loading, setLoading] = useState(editing);
   const [loadError, setLoadError] = useState<string | null>(null);

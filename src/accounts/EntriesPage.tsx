@@ -20,8 +20,8 @@ const ALL_COLUMNS = [
   'Status',
   'Ledger Code',
   'Ledger Name',
-  'Debit (TSh)',
-  'Credit (TSh)',
+  'Debit (TZS)',
+  'Credit (TZS)',
 ] as const;
 
 type EntryColumn = typeof ALL_COLUMNS[number];
@@ -34,8 +34,8 @@ const FIELD_BY_COLUMN: Record<EntryColumn, keyof JournalLineView | null> = {
   Status: null,
   'Ledger Code': 'ledgerCode',
   'Ledger Name': 'ledgerName',
-  'Debit (TSh)': 'debitMinorUnits',
-  'Credit (TSh)': 'creditMinorUnits',
+  'Debit (TZS)': 'debitMinorUnits',
+  'Credit (TZS)': 'creditMinorUnits',
 };
 
 const KNOWN_ENTRY_TYPE_LABELS: Record<string, string> = {
@@ -136,7 +136,7 @@ export default function EntriesPage() {
     const value = row[field];
     if (value === null || value === undefined || value === '') return '—';
     if (column === 'Entry Type') return entryTypeLabel(String(value));
-    if (column === 'Debit (TSh)' || column === 'Credit (TSh)') return formatMinorUnits(Number(value));
+    if (column === 'Debit (TZS)' || column === 'Credit (TZS)') return formatMinorUnits(Number(value));
     return String(value);
   }
 

@@ -9,7 +9,7 @@ import { PopupSelect } from '../ui/PopupSelect';
 import '../accounts/loan-applications.css';
 import './asset-forms.css';
 
-const ALL_COLUMNS = ['Asset name', 'Asset number', 'Asset type', 'Purchase date', 'Entry date', 'Purchase price (TSh)', 'Actions'] as const;
+const ALL_COLUMNS = ['Asset name', 'Asset number', 'Asset type', 'Purchase date', 'Entry date', 'Purchase price (TZS)', 'Actions'] as const;
 
 export default function FixedAssetsPage() {
   const [search, setSearch] = useState('');

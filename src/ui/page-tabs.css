@@ -47,6 +47,36 @@
   .page-tabs[role="tablist"] > [role="tab"] { min-height: 38px; padding-inline: var(--space-2); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .page-tabs[role="tablist"] > [role="tab"] { transition: none; }
+/* Dashboard tabs: pill style per Phase 5 spec */
+.page-tabs.dashboard-tabs {
+  gap: 8px;
+  border-bottom: none;
+  padding: 0;
+}
+
+.page-tabs.dashboard-tabs > [role="tab"] {
+  min-height: 36px;
+  padding: 10px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.page-tabs.dashboard-tabs > [role="tab"]:hover:not(:disabled):not(.is-active) {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.page-tabs.dashboard-tabs > [role="tab"].is-active {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  font-weight: 600;
+}
+
+.page-tabs.dashboard-tabs > [role="tab"]:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

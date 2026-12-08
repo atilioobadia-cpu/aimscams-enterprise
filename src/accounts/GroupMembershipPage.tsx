@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Group = { id: string; name: string; description: string | null; status: string };
 type Member = { id: string; fullName: string; referenceNo: string; status: string };
 
 export default function GroupMembershipPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroup, setSelectedGroup] = useState('');
   const [members, setMembers] = useState<Member[]>([]);
@@ -51,6 +55,8 @@ export default function GroupMembershipPage() {
 
   const createGroup = async () => {
     if (!newGroupName.trim()) { show('Group name is required.', 'error'); return; }
+    const ok = await notify.confirm({ title: 'Create this group?', message: `Group "${newGroupName}".`, destructive: false });
+    if (!ok) return;
     try {
       const res = await fetch('/api/groups', {
         method: 'POST', credentials: 'include',
@@ -66,6 +72,8 @@ export default function GroupMembershipPage() {
 
   const addMember = async () => {
     if (!selectedGroup || !memberIdToAdd) { show('Select group and member.', 'error'); return; }
+    const ok = await notify.confirm({ title: 'Add this member to the group?', message: 'The member will be added.', destructive: false });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/groups/${selectedGroup}/members?clientId=${memberIdToAdd}`, { method: 'POST', credentials: 'include' });
       if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }
@@ -77,6 +85,8 @@ export default function GroupMembershipPage() {
 
   const removeMember = async (clientId: string) => {
     if (!selectedGroup) return;
+    const ok = await notify.confirm({ title: 'Remove this member from the group?', message: 'The member will be removed. This cannot be undone.', destructive: true });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/groups/${selectedGroup}/members/${clientId}`, { method: 'DELETE', credentials: 'include' });
       if (!res.ok) { show('Failed to remove member.', 'error'); return; }

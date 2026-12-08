@@ -22,6 +22,7 @@ owner explicitly changes them.
   "Showing records in your granted branch scope." in the dashboard.
 - Do not use "records" as a label or link under dashboard metric cards.
 - Do not expose developer notes or internal data-model explanations in the UI.
+- BANNED UI TEXT (permanent): never show "Workspace", "Report data", "Showing records in your granted branch scope", or the word "records" as a label under numbers. Never show raw error text, stack traces, HTTP codes, enum codes (like REDUCING_BALANCE_EQUAL_INSTALLMENTS), "undefined", "â€—" or developer notes (like "Values are integer minor units") to users.
 - Use compact, consistently sized fields and concise interface text on future
   pages. Avoid explanatory preview copy when a concise status or disabled action
   communicates the same information.

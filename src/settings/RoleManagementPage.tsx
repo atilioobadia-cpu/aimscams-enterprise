@@ -10,7 +10,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
 import './roles.css';
@@ -128,7 +128,11 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
 ];
 
 export default function RoleManagementPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const { can } = useAuth();
   const canDeleteRoles = can('settings.role.delete');
   const [roles, setRoles] = useState<RoleView[]>([]);
@@ -224,6 +228,8 @@ export default function RoleManagementPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const ok = await notify.confirm({ title: editingId ? 'Update this role?' : 'Create this role?', message: editingId ? 'Role will be updated.' : 'A new role will be created.', destructive: false });
+    if (!ok) return;
     setSaving(true);
     try {
       const body = { name, displayName, description, permissions };
@@ -252,6 +258,8 @@ export default function RoleManagementPage() {
 
   async function confirmDeleteRole() {
     if (!pendingDelete) return;
+    const ok = await notify.confirm({ title: 'Delete this role?', message: `Role ${pendingDelete?.name ?? ''}. This cannot be undone.`, destructive: true });
+    if (!ok) return;
     setDeletingRole(true);
     try {
       const res = await fetch(`/api/settings/roles/${encodeURIComponent(pendingDelete.id)}`, {

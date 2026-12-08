@@ -243,8 +243,8 @@ export default function LoansPage() {
                         {colVisible('Loan officer') && <td>{l.loanOfficerName}</td>}
                         {colVisible('Status') && <td>{l.status}</td>}
                         {colVisible('Tenure') && <td>{l.tenure} {l.tenureUnit}</td>}
-                        {colVisible('Loan amount') && <td>{`TSh ${l.loanAmount?.toLocaleString() ?? '0'}`}</td>}
-                        {colVisible('Balance') && <td>{`TSh ${l.balance?.toLocaleString() ?? '0'}`}</td>}
+                        {colVisible('Loan amount') && <td>{`TZS ${l.loanAmount?.toLocaleString() ?? '0'}`}</td>}
+                        {colVisible('Balance') && <td>{`TZS ${l.balance?.toLocaleString() ?? '0'}`}</td>}
                         {colVisible('Created date') && <td>{l.createdDate && !Number.isNaN(new Date(l.createdDate).getTime()) ? new Date(l.createdDate).toLocaleDateString() : '—'}</td>}
                         {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
                         {colVisible('Provisioning') && <td>{l.provisioningStatus || 'N/A'}</td>}
@@ -284,8 +284,8 @@ export default function LoansPage() {
             <div><dt>Product</dt><dd>{viewing.productName || '—'}</dd></div>
             <div><dt>Loan officer</dt><dd>{viewing.loanOfficerName || '—'}</dd></div>
             <div><dt>Status</dt><dd>{viewing.status || '—'}</dd></div>
-            <div><dt>Loan amount</dt><dd>TSh {viewing.loanAmount?.toLocaleString() ?? '0'}</dd></div>
-            <div><dt>Balance</dt><dd>TSh {viewing.balance?.toLocaleString() ?? '0'}</dd></div>
+            <div><dt>Loan amount</dt><dd>TZS {viewing.loanAmount?.toLocaleString() ?? '0'}</dd></div>
+            <div><dt>Balance</dt><dd>TZS {viewing.balance?.toLocaleString() ?? '0'}</dd></div>
             <div><dt>Tenure</dt><dd>{viewing.tenure} {viewing.tenureUnit}</dd></div>
             <div><dt>Created date</dt><dd>{viewing.createdDate && !Number.isNaN(new Date(viewing.createdDate).getTime()) ? new Date(viewing.createdDate).toLocaleDateString() : '—'}</dd></div>
             <div><dt>Overdue days</dt><dd>{viewing.overdueDays}</dd></div>

@@ -9,7 +9,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { Modal } from '../ui/Modal';
 import '../accounts/loan-applications.css';
 
-const ALL_COLUMNS = ['Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID', 'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled', 'Amount (TSh)', 'Actions'] as const;
+const ALL_COLUMNS = ['Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID', 'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled', 'Amount (TZS)', 'Actions'] as const;
 
 const reconcileColumns = ['File', 'Statement Dates', 'Provider Name', 'Account', 'Status', 'Uploaded Date', 'Uploaded By'] as const;
 
@@ -128,7 +128,7 @@ export default function OnlineTransactionsPage() {
                 {colVisible('Transaction Type') && <th scope="col">Transaction Type</th>}
                 {colVisible('Status') && <th scope="col">Status</th>}
                 {colVisible('Reconciled') && <th scope="col">Reconciled</th>}
-                {colVisible('Amount (TSh)') && <th scope="col">Amount (TSh)</th>}
+                {colVisible('Amount (TZS)') && <th scope="col">Amount (TZS)</th>}
                 {colVisible('Actions') && <th scope="col">Actions</th>}
               </tr>
             </thead>

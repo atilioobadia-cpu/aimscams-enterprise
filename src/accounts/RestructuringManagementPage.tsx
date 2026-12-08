@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Restructuring = { id: string; loanAccountId: string; status: string; reason: string; originalTenure: number; newTenure: number; createdAt: string; error: string | null };
 
 export default function RestructuringManagementPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [records, setRecords] = useState<Restructuring[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +39,8 @@ export default function RestructuringManagementPage() {
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
 
   const approve = async (id: string) => {
+    const ok = await notify.confirm({ title: 'Approve this restructuring?', message: `Restructuring ${id}.`, destructive: false });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/loans/restructuring/${id}/approve`, { method: 'POST', credentials: 'include' });
       if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }

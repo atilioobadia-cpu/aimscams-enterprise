@@ -11,7 +11,7 @@ import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect'
 import { DatePicker } from '../ui/DatePicker';
 import { PageTabs } from '../ui/PageTabs';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, updateGeneralSettings, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
 import './branches.css';
 import './AccountingSettings.css';
@@ -46,7 +46,11 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export default function AccountingSettingsPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [tab, setTab] = useState<Tab>('interBranch');
   const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
@@ -333,7 +337,11 @@ export default function AccountingSettingsPage() {
 }
 
 function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSettings | null; onSaved: () => void }) {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({

@@ -6,7 +6,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import ReportPage from '../accounts/ReportPage';
 import './LoanProvisioningWorkspace.css';
 
@@ -62,7 +62,11 @@ const columnFields = {
 
 export function LoanProvisioningWorkspace() {
   const { can } = useAuth();
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const canEdit = can('settings.product.edit');
   const [rules, setRules] = useState<ProvisionRule[]>([]);
   const [ledgers, setLedgers] = useState<LedgerOption[]>([]);

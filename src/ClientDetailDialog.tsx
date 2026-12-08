@@ -301,10 +301,10 @@ const profileForms: Record<ProfileFormKind, ProfileFormConfig> = {
     collection: 'charges',
     fields: [
       { key: 'chargesType', label: 'Charges Type', type: 'select', options: chargeTypes, required: true },
-      { key: 'amount', label: 'Amount (TSh)', type: 'number', required: true },
+      { key: 'amount', label: 'Amount (TZS)', type: 'number', required: true },
       { key: 'creationDate', label: 'Creation Date', type: 'date' },
       { key: 'dueDate', label: 'Due Date', type: 'date' },
-      { key: 'outstandingAmount', label: 'Outstanding Amount (TSh)', type: 'number' },
+      { key: 'outstandingAmount', label: 'Outstanding Amount (TZS)', type: 'number' },
       { key: 'status', label: 'Status', type: 'select', options: chargeStatuses },
     ],
   },
@@ -1097,7 +1097,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <button type="button" onClick={() => openForm('charge')}>Add Charge</button>
                   {activeForm === 'charge' && renderForm()}
                   <table>
-                    <thead><tr><th>Charges Type</th><th>Creation Date</th><th>Due Date</th><th>Outstanding Days</th><th>Amount (TSh)</th><th>Outstanding Amount (TSh)</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Charges Type</th><th>Creation Date</th><th>Due Date</th><th>Outstanding Days</th><th>Amount (TZS)</th><th>Outstanding Amount (TZS)</th><th>Status</th></tr></thead>
                     <tbody>
                       {profile.charges.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : profile.charges.map((charge) => (
                         <tr key={charge.id}>

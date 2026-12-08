@@ -81,7 +81,7 @@ const clientTransactionFields: Record<string, Field[]> = {
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
     { key: 'transactionMode', label: 'Transaction mode *', type: 'select', required: true, options: ['Cash', 'Bank transfer', 'Mobile money'] },
     { key: 'debitAccount', label: 'Debit account', type: 'select', options: ['Cash on Hand', 'Bank Account'] },
-    { key: 'accountBalance', label: 'Account balance (TSh)', type: 'text', disabled: true },
+    { key: 'accountBalance', label: 'Account balance (TZS)', type: 'text', disabled: true },
     { key: 'repaymentStrategy', label: 'Repayment strategy *', type: 'select', required: true, options: ['Principal', 'Interest', 'Charges'] },
     { key: 'principal', label: 'Principal', type: 'number', disabled: true },
     { key: 'interest', label: 'Interest', type: 'number', disabled: true },
@@ -705,7 +705,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   function validatePosting(): string | null {
     if (!sourceReference.trim()) return 'Enter a source reference.';
     if (!valueDate) return 'Enter a value date.';
-    if (isLoanTransaction && !parseTshToMinorUnits(formValues.amount || '')) return 'Enter a valid amount in TSh (up to two decimal places).';
+    if (isLoanTransaction && !parseTshToMinorUnits(formValues.amount || '')) return 'Enter a valid amount in TZS (up to two decimal places).';
     if (type === 'Disburse Loan' && !hasConfiguredManagementFee) {
       return managementFeeConfigurationError ?? 'The management fee configuration is unavailable.';
     }

@@ -28,6 +28,9 @@
   --color-success: #2e7d32;
   --color-warning: #a85c00;
   --color-danger: #b42318;
+  --modal-title-bg: #000000;
+  --color-primary-dark: #006da3;
+  --color-neutral: #536170;
   /* Typography */
   --font-family: "Nunito Variable", "Nunito", "Segoe UI", Arial, sans-serif;
   --font-size-base: 13px;
@@ -132,6 +135,4 @@ a {
   border: 2px solid var(--color-surface-3);
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-blue-strong);
-}
+

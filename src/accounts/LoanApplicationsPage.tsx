@@ -16,7 +16,7 @@ import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { Modal } from '../ui/Modal';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -99,7 +99,11 @@ const sections = ['Application details', 'Additional details', 'Next of kin', 'G
 type LoanApplicationsPageProps = { editId?: string };
 
 export default function LoanApplicationsPage({ editId }: LoanApplicationsPageProps = {}) {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const { navigate } = useRouter();
   const [applications, setApplications] = useState<LoanApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -724,8 +728,12 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit() {
+    const ok = await notify.confirm({
+      title: editId ? 'Update this loan application?' : 'Submit this loan application?',
+      message: `Loan application for ${memberName || 'this member'}, TZS ${Number(principalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, ${productName || 'loan product'}.${editId ? '' : ' It will be sent for review.'}`,
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       if (!clientId || !productId) {
@@ -823,6 +831,12 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   }
 
   async function changeApplicationStatus(application: LoanApplicationView, action: 'approve' | 'reject') {
+    const ok = await notify.confirm({
+      title: action === 'approve' ? 'Approve this loan application?' : 'Reject this loan application?',
+      message: `Loan application for ${application.memberName}, TZS ${application.loanAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, ${application.productName}. ${action === 'reject' ? 'This cannot be undone.' : ''}`,
+      destructive: action === 'reject',
+    });
+    if (!ok) return;
     const response = await fetch(`/api/access/loan-applications/${application.id}/${action}`, {
       method: 'POST',
       credentials: 'include',
@@ -998,7 +1012,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       {colVisible('Tenure') && <td>{a.tenure}</td>}
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
                       {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : '—'}</td>}
-                      {colVisible('Loan amount') && <td>{`TSh ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
+                      {colVisible('Loan amount') && <td>{`TZS ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       {colVisible('Actions') && (
                         <td>
                           {actions.length > 0 ? (
@@ -1036,7 +1050,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             <div><dt>Loan product</dt><dd>{viewingApplication.productName || '—'}</dd></div>
             <div><dt>Application status</dt><dd>{viewingApplication.status || '—'}</dd></div>
             <div><dt>Application stage</dt><dd>{viewingApplication.stage || '—'}</dd></div>
-            <div><dt>Requested amount</dt><dd>{`TSh ${viewingApplication.loanAmount.toLocaleString()}`}</dd></div>
+            <div><dt>Requested amount</dt><dd>{`TZS ${viewingApplication.loanAmount.toLocaleString()}`}</dd></div>
             <div><dt>Tenure</dt><dd>{viewingApplication.tenure} {viewingApplication.tenurePeriod}</dd></div>
             <div><dt>Interest rate</dt><dd>{viewingApplication.interestRate ?? 3.5}% per {(viewingApplication.interestRatePeriod || 'Month').toLowerCase()}</dd></div>
             <div><dt>Interest method</dt><dd>{viewingApplication.interestCalculationMethod || '—'}</dd></div>
@@ -1060,10 +1074,11 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
         <dialog
           ref={dialogRef}
           className="loan-application-dialog"
+          aria-labelledby="loan-application-form-title"
           onCancel={(event) => { event.preventDefault(); closeApplicationForm(); }}
         >
           <div className="loan-application-header">
-            <h2 title={editId ? 'Edit loan application' : 'New loan application'}>{editId ? 'Edit loan application' : 'New loan application'}</h2>
+            <h2 id="loan-application-form-title" title={editId ? 'Edit loan application' : 'New loan application'}>{editId ? 'Edit loan application' : 'New loan application'}</h2>
             <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
           </div>
           <div className="loan-application-body">
@@ -1086,7 +1101,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 </div>
               ))}
             </div>
-            <form id="loan-application-form" onSubmit={handleSubmit}>
+            <form id="loan-application-form" onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }}>
               <fieldset className="loan-application-fields" hidden={step !== 0}>
                 <legend>Application details</legend>
                 <div className="loan-application-field"><span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
@@ -1129,8 +1144,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     floatingMenu
                   />
                 </div>
-                {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TSh {selectedProduct.minimumLoanAmount.toLocaleString()}-{selectedProduct.maximumLoanAmount.toLocaleString()} | {selectedProduct.tenureMin}-{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLowerCase()}</p>}
-                <label><span className="required-label-text">Principal Amount (TSh) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
+                {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TZS {selectedProduct.minimumLoanAmount.toLocaleString()}-{selectedProduct.maximumLoanAmount.toLocaleString()} | {selectedProduct.tenureMin}-{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLowerCase()}</p>}
+                <label><span className="required-label-text">Principal Amount (TZS) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
                 <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Tenure period</span>
                   <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} disabled={!selectedProduct} />
@@ -1159,7 +1174,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                   <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
                     <h4>Repayment Schedule</h4>
                     <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: "100%", border: "1px solid var(--color-border)", borderCollapse: "collapse" }}>                        <thead><tr><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>#</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Due Date</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Principal (TSh)</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Interest (TSh)</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Amount (TSh)</th></tr></thead>
+                      <table style={{ width: "100%", border: "1px solid var(--color-border)", borderCollapse: "collapse" }}>                        <thead><tr><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>#</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Due Date</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Principal (TZS)</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Interest (TZS)</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Amount (TZS)</th></tr></thead>
                         <tbody>
                           {schedule.rows.map((r) => (
                             <tr key={r.idx}>
@@ -1193,7 +1208,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
 
               <fieldset className="loan-application-fields" hidden={step !== 1}>
                 <legend>Additional details</legend>
-                <label><span>Debt Capacity (TSh)</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
+                <label><span>Debt Capacity (TZS)</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
                 <div className="loan-application-field"><span>Insider Relationship</span>
                   <PopupSelect ariaLabel="Insider relationship" value={insiderRelationship} options={INSIDER_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setInsiderRelationship} />
                 </div>
@@ -1334,7 +1349,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       </tr></thead>
                       <tbody>
                         {collaterals.map((c, index) => (
-                          <tr key={index}>
+                          <tr key={c.id ?? `${c.assetName}-${index}`}>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.assetName}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.type}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{Number(c.currentValuation).toLocaleString()}</td>
@@ -1464,7 +1479,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             {step < sections.length - 1 ? (
               <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={(event) => { event.preventDefault(); event.stopPropagation(); advanceStep(); }}>Next</ActionButton>
             ) : (
-              <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
+              <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null} onClick={() => void handleSubmit()}>
                 {saving ? <><span className="ui-spinner" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
               </ActionButton>
             )}

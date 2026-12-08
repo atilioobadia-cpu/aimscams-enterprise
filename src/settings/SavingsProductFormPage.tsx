@@ -5,7 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import { PopupSelect, type PopupSelectOption } from '../ui/PopupSelect';
 import { listCoaLedgers, type CoaLedger } from './accounting-settings';
 import { ProductSelectField } from './ProductSelectField';
@@ -62,7 +62,11 @@ function toChargeDraft(charge: Partial<ChargeDraft> | undefined, index: number):
 
 export default function SavingsProductFormPage({ productId }: SavingsProductFormPageProps) {
   const { navigate } = useRouter();
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const editing = Boolean(productId);
   const [loading, setLoading] = useState(editing);
   const [loadError, setLoadError] = useState<string | null>(null);

@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
 type Loan = { id: string; accountNumber: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
 
 export default function WriteOffRecoveryPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [loans, setLoans] = useState<Loan[]>([]);
   const [selectedLoan, setSelectedLoan] = useState('');
   const [amount, setAmount] = useState('');
@@ -41,6 +45,8 @@ export default function WriteOffRecoveryPage() {
 
   const submit = async () => {
     if (!selectedLoan || !amount || !reason.trim()) { show('Select loan, amount and reason.', 'error'); return; }
+    const ok = await notify.confirm({ title: `${operation} this loan?`, message: `${operation} of TZS ${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}. This cannot be undone.`, destructive: true });
+    if (!ok) return;
     setSubmitting(true);
     try {
       const op = operation === 'WRITE_OFF' ? 'Loan Write Off' : 'Loan Recovery';

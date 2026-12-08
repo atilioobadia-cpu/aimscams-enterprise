@@ -44,7 +44,7 @@ export type DateFormatOptions = {
 
 export function formatDate(value: string | Date, options: DateFormatOptions = {}): string {
   const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return 'N/A';
   return new Intl.DateTimeFormat(options.locale ?? 'en-GB', {
     day: '2-digit',
     month: 'short',
@@ -55,7 +55,7 @@ export function formatDate(value: string | Date, options: DateFormatOptions = {}
 
 export function formatDateTime(value: string | Date, options: DateFormatOptions = {}): string {
   const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return 'N/A';
   return new Intl.DateTimeFormat(options.locale ?? 'en-GB', {
     day: '2-digit',
     month: 'short',
@@ -67,5 +67,5 @@ export function formatDateTime(value: string | Date, options: DateFormatOptions 
 }
 
 export function dash(value: string | null | undefined): string {
-  return value?.trim() ? value : '—';
+  return value?.trim() ? value : 'N/A';
 }

@@ -10,6 +10,8 @@ import './buttons.css';
 import './ui/reference-ui.css';
 import './ui/description-panel.css';
 
+import { NotifyProvider } from './ui/notify';
+
 const root = document.getElementById('root');
 if (!root) {
   throw new Error('The application root element is missing.');
@@ -19,6 +21,8 @@ trackPointerFieldFocus();
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <NotifyProvider>
+      <App />
+    </NotifyProvider>
   </StrictMode>,
 );

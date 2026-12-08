@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { useToast } from '../ui/Toast';
+import { notify } from '../ui/notify';
 import './branches.css';
 
 type CoaLedger = { id: string; code: string; name: string };
@@ -48,7 +48,11 @@ type RunHistory = {
 };
 
 export default function AccrualSettingsPage() {
-  const { show } = useToast();
+  const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
+    if (tone === 'success') notify.success({ title: 'Success', message: text });
+    else if (tone === 'error') notify.error({ title: 'Error', message: text });
+    else notify.info({ title: 'Info', message: text });
+  };
   const [settings, setSettings] = useState<AccrualSettings | null>(null);
   const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
   const [debitLedgerId, setDebitLedgerId] = useState('');
@@ -108,6 +112,8 @@ export default function AccrualSettingsPage() {
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
 
   const save = async () => {
+    const ok = await notify.confirm({ title: 'Save accrual settings?', message: 'Accrual settings will be updated.', destructive: false });
+    if (!ok) return;
     setSaving(true);
     try {
       const res = await fetch('/api/accounting/interest-accrual/settings', {
@@ -138,6 +144,8 @@ export default function AccrualSettingsPage() {
   };
 
   const runAccrual = async () => {
+    const ok = await notify.confirm({ title: 'Run accrual now?', message: 'This will process accruals for all eligible loans.', destructive: false });
+    if (!ok) return;
     setRunning(true);
     setRunResult(null);
     try {

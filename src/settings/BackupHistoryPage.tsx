@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { notify } from '../ui/notify';
 import './branches.css';
 
 type BackupRecord = {
@@ -47,6 +48,8 @@ export default function BackupHistoryPage() {
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
 
   const runBackup = async () => {
+    const ok = await notify.confirm({ title: 'Run backup now?', message: 'A new backup will be created.', destructive: false });
+    if (!ok) return;
     setRunning(true);
     try {
       const res = await fetch('/api/monitoring/backup/run', { method: 'POST', credentials: 'include' });

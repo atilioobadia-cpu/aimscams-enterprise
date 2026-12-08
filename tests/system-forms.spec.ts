@@ -221,6 +221,8 @@ test.describe('System form coverage', () => {
     await choosePopupOption(page, 'Account status', 'Inactive');
     await createDialog.getByRole('button', { name: 'Save account', exact: true }).click();
     await expect(page.getByText('Savings account created.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => posts.length).toBe(1);
     expect(posts[0]).toMatchObject({
       accountName: 'Synthetic CRUD account',
@@ -249,6 +251,8 @@ test.describe('System form coverage', () => {
     await choosePopupOption(page, 'Account status', 'Active');
     await editDialog.getByRole('button', { name: 'Save account', exact: true }).click();
     await expect(page.getByText('Savings account updated.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => puts.length).toBe(1);
     expect(puts[0].id).toBe('savings-2');
     expect(puts[0].body).toMatchObject({
@@ -262,6 +266,8 @@ test.describe('System form coverage', () => {
     await expect(deleteDialog).toBeVisible();
     await deleteDialog.getByRole('button', { name: 'Delete account' }).click();
     await expect(page.getByText('Savings account deleted.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => deletes).toEqual(['savings-2']);
     await expect(records.locator('tbody tr').first()).toContainText('900000000001');
     await expect(records.locator('tbody tr').first()).toContainText('Member 1');
@@ -335,6 +341,8 @@ test.describe('System form coverage', () => {
     await createForm.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByText('Loan product created.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => createdBody).not.toBeNull();
     expect(createdBody).toMatchObject({
       name: 'Synthetic e2e loan product',
@@ -378,10 +386,15 @@ test.describe('System form coverage', () => {
     await choosePopupOption(page, 'Income ledger', 'INC-001 · Synthetic fee income');
     await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
     await expect(page.getByText('Management fee configuration saved.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => managementFeeBody).not.toBeNull();
     expect(managementFeeBody).toMatchObject({ ratePercent: 7.5, ledgerId: 'income-ledger-1', expectedUpdatedAt: '2026-12-04T09:00:00Z' });
     await editForm.getByRole('spinbutton', { name: 'Fee percentage' }).fill('8');
     await editForm.getByRole('button', { name: 'Save fee configuration' }).click();
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(500);
     await expect.poll(() => managementFeeBody).toMatchObject({
       ratePercent: 8, ledgerId: 'income-ledger-1', expectedUpdatedAt: '2026-12-04T09:01:00Z',
     });
@@ -389,6 +402,8 @@ test.describe('System form coverage', () => {
     await editForm.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByText('Loan product updated.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => updatedBody).not.toBeNull();
     expect(updatedBody).toMatchObject({
       name: 'Synthetic edited loan product',
@@ -478,6 +493,8 @@ test.describe('System form coverage', () => {
 
     await save.click();
     await expect(page.getByText('Savings product created.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => createdBody).not.toBeNull();
     expect(createdBody).toMatchObject({
       name: 'Synthetic e2e savings product',
@@ -554,6 +571,8 @@ test.describe('System form coverage', () => {
     await editForm.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByText('Savings product updated.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => updatedBody).not.toBeNull();
     expect(updatedBody).toMatchObject({
       name: 'Synthetic edited savings product',
@@ -639,6 +658,8 @@ test.describe('Product setup coverage', () => {
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByText('Charge created.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => createdBody).not.toBeNull();
     expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName', 'loanProductId']);
     expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee', loanProductId: loanProduct.id });
@@ -695,6 +716,8 @@ test.describe('Product setup coverage', () => {
     await editDialog.getByRole('button', { name: 'Update', exact: true }).click();
 
     await expect(page.getByText('Charge updated.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => updatedBody).not.toBeNull();
     expect(Object.keys(updatedBody ?? {}).sort()).toEqual([
       'chargeFeeType', 'chargeName', 'component', 'paymentMode', 'paymentUponLoanRepayment', 'value',
@@ -764,6 +787,8 @@ test.describe('Product setup coverage', () => {
 
     await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByText('Interest rate created.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => createdBody).not.toBeNull();
     expect(createdBody).toMatchObject({
       name: 'Synthetic new rate',
@@ -782,6 +807,8 @@ test.describe('Product setup coverage', () => {
     await editDialog.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByText('Interest rate updated.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
     await expect.poll(() => updatedBody).not.toBeNull();
     expect(updatedBody).toMatchObject({
       name: 'Synthetic edited rate',
@@ -800,6 +827,8 @@ test.describe('Product setup coverage', () => {
     await page.getByRole('tab', { name: 'Loan provisioning' }).click();
     await expect(page.getByRole('heading', { name: 'Institution provisioning rules' })).toBeVisible();
     await expect(page.getByText('No provisioning rules are configured.')).toBeVisible();
+    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
+    await page.waitForTimeout(300);
 
     await page.getByRole('button', { name: 'Add rule' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add provisioning rule' });
