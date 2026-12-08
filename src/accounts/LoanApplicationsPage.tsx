@@ -84,7 +84,7 @@ const INTEREST_RATE_PERIODS = [
   { value: 'Day', label: 'Per Day' },
 ];
 
-const sections = ['Application details', 'Additional details', 'Next of kin', 'Payment destination', 'Review and notes'];
+const sections = ['Application details', 'Additional details', 'Next of kin', 'Guaranteed by members', 'Collaterals', 'Payment destination', 'Loan documents', 'Review and notes'];
 
 export default function LoanApplicationsPage() {
   const { show } = useToast();
@@ -148,6 +148,22 @@ export default function LoanApplicationsPage() {
 
   const [remarks, setRemarks] = useState('');
   const [installmentStartDate, setInstallmentStartDate] = useState('');
+
+  // Guaranteed by members
+  const [guarantorMemberName, setGuarantorMemberName] = useState('');
+  const [guarantorGuaranteeType, setGuarantorGuaranteeType] = useState('Percentage');
+  const [guarantorValue, setGuarantorValue] = useState('');
+
+  // Collaterals
+  const [collateralOther, setCollateralOther] = useState(false);
+  const [collateralAssetName, setCollateralAssetName] = useState('');
+  const [collateralAssetType, setCollateralAssetType] = useState('');
+  const [collateralValuation, setCollateralValuation] = useState('0');
+  const [collateralBlockAmount, setCollateralBlockAmount] = useState('0');
+  const [collateralComment, setCollateralComment] = useState('');
+
+  // Loan documents
+  const [loanDocType, setLoanDocType] = useState('');
 
   const controllerRef = useRef<AbortController | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -406,6 +422,9 @@ export default function LoanApplicationsPage() {
     setNomineeName(''); setNomineeGender(''); setNomineePhone(''); setNomineeEmail(''); setNomineeDateOfBirth(''); setNomineeRelation(''); setNomineeIdNumber('');
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
+    setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue('');
+    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment('');
+    setLoanDocType('');
     setFormError(null);
     setStep(0);
   }
@@ -812,6 +831,35 @@ export default function LoanApplicationsPage() {
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step < 3}>
+                <legend>Guaranteed by members</legend>
+                <div style={{ gridColumn: '1 / -1', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Savings Accounts</div>
+                <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)' }}>No Savings member guarantors added</p>
+                <div style={{ gridColumn: '1 / -1', color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Shares Accounts</div>
+                <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)' }}>No Shares member guarantors added</p>
+                <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Minimum 2 guarantor(s) required.</p>
+                <label><span>Member Name <span className="required-marker" aria-hidden="true">*</span></span><input value={guarantorMemberName} onChange={(e) => setGuarantorMemberName(e.target.value)} /></label>
+                <div className="loan-application-field"><span>Guarantee Type <span className="required-marker" aria-hidden="true">*</span></span>
+                  <PopupSelect ariaLabel="Guarantee type" value={guarantorGuaranteeType} options={[{ value: 'Percentage', label: 'Percentage' }, { value: 'Amount', label: 'Amount' }]} onChange={setGuarantorGuaranteeType} />
+                </div>
+                <label><span>Value <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={guarantorValue} onChange={(e) => setGuarantorValue(e.target.value)} /></label>
+              </fieldset>
+
+              <fieldset className="loan-application-fields" hidden={step < 4}>
+                <legend>Collaterals</legend>
+                <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} /> Other (mandatory to fill if checked)</span></label>
+                {collateralOther && (
+                  <>
+                    <label><span>Asset Name <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralAssetName} onChange={(e) => setCollateralAssetName(e.target.value)} /></label>
+                    <label><span>Asset Type <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralAssetType} onChange={(e) => setCollateralAssetType(e.target.value)} /></label>
+                    <label><span>Current Valuation <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralValuation} onChange={(e) => setCollateralValuation(e.target.value)} /></label>
+                    <label><span>Block Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralBlockAmount} onChange={(e) => setCollateralBlockAmount(e.target.value)} /></label>
+                    <label><span>Comment <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralComment} onChange={(e) => setCollateralComment(e.target.value)} /></label>
+                    <label><span>Document</span><input type="file" accept="application/pdf" onChange={() => {}} /></label>
+                  </>
+                )}
+              </fieldset>
+
+              <fieldset className="loan-application-fields" hidden={step < 5}>
                 <legend>Payment destination</legend>
                 <div className="loan-application-field"><span>Destination</span>
                   <PopupSelect
@@ -844,7 +892,16 @@ export default function LoanApplicationsPage() {
                 )}
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step < 4}>
+              <fieldset className="loan-application-fields" hidden={step < 6}>
+                <legend>Loan documents</legend>
+                <div className="loan-application-field"><span>Document Type</span>
+                  <PopupSelect ariaLabel="Document type" value={loanDocType} options={[{ value: 'Affidavit', label: 'Affidavit' }, { value: 'Bank Statement', label: 'Bank Statement' }, { value: 'National ID', label: 'National ID' }, { value: 'Nida Id', label: 'Nida Id' }, { value: 'Passport', label: 'Passport' }, { value: 'Others', label: 'Others' }]} onChange={setLoanDocType} />
+                </div>
+                <label><span>Document File</span><input type="file" accept="application/pdf" onChange={() => {}} /></label>
+                <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Click Next to add another document.</p>
+              </fieldset>
+
+              <fieldset className="loan-application-fields" hidden={step < 7}>
                 <legend>Review and notes</legend>
                 <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
