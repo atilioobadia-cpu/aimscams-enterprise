@@ -744,7 +744,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       if (!editId) await uploadPendingWizardDocuments(applicationId);
       show(editId ? `Application ${applicationId} updated.` : 'Application created.', 'success');
       if (editId) {
-        navigate('/account/loan-application');
+        closeApplicationForm();
       } else {
         closeApplicationForm();
         void load();
@@ -1322,10 +1322,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.fileName}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : 'Not uploaded yet'}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
-                              <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                                {doc.id && <button type="button" onClick={() => void downloadWizardDocument(doc)}>Download</button>}
-                                <button type="button" onClick={() => void removeWizardDocument(doc)}>Remove</button>
-                              </div>
+                              <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
+                                ...(doc.id ? [{ ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadWizardDocument(doc) }] : []),
+                                { ariaLabel: 'Remove', label: 'Remove', onSelect: () => void removeWizardDocument(doc) },
+                              ]} />
                             </td>
                           </tr>
                         ))}

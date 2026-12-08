@@ -636,6 +636,19 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   </tr></tbody>
                 </table>
               </div>
+              <div className="client-detail-table-panel" style={{ marginTop: 'var(--space-2)' }}>
+                <table>
+                  <thead><tr><th>Payment destination</th><th>Bank name</th><th>Account name</th><th>Account number</th><th>MNO provider</th><th>Wallet number</th></tr></thead>
+                  <tbody><tr>
+                    <td>{display(data.paymentDestination)}</td>
+                    <td>{display(data.bankName)}</td>
+                    <td>{display(data.bankAccountName)}</td>
+                    <td>{display(data.bankAccountNumber)}</td>
+                    <td>{display(data.mnoProvider)}</td>
+                    <td>{display(data.mnoWalletNumber)}</td>
+                  </tr></tbody>
+                </table>
+              </div>
               <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
                 <div className="client-detail-form-fields">
                   <label className="client-detail-form-field">
