@@ -489,10 +489,6 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       setFormError('Add at least 2 guarantors before continuing.');
       return;
     }
-    if (step === 4 && !collateralOther) {
-      setFormError('Check "Others" and fill the collateral details before continuing.');
-      return;
-    }
     if (step === 4 && collateralOther && collaterals.length === 0 && !collateralId) {
       setFormError('Save at least one collateral before continuing.');
       return;
@@ -1288,7 +1284,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
 
                             <fieldset className="loan-application-fields" hidden={step !== 4}>
                 <legend>Collaterals</legend>
-                <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} required /> Others (mandatory to fill if checked)</span></label>
+                <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} /> Others (mandatory to fill if checked)</span></label>
                 {collateralOther && (
                   <>
                     <label><span>Asset Name <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralAssetName} onChange={(e) => setCollateralAssetName(e.target.value)} /></label>
