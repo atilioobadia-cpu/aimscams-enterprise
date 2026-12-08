@@ -825,7 +825,9 @@ export default function LoanApplicationsPage() {
                 <div className="loan-application-field"><span>Relationship <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect ariaLabel="Relationship" value={nomineeRelation} options={NEXT_OF_KIN_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setNomineeRelation} />
                 </div>
-                <label><span>Date Of Birth <span className="required-marker" aria-hidden="true">*</span></span><input type="date" value={nomineeDateOfBirth} onChange={(e) => setNomineeDateOfBirth(e.target.value)} /></label>
+                <div className="loan-application-field"><span>Date Of Birth <span className="required-marker" aria-hidden="true">*</span></span>
+                  <DatePicker value={nomineeDateOfBirth} onChange={setNomineeDateOfBirth} ariaLabel="Date of birth" placeholder="Select a date" />
+                </div>
                 <label><span>Phone Number</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
                 <label><span>Email Address</span><input type="email" value={nomineeEmail} onChange={(e) => setNomineeEmail(e.target.value)} /></label>
               </fieldset>
