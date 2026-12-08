@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet, isApiError } from '../api/client';
 import { DatePicker } from '../ui/DatePicker';
@@ -8,6 +8,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { closeDialogWithMotion } from '../ui/dialogMotion';
+import { bankNames } from '../ClientDetailDialog';
 import LoanApplicationEditPage from './LoanApplicationEditPage';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
@@ -52,10 +53,22 @@ type LoanApplicationView = {
 };
 
 const TENURE_PERIODS = [
+  { value: 'Bi-months', label: 'Bi-months' },
+  { value: 'Bi-weeks', label: 'Bi-weeks' },
+  { value: 'Years', label: 'Years' },
+  { value: 'Quarter', label: 'Quarter' },
   { value: 'Months', label: 'Months' },
   { value: 'Weeks', label: 'Weeks' },
   { value: 'Days', label: 'Days' },
 ];
+
+const ECONOMIC_SECTORS = ['Agriculture', 'Building And Construction', 'Education', 'Electricity', 'Financial Intermediaries', 'Fishing', 'Forest', 'Gas', 'Health', 'Hotels And Restaurants', 'Hunting', 'Leasing', 'Manufacturing', 'Mining And Quarrying', 'Other Services', 'Personal (Private)', 'Real Estate', 'Tourism', 'Trade', 'Transport And Communication', 'Warehousing And Storage', 'Water'];
+
+const INSIDER_RELATIONSHIPS = ['None', 'Board_and_Committee_Members', 'Managers', 'Employees', 'External_auditors_and_Registrar_Inspectors', 'Immediate_family_members_of_any_of_the_above', 'Directors', 'Related_parties'];
+
+const NEXT_OF_KIN_RELATIONSHIPS = ['Daughter', 'Son', 'Brother', 'Sister', 'Husband', 'Wife', 'Mother', 'Father'];
+
+const MNO_PROVIDERS = ['Vodacom (M-Pesa)', 'Airtel (Airtel Money)', 'Tigo (Tigo Pesa)', 'Halotel (Halopesa)'];
 
 const INTEREST_METHODS = [
   { value: 'REDUCING_BALANCE_EQUAL_INSTALLMENT', label: 'Reducing Balance With Equal Installment' },
@@ -113,11 +126,16 @@ export default function LoanApplicationsPage() {
   const [debtCapacity, setDebtCapacity] = useState('');
   const [insiderRelationship, setInsiderRelationship] = useState('None');
   const [economicSector, setEconomicSector] = useState('');
+  const [subEconomicSector, setSubEconomicSector] = useState('');
+  const [subSubEconomicSector, setSubSubEconomicSector] = useState('');
   const [description, setDescription] = useState('');
   const [purpose, setPurpose] = useState('');
 
   const [nomineeName, setNomineeName] = useState('');
+  const [nomineeGender, setNomineeGender] = useState('');
   const [nomineePhone, setNomineePhone] = useState('');
+  const [nomineeEmail, setNomineeEmail] = useState('');
+  const [nomineeDateOfBirth, setNomineeDateOfBirth] = useState('');
   const [nomineeRelation, setNomineeRelation] = useState('');
   const [nomineeIdNumber, setNomineeIdNumber] = useState('');
 
@@ -170,6 +188,32 @@ export default function LoanApplicationsPage() {
     ...productOptions.map((product) => ({ value: product.id, label: product.name + (product.status ? ` · ${product.status}` : '') })),
   ];
   const selectedProduct = productOptions.find((product) => product.id === productId) ?? null;
+
+  // Amortization schedule (reducing balance, equal installment)
+  const schedule = useMemo(() => {
+    const P = Number(principalAmount) || 0;
+    const n = Number(tenure) || 0;
+    const rate = Number(interestRate) || 0;
+    const r = rate / 100;
+    if (P <= 0 || n <= 0 || r <= 0) return { rows: [], monthly: 0, totalPrincipal: 0, totalInterest: 0, totalAmount: 0, payOffDate: '' };
+    const monthly = (P * r * (1 + r) ** n) / ((1 + r) ** n - 1);
+    const rows: { idx: number; dueDate: string; principal: number; interest: number; amount: number; balance: number }[] = [];
+    let balance = P;
+    const start = installmentStartDate ? new Date(`${installmentStartDate}T00:00:00`) : new Date();
+    for (let i = 1; i <= n; i++) {
+      const due = new Date(start);
+      due.setMonth(due.getMonth() + (i - 1));
+      const interest = balance * r;
+      const principal = monthly - interest;
+      balance = Math.max(0, balance - principal);
+      rows.push({ idx: i, dueDate: due.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), principal, interest, amount: monthly, balance });
+    }
+    const totalPrincipal = rows.reduce((s, r) => s + r.principal, 0);
+    const totalInterest = rows.reduce((s, r) => s + r.interest, 0);
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+    const lastDue = rows[rows.length - 1]?.dueDate || '';
+    return { rows, monthly, totalPrincipal, totalInterest, totalAmount, payOffDate: lastDue };
+  }, [principalAmount, tenure, interestRate, installmentStartDate]);
   const hasProductLimits = !!selectedProduct && [
     selectedProduct.minimumLoanAmount,
     selectedProduct.maximumLoanAmount,
@@ -320,7 +364,10 @@ export default function LoanApplicationsPage() {
         description: description || null,
         purpose: purpose || null,
         nomineeName: nomineeName || null,
+        nomineeGender: nomineeGender || null,
         nomineePhone: nomineePhone || null,
+        nomineeEmail: nomineeEmail || null,
+        nomineeDateOfBirth: nomineeDateOfBirth ? new Date(`${nomineeDateOfBirth}T00:00:00`).toISOString() : null,
         nomineeRelation: nomineeRelation || null,
         nomineeIdNumber: nomineeIdNumber || null,
         paymentDestination,
@@ -355,8 +402,8 @@ export default function LoanApplicationsPage() {
     setMemberName(''); setClientId(''); setProductName(''); setProductId(''); setPrincipalAmount(''); setTenure('');
     setTenurePeriod('Months'); setInterestRate('3.5'); setInterestRatePeriod('Month');
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
-    setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setDescription(''); setPurpose('');
-    setNomineeName(''); setNomineePhone(''); setNomineeRelation(''); setNomineeIdNumber('');
+    setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setSubEconomicSector(''); setSubSubEconomicSector(''); setDescription(''); setPurpose('');
+    setNomineeName(''); setNomineeGender(''); setNomineePhone(''); setNomineeEmail(''); setNomineeDateOfBirth(''); setNomineeRelation(''); setNomineeIdNumber('');
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setFormError(null);
@@ -678,21 +725,72 @@ export default function LoanApplicationsPage() {
                 </div>
               </fieldset>
 
+              {Number(principalAmount) > 0 && Number(tenure) > 0 && (
+                <div className="loan-application-schedule" style={{ marginTop: 'var(--space-3)' }}>
+                  <h4>Repayment Schedule</h4>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="loan-applications-table">
+                      <thead><tr><th>#</th><th>Due Date</th><th>Principal (TSh)</th><th>Interest (TSh)</th><th>Amount (TSh)</th></tr></thead>
+                      <tbody>
+                        {schedule.rows.map((r) => (
+                          <tr key={r.idx}>
+                            <td>{r.idx}</td>
+                            <td>{r.dueDate}</td>
+                            <td>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          </tr>
+                        ))}
+                        <tr>
+                          <td>Total</td>
+                          <td>-</td>
+                          <td>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', marginTop: 'var(--space-2)', padding: 'var(--space-2)', background: 'var(--color-surface-3)' }}>
+                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Monthly payment:</div><div>{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Over {Number(tenure)} payments:</div><div>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total interest:</div><div>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                    <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pay-off Date:</div><div>{schedule.payOffDate}</div></div>
+                  </div>
+                </div>
+              )}
+
               <fieldset className="loan-application-fields" hidden={step < 1}>
                 <legend>Additional details</legend>
-                <label><span>Debt Capacity</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
-                <label><span>Insider Relationship</span><input value={insiderRelationship} onChange={(e) => setInsiderRelationship(e.target.value)} /></label>
-                <label><span>Economic Sector</span><input value={economicSector} onChange={(e) => setEconomicSector(e.target.value)} /></label>
+                <label><span>Debt Capacity (TSh)</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
+                <div className="loan-application-field"><span>Insider Relationship</span>
+                  <PopupSelect ariaLabel="Insider relationship" value={insiderRelationship} options={INSIDER_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setInsiderRelationship} />
+                </div>
+                <div className="loan-application-field"><span>Economic Sector</span>
+                  <PopupSelect ariaLabel="Economic sector" value={economicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={(v) => { setEconomicSector(v); setSubEconomicSector(v); setSubSubEconomicSector(''); }} />
+                </div>
+                <div className="loan-application-field"><span>Sub-Economic Sector</span>
+                  <PopupSelect ariaLabel="Sub-economic sector" value={subEconomicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={setSubEconomicSector} disabled={!economicSector} />
+                </div>
+                <div className="loan-application-field"><span>Sub-Sub Economic Sector</span>
+                  <PopupSelect ariaLabel="Sub-sub economic sector" value={subSubEconomicSector} options={[{ value: '', label: 'None' }]} onChange={setSubSubEconomicSector} disabled={!subEconomicSector} />
+                </div>
                 <label><span>Description</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
                 <label><span>Purpose</span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step < 2}>
                 <legend>Next of kin</legend>
-                <label><span>Full Name</span><input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} /></label>
-                <label><span>Phone</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
-                <label><span>Relation</span><input value={nomineeRelation} onChange={(e) => setNomineeRelation(e.target.value)} /></label>
-                <label><span>ID Number</span><input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
+                <label><span>Full Name <span className="required-marker" aria-hidden="true">*</span></span><input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} required /></label>
+                <div className="loan-application-field"><span>Gender <span className="required-marker" aria-hidden="true">*</span></span>
+                  <PopupSelect ariaLabel="Gender" value={nomineeGender} options={[{ value: 'Male', label: 'Male' }, { value: 'Female', label: 'Female' }, { value: 'Other', label: 'Other' }]} onChange={setNomineeGender} />
+                </div>
+                <div className="loan-application-field"><span>Relationship <span className="required-marker" aria-hidden="true">*</span></span>
+                  <PopupSelect ariaLabel="Relationship" value={nomineeRelation} options={NEXT_OF_KIN_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setNomineeRelation} />
+                </div>
+                <label><span>Date Of Birth <span className="required-marker" aria-hidden="true">*</span></span><input type="date" value={nomineeDateOfBirth} onChange={(e) => setNomineeDateOfBirth(e.target.value)} /></label>
+                <label><span>Phone Number</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
+                <label><span>Email Address</span><input type="email" value={nomineeEmail} onChange={(e) => setNomineeEmail(e.target.value)} /></label>
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step < 3}>
@@ -711,14 +809,18 @@ export default function LoanApplicationsPage() {
                 </div>
                 {paymentDestination === 'BANK' && (
                   <>
-                    <label><span>Bank Name</span><input value={bankName} onChange={(e) => setBankName(e.target.value)} /></label>
+                    <div className="loan-application-field"><span>Bank <span className="required-marker" aria-hidden="true">*</span></span>
+                      <PopupSelect ariaLabel="Bank" value={bankName} options={bankNames.map((b) => ({ value: b, label: b }))} onChange={setBankName} />
+                    </div>
                     <label><span>Account Name</span><input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} /></label>
                     <label><span>Account Number</span><input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} /></label>
                   </>
                 )}
                 {paymentDestination === 'MNO' && (
                   <>
-                    <label><span>Provider</span><input value={mnoProvider} onChange={(e) => setMnoProvider(e.target.value)} /></label>
+                    <div className="loan-application-field"><span>MNO <span className="required-marker" aria-hidden="true">*</span></span>
+                      <PopupSelect ariaLabel="MNO provider" value={mnoProvider} options={MNO_PROVIDERS.map((v) => ({ value: v, label: v }))} onChange={setMnoProvider} />
+                    </div>
                     <label><span>Wallet Number</span><input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} /></label>
                   </>
                 )}
