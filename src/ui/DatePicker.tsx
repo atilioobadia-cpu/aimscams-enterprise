@@ -53,7 +53,7 @@ export function DatePicker({
   disabled = false,
   min,
   max,
-  monthYearSelection = false,
+  monthYearSelection = true,
 }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
