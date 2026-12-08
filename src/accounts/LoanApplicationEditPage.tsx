@@ -281,6 +281,24 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     }
   }
 
+  async function downloadCollateralDocument(collateralId: string, fileName: string) {
+    if (!applicationId) return;
+    try {
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${collateralId}/document/download`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Download failed.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || 'document';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Download failed.', 'error');
+    }
+  }
   async function viewDocument(docId: string) {
     if (!applicationId) return;
     const url = `/api/access/loan-applications/${applicationId}/documents/${docId}/download`;
@@ -536,12 +554,14 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                           <td>{c.currentValuation != null ? formatCurrency(c.currentValuation) : 'N/A'}</td>
                           <td>{c.blockAmount != null ? formatCurrency(c.blockAmount) : 'N/A'}</td>
                           <td>{c.comment || 'N/A'}</td>
-                          <td>{c.document || 'N/A'}</td>
+                          <td>{c.documentFileName || c.document || 'N/A'}</td>
                           <td>
-                            <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
-                              { ariaLabel: 'View', label: 'View', onSelect: () => show('Document file not available for viewing (file storage not implemented).', 'error') },
-                              { ariaLabel: 'Download', label: 'Download', onSelect: () => show('Document file not available for download (file storage not implemented).', 'error') },
-                            ]} />
+                            {c.documentFileName ? (
+                              <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
+                                { ariaLabel: 'View', label: 'View', onSelect: () => { if (applicationId) window.open(`/api/access/loan-applications/${applicationId}/collaterals/${c.id}/document/download`, '_blank'); } },
+                                { ariaLabel: 'Download', label: 'Download', onSelect: () => { if (applicationId) void downloadCollateralDocument(c.id, c.documentFileName || c.document || 'document'); } },
+                              ]} />
+                            ) : <span style={{ color: 'var(--color-text-muted)' }}>No attachment</span>}
                           </td>
                         </tr>
                       ))}
