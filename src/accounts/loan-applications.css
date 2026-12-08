@@ -684,6 +684,6 @@
 .loan-applications-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 @media (max-width: 640px) { .loan-applications-tabs button { flex: 1; } }
 .loan-application-schedule table { width: 100%; border-collapse: collapse; }
-.loan-application-schedule th, .loan-application-schedule td { border: 1px solid var(--color-border); padding: 4px 8px; }
-.loan-application-schedule thead th { background: var(--color-surface-3); white-space: nowrap; }
+.loan-application-schedule th, .loan-application-schedule td { border: 1px solid var(--color-border); padding: 4px 8px; text-align: left; }
+.loan-application-schedule thead th { background: var(--color-surface-3); white-space: nowrap; text-align: left; }
 .loan-application-schedule tbody tr:last-child td { font-weight: 700; }
