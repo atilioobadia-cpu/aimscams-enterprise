@@ -1267,7 +1267,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 {guarantors.length < 2 && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Minimum 2 guarantor(s) required.</p>}
               </fieldset>
 
-              <fieldset className="loan-application-fields" hidden={step !== 4}>
+                            <fieldset className="loan-application-fields" hidden={step !== 4}>
                 <legend>Collaterals</legend>
                 <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} required /> Others (mandatory to fill if checked)</span></label>
                 {collateralOther && (
@@ -1288,7 +1288,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       </div>
                     )}
                     {collateralDocumentFile && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Selected: {collateralDocumentFile.name}</p>}
-                                      <div style={{ gridColumn: '1 / -1', marginTop: 'var(--space-2)' }}>
+                    <div style={{ gridColumn: '1 / -1', marginTop: 'var(--space-2)' }}>
                       <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
                         if (!collateralAssetName || !collateralAssetType) { show('Fill asset name and type.', 'error'); return; }
                         setCollaterals((prev) => [...prev, {
@@ -1305,35 +1305,35 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                         show('Collateral saved.', 'success');
                       }}>Save collateral</ActionButton>
                     </div>
-                    {collaterals.length > 0 && (
-                      <div style={{ gridColumn: '1 / -1' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 'var(--space-2)' }}>
-                          <thead><tr>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Asset Name</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Type</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Valuation</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Document</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Actions</th>
-                          </tr></thead>
-                          <tbody>
-                            {collaterals.map((c, index) => (
-                              <tr key={index}>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.assetName}</td>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.type}</td>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{Number(c.currentValuation).toLocaleString()}</td>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.documentFileName || c.document || 'N/A'}</td>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
-                                  <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
-                                    { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
-                                  ]} />
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-</>
+                  </>
+                )}
+                {collaterals.length > 0 && (
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 'var(--space-2)' }}>
+                      <thead><tr>
+                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Asset Name</th>
+                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Type</th>
+                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Valuation</th>
+                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Document</th>
+                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Actions</th>
+                      </tr></thead>
+                      <tbody>
+                        {collaterals.map((c, index) => (
+                          <tr key={index}>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.assetName}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.type}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{Number(c.currentValuation).toLocaleString()}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.documentFileName || c.document || 'N/A'}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
+                              <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
+                                { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
+                              ]} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </fieldset>
 
