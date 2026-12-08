@@ -2309,6 +2309,7 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents", async (HttpCont
 app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var app = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
@@ -2349,6 +2350,7 @@ app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/downl
 app.MapDelete("/api/access/loan-applications/{id:guid}/documents/{docId:guid}", async (HttpContext context, Guid id, Guid docId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var doc = await db.LoanApplicationDocuments.FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id && d.InstitutionId == user.InstitutionId, cancellationToken);
