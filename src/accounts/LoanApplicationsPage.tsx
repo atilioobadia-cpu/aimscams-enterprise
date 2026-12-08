@@ -493,7 +493,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       setFormError('Check "Others" and fill the collateral details before continuing.');
       return;
     }
-    if (step === 4 && collateralOther && collaterals.length === 0) {
+    if (step === 4 && collateralOther && collaterals.length === 0 && !collateralId) {
       setFormError('Save at least one collateral before continuing.');
       return;
     }
@@ -688,6 +688,25 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   async function viewWizardDocument(doc: LoanDocumentRow) {
     if (!doc.id || !editId) return;
     window.open(`/api/access/loan-applications/${editId}/documents/${doc.id}/download`, '_blank');
+  }
+
+  async function downloadWizardCollateralDocument(collateralId: string, fileName: string) {
+    if (!collateralId || !editId) return;
+    try {
+      const res = await fetch(`/api/access/loan-applications/${editId}/collaterals/${collateralId}/document/download`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Download failed.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || 'document';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Download failed.', 'error');
+    }
   }
 
   async function downloadWizardDocument(row: LoanDocumentRow) {
@@ -1326,6 +1345,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.documentFileName || c.document || 'N/A'}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
                               <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
+                                ...(c.id ? [
+                                  { ariaLabel: 'View', label: 'View', onSelect: () => { if (editId && c.id) window.open(`/api/access/loan-applications/${editId}/collaterals/${c.id}/document/download`, '_blank'); } },
+                                  { ariaLabel: 'Download', label: 'Download', onSelect: () => { if (editId && c.id) void downloadWizardCollateralDocument(c.id, c.documentFileName || c.document || 'document'); } },
+                                ] : []),
                                 { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
                               ]} />
                             </td>
