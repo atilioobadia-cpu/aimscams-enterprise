@@ -679,8 +679,8 @@ export default function LoanApplicationsPage() {
                   {i > 0 && <div style={{ position: 'absolute', top: '12px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
                   <div style={{
                     width: '24px', height: '24px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    border: `2px solid ${i === step ? 'var(--color-blue, #006da3)' : i < step ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
-                    background: i < step ? 'var(--color-text-muted)' : 'var(--color-surface)',
+                    border: `2px solid ${i === step ? 'var(--color-blue, #006da3)' : i < step ? '#16a34a' : 'var(--color-border)'}`,
+                    background: i < step ? '#16a34a' : 'var(--color-surface)',
                     color: i < step ? '#fff' : 'var(--color-text-muted)',
                     fontWeight: 700, fontSize: '11px', zIndex: 1, position: 'relative',
                   }}>
