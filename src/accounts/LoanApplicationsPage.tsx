@@ -743,27 +743,27 @@ export default function LoanApplicationsPage() {
                   />
                 </div>
                 {Number(principalAmount) > 0 && Number(tenure) > 0 && (
-                  <div className="loan-application-schedule" style={{ marginTop: 'var(--space-3)' }}>
+                  <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
                     <h4>Repayment Schedule</h4>
                     <div style={{ overflowX: 'auto' }}>
-                      <table className="loan-applications-table">
-                        <thead><tr><th>#</th><th>Due Date</th><th>Principal (TSh)</th><th>Interest (TSh)</th><th>Amount (TSh)</th></tr></thead>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-small)' }}>
+                        <thead><tr><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>#</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Due Date</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Principal (TSh)</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Interest (TSh)</th><th style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-surface-3)', whiteSpace: 'nowrap' }}>Amount (TSh)</th></tr></thead>
                         <tbody>
                           {schedule.rows.map((r) => (
                             <tr key={r.idx}>
-                              <td>{r.idx}</td>
-                              <td>{r.dueDate}</td>
-                              <td>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                              <td>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                              <td>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.idx}</td>
+                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.dueDate}</td>
+                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           ))}
                           <tr>
-                            <td>Total</td>
-                            <td>-</td>
-                            <td>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>Total</td>
+                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>-</td>
+                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td style={{ padding: '4px 8px', fontWeight: 700 }}>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         </tbody>
                       </table>
