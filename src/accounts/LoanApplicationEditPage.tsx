@@ -327,17 +327,25 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       <div className="client-preview-body">
         {/* Header card */}
         <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap', marginBottom: 'var(--space-2)' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '16px', color: 'var(--color-text-muted)' }}>
-              {initials || 'N/A'}
-            </div>
-            <div style={{ flex: '1 1 200px' }}>
-              <div style={{ fontWeight: 700, fontSize: '18px', textTransform: 'uppercase' }}>{data.memberName}</div>
-              <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>
-                {data.memberNo ? <span style={{ color: 'var(--color-blue, teal)' }}>{data.memberNo}</span> : 'N/A'}
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) auto auto', gap: 'var(--space-3)', alignItems: 'center', padding: 'var(--space-2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '16px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
+                {initials || 'N/A'}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: '16px', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>{data.memberName}</div>
+                <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>
+                  {data.memberNo ? <span style={{ color: 'var(--color-blue, teal)' }}>{data.memberNo}</span> : 'N/A'}
+                </div>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+            <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{data.status}</span></div>
+              <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Product</div><div>{data.productName || 'N/A'}</div></div>
+              <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Application Type</div><div>New</div></div>
+              <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
+            </div>
+            <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', flexShrink: 0 }}>
               <button type="button" onClick={() => { if (applicationId) navigate(`/account/loan-application/edit/${applicationId}`); }}>
                 <Pencil size={14} /> Edit
               </button>
@@ -345,12 +353,6 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <Download size={14} /> Download
               </button>
             </div>
-          </div>
-          <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{data.status}</span></div>
-            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Product</div><div>{data.productName || 'N/A'}</div></div>
-            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Application Type</div><div>New</div></div>
-            <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
           </div>
         </div>
 
