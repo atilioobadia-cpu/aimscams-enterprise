@@ -21,6 +21,8 @@ type LoanApplicationDetailView = {
   loanOfficerName: string;
   stage: string;
   status: string;
+  stageAssigneeId?: string | null;
+  stageAssigneeName?: string | null;
   tenure: number;
   tenurePeriod: string;
   createdDate: string;
@@ -116,6 +118,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       setData(d);
       setStatus(d.status || '');
       setStage(d.stage || '');
+      setAssignedTo(d.stageAssigneeId || '');
       const idx = STAGES.indexOf(d.stage);
       setViewedStage(Math.max(idx, 0));
       try {
@@ -384,7 +387,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', fontSize: 'var(--font-size-small)', color: '#fff', background: (currentStageIndex >= 0 && viewedStage - 1 < currentStageIndex) ? '#16a34a' : '#dc2626' }}>
                   {(currentStageIndex >= 0 && viewedStage - 1 < currentStageIndex) ? 'Approved' : 'Pending'}
                 </span>
-                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
+                <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.stageAssigneeName || data.loanOfficerName || 'N/A'}</div>
               </div>
             )}
             <div style={{ flex: 1 }}>
@@ -393,11 +396,28 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', fontSize: 'var(--font-size-small)', color: '#fff', background: data.status.trim().toUpperCase() === 'APPROVED' ? '#16a34a' : '#dc2626' }}>
                 {data.status.trim().toUpperCase() === 'APPROVED' ? 'Approved' : data.status.trim().toUpperCase() === 'REJECTED' ? 'Rejected' : 'Pending'}
               </span>
-              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.loanOfficerName || 'N/A'}</div>
+              <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To {data.stageAssigneeName || data.loanOfficerName || 'N/A'}</div>
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
-              <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} style={{ width: '100%' }}>
+              <select value={assignedTo} onChange={async (e) => {
+                const userId = e.target.value;
+                setAssignedTo(userId);
+                if (!applicationId) return;
+                try {
+                  const res = await fetch(`/api/access/loan-applications/${applicationId}/assign`, {
+                    method: 'PUT',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+                    body: JSON.stringify({ userId: userId || null, userName: userId ? (users.find((u) => u.id === userId)?.fullName || users.find((u) => u.id === userId)?.email || null) : null }),
+                  });
+                  if (!res.ok) throw new Error('Failed to assign.');
+                  show('Assigned.', 'success');
+                  await load();
+                } catch (err) {
+                  show(err instanceof Error ? err.message : 'Failed to assign.', 'error');
+                }
+              }} style={{ width: '100%' }}>
                 <option value="">Select user</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>{u.fullName || u.email || u.id}</option>

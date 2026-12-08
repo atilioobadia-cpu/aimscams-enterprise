@@ -2479,6 +2479,32 @@ app.MapPost("/api/access/loan-applications/{id:guid}/reject", async (HttpContext
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
+
+app.MapPut("/api/access/loan-applications/{id:guid}/assign", async (HttpContext context, Guid id, [FromBody] LoanApplicationAssignmentRequest input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (existing is null) return Results.NotFound();
+    if (input.UserId.HasValue)
+    {
+        var assignee = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == input.UserId.Value && u.InstitutionId == user.InstitutionId, cancellationToken);
+        if (assignee is null) return Results.BadRequest(new { message = "User not found." });
+        existing.StageAssigneeId = assignee.Id;
+        existing.StageAssigneeName = assignee.FullName ?? assignee.UserName;
+    }
+    else
+    {
+        existing.StageAssigneeId = null;
+        existing.StageAssigneeName = input.UserName;
+    }
+    existing.UpdatedAt = DateTimeOffset.UtcNow;
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = existing.Stage, Decision = "Assigned", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization();
+
 app.MapGet("/api/settings/charges", async (HttpContext context, [FromServices] ChargeService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.view", cancellationToken);

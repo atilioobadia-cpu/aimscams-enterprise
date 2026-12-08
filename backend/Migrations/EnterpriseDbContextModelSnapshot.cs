@@ -723,6 +723,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<Guid?>("StageAssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StageAssigneeName")
+                        .HasColumnType("text");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)

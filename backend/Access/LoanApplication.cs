@@ -52,6 +52,8 @@ public sealed class LoanApplication
     public string? MnoWalletNumber { get; set; }
     public string Stage { get; set; } = "KYC & Documentation";
     public string Status { get; set; } = "Pending";
+    public Guid? StageAssigneeId { get; set; }
+    public string? StageAssigneeName { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
