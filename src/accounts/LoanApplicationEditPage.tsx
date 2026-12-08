@@ -365,8 +365,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   {i > 0 && <div style={{ position: 'absolute', top: '14px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
                   <div style={{
                     width: '28px', height: '28px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    border: `2px solid ${viewed ? 'var(--color-blue, #006da3)' : done ? 'var(--color-text-muted)' : 'var(--color-border)'}`,
-                    background: done ? 'var(--color-text-muted)' : 'var(--color-surface)',
+                    border: `2px solid ${viewed ? 'var(--color-blue, #006da3)' : done ? '#16a34a' : 'var(--color-border)'}`,
+                    background: done ? '#16a34a' : 'var(--color-surface)',
                     color: done ? '#fff' : 'var(--color-text-muted)',
                     fontWeight: 700, fontSize: '12px', zIndex: 1, position: 'relative',
                   }}>
