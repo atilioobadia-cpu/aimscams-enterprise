@@ -181,7 +181,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [collateralId, setCollateralId] = useState('');
   const [collateralDocumentFileName, setCollateralDocumentFileName] = useState('');
   const [collateralDocumentFile, setCollateralDocumentFile] = useState<File | null>(null);
-  const [collateralDocumentInputKey, setCollateralDocumentInputKey] = useState(0);  // Loan documents
+  const [collateralDocumentInputKey, setCollateralDocumentInputKey] = useState(0);
+  const [collaterals, setCollaterals] = useState<Array<{ id?: string; assetName: string; type: string; currentValuation: string; blockAmount: string; comment: string; document: string; documentFileName?: string; documentFile?: File | null }>>([]);  // Loan documents
   const [loanDocType, setLoanDocType] = useState('');
   const [loanDocuments, setLoanDocuments] = useState<LoanDocumentRow[]>([]);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
@@ -415,6 +416,17 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             setCollateralDocument(collateral.document ?? '');
             setCollateralId(collateral.id ?? '');
             setCollateralDocumentFileName(collateral.documentFileName ?? '');
+            setCollaterals(savedCollaterals.map((c) => ({
+              id: c.id,
+              assetName: c.assetName ?? '',
+              type: c.type ?? '',
+              currentValuation: String(c.currentValuation ?? 0),
+              blockAmount: String(c.blockAmount ?? 0),
+              comment: c.comment ?? '',
+              document: c.document ?? '',
+              documentFileName: c.documentFileName,
+              documentFile: null,
+            })));
           } else if (d.hasCollateral || d.HasCollateral) {
             setCollateralOther(true);
           }
@@ -481,8 +493,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       setFormError('Check "Others" and fill the collateral details before continuing.');
       return;
     }
-    if (step === 4 && collateralOther && (!collateralAssetName || !collateralAssetType)) {
-      setFormError('Fill all mandatory collateral fields before continuing.');
+    if (step === 4 && collateralOther && collaterals.length === 0) {
+      setFormError('Save at least one collateral before continuing.');
       return;
     }
     if (step === 6 && loanDocuments.length === 0) {
@@ -528,38 +540,53 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
         }),
       }).catch(() => {});
     }
-    if (collateralOther) {
-      let targetCollateralId = collateralId;
-      const collateralBody = JSON.stringify({
-        assetName: collateralAssetName,
-        type: collateralAssetType,
-        currentValuation: Number(collateralValuation) || 0,
-        blockAmount: Number(collateralBlockAmount) || 0,
-        comment: collateralComment || null,
-        document: collateralDocument || null,
-      });
-      if (editId && targetCollateralId) {
-        await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${targetCollateralId}`, {
-          method: 'PUT', credentials: 'include', headers, body: collateralBody,
-        }).catch(() => {});
-      } else {
-        const res = await fetch(`/api/access/loan-applications/${applicationId}/collaterals`, {
-          method: 'POST', credentials: 'include', headers, body: collateralBody,
-        }).catch(() => null);
-        if (res?.ok) {
-          const created = await res.json().catch(() => ({}));
-          targetCollateralId = created?.id ?? targetCollateralId;
-          if (targetCollateralId) setCollateralId(targetCollateralId);
+    if (collateralOther && collaterals.length > 0) {
+      if (editId) {
+        const existingCollaterals = await fetch(`/api/access/loan-applications/${applicationId}/collaterals`, { credentials: 'include' })
+          .then((res) => (res.ok ? res.json() : [])).catch(() => []);
+        for (const collateral of existingCollaterals as Array<{ id: string }>) {
+          await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${collateral.id}`, {
+            method: 'DELETE', credentials: 'include', headers: await csrfHeaders(),
+          }).catch(() => {});
         }
       }
-      if (collateralDocumentFile && targetCollateralId) {
-        const form = new FormData();
-        form.append('file', collateralDocumentFile);
-        await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${targetCollateralId}/document/upload`, {
-          method: 'POST', credentials: 'include', headers: { ...(await csrfHeaders()) }, body: form,
+      for (const c of collaterals) {
+        const body = JSON.stringify({
+          assetName: c.assetName,
+          type: c.type,
+          currentValuation: Number(c.currentValuation) || 0,
+          blockAmount: Number(c.blockAmount) || 0,
+          comment: c.comment || null,
+          document: c.document || null,
+        });
+        const res = await fetch(`/api/access/loan-applications/${applicationId}/collaterals`, {
+          method: 'POST', credentials: 'include', headers, body,
         }).catch(() => null);
-        setCollateralDocumentFile(null);
-        setCollateralDocumentInputKey((current) => current + 1);
+        let targetId: string | undefined = c.id;
+        if (res?.ok) {
+          const created = await res.json().catch(() => ({}));
+          targetId = created?.id ?? targetId;
+        }
+        if (c.documentFile && targetId) {
+          const form = new FormData();
+          form.append('file', c.documentFile);
+          await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${targetId}/document/upload`, {
+            method: 'POST', credentials: 'include', headers: { ...(await csrfHeaders()) }, body: form,
+          }).catch(() => null);
+        } else if (!c.documentFile && c.documentFileName && c.id && targetId && editId) {
+          try {
+            const dl = await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${c.id}/document/download`, { credentials: 'include' });
+            if (dl.ok) {
+              const blob = await dl.blob();
+              const file = new File([blob], c.documentFileName, { type: blob.type || 'application/octet-stream' });
+              const form = new FormData();
+              form.append('file', file);
+              await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${targetId}/document/upload`, {
+                method: 'POST', credentials: 'include', headers: { ...(await csrfHeaders()) }, body: form,
+              }).catch(() => null);
+            }
+          } catch { /* ignore */ }
+        }
       }
     }
   }
@@ -765,7 +792,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue(''); setGuarantors([]); setAddingGuarantorType(null); setGuarantors([]); setAddingGuarantorType(null);
-    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralId(''); setCollateralDocumentFileName(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey(0);
+    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralId(''); setCollateralDocumentFileName(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey(0); setCollaterals([]);
     setLoanDocType('');
     setLoanDocuments([]);
     setDocumentFile(null);
@@ -1256,7 +1283,52 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       </div>
                     )}
                     {collateralDocumentFile && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Selected: {collateralDocumentFile.name}</p>}
-                  </>
+                                      <div style={{ gridColumn: '1 / -1', marginTop: 'var(--space-2)' }}>
+                      <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
+                        if (!collateralAssetName || !collateralAssetType) { show('Fill asset name and type.', 'error'); return; }
+                        setCollaterals((prev) => [...prev, {
+                          assetName: collateralAssetName,
+                          type: collateralAssetType,
+                          currentValuation: collateralValuation,
+                          blockAmount: collateralBlockAmount,
+                          comment: collateralComment,
+                          document: collateralDocument,
+                          documentFileName: collateralDocumentFile ? collateralDocumentFile.name : collateralDocumentFileName,
+                          documentFile: collateralDocumentFile,
+                        }]);
+                        setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey((k) => k + 1);
+                        show('Collateral saved.', 'success');
+                      }}>Save collateral</ActionButton>
+                    </div>
+                    {collaterals.length > 0 && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 'var(--space-2)' }}>
+                          <thead><tr>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Asset Name</th>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Type</th>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Valuation</th>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Document</th>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Actions</th>
+                          </tr></thead>
+                          <tbody>
+                            {collaterals.map((c, index) => (
+                              <tr key={index}>
+                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.assetName}</td>
+                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.type}</td>
+                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{Number(c.currentValuation).toLocaleString()}</td>
+                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.documentFileName || c.document || 'N/A'}</td>
+                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
+                                  <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
+                                    { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
+                                  ]} />
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+</>
                 )}
               </fieldset>
 
