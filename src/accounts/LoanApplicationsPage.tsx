@@ -488,7 +488,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       setFormError('Upload at least one loan document before continuing.');
       return;
     }
-    setStep((current) => Math.min(current + 1, sections.length - 1));
+    setTimeout(() => setStep((current) => Math.min(current + 1, sections.length - 1)), 0);
   }
 
   async function syncGuarantorsAndCollaterals(applicationId: string) {
@@ -1360,9 +1360,9 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           </div>
           <footer className="loan-wizard-footer">
             <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeApplicationForm}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
+            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setTimeout(() => setStep((s) => Math.max(s - 1, 0)), 0)}>Back</ActionButton>
             {step < sections.length - 1 ? (
-              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
+              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={(event) => { event.preventDefault(); event.stopPropagation(); advanceStep(); }}>Next</ActionButton>
             ) : (
               <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
                 {saving ? <><span className="ui-spinner" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
