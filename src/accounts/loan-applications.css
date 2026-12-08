@@ -1,4 +1,4 @@
-/* Loan applications — shared system styling */
+/* Loan applications Ã¢â‚¬â€ shared system styling */
 
 .shell-panel:has(#loan-applications-title) .shell-panel-header,
 .shell-panel:has(#loans-title) .shell-panel-header {
@@ -275,7 +275,7 @@
   background: var(--color-surface-3);
   color: var(--color-text);
 }
-.loan-wizard-footer::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: var(--color-text-muted); font-size: 10px; font-weight: 400; }
+.loan-wizard-footer::before { margin-right: auto; content: 'Ã‚Â© Alpha Integrated Management System'; color: var(--color-text-muted); font-size: 10px; font-weight: 400; }
 
 .loan-wizard-footer .button-primary { border: 1px solid var(--color-blue-strong); background: var(--color-blue); color: var(--color-ink-on-blue); }
 .loan-wizard-footer .button-primary:hover:not(:disabled) { background: var(--color-blue-strong); }
@@ -683,3 +683,7 @@
 .shell-main .loan-applications-toolbar .loan-applications-tabs button.is-active { border-bottom-color: var(--color-blue); background: transparent; color: var(--color-text); font-weight: 600; }
 .loan-applications-tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 @media (max-width: 640px) { .loan-applications-tabs button { flex: 1; } }
+.loan-application-schedule table { width: 100%; border-collapse: collapse; }
+.loan-application-schedule th, .loan-application-schedule td { border: 1px solid var(--color-border); padding: 4px 8px; }
+.loan-application-schedule thead th { background: var(--color-surface-3); white-space: nowrap; }
+.loan-application-schedule tbody tr:last-child td { font-weight: 700; }
