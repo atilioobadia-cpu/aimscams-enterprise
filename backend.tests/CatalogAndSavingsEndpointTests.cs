@@ -549,6 +549,9 @@ public class CatalogAndSavingsEndpointTests
         var member = await registration.Content.ReadFromJsonAsync<Client>();
         Assert.NotNull(member);
 
+        var kycApproval = await client.PostAsync($"/api/clients/{member.Id}/kyc/approve", content: null);
+        Assert.Equal(HttpStatusCode.OK, kycApproval.StatusCode);
+
         var applicationResponse = await client.PostAsJsonAsync("/api/access/loan-applications", new LoanApplication
         {
             ClientId = member.Id,
@@ -565,8 +568,11 @@ public class CatalogAndSavingsEndpointTests
         Assert.NotNull(application);
         Assert.Equal(institutionId, application.InstitutionId);
 
-        var approval = await client.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
-        Assert.Equal(HttpStatusCode.NoContent, approval.StatusCode);
+        for (var stage = 0; stage < 4; stage += 1)
+        {
+            var stageApproval = await client.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+            Assert.Equal(HttpStatusCode.NoContent, stageApproval.StatusCode);
+        }
         var savedApplication = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
         Assert.NotNull(savedApplication);
         Assert.Equal("Approved", savedApplication.Status);
