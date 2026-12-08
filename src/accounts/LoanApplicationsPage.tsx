@@ -685,6 +685,11 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     show('Document deleted.', 'success');
   }
 
+  async function viewWizardDocument(doc: LoanDocumentRow) {
+    if (!doc.id || !editId) return;
+    window.open(`/api/access/loan-applications/${editId}/documents/${doc.id}/download`, '_blank');
+  }
+
   async function downloadWizardDocument(row: LoanDocumentRow) {
     if (!row.id || !editId) return;
     try {
@@ -1395,7 +1400,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : 'Not uploaded yet'}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
                               <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
-                                ...(doc.id ? [{ ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadWizardDocument(doc) }] : []),
+                                ...(doc.id ? [
+                                  { ariaLabel: 'View', label: 'View', onSelect: () => void viewWizardDocument(doc) },
+                                  { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadWizardDocument(doc) },
+                                ] : []),
                                 { ariaLabel: 'Remove', label: 'Remove', onSelect: () => void removeWizardDocument(doc) },
                               ]} />
                             </td>

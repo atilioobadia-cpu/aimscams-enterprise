@@ -32,16 +32,22 @@ export function RowActionsMenu({ ariaLabel, items, orientation = 'vertical', tri
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const viewportWidth = document.documentElement.clientWidth;
-    const viewportHeight = document.documentElement.clientHeight;
+    const containerEl = container ?? document.body;
+    const containerRect = containerEl.getBoundingClientRect();
     const menuHeight = items.length * 34 + 8;
-    const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, viewportWidth - MENU_WIDTH - 8));
-    const below = rect.bottom + 4;
-    const top = below + menuHeight > viewportHeight && rect.top - menuHeight - 4 > 0
-      ? rect.top - menuHeight - 4
-      : below;
+    const containerWidth = containerRect.width;
+    const containerHeight = containerRect.height;
+    // Prefer opening below the trigger; flip above if it would overflow.
+    let top = rect.bottom + 4 - containerRect.top;
+    if (top + menuHeight > containerHeight && rect.top - menuHeight - 4 >= 0) {
+      top = rect.top - menuHeight - 4 - containerRect.top;
+    }
+    top = Math.max(4, Math.min(top, containerHeight - menuHeight - 4));
+    // Right-align to the trigger, clamped within the container.
+    let left = rect.right - MENU_WIDTH - containerRect.left;
+    left = Math.max(4, Math.min(left, containerWidth - MENU_WIDTH - 4));
     setPosition({ top, left });
-  }, [items.length]);
+  }, [items.length, container]);
 
   useEffect(() => {
     if (!open) return;
