@@ -682,6 +682,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<string>("MnoWalletNumber")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("NomineeDateOfBirth")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NomineeEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("NomineeGender")
+                        .HasColumnType("text");
+
                     b.Property<string>("NomineeIdNumber")
                         .HasColumnType("text");
 

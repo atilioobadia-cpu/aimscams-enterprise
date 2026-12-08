@@ -321,7 +321,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   return (
     <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" aria-labelledby="loan-application-detail-title" onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className="client-preview-header">
-        <h2 id="loan-application-detail-title">Loan application</h2>
+        <h2 id="loan-application-detail-title" title="Loan application">Loan application</h2>
         <button type="button" className="client-preview-close" onClick={close} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">

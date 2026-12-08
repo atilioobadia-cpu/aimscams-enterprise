@@ -40,7 +40,10 @@ public sealed class LoanApplication
     public string DisbursementPreference { get; set; } = "Cash at branch";
     public string? Remarks { get; set; }
     public string? NomineeName { get; set; }
+    public string? NomineeGender { get; set; }
     public string? NomineePhone { get; set; }
+    public string? NomineeEmail { get; set; }
+    public DateTimeOffset? NomineeDateOfBirth { get; set; }
     public string? NomineeRelation { get; set; }
     public string? NomineeIdNumber { get; set; }
     public int? NomineePercentage { get; set; }

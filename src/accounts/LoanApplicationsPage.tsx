@@ -650,7 +650,7 @@ export default function LoanApplicationsPage() {
           onCancel={(event) => { event.preventDefault(); closeApplicationForm(); }}
         >
           <div className="loan-application-header">
-            <h2>New loan application</h2>
+            <h2 title="New loan application">New loan application</h2>
             <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
           </div>
           <div className="loan-application-body">

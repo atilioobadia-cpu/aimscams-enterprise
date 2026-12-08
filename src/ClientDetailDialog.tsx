@@ -158,7 +158,7 @@ type ProfileFormConfig = {
 const tabs = ['Summary', 'Users', 'Accounts', 'Charges', 'Residence', 'KYC', 'Income', 'Assets', 'Bank', 'Verification history', 'Statement', 'History'];
 
 const kycDocumentTypes = ['National ID', 'Nida Id', 'Voter ID', 'Military ID', 'Identity', 'Passport', 'Affidavit'];
-const bankNames = [
+export const bankNames = [
   'ABSA BANK (ABSA)',
   'ACCESS BANK (ACCESS)',
   'AFRICAN BANKING COOPERATION (ABC)',
