@@ -140,7 +140,7 @@
   color: var(--color-ink-on-blue);
 }
 
-.loan-application-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; max-width: min(70%, 560px); margin: -4px 0 -4px -10px; padding: 0 20px; background: #000; color: #fff; font-size: 22px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loan-application-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; max-width: min(70%, 560px); margin: -4px 0 -4px -10px; padding: 0 14px; background: #000; color: #fff; font-size: 15px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loan-application-header::after { order: 1; flex: 0 0 96px; width: 96px; height: 24px; margin-left: auto; content: ''; background: url('../assets/mfsl_logo_systm.png') center / contain no-repeat; filter: brightness(0) invert(1); }
 
 .loan-application-close {
@@ -289,7 +289,7 @@
 }
 
 @media (max-width: 600px) {
-  .loan-application-header h2 { padding: 0 12px; font-size: 18px; }
+  .loan-application-header h2 { padding: 0 12px; font-size: 15px; }
   .loan-application-body label { grid-template-columns: 1fr; gap: 4px; }
   .loan-application-header { gap: 6px; }
   .loan-application-header::after { flex-basis: 76px; width: 76px; height: 20px; }
