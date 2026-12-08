@@ -410,6 +410,23 @@ export default function LoanApplicationsPage() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.error || 'Failed to create application.');
       }
+      const created = await res.json();
+      // Persist guarantors
+      for (const g of guarantors) {
+        await fetch(`/api/access/loan-applications/${created.id}/guarantors`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+          body: JSON.stringify({
+            memberName: g.memberName,
+            memberId: g.clientId,
+            guarantorType: g.guaranteeType,
+            percentage: g.guaranteeType === 'Percentage' ? Number(g.value) : 0,
+            blockedFundAmount: g.guaranteeType === 'Amount' ? Number(g.value) : 0,
+            accountType: g.accountType,
+          }),
+        }).catch(() => {});
+      }
       show('Application created.', 'success');
       closeApplicationForm();
       void load();
