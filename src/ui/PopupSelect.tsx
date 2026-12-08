@@ -28,18 +28,23 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
   const id = useId();
-  const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
-  const selectedOption = options[selectedIndex];
+  const matchedIndex = options.findIndex((option) => option.value === value);
+  const selectedOption = matchedIndex >= 0 ? options[matchedIndex] : undefined;
+  // A saved value can be missing from the option list (for example a legacy
+  // sector label or a client that is no longer selectable). Show the value
+  // itself instead of silently rendering the first option.
+  const selectedLabel = selectedOption?.label ?? value;
+  const focusIndex = Math.max(matchedIndex, 0);
 
   useEffect(() => {
     if (!open || disabled) return;
-    optionRefs.current[selectedIndex]?.focus();
+    optionRefs.current[focusIndex]?.focus();
     const closeOutside = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('pointerdown', closeOutside);
     return () => document.removeEventListener('pointerdown', closeOutside);
-  }, [open, selectedIndex, disabled]);
+  }, [open, focusIndex, disabled]);
 
   useLayoutEffect(() => {
     if (!open || !floatingMenu) return;
@@ -125,14 +130,14 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
           role="combobox"
           className="ui-popup-select-trigger"
           disabled={disabled}
-          aria-label={`${ariaLabel}: ${selectedOption?.label ?? ''}`}
+          aria-label={`${ariaLabel}: ${selectedLabel}`}
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? `${id}-list` : undefined}
           onClick={() => setOpen((wasOpen) => !wasOpen)}
           onKeyDown={onTriggerKeyDown}
         >
-          <span>{selectedOption?.label ?? ''}</span>
+          <span>{selectedLabel}</span>
           <ChevronDown size={16} aria-hidden="true" />
         </button>
         {open && (() => {

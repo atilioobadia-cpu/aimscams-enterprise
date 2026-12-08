@@ -770,7 +770,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               <span>Product <span aria-hidden="true">*</span></span>
               <select aria-label="Product" value={formDraft.productId ?? ''} onChange={(event) => updateDraft('productId', event.target.value)} required>
                 <option value="">{products.length === 0 ? 'No products available' : 'Select a product'}</option>
-                {products.map((product) => <option key={product.id} value={product.id}>{product.name} Ãƒâ€šÃ‚Â· {product.type}</option>)}
+                {products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.type}</option>)}
               </select>
             </label>
             <label className="client-detail-form-field">
@@ -781,7 +781,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="client-detail-form-actions">
             <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'SavingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Save'}</button>
+            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'Saving…' : 'Save'}</button>
           </div>
         </form>
       );
@@ -857,7 +857,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {formError && <p className="form-error" role="alert">{formError}</p>}
         <div className="client-detail-form-actions">
           <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'SavingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦' : 'Save'}</button>
+          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'Saving…' : 'Save'}</button>
         </div>
       </form>
     );
@@ -905,7 +905,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body">
-        {loading && <p role="status">Loading client detailsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p>}
+        {loading && <p role="status">Loading client details…</p>}
         {error && <p role="alert">{error}</p>}
         {!loading && !error && client && (
           <>
@@ -1055,7 +1055,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Savings accounts</h3>
                     <button type="button" onClick={() => openForm('saving')}>Add saving</button>
                     {activeForm === 'saving' && renderForm()}
-                    {accountsLoading ? <p>Loading accountsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
+                    {accountsLoading ? <p>Loading accounts…</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
                       <table>
                         <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
                         <tbody>{savingsRows.map((account) => (
@@ -1074,7 +1074,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <h3>Share accounts</h3>
                     <button type="button" onClick={() => openForm('share')}>Add share</button>
                     {activeForm === 'share' && renderForm()}
-                    {accountsLoading ? <p>Loading accountsÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
+                    {accountsLoading ? <p>Loading accounts…</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
                       <table>
                         <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
                         <tbody>{shareRows.map((account) => (
@@ -1244,7 +1244,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
                     <tbody>
-                      {auditLoading ? <tr><td colSpan={7}>Loading verification historyÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</td></tr>
+                      {auditLoading ? <tr><td colSpan={7}>Loading verification history…</td></tr>
                         : auditEvents.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : auditEvents.map((event) => (
                           <tr key={event.id ?? `${event.action}-${event.occurredAt}`}>
                             <td>{formatDateTime(event.occurredAt)}</td>
@@ -1270,12 +1270,12 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <button type="button" onClick={() => window.print()} disabled={!statementLoaded || statementRows.length === 0}><Printer size={14} aria-hidden="true" />Print</button>
                     <button type="button" onClick={downloadStatement} disabled={!statementLoaded || statementRows.length === 0}><Download size={14} aria-hidden="true" />Download</button>
                   </div>
-                  {statementLoading ? <p role="status">Loading statementÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p>
+                  {statementLoading ? <p role="status">Loading statement…</p>
                     : statementError ? <p role="alert">{statementError}</p>
                       : !statementLoaded || statementRows.length === 0 ? <p>No statement data found for selected date range.</p> : (
                     <table>
                       <thead><tr><th>S/N</th><th>Date</th><th>Transaction Number</th><th>Type</th><th>Status</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead>
-                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</td><td>{row.narration || 'ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
+                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || '—'}</td><td>{row.narration || '—'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
                     </table>
                   )}
                 </div>
@@ -1283,7 +1283,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               {activeTab === 11 && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>History</h3>
-                  {historyLoading ? <p>Loading historyÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</p> : history.length === 0 ? <p>No history records found.</p> : (
+                  {historyLoading ? <p>Loading history…</p> : history.length === 0 ? <p>No history records found.</p> : (
                     <table>
                       <thead><tr><th>Date</th><th>Number</th><th>Type</th><th>Status</th><th>Amount</th></tr></thead>
                       <tbody>{history.map((transaction) => (
