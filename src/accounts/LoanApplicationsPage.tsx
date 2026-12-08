@@ -414,6 +414,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             setCollateralDocument(collateral.document ?? '');
             setCollateralId(collateral.id ?? '');
             setCollateralDocumentFileName(collateral.documentFileName ?? '');
+          } else if (d.hasCollateral || d.HasCollateral) {
+            setCollateralOther(true);
           }
         }
         if (documentRes?.ok) {
@@ -739,7 +741,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       const applicationId = created.id;
       await syncGuarantorsAndCollaterals(applicationId);
       if (!editId) await uploadPendingWizardDocuments(applicationId);
-      show(editId ? 'Application updated.' : 'Application created.', 'success');
+      show(editId ? `Application ${applicationId} updated.` : 'Application created.', 'success');
       if (editId) {
         navigate('/account/loan-application');
       } else {
