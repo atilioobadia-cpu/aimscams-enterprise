@@ -151,6 +151,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [nomineeDateOfBirth, setNomineeDateOfBirth] = useState('');
   const [nomineeRelation, setNomineeRelation] = useState('');
   const [nomineeIdNumber, setNomineeIdNumber] = useState('');
+  const [nomineePercentage, setNomineePercentage] = useState('');
 
   const [paymentDestination, setPaymentDestination] = useState('CASH');
   const [bankName, setBankName] = useState('');
@@ -371,6 +372,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
         setNomineeDateOfBirth(d.nomineeDateOfBirth ? new Date(d.nomineeDateOfBirth).toISOString().slice(0, 10) : '');
         setNomineeRelation(d.nomineeRelation || '');
         setNomineeIdNumber(d.nomineeIdNumber || '');
+        setNomineePercentage(d.nomineePercentage != null ? String(d.nomineePercentage) : '');
         setPaymentDestination(d.paymentDestination || 'CASH');
         setBankName(d.bankName || '');
         setBankAccountName(d.bankAccountName || '');
@@ -681,6 +683,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
         nomineeDateOfBirth: nomineeDateOfBirth ? new Date(`${nomineeDateOfBirth}T00:00:00`).toISOString() : null,
         nomineeRelation: nomineeRelation || null,
         nomineeIdNumber: nomineeIdNumber || null,
+        nomineePercentage: nomineePercentage ? Number(nomineePercentage) : null,
         paymentDestination,
         bankName: bankName || null,
         bankAccountName: bankAccountName || null,
@@ -724,7 +727,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setTenurePeriod('Months'); setInterestRate('3.5'); setInterestRatePeriod('Month');
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setSubEconomicSector(''); setSubSubEconomicSector(''); setDescription(''); setPurpose('');
-    setNomineeName(''); setNomineeGender(''); setNomineePhone(''); setNomineeEmail(''); setNomineeDateOfBirth(''); setNomineeRelation(''); setNomineeIdNumber('');
+    setNomineeName(''); setNomineeGender(''); setNomineePhone(''); setNomineeEmail(''); setNomineeDateOfBirth(''); setNomineeRelation(''); setNomineeIdNumber(''); setNomineePercentage('');
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue(''); setGuarantors([]); setAddingGuarantorType(null); setGuarantors([]); setAddingGuarantorType(null);
@@ -1141,6 +1144,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 <label><span>Phone Number</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
                 <label><span>Email Address</span><input type="email" value={nomineeEmail} onChange={(e) => setNomineeEmail(e.target.value)} /></label>
                 <label><span>ID Number</span><input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
+                <label><span>Nominee Percentage</span><input type="number" value={nomineePercentage} onChange={(e) => setNomineePercentage(e.target.value)} /></label>
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 3}>
