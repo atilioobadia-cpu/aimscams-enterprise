@@ -177,8 +177,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [collateralValuation, setCollateralValuation] = useState('0');
   const [collateralBlockAmount, setCollateralBlockAmount] = useState('0');
   const [collateralComment, setCollateralComment] = useState('');
-
-  // Loan documents
+  const [collateralDocument, setCollateralDocument] = useState('');  // Loan documents
   const [loanDocType, setLoanDocType] = useState('');
   const [loanDocuments, setLoanDocuments] = useState<LoanDocumentRow[]>([]);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
@@ -399,7 +398,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           }));
         }
         if (collateralRes?.ok) {
-          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string }>;
+          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string }>;
           const collateral = savedCollaterals[0];
           if (collateral) {
             setCollateralOther(true);
@@ -408,6 +407,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             setCollateralValuation(String(collateral.currentValuation ?? 0));
             setCollateralBlockAmount(String(collateral.blockAmount ?? 0));
             setCollateralComment(collateral.comment ?? '');
+            setCollateralDocument(collateral.document ?? '');
           }
         }
         if (documentRes?.ok) {
@@ -525,6 +525,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           currentValuation: Number(collateralValuation) || 0,
           blockAmount: Number(collateralBlockAmount) || 0,
           comment: collateralComment || null,
+          document: collateralDocument || null,
         }),
       }).catch(() => {});
     }
@@ -702,7 +703,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to create application.');
+        throw new Error(err?.error || (editId ? 'Failed to update application.' : 'Failed to create application.'));
       }
       const created = editId ? { id: editId } : await res.json();
       const applicationId = created.id;
@@ -731,7 +732,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue(''); setGuarantors([]); setAddingGuarantorType(null); setGuarantors([]); setAddingGuarantorType(null);
-    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment('');
+    setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument('');
     setLoanDocType('');
     setLoanDocuments([]);
     setDocumentFile(null);
@@ -1211,7 +1212,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     <label><span>Current Valuation <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralValuation} onChange={(e) => setCollateralValuation(e.target.value)} /></label>
                     <label><span>Block Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralBlockAmount} onChange={(e) => setCollateralBlockAmount(e.target.value)} /></label>
                     <label><span>Comment <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralComment} onChange={(e) => setCollateralComment(e.target.value)} /></label>
-                    <label><span>Document</span><input type="file" accept="application/pdf" onChange={() => {}} /></label>
+                    <label><span>Document</span><input value={collateralDocument} onChange={(e) => setCollateralDocument(e.target.value)} /></label>
                   </>
                 )}
               </fieldset>
@@ -1293,6 +1294,20 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
 
               <fieldset className="loan-application-fields" hidden={step !== 7}>
                 <legend>Review and notes</legend>
+                {Number(principalAmount) > 0 && Number(tenure) > 0 && (
+                  <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
+                    <h4>Loan summary</h4>
+                    <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-2)', background: 'var(--color-surface-3)' }}>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Principal:</div><div>{Number(principalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Tenure:</div><div>{tenure} {tenurePeriod}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Interest rate:</div><div>{interestRate}% / {interestRatePeriod}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Monthly payment:</div><div>{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total interest:</div><div>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total amount:</div><div>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
+                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pay-off date:</div><div>{schedule.payOffDate}</div></div>
+                    </div>
+                  </div>
+                )}
                 <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
               </fieldset>
 
@@ -1308,7 +1323,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
             ) : (
               <ActionButton type="submit" form="loan-application-form" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
-                {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save application'}
+                {saving ? <><span className="ui-spinner" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
               </ActionButton>
             )}
           </footer>
