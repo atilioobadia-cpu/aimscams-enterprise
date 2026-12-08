@@ -31,7 +31,7 @@ import LoanProductFormPage from './settings/LoanProductFormPage';
 import SavingsProductFormPage from './settings/SavingsProductFormPage';
 import LoanEditPage from './accounts/LoanEditPage';
 import LoanApplicationsPage from './accounts/LoanApplicationsPage';
-import LoanApplicationEditPage from './accounts/LoanApplicationEditPage';
+
 import EntriesPage from './accounts/EntriesPage';
 import FixedAssetsPage from './accounts/FixedAssetsPage';
 import TellerPage from './accounts/TellerPage';
@@ -159,7 +159,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/loan/edit/:id': (params) => <LoanEditPage loanId={params.id} />,
   '/account/loan/:id': (params) => <LoanDetailPage loanId={params.id} />,
   '/account/loan': () => <LoansPage />,
-  '/account/loan-application/edit/:id': (params) => <LoanApplicationEditPage applicationId={params.id} />,
+  '/account/loan-application/edit/:id': (params) => <LoanApplicationsPage editId={params.id} />,
   '/account/loan-application': () => <LoanApplicationsPage />,
   '/account/saving': () => <SavingsPage />,
   '/account/saving/transactions': () => <SavingsTransactionPage />,

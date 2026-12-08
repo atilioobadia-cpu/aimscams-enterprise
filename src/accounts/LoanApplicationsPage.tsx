@@ -86,7 +86,9 @@ const INTEREST_RATE_PERIODS = [
 
 const sections = ['Application details', 'Additional details', 'Next of kin', 'Guaranteed by members', 'Collaterals', 'Payment destination', 'Loan documents', 'Review and notes'];
 
-export default function LoanApplicationsPage() {
+type LoanApplicationsPageProps = { editId?: string };
+
+export default function LoanApplicationsPage({ editId }: LoanApplicationsPageProps = {}) {
   const { show } = useToast();
   const [applications, setApplications] = useState<LoanApplicationView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -313,6 +315,56 @@ export default function LoanApplicationsPage() {
     }
   }, [showForm]);
 
+  // Edit mode: load application and pre-fill form
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetForm is stable
+  useEffect(() => {
+    if (!editId) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/access/loan-applications/${editId}`, { credentials: 'include' });
+        if (!res.ok) return;
+        const d = await res.json();
+        resetForm();
+        setClientId(d.clientId || '');
+        setMemberName(d.memberName || '');
+        setProductId(d.productId || '');
+        setProductName(d.productName || '');
+        setPrincipalAmount(String(d.principalAmount ?? ''));
+        setTenure(String(d.tenure ?? ''));
+        setTenurePeriod(d.tenurePeriod || 'Months');
+        setInterestRate(String(d.interestRate ?? 3.5));
+        setInterestRatePeriod(d.interestRatePeriod || 'Month');
+        setCalcMethod(d.interestCalculationMethod || 'REDUCING_BALANCE_EQUAL_INSTALLMENT');
+        setGracePeriod(String(d.gracePeriod ?? 0));
+        setInterestOnGrace(d.interestOnGrace ? 'True' : 'False');
+        setInstallmentStartDate(d.installmentStartDate ? new Date(d.installmentStartDate).toISOString().slice(0, 10) : '');
+        setDebtCapacity(d.debtCapacity != null ? String(d.debtCapacity) : '');
+        setInsiderRelationship(d.insiderRelationship || 'None');
+        setEconomicSector(d.economicSector || '');
+        setSubEconomicSector(d.subEconomicSector || d.economicSector || '');
+        setSubSubEconomicSector(d.subSubEconomicSector || '');
+        setDescription(d.description || '');
+        setPurpose(d.purpose || '');
+        setNomineeName(d.nomineeName || '');
+        setNomineeGender(d.nomineeGender || '');
+        setNomineePhone(d.nomineePhone || '');
+        setNomineeEmail(d.nomineeEmail || '');
+        setNomineeDateOfBirth(d.nomineeDateOfBirth ? new Date(d.nomineeDateOfBirth).toISOString().slice(0, 10) : '');
+        setNomineeRelation(d.nomineeRelation || '');
+        setNomineeIdNumber(d.nomineeIdNumber || '');
+        setPaymentDestination(d.paymentDestination || 'CASH');
+        setBankName(d.bankName || '');
+        setBankAccountName(d.bankAccountName || '');
+        setBankAccountNumber(d.bankAccountNumber || '');
+        setMnoProvider(d.mnoProvider || '');
+        setMnoWalletNumber(d.mnoWalletNumber || '');
+        setRemarks(d.remarks || '');
+        setShowForm(true);
+        void loadFormOptions();
+      } catch { /* ignore */ }
+    })();
+  }, [editId, loadFormOptions]);
+
   // dialog replaced by overlay div; no showModal needed
 
   function openApplicationForm() {
@@ -408,8 +460,10 @@ export default function LoanApplicationsPage() {
         mnoWalletNumber: mnoWalletNumber || null,
         remarks: remarks || null,
       };
-      const res = await fetch('/api/access/loan-applications', {
-        method: 'POST',
+      const url = editId ? `/api/access/loan-applications/${editId}` : '/api/access/loan-applications';
+      const method = editId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify(body),
@@ -435,9 +489,13 @@ export default function LoanApplicationsPage() {
           }),
         }).catch(() => {});
       }
-      show('Application created.', 'success');
-      closeApplicationForm();
-      void load();
+      show(editId ? 'Application updated.' : 'Application created.', 'success');
+      if (editId) {
+        window.history.back();
+      } else {
+        closeApplicationForm();
+        void load();
+      }
     } catch (err) {
       show(err instanceof Error ? err.message : 'Failed to create application.', 'error');
     } finally {
@@ -701,7 +759,7 @@ export default function LoanApplicationsPage() {
           onCancel={(event) => { event.preventDefault(); closeApplicationForm(); }}
         >
           <div className="loan-application-header">
-            <h2 title="New loan application">New loan application</h2>
+            <h2 title={editId ? 'Edit loan application' : 'New loan application'}>{editId ? 'Edit loan application' : 'New loan application'}</h2>
             <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
           </div>
           <div className="loan-application-body">
