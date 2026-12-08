@@ -202,6 +202,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       .some((value) => value?.toLocaleLowerCase().includes(query));
     const normalizedStatus = a.status.trim().toLocaleUpperCase();
     if (tab === 'pending' && normalizedStatus !== 'PENDING') return false;
+    if (tab === 'approved' && normalizedStatus !== 'APPROVED') return false;
     if (productFilter && a.productName !== productFilter) return false;
     if (officerFilter && a.loanOfficerName !== officerFilter) return false;
     if (stageFilter && a.stage !== stageFilter) return false;
@@ -946,7 +947,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       {colVisible('Product') && <td>{a.productName}</td>}
                       {colVisible('Loan officer') && <td>{a.loanOfficerName}</td>}
                       {colVisible('Stage') && <td>{a.stage}</td>}
-                      {colVisible('Status') && <td>{a.status.trim().toUpperCase() === 'PENDING' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-blue, #006da3)', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status}</td>}
+                      {colVisible('Status') && <td>{a.status.trim().toUpperCase() === 'PENDING' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: 'var(--color-blue, #006da3)', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status.trim().toUpperCase() === 'APPROVED' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: '#16a34a', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status}</td>}
                       {colVisible('Tenure') && <td>{a.tenure}</td>}
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
                       {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : '—'}</td>}
