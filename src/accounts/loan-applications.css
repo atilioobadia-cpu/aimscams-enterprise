@@ -803,3 +803,81 @@
   min-width: 720px;
 }
 .loan-detail-account { letter-spacing: .02em; }
+.loan-status-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--color-surface-2);
+  color: var(--color-blue);
+  border: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+.loan-financial-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+@media (min-width: 720px) {
+  .loan-financial-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.loan-financial-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.loan-financial-strip .loan-financial-cell {
+  border-right: 0;
+}
+@media (min-width: 720px) {
+  .loan-financial-cell {
+    border-bottom: 0;
+    border-right: 1px solid var(--color-border);
+  }
+  .loan-financial-cell:last-child {
+    border-right: 0;
+  }
+}
+.loan-financial-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.loan-financial-value {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.loan-financial-value.is-nonzero {
+  color: var(--color-text);
+}
+.loan-financial-value.is-zero {
+  color: var(--color-text-muted);
+}
+.loan-metadata-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.loan-metadata-row strong {
+  font-weight: 600;
+  color: var(--color-text);
+  margin-left: 4px;
+}

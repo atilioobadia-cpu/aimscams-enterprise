@@ -519,6 +519,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '18px', fontWeight: 700, overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
+                      <span className="loan-status-badge">{formatEnum(loan.status)}</span>
                   <div style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, marginTop: '2px' }}>{loan.memberName}</div>
                   <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>{loan.productName} · {loan.loanOfficerName}</div>
                   <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>Member ID: {client?.referenceNo || client?.memberNo || (loan.clientId ? loan.clientId.slice(0, 8) : 'N/A')}</div>
@@ -529,15 +530,30 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
               </div>
             </div>
-            <div className="loan-popup-stat-strip">
-              <div><span>Status</span><strong>{formatEnum(loan.status)}</strong></div>
-              <div><span>Loan amount</span><strong>{formatAmount(loan.loanAmount)}</strong></div>
-              <div><span>Balance</span><strong>{formatAmount(loan.balance)}</strong></div>
-              <div><span>Disbursed</span><strong>{formatMinor(loan.disbursedPrincipalMinorUnits)}</strong></div>
-              <div><span>Repaid</span><strong>{formatMinor(loan.repaidPrincipalMinorUnits)}</strong></div>
-              <div><span>Created</span><strong>{formatDate(loan.createdAt)}</strong></div>
-              <div><span>Tenure</span><strong>{loan.tenure} {loan.tenureUnit}</strong></div>
-              <div><span>Provisioning</span><strong>{formatEnum(loan.provisioningStatus)}</strong></div>
+            <div className="loan-financial-strip">
+              <div className="loan-financial-cell">
+                <span className="loan-financial-label">Loan amount</span>
+                <span className={`loan-financial-value ${loan.loanAmount ? 'is-nonzero' : 'is-zero'}`}>{formatAmount(loan.loanAmount)}</span>
+              </div>
+              <div className="loan-financial-cell">
+                <span className="loan-financial-label">Balance</span>
+                <span className={`loan-financial-value ${loan.balance ? 'is-nonzero' : 'is-zero'}`}>{formatAmount(loan.balance)}</span>
+              </div>
+              <div className="loan-financial-cell">
+                <span className="loan-financial-label">Disbursed</span>
+                <span className={`loan-financial-value ${loan.disbursedPrincipalMinorUnits ? 'is-nonzero' : 'is-zero'}`}>{formatMinor(loan.disbursedPrincipalMinorUnits)}</span>
+              </div>
+              <div className="loan-financial-cell">
+                <span className="loan-financial-label">Repaid</span>
+                <span className={`loan-financial-value ${loan.repaidPrincipalMinorUnits ? 'is-nonzero' : 'is-zero'}`}>{formatMinor(loan.repaidPrincipalMinorUnits)}</span>
+              </div>
+            </div>
+
+            <div className="loan-metadata-row">
+              <span>Created: <strong>{formatDate(loan.createdAt)}</strong></span>
+              <span>Tenure: <strong>{loan.tenure} {loan.tenureUnit}</strong></span>
+              <span>Provisioning: <strong>{formatEnum(loan.provisioningStatus)}</strong></span>
+              <span>Overdue days: <strong>{loan.overdueDays ?? 0}</strong></span>
             </div>
           </div>
 
