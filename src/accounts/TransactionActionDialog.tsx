@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
+import { DetailSections } from '../ui/DetailSections';
 import { ErrorState, LoadingState } from '../ui/States';
 import './transaction-workflow.css';
 
@@ -228,11 +229,14 @@ export function TransactionActionDialog({ kind, transaction, onClose, onComplete
         </>
       }
     >
-      <dl className="transaction-action-summary">
-        <div><dt>Transaction</dt><dd>{transaction.number}</dd></div>
-        <div><dt>Status</dt><dd>{transactionStatusLabel(transaction.status)}</dd></div>
-        <div><dt>Amount</dt><dd>{formatMinorUnits(transaction.amountMinorUnits)} {transaction.currency}</dd></div>
-      </dl>
+      <DetailSections sections={[{
+        title: 'Transaction',
+        fields: [
+          { label: 'Transaction', value: transaction.number },
+          { label: 'Status', value: transactionStatusLabel(transaction.status) },
+          { label: 'Amount', value: `${formatMinorUnits(transaction.amountMinorUnits)} ${transaction.currency}` },
+        ],
+      }]} />
       <label className="transaction-action-field" htmlFor="transaction-action-reason">
         <span>Reason *</span>
         <textarea

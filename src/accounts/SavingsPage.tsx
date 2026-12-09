@@ -7,6 +7,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
+import { DetailSections } from '../ui/DetailSections';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -522,15 +523,18 @@ export default function SavingsPage() {
         onClose={() => setViewing(null)}
         footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setViewing(null)}>Close</ActionButton>}
       >
-        <dl className="resource-details">
-          <div><dt>Account number</dt><dd>{viewing?.accountNumber}</dd></div>
-          <div><dt>Account name</dt><dd>{viewing?.accountName || '—'}</dd></div>
-          <div><dt>Member name</dt><dd>{viewing?.memberName || '—'}</dd></div>
-          <div><dt>Savings product</dt><dd>{viewing?.productName || '—'}</dd></div>
-          <div><dt>Type</dt><dd>{viewing?.type}</dd></div>
-          <div><dt>Status</dt><dd>{viewing?.status}</dd></div>
-          <div><dt>Created</dt><dd>{viewing ? formatDate(viewing.createdAt, true) : '—'}</dd></div>
-        </dl>
+        <DetailSections sections={[{
+          title: 'Savings account',
+          fields: [
+            { label: 'Account number', value: viewing?.accountNumber ?? 'N/A' },
+            { label: 'Account name', value: viewing?.accountName || 'N/A' },
+            { label: 'Member name', value: viewing?.memberName || 'N/A' },
+            { label: 'Savings product', value: viewing?.productName || 'N/A' },
+            { label: 'Type', value: viewing?.type ?? 'N/A' },
+            { label: 'Status', value: viewing?.status ?? 'N/A' },
+            { label: 'Created', value: viewing ? formatDate(viewing.createdAt, true) : 'N/A' },
+          ],
+        }]} />
       </Modal>
 
       <Modal

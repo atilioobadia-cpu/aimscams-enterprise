@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Printer, TableColumnsSplit, Search } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { TableColumnsSplit, Search, X } from 'lucide-react';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { RecordViewer } from '../ui/record-viewer/RecordViewer';
+import type { ViewerItem } from '../ui/record-viewer/types';
+import { downloadCsv } from '../ui/download';
+import { formatEnum } from '../ui/enumLabels';
+import { useAuth } from '../session/AuthProvider';
+import { useRouter } from '../routing/router';
+import LoanDetailPage from './LoanDetailPage';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -26,7 +32,35 @@ type LoanView = {
   provisioningStatus: string | null;
 };
 
-const ALL_COLUMNS = ['Account number', 'Member name', 'Product', 'Loan officer', 'Status', 'Tenure', 'Loan amount', 'Balance', 'Created date', 'Overdue days', 'Provisioning', 'Actions'] as const;
+const DATA_COLUMNS = ['Account number', 'Member name', 'Product', 'Loan officer', 'Status', 'Tenure', 'Loan amount', 'Balance', 'Created date', 'Overdue days', 'Provisioning'] as const;
+type DataColumn = (typeof DATA_COLUMNS)[number];
+/** Actions is presentation-only and never exported or printed. */
+const ALL_COLUMNS = [...DATA_COLUMNS, 'Actions'] as const;
+
+function formatDate(value: string): string {
+  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString() : '—';
+}
+
+function formatMoney(value: number | null | undefined): string {
+  return `TZS ${value?.toLocaleString() ?? '0'}`;
+}
+
+function loanCellValue(loan: LoanView, column: DataColumn): string {
+  switch (column) {
+    case 'Account number': return loan.accountNumber;
+    case 'Member name': return loan.memberName;
+    case 'Product': return loan.productName;
+    case 'Loan officer': return loan.loanOfficerName;
+    case 'Status': return formatEnum(loan.status);
+    case 'Tenure': return `${loan.tenure} ${loan.tenureUnit}`;
+    case 'Loan amount': return formatMoney(loan.loanAmount);
+    case 'Balance': return formatMoney(loan.balance);
+    case 'Created date': return formatDate(loan.createdDate);
+    case 'Overdue days': return String(loan.overdueDays);
+    case 'Provisioning': return formatEnum(loan.provisioningStatus);
+    default: return '';
+  }
+}
 
 export default function LoansPage() {
   const [loans, setLoans] = useState<LoanView[]>([]);
@@ -38,10 +72,13 @@ export default function LoansPage() {
   const [productFilter, setProductFilter] = useState('');
   const [officerFilter, setOfficerFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [viewing, setViewing] = useState<LoanView | null>(null);
   const [showColumnMenu, setShowColumnMenu] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS));
+  const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
+  const [viewingLoanId, setViewingLoanId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const { can } = useAuth();
+  const { navigate } = useRouter();
   const query = search.trim().toLocaleLowerCase();
   const products = [...new Set(loans.map((l) => l.productName))].sort();
   const officers = [...new Set(loans.map((l) => l.loanOfficerName))].sort();
@@ -60,7 +97,9 @@ export default function LoansPage() {
   });
   const { page, pageSize, visibleRows, pagination, setPage } = usePagedRows(filteredLoans, 'Loans', 'loans');
 
-
+  const exportColumns = DATA_COLUMNS.filter((column) => visibleColumns.has(column));
+  const canEdit = can('loans.edit');
+  const canView = can('loans.view');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -104,13 +143,41 @@ export default function LoansPage() {
     });
   }
 
+  function openLoan(loan: LoanView) {
+    setViewingLoanId(loan.id);
+  }
+
+  function editLoan(loan: LoanView) {
+    navigate(`/account/loan/edit/${loan.id}`);
+  }
+
+  function exportLoans() {
+    downloadCsv(
+      'loans.csv',
+      exportColumns,
+      filteredLoans.map((loan) => exportColumns.map((column) => loanCellValue(loan, column))),
+    );
+  }
+
+  function printLoans() {
+    setViewerItems([{
+      id: 'loans-register',
+      type: 'report',
+      title: 'Loans',
+      subtitle: `${filteredLoans.length} loan${filteredLoans.length === 1 ? '' : 's'} · ${tab === 'active' ? 'Active' : tab === 'new' ? 'New' : 'Closed'}`,
+      columns: ['No.', ...exportColumns],
+      rows: filteredLoans.map((loan, index) => [String(index + 1), ...exportColumns.map((column) => loanCellValue(loan, column))]),
+      requires: 'loans.view',
+    }]);
+  }
+
   const colVisible = (name: string) => visibleColumns.has(name);
 
   return (
     <>
       <div className="shell-heading">
         <div>
-          <h1>Loans</h1>
+          <h1 id="loans-title">Loans</h1>
         </div>
       </div>
       <section className="shell-panel" aria-label="Loans">
@@ -161,11 +228,13 @@ export default function LoansPage() {
             ariaLabel="Status filter"
             label="Status"
             value={statusFilter}
-            options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: value }))]}
+            options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: formatEnum(value) }))]}
             onChange={(value) => { setStatusFilter(value); setPage(1); }}
             floatingMenu
           />
           <div className="accounts-filter-actions">
+          <ActionButton type="button" icon={<Download />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={exportLoans}>Export</ActionButton>
+          <ActionButton type="button" icon={<Printer />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={printLoans}>Print</ActionButton>
           <button type="button" className="button-secondary" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStatusFilter(''); setPage(1); }}>
             Clear filters
           </button>
@@ -227,12 +296,12 @@ export default function LoansPage() {
                         className="client-row-clickable"
                         tabIndex={0}
                         aria-label={`Open loan account ${l.accountNumber}`}
-                        onClick={() => setViewing(l)}
+                        onClick={() => openLoan(l)}
                         onKeyDown={(event) => {
                           const fromAction = event.target instanceof HTMLElement && Boolean(event.target.closest('button'));
                           if (!fromAction && (event.key === 'Enter' || event.key === ' ')) {
                             event.preventDefault();
-                            setViewing(l);
+                            openLoan(l);
                           }
                         }}
                       >
@@ -241,19 +310,24 @@ export default function LoansPage() {
                         {colVisible('Member name') && <td>{l.memberName}</td>}
                         {colVisible('Product') && <td>{l.productName}</td>}
                         {colVisible('Loan officer') && <td>{l.loanOfficerName}</td>}
-                        {colVisible('Status') && <td>{l.status}</td>}
+                        {colVisible('Status') && <td>{formatEnum(l.status)}</td>}
                         {colVisible('Tenure') && <td>{l.tenure} {l.tenureUnit}</td>}
-                        {colVisible('Loan amount') && <td>{`TZS ${l.loanAmount?.toLocaleString() ?? '0'}`}</td>}
-                        {colVisible('Balance') && <td>{`TZS ${l.balance?.toLocaleString() ?? '0'}`}</td>}
-                        {colVisible('Created date') && <td>{l.createdDate && !Number.isNaN(new Date(l.createdDate).getTime()) ? new Date(l.createdDate).toLocaleDateString() : '—'}</td>}
+                        {colVisible('Loan amount') && <td>{formatMoney(l.loanAmount)}</td>}
+                        {colVisible('Balance') && <td>{formatMoney(l.balance)}</td>}
+                        {colVisible('Created date') && <td>{formatDate(l.createdDate)}</td>}
                         {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
-                        {colVisible('Provisioning') && <td>{l.provisioningStatus || 'N/A'}</td>}
+                        {colVisible('Provisioning') && <td>{formatEnum(l.provisioningStatus)}</td>}
                         {colVisible('Actions') && (
                           <td>
                             <RowActionsMenu
                               ariaLabel={`Actions for loan ${l.accountNumber}`}
                               orientation="vertical"
-                              items={[{ ariaLabel: `View loan ${l.accountNumber}`, label: 'View', onSelect: () => setViewing(l) }]}
+                              items={[
+                                { ariaLabel: `View loan ${l.accountNumber}`, label: 'View details', onSelect: () => openLoan(l) },
+                                ...(canEdit
+                                  ? [{ ariaLabel: `Edit loan ${l.accountNumber}`, label: 'Edit', onSelect: () => editLoan(l) }]
+                                  : []),
+                              ]}
                             />
                           </td>
                         )}
@@ -272,27 +346,15 @@ export default function LoansPage() {
           </>
         )}
       </section>
-      <Modal
-        title={viewing ? `Loan account ${viewing.accountNumber}` : 'Loan account'}
-        open={viewing !== null}
-        onClose={() => setViewing(null)}
-        footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setViewing(null)}>Close</ActionButton>}
-      >
-        {viewing && (
-          <dl className="loan-account-detail-grid">
-            <div><dt>Member name</dt><dd>{viewing.memberName || '—'}</dd></div>
-            <div><dt>Product</dt><dd>{viewing.productName || '—'}</dd></div>
-            <div><dt>Loan officer</dt><dd>{viewing.loanOfficerName || '—'}</dd></div>
-            <div><dt>Status</dt><dd>{viewing.status || '—'}</dd></div>
-            <div><dt>Loan amount</dt><dd>TZS {viewing.loanAmount?.toLocaleString() ?? '0'}</dd></div>
-            <div><dt>Balance</dt><dd>TZS {viewing.balance?.toLocaleString() ?? '0'}</dd></div>
-            <div><dt>Tenure</dt><dd>{viewing.tenure} {viewing.tenureUnit}</dd></div>
-            <div><dt>Created date</dt><dd>{viewing.createdDate && !Number.isNaN(new Date(viewing.createdDate).getTime()) ? new Date(viewing.createdDate).toLocaleDateString() : '—'}</dd></div>
-            <div><dt>Overdue days</dt><dd>{viewing.overdueDays}</dd></div>
-            <div><dt>Provisioning</dt><dd>{viewing.provisioningStatus || '—'}</dd></div>
-          </dl>
-        )}
-      </Modal>
+      {viewingLoanId && (
+        <LoanDetailPage loanId={viewingLoanId} onClose={() => setViewingLoanId(null)} />
+      )}
+      {viewerItems && canView && (
+        <RecordViewer
+          items={viewerItems}
+          onClose={() => setViewerItems(null)}
+        />
+      )}
     </>
   );
 }

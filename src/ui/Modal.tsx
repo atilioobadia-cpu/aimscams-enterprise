@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { DIALOG_MOTION_MS } from './dialogMotion';
 
 type ModalProps = {
@@ -83,7 +84,7 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
 
   if (!rendered) return null;
 
-  return (
+  return createPortal(
     <div className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}>
       <div
         ref={panelRef}
@@ -101,6 +102,7 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
         <div className="ui-modal-body">{children}</div>
         {footer && <footer className="ui-modal-footer">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

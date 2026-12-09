@@ -2062,6 +2062,30 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext
     return Results.Created($"/api/access/loan-accounts/{id}/guarantors/{g.Id}", g);
 }).RequireAuthorization();
 
+app.MapGet("/api/access/loan-accounts/{id:guid}/audit-events", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var events = await db.AuditEvents.AsNoTracking()
+        .Where(a => a.InstitutionId == user.InstitutionId && a.EntityId == id.ToString())
+        .OrderByDescending(a => a.OccurredAt)
+        .Take(100)
+        .ToListAsync(cancellationToken);
+    return Results.Ok(events);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-accounts/{id:guid}/charges", async (HttpContext context, Guid id, [FromBody] LoanAccountCharge input, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
+    if (loan is null) return Results.NotFound();
+    input.Id = Guid.NewGuid();
+    loan.Charges.Add(input);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-accounts/{id}/charges/{input.Id}", input);
+}).RequireAuthorization();
+
 app.MapGet("/api/reports/guarantor-exposure", async (HttpContext context, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "reports.view", cancellationToken);
@@ -3605,20 +3629,20 @@ app.MapGet("/api/reports/loan-disbursements", async (HttpContext context, DateOn
     });
 }).RequireAuthorization();
 
-app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, Guid? clientId, DateOnly? fromDate, DateOnly? toDate, int? skip, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/transactions", async (HttpContext context, string? status, string? type, string? search, Guid? clientId, Guid? loanAccountId, DateOnly? fromDate, DateOnly? toDate, int? skip, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
     if (scope is null) return Results.Forbid();
     if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
         return Results.BadRequest(new { message = "Start date must be on or before end date." });
-    return Results.Ok(await posting.ListAsync(scope, status, type, search, clientId, fromDate, toDate, skip ?? 0, take ?? 200, cancellationToken));
+    return Results.Ok(await posting.ListAsync(scope, status, type, search, clientId, loanAccountId, fromDate, toDate, skip ?? 0, take ?? 200, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/transactions/requests", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.View, cancellationToken);
     if (scope is null) return Results.Forbid();
-    return Results.Ok(await posting.ListAsync(scope, TransactionStatus.PendingApproval, null, null, null, null, null, 0, 200, cancellationToken));
+    return Results.Ok(await posting.ListAsync(scope, TransactionStatus.PendingApproval, null, null, null, null, null, null, 0, 200, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/journal-lines", async (HttpContext context, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>

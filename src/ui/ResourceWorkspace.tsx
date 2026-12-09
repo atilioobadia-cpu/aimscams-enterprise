@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Plus, Save, X, Trash2, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { Modal } from './Modal';
+import { DetailSections } from './DetailSections';
 import { ActionButton } from './ActionButton';
 import { RowActionsMenu } from './RowActionsMenu';
 import { usePagedRows } from './Pagination';
@@ -332,14 +333,10 @@ function ResourceWorkspaceInner({
         )}
       >
         {viewing ? (
-          <dl className="resource-details">
-            {fields.map((field) => (
-              <div key={field.key}>
-                <dt>{field.label}</dt>
-                <dd>{displayValue(viewing[field.key])}</dd>
-              </div>
-            ))}
-          </dl>
+          <DetailSections sections={[{
+            title: 'Details',
+            fields: fields.map((field) => ({ label: field.label, value: displayValue(viewing[field.key]) })),
+          }]} />
         ) : (
           <form className="resource-form" onSubmit={(event) => { event.preventDefault(); save(); }}>
             {fields.map((field) => {

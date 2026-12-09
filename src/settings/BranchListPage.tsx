@@ -12,6 +12,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { deleteBranch, listBranches, type Branch } from './branches';
 import { Modal } from '../ui/Modal';
+import { DetailSections } from '../ui/DetailSections';
 import { notify } from '../ui/notify';
 import './branches.css';
 
@@ -383,18 +384,21 @@ export default function BranchListPage() {
         open={viewingBranch !== null}
         onClose={() => setViewingBranch(null)}
       >
-        {viewingBranch && <dl className="branch-detail-list">
-          <div><dt>Branch name</dt><dd>{viewingBranch.name}</dd></div>
-          <div><dt>Branch code</dt><dd>{viewingBranch.code || '—'}</dd></div>
-          <div><dt>Address</dt><dd>{viewingBranch.address || '—'}</dd></div>
-          <div><dt>Region</dt><dd>{viewingBranch.regionName || '—'}</dd></div>
-          <div><dt>District</dt><dd>{viewingBranch.districtName || '—'}</dd></div>
-          <div><dt>Ward</dt><dd>{viewingBranch.wardName || '—'}</dd></div>
-          <div><dt>Employees</dt><dd>{viewingBranch.numberOfEmployees}</dd></div>
-          <div><dt>Status</dt><dd>{viewingBranch.isActive ? 'Active' : 'Inactive'}</dd></div>
-          <div><dt>Default branch</dt><dd>{viewingBranch.isDefault ? 'Yes' : 'No'}</dd></div>
-          <div><dt>Ledger code</dt><dd>{viewingBranch.ledgerCode || '—'}</dd></div>
-        </dl>}
+        {viewingBranch && <DetailSections sections={[{
+          title: 'Branch details',
+          fields: [
+            { label: 'Branch name', value: viewingBranch.name },
+            { label: 'Branch code', value: viewingBranch.code || 'N/A' },
+            { label: 'Address', value: viewingBranch.address || 'N/A' },
+            { label: 'Region', value: viewingBranch.regionName || 'N/A' },
+            { label: 'District', value: viewingBranch.districtName || 'N/A' },
+            { label: 'Ward', value: viewingBranch.wardName || 'N/A' },
+            { label: 'Employees', value: viewingBranch.numberOfEmployees },
+            { label: 'Status', value: viewingBranch.isActive ? 'Active' : 'Inactive' },
+            { label: 'Default branch', value: viewingBranch.isDefault ? 'Yes' : 'No' },
+            { label: 'Ledger code', value: viewingBranch.ledgerCode || 'N/A' },
+          ],
+        }]} />}
         {viewingBranch && <>
           <h3 className="branch-detail-section-title">Weekly schedule</h3>
           <dl className="branch-detail-list branch-schedule-details">

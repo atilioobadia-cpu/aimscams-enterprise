@@ -15,7 +15,6 @@ import LoanApplicationEditPage from './LoanApplicationEditPage';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { TableColumnsSplit } from 'lucide-react';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { Modal } from '../ui/Modal';
 import { notify } from '../ui/notify';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
@@ -116,7 +115,6 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [viewingApplication, setViewingApplication] = useState<LoanApplicationView | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
@@ -1082,36 +1080,6 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           </>
         )}
       </section>
-
-      <Modal
-        title="Loan application details"
-        open={viewingApplication !== null}
-        onClose={() => setViewingApplication(null)}
-        footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setViewingApplication(null)}>Close</ActionButton>}
-      >
-        {viewingApplication && (
-          <dl className="loan-account-detail-grid">
-            <div><dt>Member</dt><dd>{viewingApplication.memberName || '—'}</dd></div>
-            <div><dt>Loan product</dt><dd>{viewingApplication.productName || '—'}</dd></div>
-            <div><dt>Application status</dt><dd>{viewingApplication.status || '—'}</dd></div>
-            <div><dt>Application stage</dt><dd>{viewingApplication.stage || '—'}</dd></div>
-            <div><dt>Requested amount</dt><dd>{`TZS ${viewingApplication.loanAmount.toLocaleString()}`}</dd></div>
-            <div><dt>Tenure</dt><dd>{viewingApplication.tenure} {viewingApplication.tenurePeriod}</dd></div>
-            <div><dt>Interest rate</dt><dd>{viewingApplication.interestRate ?? 3.5}% per {(viewingApplication.interestRatePeriod || 'Month').toLowerCase()}</dd></div>
-            <div><dt>Interest method</dt><dd>{viewingApplication.interestCalculationMethod || '—'}</dd></div>
-            <div><dt>Grace period</dt><dd>{viewingApplication.gracePeriod ?? '—'}</dd></div>
-            <div><dt>Debt capacity</dt><dd>{viewingApplication.debtCapacity ?? '—'}</dd></div>
-            <div><dt>Installment start</dt><dd>{viewingApplication.installmentStartDate ? new Date(viewingApplication.installmentStartDate).toLocaleDateString() : '—'}</dd></div>
-            <div><dt>Payment destination</dt><dd>{viewingApplication.paymentDestination || '—'}</dd></div>
-            <div><dt>Loan officer</dt><dd>{viewingApplication.loanOfficerName || '—'}</dd></div>
-            <div><dt>Created</dt><dd>{viewingApplication.createdDate ? new Date(viewingApplication.createdDate).toLocaleDateString() : '—'}</dd></div>
-            <div><dt>Economic sector</dt><dd>{viewingApplication.economicSector || '—'}</dd></div>
-            <div><dt>Purpose</dt><dd>{viewingApplication.purpose || '—'}</dd></div>
-            <div><dt>Description</dt><dd>{viewingApplication.description || '—'}</dd></div>
-            <div><dt>Remarks</dt><dd>{viewingApplication.remarks || '—'}</dd></div>
-          </dl>
-        )}
-      </Modal>
 
       {detailId && <LoanApplicationEditPage applicationId={detailId} onClose={() => setDetailId(null)} />}
 

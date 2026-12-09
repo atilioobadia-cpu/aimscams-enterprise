@@ -26,6 +26,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, LoadingState } from '../ui/States';
+import { DetailSections } from '../ui/DetailSections';
 import '../client-preview-dialog.css';
 import '../clients-preview.css';
 import './policies.css';
@@ -71,16 +72,34 @@ function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: Membership
   return <>
     <div className="policy-detail-summary">
       <div><h2>{policy.name}</h2><p>Membership Policy · {policy.memberType}</p></div>
-      <dl><div><dt>Member Type</dt><dd>{policy.memberType}</dd></div><div><dt>Status</dt><dd>{policy.status}</dd></div><div><dt>Version</dt><dd>Not tracked</dd></div><div><dt>Last Updated</dt><dd>{policy.updatedAt ? new Date(policy.updatedAt).toLocaleDateString() : 'N/A'}</dd></div></dl>
+      <DetailSections sections={[{ title: 'Policy summary', fields: [
+  { label: 'Member Type', value: policy.memberType },
+  { label: 'Status', value: policy.status },
+  { label: 'Version', value: 'Not tracked' },
+  { label: 'Last Updated', value: policy.updatedAt ? new Date(policy.updatedAt).toLocaleDateString() : 'N/A' },
+]}]} />
       <div className="panel-actions"><ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={onEdit}>Edit</ActionButton><ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={onBack}>Back</ActionButton></div>
     </div>
     <section className="policy-detail-panel" aria-label="Membership policy details">
       <h3>Details</h3>
-      <div className="policy-detail-description"><h4>{policy.name}</h4><dl><div><dt>Description</dt><dd>{policy.description || 'N/A'}</dd></div><div><dt>Policy Code</dt><dd>{policy.code}</dd></div></dl></div>
+      <div className="policy-detail-description"><h4>{policy.name}</h4><DetailSections sections={[{ title: 'Description', fields: [
+  { label: 'Description', value: policy.description || 'N/A' },
+  { label: 'Policy Code', value: policy.code },
+]}]} /></div>
       <div className="policy-detail-grid">
-        <article><h4>Member Activation</h4><dl><div><dt>Enable Member Verification Required</dt><dd>{bool(policy.isMemberActivation || policy.enableMemberVerification)}</dd></div><div><dt>Verification Type</dt><dd>{policy.verificationType || 'N/A'}</dd></div></dl></article>
-        <article><h4>Member Dormancy</h4><dl><div><dt>Dormant Days</dt><dd>{policy.dormantDays}</dd></div><div><dt>Allow Withdraw</dt><dd>{bool(policy.allowWithdraw)}</dd></div><div><dt>Auto Active Upon Deposit</dt><dd>{bool(policy.autoActiveUponDeposit)}</dd></div></dl></article>
-        <article><h4>Next of Kin</h4><dl><div><dt>Minimum Next of Kin</dt><dd>{policy.minNextOfKin}</dd></div><div><dt>Maximum Next of Kin</dt><dd>{policy.maxNextOfKin}</dd></div></dl></article>
+        <article><h4>Member Activation</h4><DetailSections sections={[{ title: 'Member Activation', fields: [
+  { label: 'Enable Member Verification Required', value: bool(policy.isMemberActivation || policy.enableMemberVerification) },
+  { label: 'Verification Type', value: policy.verificationType || 'N/A' },
+]}]} /></article>
+        <article><h4>Member Dormancy</h4><DetailSections sections={[{ title: 'Member Dormancy', fields: [
+  { label: 'Dormant Days', value: policy.dormantDays },
+  { label: 'Allow Withdraw', value: bool(policy.allowWithdraw) },
+  { label: 'Auto Active Upon Deposit', value: bool(policy.autoActiveUponDeposit) },
+]}]} /></article>
+        <article><h4>Next of Kin</h4><DetailSections sections={[{ title: 'Next of Kin', fields: [
+  { label: 'Minimum Next of Kin', value: policy.minNextOfKin },
+  { label: 'Maximum Next of Kin', value: policy.maxNextOfKin },
+]}]} /></article>
       </div>
       <article className="policy-approval-state"><h4>Approval Status Timeline</h4><label>Board Member<select disabled aria-label="Board Member"><option>No approver assigned</option></select></label></article>
       <article className="policy-approval-list"><h4>Membership Policy Approval List</h4><div className="policy-table-scroll"><table className="data-grid"><thead><tr><th>Assigned To User</th><th>Policy Approval Status</th><th>Comment</th><th>Action Date</th><th>Actions</th></tr></thead><tbody><tr><td className="grid-empty" colSpan={5} role="status">Approval assignments are not configured for this policy.</td></tr></tbody></table></div></article>
