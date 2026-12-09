@@ -37,7 +37,7 @@
 }
 .client-preview-dialog.is-closing { opacity: 0; }
 
-.client-detail-dialog { width: min(1120px, calc(100vw - 24px)); }
+.client-detail-dialog { width: min(90vw, 1280px); }
 .client-preview-dialog.client-form-dialog { width: min(var(--wizard-width), calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); }
 .client-preview-dialog.client-form-dialog.client-registration-wizard { width: min(1040px, calc(100vw - 24px)); height: fit-content; min-height: min(420px, calc(100dvh - 24px)); max-height: min(720px, calc(100dvh - 24px)); }
 .client-preview-dialog::backdrop {
