@@ -763,7 +763,7 @@
   font-weight: 700;
 }
 .loan-detail-popup .client-detail-section dl {
-  grid-template-columns: minmax(140px, 0.7fr) minmax(0, 1fr);
+  grid-template-columns: minmax(140px, auto) minmax(0, 1fr);
   min-width: 0;
   width: 100%;
   overflow-x: auto;
