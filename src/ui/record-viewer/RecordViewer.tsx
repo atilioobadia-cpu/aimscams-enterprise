@@ -66,7 +66,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
-  const [fitMode, setFitMode] = useState<'width' | 'page' | 'actual'>('width');
+  const [fitMode, setFitMode] = useState<'width' | 'page' | 'actual'>('actual');
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(1);
   const [pdfPrintRequest, setPdfPrintRequest] = useState({ itemId: '', count: 0 });
@@ -110,7 +110,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
     setQuery('');
     setZoom(1);
     setRotation(0);
-    setFitMode('width');
+    setFitMode('actual');
     setPage(1);
     setPageCount(1);
     setSearchInfo(EMPTY_SEARCH);
