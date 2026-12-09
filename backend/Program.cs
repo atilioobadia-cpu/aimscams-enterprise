@@ -2062,6 +2062,16 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext
     return Results.Created($"/api/access/loan-accounts/{id}/guarantors/{g.Id}", g);
 }).RequireAuthorization();
 
+app.MapPost("/api/access/loan-accounts/{id:guid}/status", async (HttpContext context, Guid id, [FromBody] LoanStatusTransitionRequest request, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (account, error) = await service.TransitionStatusAsync(user.InstitutionId, id, request.Status, user.Id, cancellationToken);
+    if (error is not null) return Results.BadRequest(new { message = error });
+    if (account is null) return Results.NotFound();
+    return Results.Ok(account);
+}).RequireAuthorization();
+
 app.MapGet("/api/access/loan-accounts/{id:guid}/audit-events", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);

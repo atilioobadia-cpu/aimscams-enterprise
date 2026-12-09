@@ -173,6 +173,34 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Transitions a loan account to a new status, enforcing the Fineract-aligned
+    /// state machine. Returns (account, error). No posting occurs; status changes
+    /// are audited.
+    /// </summary>
+    public async Task<(LoanAccount? Account, string? Error)> TransitionStatusAsync(
+        Guid institutionId, Guid loanAccountId, string newStatus, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var loan = await db.LoanAccounts
+            .FirstOrDefaultAsync(l => l.Id == loanAccountId && l.InstitutionId == institutionId, cancellationToken);
+        if (loan is null) return (null, "Loan account not found.");
+
+        var error = LoanStatusTransitionValidator.Validate(loan.Status, newStatus);
+        if (error is not null) return (loan, error);
+
+        var fromStatus = loan.Status;
+        loan.Status = newStatus.Trim().ToUpperInvariant();
+        loan.Version++;
+
+        db.AuditEvents.Add(Auditing.AuditEvent.Record(
+            institutionId, actorUserId, "loan-status-transition", "success",
+            "loan-account", DateTimeOffset.UtcNow,
+            entityType: "LoanAccount", entityId: loan.Id.ToString()));
+
+        await db.SaveChangesAsync(cancellationToken);
+        return (loan, null);
+    }
+
     private async Task ApplyCurrentDelinquencyAsync(
         Guid institutionId,
         IReadOnlyList<LoanAccount> loans,
