@@ -1,7 +1,6 @@
 /* biome-ignore-all lint/suspicious/noArrayIndexKey: Structured table rows and cells use stable positions. */
 
 import { useRef } from 'react';
-import { DetailSections } from '../DetailSections';
 import type { ViewerRecordItem, ViewerReportItem, ViewerRendererProps } from './types';
 import { useContentSearch } from './useContentSearch';
 import { useReportSearchInfo } from './useReportSearchInfo';
@@ -18,11 +17,28 @@ export function RecordRenderer({ item, query, onSearchInfo }: RecordRendererProp
     <div className="record-viewer-record-shell">
       <div ref={containerRef} className="record-viewer-record">
         {item.meta && item.meta.length > 0 && (
-          <DetailSections sections={[{ title: '', fields: item.meta.map((f) => ({ label: f.label, value: f.value })) }]} />
+          <dl className="record-viewer-meta">
+            {item.meta.map((field) => (
+              <div key={field.label}>
+                <dt>{field.label}</dt>
+                <dd>{field.value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
         {item.sections.map((section) => (
-          <div key={section.heading}>
-            <DetailSections sections={[{ title: section.heading, fields: (section.fields ?? []).map((f) => ({ label: f.label, value: f.value, wide: f.wide })) }]} />
+          <section key={section.heading} className="record-viewer-section">
+            <h3>{section.heading}</h3>
+            {section.fields && section.fields.length > 0 && (
+              <dl className="record-viewer-fields">
+                {section.fields.map((field) => (
+                  <div key={`${section.heading}-${field.label}`} className={field.wide ? 'is-wide' : undefined}>
+                    <dt>{field.label}</dt>
+                    <dd>{field.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {section.table && (
               <div className="record-viewer-table-wrap">
                 <table>
@@ -39,7 +55,7 @@ export function RecordRenderer({ item, query, onSearchInfo }: RecordRendererProp
               </div>
             )}
             {section.text && <p className="record-viewer-section-text">{section.text}</p>}
-          </div>
+          </section>
         ))}
       </div>
       {query.trim() && (
