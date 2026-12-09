@@ -563,7 +563,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</button>}
                 {can('loans.edit') && loan.status === 'APPROVED' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('ACTIVE'); }}>Disburse</button>}
                 {can('loans.edit') && (loan.status === 'ACTIVE' || loan.status === 'DELINQUENT') && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('CLOSED'); }}>Close loan</button>}
-                {can('loans.edit') && loan.status === 'ACTIVE' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('WRITTEN_OFF'); }}>Write off</button>}
+                  {can('loans.edit') && loan.status === 'ACTIVE' && <button type='button' className='button-secondary' onClick={() => { close(); navigate('/account/write-off'); }}>Write off</button>}
                 {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
                 <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
               </div>
