@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Pencil, Plus, Printer, Save, X } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -8,11 +7,14 @@ import { usePagedRows } from '../ui/Pagination';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem, ViewerSection } from '../ui/record-viewer/types';
+import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
 import { formatEnum } from '../ui/enumLabels';
+import { Pencil, Plus, Printer, Save, X } from 'lucide-react';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
+import '../client-preview-dialog.css';
 
 type LoanCharge = {
   id: string;
@@ -107,6 +109,8 @@ type RecoveryNotice = {
   status: string;
 };
 
+const TABS = ['Overview', 'Interest', 'Schedule', 'Guarantors', 'Charges', 'Recovery'] as const;
+
 function localDate(): string {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -126,9 +130,13 @@ function formatMinor(minorUnits: number | null | undefined): string {
   return formatAmount(minorUnits / 100);
 }
 
-type LoanDetailPageProps = { loanId?: string };
+function money(minorUnits: number): string {
+  return `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
-export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
+type LoanDetailPageProps = { loanId?: string; onClose?: () => void };
+
+export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps) {
   const [loan, setLoan] = useState<LoanDetailView | null>(null);
   const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
@@ -144,12 +152,18 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
   const [noticeEvidenceReference, setNoticeEvidenceReference] = useState('');
   const [noticeSaving, setNoticeSaving] = useState(false);
   const [noticeError, setNoticeError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState(0);
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const { can } = useAuth();
   const { navigate } = useRouter();
   const { visibleRows, pagination } = usePagedRows(loan?.charges ?? [], 'Loan product charges', 'charges');
   const { visibleRows: visibleSchedule, pagination: schedulePagination } = usePagedRows(schedule, 'Loan repayment schedule', 'schedule');
+
+  const close = useCallback(() => {
+    if (onClose) onClose(); else window.history.back();
+  }, [onClose]);
 
   const load = useCallback(async () => {
     if (!loanId) return;
@@ -206,14 +220,12 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
     return () => controller.abort();
   }, [loanId]);
 
-  // Load the loan's guarantors and resolve display names when the role allows reading clients.
   useEffect(() => {
     if (!loanId) return;
     const controller = new AbortController();
-    const guarantorUrl = `/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`;
     void (async () => {
       const [guarantorRows, clients] = await Promise.all([
-        fetch(guarantorUrl, { credentials: 'include', signal: controller.signal })
+        fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include', signal: controller.signal })
           .then((res) => (res.ok ? res.json() : []))
           .catch(() => []),
         fetch('/api/clients', { credentials: 'include', signal: controller.signal })
@@ -233,6 +245,15 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
     })();
     return () => controller.abort();
   }, [loanId]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dialog mounts only after data loads
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      try { dialog.showModal(); } catch { /* ignore */ }
+    }
+    return () => { if (dialog?.open) dialog.close(); };
+  }, [loading, loan, error]);
 
   async function recordRecoveryNotice() {
     if (!loanId || !noticeIssuedOn || !noticeEvidenceReference.trim()) {
@@ -331,10 +352,7 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
         },
       });
     } else {
-      sections.push({
-        heading: 'Guarantors',
-        text: 'No guarantors are recorded on this loan account.',
-      });
+      sections.push({ heading: 'Guarantors', text: 'No guarantors are recorded on this loan account.' });
     }
 
     sections.push({
@@ -389,253 +407,297 @@ export default function LoanDetailPage({ loanId }: LoanDetailPageProps) {
     };
   }
 
-  if (forbidden) return <ForbiddenState message="Your role cannot view loans." />;
-  if (error) return <ErrorState message={error} />;
-  if (loading) return <LoadingState label="Loading loan details…" />;
-  if (!loan) return <EmptyState title="No loan." description="Loan not found." />;
-
   const bool = (v: boolean) => (v ? 'Yes' : 'No');
-  const money = (minorUnits: number) => `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const heading = (title: string) => <h2 className="loan-detail-section-title">{title}</h2>;
-  const details = (children: React.ReactNode) => <dl className="loan-account-detail-grid">{children}</dl>;
-  const detail = (label: string, value: React.ReactNode) => (
-    <div><dt>{label}</dt><dd>{value}</dd></div>
-  );
 
   return (
     <>
-      <div className="shell-heading">
-        <div>
-          <h1>{loan.accountNumber}</h1>
+      <dialog
+        ref={dialogRef}
+        className="client-preview-dialog client-detail-dialog"
+        aria-labelledby="loan-detail-title"
+        onCancel={(event) => { event.preventDefault(); closeDialogWithMotion(dialogRef.current, close); }}
+      >
+        <div className="client-preview-header">
+          <h2 id="loan-detail-title">Loan details</h2>
+          <button type="button" className="client-preview-close" onClick={() => closeDialogWithMotion(dialogRef.current, close)} aria-label="Close" title="Close">&times;</button>
         </div>
-        <div className="panel-actions">
-          <ActionButton type="button" icon={<Printer />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
-          {can('loans.edit') && (
-            <ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={() => navigate(`/account/loan/edit/${loan.id}`)}>Edit</ActionButton>
-          )}
-        </div>
-      </div>
-      <section className="shell-panel" aria-label="Loan details">
-        <div className="loan-detail-header">
-          <div>
-            <h2>{loan.memberName}</h2>
-            <p>{loan.productName} · {loan.loanOfficerName}</p>
-          </div>
-          <span className={`loan-detail-status loan-detail-status-${loan.status.toLowerCase()}`}>{formatEnum(loan.status)}</span>
-        </div>
-
-        <dl className="loan-detail-summary" aria-label="Loan summary">
-          <div><dt>Loan amount</dt><dd>{formatAmount(loan.loanAmount)}</dd></div>
-          <div><dt>Outstanding balance</dt><dd>{formatAmount(loan.balance)}</dd></div>
-          <div><dt>Disbursed principal</dt><dd>{formatMinor(loan.disbursedPrincipalMinorUnits)}</dd></div>
-          <div><dt>Repaid principal</dt><dd>{formatMinor(loan.repaidPrincipalMinorUnits)}</dd></div>
-          <div><dt>Overdue days</dt><dd>{loan.overdueDays ?? 0}</dd></div>
-          <div><dt>Provisioning</dt><dd>{formatEnum(loan.provisioningStatus)}</dd></div>
-          <div><dt>Created date</dt><dd>{formatDate(loan.createdAt)}</dd></div>
-          <div><dt>Tenure</dt><dd>{loan.tenure} {loan.tenureUnit}</dd></div>
-        </dl>
-
-        <section className="loan-detail-section">
-          {heading('Terms')}
-          {details(<>
-            {detail('Minimum loan amount', loan.minimumLoanAmount?.toLocaleString())}
-            {detail('Maximum loan amount', loan.maximumLoanAmount?.toLocaleString())}
-            {detail('Tenure period', `${loan.tenure} ${loan.tenureUnit}`)}
-            {detail('Grace period', loan.gracePeriod)}
-            {detail('Interest on grace period', bool(loan.interestOnGracePeriod))}
-            {detail('Multiplier on savings', loan.multiplierOnSavings)}
-            {detail('Multiplier on shares', loan.multiplierOnShares)}
-          </>)}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Settings')}
-          {details(<>
-            {detail('Before due date notification days', loan.beforeDueDateNotificationDays)}
-            {detail('Grace period before arrear', loan.gracePeriodBeforeArrear)}
-            {detail('Overdue date notification days', loan.overDueDateNotificationDays)}
-            {detail('Days before becoming NPA', loan.daysBeforeNPA)}
-            {detail('After default notification days', loan.afterDefaultNotificationDays)}
-            {detail('Loan provisioning', loan.loanProvisioning || 'N/A')}
-            {detail('Enable multiple disbursements', bool(loan.enableMultipleDisbursements))}
-            {detail('Enable multiple loans', bool(loan.enableMultipleLoans))}
-            {detail('Quick loan', bool(loan.quickLoan))}
-            {detail('Exclude holidays on arrears', bool(loan.excludeHolidaysOnArrears))}
-          </>)}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Interest')}
-          {details(<>
-            {detail('Interest rate', loan.interestRatePeriod
-              ? `${loan.interestRate}% ${loan.interestRateType} per ${loan.interestRatePeriod}`
-              : `${loan.interestRate}% ${loan.interestRateType} · Period not configured`)}
-            {detail('Interest rate calculation method', loan.interestRateCalculationMethod)}
-            {detail('Fixed yearly interest', bool(loan.fixedYearlyInterest))}
-            {detail('Configure type', loan.configureType)}
-            {detail('Accrual interest calculation term', loan.accrualInterestCalculationTerm)}
-            {detail('Accrue interest after maturity', bool(loan.accrueInterestAfterMaturity))}
-            {detail('% cap on principal borrowed', loan.capOnPrincipalBorrowed ?? 'N/A')}
-          </>)}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Repayments')}
-          {details(<>
-            {detail('Repayment strategy', loan.repaymentStrategy)}
-            {detail('Advance payment strategy', loan.advancePaymentStrategy || 'N/A')}
-            {detail('Advance payments adjustment', loan.advancePaymentsAdjustment)}
-            {detail('Pre-closure interest calculation', loan.preClosureInterestCalculation || 'N/A')}
-            {detail('Recalculate interest on repayment', bool(loan.recalculateInterestOnRepayment))}
-            {detail('Recalculate interest on accrual', bool(loan.recalculateInterestOnAccrual))}
-            {detail('Interest compounding on', loan.interestCompoundingOn || 'N/A')}
-          </>)}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Repayment schedule')}
-          {scheduleLoading ? (
-            <p role="status">Loading repayment schedule…</p>
-          ) : scheduleError ? (
-            <p role="alert">{scheduleError}</p>
-          ) : schedule.length === 0 ? (
-            <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p>
+        <div className="client-preview-body">
+          {forbidden ? (
+            <ForbiddenState message="Your role cannot view loans." />
+          ) : error ? (
+            <ErrorState message={error} onRetry={() => void load()} />
+          ) : loading ? (
+            <LoadingState label="Loading loan details…" />
+          ) : !loan ? (
+            <EmptyState title="No loan." description="Loan not found." />
           ) : (
-            <div className="loan-applications-table-wrap">
-              <table className="loan-applications-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Installment</th>
-                    <th scope="col">Due date</th>
-                    <th scope="col">Principal due</th>
-                    <th scope="col">Interest due</th>
-                    <th scope="col">Total due</th>
-                    <th scope="col">Principal paid</th>
-                    <th scope="col">Interest paid</th>
-                    <th scope="col">Remaining</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleSchedule.map((item) => {
-                    const principalRemaining = item.principalDueMinorUnits - item.principalPaidMinorUnits;
-                    const interestRemaining = item.interestDueMinorUnits - item.interestPaidMinorUnits;
-                    return (
-                      <tr key={item.id}>
-                        <td>{item.sequence}</td>
-                        <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
-                        <td>{money(item.principalDueMinorUnits)}</td>
-                        <td>{money(item.interestDueMinorUnits)}</td>
-                        <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
-                        <td>{money(item.principalPaidMinorUnits)}</td>
-                        <td>{money(item.interestPaidMinorUnits)}</td>
-                        <td>{money(principalRemaining + interestRemaining)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {schedulePagination}
-            </div>
+            <>
+              {/* Header card */}
+              <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) auto auto', gap: 'var(--space-3)', alignItems: 'center', padding: 'var(--space-2)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
+                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '16px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
+                      {loan.accountNumber.slice(-2)}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '16px', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
+                      <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{loan.memberName}</div>
+                      <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{loan.productName} · {loan.loanOfficerName}</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{formatEnum(loan.status)}</span></div>
+                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan amount</div><div style={{ fontWeight: 600 }}>{formatAmount(loan.loanAmount)}</div></div>
+                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Balance</div><div style={{ fontWeight: 600 }}>{formatAmount(loan.balance)}</div></div>
+                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Created</div><div>{formatDate(loan.createdAt)}</div></div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', flexShrink: 0 }}>
+                    {can('loans.edit') && (
+                      <button type="button" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>
+                        <Pencil size={14} /> Edit
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setViewerItems([buildViewerItem(loan)])}>
+                      <Printer size={14} /> Print
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <nav className="client-detail-tabs" aria-label="Loan sections" style={{ marginTop: 'var(--space-3)' }}>
+                {TABS.map((t, i) => (
+                  <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
+                ))}
+              </nav>
+
+              {activeTab === 0 && (
+                <div style={{ marginTop: 'var(--space-3)' }}>
+                  <div className="client-detail-summary" style={{ marginBottom: 'var(--space-3)' }}>
+                    <div><dt>Loan amount</dt><dd>{formatAmount(loan.loanAmount)}</dd></div>
+                    <div><dt>Outstanding balance</dt><dd>{formatAmount(loan.balance)}</dd></div>
+                    <div><dt>Disbursed principal</dt><dd>{formatMinor(loan.disbursedPrincipalMinorUnits)}</dd></div>
+                    <div><dt>Repaid principal</dt><dd>{formatMinor(loan.repaidPrincipalMinorUnits)}</dd></div>
+                    <div><dt>Overdue days</dt><dd>{loan.overdueDays ?? 0}</dd></div>
+                    <div><dt>Provisioning</dt><dd>{formatEnum(loan.provisioningStatus)}</dd></div>
+                    <div><dt>Created date</dt><dd>{formatDate(loan.createdAt)}</dd></div>
+                    <div><dt>Tenure</dt><dd>{loan.tenure} {loan.tenureUnit}</dd></div>
+                  </div>
+
+                  <div className="client-detail-section">
+                    <h3>Terms</h3>
+                    <dl>
+                      <dt>Minimum loan amount</dt><dd>{loan.minimumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
+                      <dt>Maximum loan amount</dt><dd>{loan.maximumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
+                      <dt>Tenure period</dt><dd>{loan.tenure} {loan.tenureUnit}</dd>
+                      <dt>Grace period</dt><dd>{loan.gracePeriod}</dd>
+                      <dt>Interest on grace period</dt><dd>{bool(loan.interestOnGracePeriod)}</dd>
+                      <dt>Multiplier on savings</dt><dd>{loan.multiplierOnSavings}</dd>
+                      <dt>Multiplier on shares</dt><dd>{loan.multiplierOnShares}</dd>
+                    </dl>
+                  </div>
+
+                  <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+                    <h3>Settings</h3>
+                    <dl>
+                      <dt>Before due date notification days</dt><dd>{loan.beforeDueDateNotificationDays}</dd>
+                      <dt>Grace period before arrear</dt><dd>{loan.gracePeriodBeforeArrear}</dd>
+                      <dt>Over due date notification days</dt><dd>{loan.overDueDateNotificationDays}</dd>
+                      <dt>Days before becoming NPA</dt><dd>{loan.daysBeforeNPA}</dd>
+                      <dt>After default notification days</dt><dd>{loan.afterDefaultNotificationDays}</dd>
+                      <dt>Loan provisioning</dt><dd>{loan.loanProvisioning || 'N/A'}</dd>
+                      <dt>Enable multiple disbursements</dt><dd>{bool(loan.enableMultipleDisbursements)}</dd>
+                      <dt>Enable multiple loans</dt><dd>{bool(loan.enableMultipleLoans)}</dd>
+                      <dt>Quick loan</dt><dd>{bool(loan.quickLoan)}</dd>
+                      <dt>Exclude holidays on arrears</dt><dd>{bool(loan.excludeHolidaysOnArrears)}</dd>
+                    </dl>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 1 && (
+                <div style={{ marginTop: 'var(--space-3)' }}>
+                  <div className="client-detail-section">
+                    <h3>Interest</h3>
+                    <dl>
+                      <dt>Interest rate</dt><dd>{loan.interestRatePeriod
+                        ? `${loan.interestRate}% ${loan.interestRateType} per ${loan.interestRatePeriod}`
+                        : `${loan.interestRate}% ${loan.interestRateType} · Period not configured`}</dd>
+                      <dt>Interest rate calculation method</dt><dd>{loan.interestRateCalculationMethod}</dd>
+                      <dt>Fixed yearly interest</dt><dd>{bool(loan.fixedYearlyInterest)}</dd>
+                      <dt>Configure type</dt><dd>{loan.configureType}</dd>
+                      <dt>Accrual interest calculation term</dt><dd>{loan.accrualInterestCalculationTerm}</dd>
+                      <dt>Accrue interest after maturity</dt><dd>{bool(loan.accrueInterestAfterMaturity)}</dd>
+                      <dt>Cap on principal borrowed</dt><dd>{loan.capOnPrincipalBorrowed ?? 'N/A'}</dd>
+                    </dl>
+                  </div>
+
+                  <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
+                    <h3>Repayments</h3>
+                    <dl>
+                      <dt>Repayment strategy</dt><dd>{loan.repaymentStrategy}</dd>
+                      <dt>Advance payment strategy</dt><dd>{loan.advancePaymentStrategy || 'N/A'}</dd>
+                      <dt>Advance payments adjustment</dt><dd>{loan.advancePaymentsAdjustment}</dd>
+                      <dt>Pre-closure interest calculation</dt><dd>{loan.preClosureInterestCalculation || 'N/A'}</dd>
+                      <dt>Recalculate interest on repayment</dt><dd>{bool(loan.recalculateInterestOnRepayment)}</dd>
+                      <dt>Recalculate interest on accrual</dt><dd>{bool(loan.recalculateInterestOnAccrual)}</dd>
+                      <dt>Interest compounding on</dt><dd>{loan.interestCompoundingOn || 'N/A'}</dd>
+                    </dl>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 2 && (
+                <div style={{ marginTop: 'var(--space-3)' }}>
+                  {scheduleLoading ? (
+                    <p role="status">Loading repayment schedule…</p>
+                  ) : scheduleError ? (
+                    <p role="alert">{scheduleError}</p>
+                  ) : schedule.length === 0 ? (
+                    <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p>
+                  ) : (
+                    <div className="loan-applications-table-wrap">
+                      <table className="loan-applications-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Installment</th>
+                            <th scope="col">Due date</th>
+                            <th scope="col">Principal due</th>
+                            <th scope="col">Interest due</th>
+                            <th scope="col">Total due</th>
+                            <th scope="col">Principal paid</th>
+                            <th scope="col">Interest paid</th>
+                            <th scope="col">Remaining</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleSchedule.map((item) => {
+                            const principalRemaining = item.principalDueMinorUnits - item.principalPaidMinorUnits;
+                            const interestRemaining = item.interestDueMinorUnits - item.interestPaidMinorUnits;
+                            return (
+                              <tr key={item.id}>
+                                <td>{item.sequence}</td>
+                                <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
+                                <td>{money(item.principalDueMinorUnits)}</td>
+                                <td>{money(item.interestDueMinorUnits)}</td>
+                                <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
+                                <td>{money(item.principalPaidMinorUnits)}</td>
+                                <td>{money(item.interestPaidMinorUnits)}</td>
+                                <td>{money(principalRemaining + interestRemaining)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {schedulePagination}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 3 && (
+                <div style={{ marginTop: 'var(--space-3)' }}>
+                  <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+                    <h3>Guarantors</h3>
+                    {guarantors.length === 0 ? (
+                      <p className="loan-detail-empty">No guarantors are recorded on this loan account.</p>
+                    ) : (
+                      <div className="loan-applications-table-wrap">
+                        <table className="loan-applications-table">
+                          <thead><tr><th scope="col">Guarantor</th><th scope="col">Guaranteed amount</th><th scope="col">Recorded</th></tr></thead>
+                          <tbody>
+                            {guarantors.map((guarantor) => (
+                              <tr key={guarantor.id}>
+                                <td>{guarantor.guarantorName || guarantor.guarantorClientId}</td>
+                                <td>{money(guarantor.guaranteedAmountMinorUnits)}</td>
+                                <td>{formatDate(guarantor.createdAt)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="client-detail-section">
+                    <h3>Guarantor and collateral policy</h3>
+                    <dl>
+                      <dt>Guarantors</dt><dd>{loan.guarantors}</dd>
+                      <dt>Minimum number of guarantors</dt><dd>{loan.minimumGuarantors}</dd>
+                      <dt>Collateral type</dt><dd>{loan.collateralType}</dd>
+                      <dt>Collateral ratio</dt><dd>{loan.collateralRatio}</dd>
+                    </dl>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 4 && (
+                <div style={{ marginTop: 'var(--space-3)' }}>
+                  {!loan.charges || loan.charges.length === 0 ? (
+                    <p className="loan-detail-empty">No charges are configured for this loan product.</p>
+                  ) : (
+                    <div className="loan-applications-table-wrap">
+                      <table className="loan-applications-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Payment mode</th>
+                            <th scope="col">Charge name</th>
+                            <th scope="col">Charge fee type</th>
+                            <th scope="col">Component</th>
+                            <th scope="col">Value</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleRows.map((c) => (
+                            <tr key={c.id}>
+                              <td>{c.paymentMode}</td>
+                              <td>{c.chargeName}</td>
+                              <td>{c.chargeFeeType}</td>
+                              <td>{c.component}</td>
+                              <td>{c.value}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {pagination}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 5 && (
+                <div style={{ marginTop: 'var(--space-3)' }}>
+                  {(loan.status === 'DELINQUENT' || loan.status === 'WRITTEN_OFF') && can('loans.edit') && (
+                    <div style={{ marginBottom: 'var(--space-2)' }}>
+                      <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
+                        setNoticeIssuedOn(localDate());
+                        setNoticeError(null);
+                        setNoticeDialogOpen(true);
+                      }}>Record issued notice</ActionButton>
+                    </div>
+                  )}
+                  {recoveryNotices.length === 0 ? (
+                    <p className="loan-detail-empty">No recovery notices have been recorded.</p>
+                  ) : (
+                    <div className="loan-applications-table-wrap">
+                      <table className="loan-applications-table">
+                        <thead><tr><th scope="col">Issued</th><th scope="col">Method</th><th scope="col">Evidence reference</th><th scope="col">Eligible from</th><th scope="col">Status</th></tr></thead>
+                        <tbody>{recoveryNotices.map((notice) => <tr key={notice.id}>
+                          <td>{notice.issuedOn}</td><td>{notice.deliveryMethod}</td><td>{notice.evidenceReference}</td><td>{notice.earliestRecoveryOn}</td><td>{notice.status}</td>
+                        </tr>)}</tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Guarantors')}
-          {guarantors.length === 0 ? (
-            <p className="loan-detail-empty">No guarantors are recorded on this loan account.</p>
-          ) : (
-            <div className="loan-applications-table-wrap">
-              <table className="loan-applications-table">
-                <thead>
-                  <tr><th scope="col">Guarantor</th><th scope="col">Guaranteed amount</th><th scope="col">Recorded</th></tr>
-                </thead>
-                <tbody>
-                  {guarantors.map((guarantor) => (
-                    <tr key={guarantor.id}>
-                      <td>{guarantor.guarantorName || guarantor.guarantorClientId}</td>
-                      <td>{money(guarantor.guaranteedAmountMinorUnits)}</td>
-                      <td>{formatDate(guarantor.createdAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Guarantor and collateral policy')}
-          {details(<>
-            {detail('Guarantors', loan.guarantors)}
-            {detail('Minimum number of guarantors', loan.minimumGuarantors)}
-            {detail('Collateral type', loan.collateralType)}
-            {detail('Collateral ratio', loan.collateralRatio)}
-          </>)}
-        </section>
-
-        <section className="loan-detail-section">
-          {heading('Recovery notices')}
-          {(loan.status === 'DELINQUENT' || loan.status === 'WRITTEN_OFF') && can('loans.edit') && (
-            <div className="loan-detail-section-actions">
-              <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
-                setNoticeIssuedOn(localDate());
-                setNoticeError(null);
-                setNoticeDialogOpen(true);
-              }}>Record issued notice</ActionButton>
-            </div>
-          )}
-          {recoveryNotices.length === 0 ? (
-            <p className="loan-detail-empty">No recovery notices have been recorded.</p>
-          ) : (
-            <div className="loan-applications-table-wrap">
-              <table className="loan-applications-table">
-                <thead><tr><th scope="col">Issued</th><th scope="col">Method</th><th scope="col">Evidence reference</th><th scope="col">Eligible from</th><th scope="col">Status</th></tr></thead>
-                <tbody>{recoveryNotices.map((notice) => <tr key={notice.id}>
-                  <td>{notice.issuedOn}</td><td>{notice.deliveryMethod}</td><td>{notice.evidenceReference}</td><td>{notice.earliestRecoveryOn}</td><td>{notice.status}</td>
-                </tr>)}</tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {loan.charges && loan.charges.length > 0 && (
-          <section className="loan-detail-section">
-            {heading('Loan product charges')}
-            <div className="loan-applications-table-wrap">
-              <table className="loan-applications-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Payment mode</th>
-                    <th scope="col">Charge name</th>
-                    <th scope="col">Charge fee type</th>
-                    <th scope="col">Component</th>
-                    <th scope="col">Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleRows.map((c) => (
-                    <tr key={c.id}>
-                      <td>{c.paymentMode}</td>
-                      <td>{c.chargeName}</td>
-                      <td>{c.chargeFeeType}</td>
-                      <td>{c.component}</td>
-                      <td>{c.value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {pagination}
-            </div>
-          </section>
-        )}
-
-        <div className="loan-detail-footer">
-          <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => navigate('/account/loan')}>Back to loans</ActionButton>
         </div>
-      </section>
+      </dialog>
+
       {viewerItems && (
         <RecordViewer items={viewerItems} onClose={() => setViewerItems(null)} />
       )}
+
       <Modal title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={noticeSaving} onClick={() => setNoticeDialogOpen(false)}>Cancel</ActionButton>

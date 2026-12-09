@@ -78,11 +78,10 @@ test('clicking a loan row opens the full loan detail view', async ({ page }) => 
 
   await page.getByRole('row').filter({ hasText: 'LN-001' }).getByRole('cell', { name: 'LN-001', exact: true }).click();
 
-  await expect(page).toHaveURL(/\/account\/loan\/loan-1$/);
-  await expect(page.getByRole('heading', { name: 'LN-001' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Loan details' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Loan details' })).toContainText('Synthetic member');
+  await expect(page.locator('dialog.client-detail-dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Loan details' })).toContainText('Synthetic member');
   await expect(page.getByText('Outstanding balance')).toBeVisible();
+  await page.getByRole('button', { name: 'Guarantors' }).click();
   await expect(page.getByText('Guarantor Person')).toBeVisible();
   await expect(page.getByText('Last updated')).toHaveCount(0);
   await expect(page.getByText('No guarantors are recorded on this loan account.')).toHaveCount(0);
@@ -120,7 +119,7 @@ test('loan detail print opens the reusable viewer with the financial summary', a
   await mockLoanApis(page);
   await page.goto('/account/loan/loan-1');
 
-  await expect(page.getByRole('region', { name: 'Loan details' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Loan details' })).toBeVisible();
   await page.getByRole('button', { name: 'Print', exact: true }).click();
 
   const viewer = page.locator('dialog.record-viewer-dialog');

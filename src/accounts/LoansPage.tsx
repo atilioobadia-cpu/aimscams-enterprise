@@ -12,6 +12,7 @@ import { downloadCsv } from '../ui/download';
 import { formatEnum } from '../ui/enumLabels';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
+import LoanDetailPage from './LoanDetailPage';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -74,6 +75,7 @@ export default function LoansPage() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS));
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
+  const [viewingLoanId, setViewingLoanId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const { can } = useAuth();
   const { navigate } = useRouter();
@@ -142,7 +144,7 @@ export default function LoansPage() {
   }
 
   function openLoan(loan: LoanView) {
-    navigate(`/account/loan/${loan.id}`);
+    setViewingLoanId(loan.id);
   }
 
   function editLoan(loan: LoanView) {
@@ -344,6 +346,9 @@ export default function LoansPage() {
           </>
         )}
       </section>
+      {viewingLoanId && (
+        <LoanDetailPage loanId={viewingLoanId} onClose={() => setViewingLoanId(null)} />
+      )}
       {viewerItems && canView && (
         <RecordViewer
           items={viewerItems}

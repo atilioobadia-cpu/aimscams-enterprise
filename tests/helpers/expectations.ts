@@ -103,7 +103,7 @@ export type ChildRouteExpectation = {
 export const childRouteExpectations: readonly ChildRouteExpectation[] = [
   { path: '/settings/branch/add', title: 'Add branch', level: 2, sectionRole: 'list', section: 'Branch steps' },
   { path: '/settings/branch/edit/branch-1', title: 'Synthetic branch', level: 2, sectionRole: 'list', section: 'Branch steps' },
-  { path: '/account/loan/loan-1', title: 'LN-001', sectionRole: 'region', section: 'Loan details' },
+  { path: '/account/loan/loan-1', title: 'LN-001', level: 2, sectionRole: 'dialog', section: 'Loan details' },
   { path: '/account/loan/edit/loan-1', title: 'Loan state', sectionRole: 'region', section: 'Edit loan' },
   { path: '/account/loan-application/edit/application-1', title: 'Edit loan application', level: 2, sectionRole: 'dialog', section: 'Edit loan application' },
   { path: '/settings/products/loan/new', title: 'Create loan product', level: 2, sectionRole: 'dialog', section: 'Create loan product' },
