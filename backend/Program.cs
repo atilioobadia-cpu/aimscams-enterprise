@@ -1989,6 +1989,31 @@ app.MapGet("/api/access/loan-accounts/{id:guid}/schedule", async (HttpContext co
         return Results.NotFound();
     return Results.Ok(await service.GetScheduleAsync(scope.InstitutionId, id, cancellationToken));
 }).RequireAuthorization();
+app.MapGet("/api/access/loan-accounts/{id:guid}/schedule/revisions", async (HttpContext context, Guid id, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var loan = await service.GetByIdAsync(scope.InstitutionId, id, cancellationToken);
+    if (loan is null || (!scope.InstitutionWide &&
+        (loan.BranchId is not { } branchId || !scope.BranchIds.Contains(branchId))))
+        return Results.NotFound();
+    return Results.Ok(await service.GetScheduleRevisionsAsync(scope.InstitutionId, id, cancellationToken));
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-accounts/{id:guid}/schedule/revisions", async (HttpContext context, Guid id, [FromBody] ScheduleRevisionRequest request, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var revision = await service.CreateScheduleRevisionAsync(user.InstitutionId, id, request.Reason ?? "Manual revision", user.Id, cancellationToken);
+        return Results.Created($"/api/access/loan-accounts/{id}/schedule/revisions/{revision.Id}", revision);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+}).RequireAuthorization();
 
 app.MapGet("/api/access/loan-accounts/{id:guid}/recovery-notices", async (
     HttpContext context, Guid id, [FromServices] EnterpriseDbContext db,

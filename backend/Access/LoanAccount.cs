@@ -159,3 +159,5 @@ public sealed record LoanChargeWaiveRequest(string Reason);
 public sealed record LoanChargePayRequest(decimal Amount);
 
 public sealed record GuarantorAmendRequest(long AmountMinorUnits);
+
+public sealed record ScheduleRevisionRequest(string? Reason);

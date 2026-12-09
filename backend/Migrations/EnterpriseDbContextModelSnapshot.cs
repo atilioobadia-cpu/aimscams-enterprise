@@ -555,6 +555,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("AmountPaid")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("ChargeFeeType")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -570,6 +573,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("LoanAccountId")
                         .HasColumnType("uuid");
 
@@ -579,6 +585,10 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<string>("PaymentUponLoanRepayment")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<decimal>("Value")
@@ -809,6 +819,7 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("DocumentVersion")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
@@ -909,6 +920,7 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
@@ -1284,6 +1296,45 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("LoanScheduleInstallments");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanScheduleRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ScheduleJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanAccountId");
+
+                    b.HasIndex("InstitutionId", "LoanAccountId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.ToTable("LoanScheduleRevisions");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.MemberGroup", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1411,6 +1462,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<long>("BalanceMinorUnits")
                         .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("BlockedAmountMinorUnits")
                         .HasColumnType("bigint");
 
                     b.Property<Guid>("ClientId")
@@ -4301,6 +4355,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanScheduleInstallment", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.LoanAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanScheduleRevision", b =>
                 {
                     b.HasOne("Aimscams.Enterprise.Api.Access.LoanAccount", null)
                         .WithMany()

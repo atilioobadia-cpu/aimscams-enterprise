@@ -173,6 +173,53 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<LoanScheduleRevision>> GetScheduleRevisionsAsync(
+        Guid institutionId, Guid loanAccountId, CancellationToken cancellationToken)
+    {
+        return await db.LoanScheduleRevisions
+            .AsNoTracking()
+            .Where(r => r.InstitutionId == institutionId && r.LoanAccountId == loanAccountId)
+            .OrderByDescending(r => r.RevisionNumber)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<LoanScheduleRevision> CreateScheduleRevisionAsync(
+        Guid institutionId, Guid loanAccountId, string reason, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var loan = await db.LoanAccounts
+            .Include(l => l.Charges)
+            .FirstOrDefaultAsync(l => l.Id == loanAccountId && l.InstitutionId == institutionId, cancellationToken);
+        if (loan is null) throw new InvalidOperationException("Loan account not found.");
+
+        var schedule = await db.LoanScheduleInstallments
+            .AsNoTracking()
+            .Where(i => i.InstitutionId == institutionId && i.LoanAccountId == loanAccountId)
+            .OrderBy(i => i.Sequence)
+            .ToListAsync(cancellationToken);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(schedule);
+        var lastRevision = await db.LoanScheduleRevisions
+            .Where(r => r.InstitutionId == institutionId && r.LoanAccountId == loanAccountId)
+            .OrderByDescending(r => r.RevisionNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+        var nextNumber = (lastRevision?.RevisionNumber ?? 0) + 1;
+
+        var revision = new LoanScheduleRevision
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            LoanAccountId = loanAccountId,
+            RevisionNumber = nextNumber,
+            Reason = reason,
+            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedByUserId = actorUserId,
+            ScheduleJson = json,
+        };
+        db.LoanScheduleRevisions.Add(revision);
+        await db.SaveChangesAsync(cancellationToken);
+        return revision;
+    }
+
     /// <summary>
     /// Transitions a loan account to a new status, enforcing the Fineract-aligned
     /// state machine. Returns (account, error). No posting occurs; status changes
