@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -189,7 +189,7 @@ function localDate(): string {
 }
 
 function formatDate(value: string | null | undefined): string {
-  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB') : '—';
+  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB') : 'â€”';
 }
 
 function formatAmount(value: number | null | undefined): string {
@@ -479,7 +479,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     ]});
     if (schedule.length > 0) sections.push({ heading: 'Repayment schedule', table: { columns: ['Installment', 'Due date', 'Principal due', 'Interest due', 'Principal paid', 'Interest paid', 'Remaining'], rows: schedule.map((item) => { const remaining = (item.principalDueMinorUnits - item.principalPaidMinorUnits) + (item.interestDueMinorUnits - item.interestPaidMinorUnits); return [String(item.sequence), formatDate(`${item.dueDate}T00:00:00`), formatMinor(item.principalDueMinorUnits), formatMinor(item.interestDueMinorUnits), formatMinor(item.principalPaidMinorUnits), formatMinor(item.interestPaidMinorUnits), formatMinor(remaining)]; }) } });
     if (current.charges && current.charges.length > 0) sections.push({ heading: 'Loan product charges', table: { columns: ['Payment mode', 'Charge name', 'Fee type', 'Component', 'Value'], rows: current.charges.map((c) => [c.paymentMode, c.chargeName, c.chargeFeeType, c.component, String(c.value)]) } });
-    return { id: `loan-${current.id}`, type: 'record', title: current.accountNumber, subtitle: `${current.memberName} · ${current.productName}`, requires: 'loans.view', sections };
+    return { id: `loan-${current.id}`, type: 'record', title: current.accountNumber, subtitle: `${current.memberName} Â· ${current.productName}`, requires: 'loans.view', sections };
   }
 
   const bool = (v: boolean) => (v ? 'Yes' : 'No');
@@ -497,7 +497,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loans." />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (loading) return <LoadingState label="Loading loan details…" />;
+  if (loading) return <LoadingState label="Loading loan detailsâ€¦" />;
   if (!loan) return <EmptyState title="No loan." description="Loan not found." />;
 
   const branchName = application?.branchName || (loan.branchId ? loan.branchId.slice(0, 8) : 'N/A');
@@ -512,17 +512,19 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <div className="client-preview-body">
           {/* Header card */}
           <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', padding: 'var(--space-3)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0, flex: '1 1 260px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-4)', padding: 'var(--space-3)' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)', minWidth: 0, flex: '1 1 auto' }}>
                 <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '18px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
                   {loan.accountNumber ? loan.accountNumber.slice(-2) : 'LN'}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '18px', fontWeight: 700, overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
-                      <span className="loan-status-badge">{formatEnum(loan.status)}</span>
-                  <div style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, marginTop: '2px' }}>{loan.memberName}</div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>{loan.productName} · {loan.loanOfficerName}</div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>Member ID: {client?.referenceNo || client?.memberNo || (loan.clientId ? loan.clientId.slice(0, 8) : 'N/A')}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '18px', fontWeight: 700, overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
+                    <span className="loan-status-badge">{formatEnum(loan.status)}</span>
+                  </div>
+                    <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '4px' }}>
+                      {loan.memberName} · {loan.productName} · Member ID: {client?.referenceNo || client?.memberNo || (loan.clientId ? loan.clientId.slice(0, 8) : 'N/A')}
+                    </div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
@@ -530,7 +532,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
               </div>
             </div>
-            <div className="loan-financial-strip">
+            <div className="loan-financial-strip" style={{ marginTop: 'var(--space-4)', marginBottom: 'var(--space-3)' }}>
               <div className="loan-financial-cell">
                 <span className="loan-financial-label">Loan amount</span>
                 <span className={`loan-financial-value ${loan.loanAmount ? 'is-nonzero' : 'is-zero'}`}>{formatAmount(loan.loanAmount)}</span>
@@ -550,11 +552,15 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             </div>
 
             <div className="loan-metadata-row">
-              <span>Created: <strong>{formatDate(loan.createdAt)}</strong></span>
-              <span>Tenure: <strong>{loan.tenure} {loan.tenureUnit}</strong></span>
-              <span>Provisioning: <strong>{formatEnum(loan.provisioningStatus)}</strong></span>
-              <span>Overdue days: <strong>{loan.overdueDays ?? 0}</strong></span>
-            </div>
+             <div className="loan-metadata-row">
+               <span>Created: <strong>{formatDate(loan.createdAt)}</strong></span>
+               <span className="loan-metadata-sep">·</span>
+               <span>Tenure: <strong>{loan.tenure} {loan.tenureUnit}</strong></span>
+               <span className="loan-metadata-sep">·</span>
+               <span>Provisioning: <strong>{formatEnum(loan.provisioningStatus)}</strong></span>
+               <span className="loan-metadata-sep">·</span>
+               <span>Overdue days: <strong>{loan.overdueDays ?? 0}</strong></span>
+             </div>
           </div>
 
           <nav className="client-detail-tabs" aria-label="Loan sections" style={{ marginTop: 'var(--space-2)' }}>
@@ -704,7 +710,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           {/* Schedule */}
           {activeTab === 2 && (
             <div style={{ marginTop: 'var(--space-3)' }}>
-              {scheduleLoading ? <p role="status">Loading repayment schedule…</p> : scheduleError ? <p role="alert">{scheduleError}</p> : schedule.length === 0 ? <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p> : (
+              {scheduleLoading ? <p role="status">Loading repayment scheduleâ€¦</p> : scheduleError ? <p role="alert">{scheduleError}</p> : schedule.length === 0 ? <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p> : (
                 <div className="loan-applications-table-wrap">
                   <table className="loan-applications-table">
                     <thead><tr><th scope="col">#</th><th scope="col">Status</th><th scope="col">Due date</th><th scope="col">Payment date</th><th scope="col">Principal due</th><th scope="col">Interest due</th><th scope="col">Total due</th><th scope="col">Principal paid</th><th scope="col">Interest paid</th><th scope="col">Remaining</th></tr></thead>
@@ -718,7 +724,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                             <td>{item.sequence}</td>
                             <td>{isPaid ? 'Paid' : 'Pending'}</td>
                             <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
-                            <td>{isPaid ? formatDate(`${item.dueDate}T00:00:00`) : '—'}</td>
+                            <td>{isPaid ? formatDate(`${item.dueDate}T00:00:00`) : 'â€”'}</td>
                             <td>{money(item.principalDueMinorUnits)}</td>
                             <td>{money(item.interestDueMinorUnits)}</td>
                             <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
@@ -797,7 +803,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                           <td>N/A</td>
                           <td>N/A</td>
                           <td>Assessed</td>
-                          <td>—</td>
+                          <td>â€”</td>
                         </tr>
                       ))}
                     </tbody>
@@ -829,7 +835,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                           <td>N/A</td>
                           <td>N/A</td>
                           <td>{money(g.guaranteedAmountMinorUnits)}</td>
-                          <td>—</td>
+                          <td>â€”</td>
                         </tr>
                       ))}
                     </tbody>
@@ -915,6 +921,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             </div>
           )}
         </div>
+      </div>
       </dialog>
 
       {viewerItems && <RecordViewer items={viewerItems} onClose={() => setViewerItems(null)} />}
@@ -923,7 +930,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <Modal title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={noticeSaving} onClick={() => setNoticeDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={noticeSaving} onClick={() => { void recordRecoveryNotice(); }}>{noticeSaving ? 'Saving…' : 'Save evidence'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={noticeSaving} onClick={() => { void recordRecoveryNotice(); }}>{noticeSaving ? 'Savingâ€¦' : 'Save evidence'}</ActionButton>
         </>}>
         <p>Record evidence after the written notice has actually been sent outside AIMSCAMS. The system sets the earliest recovery date 14 days after the issue date.</p>
         <label htmlFor="recovery-notice-date">Notice issue date *</label>
@@ -941,7 +948,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <Modal title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={chargeSaving} onClick={() => setChargeDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeSaving} onClick={() => { void handleAddCharge(); }}>{chargeSaving ? 'Saving…' : 'Save'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeSaving} onClick={() => { void handleAddCharge(); }}>{chargeSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
         </>}>
         <label>Charge name *<input type="text" value={chargeForm.chargeName} onChange={(e) => setChargeForm((f) => ({ ...f, chargeName: e.target.value }))} /></label>
         <label>Payment mode
@@ -968,7 +975,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <Modal title="Add guarantor" open={guarantorDialogOpen} onClose={() => { if (!guarantorSaving) setGuarantorDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={guarantorSaving} onClick={() => setGuarantorDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Saving…' : 'Save'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
         </>}>
         <label>Guarantor client ID *<input type="text" value={guarantorForm.guarantorClientId} onChange={(e) => setGuarantorForm((f) => ({ ...f, guarantorClientId: e.target.value }))} /></label>
         <label>Guaranteed amount (minor units) *<input type="number" value={guarantorForm.amountMinorUnits} onChange={(e) => setGuarantorForm((f) => ({ ...f, amountMinorUnits: e.target.value }))} /></label>
@@ -979,7 +986,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <Modal title="Upload document" open={uploadDialogOpen} onClose={() => { if (!uploadSaving) setUploadDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={uploadSaving} onClick={() => setUploadDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploadSaving} onClick={() => { void handleUploadDocument(); }}>{uploadSaving ? 'Uploading…' : 'Upload'}</ActionButton>
+          <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploadSaving} onClick={() => { void handleUploadDocument(); }}>{uploadSaving ? 'Uploadingâ€¦' : 'Upload'}</ActionButton>
         </>}>
         <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
         <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>

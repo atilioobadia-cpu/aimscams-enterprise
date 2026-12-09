@@ -881,3 +881,7 @@
   color: var(--color-text);
   margin-left: 4px;
 }
+.loan-metadata-sep {
+  color: var(--color-text-muted);
+  padding: 0 2px;
+}
