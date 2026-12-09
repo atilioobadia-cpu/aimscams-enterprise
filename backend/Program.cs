@@ -2115,6 +2115,39 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}
         return Results.BadRequest(new { message = ex.Message });
     }
 }).RequireAuthorization();
+app.MapGet("/api/access/loan-accounts/{id:guid}/standing-instructions", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var items = await db.StandingInstructions.AsNoTracking()
+        .Where(s => s.InstitutionId == user.InstitutionId && s.LoanAccountId == id)
+        .ToListAsync(cancellationToken);
+    return Results.Ok(items);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions", async (HttpContext context, Guid id, [FromBody] StandingInstruction input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    input.Id = Guid.NewGuid();
+    input.InstitutionId = user.InstitutionId;
+    input.LoanAccountId = id;
+    input.CreatedAt = DateTimeOffset.UtcNow;
+    db.StandingInstructions.Add(input);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-accounts/{id}/standing-instructions/{input.Id}", input);
+}).RequireAuthorization();
+
+app.MapDelete("/api/access/loan-accounts/{id:guid}/standing-instructions/{siId:guid}", async (HttpContext context, Guid id, Guid siId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var si = await db.StandingInstructions.FirstOrDefaultAsync(s => s.Id == siId && s.InstitutionId == user.InstitutionId && s.LoanAccountId == id, cancellationToken);
+    if (si is null) return Results.NotFound();
+    db.StandingInstructions.Remove(si);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization();
 
 app.MapPost("/api/access/loan-accounts/{id:guid}/status", async (HttpContext context, Guid id, [FromBody] LoanStatusTransitionRequest request, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {

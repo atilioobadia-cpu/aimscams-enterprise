@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -221,6 +221,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -314,6 +315,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
     return () => controller.abort();
   }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/standing-instructions`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setStandingInstructions(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
 
   useEffect(() => {
     if (!loanId) return;
@@ -649,10 +660,29 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                   </div>
                   <div className="client-detail-section">
                     <h3>Standing instructions</h3>
-                    <p className="loan-detail-empty">No standing instructions are recorded.</p>
-                  </div>
+                     {standingInstructions.length === 0 ? (
+                       <p className='loan-detail-empty'>No standing instructions are recorded.</p>
+                     ) : (
+                       <div className='loan-applications-table-wrap'>
+                         <table className='loan-applications-table'>
+                           <thead><tr><th scope='col'>Rule</th><th scope='col'>Product/charge</th><th scope='col'>Source product</th><th scope='col'>Source account</th><th scope='col'>Status</th></tr></thead>
+                           <tbody>
+                             {standingInstructions.map((si) => (
+                               <tr key={si.id}>
+                                 <td>{si.rule || 'N/A'}</td>
+                                 <td>{si.productChargeName || 'N/A'}</td>
+                                 <td>{si.sourceProduct || 'N/A'}</td>
+                                 <td>{si.sourceAccount || 'N/A'}</td>
+                                 <td>{si.status || 'Active'}</td>
+                               </tr>
+                             ))}
+                           </tbody>
+                         </table>
+                       </div>
+                     )}
                 </div>
               </div>
+             </div>
               <div className="loan-popup-two-col" style={{ marginTop: 'var(--space-3)' }}>
                 <div className="client-detail-section">
                   <h3>Loan terms</h3>
