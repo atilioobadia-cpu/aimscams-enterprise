@@ -11,7 +11,8 @@ import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
 import { formatEnum } from '../ui/enumLabels';
-import { Pencil, Plus, Printer, Save, X } from 'lucide-react';
+import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
+import { Pencil, Plus, Printer, Save, Upload, X } from 'lucide-react';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 import '../client-preview-dialog.css';
@@ -30,6 +31,7 @@ type LoanDetailView = {
   loanApplicationId?: string | null;
   accountNumber: string;
   memberName: string;
+  clientId: string;
   productName: string;
   loanOfficerName: string;
   status: string;
@@ -43,6 +45,8 @@ type LoanDetailView = {
   overdueDays: number;
   provisioningStatus: string | null;
   createdAt: string;
+  installmentStartDate?: string | null;
+  branchId?: string | null;
   minimumLoanAmount: number;
   maximumLoanAmount: number;
   gracePeriod: number;
@@ -88,8 +92,12 @@ type LoanScheduleRow = {
   dueDate: string;
   principalDueMinorUnits: number;
   interestDueMinorUnits: number;
+  chargesDueMinorUnits: number;
+  penaltiesDueMinorUnits: number;
   principalPaidMinorUnits: number;
   interestPaidMinorUnits: number;
+  chargesPaidMinorUnits: number;
+  penaltiesPaidMinorUnits: number;
 };
 
 type LoanGuarantorRow = {
@@ -109,7 +117,71 @@ type RecoveryNotice = {
   status: string;
 };
 
-const TABS = ['Overview', 'Interest', 'Schedule', 'Guarantors', 'Charges', 'Recovery'] as const;
+type TransactionRow = {
+  id: string;
+  number: string;
+  type: string;
+  category: string;
+  status: string;
+  amountMinorUnits: number;
+  loanAccountId?: string | null;
+  loanOperation?: string | null;
+  loanPrincipalMinorUnits: number;
+  loanInterestMinorUnits: number;
+  loanChargesMinorUnits: number;
+  loanPenaltiesMinorUnits: number;
+  currency: string;
+  reference: string;
+  narration: string;
+  valueDate: string;
+  sourceReference: string;
+  createdAt: string;
+};
+
+type AuditEventRow = {
+  id: string;
+  eventType?: string;
+  action?: string;
+  entityName?: string;
+  occurredAt?: string;
+  actorUserId?: string;
+  description?: string;
+  details?: string;
+  changes?: string;
+};
+
+type ClientRow = {
+  id: string;
+  fullName?: string;
+  referenceNo?: string;
+  memberNo?: string;
+  branchId?: string;
+  branchName?: string;
+};
+
+type LoanApplicationRow = {
+  id: string;
+  createdDate?: string;
+  installmentStartDate?: string | null;
+  paymentDestination?: string;
+  economicSector?: string | null;
+  subEconomicSector?: string | null;
+  subSubEconomicSector?: string | null;
+  debtCapacity?: number | null;
+  purpose?: string | null;
+  description?: string | null;
+  bankName?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
+  mnoProvider?: string | null;
+  mnoWalletNumber?: string | null;
+  branchName?: string | null;
+  memberNo?: string | null;
+};
+
+type DocumentRow = LoanApplicationDocumentRow & { uploadedAt?: string | null };
+
+const TABS = ['Summary', 'Transactions', 'Schedule', 'Repayments', 'Charges', 'Guarantors', 'Documents', 'History'] as const;
 
 function localDate(): string {
   const now = new Date();
@@ -154,12 +226,31 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [noticeError, setNoticeError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
+  const [client, setClient] = useState<ClientRow | null>(null);
+  const [application, setApplication] = useState<LoanApplicationRow | null>(null);
+  const [transactions, setTransactions] = useState<TransactionRow[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEventRow[]>([]);
+  const [allLoans, setAllLoans] = useState<LoanDetailView[]>([]);
+  const [documents, setDocuments] = useState<DocumentRow[]>([]);
+  const [chargeDialogOpen, setChargeDialogOpen] = useState(false);
+  const [chargeSaving, setChargeSaving] = useState(false);
+  const [chargeError, setChargeError] = useState<string | null>(null);
+  const [chargeForm, setChargeForm] = useState({ chargeName: '', paymentMode: 'Payment Upon Processing And Disbursement', chargeFeeType: 'Percentage', component: 'Loan Amount', value: '' });
+  const [guarantorDialogOpen, setGuarantorDialogOpen] = useState(false);
+  const [guarantorSaving, setGuarantorSaving] = useState(false);
+  const [guarantorError, setGuarantorError] = useState<string | null>(null);
+  const [guarantorForm, setGuarantorForm] = useState({ guarantorClientId: '', amountMinorUnits: '' });
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [uploadSaving, setUploadSaving] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadType, setUploadType] = useState('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { can } = useAuth();
   const { navigate } = useRouter();
-  const { visibleRows, pagination } = usePagedRows(loan?.charges ?? [], 'Loan product charges', 'charges');
   const { visibleRows: visibleSchedule, pagination: schedulePagination } = usePagedRows(schedule, 'Loan repayment schedule', 'schedule');
+  const { visibleRows: visibleCharges, pagination: chargesPagination } = usePagedRows(loan?.charges ?? [], 'Loan charges', 'charges');
 
   const close = useCallback(() => {
     if (onClose) onClose(); else window.history.back();
@@ -176,9 +267,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     setScheduleLoading(true);
     setScheduleError(null);
     try {
-      const [res, scheduleRes] = await Promise.all([
+      const [res, scheduleRes, txRes, auditRes] = await Promise.all([
         fetch(`/api/access/loan-accounts/${loanId}`, { credentials: 'include', signal: controller.signal }),
         fetch(`/api/access/loan-accounts/${loanId}/schedule`, { credentials: 'include', signal: controller.signal }),
+        fetch(`/api/transactions?loanAccountId=${loanId}`, { credentials: 'include', signal: controller.signal }),
+        fetch(`/api/access/loan-accounts/${loanId}/audit-events`, { credentials: 'include', signal: controller.signal }),
       ]);
       if (!res.ok) {
         if (res.status === 403) setForbidden(true);
@@ -189,27 +282,21 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       const data = await res.json();
       if (controller.signal.aborted) return;
       setLoan(data);
-      if (scheduleRes.ok) {
-        setSchedule(await scheduleRes.json());
-      } else {
-        setSchedule([]);
-        setScheduleError(scheduleRes.status === 403
-          ? 'Your role cannot view the repayment schedule.'
-          : 'Could not load the repayment schedule.');
-      }
+      if (scheduleRes.ok) setSchedule(await scheduleRes.json());
+      else { setSchedule([]); setScheduleError(scheduleRes.status === 403 ? 'Your role cannot view the repayment schedule.' : 'Could not load the repayment schedule.'); }
+      if (txRes.ok) setTransactions(await txRes.json());
+      else setTransactions([]);
+      if (auditRes.ok) setAuditEvents(await auditRes.json());
+      else setAuditEvents([]);
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load loan details.');
     } finally {
-      if (!controller.signal.aborted) setScheduleLoading(false);
-      if (!controller.signal.aborted) setLoading(false);
+      if (!controller.signal.aborted) { setScheduleLoading(false); setLoading(false); }
     }
   }, [loanId]);
 
-  useEffect(() => {
-    void load();
-    return () => controllerRef.current?.abort();
-  }, [load]);
+  useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
 
   useEffect(() => {
     if (!loanId) return;
@@ -225,470 +312,598 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     const controller = new AbortController();
     void (async () => {
       const [guarantorRows, clients] = await Promise.all([
-        fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include', signal: controller.signal })
-          .then((res) => (res.ok ? res.json() : []))
-          .catch(() => []),
-        fetch('/api/clients', { credentials: 'include', signal: controller.signal })
-          .then((res) => (res.ok ? res.json() : []))
-          .catch(() => []),
+        fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include', signal: controller.signal }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch('/api/clients', { credentials: 'include', signal: controller.signal }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
       ]);
       if (controller.signal.aborted) return;
-      const nameById = new Map<string, string>(
-        (Array.isArray(clients) ? clients : []).map((client) => [String(client.id), String(client.fullName ?? '')]),
-      );
-      setGuarantors(
-        (Array.isArray(guarantorRows) ? guarantorRows : []).map((row) => ({
-          ...row,
-          guarantorName: row.guarantorName || nameById.get(String(row.guarantorClientId)) || undefined,
-        })),
-      );
+      const nameById = new Map<string, string>((Array.isArray(clients) ? clients : []).map((c: ClientRow) => [String(c.id), String(c.fullName ?? '')]));
+      setGuarantors((Array.isArray(guarantorRows) ? guarantorRows : []).map((row: LoanGuarantorRow) => ({ ...row, guarantorName: row.guarantorName || nameById.get(String(row.guarantorClientId)) })));
     })();
     return () => controller.abort();
   }, [loanId]);
 
+  useEffect(() => {
+    if (!loan?.clientId) return;
+    const controller = new AbortController();
+    fetch('/api/access/loan-accounts', { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => { if (!controller.signal.aborted && Array.isArray(rows)) setAllLoans(rows); })
+      .catch(() => {});
+    fetch(`/api/clients/${loan.clientId}`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => { if (!controller.signal.aborted && c) setClient(c); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loan?.clientId]);
+
+  useEffect(() => {
+    if (!loan?.loanApplicationId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-applications/${loan.loanApplicationId}`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((a) => { if (!controller.signal.aborted && a) setApplication(a); })
+      .catch(() => {});
+    fetch(`/api/access/loan-applications/${loan.loanApplicationId}/documents`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setDocuments(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loan?.loanApplicationId]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: dialog mounts only after data loads
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) {
-      try { dialog.showModal(); } catch { /* ignore */ }
-    }
+    if (dialog && !dialog.open) { try { dialog.showModal(); } catch { /* ignore */ } }
     return () => { if (dialog?.open) dialog.close(); };
   }, [loading, loan, error]);
 
   async function recordRecoveryNotice() {
-    if (!loanId || !noticeIssuedOn || !noticeEvidenceReference.trim()) {
-      setNoticeError('Enter the notice date and the external delivery evidence reference.');
-      return;
-    }
-    setNoticeSaving(true);
-    setNoticeError(null);
+    if (!loanId || !noticeIssuedOn || !noticeEvidenceReference.trim()) { setNoticeError('Enter the notice date and the external delivery evidence reference.'); return; }
+    setNoticeSaving(true); setNoticeError(null);
     try {
-      const notice = await apiSend<RecoveryNotice>('POST',
-        `/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, {
-          issuedOn: noticeIssuedOn,
-          deliveryMethod: noticeMethod,
-          evidenceReference: noticeEvidenceReference.trim(),
-        });
+      const notice = await apiSend<RecoveryNotice>('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, { issuedOn: noticeIssuedOn, deliveryMethod: noticeMethod, evidenceReference: noticeEvidenceReference.trim() });
       setRecoveryNotices((rows) => [notice, ...rows]);
-      setNoticeDialogOpen(false);
-      setNoticeEvidenceReference('');
+      setNoticeDialogOpen(false); setNoticeEvidenceReference('');
     } catch (cause: unknown) {
       setNoticeError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Recovery notice could not be recorded.');
-    } finally {
-      setNoticeSaving(false);
-    }
+    } finally { setNoticeSaving(false); }
+  }
+
+  async function handleAddCharge() {
+    if (!loanId || !chargeForm.chargeName.trim() || !chargeForm.value.trim()) { setChargeError('Enter charge name and value.'); return; }
+    setChargeSaving(true); setChargeError(null);
+    try {
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/charges`, {
+        chargeName: chargeForm.chargeName.trim(),
+        paymentMode: chargeForm.paymentMode,
+        chargeFeeType: chargeForm.chargeFeeType,
+        component: chargeForm.component,
+        value: Number(chargeForm.value),
+      });
+      setChargeDialogOpen(false);
+      setChargeForm({ chargeName: '', paymentMode: 'Payment Upon Processing And Disbursement', chargeFeeType: 'Percentage', component: 'Loan Amount', value: '' });
+      await load();
+    } catch (cause: unknown) {
+      setChargeError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Charge could not be added.');
+    } finally { setChargeSaving(false); }
+  }
+
+  async function handleAddGuarantor() {
+    if (!loanId || !guarantorForm.guarantorClientId.trim() || !guarantorForm.amountMinorUnits.trim()) { setGuarantorError('Enter guarantor client ID and amount.'); return; }
+    setGuarantorSaving(true); setGuarantorError(null);
+    try {
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors?guarantorClientId=${encodeURIComponent(guarantorForm.guarantorClientId.trim())}&amountMinorUnits=${encodeURIComponent(guarantorForm.amountMinorUnits.trim())}`, null);
+      setGuarantorDialogOpen(false);
+      setGuarantorForm({ guarantorClientId: '', amountMinorUnits: '' });
+      // refetch guarantors
+      const [guarantorRows, clients] = await Promise.all([
+        fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch('/api/clients', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]);
+      const nameById = new Map<string, string>((Array.isArray(clients) ? clients : []).map((c: ClientRow) => [String(c.id), String(c.fullName ?? '')]));
+      setGuarantors((Array.isArray(guarantorRows) ? guarantorRows : []).map((row: LoanGuarantorRow) => ({ ...row, guarantorName: row.guarantorName || nameById.get(String(row.guarantorClientId)) })));
+    } catch (cause: unknown) {
+      setGuarantorError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Guarantor could not be added.');
+    } finally { setGuarantorSaving(false); }
+  }
+
+  async function handleUploadDocument() {
+    if (!loan?.loanApplicationId || !uploadFile || !uploadType.trim()) { setUploadError('Select a document type and file.'); return; }
+    setUploadSaving(true); setUploadError(null);
+    try {
+      const form = new FormData();
+      form.append('file', uploadFile);
+      form.append('documentType', uploadType.trim());
+      const res = await fetch(`/api/access/loan-applications/${loan.loanApplicationId}/documents/upload`, { method: 'POST', credentials: 'include', body: form });
+      if (!res.ok) throw new Error('Upload failed.');
+      const doc = await res.json();
+      setDocuments((rows) => [doc, ...rows]);
+      setUploadDialogOpen(false); setUploadType(''); setUploadFile(null);
+    } catch (cause: unknown) {
+      setUploadError(cause instanceof Error ? cause.message : 'Document could not be uploaded.');
+    } finally { setUploadSaving(false); }
   }
 
   function buildViewerItem(current: LoanDetailView): ViewerItem {
     const bool = (v: boolean) => (v ? 'Yes' : 'No');
     const sections: ViewerSection[] = [
-      {
-        heading: 'Summary',
-        fields: [
-          { label: 'Account number', value: current.accountNumber },
-          { label: 'Member name', value: current.memberName },
-          { label: 'Product', value: current.productName },
-          { label: 'Loan officer', value: current.loanOfficerName },
-          { label: 'Status', value: formatEnum(current.status) },
-          { label: 'Created date', value: formatDate(current.createdAt) },
-          { label: 'Loan amount', value: formatAmount(current.loanAmount) },
-          { label: 'Outstanding balance', value: formatAmount(current.balance) },
-          { label: 'Disbursed principal', value: formatMinor(current.disbursedPrincipalMinorUnits) },
-          { label: 'Repaid principal', value: formatMinor(current.repaidPrincipalMinorUnits) },
-          { label: 'Overdue days', value: String(current.overdueDays ?? 0) },
-          { label: 'Provisioning status', value: formatEnum(current.provisioningStatus) },
-        ],
-      },
-      {
-        heading: 'Terms',
-        fields: [
-          { label: 'Tenure', value: `${current.tenure} ${current.tenureUnit}` },
-          { label: 'Minimum loan amount', value: String(current.minimumLoanAmount ?? 'N/A') },
-          { label: 'Maximum loan amount', value: String(current.maximumLoanAmount ?? 'N/A') },
-          { label: 'Grace period', value: String(current.gracePeriod) },
-          { label: 'Interest on grace period', value: bool(current.interestOnGracePeriod) },
-          { label: 'Multiplier on savings', value: String(current.multiplierOnSavings) },
-          { label: 'Multiplier on shares', value: String(current.multiplierOnShares) },
-        ],
-      },
-      {
-        heading: 'Interest',
-        fields: [
-          { label: 'Interest rate', value: current.interestRatePeriod
-            ? `${current.interestRate}% ${current.interestRateType} per ${current.interestRatePeriod}`
-            : `${current.interestRate}% ${current.interestRateType}` },
-          { label: 'Calculation method', value: current.interestRateCalculationMethod },
-          { label: 'Fixed yearly interest', value: bool(current.fixedYearlyInterest) },
-          { label: 'Configure type', value: current.configureType },
-          { label: 'Accrual term', value: current.accrualInterestCalculationTerm },
-          { label: 'Accrue interest after maturity', value: bool(current.accrueInterestAfterMaturity) },
-          { label: 'Cap on principal borrowed', value: current.capOnPrincipalBorrowed == null ? 'N/A' : String(current.capOnPrincipalBorrowed) },
-        ],
-      },
-      {
-        heading: 'Repayments',
-        fields: [
-          { label: 'Repayment strategy', value: current.repaymentStrategy },
-          { label: 'Advance payment strategy', value: current.advancePaymentStrategy || 'N/A' },
-          { label: 'Advance payments adjustment', value: current.advancePaymentsAdjustment },
-          { label: 'Pre-closure interest calculation', value: current.preClosureInterestCalculation || 'N/A' },
-          { label: 'Recalculate interest on repayment', value: bool(current.recalculateInterestOnRepayment) },
-          { label: 'Recalculate interest on accrual', value: bool(current.recalculateInterestOnAccrual) },
-          { label: 'Interest compounding on', value: current.interestCompoundingOn || 'N/A' },
-        ],
-      },
+      { heading: 'Summary', fields: [
+        { label: 'Account number', value: current.accountNumber },
+        { label: 'Member name', value: current.memberName },
+        { label: 'Product', value: current.productName },
+        { label: 'Loan officer', value: current.loanOfficerName },
+        { label: 'Status', value: formatEnum(current.status) },
+        { label: 'Created date', value: formatDate(current.createdAt) },
+        { label: 'Loan amount', value: formatAmount(current.loanAmount) },
+        { label: 'Outstanding balance', value: formatAmount(current.balance) },
+        { label: 'Disbursed principal', value: formatMinor(current.disbursedPrincipalMinorUnits) },
+        { label: 'Repaid principal', value: formatMinor(current.repaidPrincipalMinorUnits) },
+        { label: 'Overdue days', value: String(current.overdueDays ?? 0) },
+        { label: 'Provisioning status', value: formatEnum(current.provisioningStatus) },
+      ]},
+      { heading: 'Terms', fields: [
+        { label: 'Tenure', value: `${current.tenure} ${current.tenureUnit}` },
+        { label: 'Minimum loan amount', value: String(current.minimumLoanAmount ?? 'N/A') },
+        { label: 'Maximum loan amount', value: String(current.maximumLoanAmount ?? 'N/A') },
+        { label: 'Grace period', value: String(current.gracePeriod) },
+        { label: 'Interest on grace period', value: bool(current.interestOnGracePeriod) },
+        { label: 'Multiplier on savings', value: String(current.multiplierOnSavings) },
+        { label: 'Multiplier on shares', value: String(current.multiplierOnShares) },
+      ]},
+      { heading: 'Interest', fields: [
+        { label: 'Interest rate', value: current.interestRatePeriod ? `${current.interestRate}% ${current.interestRateType} per ${current.interestRatePeriod}` : `${current.interestRate}% ${current.interestRateType}` },
+        { label: 'Calculation method', value: current.interestRateCalculationMethod },
+        { label: 'Fixed yearly interest', value: bool(current.fixedYearlyInterest) },
+        { label: 'Configure type', value: current.configureType },
+        { label: 'Accrual term', value: current.accrualInterestCalculationTerm },
+        { label: 'Accrue interest after maturity', value: bool(current.accrueInterestAfterMaturity) },
+        { label: 'Cap on principal borrowed', value: current.capOnPrincipalBorrowed == null ? 'N/A' : String(current.capOnPrincipalBorrowed) },
+      ]},
+      { heading: 'Repayments', fields: [
+        { label: 'Repayment strategy', value: current.repaymentStrategy },
+        { label: 'Advance payment strategy', value: current.advancePaymentStrategy || 'N/A' },
+        { label: 'Advance payments adjustment', value: current.advancePaymentsAdjustment },
+        { label: 'Pre-closure interest calculation', value: current.preClosureInterestCalculation || 'N/A' },
+        { label: 'Recalculate interest on repayment', value: bool(current.recalculateInterestOnRepayment) },
+        { label: 'Recalculate interest on accrual', value: bool(current.recalculateInterestOnAccrual) },
+        { label: 'Interest compounding on', value: current.interestCompoundingOn || 'N/A' },
+      ]},
     ];
-
-    if (guarantors.length > 0) {
-      sections.push({
-        heading: 'Guarantors',
-        table: {
-          columns: ['Guarantor', 'Guaranteed amount', 'Recorded'],
-          rows: guarantors.map((g) => [
-            g.guarantorName || g.guarantorClientId,
-            formatMinor(g.guaranteedAmountMinorUnits),
-            formatDate(g.createdAt),
-          ]),
-        },
-      });
-    } else {
-      sections.push({ heading: 'Guarantors', text: 'No guarantors are recorded on this loan account.' });
-    }
-
-    sections.push({
-      heading: 'Guarantor and collateral policy',
-      fields: [
-        { label: 'Guarantors', value: current.guarantors },
-        { label: 'Minimum guarantors', value: String(current.minimumGuarantors) },
-        { label: 'Collateral type', value: current.collateralType },
-        { label: 'Collateral ratio', value: String(current.collateralRatio) },
-      ],
-    });
-
-    if (schedule.length > 0) {
-      sections.push({
-        heading: 'Repayment schedule',
-        table: {
-          columns: ['Installment', 'Due date', 'Principal due', 'Interest due', 'Principal paid', 'Interest paid', 'Remaining'],
-          rows: schedule.map((item) => {
-            const remaining = (item.principalDueMinorUnits - item.principalPaidMinorUnits)
-              + (item.interestDueMinorUnits - item.interestPaidMinorUnits);
-            return [
-              String(item.sequence),
-              formatDate(`${item.dueDate}T00:00:00`),
-              formatMinor(item.principalDueMinorUnits),
-              formatMinor(item.interestDueMinorUnits),
-              formatMinor(item.principalPaidMinorUnits),
-              formatMinor(item.interestPaidMinorUnits),
-              formatMinor(remaining),
-            ];
-          }),
-        },
-      });
-    }
-
-    if (current.charges && current.charges.length > 0) {
-      sections.push({
-        heading: 'Loan product charges',
-        table: {
-          columns: ['Payment mode', 'Charge name', 'Fee type', 'Component', 'Value'],
-          rows: current.charges.map((c) => [c.paymentMode, c.chargeName, c.chargeFeeType, c.component, String(c.value)]),
-        },
-      });
-    }
-
-    return {
-      id: `loan-${current.id}`,
-      type: 'record',
-      title: current.accountNumber,
-      subtitle: `${current.memberName} · ${current.productName}`,
-      requires: 'loans.view',
-      sections,
-    };
+    if (guarantors.length > 0) sections.push({ heading: 'Guarantors', table: { columns: ['Guarantor', 'Guaranteed amount', 'Recorded'], rows: guarantors.map((g) => [g.guarantorName || g.guarantorClientId, formatMinor(g.guaranteedAmountMinorUnits), formatDate(g.createdAt)]) } });
+    else sections.push({ heading: 'Guarantors', text: 'No guarantors are recorded on this loan account.' });
+    sections.push({ heading: 'Guarantor and collateral policy', fields: [
+      { label: 'Guarantors', value: current.guarantors },
+      { label: 'Minimum guarantors', value: String(current.minimumGuarantors) },
+      { label: 'Collateral type', value: current.collateralType },
+      { label: 'Collateral ratio', value: String(current.collateralRatio) },
+    ]});
+    if (schedule.length > 0) sections.push({ heading: 'Repayment schedule', table: { columns: ['Installment', 'Due date', 'Principal due', 'Interest due', 'Principal paid', 'Interest paid', 'Remaining'], rows: schedule.map((item) => { const remaining = (item.principalDueMinorUnits - item.principalPaidMinorUnits) + (item.interestDueMinorUnits - item.interestPaidMinorUnits); return [String(item.sequence), formatDate(`${item.dueDate}T00:00:00`), formatMinor(item.principalDueMinorUnits), formatMinor(item.interestDueMinorUnits), formatMinor(item.principalPaidMinorUnits), formatMinor(item.interestPaidMinorUnits), formatMinor(remaining)]; }) } });
+    if (current.charges && current.charges.length > 0) sections.push({ heading: 'Loan product charges', table: { columns: ['Payment mode', 'Charge name', 'Fee type', 'Component', 'Value'], rows: current.charges.map((c) => [c.paymentMode, c.chargeName, c.chargeFeeType, c.component, String(c.value)]) } });
+    return { id: `loan-${current.id}`, type: 'record', title: current.accountNumber, subtitle: `${current.memberName} · ${current.productName}`, requires: 'loans.view', sections };
   }
 
   const bool = (v: boolean) => (v ? 'Yes' : 'No');
 
+  // derived
+  const clientLoans = loan ? allLoans.filter((l) => (loan.clientId && l.clientId === loan.clientId) || (!loan.clientId && l.memberName === loan.memberName)) : [];
+  const totalLoans = clientLoans.length;
+  const outstandingLoans = clientLoans.filter((l) => (l.balance ?? 0) > 0).length;
+  const badStandingLoans = clientLoans.filter((l) => (l.overdueDays ?? 0) > 0).length;
+  const loanApplicationsCount = clientLoans.length;
+
+  const repaymentRows = transactions.filter((t) => (t.loanOperation || '').toUpperCase().includes('REPAY') || t.type.toUpperCase().includes('REPAY'));
+
+  const money2 = (minorUnits: number) => `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  if (forbidden) return <ForbiddenState message="Your role cannot view loans." />;
+  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
+  if (loading) return <LoadingState label="Loading loan details…" />;
+  if (!loan) return <EmptyState title="No loan." description="Loan not found." />;
+
+  const branchName = application?.branchName || (loan.branchId ? loan.branchId.slice(0, 8) : 'N/A');
+
   return (
     <>
-      <dialog
-        ref={dialogRef}
-        className="client-preview-dialog client-detail-dialog loan-detail-popup"
-        aria-labelledby="loan-detail-title"
-        onCancel={(event) => { event.preventDefault(); closeDialogWithMotion(dialogRef.current, close); }}
-      >
+      <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog loan-detail-popup" aria-labelledby="loan-detail-title" onCancel={(event) => { event.preventDefault(); closeDialogWithMotion(dialogRef.current, close); }}>
         <div className="client-preview-header">
           <h2 id="loan-detail-title">Loan details</h2>
           <button type="button" className="client-preview-close" onClick={() => closeDialogWithMotion(dialogRef.current, close)} aria-label="Close" title="Close">&times;</button>
         </div>
         <div className="client-preview-body">
-          {forbidden ? (
-            <ForbiddenState message="Your role cannot view loans." />
-          ) : error ? (
-            <ErrorState message={error} onRetry={() => void load()} />
-          ) : loading ? (
-            <LoadingState label="Loading loan details…" />
-          ) : !loan ? (
-            <EmptyState title="No loan." description="Loan not found." />
-          ) : (
-            <>
-              {/* Header card */}
-              <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', padding: 'var(--space-3)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0, flex: '1 1 260px' }}>
-                    <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '18px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
-                      {loan.accountNumber.slice(-2)}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '18px', fontWeight: 700, overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
-                      <div style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, marginTop: '2px' }}>{loan.memberName}</div>
-                      <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>{loan.productName} · {loan.loanOfficerName}</div>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
-                    {can('loans.edit') && (
-                      <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>
-                    )}
-                    <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
-                  </div>
+          {/* Header card */}
+          <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', padding: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0, flex: '1 1 260px' }}>
+                <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '18px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
+                  {loan.accountNumber ? loan.accountNumber.slice(-2) : 'LN'}
                 </div>
-                <div className="loan-popup-stat-strip">
-                  <div><span>Status</span><strong>{formatEnum(loan.status)}</strong></div>
-                  <div><span>Loan amount</span><strong>{formatAmount(loan.loanAmount)}</strong></div>
-                  <div><span>Balance</span><strong>{formatAmount(loan.balance)}</strong></div>
-                  <div><span>Disbursed</span><strong>{formatMinor(loan.disbursedPrincipalMinorUnits)}</strong></div>
-                  <div><span>Repaid</span><strong>{formatMinor(loan.repaidPrincipalMinorUnits)}</strong></div>
-                  <div><span>Created</span><strong>{formatDate(loan.createdAt)}</strong></div>
-                  <div><span>Tenure</span><strong>{loan.tenure} {loan.tenureUnit}</strong></div>
-                  <div><span>Provisioning</span><strong>{formatEnum(loan.provisioningStatus)}</strong></div>
+                <div style={{ minWidth: 0 }}>
+                  <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '18px', fontWeight: 700, overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
+                  <div style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, marginTop: '2px' }}>{loan.memberName}</div>
+                  <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>{loan.productName} · {loan.loanOfficerName}</div>
+                  <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>Member ID: {client?.referenceNo || client?.memberNo || (loan.clientId ? loan.clientId.slice(0, 8) : 'N/A')}</div>
                 </div>
               </div>
+              <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
+                {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
+                <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
+              </div>
+            </div>
+            <div className="loan-popup-stat-strip">
+              <div><span>Status</span><strong>{formatEnum(loan.status)}</strong></div>
+              <div><span>Loan amount</span><strong>{formatAmount(loan.loanAmount)}</strong></div>
+              <div><span>Balance</span><strong>{formatAmount(loan.balance)}</strong></div>
+              <div><span>Disbursed</span><strong>{formatMinor(loan.disbursedPrincipalMinorUnits)}</strong></div>
+              <div><span>Repaid</span><strong>{formatMinor(loan.repaidPrincipalMinorUnits)}</strong></div>
+              <div><span>Created</span><strong>{formatDate(loan.createdAt)}</strong></div>
+              <div><span>Tenure</span><strong>{loan.tenure} {loan.tenureUnit}</strong></div>
+              <div><span>Provisioning</span><strong>{formatEnum(loan.provisioningStatus)}</strong></div>
+            </div>
+          </div>
 
-              <nav className="client-detail-tabs" aria-label="Loan sections" style={{ marginTop: 'var(--space-3)' }}>
-                {TABS.map((t, i) => (
-                  <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-                ))}
-              </nav>
+          <nav className="client-detail-tabs" aria-label="Loan sections" style={{ marginTop: 'var(--space-2)' }}>
+            {TABS.map((t, i) => (
+              <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
+            ))}
+          </nav>
 
-              {activeTab === 0 && (
-                <div style={{ marginTop: 'var(--space-3)' }}>
-                  <div className="loan-popup-two-col">
-                    <div className="client-detail-section">
-                      <h3>Terms</h3>
-                      <dl>
-                        <dt>Minimum loan amount</dt><dd>{loan.minimumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
-                        <dt>Maximum loan amount</dt><dd>{loan.maximumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
-                        <dt>Tenure period</dt><dd>{loan.tenure} {loan.tenureUnit}</dd>
-                        <dt>Grace period</dt><dd>{loan.gracePeriod}</dd>
-                        <dt>Interest on grace period</dt><dd>{bool(loan.interestOnGracePeriod)}</dd>
-                        <dt>Multiplier on savings</dt><dd>{loan.multiplierOnSavings}</dd>
-                        <dt>Multiplier on shares</dt><dd>{loan.multiplierOnShares}</dd>
-                      </dl>
-                    </div>
-
-                    <div className="client-detail-section">
-                      <h3>Settings</h3>
-                      <dl>
-                        <dt>Before due date notification days</dt><dd>{loan.beforeDueDateNotificationDays}</dd>
-                        <dt>Grace period before arrear</dt><dd>{loan.gracePeriodBeforeArrear}</dd>
-                        <dt>Over due date notification days</dt><dd>{loan.overDueDateNotificationDays}</dd>
-                        <dt>Days before becoming NPA</dt><dd>{loan.daysBeforeNPA}</dd>
-                        <dt>After default notification days</dt><dd>{loan.afterDefaultNotificationDays}</dd>
-                        <dt>Loan provisioning</dt><dd>{loan.loanProvisioning || 'N/A'}</dd>
-                        <dt>Enable multiple disbursements</dt><dd>{bool(loan.enableMultipleDisbursements)}</dd>
-                        <dt>Enable multiple loans</dt><dd>{bool(loan.enableMultipleLoans)}</dd>
-                        <dt>Quick loan</dt><dd>{bool(loan.quickLoan)}</dd>
-                        <dt>Exclude holidays on arrears</dt><dd>{bool(loan.excludeHolidaysOnArrears)}</dd>
-                      </dl>
-                    </div>
-                  </div>
+          {/* Summary */}
+          {activeTab === 0 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <div className="loan-popup-two-col">
+                <div className="client-detail-section">
+                  <h3>Loan details</h3>
+                  <dl>
+                    <dt>Client/Member name</dt><dd>{loan.memberName}</dd>
+                    <dt>Member ID</dt><dd>{client?.referenceNo || client?.memberNo || 'N/A'}</dd>
+                    <dt>Account number</dt><dd>{loan.accountNumber}</dd>
+                    <dt>Status</dt><dd>{formatEnum(loan.status)}</dd>
+                    <dt>Application date</dt><dd>{formatDate(application?.createdDate || loan.createdAt)}</dd>
+                    <dt>Instalment start date</dt><dd>{formatDate(loan.installmentStartDate || application?.installmentStartDate)}</dd>
+                    <dt>Branch</dt><dd>{branchName}</dd>
+                    <dt>Loan amount</dt><dd>{formatAmount(loan.loanAmount)}</dd>
+                    <dt>Nominal interest rate</dt><dd>{loan.interestRate}% {loan.interestRateType}{loan.interestRatePeriod ? ` per ${loan.interestRatePeriod}` : ''}</dd>
+                    <dt>Tenure</dt><dd>{loan.tenure} {loan.tenureUnit}</dd>
+                    <dt>Loan type</dt><dd>{loan.productName}</dd>
+                    <dt>Loan officer</dt><dd>{loan.loanOfficerName}</dd>
+                    <dt>Economic sector</dt><dd>{application?.economicSector || 'N/A'}</dd>
+                    <dt>Sub-economic sector</dt><dd>{application?.subEconomicSector || 'N/A'}</dd>
+                    <dt>Sub-sub-economic sector</dt><dd>{application?.subSubEconomicSector || 'N/A'}</dd>
+                  </dl>
                 </div>
-              )}
-
-              {activeTab === 1 && (
-                <div style={{ marginTop: 'var(--space-3)' }}>
-                  <div className="client-detail-section">
-                    <h3>Interest</h3>
-                    <dl>
-                      <dt>Interest rate</dt><dd>{loan.interestRatePeriod
-                        ? `${loan.interestRate}% ${loan.interestRateType} per ${loan.interestRatePeriod}`
-                        : `${loan.interestRate}% ${loan.interestRateType} · Period not configured`}</dd>
-                      <dt>Interest rate calculation method</dt><dd>{loan.interestRateCalculationMethod}</dd>
-                      <dt>Fixed yearly interest</dt><dd>{bool(loan.fixedYearlyInterest)}</dd>
-                      <dt>Configure type</dt><dd>{loan.configureType}</dd>
-                      <dt>Accrual interest calculation term</dt><dd>{loan.accrualInterestCalculationTerm}</dd>
-                      <dt>Accrue interest after maturity</dt><dd>{bool(loan.accrueInterestAfterMaturity)}</dd>
-                      <dt>Cap on principal borrowed</dt><dd>{loan.capOnPrincipalBorrowed ?? 'N/A'}</dd>
-                    </dl>
-                  </div>
-
-                  <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
-                    <h3>Repayments</h3>
-                    <dl>
-                      <dt>Repayment strategy</dt><dd>{loan.repaymentStrategy}</dd>
-                      <dt>Advance payment strategy</dt><dd>{loan.advancePaymentStrategy || 'N/A'}</dd>
-                      <dt>Advance payments adjustment</dt><dd>{loan.advancePaymentsAdjustment}</dd>
-                      <dt>Pre-closure interest calculation</dt><dd>{loan.preClosureInterestCalculation || 'N/A'}</dd>
-                      <dt>Recalculate interest on repayment</dt><dd>{bool(loan.recalculateInterestOnRepayment)}</dd>
-                      <dt>Recalculate interest on accrual</dt><dd>{bool(loan.recalculateInterestOnAccrual)}</dd>
-                      <dt>Interest compounding on</dt><dd>{loan.interestCompoundingOn || 'N/A'}</dd>
-                    </dl>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 2 && (
-                <div style={{ marginTop: 'var(--space-3)' }}>
-                  {scheduleLoading ? (
-                    <p role="status">Loading repayment schedule…</p>
-                  ) : scheduleError ? (
-                    <p role="alert">{scheduleError}</p>
-                  ) : schedule.length === 0 ? (
-                    <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p>
-                  ) : (
-                    <div className="loan-applications-table-wrap">
-                      <table className="loan-applications-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Installment</th>
-                            <th scope="col">Due date</th>
-                            <th scope="col">Principal due</th>
-                            <th scope="col">Interest due</th>
-                            <th scope="col">Total due</th>
-                            <th scope="col">Principal paid</th>
-                            <th scope="col">Interest paid</th>
-                            <th scope="col">Remaining</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {visibleSchedule.map((item) => {
-                            const principalRemaining = item.principalDueMinorUnits - item.principalPaidMinorUnits;
-                            const interestRemaining = item.interestDueMinorUnits - item.interestPaidMinorUnits;
-                            return (
-                              <tr key={item.id}>
-                                <td>{item.sequence}</td>
-                                <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
-                                <td>{money(item.principalDueMinorUnits)}</td>
-                                <td>{money(item.interestDueMinorUnits)}</td>
-                                <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
-                                <td>{money(item.principalPaidMinorUnits)}</td>
-                                <td>{money(item.interestPaidMinorUnits)}</td>
-                                <td>{money(principalRemaining + interestRemaining)}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                      {schedulePagination}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeTab === 3 && (
-                <div style={{ marginTop: 'var(--space-3)' }}>
+                <div>
                   <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-                    <h3>Guarantors</h3>
-                    {guarantors.length === 0 ? (
-                      <p className="loan-detail-empty">No guarantors are recorded on this loan account.</p>
-                    ) : (
+                    <h3>Loan statistics</h3>
+                    <dl>
+                      <dt>Loan applications</dt><dd>{loanApplicationsCount}</dd>
+                      <dt>Total loans</dt><dd>{totalLoans}</dd>
+                      <dt>Outstanding loans</dt><dd>{outstandingLoans}</dd>
+                      <dt>Bad standing loans</dt><dd>{badStandingLoans}</dd>
+                    </dl>
+                  </div>
+                  <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+                    <h3>Additional loan information</h3>
+                    <dl>
+                      <dt>Purpose</dt><dd>{application?.purpose || 'N/A'}</dd>
+                      <dt>Debt capacity</dt><dd>{application?.debtCapacity != null ? formatAmount(application.debtCapacity) : 'N/A'}</dd>
+                      <dt>Description</dt><dd>{application?.description || 'N/A'}</dd>
+                      <dt>Provisioning status</dt><dd>{formatEnum(loan.provisioningStatus)}</dd>
+                      <dt>Product policy version</dt><dd>{loan.productName}</dd>
+                    </dl>
+                  </div>
+                  <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+                    <h3>Disbursement details</h3>
+                    <dl>
+                      <dt>Destination type</dt><dd>{application?.paymentDestination || 'N/A'}</dd>
+                      <dt>Destination account</dt><dd>{application?.bankAccountNumber || application?.mnoWalletNumber || 'N/A'}</dd>
+                      <dt>Bank name</dt><dd>{application?.bankName || 'N/A'}</dd>
+                      <dt>MNO provider</dt><dd>{application?.mnoProvider || 'N/A'}</dd>
+                    </dl>
+                  </div>
+                  <div className="client-detail-section">
+                    <h3>Standing instructions</h3>
+                    <p className="loan-detail-empty">No standing instructions are recorded.</p>
+                  </div>
+                </div>
+              </div>
+              <div className="loan-popup-two-col" style={{ marginTop: 'var(--space-3)' }}>
+                <div className="client-detail-section">
+                  <h3>Loan terms</h3>
+                  <dl>
+                    <dt>Minimum loan amount</dt><dd>{loan.minimumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
+                    <dt>Maximum loan amount</dt><dd>{loan.maximumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
+                    <dt>Tenure period</dt><dd>{loan.tenure} {loan.tenureUnit}</dd>
+                    <dt>Grace period</dt><dd>{loan.gracePeriod}</dd>
+                    <dt>Interest on grace period</dt><dd>{bool(loan.interestOnGracePeriod)}</dd>
+                    <dt>Multiplier on savings</dt><dd>{loan.multiplierOnSavings}</dd>
+                    <dt>Multiplier on shares</dt><dd>{loan.multiplierOnShares}</dd>
+                  </dl>
+                </div>
+                <div className="client-detail-section">
+                  <h3>Product policy details</h3>
+                  <dl>
+                    <dt>Interest rate</dt><dd>{loan.interestRate}% {loan.interestRateType}{loan.interestRatePeriod ? ` per ${loan.interestRatePeriod}` : ''}</dd>
+                    <dt>Interest calculation method</dt><dd>{loan.interestRateCalculationMethod}</dd>
+                    <dt>Fixed yearly interest</dt><dd>{bool(loan.fixedYearlyInterest)}</dd>
+                    <dt>Configure type</dt><dd>{loan.configureType}</dd>
+                    <dt>Accrual term</dt><dd>{loan.accrualInterestCalculationTerm}</dd>
+                    <dt>Accrue interest after maturity</dt><dd>{bool(loan.accrueInterestAfterMaturity)}</dd>
+                    <dt>Cap on principal borrowed</dt><dd>{loan.capOnPrincipalBorrowed ?? 'N/A'}</dd>
+                    <dt>Repayment strategy</dt><dd>{loan.repaymentStrategy}</dd>
+                    <dt>Guarantors</dt><dd>{loan.guarantors}</dd>
+                    <dt>Minimum guarantors</dt><dd>{loan.minimumGuarantors}</dd>
+                    <dt>Collateral type</dt><dd>{loan.collateralType}</dd>
+                    <dt>Collateral ratio</dt><dd>{loan.collateralRatio}</dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Transactions */}
+          {activeTab === 1 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              {transactions.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                <div className="loan-applications-table-wrap">
+                  <table className="loan-applications-table">
+                    <thead><tr><th scope="col">#</th><th scope="col">Date</th><th scope="col">Transaction ID</th><th scope="col">External ID</th><th scope="col">Reference number</th><th scope="col">Description</th><th scope="col">Debit (TZS)</th><th scope="col">Credit (TZS)</th><th scope="col">Balance (TZS)</th></tr></thead>
+                    <tbody>
+                      {(() => {
+                        let balance = 0;
+                        return transactions.map((t, i) => {
+                          const isRepayment = (t.loanOperation || '').toUpperCase().includes('REPAY') || t.type.toUpperCase().includes('REPAY');
+                          const debit = isRepayment ? 0 : t.amountMinorUnits;
+                          const credit = isRepayment ? t.amountMinorUnits : 0;
+                          balance += debit - credit;
+                          return (
+                            <tr key={t.id}>
+                              <td>{i + 1}</td>
+                              <td>{formatDate(t.valueDate)}</td>
+                              <td>{t.number}</td>
+                              <td>{t.sourceReference || 'N/A'}</td>
+                              <td>{t.reference || 'N/A'}</td>
+                              <td>{t.narration || t.type}</td>
+                              <td>{money2(debit)}</td>
+                              <td>{money2(credit)}</td>
+                              <td>{money2(balance)}</td>
+                            </tr>
+                          );
+                        });
+                      })()}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={6} style={{ fontWeight: 700 }}>Total</td>
+                        <td style={{ fontWeight: 700 }}>{money2(transactions.reduce((s, t) => { const isRepayment = (t.loanOperation || '').toUpperCase().includes('REPAY') || t.type.toUpperCase().includes('REPAY'); return s + (isRepayment ? 0 : t.amountMinorUnits); }, 0))}</td>
+                        <td style={{ fontWeight: 700 }}>{money2(transactions.reduce((s, t) => { const isRepayment = (t.loanOperation || '').toUpperCase().includes('REPAY') || t.type.toUpperCase().includes('REPAY'); return s + (isRepayment ? t.amountMinorUnits : 0); }, 0))}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Schedule */}
+          {activeTab === 2 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              {scheduleLoading ? <p role="status">Loading repayment schedule…</p> : scheduleError ? <p role="alert">{scheduleError}</p> : schedule.length === 0 ? <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p> : (
+                <div className="loan-applications-table-wrap">
+                  <table className="loan-applications-table">
+                    <thead><tr><th scope="col">#</th><th scope="col">Status</th><th scope="col">Due date</th><th scope="col">Payment date</th><th scope="col">Principal due</th><th scope="col">Interest due</th><th scope="col">Total due</th><th scope="col">Principal paid</th><th scope="col">Interest paid</th><th scope="col">Remaining</th></tr></thead>
+                    <tbody>
+                      {visibleSchedule.map((item) => {
+                        const principalRemaining = item.principalDueMinorUnits - item.principalPaidMinorUnits;
+                        const interestRemaining = item.interestDueMinorUnits - item.interestPaidMinorUnits;
+                        const isPaid = principalRemaining <= 0 && interestRemaining <= 0 && (item.principalDueMinorUnits + item.interestDueMinorUnits) > 0;
+                        return (
+                          <tr key={item.id}>
+                            <td>{item.sequence}</td>
+                            <td>{isPaid ? 'Paid' : 'Pending'}</td>
+                            <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
+                            <td>{isPaid ? formatDate(`${item.dueDate}T00:00:00`) : '—'}</td>
+                            <td>{money(item.principalDueMinorUnits)}</td>
+                            <td>{money(item.interestDueMinorUnits)}</td>
+                            <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
+                            <td>{money(item.principalPaidMinorUnits)}</td>
+                            <td>{money(item.interestPaidMinorUnits)}</td>
+                            <td>{money(principalRemaining + interestRemaining)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {schedulePagination}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Repayments */}
+          {activeTab === 3 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              {repaymentRows.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                <div className="loan-applications-table-wrap">
+                  <table className="loan-applications-table">
+                    <thead><tr><th scope="col">Date</th><th scope="col">Total (TZS)</th><th scope="col">Loan amount (TZS)</th><th scope="col">Interest amount (TZS)</th><th scope="col">Charges (TZS)</th><th scope="col">Over paid (TZS)</th></tr></thead>
+                    <tbody>
+                      {repaymentRows.map((t) => {
+                        const total = t.amountMinorUnits;
+                        const loanAmt = t.loanPrincipalMinorUnits;
+                        const interest = t.loanInterestMinorUnits;
+                        const charges = t.loanChargesMinorUnits;
+                        const overPaid = total - (loanAmt + interest + charges + t.loanPenaltiesMinorUnits);
+                        return (
+                          <tr key={t.id}>
+                            <td>{formatDate(t.valueDate)}</td>
+                            <td>{money2(total)}</td>
+                            <td>{money2(loanAmt)}</td>
+                            <td>{money2(interest)}</td>
+                            <td>{money2(charges)}</td>
+                            <td>{money2(Math.max(overPaid, 0))}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td style={{ fontWeight: 700 }}>Total</td>
+                        <td style={{ fontWeight: 700 }}>{money2(repaymentRows.reduce((s, t) => s + t.amountMinorUnits, 0))}</td>
+                        <td style={{ fontWeight: 700 }}>{money2(repaymentRows.reduce((s, t) => s + t.loanPrincipalMinorUnits, 0))}</td>
+                        <td style={{ fontWeight: 700 }}>{money2(repaymentRows.reduce((s, t) => s + t.loanInterestMinorUnits, 0))}</td>
+                        <td style={{ fontWeight: 700 }}>{money2(repaymentRows.reduce((s, t) => s + t.loanChargesMinorUnits, 0))}</td>
+                        <td style={{ fontWeight: 700 }}>{money2(repaymentRows.reduce((s, t) => { const over = t.amountMinorUnits - (t.loanPrincipalMinorUnits + t.loanInterestMinorUnits + t.loanChargesMinorUnits + t.loanPenaltiesMinorUnits); return s + Math.max(over, 0); }, 0))}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Charges */}
+          {activeTab === 4 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
+              </div>
+              {!loan.charges || loan.charges.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                <div className="loan-applications-table-wrap">
+                  <table className="loan-applications-table">
+                    <thead><tr><th scope="col">Charge name</th><th scope="col">Payment mode</th><th scope="col">Amount (TZS)</th><th scope="col">Amount paid (TZS)</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                      {visibleCharges.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.chargeName}</td>
+                          <td>{c.paymentMode}</td>
+                          <td>{c.chargeFeeType === 'Percentage' ? `${c.value}%` : money2(Math.round(c.value * 100))}</td>
+                          <td>N/A</td>
+                          <td>N/A</td>
+                          <td>Assessed</td>
+                          <td>—</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {chargesPagination}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Guarantors */}
+          {activeTab === 5 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setGuarantorError(null); setGuarantorDialogOpen(true); }}>Add guarantor</ActionButton>
+              </div>
+              {guarantors.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                <div className="loan-applications-table-wrap">
+                  <table className="loan-applications-table">
+                    <thead><tr><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">Guarantor type</th><th scope="col">Account number</th><th scope="col">Account type</th><th scope="col">Account name</th><th scope="col">Percentage</th><th scope="col">Blocked funds</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                      {guarantors.map((g) => (
+                        <tr key={g.id}>
+                          <td>{g.guarantorName || g.guarantorClientId}</td>
+                          <td>{g.guarantorClientId}</td>
+                          <td>Guarantor</td>
+                          <td>N/A</td>
+                          <td>N/A</td>
+                          <td>N/A</td>
+                          <td>N/A</td>
+                          <td>{money(g.guaranteedAmountMinorUnits)}</td>
+                          <td>—</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Documents */}
+          {activeTab === 6 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                <ActionButton type="button" icon={<Upload size={14} />} className="button-secondary" onClick={() => { setUploadError(null); setUploadDialogOpen(true); }}>Upload documents</ActionButton>
+              </div>
+              {documents.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                <div className="loan-applications-table-wrap">
+                  <table className="loan-applications-table">
+                    <thead><tr><th scope="col">File</th><th scope="col">Document type</th><th scope="col">File name</th><th scope="col">Uploaded on</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                      {documents.map((d) => (
+                        <tr key={d.id}>
+                          <td>{d.fileName || d.documentType || 'Document'}</td>
+                          <td>{d.documentType || 'N/A'}</td>
+                          <td>{d.fileName || 'N/A'}</td>
+                          <td>{formatDate(d.uploadedAt)}</td>
+                          <td>
+                            <button type="button" onClick={() => {
+                              if (!loan.loanApplicationId) return;
+                              const items = createLoanViewerItems(loan.loanApplicationId, [d], []);
+                              if (items.length) { setViewerItems(items); }
+                            }}>View</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* History */}
+          {activeTab === 7 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setNoticeIssuedOn(localDate()); setNoticeError(null); setNoticeDialogOpen(true); }}>Record recovery notice</ActionButton>
+              </div>
+              {auditEvents.length === 0 && recoveryNotices.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                <>
+                  {recoveryNotices.length > 0 && (
+                    <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
+                      <h3>Recovery notices</h3>
                       <div className="loan-applications-table-wrap">
                         <table className="loan-applications-table">
-                          <thead><tr><th scope="col">Guarantor</th><th scope="col">Guaranteed amount</th><th scope="col">Recorded</th></tr></thead>
-                          <tbody>
-                            {guarantors.map((guarantor) => (
-                              <tr key={guarantor.id}>
-                                <td>{guarantor.guarantorName || guarantor.guarantorClientId}</td>
-                                <td>{money(guarantor.guaranteedAmountMinorUnits)}</td>
-                                <td>{formatDate(guarantor.createdAt)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
+                          <thead><tr><th scope="col">Issued</th><th scope="col">Method</th><th scope="col">Evidence reference</th><th scope="col">Eligible from</th><th scope="col">Status</th></tr></thead>
+                          <tbody>{recoveryNotices.map((notice) => <tr key={notice.id}>
+                            <td>{notice.issuedOn}</td><td>{notice.deliveryMethod}</td><td>{notice.evidenceReference}</td><td>{notice.earliestRecoveryOn}</td><td>{notice.status}</td>
+                          </tr>)}</tbody>
                         </table>
                       </div>
-                    )}
-                  </div>
-
-                  <div className="client-detail-section">
-                    <h3>Guarantor and collateral policy</h3>
-                    <dl>
-                      <dt>Guarantors</dt><dd>{loan.guarantors}</dd>
-                      <dt>Minimum number of guarantors</dt><dd>{loan.minimumGuarantors}</dd>
-                      <dt>Collateral type</dt><dd>{loan.collateralType}</dd>
-                      <dt>Collateral ratio</dt><dd>{loan.collateralRatio}</dd>
-                    </dl>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 4 && (
-                <div style={{ marginTop: 'var(--space-3)' }}>
-                  {!loan.charges || loan.charges.length === 0 ? (
-                    <p className="loan-detail-empty">No charges are configured for this loan product.</p>
-                  ) : (
+                    </div>
+                  )}
+                  {auditEvents.length > 0 && (
                     <div className="loan-applications-table-wrap">
                       <table className="loan-applications-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">Payment mode</th>
-                            <th scope="col">Charge name</th>
-                            <th scope="col">Charge fee type</th>
-                            <th scope="col">Component</th>
-                            <th scope="col">Value</th>
-                          </tr>
-                        </thead>
+                        <thead><tr><th scope="col">Date/time</th><th scope="col">Event</th><th scope="col">User</th><th scope="col">Description</th></tr></thead>
                         <tbody>
-                          {visibleRows.map((c) => (
-                            <tr key={c.id}>
-                              <td>{c.paymentMode}</td>
-                              <td>{c.chargeName}</td>
-                              <td>{c.chargeFeeType}</td>
-                              <td>{c.component}</td>
-                              <td>{c.value}</td>
+                          {auditEvents.map((e) => (
+                            <tr key={e.id}>
+                              <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
+                              <td>{e.eventType || e.action || 'N/A'}</td>
+                              <td>{e.actorUserId || 'N/A'}</td>
+                              <td>{e.description || e.details || e.changes || 'N/A'}</td>
                             </tr>
                           ))}
                         </tbody>
                       </table>
-                      {pagination}
                     </div>
                   )}
-                </div>
+                </>
               )}
-
-              {activeTab === 5 && (
-                <div style={{ marginTop: 'var(--space-3)' }}>
-                  {(loan.status === 'DELINQUENT' || loan.status === 'WRITTEN_OFF') && can('loans.edit') && (
-                    <div style={{ marginBottom: 'var(--space-2)' }}>
-                      <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
-                        setNoticeIssuedOn(localDate());
-                        setNoticeError(null);
-                        setNoticeDialogOpen(true);
-                      }}>Record issued notice</ActionButton>
-                    </div>
-                  )}
-                  {recoveryNotices.length === 0 ? (
-                    <p className="loan-detail-empty">No recovery notices have been recorded.</p>
-                  ) : (
-                    <div className="loan-applications-table-wrap">
-                      <table className="loan-applications-table">
-                        <thead><tr><th scope="col">Issued</th><th scope="col">Method</th><th scope="col">Evidence reference</th><th scope="col">Eligible from</th><th scope="col">Status</th></tr></thead>
-                        <tbody>{recoveryNotices.map((notice) => <tr key={notice.id}>
-                          <td>{notice.issuedOn}</td><td>{notice.deliveryMethod}</td><td>{notice.evidenceReference}</td><td>{notice.earliestRecoveryOn}</td><td>{notice.status}</td>
-                        </tr>)}</tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
+            </div>
           )}
         </div>
       </dialog>
 
-      {viewerItems && (
-        <RecordViewer items={viewerItems} onClose={() => setViewerItems(null)} />
-      )}
+      {viewerItems && <RecordViewer items={viewerItems} onClose={() => setViewerItems(null)} />}
 
+      {/* Recovery notice modal */}
       <Modal title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={noticeSaving} onClick={() => setNoticeDialogOpen(false)}>Cancel</ActionButton>
@@ -704,6 +919,55 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         </label>
         <label>Delivery evidence reference *<input type="text" maxLength={256} value={noticeEvidenceReference} onChange={(event) => setNoticeEvidenceReference(event.target.value)} /></label>
         {noticeError && <p role="alert">{noticeError}</p>}
+      </Modal>
+
+      {/* Add charge modal */}
+      <Modal title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={chargeSaving} onClick={() => setChargeDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeSaving} onClick={() => { void handleAddCharge(); }}>{chargeSaving ? 'Saving…' : 'Save'}</ActionButton>
+        </>}>
+        <label>Charge name *<input type="text" value={chargeForm.chargeName} onChange={(e) => setChargeForm((f) => ({ ...f, chargeName: e.target.value }))} /></label>
+        <label>Payment mode
+          <select value={chargeForm.paymentMode} onChange={(e) => setChargeForm((f) => ({ ...f, paymentMode: e.target.value }))}>
+            <option>Payment Upon Processing And Disbursement</option>
+            <option>Payment Upon Loan Repayment</option>
+          </select>
+        </label>
+        <label>Fee type
+          <select value={chargeForm.chargeFeeType} onChange={(e) => setChargeForm((f) => ({ ...f, chargeFeeType: e.target.value }))}>
+            <option>Percentage</option><option>Fixed</option>
+          </select>
+        </label>
+        <label>Component
+          <select value={chargeForm.component} onChange={(e) => setChargeForm((f) => ({ ...f, component: e.target.value }))}>
+            <option>Loan Amount</option><option>Interest</option>
+          </select>
+        </label>
+        <label>Value *<input type="number" value={chargeForm.value} onChange={(e) => setChargeForm((f) => ({ ...f, value: e.target.value }))} /></label>
+        {chargeError && <p role="alert">{chargeError}</p>}
+      </Modal>
+
+      {/* Add guarantor modal */}
+      <Modal title="Add guarantor" open={guarantorDialogOpen} onClose={() => { if (!guarantorSaving) setGuarantorDialogOpen(false); }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={guarantorSaving} onClick={() => setGuarantorDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Saving…' : 'Save'}</ActionButton>
+        </>}>
+        <label>Guarantor client ID *<input type="text" value={guarantorForm.guarantorClientId} onChange={(e) => setGuarantorForm((f) => ({ ...f, guarantorClientId: e.target.value }))} /></label>
+        <label>Guaranteed amount (minor units) *<input type="number" value={guarantorForm.amountMinorUnits} onChange={(e) => setGuarantorForm((f) => ({ ...f, amountMinorUnits: e.target.value }))} /></label>
+        {guarantorError && <p role="alert">{guarantorError}</p>}
+      </Modal>
+
+      {/* Upload document modal */}
+      <Modal title="Upload document" open={uploadDialogOpen} onClose={() => { if (!uploadSaving) setUploadDialogOpen(false); }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={uploadSaving} onClick={() => setUploadDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploadSaving} onClick={() => { void handleUploadDocument(); }}>{uploadSaving ? 'Uploading…' : 'Upload'}</ActionButton>
+        </>}>
+        <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
+        <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>
+        {uploadError && <p role="alert">{uploadError}</p>}
       </Modal>
     </>
   );
