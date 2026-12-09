@@ -24,7 +24,7 @@
 
 ## Phase 1 â€” Core Loan Engine (Weeks 2-4)
 
-### 1.1 Status model & transitions
+### 1.1 Status model & transitions (DONE - backend + frontend)
 - **Current:** 6 statuses (NEW, APPROVED, ACTIVE, DELINQUENT, CLOSED, WRITTEN_OFF); no transition enforcement.
 - **Fineract:** 8+ statuses with explicit guards (SUBMITTEDâ†’APPROVEDâ†’ACTIVEâ†’CLOSED_OBLIGATIONS_MET/CLOSED_WRITTEN_OFF, REJECTED, WITHDRAWN).
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
