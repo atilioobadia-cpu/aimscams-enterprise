@@ -709,7 +709,7 @@
 .loan-detail-popup .client-preview-body { padding: 14px; }
 .loan-detail-popup .loan-popup-stat-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   padding: 12px 14px 14px;
   border-top: 1px solid var(--color-border);
@@ -719,7 +719,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 8px;
+  padding: 8px 10px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -738,9 +738,19 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--color-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+@media (max-width: 900px) {
+  .loan-detail-popup .loan-popup-stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .loan-detail-popup .loan-popup-stat-strip {
+    grid-template-columns: 1fr;
+  }
 }
 .loan-detail-popup .loan-popup-two-col {
   display: grid;
