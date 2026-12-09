@@ -2,10 +2,10 @@
 /* Universal record and document viewer. Uses the shared modal shell so the
    header, black title box, logo and footer match the rest of the product. */
 
-.client-preview-dialog.record-viewer-dialog {
+.record-viewer-dialog {
   width: 920px;
   max-width: calc(100vw - 24px);
-  height: 760px;
+  height: min(760px, calc(100dvh - 24px));
   max-height: calc(100dvh - 24px);
 }
 .record-viewer-dialog.is-fullscreen {
@@ -22,14 +22,14 @@
 .record-viewer-toolbar {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px 10px;
   min-height: 40px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-3);
-  overflow-x: visible;
+  overflow-x: auto;
   scrollbar-width: thin;
 }
 
@@ -91,7 +91,7 @@
   gap: 5px;
   width: auto;
   padding: 0 8px;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .record-viewer-tool-labeled span {
@@ -153,7 +153,7 @@
   padding: 0 2px;
   color: var(--color-text-muted);
   font-size: var(--font-size-micro);
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .record-viewer-search-nav {
@@ -179,7 +179,7 @@
   gap: 3px;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .record-viewer-page-label > span:first-child {
@@ -233,9 +233,7 @@
 }
 
 .record-viewer-nav {
-  flex: 0 0 20%;
-  max-width: 260px;
-  min-width: 160px;
+  flex: 0 0 238px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -328,7 +326,7 @@
   font-size: var(--font-size-small);
   font-weight: 600;
   text-overflow: ellipsis;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .record-viewer-nav-meta {
@@ -336,7 +334,7 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-micro);
   text-overflow: ellipsis;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .record-viewer-stage {
@@ -644,7 +642,7 @@
   vertical-align: top;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .record-viewer-excel th {
@@ -710,7 +708,7 @@
 .record-viewer-meta > div,
 .record-viewer-fields > div {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
   min-width: 0;
   border-bottom: 1px solid var(--color-border);
 }
@@ -736,7 +734,6 @@
   background: var(--color-surface-3);
   color: var(--color-text);
   font-weight: 600;
-  white-space: normal;
 }
 
 .record-viewer-meta dd,
@@ -751,6 +748,7 @@
 .record-viewer-section h3 {
   margin: 0 0 6px;
   padding: 6px 9px;
+  border-left: 3px solid var(--color-blue);
   background: var(--color-surface-3);
   color: var(--color-text);
   font-size: var(--font-size-small);
@@ -788,7 +786,6 @@
 .record-viewer-record table,
 .record-viewer-report table {
   width: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
   color: var(--color-text);
   font-size: var(--font-size-small);
@@ -1103,31 +1100,4 @@
     border: 0 !important;
     padding: 0 !important;
   }
-}
-@media (max-width: 720px) {
-  .record-viewer-toolbar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-}
-.record-viewer-record,
-.record-viewer-report {
-  background: var(--color-surface);
-}
-.record-viewer-section {
-  background: var(--color-surface);
-}
-.record-viewer-meta,
-.record-viewer-fields {
-  background: var(--color-surface);
-}
-.record-viewer-meta dd,
-.record-viewer-fields dd {
-  background: var(--color-surface);
-  overflow-wrap: anywhere;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  -webkit-line-clamp: unset;
-  display: block;
 }
