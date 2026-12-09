@@ -11,6 +11,7 @@ import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
 import { formatEnum } from '../ui/enumLabels';
+import { notify } from '../ui/notify';
 import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
 import { Pencil, Plus, Printer, Save, Upload, X } from 'lucide-react';
 import '../settings/branches.css';
@@ -423,6 +424,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       const doc = await res.json();
       setDocuments((rows) => [doc, ...rows]);
       setUploadDialogOpen(false); setUploadType(''); setUploadFile(null);
+      notify.success({ title: 'Success', message: 'Document uploaded.' });
     } catch (cause: unknown) {
       setUploadError(cause instanceof Error ? cause.message : 'Document could not be uploaded.');
     } finally { setUploadSaving(false); }
