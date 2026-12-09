@@ -7,6 +7,9 @@ import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { notify } from '../ui/notify';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
 import { downloadLoanApplicationPdf } from '../ui/downloadLoanApplicationPdf';
+import { RecordViewer } from '../ui/record-viewer/RecordViewer';
+import type { ViewerItem } from '../ui/record-viewer/types';
+import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 import '../client-preview-dialog.css';
@@ -88,6 +91,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [documents, setDocuments] = useState<any[]>([]);
+  const [applicationDocuments, setApplicationDocuments] = useState<LoanApplicationDocumentRow[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [guarantors, setGuarantors] = useState<any[]>([]);
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
@@ -100,6 +104,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
   const [auditEvents, setAuditEvents] = useState<any[]>([]);
   const [noteDraft, setNoteDraft] = useState('');
+  const [viewerItems, setViewerItems] = useState<ViewerItem[]>([]);
+  const [viewerInitialItemId, setViewerInitialItemId] = useState<string | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!applicationId) return;
@@ -182,18 +189,20 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     if (!applicationId || !data) return;
     const fetchAll = async () => {
       try {
-        const [nts, hist, audits, gts, cls] = await Promise.all([
+        const [nts, hist, audits, gts, cls, docs] = await Promise.all([
           fetch(`/api/access/loan-applications/${applicationId}/notes`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/stage-history`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/audit-events`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/guarantors`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
           fetch(`/api/access/loan-applications/${applicationId}/collaterals`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
+          fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
         ]);
         setNotes(Array.isArray(nts) ? nts : []);
         setStageHistory(Array.isArray(hist) ? hist : []);
         setAuditEvents(Array.isArray(audits) ? audits : []);
         setGuarantors(Array.isArray(gts) ? gts : []);
         setCollaterals(Array.isArray(cls) ? cls : []);
+        setApplicationDocuments(Array.isArray(docs) ? docs : []);
       } catch { /* ignore */ }
     };
     void fetchAll();
@@ -266,7 +275,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       show('Document uploaded.', 'success');
       await load();
       const docs = await fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []);
-      setDocuments(Array.isArray(docs) ? docs : []);
+      setApplicationDocuments(Array.isArray(docs) ? docs : []);
     } catch (err) {
       show(err instanceof Error ? err.message : 'Upload failed.', 'error');
     }
@@ -275,7 +284,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   async function downloadDocument(docId: string, fileName: string) {
     if (!applicationId) return;
     try {
-      const res = await fetch(`/api/access/loan-applications/${applicationId}/documents/${docId}/download`, { credentials: 'include' });
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/documents/${docId}/download?intent=download`, { credentials: 'include' });
       if (!res.ok) throw new Error('Download failed.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -294,7 +303,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   async function downloadCollateralDocument(collateralId: string, fileName: string) {
     if (!applicationId) return;
     try {
-      const res = await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${collateralId}/document/download`, { credentials: 'include' });
+      const res = await fetch(`/api/access/loan-applications/${applicationId}/collaterals/${collateralId}/document/download?intent=download`, { credentials: 'include' });
       if (!res.ok) throw new Error('Download failed.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -309,10 +318,17 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       show(err instanceof Error ? err.message : 'Download failed.', 'error');
     }
   }
-  async function viewDocument(docId: string) {
+  function viewDocument(itemId: string) {
     if (!applicationId) return;
-    const url = `/api/access/loan-applications/${applicationId}/documents/${docId}/download`;
-    window.open(url, '_blank');
+    const items = createLoanViewerItems(applicationId, applicationDocuments, collaterals);
+    if (items.length === 0) return;
+    setViewerItems(items);
+    setViewerInitialItemId(itemId);
+    setViewerOpen(true);
+  }
+
+  function viewCollateralDocument(collateralId: string) {
+    viewDocument(`collateral-${collateralId}`);
   }
 
   async function handleAddNote() {
@@ -345,8 +361,13 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       : STAGES.indexOf(data.stage);
   const display = (v: unknown) => (v == null || v === '' ? 'N/A' : String(v));
   const initials = data.memberName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
+  const listedDocuments = [
+    ...documents.map((document) => ({ ...document, isStored: false })),
+    ...applicationDocuments.map((document) => ({ ...document, isStored: true })),
+  ];
 
   return (
+    <>
     <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" aria-labelledby="loan-application-detail-title" onCancel={(event) => { event.preventDefault(); close(); }}>
       <div className="client-preview-header">
         <h2 id="loan-application-detail-title" title="Loan application">Loan application</h2>
@@ -503,22 +524,24 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             {viewedStage === 0 && (
               <>
                 <h4 style={{ margin: 'var(--space-2) 0' }}>Documents</h4>
-                {documents.length === 0
+                {listedDocuments.length === 0
                   ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No documents uploaded.</p>
                   : <table>
                       <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                       <tbody>
-                        {documents.map((d) => (
-                          <tr key={d.id}>
+                        {listedDocuments.map((d) => (
+                          <tr key={`${d.isStored ? 'stored' : 'profile'}-${d.id}`}>
                             <td>{d.documentType || 'N/A'}</td>
                             <td>{d.fileName || 'N/A'}</td>
                             <td>{d.comments || 'N/A'}</td>
                             <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                             <td>
-                              <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
-                                { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
-                                { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName) },
-                              ]} />
+                              {d.isStored
+                                ? <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
+                                    { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
+                                    { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
+                                  ]} />
+                                : <span>The profile stores a file name only.</span>}
                             </td>
                           </tr>
                         ))}
@@ -568,7 +591,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                           <td>
                             {c.documentFileName ? (
                               <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
-                                { ariaLabel: 'View', label: 'View', onSelect: () => { if (applicationId) window.open(`/api/access/loan-applications/${applicationId}/collaterals/${c.id}/document/download`, '_blank'); } },
+                                { ariaLabel: 'View', label: 'View', onSelect: () => viewCollateralDocument(c.id) },
                                 { ariaLabel: 'Download', label: 'Download', onSelect: () => { if (applicationId) void downloadCollateralDocument(c.id, c.documentFileName || c.document || 'document'); } },
                               ]} />
                             ) : <span style={{ color: 'var(--color-text-muted)' }}>No attachment</span>}
@@ -796,25 +819,27 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
             <h3>Documents</h3>
             <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
-              <input type="file" accept="application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUploadDocument(f); e.target.value = ''; }} />
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUploadDocument(f); e.target.value = ''; }} />
             </div>
             <div className="client-detail-table-panel">
               <table>
                 <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {documents.length === 0
+                  {listedDocuments.length === 0
                     ? <tr><td colSpan={5}>No documents uploaded.</td></tr>
-                    : documents.map((d) => (
-                    <tr key={d.id}>
+                    : listedDocuments.map((d) => (
+                    <tr key={`${d.isStored ? 'stored' : 'profile'}-${d.id}`}>
                       <td>{d.documentType || 'N/A'}</td>
                       <td>{d.fileName || 'N/A'}</td>
                       <td>{d.comments || 'N/A'}</td>
                       <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
                       <td>
-                        <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
-                          { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
-                          { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName) },
-                        ]} />
+                        {d.isStored
+                          ? <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
+                              { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
+                              { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
+                            ]} />
+                          : <span>The profile stores a file name only.</span>}
                       </td>
                     </tr>
                   ))}
@@ -825,5 +850,13 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
         )}
       </div>
     </dialog>
+    {viewerOpen && (
+      <RecordViewer
+        items={viewerItems}
+        initialItemId={viewerInitialItemId}
+        onClose={() => setViewerOpen(false)}
+      />
+    )}
+    </>
   );
 }

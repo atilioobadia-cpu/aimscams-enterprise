@@ -2286,7 +2286,11 @@ app.MapGet("/api/access/loan-applications/{id:guid}/documents", async (HttpConte
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var app = await db.LoanApplications.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (app is null) return Results.NotFound();
-    var docs = await db.LoanApplicationDocuments.AsNoTracking().Where(d => d.ApplicationId == id && d.InstitutionId == user.InstitutionId).OrderByDescending(d => d.UploadedAt).ToListAsync(cancellationToken);
+    var docs = await db.LoanApplicationDocuments.AsNoTracking()
+        .Where(d => d.ApplicationId == id && d.InstitutionId == user.InstitutionId)
+        .OrderByDescending(d => d.UploadedAt)
+        .Select(d => new { d.Id, d.DocumentType, d.FileName, d.Comments, d.ContentType, d.UploadedAt })
+        .ToListAsync(cancellationToken);
     return Results.Ok(docs);
 }).RequireAuthorization();
 
@@ -2344,6 +2348,12 @@ app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/downl
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var doc = await db.LoanApplicationDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id && d.InstitutionId == user.InstitutionId, cancellationToken);
     if (doc is null || doc.FileData is null) return Results.NotFound();
+    var auditAction = string.Equals(context.Request.Query["intent"], "download", StringComparison.OrdinalIgnoreCase)
+        ? "document-downloaded"
+        : "document-viewed";
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, auditAction, "success", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", docId.ToString()));
+    await db.SaveChangesAsync(cancellationToken);
+    context.Response.Headers.CacheControl = "no-store";
     return Results.File(doc.FileData, doc.ContentType ?? "application/octet-stream", doc.FileName);
 }).RequireAuthorization();
 
@@ -2453,7 +2463,10 @@ app.MapGet("/api/access/loan-applications/{id:guid}/collaterals", async (HttpCon
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var app = await db.LoanApplications.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (app is null) return Results.NotFound();
-    var list = await db.LoanApplicationCollaterals.AsNoTracking().Where(c => c.ApplicationId == id && c.InstitutionId == user.InstitutionId).ToListAsync(cancellationToken);
+    var list = await db.LoanApplicationCollaterals.AsNoTracking()
+        .Where(c => c.ApplicationId == id && c.InstitutionId == user.InstitutionId)
+        .Select(c => new { c.Id, c.AssetName, c.Type, c.CurrentValuation, c.BlockAmount, c.Comment, c.Document, c.DocumentFileName, c.DocumentContentType })
+        .ToListAsync(cancellationToken);
     return Results.Ok(list);
 }).RequireAuthorization();
 
@@ -2529,7 +2542,34 @@ app.MapGet("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:gu
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var collateral = await db.LoanApplicationCollaterals.AsNoTracking().FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
     if (collateral is null || collateral.DocumentData is null) return Results.NotFound();
+    var auditAction = string.Equals(context.Request.Query["intent"], "download", StringComparison.OrdinalIgnoreCase)
+        ? "document-downloaded"
+        : "document-viewed";
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, auditAction, "success", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateralId.ToString()));
+    await db.SaveChangesAsync(cancellationToken);
+    context.Response.Headers.CacheControl = "no-store";
     return Results.File(collateral.DocumentData, collateral.DocumentContentType ?? "application/octet-stream", collateral.DocumentFileName ?? "document");
+}).RequireAuthorization();
+
+app.MapPost("/api/access/document-audit", async (HttpContext context, [FromBody] DocumentAuditRequest input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var action = (input.Action ?? "").Trim().ToLowerInvariant();
+    if (action is not ("printed" or "exported" or "downloaded")) return Results.BadRequest(new { message = "Unsupported audit action." });
+    if (!Guid.TryParse(input.EntityId, out var entityId)) return Results.BadRequest(new { message = "A valid document ID is required." });
+    var entityType = input.EntityType?.Trim();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var exists = entityType switch
+    {
+        "LoanApplicationDocument" => await db.LoanApplicationDocuments.AsNoTracking().AnyAsync(document => document.Id == entityId && document.InstitutionId == user.InstitutionId, cancellationToken),
+        "LoanApplicationCollateral" => await db.LoanApplicationCollaterals.AsNoTracking().AnyAsync(collateral => collateral.Id == entityId && collateral.InstitutionId == user.InstitutionId, cancellationToken),
+        _ => false,
+    };
+    if (!exists) return Results.NotFound();
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, $"document-{action}", "success", "database", DateTimeOffset.UtcNow, entityType, input.EntityId));
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, LoanAccountService loans, CancellationToken cancellationToken) =>
@@ -3605,5 +3645,6 @@ public sealed record SaveInstitutionRegulatoryFactInput(
     string? EvidenceReference,
     DateOnly? EffectiveFrom);
 public sealed record VerifyInstitutionRegulatoryFactInput(string? Note);
+public sealed record DocumentAuditRequest(string? Action, string? EntityType, string? EntityId);
 
 public partial class Program;

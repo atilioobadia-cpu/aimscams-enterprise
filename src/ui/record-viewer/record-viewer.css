@@ -1,0 +1,1048 @@
+/* biome-ignore-all lint/complexity/noImportantStyles: print isolation and toolbar sizing override shared modal styles. */
+/* Universal record and document viewer. Uses the shared modal shell so the
+   header, black title box, logo and footer match the rest of the product. */
+
+.record-viewer-dialog {
+  width: min(1180px, calc(100vw - 24px));
+  height: min(880px, calc(100dvh - 24px));
+  max-height: calc(100dvh - 24px);
+}
+.record-viewer-dialog.is-fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  inset: 0;
+  top: 0;
+  left: 0;
+  transform: none;
+}
+
+.record-viewer-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+}
+
+.record-viewer-toolbar-group {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.record-viewer-toolbar-end {
+  margin-left: auto;
+}
+
+.record-viewer-tool,
+.record-viewer-pager button,
+.record-viewer-zoom button,
+.record-viewer-rotate button,
+.record-viewer-search-nav button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.record-viewer-tool:hover:not(:disabled),
+.record-viewer-pager button:hover:not(:disabled),
+.record-viewer-zoom button:hover:not(:disabled),
+.record-viewer-rotate button:hover:not(:disabled),
+.record-viewer-search-nav button:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+}
+
+.record-viewer-tool.is-active {
+  border-color: var(--color-blue);
+  background: var(--color-blue-panel);
+  color: var(--color-blue-strong);
+}
+
+.record-viewer-tool:disabled,
+.record-viewer-pager button:disabled,
+.record-viewer-zoom button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.record-viewer-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 7px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-input);
+  color: var(--color-text-muted);
+}
+
+.record-viewer-search:focus-within {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 20%, transparent);
+}
+
+.record-viewer-search input {
+  width: clamp(110px, 18vw, 210px);
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.record-viewer-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.record-viewer-search-count {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+  white-space: nowrap;
+}
+
+.record-viewer-search-nav {
+  display: inline-flex;
+  gap: 0;
+}
+
+.record-viewer-pager,
+.record-viewer-zoom,
+.record-viewer-rotate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.record-viewer-page-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+
+.record-viewer-page-label input {
+  width: 44px;
+  height: 24px;
+  padding: 0 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-input);
+  color: var(--color-text);
+  text-align: center;
+  font-size: var(--font-size-small);
+}
+
+.record-viewer-zoom select {
+  height: 26px;
+  max-width: 108px;
+  margin-left: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-input);
+  color: var(--color-text);
+  font-size: var(--font-size-micro);
+}
+
+.record-viewer-zoom-value {
+  min-width: 46px;
+  width: auto;
+  padding: 0 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.record-viewer-rotation-value {
+  padding: 0 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+}
+
+.record-viewer-body {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-app-bg);
+}
+
+.record-viewer-nav {
+  flex: 0 0 238px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow-y: auto;
+}
+
+.record-viewer-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.record-viewer-nav-count {
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  font-size: var(--font-size-micro);
+  text-align: center;
+}
+
+.record-viewer-nav ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.record-viewer-nav li + li {
+  margin-top: 2px;
+}
+
+.record-viewer-nav li button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.record-viewer-dialog .record-viewer-nav li button:hover:not(:disabled) {
+  background: var(--color-blue-strong);
+  color: var(--color-ink-on-blue);
+}
+
+.record-viewer-dialog .record-viewer-nav li button:hover .record-viewer-nav-icon {
+  color: var(--color-ink-on-blue);
+}
+
+.record-viewer-dialog .record-viewer-nav li button:hover .record-viewer-nav-meta {
+  color: var(--color-ink-on-blue);
+}
+
+.record-viewer-nav li button.is-active {
+  border-color: var(--color-blue);
+  background: var(--color-blue-panel);
+}
+
+.record-viewer-nav-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-blue-strong);
+}
+
+.record-viewer-nav-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.record-viewer-nav-title {
+  overflow: hidden;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-viewer-nav-meta {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-viewer-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.record-viewer-stage[data-kind="pdf"],
+.record-viewer-stage[data-kind="image"] {
+  padding: 0;
+  overflow: hidden;
+}
+
+.record-viewer-info {
+  flex: 0 0 280px;
+  min-height: 0;
+  padding: 10px 12px;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow-y: auto;
+}
+
+.record-viewer-info h3 {
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-small);
+}
+
+.record-viewer-info dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.record-viewer-info dl > div {
+  min-width: 0;
+}
+
+.record-viewer-info dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  text-transform: none;
+}
+
+.record-viewer-info dd {
+  margin: 1px 0 0;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.record-viewer-hash {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--font-size-micro);
+}
+
+.record-viewer-integrity {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-family: var(--font-family);
+  font-size: var(--font-size-micro);
+  line-height: 1.4;
+}
+
+.record-viewer-integrity.is-verified { color: var(--color-success); }
+.record-viewer-integrity.is-mismatch { color: var(--color-danger); }
+.record-viewer-integrity.is-recorded { color: var(--color-blue-strong); }
+
+.record-viewer-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 240px;
+  height: 100%;
+  padding: 24px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+
+.record-viewer-state-card {
+  min-height: 0;
+  height: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.record-viewer-state-card strong {
+  font-size: var(--font-size-base);
+}
+
+.record-viewer-state-card span {
+  max-width: 460px;
+  color: var(--color-text-muted);
+}
+
+.record-viewer-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.record-viewer-state-actions button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-blue-strong);
+  border-radius: var(--radius);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.record-viewer-state-actions button + button {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+/* PDF */
+.record-viewer-pdf {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: var(--color-surface-4);
+}
+
+.record-viewer-pdf-canvas {
+  display: flex;
+  justify-content: center;
+  min-width: 100%;
+  padding: 12px;
+}
+
+.record-viewer-pdf-canvas canvas {
+  display: block;
+  max-width: none;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  box-shadow: var(--shadow-floating);
+}
+
+.record-viewer-inline-error {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  padding: 4px 10px;
+  transform: translateX(-50%);
+  border: 1px solid var(--color-danger);
+  background: #fff;
+  color: var(--color-danger);
+  font-size: var(--font-size-micro);
+}
+
+/* Image */
+.record-viewer-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  overflow: auto;
+  background: var(--color-surface-4);
+}
+
+.record-viewer-image img {
+  display: block;
+  max-width: none;
+  transform-origin: center;
+  transition: transform 120ms ease;
+}
+
+.record-viewer-image.is-fit-width img { width: 100%; height: auto; }
+.record-viewer-image.is-fit-page img { width: 100%; height: 100%; object-fit: contain; }
+.record-viewer-image.is-actual-size img { max-width: none; max-height: none; }
+
+/* Word */
+.record-viewer-word-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 100%;
+}
+
+.record-viewer-word {
+  width: min(820px, 100%);
+  min-height: 100%;
+  padding: 28px 36px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  color: #1a1a1a;
+  box-shadow: var(--shadow-floating);
+  font-family: var(--font-family);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.record-viewer-word h1,
+.record-viewer-word h2,
+.record-viewer-word h3,
+.record-viewer-word h4 {
+  margin: 1em 0 0.4em;
+  line-height: 1.25;
+}
+
+.record-viewer-word p { margin: 0 0 0.7em; }
+.record-viewer-word table { width: 100%; border-collapse: collapse; margin: 0 0 0.9em; }
+.record-viewer-word th,
+.record-viewer-word td { padding: 4px 7px; border: 1px solid #999; text-align: left; vertical-align: top; }
+.record-viewer-word img { max-width: 100%; height: auto; }
+.record-viewer-word a { color: #0066cc; }
+
+/* Excel and delimited text tables */
+.record-viewer-excel-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 100%;
+}
+
+.record-viewer-sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.record-viewer-sheet-tabs button {
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.record-viewer-sheet-tabs button.is-active {
+  border-color: var(--color-blue);
+  background: var(--color-blue-panel);
+  color: var(--color-blue-strong);
+  font-weight: 700;
+}
+
+.record-viewer-excel {
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.record-viewer-excel table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.record-viewer-excel th,
+.record-viewer-excel td {
+  min-width: 80px;
+  max-width: 360px;
+  height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-viewer-excel th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface-3);
+  font-weight: 700;
+}
+
+.record-viewer-excel tbody tr:nth-child(even) td { background: var(--color-surface-2); }
+.record-viewer-excel tbody tr:hover td { background: var(--color-hover); }
+
+.record-viewer-sheet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+}
+
+/* Text */
+.record-viewer-text {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Structured records and reports */
+.record-viewer-record-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+}
+
+.record-viewer-record,
+.record-viewer-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.record-viewer-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+}
+
+.record-viewer-meta > div,
+.record-viewer-fields > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.2fr);
+  min-width: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.record-viewer-meta > div:last-child,
+.record-viewer-fields > div:last-child {
+  border-bottom: 0;
+}
+
+.record-viewer-meta dt,
+.record-viewer-meta dd,
+.record-viewer-fields dt,
+.record-viewer-fields dd {
+  margin: 0;
+  padding: 6px 9px;
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.record-viewer-meta dt,
+.record-viewer-fields dt {
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.record-viewer-meta dd,
+.record-viewer-fields dd {
+  color: var(--color-text);
+}
+
+.record-viewer-section {
+  min-width: 0;
+}
+
+.record-viewer-section h3 {
+  margin: 0 0 6px;
+  padding: 6px 9px;
+  border-left: 3px solid var(--color-blue);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.record-viewer-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+}
+
+.record-viewer-fields > div.is-wide {
+  grid-column: 1 / -1;
+}
+
+.record-viewer-section-text {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.record-viewer-table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+}
+
+.record-viewer-record table,
+.record-viewer-report table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.record-viewer-record caption {
+  padding: 5px 8px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+  text-align: left;
+}
+
+.record-viewer-record th,
+.record-viewer-record td,
+.record-viewer-report th,
+.record-viewer-report td {
+  height: 30px;
+  padding: 4px 9px;
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.record-viewer-record th,
+.record-viewer-report th {
+  background: var(--color-surface-3);
+  font-weight: 700;
+}
+
+.record-viewer-record tbody tr:nth-child(even) td,
+.record-viewer-report tbody tr:nth-child(even) td {
+  background: var(--color-surface-2);
+}
+
+.record-viewer-empty {
+  height: 52px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.record-viewer-search-summary {
+  margin: 0;
+  padding: 4px 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-micro);
+}
+
+.record-viewer-actions {
+  gap: 6px;
+}
+
+.record-viewer-message {
+  min-width: 0;
+  margin-right: auto;
+  color: var(--color-ink-on-blue);
+  font-size: var(--font-size-micro);
+}
+
+.record-viewer-close-action {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.record-viewer-close-action:hover {
+  border-color: var(--color-blue);
+  background: var(--color-hover);
+}
+
+.record-viewer-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+::highlight(viewer-search) {
+  background: #ffdf80;
+  color: #202a35;
+}
+
+@media (max-width: 900px) {
+  .record-viewer-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+  }
+
+  .record-viewer-body {
+    position: relative;
+  }
+
+  .record-viewer-nav {
+    flex-basis: 190px;
+  }
+
+  .record-viewer-info {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    width: min(300px, 86vw);
+    box-shadow: var(--shadow-floating);
+  }
+}
+
+@media (max-width: 680px) {
+  .record-viewer-toolbar {
+    gap: 4px;
+  }
+
+  .record-viewer-toolbar-end {
+    margin-left: 0;
+  }
+
+  .record-viewer-search input {
+    width: 100px;
+  }
+
+  .record-viewer-body {
+    flex-direction: column;
+  }
+
+  .record-viewer-nav {
+    flex: 0 0 auto;
+    max-height: 132px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .record-viewer-nav ul {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+
+  .record-viewer-nav li + li {
+    margin-top: 0;
+  }
+
+  .record-viewer-nav li button {
+    min-width: 160px;
+    max-width: 220px;
+  }
+
+  .record-viewer-stage {
+    padding: 8px;
+  }
+
+  .record-viewer-word {
+    padding: 16px;
+  }
+
+  .record-viewer-meta,
+  .record-viewer-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 440px) {
+  .record-viewer-zoom select {
+    display: none;
+  }
+
+  .record-viewer-search-count {
+    display: none;
+  }
+}
+
+@media print {
+  @page { margin: 12mm; }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .record-viewer-dialog,
+  .record-viewer-dialog .record-viewer-body,
+  .record-viewer-dialog .record-viewer-stage,
+  .record-viewer-dialog .record-viewer-stage * {
+    visibility: visible !important;
+  }
+
+  .record-viewer-dialog {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .record-viewer-dialog .client-preview-header,
+  .record-viewer-dialog .record-viewer-toolbar,
+  .record-viewer-dialog .record-viewer-nav,
+  .record-viewer-dialog .record-viewer-info,
+  .record-viewer-dialog .client-preview-actions {
+    display: none !important;
+  }
+
+  .record-viewer-dialog .record-viewer-body,
+  .record-viewer-dialog .record-viewer-stage {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .record-viewer-stage[data-kind="pdf"],
+  .record-viewer-stage[data-kind="image"] {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .record-viewer-pdf,
+  .record-viewer-image {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .record-viewer-pdf-canvas {
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  .record-viewer-pdf-canvas canvas {
+    max-width: 100% !important;
+    height: auto !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .record-viewer-image img {
+    max-width: 100% !important;
+    height: auto !important;
+    transform: none !important;
+  }
+
+  .record-viewer-text,
+  .record-viewer-word,
+  .record-viewer-excel {
+    zoom: 1 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .record-viewer-excel th {
+    position: static;
+  }
+
+  .record-viewer-excel,
+  .record-viewer-table-wrap {
+    overflow: visible !important;
+  }
+
+  .record-viewer-excel table {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .record-viewer-excel th,
+  .record-viewer-excel td {
+    max-width: none !important;
+    overflow: visible !important;
+    white-space: normal !important;
+  }
+
+  .record-viewer-record,
+  .record-viewer-report {
+    border: 0 !important;
+    padding: 0 !important;
+  }
+}

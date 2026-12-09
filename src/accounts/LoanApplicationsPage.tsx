@@ -17,6 +17,9 @@ import { TableColumnsSplit } from 'lucide-react';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { Modal } from '../ui/Modal';
 import { notify } from '../ui/notify';
+import { RecordViewer } from '../ui/record-viewer/RecordViewer';
+import type { ViewerItem } from '../ui/record-viewer/types';
+import { createLoanViewerItems } from './loanDocumentViewerItems';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -59,6 +62,9 @@ type LoanDocumentRow = {
   fileName: string;
   comments?: string;
   uploadedAt?: string;
+  contentType?: string | null;
+  sha256?: string | null;
+  version?: number | null;
   file?: File;
 };
 
@@ -186,9 +192,12 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [collateralDocumentFileName, setCollateralDocumentFileName] = useState('');
   const [collateralDocumentFile, setCollateralDocumentFile] = useState<File | null>(null);
   const [collateralDocumentInputKey, setCollateralDocumentInputKey] = useState(0);
-  const [collaterals, setCollaterals] = useState<Array<{ id?: string; assetName: string; type: string; currentValuation: string; blockAmount: string; comment: string; document: string; documentFileName?: string; documentFile?: File | null }>>([]);  // Loan documents
+  const [collaterals, setCollaterals] = useState<Array<{ id?: string; assetName: string; type: string; currentValuation: string; blockAmount: string; comment: string; document: string; documentFileName?: string; documentContentType?: string | null; documentSizeBytes?: number; documentSha256?: string | null; documentVersion?: number | null; documentFile?: File | null }>>([]);
   const [loanDocType, setLoanDocType] = useState('');
   const [loanDocuments, setLoanDocuments] = useState<LoanDocumentRow[]>([]);
+  const [viewerItems, setViewerItems] = useState<ViewerItem[]>([]);
+  const [viewerInitialItemId, setViewerInitialItemId] = useState<string | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [documentInputKey, setDocumentInputKey] = useState(0);
   const [documentBusy, setDocumentBusy] = useState(false);
@@ -408,7 +417,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           }));
         }
         if (collateralRes?.ok) {
-          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string; id?: string; documentFileName?: string }>;
+          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string; id?: string; documentFileName?: string; documentContentType?: string | null; documentSizeBytes?: number; documentSha256?: string | null; documentVersion?: number | null }>;
           const collateral = savedCollaterals[0];
           if (collateral) {
             setCollateralOther(true);
@@ -429,6 +438,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               comment: c.comment ?? '',
               document: c.document ?? '',
               documentFileName: c.documentFileName,
+              documentContentType: c.documentContentType,
+              documentSizeBytes: c.documentSizeBytes,
+              documentSha256: c.documentSha256,
+              documentVersion: c.documentVersion,
               documentFile: null,
             })));
           } else if (d.hasCollateral || d.HasCollateral) {
@@ -436,13 +449,16 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           }
         }
         if (documentRes?.ok) {
-          const savedDocuments = await documentRes.json() as Array<{ id?: string; documentType?: string; fileName?: string; comments?: string; uploadedAt?: string }>;
+          const savedDocuments = await documentRes.json() as Array<{ id?: string; documentType?: string; fileName?: string; comments?: string; uploadedAt?: string; contentType?: string | null; sha256?: string | null; version?: number | null }>;
           setLoanDocuments(Array.isArray(savedDocuments) ? savedDocuments.map((doc) => ({
             id: doc.id,
             documentType: doc.documentType ?? 'Document',
             fileName: doc.fileName ?? '',
             comments: doc.comments,
             uploadedAt: doc.uploadedAt,
+            contentType: doc.contentType,
+            sha256: doc.sha256,
+            version: doc.version,
           })) : []);
         }
         setShowForm(true);
@@ -594,13 +610,16 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   async function loadWizardDocuments(applicationId: string) {
     const res = await fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).catch(() => null);
     if (!res?.ok) return;
-    const savedDocuments = await res.json() as Array<{ id?: string; documentType?: string; fileName?: string; comments?: string; uploadedAt?: string }>;
+    const savedDocuments = await res.json() as Array<{ id?: string; documentType?: string; fileName?: string; comments?: string; uploadedAt?: string; contentType?: string | null; sha256?: string | null; version?: number | null }>;
     setLoanDocuments(Array.isArray(savedDocuments) ? savedDocuments.map((doc) => ({
       id: doc.id,
       documentType: doc.documentType ?? 'Document',
       fileName: doc.fileName ?? '',
       comments: doc.comments,
       uploadedAt: doc.uploadedAt,
+      contentType: doc.contentType,
+      sha256: doc.sha256,
+      version: doc.version,
     })) : []);
   }
 
@@ -685,15 +704,38 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     show('Document deleted.', 'success');
   }
 
-  async function viewWizardDocument(doc: LoanDocumentRow) {
-    if (!doc.id || !editId) return;
-    window.open(`/api/access/loan-applications/${editId}/documents/${doc.id}/download`, '_blank');
+  function openWizardAttachment(itemId: string) {
+    if (!editId) return;
+    const savedDocuments = loanDocuments.flatMap((document) => document.id ? [{
+      id: document.id,
+      documentType: document.documentType,
+      fileName: document.fileName,
+      comments: document.comments,
+      uploadedAt: document.uploadedAt,
+      contentType: document.contentType,
+      sha256: document.sha256,
+      version: document.version,
+    }] : []);
+    const items = createLoanViewerItems(editId, savedDocuments, collaterals);
+    if (items.length === 0) return;
+    setViewerItems(items);
+    setViewerInitialItemId(itemId);
+    setViewerOpen(true);
+  }
+
+  function viewWizardDocument(doc: LoanDocumentRow) {
+    if (!doc.id) return;
+    openWizardAttachment(doc.id);
+  }
+
+  function viewWizardCollateralDocument(collateralId: string) {
+    openWizardAttachment(`collateral-${collateralId}`);
   }
 
   async function downloadWizardCollateralDocument(collateralId: string, fileName: string) {
     if (!collateralId || !editId) return;
     try {
-      const res = await fetch(`/api/access/loan-applications/${editId}/collaterals/${collateralId}/document/download`, { credentials: 'include' });
+      const res = await fetch(`/api/access/loan-applications/${editId}/collaterals/${collateralId}/document/download?intent=download`, { credentials: 'include' });
       if (!res.ok) throw new Error('Download failed.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -712,7 +754,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   async function downloadWizardDocument(row: LoanDocumentRow) {
     if (!row.id || !editId) return;
     try {
-      const res = await fetch(`/api/access/loan-applications/${editId}/documents/${row.id}/download`, { credentials: 'include' });
+      const res = await fetch(`/api/access/loan-applications/${editId}/documents/${row.id}/download?intent=download`, { credentials: 'include' });
       if (!res.ok) throw new Error('Download failed.');
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -1308,7 +1350,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     <label><span>Block Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralBlockAmount} onChange={(e) => setCollateralBlockAmount(e.target.value)} /></label>
                     <label><span>Comment <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralComment} onChange={(e) => setCollateralComment(e.target.value)} /></label>
                     <label><span>Document</span>
-                      <input key={collateralDocumentInputKey} type="file" accept="application/pdf" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
+                      <input key={collateralDocumentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
                     </label>
                     {collateralDocumentFileName && collateralId && (
                       <div style={{ gridColumn: '1 / -1' }}>
@@ -1357,7 +1399,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
                               <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
                                 ...(c.id ? [
-                                  { ariaLabel: 'View', label: 'View', onSelect: () => { if (editId && c.id) window.open(`/api/access/loan-applications/${editId}/collaterals/${c.id}/document/download`, '_blank'); } },
+                                  { ariaLabel: 'View', label: 'View', onSelect: () => { if (c.id) viewWizardCollateralDocument(c.id); } },
                                   { ariaLabel: 'Download', label: 'Download', onSelect: () => { if (editId && c.id) void downloadWizardCollateralDocument(c.id, c.documentFileName || c.document || 'document'); } },
                                 ] : []),
                                 { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
@@ -1409,7 +1451,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 <div className="loan-application-field"><span>Document Type</span>
                   <PopupSelect ariaLabel="Document type" value={loanDocType} options={[{ value: 'Affidavit', label: 'Affidavit' }, { value: 'Bank Statement', label: 'Bank Statement' }, { value: 'National ID', label: 'National ID' }, { value: 'Nida Id', label: 'Nida Id' }, { value: 'Passport', label: 'Passport' }, { value: 'Others', label: 'Others' }]} onChange={setLoanDocType} />
                 </div>
-                <label><span>Document File</span><input key={documentInputKey} type="file" accept="application/pdf" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} /></label>
+                <label><span>Document file</span><input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} /></label>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>
                     {documentBusy ? 'Uploading…' : 'Add document'}
@@ -1485,6 +1527,13 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             )}
           </footer>
         </dialog>
+      )}
+      {viewerOpen && (
+        <RecordViewer
+          items={viewerItems}
+          initialItemId={viewerInitialItemId}
+          onClose={() => setViewerOpen(false)}
+        />
       )}
     </>
   );

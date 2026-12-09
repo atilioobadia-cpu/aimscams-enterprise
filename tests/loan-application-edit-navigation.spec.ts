@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { mockSignedIn } from './helpers/session';
 
@@ -78,4 +79,79 @@ test('review popup Edit opens the wizard and closing it returns to the list', as
   await wizard.getByRole('button', { name: 'Close', exact: true }).first().click();
   await expect(page).toHaveURL(/\/account\/loan-application$/);
   await expect(wizard).toHaveCount(0);
+});
+
+test('stored loan documents open in the reusable viewer without a new browser tab', async ({ page }) => {
+  await mockSignedIn(page);
+  await mockLoanApplicationApis(page);
+  const documentUrl = '/api/access/loan-applications/application-edit-1/documents';
+  await page.route((url) => url.pathname === documentUrl, (route) => route.fulfill({
+    json: [
+      {
+        id: 'document-view-1',
+        documentType: 'Identity document',
+        fileName: 'identity.svg',
+        comments: 'Uploaded copy',
+        uploadedAt: '2026-12-08T10:00:00Z',
+        contentType: 'image/svg+xml',
+        sizeBytes: 120,
+      },
+      {
+        id: 'document-view-2',
+        documentType: 'Income statement',
+        fileName: 'income.svg',
+        comments: 'Supporting file',
+        uploadedAt: '2026-12-07T10:00:00Z',
+        contentType: 'image/svg+xml',
+        sizeBytes: 120,
+      },
+    ],
+  }));
+  await page.route((url) => url.pathname.endsWith('/documents/document-view-1/download'), (route) => route.fulfill({
+    status: 200,
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#087bb5"/></svg>',
+  }));
+  await page.route((url) => url.pathname.endsWith('/documents/document-view-2/download'), (route) => route.fulfill({
+    status: 200,
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><circle cx="40" cy="20" r="18" fill="#087bb5"/></svg>',
+  }));
+  await page.route((url) => url.pathname === '/api/access/document-audit', (route) => route.fulfill({ status: 204 }));
+
+  await page.goto('/account/loan-application');
+  await page.getByRole('row').filter({ hasText: 'Alpha Associates' }).getByRole('cell', { name: 'Alpha Associates', exact: true }).click();
+
+  const detail = page.locator('dialog.client-detail-dialog');
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Documents', exact: true }).click();
+  const documentRow = detail.getByRole('row').filter({ hasText: 'identity.svg' });
+  await documentRow.getByRole('button', { name: 'Document actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'View' }).click();
+
+  const viewer = page.locator('dialog.record-viewer-dialog');
+  await expect(viewer).toBeVisible();
+  await expect(viewer.locator('.record-viewer-toolbar')).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'identity.svg' })).toBeVisible();
+  const accessibility = await new AxeBuilder({ page })
+    .include('dialog.record-viewer-dialog')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await viewer.getByRole('button', { name: /Income statement/ }).click();
+  await expect(viewer.getByRole('img', { name: 'income.svg' })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Search this document' })).toHaveCount(0);
+  await expect(viewer.getByRole('button', { name: 'Rotate left' })).toBeEnabled();
+  await expect(viewer.getByRole('button', { name: 'Print' })).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const viewerBounds = await viewer.boundingBox();
+  expect(viewerBounds?.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const imageBounds = await viewer.getByRole('img', { name: 'income.svg' }).boundingBox();
+  expect(imageBounds?.width).toBeGreaterThan(200);
+  const downloadPromise = page.waitForEvent('download');
+  await viewer.getByRole('button', { name: 'Download original' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('income.svg');
+  expect(page.context().pages()).toHaveLength(1);
 });
