@@ -33,6 +33,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<LoanApplicationDocument> LoanApplicationDocuments => Set<LoanApplicationDocument>();
     public DbSet<LoanApplicationGuarantor> LoanApplicationGuarantors => Set<LoanApplicationGuarantor>();
     public DbSet<LoanApplicationCollateral> LoanApplicationCollaterals => Set<LoanApplicationCollateral>();
+    public DbSet<LoanApplicationCollateralDocumentVersion> LoanApplicationCollateralDocumentVersions => Set<LoanApplicationCollateralDocumentVersion>();
     public DbSet<LoanApplicationNote> LoanApplicationNotes => Set<LoanApplicationNote>();
     public DbSet<LoanApplicationStageHistory> LoanApplicationStageHistories => Set<LoanApplicationStageHistory>();
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
@@ -284,6 +285,32 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(a => a.Stage).HasMaxLength(64).IsRequired();
             entity.Property(a => a.Status).HasMaxLength(16).IsRequired();
             entity.HasIndex(a => new { a.InstitutionId, a.Status });
+        });
+        builder.Entity<LoanApplicationDocument>(entity =>
+        {
+            entity.HasKey(document => document.Id);
+            entity.Property(document => document.DocumentType).IsRequired();
+            entity.Property(document => document.FileName).IsRequired();
+            entity.Property(document => document.Sha256).HasMaxLength(64);
+            entity.Property(document => document.Version).HasDefaultValue(1);
+            entity.HasIndex(document => new { document.InstitutionId, document.ApplicationId });
+        });
+        builder.Entity<LoanApplicationCollateral>(entity =>
+        {
+            entity.HasKey(collateral => collateral.Id);
+            entity.Property(collateral => collateral.DocumentSha256).HasMaxLength(64);
+            entity.Property(collateral => collateral.DocumentVersion).HasDefaultValue(1);
+        });
+        builder.Entity<LoanApplicationCollateralDocumentVersion>(entity =>
+        {
+            entity.HasKey(version => version.Id);
+            entity.Property(version => version.FileName).HasMaxLength(512).IsRequired();
+            entity.Property(version => version.Sha256).HasMaxLength(64).IsRequired();
+            entity.HasIndex(version => new { version.InstitutionId, version.CollateralId, version.Version }).IsUnique();
+            entity.HasOne<LoanApplicationCollateral>()
+                .WithMany()
+                .HasForeignKey(version => version.CollateralId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<LoanAccount>(entity =>
         {

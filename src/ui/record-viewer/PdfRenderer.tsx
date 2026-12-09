@@ -5,22 +5,28 @@ import type { ViewerRendererProps } from './types';
 type PdfRendererProps = ViewerRendererProps & {
   buffer: ArrayBuffer;
   page: number;
+  printRequest: number;
   onPageCount: (count: number) => void;
   onPageChange: (page: number) => void;
+  onPrintError: (message: string) => void;
+  onPrintReady: () => void;
 };
 
 type LoadState = 'loading' | 'ready' | 'error';
 
 const PAGE_GAP = 12;
 
-export function PdfRenderer({ buffer, page, zoom, rotation, fitMode, query, onPageCount, onPageChange, onSearchInfo }: PdfRendererProps) {
+export function PdfRenderer({ buffer, page, printRequest, zoom, rotation, fitMode, query, onPageCount, onPageChange, onPrintError, onPrintReady, onSearchInfo }: PdfRendererProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const printRef = useRef<HTMLDivElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
   const [renderError, setRenderError] = useState<string | null>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
+  const printTaskRef = useRef<RenderTask | null>(null);
+  const lastPrintRequestRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,7 +36,7 @@ export function PdfRenderer({ buffer, page, zoom, rotation, fitMode, query, onPa
 
     (async () => {
       try {
-        const pdfjs = await import('pdfjs-dist');
+        const pdfjs = await import('pdfjs-dist/build/pdf.min.mjs');
         const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
         pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
         loadingTask = pdfjs.getDocument({ data: buffer.slice(0) });
@@ -135,6 +141,80 @@ export function PdfRenderer({ buffer, page, zoom, rotation, fitMode, query, onPa
   }, [document, page, zoom, rotation, fitMode, query, frameSize]);
 
   useEffect(() => {
+    if (!document || !printRef.current || printRequest <= lastPrintRequestRef.current) return;
+    const pdfDocument = document;
+    lastPrintRequestRef.current = printRequest;
+    const printContainer = printRef.current;
+    let cancelled = false;
+    let released = false;
+    const imageUrls: string[] = [];
+    printContainer.replaceChildren();
+
+    function releasePrintResources() {
+      if (released) return;
+      released = true;
+      window.removeEventListener('afterprint', releasePrintResources);
+      for (const imageUrl of imageUrls) URL.revokeObjectURL(imageUrl);
+      printContainer.replaceChildren();
+    }
+
+    async function prepareAndPrint() {
+      try {
+        for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+          if (cancelled) return;
+          const pdfPage = await pdfDocument.getPage(pageNumber);
+          const viewport = pdfPage.getViewport({ scale: 1.25, rotation });
+          const canvas = window.document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Canvas is unavailable.');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          printTaskRef.current = pdfPage.render({ canvasContext: context, canvas, viewport });
+          await printTaskRef.current.promise;
+          if (cancelled) return;
+
+          const imageBlob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((blob) => {
+              if (blob) resolve(blob);
+              else reject(new Error('Page image generation failed.'));
+            }, 'image/png');
+          });
+          canvas.width = 0;
+          canvas.height = 0;
+
+          const imageUrl = URL.createObjectURL(imageBlob);
+          imageUrls.push(imageUrl);
+          const pageContainer = window.document.createElement('div');
+          pageContainer.className = 'record-viewer-pdf-print-page';
+          const image = window.document.createElement('img');
+          image.alt = `PDF page ${pageNumber}`;
+          image.src = imageUrl;
+          await image.decode();
+          if (cancelled) return;
+          pageContainer.append(image);
+          printContainer.append(pageContainer);
+        }
+
+        if (cancelled) return;
+        window.addEventListener('afterprint', releasePrintResources, { once: true });
+        onPrintReady();
+        window.print();
+        window.setTimeout(releasePrintResources, 1500);
+      } catch {
+        if (!cancelled) onPrintError('This PDF could not be prepared for printing.');
+        releasePrintResources();
+      }
+    }
+
+    void prepareAndPrint();
+    return () => {
+      cancelled = true;
+      printTaskRef.current?.cancel();
+      releasePrintResources();
+    };
+  }, [document, printRequest, rotation, onPrintError, onPrintReady]);
+
+  useEffect(() => {
     if (!document) return;
     let cancelled = false;
     const needle = query.trim().toLowerCase();
@@ -188,6 +268,7 @@ export function PdfRenderer({ buffer, page, zoom, rotation, fitMode, query, onPa
       <div className="record-viewer-pdf-canvas">
         <canvas ref={canvasRef} aria-label={`PDF page ${page}`} />
       </div>
+      <div className="record-viewer-pdf-print" ref={printRef} aria-hidden="true" />
     </div>
   );
 }

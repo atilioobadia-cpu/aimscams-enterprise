@@ -1,141 +1,140 @@
-import { useEffect, type ReactNode } from 'react';
-import ClientsPreview from './ClientsPreview';
-import DashboardPreview from './DashboardPreview';
-import AccountSettingsPage from './settings/AccountSettingsPage';
-import RegulatoryProfilePage from './settings/RegulatoryProfilePage';
-import UserManagementPage from './settings/UserManagementPage';
-import AccountingSettingsPage from './settings/AccountingSettingsPage';
-import AccrualSettingsPage from './settings/AccrualSettingsPage';
-import SchedulerAdminPage from './settings/SchedulerAdminPage';
-import MonitoringPage from './settings/MonitoringPage';
-import PenaltySettingsPage from './settings/PenaltySettingsPage';
-import BackupHistoryPage from './settings/BackupHistoryPage';
-import BranchListPage from './settings/BranchListPage';
-import BranchWizardPage from './settings/BranchWizardPage';
-import ProductsPage from './settings/ProductsPage';
-import RoleManagementPage from './settings/RoleManagementPage';
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import ShellLayout from './ShellLayout';
-import SavingsPage from './accounts/SavingsPage';
-import SavingsTransactionPage from './accounts/SavingsTransactionPage';
-import MemberExitPage from './accounts/MemberExitPage';
-import EarlySettlementPage from './accounts/EarlySettlementPage';
-import WriteOffRecoveryPage from './accounts/WriteOffRecoveryPage';
-import GuarantorCollateralPage from './accounts/GuarantorCollateralPage';
-import GroupMembershipPage from './accounts/GroupMembershipPage';
-import ArrearsClassificationPage from './accounts/ArrearsClassificationPage';
-import OverpaymentManagementPage from './accounts/OverpaymentManagementPage';
-import RestructuringManagementPage from './accounts/RestructuringManagementPage';
-import LoansPage from './accounts/LoansPage';
-import LoanDetailPage from './accounts/LoanDetailPage';
-import LoanProductFormPage from './settings/LoanProductFormPage';
-import SavingsProductFormPage from './settings/SavingsProductFormPage';
-import LoanEditPage from './accounts/LoanEditPage';
-import LoanApplicationsPage from './accounts/LoanApplicationsPage';
-
-import EntriesPage from './accounts/EntriesPage';
-import FixedAssetsPage from './accounts/FixedAssetsPage';
-import TellerPage from './accounts/TellerPage';
-import OnlineTransactionsPage from './accounts/OnlineTransactionsPage';
-import AllTransactionsPage from './accounts/AllTransactionsPage';
-import ChartOfAccountsPage from './accounts/ChartOfAccountsPage';
-import LedgerEntriesPage from './accounts/LedgerEntriesPage';
-import AssetTypesPage from './accounts/AssetTypesPage';
-import RequestsPage from './accounts/RequestsPage';
-import PoliciesPage from './accounts/PoliciesPage';
-import ServicesPage from './accounts/ServicesPage';
-import AutoDebitPage from './accounts/AutoDebitPage';
-import BusinessAccountPage from './accounts/BusinessAccountPage';
-import MemberImportPage from './accounts/MemberImportPage';
-import AccountImportPage from './accounts/AccountImportPage';
-import TransactionImportPage from './accounts/TransactionImportPage';
-import MessagesPage from './accounts/MessagesPage';
-import CampaignsPage from './accounts/CampaignsPage';
-import ActiveCampaignsPage from './accounts/ActiveCampaignsPage';
-import AccruedInstallmentsReportPage from './accounts/AccruedInstallmentsReportPage';
-import AccruedInterestReportPage from './accounts/AccruedInterestReportPage';
-import ActiveLoanReportPage from './accounts/ActiveLoanReportPage';
-import AllLoanReportPage from './accounts/AllLoanReportPage';
-import DeferredInterestReportPage from './accounts/DeferredInterestReportPage';
-import ExpectedLoanRepaymentsReportPage from './accounts/ExpectedLoanRepaymentsReportPage';
-import ExpectedPaymentByDateReportPage from './accounts/ExpectedPaymentByDateReportPage';
-import ExpectedRepaymentReportPage from './accounts/ExpectedRepaymentReportPage';
-import FeeStatusReportPage from './accounts/FeeStatusReportPage';
-import GuarantorsReportPage from './accounts/GuarantorsReportPage';
-import IssuedLoansAndArrearsReportPage from './accounts/IssuedLoansAndArrearsReportPage';
-import LoanAgingReportPage from './accounts/LoanAgingReportPage';
-import LoanArrearsReportPage from './accounts/LoanArrearsReportPage';
-import LoanDisbursementReportPage from './accounts/LoanDisbursementReportPage';
-import LoanInsuranceReportPage from './accounts/LoanInsuranceReportPage';
-import LoanOfficerIncomeReportPage from './accounts/LoanOfficerIncomeReportPage';
-import LoanOutstandingReportPage from './accounts/LoanOutstandingReportPage';
-import LoanRepaymentReportPage from './accounts/LoanRepaymentReportPage';
-import LoanRepaymentScheduleReportPage from './accounts/LoanRepaymentScheduleReportPage';
-import PaidOffLoansReportPage from './accounts/PaidOffLoansReportPage';
-import PendingLoanApplicationsReportPage from './accounts/PendingLoanApplicationsReportPage';
-import PortfolioRiskReportPage from './accounts/PortfolioRiskReportPage';
-import RiskClassificationOfAssetsReportPage from './accounts/RiskClassificationOfAssetsReportPage';
-import SummarizedPortfolioAtRiskReportPage from './accounts/SummarizedPortfolioAtRiskReportPage';
-import TransactionReportPage from './accounts/TransactionReportPage';
-import WrittenOffLoanReportPage from './accounts/WrittenOffLoanReportPage';
-import SavingBeyondPolicyLimitsReportPage from './accounts/SavingBeyondPolicyLimitsReportPage';
-import SavingReportPage from './accounts/SavingReportPage';
-import SavingSnapshotReportPage from './accounts/SavingSnapshotReportPage';
-import DailyTransactionReportPage from './accounts/DailyTransactionReportPage';
-import ExpenseReportPage from './accounts/ExpenseReportPage';
-import FeesIncomeReportPage from './accounts/FeesIncomeReportPage';
-import ReversedTransactionReportPage from './accounts/ReversedTransactionReportPage';
-import ClientListReportPage from './accounts/ClientListReportPage';
-import MemberVerificationReportPage from './accounts/MemberVerificationReportPage';
-import AccountStatementReportPage from './accounts/AccountStatementReportPage';
-import MemberStatementReportPage from './accounts/MemberStatementReportPage';
-import MSP01ReportPage from './accounts/MSP01ReportPage';
-import MSP02ReportPage from './accounts/MSP02ReportPage';
-import MSP03MFIReportPage from './accounts/MSP03MFIReportPage';
-import MSP03Type1ReportPage from './accounts/MSP03Type1ReportPage';
-import MSP03Type2ReportPage from './accounts/MSP03Type2ReportPage';
-import MSP04MFIReportPage from './accounts/MSP04MFIReportPage';
-import MSP04ReportPage from './accounts/MSP04ReportPage';
-import MSP05MFIReportPage from './accounts/MSP05MFIReportPage';
-import MSP05ReportPage from './accounts/MSP05ReportPage';
-import MSP06ReportPage from './accounts/MSP06ReportPage';
-import MSP07ReportPage from './accounts/MSP07ReportPage';
-import MSP08ReportPage from './accounts/MSP08ReportPage';
-import MSP09MFIReportPage from './accounts/MSP09MFIReportPage';
-import MSP09ReportPage from './accounts/MSP09ReportPage';
-import MSP10ReportPage from './accounts/MSP10ReportPage';
-import MSP10MFIReportPage from './accounts/MSP10MFIReportPage';
-import MSP11ReportPage from './accounts/MSP11ReportPage';
-
-import LoanReportsHub from './accounts/LoanReportsHub';
-import SavingsReportsHub from './accounts/SavingsReportsHub';
-import TransactionReportsHub from './accounts/TransactionReportsHub';
-import ClientReportsHub from './accounts/ClientReportsHub';
-import MspReportsHub from './accounts/MspReportsHub';
-import StatementReportsHub from './accounts/StatementReportsHub';
-import ReportsHubPage from './accounts/ReportsHubPage';
-import TrialBalanceReportPage from './accounts/TrialBalanceReportPage';
-import ComprehensiveTrialBalancePage from './accounts/ComprehensiveTrialBalancePage';
-import IncomeStatementPage from './accounts/IncomeStatementPage';
-import LedgerStatementReportPage from './accounts/LedgerStatementReportPage';
-import FinancialPositionPage from './accounts/FinancialPositionPage';
-import MonthlyTrialBalancePage from './accounts/MonthlyTrialBalancePage';
-import NotesOfAccountPage from './accounts/NotesOfAccountPage';
-import CashFlowStatementPage from './accounts/CashFlowStatementPage';
-import AssetsReportPage from './accounts/AssetsReportPage';
-import CashBookPage from './accounts/CashBookPage';
-import JournalBookPage from './accounts/JournalBookPage';
-import OwnersEquityPage from './accounts/OwnersEquityPage';
-import GeneralLedgerBookPage from './accounts/GeneralLedgerBookPage';
-import ReconciliationReportPage from './accounts/ReconciliationReportPage';
-import CorporateTaxStatementPage from './accounts/CorporateTaxStatementPage';
-import StaffAccess from './StaffAccess';
-
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
+
+const ClientsPreview = lazy(() => import('./ClientsPreview'));
+const DashboardPreview = lazy(() => import('./DashboardPreview'));
+const AccountSettingsPage = lazy(() => import('./settings/AccountSettingsPage'));
+const RegulatoryProfilePage = lazy(() => import('./settings/RegulatoryProfilePage'));
+const UserManagementPage = lazy(() => import('./settings/UserManagementPage'));
+const AccountingSettingsPage = lazy(() => import('./settings/AccountingSettingsPage'));
+const AccrualSettingsPage = lazy(() => import('./settings/AccrualSettingsPage'));
+const SchedulerAdminPage = lazy(() => import('./settings/SchedulerAdminPage'));
+const MonitoringPage = lazy(() => import('./settings/MonitoringPage'));
+const PenaltySettingsPage = lazy(() => import('./settings/PenaltySettingsPage'));
+const BackupHistoryPage = lazy(() => import('./settings/BackupHistoryPage'));
+const BranchListPage = lazy(() => import('./settings/BranchListPage'));
+const BranchWizardPage = lazy(() => import('./settings/BranchWizardPage'));
+const ProductsPage = lazy(() => import('./settings/ProductsPage'));
+const RoleManagementPage = lazy(() => import('./settings/RoleManagementPage'));
+const SavingsPage = lazy(() => import('./accounts/SavingsPage'));
+const SavingsTransactionPage = lazy(() => import('./accounts/SavingsTransactionPage'));
+const MemberExitPage = lazy(() => import('./accounts/MemberExitPage'));
+const EarlySettlementPage = lazy(() => import('./accounts/EarlySettlementPage'));
+const WriteOffRecoveryPage = lazy(() => import('./accounts/WriteOffRecoveryPage'));
+const GuarantorCollateralPage = lazy(() => import('./accounts/GuarantorCollateralPage'));
+const GroupMembershipPage = lazy(() => import('./accounts/GroupMembershipPage'));
+const ArrearsClassificationPage = lazy(() => import('./accounts/ArrearsClassificationPage'));
+const OverpaymentManagementPage = lazy(() => import('./accounts/OverpaymentManagementPage'));
+const RestructuringManagementPage = lazy(() => import('./accounts/RestructuringManagementPage'));
+const LoansPage = lazy(() => import('./accounts/LoansPage'));
+const LoanDetailPage = lazy(() => import('./accounts/LoanDetailPage'));
+const LoanProductFormPage = lazy(() => import('./settings/LoanProductFormPage'));
+const SavingsProductFormPage = lazy(() => import('./settings/SavingsProductFormPage'));
+const LoanEditPage = lazy(() => import('./accounts/LoanEditPage'));
+const LoanApplicationsPage = lazy(() => import('./accounts/LoanApplicationsPage'));
+const EntriesPage = lazy(() => import('./accounts/EntriesPage'));
+const FixedAssetsPage = lazy(() => import('./accounts/FixedAssetsPage'));
+const TellerPage = lazy(() => import('./accounts/TellerPage'));
+const OnlineTransactionsPage = lazy(() => import('./accounts/OnlineTransactionsPage'));
+const AllTransactionsPage = lazy(() => import('./accounts/AllTransactionsPage'));
+const ChartOfAccountsPage = lazy(() => import('./accounts/ChartOfAccountsPage'));
+const LedgerEntriesPage = lazy(() => import('./accounts/LedgerEntriesPage'));
+const AssetTypesPage = lazy(() => import('./accounts/AssetTypesPage'));
+const RequestsPage = lazy(() => import('./accounts/RequestsPage'));
+const PoliciesPage = lazy(() => import('./accounts/PoliciesPage'));
+const ServicesPage = lazy(() => import('./accounts/ServicesPage'));
+const AutoDebitPage = lazy(() => import('./accounts/AutoDebitPage'));
+const BusinessAccountPage = lazy(() => import('./accounts/BusinessAccountPage'));
+const MemberImportPage = lazy(() => import('./accounts/MemberImportPage'));
+const AccountImportPage = lazy(() => import('./accounts/AccountImportPage'));
+const TransactionImportPage = lazy(() => import('./accounts/TransactionImportPage'));
+const MessagesPage = lazy(() => import('./accounts/MessagesPage'));
+const CampaignsPage = lazy(() => import('./accounts/CampaignsPage'));
+const ActiveCampaignsPage = lazy(() => import('./accounts/ActiveCampaignsPage'));
+const AccruedInstallmentsReportPage = lazy(() => import('./accounts/AccruedInstallmentsReportPage'));
+const AccruedInterestReportPage = lazy(() => import('./accounts/AccruedInterestReportPage'));
+const ActiveLoanReportPage = lazy(() => import('./accounts/ActiveLoanReportPage'));
+const AllLoanReportPage = lazy(() => import('./accounts/AllLoanReportPage'));
+const DeferredInterestReportPage = lazy(() => import('./accounts/DeferredInterestReportPage'));
+const ExpectedLoanRepaymentsReportPage = lazy(() => import('./accounts/ExpectedLoanRepaymentsReportPage'));
+const ExpectedPaymentByDateReportPage = lazy(() => import('./accounts/ExpectedPaymentByDateReportPage'));
+const ExpectedRepaymentReportPage = lazy(() => import('./accounts/ExpectedRepaymentReportPage'));
+const FeeStatusReportPage = lazy(() => import('./accounts/FeeStatusReportPage'));
+const GuarantorsReportPage = lazy(() => import('./accounts/GuarantorsReportPage'));
+const IssuedLoansAndArrearsReportPage = lazy(() => import('./accounts/IssuedLoansAndArrearsReportPage'));
+const LoanAgingReportPage = lazy(() => import('./accounts/LoanAgingReportPage'));
+const LoanArrearsReportPage = lazy(() => import('./accounts/LoanArrearsReportPage'));
+const LoanDisbursementReportPage = lazy(() => import('./accounts/LoanDisbursementReportPage'));
+const LoanInsuranceReportPage = lazy(() => import('./accounts/LoanInsuranceReportPage'));
+const LoanOfficerIncomeReportPage = lazy(() => import('./accounts/LoanOfficerIncomeReportPage'));
+const LoanOutstandingReportPage = lazy(() => import('./accounts/LoanOutstandingReportPage'));
+const LoanRepaymentReportPage = lazy(() => import('./accounts/LoanRepaymentReportPage'));
+const LoanRepaymentScheduleReportPage = lazy(() => import('./accounts/LoanRepaymentScheduleReportPage'));
+const PaidOffLoansReportPage = lazy(() => import('./accounts/PaidOffLoansReportPage'));
+const PendingLoanApplicationsReportPage = lazy(() => import('./accounts/PendingLoanApplicationsReportPage'));
+const PortfolioRiskReportPage = lazy(() => import('./accounts/PortfolioRiskReportPage'));
+const RiskClassificationOfAssetsReportPage = lazy(() => import('./accounts/RiskClassificationOfAssetsReportPage'));
+const SummarizedPortfolioAtRiskReportPage = lazy(() => import('./accounts/SummarizedPortfolioAtRiskReportPage'));
+const TransactionReportPage = lazy(() => import('./accounts/TransactionReportPage'));
+const WrittenOffLoanReportPage = lazy(() => import('./accounts/WrittenOffLoanReportPage'));
+const SavingBeyondPolicyLimitsReportPage = lazy(() => import('./accounts/SavingBeyondPolicyLimitsReportPage'));
+const SavingReportPage = lazy(() => import('./accounts/SavingReportPage'));
+const SavingSnapshotReportPage = lazy(() => import('./accounts/SavingSnapshotReportPage'));
+const DailyTransactionReportPage = lazy(() => import('./accounts/DailyTransactionReportPage'));
+const ExpenseReportPage = lazy(() => import('./accounts/ExpenseReportPage'));
+const FeesIncomeReportPage = lazy(() => import('./accounts/FeesIncomeReportPage'));
+const ReversedTransactionReportPage = lazy(() => import('./accounts/ReversedTransactionReportPage'));
+const ClientListReportPage = lazy(() => import('./accounts/ClientListReportPage'));
+const MemberVerificationReportPage = lazy(() => import('./accounts/MemberVerificationReportPage'));
+const AccountStatementReportPage = lazy(() => import('./accounts/AccountStatementReportPage'));
+const MemberStatementReportPage = lazy(() => import('./accounts/MemberStatementReportPage'));
+const MSP01ReportPage = lazy(() => import('./accounts/MSP01ReportPage'));
+const MSP02ReportPage = lazy(() => import('./accounts/MSP02ReportPage'));
+const MSP03MFIReportPage = lazy(() => import('./accounts/MSP03MFIReportPage'));
+const MSP03Type1ReportPage = lazy(() => import('./accounts/MSP03Type1ReportPage'));
+const MSP03Type2ReportPage = lazy(() => import('./accounts/MSP03Type2ReportPage'));
+const MSP04MFIReportPage = lazy(() => import('./accounts/MSP04MFIReportPage'));
+const MSP04ReportPage = lazy(() => import('./accounts/MSP04ReportPage'));
+const MSP05MFIReportPage = lazy(() => import('./accounts/MSP05MFIReportPage'));
+const MSP05ReportPage = lazy(() => import('./accounts/MSP05ReportPage'));
+const MSP06ReportPage = lazy(() => import('./accounts/MSP06ReportPage'));
+const MSP07ReportPage = lazy(() => import('./accounts/MSP07ReportPage'));
+const MSP08ReportPage = lazy(() => import('./accounts/MSP08ReportPage'));
+const MSP09MFIReportPage = lazy(() => import('./accounts/MSP09MFIReportPage'));
+const MSP09ReportPage = lazy(() => import('./accounts/MSP09ReportPage'));
+const MSP10ReportPage = lazy(() => import('./accounts/MSP10ReportPage'));
+const MSP10MFIReportPage = lazy(() => import('./accounts/MSP10MFIReportPage'));
+const MSP11ReportPage = lazy(() => import('./accounts/MSP11ReportPage'));
+const LoanReportsHub = lazy(() => import('./accounts/LoanReportsHub'));
+const SavingsReportsHub = lazy(() => import('./accounts/SavingsReportsHub'));
+const TransactionReportsHub = lazy(() => import('./accounts/TransactionReportsHub'));
+const ClientReportsHub = lazy(() => import('./accounts/ClientReportsHub'));
+const MspReportsHub = lazy(() => import('./accounts/MspReportsHub'));
+const StatementReportsHub = lazy(() => import('./accounts/StatementReportsHub'));
+const ReportsHubPage = lazy(() => import('./accounts/ReportsHubPage'));
+const TrialBalanceReportPage = lazy(() => import('./accounts/TrialBalanceReportPage'));
+const ComprehensiveTrialBalancePage = lazy(() => import('./accounts/ComprehensiveTrialBalancePage'));
+const IncomeStatementPage = lazy(() => import('./accounts/IncomeStatementPage'));
+const LedgerStatementReportPage = lazy(() => import('./accounts/LedgerStatementReportPage'));
+const FinancialPositionPage = lazy(() => import('./accounts/FinancialPositionPage'));
+const MonthlyTrialBalancePage = lazy(() => import('./accounts/MonthlyTrialBalancePage'));
+const NotesOfAccountPage = lazy(() => import('./accounts/NotesOfAccountPage'));
+const CashFlowStatementPage = lazy(() => import('./accounts/CashFlowStatementPage'));
+const AssetsReportPage = lazy(() => import('./accounts/AssetsReportPage'));
+const CashBookPage = lazy(() => import('./accounts/CashBookPage'));
+const JournalBookPage = lazy(() => import('./accounts/JournalBookPage'));
+const OwnersEquityPage = lazy(() => import('./accounts/OwnersEquityPage'));
+const GeneralLedgerBookPage = lazy(() => import('./accounts/GeneralLedgerBookPage'));
+const ReconciliationReportPage = lazy(() => import('./accounts/ReconciliationReportPage'));
+const CorporateTaxStatementPage = lazy(() => import('./accounts/CorporateTaxStatementPage'));
+const StaffAccess = lazy(() => import('./StaffAccess'));
+
 
 /**
  * Every registered system page is rendered. Pages without an API-backed
@@ -300,6 +299,27 @@ function AppState({ title, message, busy, action }: {
   );
 }
 
+class PageLoadErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <AppState
+          title="Page unavailable"
+          message="This page could not be loaded."
+          action={<button type="button" onClick={() => window.location.reload()}>Reload</button>}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function Redirect({ to }: { to: string }) {
   const { navigate } = useRouter();
   useEffect(() => {
@@ -381,14 +401,28 @@ function ShellRoute({ pathname }: { pathname: string }) {
     content = render(match.params);
   }
 
-  return <ShellLayout currentPath={navPathFor(pathname)}>{content}</ShellLayout>;
+  return (
+    <ShellLayout currentPath={navPathFor(pathname)}>
+      <PageLoadErrorBoundary key={pathname}>
+        <Suspense fallback={<AppState busy title="Loading page" message="Opening the requested page…" />}>
+          {content}
+        </Suspense>
+      </PageLoadErrorBoundary>
+    </ShellLayout>
+  );
 }
 
 function AppRoutes() {
   const { pathname } = useLocation();
 
   if (pathname === '/' || pathname === '/access') {
-    return <AccessRoute />;
+    return (
+      <PageLoadErrorBoundary key={pathname}>
+        <Suspense fallback={<AppState busy title="Loading page" message="Opening sign in…" />}>
+          <AccessRoute />
+        </Suspense>
+      </PageLoadErrorBoundary>
+    );
   }
 
   return (

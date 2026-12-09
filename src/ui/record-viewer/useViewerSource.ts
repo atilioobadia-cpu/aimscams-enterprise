@@ -27,6 +27,7 @@ function friendlyStatus(status: number): string {
   if (status === 401) return 'Your session has expired. Sign in again.';
   if (status === 403) return 'Your role cannot open this document.';
   if (status === 404) return 'This document could not be found.';
+  if (status === 409) return 'The document integrity check failed.';
   if (status >= 500) return 'The document service is unavailable.';
   return 'The document could not be loaded.';
 }

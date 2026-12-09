@@ -6,7 +6,6 @@ import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { notify } from '../ui/notify';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
-import { downloadLoanApplicationPdf } from '../ui/downloadLoanApplicationPdf';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
 import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
@@ -318,6 +317,17 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       show(err instanceof Error ? err.message : 'Download failed.', 'error');
     }
   }
+
+  async function downloadApplicationPdf() {
+    if (!data) return;
+    try {
+      const { downloadLoanApplicationPdf } = await import('../ui/downloadLoanApplicationPdf');
+      downloadLoanApplicationPdf(data, documents);
+    } catch {
+      show('The application PDF could not be created.', 'error');
+    }
+  }
+
   function viewDocument(itemId: string) {
     if (!applicationId) return;
     const items = createLoanViewerItems(applicationId, applicationDocuments, collaterals);
@@ -328,7 +338,8 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   }
 
   function viewCollateralDocument(collateralId: string) {
-    viewDocument(`collateral-${collateralId}`);
+    const collateral = collaterals.find((item) => item.id === collateralId);
+    viewDocument(`collateral-${collateralId}-version-${collateral?.documentVersion ?? 1}`);
   }
 
   async function handleAddNote() {
@@ -398,7 +409,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <button type="button" onClick={() => { if (applicationId) { close(); navigate(`/account/loan-application/edit/${applicationId}`); } }}>
                 <Pencil size={14} /> Edit
               </button>
-              <button type="button" onClick={() => downloadLoanApplicationPdf(data, documents)}>
+              <button type="button" onClick={() => void downloadApplicationPdf()}>
                 <Download size={14} /> Download
               </button>
             </div>
@@ -541,7 +552,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                                     { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
                                     { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
                                   ]} />
-                                : <span>The profile stores a file name only.</span>}
+                                : <span style={{ color: 'var(--color-text-muted)' }}>No stored file</span>}
                             </td>
                           </tr>
                         ))}
@@ -839,7 +850,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                               { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
                               { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
                             ]} />
-                          : <span>The profile stores a file name only.</span>}
+                          : <span style={{ color: 'var(--color-text-muted)' }}>No stored file</span>}
                       </td>
                     </tr>
                   ))}

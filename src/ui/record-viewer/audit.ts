@@ -11,8 +11,12 @@ export type ViewerAuditAction = 'printed' | 'exported' | 'downloaded';
  */
 export async function logViewerAudit(action: ViewerAuditAction, item: ViewerItem): Promise<void> {
   if (item.type !== 'file') return;
-  const isCollateral = item.id.startsWith('collateral-');
-  const entityId = isCollateral ? item.id.slice('collateral-'.length) : item.id;
+  const isCollateral = item.auditEntityType === 'LoanApplicationCollateral' || item.id.startsWith('collateral-');
+  const entityType = item.auditEntityType ?? (isCollateral ? 'LoanApplicationCollateral' : 'LoanApplicationDocument');
+  const fallbackId = item.id.startsWith('collateral-')
+    ? item.id.slice('collateral-'.length).split('-version-')[0]
+    : item.id;
+  const entityId = item.auditEntityId ?? (isCollateral ? fallbackId : item.id);
   try {
     const headers = await csrfHeaders();
     const response = await fetch('/api/access/document-audit', {
@@ -21,7 +25,7 @@ export async function logViewerAudit(action: ViewerAuditAction, item: ViewerItem
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({
         action,
-        entityType: isCollateral ? 'LoanApplicationCollateral' : 'LoanApplicationDocument',
+        entityType,
         entityId,
       }),
     });

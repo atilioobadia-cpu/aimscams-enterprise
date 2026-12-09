@@ -52,6 +52,9 @@ export type ViewerFileItem = ViewerItemBase & {
   sizeBytes?: number | null;
   /** Stored checksum, when the API supplies one. */
   sha256?: string | null;
+  /** Canonical audit entity when the viewer item represents a revision. */
+  auditEntityType?: 'LoanApplicationDocument' | 'LoanApplicationCollateral';
+  auditEntityId?: string;
   /** Optional override when the file name is ambiguous. */
   kindHint?: ViewerDocumentKind;
   /** Keeps the original upload distinct from any converted preview. */

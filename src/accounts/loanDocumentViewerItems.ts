@@ -21,36 +21,24 @@ export type LoanCollateralDocumentRow = {
   documentSizeBytes?: number | null;
   documentSha256?: string | null;
   documentVersion?: number | null;
+  documentUploadedAt?: string | null;
+  documentVersions?: LoanCollateralDocumentVersionRow[];
 };
 
-function inferDocumentVersions(documents: LoanApplicationDocumentRow[]): Map<string, number> {
-  const countsByType = new Map<string, number>();
-  const versionById = new Map<string, number>();
-  const chronological = documents
-    .map((document, position) => ({ document, position, uploadedAt: Date.parse(document.uploadedAt ?? '') }))
-    .sort((left, right) => {
-      if (Number.isFinite(left.uploadedAt) && Number.isFinite(right.uploadedAt) && left.uploadedAt !== right.uploadedAt) {
-        return left.uploadedAt - right.uploadedAt;
-      }
-      return left.position - right.position;
-    });
-
-  for (const { document } of chronological) {
-    const type = (document.documentType || document.fileName || 'Loan document').trim().toLowerCase();
-    const version = (countsByType.get(type) ?? 0) + 1;
-    countsByType.set(type, version);
-    versionById.set(document.id, version);
-  }
-
-  return versionById;
-}
+export type LoanCollateralDocumentVersionRow = {
+  version: number;
+  fileName: string;
+  contentType?: string | null;
+  sha256?: string | null;
+  uploadedAt?: string | null;
+  isCurrent?: boolean;
+};
 
 export function createLoanViewerItems(
   applicationId: string,
   documents: LoanApplicationDocumentRow[],
   collaterals: LoanCollateralDocumentRow[],
 ): ViewerItem[] {
-  const inferredVersions = inferDocumentVersions(documents);
   const documentItems: ViewerItem[] = documents.map((document) => ({
     id: document.id,
     type: 'file',
@@ -61,28 +49,45 @@ export function createLoanViewerItems(
     mimeType: document.contentType,
     sizeBytes: document.sizeBytes,
     sha256: document.sha256,
-    version: document.version ?? inferredVersions.get(document.id),
+    version: document.version,
     uploadedAt: document.uploadedAt,
+    auditEntityType: 'LoanApplicationDocument',
+    auditEntityId: document.id,
     requires: 'loans.view',
     downloadRequires: 'loans.view',
   }));
   const collateralItems: ViewerItem[] = collaterals.flatMap((collateral) => {
     const { id, documentFileName } = collateral;
-    if (!id || !documentFileName) return [];
-    return [{
-      id: `collateral-${id}`,
+    if (!id) return [];
+    const revisions = collateral.documentVersions?.length
+      ? collateral.documentVersions
+      : documentFileName
+        ? [{
+          version: collateral.documentVersion ?? 1,
+          fileName: documentFileName,
+          contentType: collateral.documentContentType,
+          sha256: collateral.documentSha256,
+          uploadedAt: collateral.documentUploadedAt,
+          isCurrent: true,
+        }]
+        : [];
+    return revisions.map((revision): ViewerItem => ({
+      id: `collateral-${id}-version-${revision.version}`,
       type: 'file',
       title: collateral.assetName || 'Collateral document',
-      subtitle: collateral.comment ?? undefined,
-      fileName: documentFileName,
-      url: `/api/access/loan-applications/${applicationId}/collaterals/${id}/document/download`,
-      mimeType: collateral.documentContentType,
+      subtitle: `Version ${revision.version}${collateral.comment ? ` · ${collateral.comment}` : ''}`,
+      fileName: revision.fileName,
+      url: `/api/access/loan-applications/${applicationId}/collaterals/${id}/document/download?version=${revision.version}`,
+      mimeType: revision.contentType,
       sizeBytes: collateral.documentSizeBytes,
-      sha256: collateral.documentSha256,
-      version: collateral.documentVersion,
+      sha256: revision.sha256,
+      version: revision.version,
+      uploadedAt: revision.uploadedAt,
+      auditEntityType: 'LoanApplicationCollateral',
+      auditEntityId: id,
       requires: 'loans.view',
       downloadRequires: 'loans.view',
-    }];
+    }));
   });
   return [...documentItems, ...collateralItems];
 }

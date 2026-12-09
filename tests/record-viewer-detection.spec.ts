@@ -44,10 +44,10 @@ test('viewer only requests same-origin document URLs', () => {
     .toBe('https://cams.example.test/api/document/1?intent=download');
 });
 
-test('loan document uploads of the same type receive chronological client-side versions', () => {
+test('loan document viewer items preserve server-assigned version numbers', () => {
   const [newer, older] = createLoanViewerItems('application-1', [
-    { id: 'newer', documentType: 'Bank statement', fileName: 'statement-new.pdf', uploadedAt: '2026-12-09T10:00:00Z' },
-    { id: 'older', documentType: 'Bank statement', fileName: 'statement-old.pdf', uploadedAt: '2026-12-08T10:00:00Z' },
+    { id: 'newer', documentType: 'Bank statement', fileName: 'statement-new.pdf', version: 2 },
+    { id: 'older', documentType: 'Bank statement', fileName: 'statement-old.pdf', version: 1 },
   ], []);
 
   expect(newer).toMatchObject({ id: 'newer', version: 2 });

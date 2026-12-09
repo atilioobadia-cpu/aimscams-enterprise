@@ -801,6 +801,17 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<string>("DocumentFileName")
                         .HasColumnType("text");
 
+                    b.Property<string>("DocumentSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("DocumentUploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DocumentVersion")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
@@ -811,6 +822,54 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("LoanApplicationCollaterals");
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationCollateralDocumentVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CollateralId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("FileData")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CollateralId");
+
+                    b.HasIndex("InstitutionId", "CollateralId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("LoanApplicationCollateralDocumentVersions");
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationDocument", b =>
@@ -842,10 +901,20 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset>("UploadedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "ApplicationId");
 
                     b.ToTable("LoanApplicationDocuments");
                 });
@@ -4182,6 +4251,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasOne("Aimscams.Enterprise.Api.Access.LoanAccount", null)
                         .WithMany("Charges")
                         .HasForeignKey("LoanAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanApplicationCollateralDocumentVersion", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.LoanApplicationCollateral", null)
+                        .WithMany()
+                        .HasForeignKey("CollateralId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

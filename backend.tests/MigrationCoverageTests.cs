@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using System.Text;
 
 namespace Aimscams.Enterprise.Api.Tests;
 
@@ -45,6 +46,11 @@ public class MigrationCoverageTests
         Assert.Contains("ADD \"CorrelationId\"", script);
         Assert.Contains("IX_FinancialTransactions_InstitutionId_BranchId", script);
         Assert.Contains("IX_ImportBatches_InstitutionId_BranchId", script);
+        Assert.Contains("20261209043735_DocumentIntegrityAndCollateralRevisions", migrations);
+        Assert.Contains("ADD \"Sha256\"", script);
+        Assert.Contains("ADD \"DocumentVersion\"", script);
+        Assert.Contains("CREATE TABLE \"LoanApplicationCollateralDocumentVersions\"", script);
+        Assert.Contains("ROW_NUMBER() OVER", script);
         Assert.True(script.IndexOf("CREATE TABLE \"AuditEvents\"", StringComparison.Ordinal)
             < script.IndexOf("CREATE TABLE \"Clients\"", StringComparison.Ordinal));
         Assert.True(script.IndexOf("CREATE TABLE IF NOT EXISTS \"LoanAccounts\"", StringComparison.Ordinal)
@@ -129,5 +135,45 @@ public class MigrationCoverageTests
         Assert.Equal(64, audit.FindProperty(nameof(AuditEvent.EntityType))!.GetMaxLength());
         Assert.Equal(64, audit.FindProperty(nameof(AuditEvent.EntityId))!.GetMaxLength());
         Assert.Equal(128, audit.FindProperty(nameof(AuditEvent.CorrelationId))!.GetMaxLength());
+    }
+
+    [Fact]
+    public void Document_integrity_and_collateral_revision_data_are_persisted()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseNpgsql("Host=localhost;Database=synthetic;Username=synthetic;Password=synthetic")
+            .Options;
+        using var db = new EnterpriseDbContext(options);
+
+        var document = db.Model.FindEntityType(typeof(LoanApplicationDocument))!;
+        Assert.Equal(64, document.FindProperty(nameof(LoanApplicationDocument.Sha256))!.GetMaxLength());
+        Assert.Equal(1, document.FindProperty(nameof(LoanApplicationDocument.Version))!.GetDefaultValue());
+
+        var collateral = db.Model.FindEntityType(typeof(LoanApplicationCollateral))!;
+        Assert.Equal(64, collateral.FindProperty(nameof(LoanApplicationCollateral.DocumentSha256))!.GetMaxLength());
+
+        var revision = db.Model.FindEntityType(typeof(LoanApplicationCollateralDocumentVersion))!;
+        Assert.Contains(revision.GetIndexes(), index =>
+            index.IsUnique &&
+            index.Properties.Select(property => property.Name)
+                .SequenceEqual(new[]
+                {
+                    nameof(LoanApplicationCollateralDocumentVersion.InstitutionId),
+                    nameof(LoanApplicationCollateralDocumentVersion.CollateralId),
+                    nameof(LoanApplicationCollateralDocumentVersion.Version)
+                }));
+    }
+
+    [Fact]
+    public void Document_checksums_detect_changes_to_uploaded_bytes()
+    {
+        var original = Encoding.UTF8.GetBytes("synthetic financial document");
+        var changed = Encoding.UTF8.GetBytes("tampered financial document");
+        var checksum = DocumentIntegrity.ComputeSha256(original);
+
+        Assert.Equal(64, checksum.Length);
+        Assert.True(DocumentIntegrity.MatchesSha256(original, checksum));
+        Assert.False(DocumentIntegrity.MatchesSha256(changed, checksum));
+        Assert.False(DocumentIntegrity.MatchesSha256(original, "invalid"));
     }
 }

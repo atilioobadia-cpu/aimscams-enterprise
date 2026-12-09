@@ -2289,7 +2289,7 @@ app.MapGet("/api/access/loan-applications/{id:guid}/documents", async (HttpConte
     var docs = await db.LoanApplicationDocuments.AsNoTracking()
         .Where(d => d.ApplicationId == id && d.InstitutionId == user.InstitutionId)
         .OrderByDescending(d => d.UploadedAt)
-        .Select(d => new { d.Id, d.DocumentType, d.FileName, d.Comments, d.ContentType, d.UploadedAt })
+        .Select(d => new { d.Id, d.DocumentType, d.FileName, d.Comments, d.ContentType, d.UploadedAt, d.Version, d.Sha256 })
         .ToListAsync(cancellationToken);
     return Results.Ok(docs);
 }).RequireAuthorization();
@@ -2301,13 +2301,38 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents", async (HttpCont
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var app = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (app is null) return Results.NotFound();
+    input.DocumentType = NormalizeLoanDocumentType(input.DocumentType);
+    if (input.DocumentType.Length > 64) return Results.BadRequest(new { message = "Document type is too long." });
+    await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+    input.Version = await db.LoanApplicationDocuments
+        .Where(document => document.InstitutionId == user.InstitutionId &&
+            document.ApplicationId == id &&
+            document.DocumentType == input.DocumentType)
+        .Select(document => (int?)document.Version)
+        .MaxAsync(cancellationToken) ?? 0;
+    input.Version += 1;
+    input.Sha256 = input.FileData is { Length: > 0 }
+        ? DocumentIntegrity.ComputeSha256(input.FileData)
+        : null;
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
     input.ApplicationId = id;
     input.UploadedAt = DateTimeOffset.UtcNow;
     db.LoanApplicationDocuments.Add(input);
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-uploaded", "success", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", input.Id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
-    return Results.Created($"/api/access/loan-applications/{id}/documents/{input.Id}", input);
+    await transaction.CommitAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-applications/{id}/documents/{input.Id}", new
+    {
+        input.Id,
+        input.DocumentType,
+        input.FileName,
+        input.Comments,
+        input.ContentType,
+        input.UploadedAt,
+        input.Version,
+        input.Sha256
+    });
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2321,24 +2346,47 @@ app.MapPost("/api/access/loan-applications/{id:guid}/documents/upload", async (H
     var form = await context.Request.ReadFormAsync(cancellationToken);
     var file = form.Files.GetFile("file");
     if (file is null || file.Length == 0) return Results.BadRequest(new { message = "A file is required." });
+    var documentType = NormalizeLoanDocumentType(form["documentType"].ToString());
+    if (documentType.Length > 64) return Results.BadRequest(new { message = "Document type is too long." });
     using var ms = new MemoryStream();
     await file.CopyToAsync(ms, cancellationToken);
+    var fileData = ms.ToArray();
+    await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+    var version = await db.LoanApplicationDocuments
+        .Where(document => document.InstitutionId == user.InstitutionId &&
+            document.ApplicationId == id &&
+            document.DocumentType == documentType)
+        .Select(document => (int?)document.Version)
+        .MaxAsync(cancellationToken) ?? 0;
     var doc = new LoanApplicationDocument
     {
         Id = Guid.NewGuid(),
         InstitutionId = user.InstitutionId,
         ApplicationId = id,
-        DocumentType = form["documentType"].ToString(),
+        DocumentType = documentType,
         FileName = file.FileName,
         Comments = form["comments"].ToString(),
         ContentType = file.ContentType,
-        FileData = ms.ToArray(),
+        FileData = fileData,
         UploadedAt = DateTimeOffset.UtcNow,
+        Version = version + 1,
+        Sha256 = DocumentIntegrity.ComputeSha256(fileData),
     };
-    if (string.IsNullOrWhiteSpace(doc.DocumentType)) doc.DocumentType = "Document";
     db.LoanApplicationDocuments.Add(doc);
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-uploaded", "success", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", doc.Id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
-    return Results.Created($"/api/access/loan-applications/{id}/documents/{doc.Id}", new { doc.Id, doc.DocumentType, doc.FileName, doc.Comments, doc.UploadedAt });
+    await transaction.CommitAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-applications/{id}/documents/{doc.Id}", new
+    {
+        doc.Id,
+        doc.DocumentType,
+        doc.FileName,
+        doc.Comments,
+        doc.ContentType,
+        doc.UploadedAt,
+        doc.Version,
+        doc.Sha256
+    });
 }).RequireAuthorization().DisableAntiforgery();
 
 app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/download", async (HttpContext context, Guid id, Guid docId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2346,14 +2394,24 @@ app.MapGet("/api/access/loan-applications/{id:guid}/documents/{docId:guid}/downl
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var doc = await db.LoanApplicationDocuments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id && d.InstitutionId == user.InstitutionId, cancellationToken);
+    var doc = await db.LoanApplicationDocuments.FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id && d.InstitutionId == user.InstitutionId, cancellationToken);
     if (doc is null || doc.FileData is null) return Results.NotFound();
     var auditAction = string.Equals(context.Request.Query["intent"], "download", StringComparison.OrdinalIgnoreCase)
         ? "document-downloaded"
         : "document-viewed";
+    var actualSha256 = DocumentIntegrity.ComputeSha256(doc.FileData);
+    if (doc.Sha256 is not null && !DocumentIntegrity.MatchesSha256(doc.FileData, doc.Sha256))
+    {
+        db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-integrity-failure", "failure", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", docId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Conflict(new { message = "Document integrity verification failed." });
+    }
+    doc.Sha256 ??= actualSha256;
     db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, auditAction, "success", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", docId.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     context.Response.Headers.CacheControl = "no-store";
+    context.Response.Headers["X-Document-SHA256"] = doc.Sha256;
+    context.Response.Headers["X-Document-Version"] = doc.Version.ToString(System.Globalization.CultureInfo.InvariantCulture);
     return Results.File(doc.FileData, doc.ContentType ?? "application/octet-stream", doc.FileName);
 }).RequireAuthorization();
 
@@ -2365,6 +2423,7 @@ app.MapDelete("/api/access/loan-applications/{id:guid}/documents/{docId:guid}", 
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var doc = await db.LoanApplicationDocuments.FirstOrDefaultAsync(d => d.Id == docId && d.ApplicationId == id && d.InstitutionId == user.InstitutionId, cancellationToken);
     if (doc is null) return Results.NotFound();
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-deleted", "success", "database", DateTimeOffset.UtcNow, "LoanApplicationDocument", docId.ToString()));
     db.LoanApplicationDocuments.Remove(doc);
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
@@ -2463,11 +2522,82 @@ app.MapGet("/api/access/loan-applications/{id:guid}/collaterals", async (HttpCon
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var app = await db.LoanApplications.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (app is null) return Results.NotFound();
-    var list = await db.LoanApplicationCollaterals.AsNoTracking()
+    var collaterals = await db.LoanApplicationCollaterals.AsNoTracking()
         .Where(c => c.ApplicationId == id && c.InstitutionId == user.InstitutionId)
-        .Select(c => new { c.Id, c.AssetName, c.Type, c.CurrentValuation, c.BlockAmount, c.Comment, c.Document, c.DocumentFileName, c.DocumentContentType })
+        .Select(c => new
+        {
+            c.Id,
+            c.AssetName,
+            c.Type,
+            c.CurrentValuation,
+            c.BlockAmount,
+            c.Comment,
+            c.Document,
+            c.DocumentFileName,
+            c.DocumentContentType,
+            c.DocumentVersion,
+            c.DocumentSha256,
+            c.DocumentUploadedAt,
+            HasDocument = c.DocumentData != null
+        })
         .ToListAsync(cancellationToken);
-    return Results.Ok(list);
+    var collateralIds = collaterals.Select(collateral => collateral.Id).ToArray();
+    var history = await db.LoanApplicationCollateralDocumentVersions.AsNoTracking()
+        .Where(version => version.InstitutionId == user.InstitutionId &&
+            version.ApplicationId == id &&
+            collateralIds.Contains(version.CollateralId))
+        .Select(version => new
+        {
+            version.CollateralId,
+            version.Version,
+            version.FileName,
+            version.ContentType,
+            version.Sha256,
+            version.UploadedAt
+        })
+        .ToListAsync(cancellationToken);
+    var historyByCollateral = history
+        .GroupBy(version => version.CollateralId)
+        .ToDictionary(
+            group => group.Key,
+            group => group.Select(version => new LoanApplicationCollateralDocumentVersionSummary(
+                version.Version,
+                version.FileName,
+                version.ContentType,
+                version.Sha256,
+                version.UploadedAt,
+                false)).ToList());
+    var response = collaterals.Select(collateral =>
+    {
+        var versions = historyByCollateral.GetValueOrDefault(collateral.Id) ?? [];
+        if (collateral.HasDocument)
+        {
+            versions.Add(new LoanApplicationCollateralDocumentVersionSummary(
+                collateral.DocumentVersion,
+                collateral.DocumentFileName ?? "document",
+                collateral.DocumentContentType,
+                collateral.DocumentSha256,
+                collateral.DocumentUploadedAt,
+                true));
+        }
+        return new
+        {
+            collateral.Id,
+            collateral.AssetName,
+            collateral.Type,
+            collateral.CurrentValuation,
+            collateral.BlockAmount,
+            collateral.Comment,
+            collateral.Document,
+            collateral.DocumentFileName,
+            collateral.DocumentContentType,
+            collateral.DocumentVersion,
+            collateral.DocumentSha256,
+            collateral.DocumentUploadedAt,
+            documentVersions = versions.OrderByDescending(version => version.Version).ToArray()
+        };
+    }).ToArray();
+    return Results.Ok(response);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-applications/{id:guid}/collaterals", async (HttpContext context, Guid id, [FromBody] LoanApplicationCollateral input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2480,6 +2610,12 @@ app.MapPost("/api/access/loan-applications/{id:guid}/collaterals", async (HttpCo
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
     input.ApplicationId = id;
+    input.DocumentVersion = 1;
+    if (input.DocumentData is { Length: > 0 } documentData)
+    {
+        input.DocumentSha256 = DocumentIntegrity.ComputeSha256(documentData);
+        input.DocumentUploadedAt = DateTimeOffset.UtcNow;
+    }
     db.LoanApplicationCollaterals.Add(input);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/access/loan-applications/{id}/collaterals/{input.Id}", input);
@@ -2492,6 +2628,7 @@ app.MapDelete("/api/access/loan-applications/{id:guid}/collaterals/{collateralId
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var collateral = await db.LoanApplicationCollaterals.FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
     if (collateral is null) return Results.NotFound();
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "collateral-document-deleted", "success", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateralId.ToString()));
     db.LoanApplicationCollaterals.Remove(collateral);
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
@@ -2520,6 +2657,7 @@ app.MapPost("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:g
     if (user is null) user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
     var collateral = await db.LoanApplicationCollaterals.FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
     if (collateral is null) return Results.NotFound();
     var form = await context.Request.ReadFormAsync(cancellationToken);
@@ -2527,12 +2665,52 @@ app.MapPost("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:g
     if (file is null || file.Length == 0) return Results.BadRequest(new { message = "A file is required." });
     using var ms = new MemoryStream();
     await file.CopyToAsync(ms, cancellationToken);
+    var fileData = ms.ToArray();
+    if (collateral.DocumentData is { Length: > 0 } previousFile)
+    {
+        var previousVersion = Math.Max(collateral.DocumentVersion, 1);
+        var previousHash = collateral.DocumentSha256 ?? DocumentIntegrity.ComputeSha256(previousFile);
+        var previousRevisionExists = await db.LoanApplicationCollateralDocumentVersions
+            .AnyAsync(version => version.CollateralId == collateral.Id && version.Version == previousVersion, cancellationToken);
+        if (!previousRevisionExists)
+        {
+            db.LoanApplicationCollateralDocumentVersions.Add(new LoanApplicationCollateralDocumentVersion
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = collateral.InstitutionId,
+                ApplicationId = collateral.ApplicationId,
+                CollateralId = collateral.Id,
+                Version = previousVersion,
+                FileName = collateral.DocumentFileName ?? collateral.Document ?? "document",
+                ContentType = collateral.DocumentContentType,
+                FileData = previousFile,
+                Sha256 = previousHash,
+                UploadedAt = collateral.DocumentUploadedAt ?? DateTimeOffset.UtcNow,
+            });
+        }
+        collateral.DocumentVersion = previousVersion + 1;
+    }
+    else
+    {
+        collateral.DocumentVersion = Math.Max(collateral.DocumentVersion, 1);
+    }
     collateral.DocumentFileName = file.FileName;
     collateral.DocumentContentType = file.ContentType;
-    collateral.DocumentData = ms.ToArray();
+    collateral.DocumentData = fileData;
+    collateral.DocumentSha256 = DocumentIntegrity.ComputeSha256(fileData);
+    collateral.DocumentUploadedAt = DateTimeOffset.UtcNow;
     if (string.IsNullOrWhiteSpace(collateral.Document)) collateral.Document = file.FileName;
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-version-uploaded", "success", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateral.Id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
-    return Results.Ok(new { collateral.Id, collateral.DocumentFileName, collateral.Document });
+    await transaction.CommitAsync(cancellationToken);
+    return Results.Ok(new
+    {
+        collateral.Id,
+        collateral.DocumentFileName,
+        collateral.Document,
+        collateral.DocumentVersion,
+        collateral.DocumentSha256
+    });
 }).RequireAuthorization().DisableAntiforgery();
 
 app.MapGet("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:guid}/document/download", async (HttpContext context, Guid id, Guid collateralId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2540,15 +2718,69 @@ app.MapGet("/api/access/loan-applications/{id:guid}/collaterals/{collateralId:gu
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var collateral = await db.LoanApplicationCollaterals.AsNoTracking().FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
-    if (collateral is null || collateral.DocumentData is null) return Results.NotFound();
+    var collateral = await db.LoanApplicationCollaterals.FirstOrDefaultAsync(c => c.Id == collateralId && c.ApplicationId == id && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (collateral is null) return Results.NotFound();
+    var requestedVersion = context.Request.Query["version"];
+    var version = collateral.DocumentVersion;
+    if (requestedVersion.Count > 0)
+    {
+        if (!int.TryParse(requestedVersion.ToString(), out var parsedVersion) || parsedVersion < 1)
+        {
+            return Results.BadRequest(new { message = "Document version is invalid." });
+        }
+        version = parsedVersion;
+    }
+    byte[]? fileData;
+    string? contentType;
+    string fileName;
+    string? expectedSha256;
+    DateTimeOffset? uploadedAt;
+    if (version == collateral.DocumentVersion)
+    {
+        fileData = collateral.DocumentData;
+        contentType = collateral.DocumentContentType;
+        fileName = collateral.DocumentFileName ?? "document";
+        expectedSha256 = collateral.DocumentSha256;
+        uploadedAt = collateral.DocumentUploadedAt;
+    }
+    else
+    {
+        var revision = await db.LoanApplicationCollateralDocumentVersions.FirstOrDefaultAsync(
+            item => item.CollateralId == collateralId &&
+                item.ApplicationId == id &&
+                item.InstitutionId == user.InstitutionId &&
+                item.Version == version,
+            cancellationToken);
+        if (revision is null) return Results.NotFound();
+        fileData = revision.FileData;
+        contentType = revision.ContentType;
+        fileName = revision.FileName;
+        expectedSha256 = revision.Sha256;
+        uploadedAt = revision.UploadedAt;
+    }
+    if (fileData is null) return Results.NotFound();
+    var actualSha256 = DocumentIntegrity.ComputeSha256(fileData);
+    if (expectedSha256 is not null && !DocumentIntegrity.MatchesSha256(fileData, expectedSha256))
+    {
+        db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "document-integrity-failure", "failure", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateralId.ToString()));
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.Conflict(new { message = "Document integrity verification failed." });
+    }
+    if (expectedSha256 is null && version == collateral.DocumentVersion)
+    {
+        collateral.DocumentSha256 = actualSha256;
+        expectedSha256 = actualSha256;
+    }
     var auditAction = string.Equals(context.Request.Query["intent"], "download", StringComparison.OrdinalIgnoreCase)
         ? "document-downloaded"
         : "document-viewed";
     db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, auditAction, "success", "database", DateTimeOffset.UtcNow, "LoanApplicationCollateral", collateralId.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     context.Response.Headers.CacheControl = "no-store";
-    return Results.File(collateral.DocumentData, collateral.DocumentContentType ?? "application/octet-stream", collateral.DocumentFileName ?? "document");
+    context.Response.Headers["X-Document-SHA256"] = expectedSha256 ?? actualSha256;
+    context.Response.Headers["X-Document-Version"] = version.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    context.Response.Headers["X-Document-UploadedAt"] = uploadedAt?.ToString("O", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    return Results.File(fileData, contentType ?? "application/octet-stream", fileName);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/document-audit", async (HttpContext context, [FromBody] DocumentAuditRequest input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -3579,6 +3811,12 @@ static bool HasRequiredAssurance(ClaimsPrincipal user, bool allowPasswordOnly) =
     user.Identity is ClaimsIdentity { IsAuthenticated: true } identity &&
     (identity.HasClaim("amr", "mfa") ||
      (allowPasswordOnly && identity.HasClaim("amr", "pwd")));
+
+static string NormalizeLoanDocumentType(string? documentType)
+{
+    var normalized = documentType?.Trim();
+    return string.IsNullOrWhiteSpace(normalized) ? "Document" : normalized;
+}
 
 static async Task<StaffUser?> ResolveAuthorizedUserAsync(
     HttpContext context,
