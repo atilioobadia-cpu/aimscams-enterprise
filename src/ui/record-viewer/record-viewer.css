@@ -2,9 +2,10 @@
 /* Universal record and document viewer. Uses the shared modal shell so the
    header, black title box, logo and footer match the rest of the product. */
 
-.record-viewer-dialog {
-  width: min(86vw, 1160px);
-  height: min(88vh, 920px);
+.client-preview-dialog.record-viewer-dialog {
+  width: 920px;
+  max-width: calc(100vw - 24px);
+  height: 760px;
   max-height: calc(100dvh - 24px);
 }
 .record-viewer-dialog.is-fullscreen {
