@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
+﻿// biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { clearCsrfToken, csrfHeaders } from '../api/csrf';
@@ -9,6 +9,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
+import { DetailSections } from '../ui/DetailSections';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
@@ -279,7 +280,7 @@ function ProductRecordDialog<T extends ProductRow>({
       footer={formMode ? (
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
-          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Save'}</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Savingâ€¦' : creating ? 'Create' : 'Save'}</ActionButton>
         </>
       ) : (
         <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
@@ -368,14 +369,13 @@ function ProductRecordDialog<T extends ProductRow>({
           {groups.map(([section, sectionFields]) => (
             <fieldset className="product-detail-section" key={section || 'details'}>
               {section && <legend>{section}</legend>}
-              <dl className="resource-details">
-                {sectionFields.map((field) => (
-                  <div key={field.key}>
-                    <dt>{field.label}</dt>
-                    <dd>{field.kind === 'date' ? dateValue(state.record[field.key]) : displayValue(state.record[field.key])}</dd>
-                  </div>
-                ))}
-              </dl>
+               <DetailSections sections={[{
+                  title: '',
+                  fields: sectionFields.map((field) => ({
+                   label: field.label,
+                   value: field.kind === 'date' ? dateValue(state.record[field.key]) : displayValue(state.record[field.key]),
+                 })),
+               }]} />
             </fieldset>
           ))}
         </div>
@@ -424,7 +424,7 @@ function ChargeEditorDialog({
       footer={formMode ? (
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
-          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || !canSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || !canSave}>{saving ? 'Savingâ€¦' : creating ? 'Create' : 'Update'}</ActionButton>
         </>
       ) : (
         <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
@@ -454,8 +454,8 @@ function ChargeEditorDialog({
                 onChange={(value) => setDraft((current) => ({ ...current, loanProductId: value }))}
                 disabled={options.productsLoading || options.productsUnavailable}
                 filterOnly={!options.productsLoading && options.productOptions.length === 0}
-                emptyMessage={options.productsLoading ? 'Loading…' : options.productsUnavailable ? 'Unavailable' : 'No products'}
-                placeholder={options.productsLoading ? 'Loading…' : 'Select a loan product'}
+                emptyMessage={options.productsLoading ? 'Loadingâ€¦' : options.productsUnavailable ? 'Unavailable' : 'No products'}
+                placeholder={options.productsLoading ? 'Loadingâ€¦' : 'Select a loan product'}
               />
             </div>}
             <div className="product-form-field">
@@ -490,7 +490,7 @@ function ChargeEditorDialog({
                 fallbackLabel={draft.generalLedgerCode}
                 disabled
                 filterOnly={!options.ledgersLoading && (options.ledgersUnavailable || options.ledgerOptions.length === 0)}
-                emptyMessage={options.ledgersLoading ? 'Loading…' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
+                emptyMessage={options.ledgersLoading ? 'Loadingâ€¦' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
                 placeholder="Unavailable"
               />
               <small>Ledger assignment is not available for charges.</small>
@@ -507,7 +507,7 @@ function ChargeEditorDialog({
                 fallbackLabel={draft.taxRates}
                 disabled
                 filterOnly={!options.taxRatesLoading && (options.taxRatesUnavailable || options.taxRateOptions.length === 0)}
-                emptyMessage={options.taxRatesLoading ? 'Loading…' : options.taxRatesUnavailable ? 'Unavailable' : 'No options'}
+                emptyMessage={options.taxRatesLoading ? 'Loadingâ€¦' : options.taxRatesUnavailable ? 'Unavailable' : 'No options'}
                 placeholder="Unavailable"
               />
               <small>Tax assignment is not available for charges.</small>
@@ -694,7 +694,7 @@ function ProductListPanel<T extends ProductRow>({
       {register.error ? (
         <ErrorState message={register.error} onRetry={() => void register.reload()} />
       ) : register.loading ? (
-        <LoadingState label={`Loading ${searchLabel}…`} />
+        <LoadingState label={`Loading ${searchLabel}â€¦`} />
       ) : (
         <DataGrid
           caption={searchLabel}
@@ -722,7 +722,7 @@ function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermiss
   const [viewing, setViewing] = useState<RecordDialogState<any> | null>(null);
   const columns: Column<any>[] = [
     { key: 'name', header: 'Name', render: (product) => displayValue(product.name) },
-    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% ${product.interestRateType}${product.interestRatePeriod ? ` per ${product.interestRatePeriod}` : ' · Period not configured'}` },
+    { key: 'interestRate', header: 'Interest rate', render: (product) => product.interestRate == null || !product.interestRateType ? 'N/A' : `${product.interestRate}% ${product.interestRateType}${product.interestRatePeriod ? ` per ${product.interestRatePeriod}` : ' Â· Period not configured'}` },
     { key: 'minimumLoanAmount', header: 'Loan amount', render: (product) => `${money(product.minimumLoanAmount)} to ${money(product.maximumLoanAmount)}` },
     { key: 'tenureMin', header: 'Tenure', render: (product) => product.tenureMin == null || product.tenureMax == null || !product.tenureUnit ? 'N/A' : `${product.tenureUnit} ${product.tenureMin} to ${product.tenureMax}` },
     { key: 'status', header: 'Status', render: (product) => displayValue(product.status) },
@@ -982,7 +982,7 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
         if (controller.signal.aborted) return;
         setLedgerOptions(ledgers
           .filter((ledger, index, all) => ledger.code.trim() !== '' && all.findIndex((candidate) => candidate.code === ledger.code) === index)
-          .map((ledger) => ({ value: ledger.code, label: `${ledger.code} · ${ledger.name}` })));
+          .map((ledger) => ({ value: ledger.code, label: `${ledger.code} Â· ${ledger.name}` })));
       })
       .catch(() => {
         if (!controller.signal.aborted) setLedgersUnavailable(true);
@@ -996,7 +996,7 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
         if (controller.signal.aborted) return;
         setTaxRateOptions(rates
           .filter((rate, index, all) => rate.code.trim() !== '' && all.findIndex((candidate) => candidate.code === rate.code) === index)
-          .map((rate) => ({ value: rate.code, label: `${rate.code} · ${rate.name}` })));
+          .map((rate) => ({ value: rate.code, label: `${rate.code} Â· ${rate.name}` })));
       })
       .catch(() => {
         if (!controller.signal.aborted) setTaxRatesUnavailable(true);
@@ -1146,7 +1146,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
         onClose={() => { if (!saving) setPending(null); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton>
+          <ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deletingâ€¦' : 'Delete'}</ActionButton>
         </>}
       >
         <p>Delete {pending?.name}? Existing references may prevent deletion.</p>

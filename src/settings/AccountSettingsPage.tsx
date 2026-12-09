@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
+import { DetailSections } from '../ui/DetailSections';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { getOrganisationSettings, getOnlineCollectionSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings } from './account';
@@ -97,31 +98,21 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
   return (
     <div className="settings-general-body">
       {!organisation && <p role="status">Organisation settings are unavailable. These fields are read-only and cannot be configured here yet.</p>}
-      <dl className="settings-general-info-grid">
-        {rows.map(([label, value]) => (
-          <div key={label} className="settings-general-info-item">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <DetailSections sections={[{
+        title: 'Organisation settings',
+        fields: rows.map(([label, value]) => ({ label, value })),
+      }]} />
 
       {organisation && <section className="settings-general-collections" aria-labelledby="online-collections-heading">
         <h2 id="online-collections-heading">Online collections</h2>
-        <dl className="settings-general-collection-grid">
-          <div className="settings-general-info-item">
-            <dt>Preferred savings product</dt>
-            <dd>{onlineCollection?.preferredSavingProductName || 'Not configured'}</dd>
-          </div>
-          <div className="settings-general-info-item">
-            <dt>Default routing</dt>
-            <dd>Loan first, then savings</dd>
-          </div>
-          <div className="settings-general-info-item">
-            <dt>Unmatched payment reference</dt>
-            <dd>Need Attention</dd>
-          </div>
-        </dl>
+        <DetailSections sections={[{
+          title: 'Online collections',
+          fields: [
+            { label: 'Preferred savings product', value: onlineCollection?.preferredSavingProductName || 'Not configured' },
+            { label: 'Default routing', value: 'Loan first, then savings' },
+            { label: 'Unmatched payment reference', value: 'Need Attention' },
+          ],
+        }]} />
         <p>Payments with a non-account reference use the preferred product; if no matching account exists, they go to Need Attention.</p>
       </section>}
     </div>
