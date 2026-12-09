@@ -1111,16 +1111,23 @@
 }
 .record-viewer-record,
 .record-viewer-report {
-  background: transparent;
+  background: var(--color-surface);
 }
 .record-viewer-section {
-  background: transparent;
+  background: var(--color-surface);
 }
 .record-viewer-meta,
 .record-viewer-fields {
-  background: transparent;
+  background: var(--color-surface);
 }
 .record-viewer-meta dd,
 .record-viewer-fields dd {
-  background: transparent;
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  -webkit-line-clamp: unset;
+  display: block;
+}
 }
