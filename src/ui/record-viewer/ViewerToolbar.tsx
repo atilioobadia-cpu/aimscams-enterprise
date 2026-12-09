@@ -61,7 +61,7 @@ type ViewerToolbarProps = {
 
 const FIT_LABEL: Record<ViewerFitMode, string> = {
   width: 'Fit width',
-  page: 'Fit page',
+  page: 'Single page',
   actual: 'Actual size',
 };
 
@@ -79,7 +79,63 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
 
   return (
     <div className="record-viewer-toolbar" role="toolbar" aria-label="Document controls">
-      <div className="record-viewer-toolbar-group">
+      <div className="record-viewer-toolbar-group record-viewer-toolbar-primary">
+        <button type="button" className="record-viewer-tool record-viewer-tool-labeled" onClick={onPrint} disabled={disabled || !canPrint} aria-label="Print" title="Print">
+          <Printer size={16} /> <span>Print</span>
+        </button>
+        <button type="button" className="record-viewer-tool record-viewer-tool-labeled" onClick={onDownload} disabled={!canDownload} aria-label={downloadLabel === 'Download original' ? 'Save original document' : 'Save copy'} title={downloadLabel}>
+          <Download size={16} /> <span>{downloadLabel === 'Download original' ? 'Save' : 'Save copy'}</span>
+        </button>
+        {showPagination && (
+          <span className="record-viewer-pager">
+            <button type="button" onClick={() => onPageChange(page - 1)} disabled={disabled || page <= 1} aria-label="Previous page" title="Previous page"><ChevronLeft size={16} /></button>
+            <span className="record-viewer-page-label">
+              <span>Page</span>
+              <input
+                type="number"
+                min={1}
+                max={pageCount}
+                value={page}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  if (Number.isFinite(next)) onPageChange(Math.min(pageCount, Math.max(1, Math.trunc(next))));
+                }}
+                aria-label="Page number"
+                disabled={disabled}
+              />
+              <span>of {pageCount}</span>
+            </span>
+            <button type="button" onClick={() => onPageChange(page + 1)} disabled={disabled || page >= pageCount} aria-label="Next page" title="Next page"><ChevronRight size={16} /></button>
+          </span>
+        )}
+
+        {showZoom && (
+          <span className="record-viewer-zoom">
+            <button type="button" onClick={() => onZoomChange(clampedZoom(zoom - 0.1))} disabled={disabled || zoom <= 0.25} aria-label="Zoom out" title="Zoom out"><ZoomOut size={16} /></button>
+            <button type="button" className="record-viewer-zoom-value" onClick={() => onZoomChange(1)} title="Reset zoom" aria-label={`Reset zoom, currently ${zoomPercent} percent`}>{zoomPercent}%</button>
+            <button type="button" onClick={() => onZoomChange(clampedZoom(zoom + 0.1))} disabled={disabled || zoom >= 4} aria-label="Zoom in" title="Zoom in"><ZoomIn size={16} /></button>
+            {showFit && (
+              <select
+                value={fitMode}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === 'width' || value === 'page' || value === 'actual') onFitModeChange(value);
+                }}
+                aria-label="Page layout"
+                disabled={disabled}
+              >
+                <option value="width">Fit width</option>
+                <option value="page">Single page</option>
+                <option value="actual">Actual size</option>
+              </select>
+            )}
+            <span className="record-viewer-visually-hidden">{FIT_LABEL[fitMode]}</span>
+          </span>
+        )}
+
+      </div>
+
+      <div className="record-viewer-toolbar-group record-viewer-toolbar-secondary">
         {hasNav && (
           <button
             type="button"
@@ -121,55 +177,6 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
             )}
           </div>
         )}
-      </div>
-
-      <div className="record-viewer-toolbar-group">
-        {showPagination && (
-          <span className="record-viewer-pager">
-            <button type="button" onClick={() => onPageChange(page - 1)} disabled={disabled || page <= 1} aria-label="Previous page" title="Previous page"><ChevronLeft size={16} /></button>
-            <span className="record-viewer-page-label">
-              <input
-                type="number"
-                min={1}
-                max={pageCount}
-                value={page}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  if (Number.isFinite(next)) onPageChange(Math.min(pageCount, Math.max(1, Math.trunc(next))));
-                }}
-                aria-label="Page number"
-                disabled={disabled}
-              />
-              <span>/ {pageCount}</span>
-            </span>
-            <button type="button" onClick={() => onPageChange(page + 1)} disabled={disabled || page >= pageCount} aria-label="Next page" title="Next page"><ChevronRight size={16} /></button>
-          </span>
-        )}
-
-        {showZoom && (
-          <span className="record-viewer-zoom">
-            <button type="button" onClick={() => onZoomChange(clampedZoom(zoom - 0.1))} disabled={disabled || zoom <= 0.25} aria-label="Zoom out" title="Zoom out"><ZoomOut size={16} /></button>
-            <button type="button" className="record-viewer-zoom-value" onClick={() => onZoomChange(1)} title="Reset zoom" aria-label={`Reset zoom, currently ${zoomPercent} percent`}>{zoomPercent}%</button>
-            <button type="button" onClick={() => onZoomChange(clampedZoom(zoom + 0.1))} disabled={disabled || zoom >= 4} aria-label="Zoom in" title="Zoom in"><ZoomIn size={16} /></button>
-            {showFit && (
-              <select
-                value={fitMode}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (value === 'width' || value === 'page' || value === 'actual') onFitModeChange(value);
-                }}
-                aria-label="Page layout"
-                disabled={disabled}
-              >
-                <option value="width">Fit width</option>
-                <option value="page">Fit page</option>
-                <option value="actual">Actual size</option>
-              </select>
-            )}
-            <span className="record-viewer-visually-hidden">{FIT_LABEL[fitMode]}</span>
-          </span>
-        )}
-
         {showRotate && (
           <span className="record-viewer-rotate">
             <button type="button" onClick={() => onRotate(-90)} disabled={disabled} aria-label="Rotate left" title="Rotate left"><RotateCcw size={16} /></button>
@@ -177,13 +184,10 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
             {rotation % 360 !== 0 && <span className="record-viewer-rotation-value">{((rotation % 360) + 360) % 360}°</span>}
           </span>
         )}
-      </div>
-
-      <div className="record-viewer-toolbar-group record-viewer-toolbar-end">
         <button type="button" className={`record-viewer-tool${infoOpen ? ' is-active' : ''}`} onClick={onToggleInfo} disabled={!canInfo} aria-pressed={infoOpen} aria-label="Document details" title="Document details"><Info size={16} /></button>
-        <button type="button" className="record-viewer-tool" onClick={onPrint} disabled={disabled || !canPrint} aria-label="Print" title="Print"><Printer size={16} /></button>
-        <button type="button" className="record-viewer-tool" onClick={onExport} disabled={disabled || !canExport} aria-label="Export" title="Export"><FileDown size={16} /></button>
-        <button type="button" className="record-viewer-tool" onClick={onDownload} disabled={!canDownload} aria-label={downloadLabel} title={downloadLabel}><Download size={16} /></button>
+        <button type="button" className="record-viewer-tool record-viewer-tool-labeled record-viewer-export" onClick={onExport} disabled={disabled || !canExport} aria-label="Export" title="Export">
+          <FileDown size={16} /> <span>Export</span>
+        </button>
         <button type="button" className="record-viewer-tool" onClick={onToggleFullscreen} aria-pressed={fullscreen} aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title={fullscreen ? 'Exit full screen' : 'Full screen'}>
           {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
         </button>

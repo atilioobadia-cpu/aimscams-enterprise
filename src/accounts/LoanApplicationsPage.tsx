@@ -19,7 +19,7 @@ import { Modal } from '../ui/Modal';
 import { notify } from '../ui/notify';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
-import { createLoanViewerItems } from './loanDocumentViewerItems';
+import { createLoanViewerItems, type LoanCollateralDocumentVersionRow } from './loanDocumentViewerItems';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -192,7 +192,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [collateralDocumentFileName, setCollateralDocumentFileName] = useState('');
   const [collateralDocumentFile, setCollateralDocumentFile] = useState<File | null>(null);
   const [collateralDocumentInputKey, setCollateralDocumentInputKey] = useState(0);
-  const [collaterals, setCollaterals] = useState<Array<{ id?: string; assetName: string; type: string; currentValuation: string; blockAmount: string; comment: string; document: string; documentFileName?: string; documentContentType?: string | null; documentSizeBytes?: number; documentSha256?: string | null; documentVersion?: number | null; documentFile?: File | null }>>([]);
+  const [collaterals, setCollaterals] = useState<Array<{ id?: string; assetName: string; type: string; currentValuation: string; blockAmount: string; comment: string; document: string; documentFileName?: string; documentContentType?: string | null; documentSizeBytes?: number; documentSha256?: string | null; documentVersion?: number | null; documentUploadedAt?: string | null; documentVersions?: LoanCollateralDocumentVersionRow[]; documentFile?: File | null }>>([]);
   const [loanDocType, setLoanDocType] = useState('');
   const [loanDocuments, setLoanDocuments] = useState<LoanDocumentRow[]>([]);
   const [viewerItems, setViewerItems] = useState<ViewerItem[]>([]);
@@ -417,7 +417,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           }));
         }
         if (collateralRes?.ok) {
-          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string; id?: string; documentFileName?: string; documentContentType?: string | null; documentSizeBytes?: number; documentSha256?: string | null; documentVersion?: number | null }>;
+          const savedCollaterals = await collateralRes.json() as Array<{ assetName?: string; type?: string; currentValuation?: number; blockAmount?: number; comment?: string; document?: string; id?: string; documentFileName?: string; documentContentType?: string | null; documentSizeBytes?: number; documentSha256?: string | null; documentVersion?: number | null; documentUploadedAt?: string | null; documentVersions?: LoanCollateralDocumentVersionRow[] }>;
           const collateral = savedCollaterals[0];
           if (collateral) {
             setCollateralOther(true);
@@ -442,6 +442,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               documentSizeBytes: c.documentSizeBytes,
               documentSha256: c.documentSha256,
               documentVersion: c.documentVersion,
+              documentUploadedAt: c.documentUploadedAt,
+              documentVersions: c.documentVersions,
               documentFile: null,
             })));
           } else if (d.hasCollateral || d.HasCollateral) {
@@ -729,7 +731,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   }
 
   function viewWizardCollateralDocument(collateralId: string) {
-    openWizardAttachment(`collateral-${collateralId}`);
+    const collateral = collaterals.find((item) => item.id === collateralId);
+    openWizardAttachment(`collateral-${collateralId}-version-${collateral?.documentVersion ?? 1}`);
   }
 
   async function downloadWizardCollateralDocument(collateralId: string, fileName: string) {

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { mockSignedIn } from './helpers/session';
+import { docxFixture, pdfFixture, xlsxFixture } from './helpers/record-viewer-files';
 
 const application = {
   id: 'application-edit-1',
@@ -148,10 +149,82 @@ test('stored loan documents open in the reusable viewer without a new browser ta
   expect(viewerBounds?.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const imageBounds = await viewer.getByRole('img', { name: 'income.svg' }).boundingBox();
-  expect(imageBounds?.width).toBeGreaterThan(200);
+  expect(imageBounds?.width).toBeGreaterThan(0);
+  await expect(viewer.getByLabel('Page layout')).toHaveValue('actual');
   const downloadPromise = page.waitForEvent('download');
-  await viewer.getByRole('button', { name: 'Download original' }).click();
+  await viewer.getByRole('button', { name: 'Save original document' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('income.svg');
   expect(page.context().pages()).toHaveLength(1);
+});
+
+test('viewer renders PDF, Word, and Excel files and prints all PDF pages', async ({ page }) => {
+  await mockSignedIn(page);
+  await mockLoanApplicationApis(page);
+  const applicationBase = '/api/access/loan-applications/application-edit-1';
+  const pdf = pdfFixture(['Loan terms first page', 'Loan terms second page']);
+  const word = docxFixture('Facility letter preview text');
+  const spreadsheet = xlsxFixture();
+
+  await page.addInitScript(() => {
+    window.print = () => {
+      document.documentElement.dataset.printPageCount = String(
+        document.querySelectorAll('.record-viewer-pdf-print-page').length,
+      );
+      window.dispatchEvent(new Event('afterprint'));
+    };
+  });
+  await page.route((url) => url.pathname === `${applicationBase}/documents`, (route) => route.fulfill({
+    json: [
+      { id: 'pdf-document', documentType: 'Loan terms', fileName: 'loan-terms.pdf', contentType: 'application/pdf', uploadedAt: '2026-12-09T08:00:00Z', version: 1 },
+      { id: 'word-document', documentType: 'Facility letter', fileName: 'facility-letter.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', uploadedAt: '2026-12-09T08:01:00Z', version: 1 },
+      { id: 'excel-document', documentType: 'Repayment schedule', fileName: 'repayment-schedule.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', uploadedAt: '2026-12-09T08:02:00Z', version: 1 },
+    ],
+  }));
+  await page.route((url) => url.pathname === `${applicationBase}/documents/pdf-document/download`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/pdf',
+    body: pdf,
+  }));
+  await page.route((url) => url.pathname === `${applicationBase}/documents/word-document/download`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    body: word,
+  }));
+  await page.route((url) => url.pathname === `${applicationBase}/documents/excel-document/download`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    body: spreadsheet,
+  }));
+  await page.route((url) => url.pathname === `${applicationBase}/guarantors`, (route) => route.fulfill({ json: [] }));
+  await page.route((url) => url.pathname === `${applicationBase}/collaterals`, (route) => route.fulfill({ json: [] }));
+  await page.route((url) => url.pathname === '/api/access/document-audit', (route) => route.fulfill({ status: 204 }));
+
+  await page.goto('/account/loan-application');
+  await page.getByRole('row').filter({ hasText: 'Alpha Associates' }).getByRole('cell', { name: 'Alpha Associates', exact: true }).click();
+  const detail = page.locator('dialog.client-detail-dialog');
+  await detail.getByRole('button', { name: 'Documents', exact: true }).click();
+  const row = detail.getByRole('row').filter({ hasText: 'loan-terms.pdf' });
+  await row.getByRole('button', { name: 'Document actions' }).first().click();
+  await page.getByRole('menuitem', { name: 'View' }).click();
+
+  const viewer = page.locator('dialog.record-viewer-dialog');
+  await expect(viewer.locator('.record-viewer-pdf canvas')).toBeVisible();
+  await expect.poll(() => viewer.locator('.record-viewer-pdf canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width))
+    .toBeGreaterThan(0);
+  await expect(viewer.getByRole('spinbutton', { name: 'Page number' })).toHaveValue('1');
+  await expect(viewer.getByRole('button', { name: 'Save original document' })).toContainText('Save');
+  await expect(viewer.getByLabel('Page layout')).toHaveValue('actual');
+  const search = viewer.getByRole('searchbox', { name: 'Search this document' });
+  await search.fill('second page');
+  await expect(viewer.locator('.record-viewer-search-count')).toContainText('1 of 1');
+  await expect(viewer.getByRole('spinbutton', { name: 'Page number' })).toHaveValue('2');
+  await viewer.getByRole('button', { name: 'Print' }).click();
+  await expect.poll(() => page.locator('html').getAttribute('data-print-page-count')).toBe('2');
+
+  await viewer.getByRole('button', { name: /Facility letter/ }).click();
+  await expect(viewer.getByText('Facility letter preview text')).toBeVisible();
+  await viewer.getByRole('button', { name: /Repayment schedule/ }).click();
+  await expect(viewer.getByText('Sample member')).toBeVisible();
+  await expect(viewer.getByText('42', { exact: true })).toBeVisible();
 });

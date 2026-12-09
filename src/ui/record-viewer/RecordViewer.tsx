@@ -66,9 +66,10 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
   const [query, setQuery] = useState('');
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
-  const [fitMode, setFitMode] = useState<'width' | 'page' | 'actual'>('page');
+  const [fitMode, setFitMode] = useState<'width' | 'page' | 'actual'>('actual');
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(1);
+  const [pdfPrintRequest, setPdfPrintRequest] = useState({ itemId: '', count: 0 });
   const [fullscreen, setFullscreen] = useState(false);
   const [navOpen, setNavOpen] = useState(true);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -109,6 +110,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
     setQuery('');
     setZoom(1);
     setRotation(0);
+    setFitMode('actual');
     setPage(1);
     setPageCount(1);
     setSearchInfo(EMPTY_SEARCH);
@@ -123,17 +125,36 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
 
   const handleSearchInfo = useCallback((info: ViewerSearchInfo) => {
     setSearchInfo(info);
+    setSearchIndex(0);
+    if (activeKind === 'pdf' && info.pages[0]) {
+      setPage((currentPage) => currentPage === info.pages[0].page ? currentPage : info.pages[0].page);
+    }
+  }, [activeKind]);
+
+  const updateSearchQuery = useCallback((value: string) => {
+    setQuery(value);
+    setSearchInfo(EMPTY_SEARCH);
+    setSearchIndex(0);
   }, []);
 
   const handlePageCount = useCallback((count: number) => {
     setPageCount(Math.max(1, count));
   }, []);
 
+  const handlePdfPrintError = useCallback((text: string) => {
+    setMessage(text);
+  }, []);
+
+  const handlePdfPrintReady = useCallback(() => {
+    if (activeItem) void logViewerAudit('printed', activeItem);
+  }, [activeItem]);
+
   function close() {
     closeDialogWithMotion(dialogRef.current, onClose);
   }
 
   function selectItem(id: string) {
+    setPdfPrintRequest({ itemId: '', count: 0 });
     setActiveId(id);
     setNavOpen(true);
   }
@@ -208,6 +229,13 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
 
   function handlePrint() {
     if (!activeItem || !canPrint) return;
+    if (activeKind === 'pdf') {
+      setPdfPrintRequest((current) => ({
+        itemId: activeItem.id,
+        count: current.itemId === activeItem.id ? current.count + 1 : 1,
+      }));
+      return;
+    }
     window.print();
     void logViewerAudit('printed', activeItem);
   }
@@ -274,14 +302,18 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
     if (activeKind === 'pdf') {
       return (
         <PdfRenderer
+          key={activeItem.id}
           buffer={source.buffer}
           page={page}
+          printRequest={pdfPrintRequest.itemId === activeItem.id ? pdfPrintRequest.count : 0}
           zoom={zoom}
           rotation={rotation}
           fitMode={fitMode}
           query={query}
           onPageCount={handlePageCount}
           onPageChange={setPage}
+          onPrintError={handlePdfPrintError}
+          onPrintReady={handlePdfPrintReady}
           onSearchInfo={handleSearchInfo}
         />
       );
@@ -353,7 +385,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
       />
       <ViewerToolbar
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={updateSearchQuery}
         searchTotal={searchInfo.total}
         searchPage={searchIndex + 1}
         searchPageCount={searchInfo.pages.length}

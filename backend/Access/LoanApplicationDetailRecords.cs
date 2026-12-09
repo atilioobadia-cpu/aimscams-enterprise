@@ -11,6 +11,8 @@ public sealed class LoanApplicationDocument
     public byte[]? FileData { get; set; }
     public string? ContentType { get; set; }
     public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
+    public int Version { get; set; } = 1;
+    public string? Sha256 { get; set; }
 }
 
 public sealed class LoanApplicationNote

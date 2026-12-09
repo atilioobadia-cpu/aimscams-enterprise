@@ -21,13 +21,15 @@
 .record-viewer-toolbar {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px 10px;
   min-height: 40px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-3);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .record-viewer-toolbar-group {
@@ -36,10 +38,17 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
+  flex: 0 0 auto;
 }
 
-.record-viewer-toolbar-end {
+.record-viewer-toolbar-secondary {
   margin-left: auto;
+}
+
+.record-viewer-toolbar-primary {
+  gap: 5px;
+  padding-right: 8px;
+  border-right: 1px solid var(--color-border-strong);
 }
 
 .record-viewer-tool,
@@ -75,6 +84,17 @@
   border-color: var(--color-blue);
   background: var(--color-blue-panel);
   color: var(--color-blue-strong);
+}
+
+.record-viewer-tool-labeled {
+  gap: 5px;
+  width: auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.record-viewer-tool-labeled span {
+  font-size: var(--font-size-small);
 }
 
 .record-viewer-tool:disabled,
@@ -159,6 +179,10 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
   white-space: nowrap;
+}
+
+.record-viewer-page-label > span:first-child {
+  color: var(--color-text);
 }
 
 .record-viewer-page-label input {
@@ -386,7 +410,7 @@
 
 .record-viewer-integrity.is-verified { color: var(--color-success); }
 .record-viewer-integrity.is-mismatch { color: var(--color-danger); }
-.record-viewer-integrity.is-recorded { color: var(--color-blue-strong); }
+.record-viewer-integrity.is-calculated { color: var(--color-blue-strong); }
 
 .record-viewer-state {
   display: flex;
@@ -461,6 +485,16 @@
   justify-content: center;
   min-width: 100%;
   padding: 12px;
+}
+
+.record-viewer-pdf-print {
+  display: none;
+}
+
+.record-viewer-pdf-print-page img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .record-viewer-pdf-canvas canvas {
@@ -873,10 +907,17 @@
 @media (max-width: 680px) {
   .record-viewer-toolbar {
     gap: 4px;
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 
-  .record-viewer-toolbar-end {
+  .record-viewer-toolbar-secondary {
     margin-left: 0;
+  }
+
+  .record-viewer-toolbar-primary {
+    padding-right: 0;
+    border-right: 0;
   }
 
   .record-viewer-search input {
@@ -994,15 +1035,28 @@
   }
 
   .record-viewer-pdf-canvas {
-    display: block !important;
-    padding: 0 !important;
+    display: none !important;
   }
 
-  .record-viewer-pdf-canvas canvas {
+  .record-viewer-pdf-print {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .record-viewer-pdf-print-page {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .record-viewer-pdf-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .record-viewer-pdf-print-page img {
     max-width: 100% !important;
     height: auto !important;
     border: 0 !important;
-    box-shadow: none !important;
   }
 
   .record-viewer-image img {
