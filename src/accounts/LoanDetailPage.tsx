@@ -365,6 +365,17 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     return () => { if (dialog?.open) dialog.close(); };
   }, [loading, loan, error]);
 
+  async function handleStatusTransition(newStatus: string) {
+    if (!loanId) return;
+    try {
+      const updated = await apiSend<LoanDetailView>('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/status`, { status: newStatus });
+      setLoan(updated);
+      notify.success({ title: 'Success', message: `Status changed to ${formatEnum(newStatus)}.` });
+    } catch (cause: unknown) {
+      notify.error({ title: 'Error', message: isApiError(cause) ? cause.message : 'Status transition failed.' });
+    }
+  }
+
   async function recordRecoveryNotice() {
     if (!loanId || !noticeIssuedOn || !noticeEvidenceReference.trim()) { setNoticeError('Enter the notice date and the external delivery evidence reference.'); return; }
     setNoticeSaving(true); setNoticeError(null);
@@ -537,6 +548,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
+                {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('APPROVED'); }}>Approve</button>}
+                {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</button>}
+                {can('loans.edit') && loan.status === 'APPROVED' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('ACTIVE'); }}>Disburse</button>}
+                {can('loans.edit') && (loan.status === 'ACTIVE' || loan.status === 'DELINQUENT') && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('CLOSED'); }}>Close loan</button>}
+                {can('loans.edit') && loan.status === 'ACTIVE' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('WRITTEN_OFF'); }}>Write off</button>}
                 {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
                 <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
               </div>
