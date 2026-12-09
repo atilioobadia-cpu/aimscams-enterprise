@@ -143,8 +143,12 @@ type AuditEventRow = {
   eventType?: string;
   action?: string;
   entityName?: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  outcome?: string;
   occurredAt?: string;
   actorUserId?: string;
+  targetUserId?: string;
   description?: string;
   details?: string;
   changes?: string;
@@ -907,9 +911,9 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                           {auditEvents.map((e) => (
                             <tr key={e.id}>
                               <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
-                              <td>{e.eventType || e.action || 'N/A'}</td>
-                              <td>{e.actorUserId || 'N/A'}</td>
-                              <td>{e.description || e.details || e.changes || 'N/A'}</td>
+                               <td>{e.action || 'N/A'}</td>
+                               <td>{e.targetUserId || 'N/A'}</td>
+                               <td>{e.outcome || e.entityType || 'N/A'}{e.entityId ? ` (${e.entityId})` : ''}</td>
                             </tr>
                           ))}
                         </tbody>
