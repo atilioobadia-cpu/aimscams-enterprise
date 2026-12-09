@@ -91,7 +91,7 @@
   gap: 5px;
   width: auto;
   padding: 0 8px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-tool-labeled span {
@@ -153,7 +153,7 @@
   padding: 0 2px;
   color: var(--color-text-muted);
   font-size: var(--font-size-micro);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-search-nav {
@@ -179,7 +179,7 @@
   gap: 3px;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-page-label > span:first-child {
@@ -328,7 +328,7 @@
   font-size: var(--font-size-small);
   font-weight: 600;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-nav-meta {
@@ -336,7 +336,7 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-micro);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-stage {
@@ -644,7 +644,7 @@
   vertical-align: top;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-excel th {
@@ -736,7 +736,7 @@
   background: var(--color-surface-3);
   color: var(--color-text);
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .record-viewer-meta dd,
@@ -788,6 +788,7 @@
 .record-viewer-record table,
 .record-viewer-report table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   color: var(--color-text);
   font-size: var(--font-size-small);
