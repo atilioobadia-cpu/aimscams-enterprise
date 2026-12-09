@@ -160,7 +160,7 @@
   - Update Summary tab to show officer history.
 - **Files:** `LoanOfficerAssignmentHistory.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.4 Write-off recovery posting
+### 3.4 Write-off recovery posting (DONE - page + transaction posting exist; status button wired)
 - **Current:** Recovery notices, write-off fields, arrears scheduler.
 - **Fineract:** Full write-off with recovery tracking, overpaid recovery posting.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
