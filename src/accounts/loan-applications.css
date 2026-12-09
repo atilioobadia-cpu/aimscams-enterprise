@@ -526,6 +526,25 @@
 .loan-account-detail-grid > div { display: grid; grid-template-columns: minmax(115px, .8fr) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
 .loan-account-detail-grid dt { color: var(--color-text-muted); }
 .loan-account-detail-grid dd { margin: 0; color: var(--color-text); overflow-wrap: anywhere; }
+.loan-detail-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
+.loan-detail-header h2 { margin: 0; font-size: var(--font-size-large); }
+.loan-detail-header p { margin: 2px 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.loan-detail-status { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--color-surface-3); color: var(--color-text); font-size: var(--font-size-small); font-weight: 600; }
+.loan-detail-status-active,
+.loan-detail-status-disbursed { background: color-mix(in srgb, var(--color-success, #1f8a4c) 16%, var(--color-surface)); color: var(--color-success, #1f8a4c); }
+.loan-detail-status-delinquent { background: color-mix(in srgb, var(--color-danger, #b3261e) 16%, var(--color-surface)); color: var(--color-danger, #b3261e); }
+.loan-detail-status-closed,
+.loan-detail-status-written_off { background: var(--color-surface-3); color: var(--color-text-muted); }
+.loan-detail-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-4); border-bottom: 1px solid var(--color-border); }
+.loan-detail-summary > div { min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-2); }
+.loan-detail-summary dt { color: var(--color-text-muted); font-size: var(--font-size-small); }
+.loan-detail-summary dd { margin: 4px 0 0; color: var(--color-text); font-size: var(--font-size-base); font-weight: 600; overflow-wrap: anywhere; }
+.loan-detail-section { padding: var(--space-4); border-bottom: 1px solid var(--color-border); }
+.loan-detail-section-title { margin: 0 0 var(--space-2); font-size: var(--font-size-base); }
+.loan-detail-section .loan-account-detail-grid { padding: 0; }
+.loan-detail-section-actions { margin-bottom: var(--space-2); }
+.loan-detail-empty { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.loan-detail-footer { display: flex; justify-content: flex-end; padding: var(--space-4); }
 .online-transaction-wizard-body { display: grid; gap: 12px; min-width: 0; }
 .online-initiate-fields { gap: var(--space-1) var(--space-2); }
 .online-initiate-fields > :is(label, .ui-popup-select) {
