@@ -142,7 +142,7 @@
   - Update Schedule tab with revision selector (dropdown).
 - **Files:** `LoanScheduleRevision.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.2 Standing instructions
+### 3.2 Standing instructions (DONE)
 - **Current:** Text field on client; AutoDebitPage; not linked to disbursement.
 - **Fineract:** Auto-create at disbursement; execution engine.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
