@@ -705,4 +705,90 @@
 .loan-application-schedule table { width: 100%; border-collapse: collapse; }
 .loan-application-schedule th, .loan-application-schedule td { border: 1px solid var(--color-border); padding: 4px 8px; text-align: left; }
 .loan-application-schedule thead th { background: var(--color-surface-3); white-space: nowrap; text-align: left; }
-.loan-application-schedule tbody tr:last-child td { font-weight: 700; }
+.loan-application-schedule tbody tr:last-child td { font-weight: 700; }.loan-detail-popup { width: min(1020px, calc(100vw - 24px)); }
+.loan-detail-popup .client-preview-body { padding: 14px; }
+.loan-detail-popup .loan-popup-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.loan-detail-popup .loan-popup-stat-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.loan-detail-popup .loan-popup-stat-strip span {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loan-detail-popup .loan-popup-stat-strip strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.loan-detail-popup .loan-popup-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+@media (max-width: 720px) {
+  .loan-detail-popup .loan-popup-two-col { grid-template-columns: 1fr; }
+}
+.loan-detail-popup .client-detail-section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 0;
+}
+.loan-detail-popup .client-detail-section h3 {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.loan-detail-popup .client-detail-section dl {
+  grid-template-columns: minmax(190px, 0.78fr) minmax(0, 1fr);
+  min-width: 0;
+  overflow-x: auto;
+}
+.loan-detail-popup .client-detail-section dt {
+  white-space: nowrap;
+}
+.loan-detail-popup .client-detail-section dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.loan-detail-popup .client-detail-tabs {
+  gap: 2px;
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+.loan-detail-popup .client-detail-tabs button {
+  white-space: nowrap;
+  padding: 6px 12px;
+}
+.loan-detail-popup .loan-detail-empty {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  padding: var(--space-2) 0;
+}
+.loan-detail-popup .loan-applications-table {
+  min-width: 720px;
+}
+.loan-detail-account { letter-spacing: .02em; }

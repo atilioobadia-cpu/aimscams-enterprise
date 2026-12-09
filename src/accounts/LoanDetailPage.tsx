@@ -413,7 +413,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     <>
       <dialog
         ref={dialogRef}
-        className="client-preview-dialog client-detail-dialog"
+        className="client-preview-dialog client-detail-dialog loan-detail-popup"
         aria-labelledby="loan-detail-title"
         onCancel={(event) => { event.preventDefault(); closeDialogWithMotion(dialogRef.current, close); }}
       >
@@ -434,33 +434,33 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             <>
               {/* Header card */}
               <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) auto auto', gap: 'var(--space-3)', alignItems: 'center', padding: 'var(--space-2)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
-                    <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '16px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', padding: 'var(--space-3)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', minWidth: 0, flex: '1 1 260px' }}>
+                    <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--color-surface-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '18px', color: 'var(--color-text-muted)', flexShrink: 0 }}>
                       {loan.accountNumber.slice(-2)}
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '16px', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
-                      <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{loan.memberName}</div>
-                      <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>{loan.productName} · {loan.loanOfficerName}</div>
+                      <h2 className="loan-detail-account" style={{ margin: 0, fontSize: '18px', fontWeight: 700, overflowWrap: 'anywhere' }}>{loan.accountNumber}</h2>
+                      <div style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, marginTop: '2px' }}>{loan.memberName}</div>
+                      <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '2px' }}>{loan.productName} · {loan.loanOfficerName}</div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', justifyContent: 'center' }}>
-                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{formatEnum(loan.status)}</span></div>
-                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan amount</div><div style={{ fontWeight: 600 }}>{formatAmount(loan.loanAmount)}</div></div>
-                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Balance</div><div style={{ fontWeight: 600 }}>{formatAmount(loan.balance)}</div></div>
-                    <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Created</div><div>{formatDate(loan.createdAt)}</div></div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', flexShrink: 0 }}>
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
                     {can('loans.edit') && (
-                      <button type="button" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>
-                        <Pencil size={14} /> Edit
-                      </button>
+                      <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>
                     )}
-                    <button type="button" onClick={() => setViewerItems([buildViewerItem(loan)])}>
-                      <Printer size={14} /> Print
-                    </button>
+                    <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
                   </div>
+                </div>
+                <div className="loan-popup-stat-strip">
+                  <div><span>Status</span><strong>{formatEnum(loan.status)}</strong></div>
+                  <div><span>Loan amount</span><strong>{formatAmount(loan.loanAmount)}</strong></div>
+                  <div><span>Balance</span><strong>{formatAmount(loan.balance)}</strong></div>
+                  <div><span>Disbursed</span><strong>{formatMinor(loan.disbursedPrincipalMinorUnits)}</strong></div>
+                  <div><span>Repaid</span><strong>{formatMinor(loan.repaidPrincipalMinorUnits)}</strong></div>
+                  <div><span>Created</span><strong>{formatDate(loan.createdAt)}</strong></div>
+                  <div><span>Tenure</span><strong>{loan.tenure} {loan.tenureUnit}</strong></div>
+                  <div><span>Provisioning</span><strong>{formatEnum(loan.provisioningStatus)}</strong></div>
                 </div>
               </div>
 
@@ -472,44 +472,35 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
 
               {activeTab === 0 && (
                 <div style={{ marginTop: 'var(--space-3)' }}>
-                  <div className="client-detail-summary" style={{ marginBottom: 'var(--space-3)' }}>
-                    <div><dt>Loan amount</dt><dd>{formatAmount(loan.loanAmount)}</dd></div>
-                    <div><dt>Outstanding balance</dt><dd>{formatAmount(loan.balance)}</dd></div>
-                    <div><dt>Disbursed principal</dt><dd>{formatMinor(loan.disbursedPrincipalMinorUnits)}</dd></div>
-                    <div><dt>Repaid principal</dt><dd>{formatMinor(loan.repaidPrincipalMinorUnits)}</dd></div>
-                    <div><dt>Overdue days</dt><dd>{loan.overdueDays ?? 0}</dd></div>
-                    <div><dt>Provisioning</dt><dd>{formatEnum(loan.provisioningStatus)}</dd></div>
-                    <div><dt>Created date</dt><dd>{formatDate(loan.createdAt)}</dd></div>
-                    <div><dt>Tenure</dt><dd>{loan.tenure} {loan.tenureUnit}</dd></div>
-                  </div>
+                  <div className="loan-popup-two-col">
+                    <div className="client-detail-section">
+                      <h3>Terms</h3>
+                      <dl>
+                        <dt>Minimum loan amount</dt><dd>{loan.minimumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
+                        <dt>Maximum loan amount</dt><dd>{loan.maximumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
+                        <dt>Tenure period</dt><dd>{loan.tenure} {loan.tenureUnit}</dd>
+                        <dt>Grace period</dt><dd>{loan.gracePeriod}</dd>
+                        <dt>Interest on grace period</dt><dd>{bool(loan.interestOnGracePeriod)}</dd>
+                        <dt>Multiplier on savings</dt><dd>{loan.multiplierOnSavings}</dd>
+                        <dt>Multiplier on shares</dt><dd>{loan.multiplierOnShares}</dd>
+                      </dl>
+                    </div>
 
-                  <div className="client-detail-section">
-                    <h3>Terms</h3>
-                    <dl>
-                      <dt>Minimum loan amount</dt><dd>{loan.minimumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
-                      <dt>Maximum loan amount</dt><dd>{loan.maximumLoanAmount?.toLocaleString() ?? 'N/A'}</dd>
-                      <dt>Tenure period</dt><dd>{loan.tenure} {loan.tenureUnit}</dd>
-                      <dt>Grace period</dt><dd>{loan.gracePeriod}</dd>
-                      <dt>Interest on grace period</dt><dd>{bool(loan.interestOnGracePeriod)}</dd>
-                      <dt>Multiplier on savings</dt><dd>{loan.multiplierOnSavings}</dd>
-                      <dt>Multiplier on shares</dt><dd>{loan.multiplierOnShares}</dd>
-                    </dl>
-                  </div>
-
-                  <div className="client-detail-section" style={{ marginTop: 'var(--space-3)' }}>
-                    <h3>Settings</h3>
-                    <dl>
-                      <dt>Before due date notification days</dt><dd>{loan.beforeDueDateNotificationDays}</dd>
-                      <dt>Grace period before arrear</dt><dd>{loan.gracePeriodBeforeArrear}</dd>
-                      <dt>Over due date notification days</dt><dd>{loan.overDueDateNotificationDays}</dd>
-                      <dt>Days before becoming NPA</dt><dd>{loan.daysBeforeNPA}</dd>
-                      <dt>After default notification days</dt><dd>{loan.afterDefaultNotificationDays}</dd>
-                      <dt>Loan provisioning</dt><dd>{loan.loanProvisioning || 'N/A'}</dd>
-                      <dt>Enable multiple disbursements</dt><dd>{bool(loan.enableMultipleDisbursements)}</dd>
-                      <dt>Enable multiple loans</dt><dd>{bool(loan.enableMultipleLoans)}</dd>
-                      <dt>Quick loan</dt><dd>{bool(loan.quickLoan)}</dd>
-                      <dt>Exclude holidays on arrears</dt><dd>{bool(loan.excludeHolidaysOnArrears)}</dd>
-                    </dl>
+                    <div className="client-detail-section">
+                      <h3>Settings</h3>
+                      <dl>
+                        <dt>Before due date notification days</dt><dd>{loan.beforeDueDateNotificationDays}</dd>
+                        <dt>Grace period before arrear</dt><dd>{loan.gracePeriodBeforeArrear}</dd>
+                        <dt>Over due date notification days</dt><dd>{loan.overDueDateNotificationDays}</dd>
+                        <dt>Days before becoming NPA</dt><dd>{loan.daysBeforeNPA}</dd>
+                        <dt>After default notification days</dt><dd>{loan.afterDefaultNotificationDays}</dd>
+                        <dt>Loan provisioning</dt><dd>{loan.loanProvisioning || 'N/A'}</dd>
+                        <dt>Enable multiple disbursements</dt><dd>{bool(loan.enableMultipleDisbursements)}</dd>
+                        <dt>Enable multiple loans</dt><dd>{bool(loan.enableMultipleLoans)}</dd>
+                        <dt>Quick loan</dt><dd>{bool(loan.quickLoan)}</dd>
+                        <dt>Exclude holidays on arrears</dt><dd>{bool(loan.excludeHolidaysOnArrears)}</dd>
+                      </dl>
+                    </div>
                   </div>
                 </div>
               )}

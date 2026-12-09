@@ -80,7 +80,7 @@ test('clicking a loan row opens the full loan detail view', async ({ page }) => 
 
   await expect(page.locator('dialog.client-detail-dialog')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Loan details' })).toContainText('Synthetic member');
-  await expect(page.getByText('Outstanding balance')).toBeVisible();
+  await expect(page.getByText('Disbursed')).toBeVisible();
   await page.getByRole('button', { name: 'Guarantors' }).click();
   await expect(page.getByText('Guarantor Person')).toBeVisible();
   await expect(page.getByText('Last updated')).toHaveCount(0);
