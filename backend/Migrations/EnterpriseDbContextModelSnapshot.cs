@@ -1080,6 +1080,42 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("LoanGuarantors");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanInterestRecalculationDetails", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastRecalculatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<long>("RecalculatedInterestMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RecalculationFrequency")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanAccountId")
+                        .IsUnique();
+
+                    b.ToTable("LoanInterestRecalculationDetails");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanProvisioningCriterion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4314,6 +4350,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasOne("Aimscams.Enterprise.Api.Access.LoanApplicationCollateral", null)
                         .WithMany()
                         .HasForeignKey("CollateralId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanInterestRecalculationDetails", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.LoanAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanAccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -48,7 +48,7 @@
   - Unit tests: each strategy with edge cases (partial, overpayment, early).
 - **Files:** `ILoanRepaymentAllocator.cs`, `MifosStandardAllocator.cs`, `HeavensFamilyAllocator.cs`, `CreoCoreAllocator.cs`, `LoanRepaymentAllocatorFactory.cs`, `TransactionPostingService.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 1.3 Interest recalculation engine
+### 1.3 Interest recalculation engine (DONE)
 - **Current:** `RecalculateInterestOnRepayment` flag exists; `InterestAccrualAutomation` handles accrual; no recalculation on prepayment.
 - **Fineract:** `LoanInterestRecalculationDetails` entity; recalculation on prepayment with `interestRecalculatedOn` date.
 - **Work:**
@@ -287,5 +287,6 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
