@@ -3,7 +3,7 @@
    header, black title box, logo and footer match the rest of the product. */
 
 .record-viewer-dialog {
-  width: min(1180px, calc(100vw - 24px));
+  width: min(1400px, calc(100vw - 24px));
   height: min(880px, calc(100dvh - 24px));
   max-height: calc(100dvh - 24px);
 }
