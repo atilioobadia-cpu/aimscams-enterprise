@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
 
@@ -18,6 +18,18 @@ public sealed class GuarantorExposureService(EnterpriseDbContext db)
 
     public async Task<LoanGuarantor> AddAsync(Guid institutionId, Guid loanAccountId, Guid guarantorClientId, long amountMinorUnits, CancellationToken cancellationToken)
     {
+        if (amountMinorUnits <= 0) throw new InvalidOperationException("Guaranteed amount must be positive.");
+
+        // Eligibility: if a guarantor savings account exists, block funds.
+        var savingsAccount = await db.SavingsAccounts
+            .FirstOrDefaultAsync(a => a.InstitutionId == institutionId && a.ClientId == guarantorClientId && a.Status == "Active", cancellationToken);
+        if (savingsAccount is not null)
+        {
+            var available = savingsAccount.BalanceMinorUnits - savingsAccount.BlockedAmountMinorUnits;
+            if (available < amountMinorUnits) throw new InvalidOperationException("Insufficient available balance to block for guarantee.");
+            savingsAccount.BlockedAmountMinorUnits += amountMinorUnits;
+        }
+
         var g = new LoanGuarantor
         {
             Id = Guid.NewGuid(),
@@ -28,8 +40,56 @@ public sealed class GuarantorExposureService(EnterpriseDbContext db)
             CreatedAt = DateTimeOffset.UtcNow
         };
         db.LoanGuarantors.Add(g);
+
+        // Block funds in the guarantor's savings account.
+
         await db.SaveChangesAsync(cancellationToken);
         return g;
+    }
+
+    public async Task<LoanGuarantor> AmendAsync(Guid institutionId, Guid guarantorId, long newAmountMinorUnits, CancellationToken cancellationToken)
+    {
+        if (newAmountMinorUnits <= 0) throw new InvalidOperationException("Guaranteed amount must be positive.");
+        var g = await db.LoanGuarantors.FirstOrDefaultAsync(x => x.Id == guarantorId && x.InstitutionId == institutionId, cancellationToken);
+        if (g is null) throw new InvalidOperationException("Guarantor not found.");
+
+        var oldAmount = g.GuaranteedAmountMinorUnits;
+        var delta = newAmountMinorUnits - oldAmount;
+
+        if (delta > 0)
+        {
+            var savingsAccount = await db.SavingsAccounts
+                .FirstOrDefaultAsync(a => a.InstitutionId == institutionId && a.ClientId == g.GuarantorClientId && a.Status == "Active", cancellationToken);
+            if (savingsAccount is null) throw new InvalidOperationException("Guarantor has no active savings account.");
+            var available = savingsAccount.BalanceMinorUnits - savingsAccount.BlockedAmountMinorUnits;
+            if (available < delta) throw new InvalidOperationException("Insufficient available balance to increase guarantee.");
+            savingsAccount.BlockedAmountMinorUnits += delta;
+        }
+        else if (delta < 0)
+        {
+            var savingsAccount = await db.SavingsAccounts
+                .FirstOrDefaultAsync(a => a.InstitutionId == institutionId && a.ClientId == g.GuarantorClientId && a.Status == "Active", cancellationToken);
+            if (savingsAccount is not null)
+                savingsAccount.BlockedAmountMinorUnits = Math.Max(0, savingsAccount.BlockedAmountMinorUnits + delta);
+        }
+
+        g.GuaranteedAmountMinorUnits = newAmountMinorUnits;
+        await db.SaveChangesAsync(cancellationToken);
+        return g;
+    }
+
+    public async Task ReleaseAsync(Guid institutionId, Guid guarantorId, CancellationToken cancellationToken)
+    {
+        var g = await db.LoanGuarantors.FirstOrDefaultAsync(x => x.Id == guarantorId && x.InstitutionId == institutionId, cancellationToken);
+        if (g is null) throw new InvalidOperationException("Guarantor not found.");
+
+        var savingsAccount = await db.SavingsAccounts
+            .FirstOrDefaultAsync(a => a.InstitutionId == institutionId && a.ClientId == g.GuarantorClientId && a.Status == "Active", cancellationToken);
+        if (savingsAccount is not null)
+            savingsAccount.BlockedAmountMinorUnits = Math.Max(0, savingsAccount.BlockedAmountMinorUnits - g.GuaranteedAmountMinorUnits);
+
+        db.LoanGuarantors.Remove(g);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<GuarantorExposureItem>> AggregateAsync(Guid institutionId, CancellationToken cancellationToken)
