@@ -710,7 +710,7 @@
 .record-viewer-meta > div,
 .record-viewer-fields > div {
   display: grid;
-  grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  grid-template-columns: 140px 1fr;
   min-width: 0;
   border-bottom: 1px solid var(--color-border);
 }
@@ -751,7 +751,6 @@
 .record-viewer-section h3 {
   margin: 0 0 6px;
   padding: 6px 9px;
-  border-left: 3px solid var(--color-blue);
   background: var(--color-surface-3);
   color: var(--color-text);
   font-size: var(--font-size-small);
@@ -1109,4 +1108,19 @@
     flex-wrap: nowrap;
     overflow-x: auto;
   }
+}
+.record-viewer-record,
+.record-viewer-report {
+  background: transparent;
+}
+.record-viewer-section {
+  background: transparent;
+}
+.record-viewer-meta,
+.record-viewer-fields {
+  background: transparent;
+}
+.record-viewer-meta dd,
+.record-viewer-fields dd {
+  background: transparent;
 }
