@@ -1,4 +1,4 @@
-using Aimscams.Enterprise.Api;
+﻿using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Monitoring;
@@ -2096,6 +2096,49 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/charges", async (HttpContext co
     return Results.Created($"/api/access/loan-accounts/{id}/charges/{input.Id}", input);
 }).RequireAuthorization();
 
+app.MapPost("/api/access/loan-accounts/{id:guid}/charges/{chargeId:guid}/waive", async (HttpContext context, Guid id, Guid chargeId, [FromBody] LoanChargeWaiveRequest request, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.Include(l => l.Charges).FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
+    if (loan is null) return Results.NotFound();
+    var charge = loan.Charges.FirstOrDefault(c => c.Id == chargeId);
+    if (charge is null) return Results.NotFound();
+    if (charge.Status != "ASSESSED") return Results.BadRequest(new { message = "Only assessed charges can be waived." });
+    charge.Status = "WAIVED";
+    charge.AmountPaid = 0;
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(charge);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-accounts/{id:guid}/charges/{chargeId:guid}/reverse", async (HttpContext context, Guid id, Guid chargeId, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.Include(l => l.Charges).FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
+    if (loan is null) return Results.NotFound();
+    var charge = loan.Charges.FirstOrDefault(c => c.Id == chargeId);
+    if (charge is null) return Results.NotFound();
+    if (charge.Status == "REVERSED") return Results.BadRequest(new { message = "Charge is already reversed." });
+    charge.Status = "REVERSED";
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(charge);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-accounts/{id:guid}/charges/{chargeId:guid}/pay", async (HttpContext context, Guid id, Guid chargeId, [FromBody] LoanChargePayRequest request, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.Include(l => l.Charges).FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
+    if (loan is null) return Results.NotFound();
+    var charge = loan.Charges.FirstOrDefault(c => c.Id == chargeId);
+    if (charge is null) return Results.NotFound();
+    if (charge.Status != "ASSESSED") return Results.BadRequest(new { message = "Only assessed charges can be paid." });
+    charge.AmountPaid = request.Amount;
+    charge.Status = "PAID";
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(charge);
+}).RequireAuthorization();
 app.MapGet("/api/reports/guarantor-exposure", async (HttpContext context, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "reports.view", cancellationToken);

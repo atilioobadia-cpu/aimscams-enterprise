@@ -139,6 +139,21 @@ public sealed class LoanAccountCharge {
     public string ChargeFeeType { get; set; } = "Percentage";
     public string Component { get; set; } = "Loan Amount";
     public decimal Value { get; set; }
+    public decimal AmountPaid { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public string Status { get; set; } = "ASSESSED";
 }
 
+public enum LoanChargeStatus
+{
+    Assessed,
+    Paid,
+    Waived,
+    Reversed,
+}
+
+
 public sealed record LoanStatusTransitionRequest(string Status);
+
+public sealed record LoanChargeWaiveRequest(string Reason);
+public sealed record LoanChargePayRequest(decimal Amount);
