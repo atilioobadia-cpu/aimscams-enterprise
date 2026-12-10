@@ -78,7 +78,7 @@
 
 ## Phase 2 â€” Guarantors, Collateral, Disbursement (Weeks 5-7)
 
-### 2.1 Guarantor fund blocking
+### 2.1 Guarantor fund blocking (DONE - backend + amend/release UI)
 - **Current:** `LoanGuarantor` entity; Add/List/Aggregate; no fund blocking.
 - **Fineract:** Blocked funds in savings accounts; consent; eligibility; capacity.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
