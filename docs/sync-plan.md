@@ -117,7 +117,7 @@
   - Update LoanDetailPage Summary (disbursement details section).
 - **Files:** `LoanDisbursementDetail.cs`, migration, `LoanAccountService.cs`, `LoanScheduleCalculator.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 2.4 Status transitions enforcement
+### 2.4 Status transitions enforcement (DONE - backend)
 - **Current:** No backend enforcement.
 - **Fineract:** Explicit transition matrix.
 - **Work:**
@@ -151,7 +151,7 @@
   - Update LoanDetailPage Standing instructions section to show actual records.
 - **Files:** `StandingInstruction.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.3 Officer assignment history
+### 3.3 Officer assignment history (DONE)
 - **Current:** `LoanOfficerName` string only.
 - **Fineract:** `LoanOfficerAssignmentHistory` with start/end dates.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
