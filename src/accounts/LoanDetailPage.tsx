@@ -225,6 +225,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [revisionSaving, setRevisionSaving] = useState(false);
   const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
+  const [officerHistory, setOfficerHistory] = useState<Array<{ id: string; loanOfficerName: string; startDate: string; endDate?: string | null }>>([]);
   const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
   const [collateralDialogOpen, setCollateralDialogOpen] = useState(false);
   const [collateralSaving, setCollateralSaving] = useState(false);
@@ -341,6 +342,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .catch(() => {});
     return () => controller.abort();
   }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/officer-assignments`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setOfficerHistory(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
 
   useEffect(() => {
     if (!loanId) return;
@@ -707,6 +718,27 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                          </table>
                        </div>
                      )}
+                   <div className='client-detail-section' style={{ marginTop: 'var(--space-3)' }}>
+                     <h3>Loan officer history</h3>
+                     {officerHistory.length === 0 ? (
+                       <p className='loan-detail-empty'>No officer changes recorded.</p>
+                     ) : (
+                       <div className='loan-applications-table-wrap'>
+                         <table className='loan-applications-table'>
+                           <thead><tr><th scope='col'>Officer</th><th scope='col'>Start date</th><th scope='col'>End date</th></tr></thead>
+                           <tbody>
+                             {officerHistory.map((o) => (
+                               <tr key={o.id}>
+                                 <td>{o.loanOfficerName || 'N/A'}</td>
+                                 <td>{formatDate(o.startDate)}</td>
+                                 <td>{o.endDate ? formatDate(o.endDate) : 'Current'}</td>
+                               </tr>
+                             ))}
+                           </tbody>
+                         </table>
+                       </div>
+                     )}
+                   </div>
                 </div>
               </div>
              </div>
