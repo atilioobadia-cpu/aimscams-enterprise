@@ -1001,7 +1001,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                           <td>N/A</td>
                           <td>N/A</td>
                           <td>{money(g.guaranteedAmountMinorUnits)}</td>
-                          <td>â€”</td>
+                           <td><button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/guarantors/${g.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); }); }); }}>Release</button></td>
                         </tr>
                       ))}
                     </tbody>
