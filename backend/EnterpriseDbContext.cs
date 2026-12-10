@@ -43,6 +43,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<LoanInterestRecalculationDetails> LoanInterestRecalculationDetails => Set<LoanInterestRecalculationDetails>();
     public DbSet<LoanScheduleRevision> LoanScheduleRevisions => Set<LoanScheduleRevision>();
     public DbSet<LoanDisbursementDetail> LoanDisbursementDetails => Set<LoanDisbursementDetail>();
+    public DbSet<LoanCollateral> LoanCollaterals => Set<LoanCollateral>();
     public DbSet<StandingInstruction> StandingInstructions => Set<StandingInstruction>();
     public DbSet<LoanRecoveryNotice> LoanRecoveryNotices => Set<LoanRecoveryNotice>();
     public DbSet<InterestAccrualJobRun> InterestAccrualJobRuns => Set<InterestAccrualJobRun>();
@@ -358,6 +359,12 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<LoanDisbursementDetail>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<LoanCollateral>(entity =>
         {
             entity.HasKey(item => item.Id);
             entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });

@@ -1050,6 +1050,53 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("LoanApplicationStageHistories");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanCollateral", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AssetName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("BlockAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CurrentValuation")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsReleased")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("LoanAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanAccountId");
+
+                    b.HasIndex("InstitutionId", "LoanAccountId");
+
+                    b.ToTable("LoanCollaterals");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanDisbursementDetail", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4434,6 +4481,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasOne("Aimscams.Enterprise.Api.Access.LoanApplicationCollateral", null)
                         .WithMany()
                         .HasForeignKey("CollateralId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.LoanCollateral", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.LoanAccount", null)
+                        .WithMany()
+                        .HasForeignKey("LoanAccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
