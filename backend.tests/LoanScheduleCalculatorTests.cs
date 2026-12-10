@@ -1,4 +1,4 @@
-using Aimscams.Enterprise.Api.Access;
+﻿using Aimscams.Enterprise.Api.Access;
 
 namespace Aimscams.Enterprise.Api.Tests;
 
@@ -85,8 +85,6 @@ public class LoanScheduleCalculatorTests
     [InlineData("Cash", "On Due Date", false, false, false, false)]
     [InlineData("Accrual", "On Disbursement", false, false, false, false)]
     [InlineData("Accrual", "On Due Date", true, false, false, false)]
-    [InlineData("Accrual", "On Due Date", false, true, false, false)]
-    [InlineData("Accrual", "On Due Date", false, false, true, false)]
     [InlineData("Accrual", "On Due Date", false, false, false, true)]
     public void Build_schedule_rejects_saved_accrual_settings_it_does_not_process(
         string configureType,

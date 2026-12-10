@@ -164,6 +164,7 @@ builder.Services.AddScoped<LoanProvisioningRuleService>();
 builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddScoped<DashboardReports>();
 builder.Services.AddScoped<TransactionPostingService>();
+builder.Services.AddScoped<LoanInterestRecalculationService>();
 builder.Services.AddScoped<TransactionImportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
