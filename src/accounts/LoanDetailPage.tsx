@@ -730,7 +730,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                      )}
                   </div>
                   <div className="client-detail-section">
-                    <h3>Standing instructions</h3>
+                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
+                       <h3 style={{ margin: 0 }}>Standing instructions</h3>
+                        <button type='button' className='button-secondary' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/standing-instructions/execute`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/standing-instructions`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setStandingInstructions(d); }); }); }}>Execute</button>
+                     </div>
                      {standingInstructions.length === 0 ? (
                        <p className='loan-detail-empty'>No standing instructions are recorded.</p>
                      ) : (
