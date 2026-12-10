@@ -161,3 +161,5 @@ public sealed record LoanChargePayRequest(decimal Amount);
 public sealed record GuarantorAmendRequest(long AmountMinorUnits);
 
 public sealed record ScheduleRevisionRequest(string? Reason);
+
+public sealed record OfficerAssignmentRequest(Guid? LoanOfficerId, string? LoanOfficerName);
