@@ -255,6 +255,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [chargeError, setChargeError] = useState<string | null>(null);
   const [chargeForm, setChargeForm] = useState({ chargeName: '', paymentMode: 'Payment Upon Processing And Disbursement', chargeFeeType: 'Percentage', component: 'Loan Amount', value: '' });
   const [guarantorDialogOpen, setGuarantorDialogOpen] = useState(false);
+  const [guarantorAmendOpen, setGuarantorAmendOpen] = useState(false);
+  const [guarantorAmendTarget, setGuarantorAmendTarget] = useState<string | null>(null);
+  const [guarantorAmendAmount, setGuarantorAmendAmount] = useState('');
+  const [guarantorAmendSaving, setGuarantorAmendSaving] = useState(false);
+  const [guarantorAmendError, setGuarantorAmendError] = useState<string | null>(null);
   const [guarantorSaving, setGuarantorSaving] = useState(false);
   const [guarantorError, setGuarantorError] = useState<string | null>(null);
   const [guarantorForm, setGuarantorForm] = useState({ guarantorClientId: '', amountMinorUnits: '' });
@@ -1001,7 +1006,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                           <td>N/A</td>
                           <td>N/A</td>
                           <td>{money(g.guaranteedAmountMinorUnits)}</td>
-                           <td><button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/guarantors/${g.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); }); }); }}>Release</button></td>
+                           <td><button type='button' onClick={() => { setGuarantorAmendTarget(g.id); setGuarantorAmendAmount(String(g.guaranteedAmountMinorUnits)); setGuarantorAmendError(null); setGuarantorAmendOpen(true); }}>Amend</button> <button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/guarantors/${g.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); }); }); }}>Release</button></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1213,6 +1218,39 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
         <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>
         {uploadError && <p role="alert">{uploadError}</p>}
+      </Modal>
+      {/* Amend guarantor modal */}
+      <Modal title='Amend guarantor' open={guarantorAmendOpen} onClose={() => { if (!guarantorAmendSaving) setGuarantorAmendOpen(false); }}
+        footer={<>
+          <ActionButton type='button' icon={<X />} className='button-secondary' disabled={guarantorAmendSaving} onClick={() => setGuarantorAmendOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={guarantorAmendSaving} onClick={() => {
+            if (!guarantorAmendTarget || !guarantorAmendAmount.trim()) { setGuarantorAmendError('Enter new amount.'); return; }
+            setGuarantorAmendSaving(true); setGuarantorAmendError(null);
+            void apiSend('PUT', 
+`
+/api/access/loan-accounts/
+$
+{loan.id}/guarantors/
+$
+{guarantorAmendTarget}
+`
+, { amountMinorUnits: Number(guarantorAmendAmount) })
+              .then(() => {
+                setGuarantorAmendOpen(false);
+                return fetch(
+`
+/api/access/loan-accounts/
+$
+{loan.id}/guarantors
+`
+, { credentials: 'include' });
+              }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); })
+              .catch((e) => setGuarantorAmendError(e instanceof Error ? e.message : 'Failed'))
+              .finally(() => setGuarantorAmendSaving(false));
+          }}>{guarantorAmendSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>New guaranteed amount (minor units) *<input type='number' value={guarantorAmendAmount} onChange={(e) => setGuarantorAmendAmount(e.target.value)} /></label>
+        {guarantorAmendError && <p role='alert'>{guarantorAmendError}</p>}
       </Modal>
 
       {/* Add collateral modal */}
