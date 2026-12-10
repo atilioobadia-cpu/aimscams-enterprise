@@ -1,4 +1,4 @@
-﻿using Aimscams.Enterprise.Api;
+using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Monitoring;
@@ -2013,6 +2013,32 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/schedule/revisions", async (Htt
     {
         return Results.BadRequest(new { message = ex.Message });
     }
+}).RequireAuthorization();
+
+app.MapGet("/api/access/loan-accounts/{id:guid}/disbursements", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var items = await db.LoanDisbursementDetails.AsNoTracking()
+        .Where(d => d.InstitutionId == user.InstitutionId && d.LoanAccountId == id)
+        .ToListAsync(cancellationToken);
+    return Results.Ok(items);
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-accounts/{id:guid}/disbursements", async (HttpContext context, Guid id, [FromBody] LoanDisbursementDetail input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
+    if (loan is null) return Results.NotFound();
+    input.Id = Guid.NewGuid();
+    input.InstitutionId = user.InstitutionId;
+    input.LoanAccountId = id;
+    input.CreatedAt = DateTimeOffset.UtcNow;
+    if (input.Status == "Disbursed") input.ActualDisbursementDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    db.LoanDisbursementDetails.Add(input);
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created($"/api/access/loan-accounts/{id}/disbursements/{input.Id}", input);
 }).RequireAuthorization();
 
 app.MapGet("/api/access/loan-accounts/{id:guid}/recovery-notices", async (
