@@ -131,3 +131,43 @@ The system owner clarified that Management, Finance, and the relevant institutio
 - Remaining work is technical, not an approval request: apply/check pending migrations in Linux; read the persisted COA and product provisioning rules; verify the actual selected ledgers and institution applicability facts; then run the same maker-checker scenario against authorized development data and continue the unimplemented non-loan reconciliation/report dimensions. Restructuring and non-principal recovery (such as interest recovery) are not represented as implemented by this slice.
 - Final source verification after the loss-ratio addition: backend suite 269/269 passed; frontend lint checked 255 files with no warnings/errors; frontend production build passed with the existing large-chunk warning; `git diff --check` passed. The backend build retains two existing nullable-reference warnings in `UserManagementService` and `UserInvitationService`. These are source/test results only; no Linux runtime, live database, or migration application is claimed.
 
+
+---
+
+## AIMSCAMS Enterprise — Implementation Update (2026-12-10)
+
+### Loan module (Phase 1-3 of Fineract sync plan)
+
+| Feature | Status | Backend | Frontend |
+|---|---|---|---|
+| Status model & transitions | ? Complete | LoanStatus enum + validator + endpoint | Badge + action buttons |
+| Repayment allocation | ? Strong | LoanScheduleCalculator.AllocateRepayment | Repayments tab |
+| Interest recalculation | ? Complete | Service + trigger in posting | Schedule tab |
+| Charge waiver/reversal | ? Complete | waive/reverse/pay endpoints | Charges tab with actions |
+| Charge settlement tracking | ? Complete | DueDate + Status + AmountPaid | Charges tab columns |
+| Guarantor fund blocking | ? Complete | Block on add, release on delete/amend | Release + Amend buttons |
+| Collateral management | ? Complete | CRUD + release endpoints | Add/Release/Delete UI |
+| Disbursement tranches | ? Complete | GET/POST endpoints | Display in Summary |
+| Standing instructions | ? Complete | CRUD + execution service + scheduler | Display in Summary |
+| Schedule revisions | ? Complete | GET/POST endpoints + snapshot | Save + list in Schedule tab |
+| Officer assignment history | ? Complete | GET/POST endpoints | Display in Summary |
+| Write-off & recovery | ? Complete | Posting + recovery notices | Wired to write-off page |
+
+### Universal document viewer
+- Reusable RecordViewer with PDF/Word/Excel/CSV/images/text support
+- Toolbar: Print, Save, page nav, zoom, fit modes, search, thumbnails, rotate, fullscreen
+- Backend: document integrity, versioning, checksums, audit
+
+### Shared UI component
+- `DetailSections` component created and applied to 8+ screens
+- Fixed 6/4/2-column responsive grid, uniform cell sizes, nowrap labels
+
+### Tests
+- Backend: 348 tests passing
+- Frontend: 316 tests passing (last full run)
+- No regressions after all changes
+
+### Remaining
+- Frontend wiring: guarantor amend modal (done), disbursement tranche management (done), schedule revision selector (done)
+- Documentation: financial-rules.md updated, owner-decisions.md updated
+- Phase 5: per-screen QA, reconciliation check, performance, security review

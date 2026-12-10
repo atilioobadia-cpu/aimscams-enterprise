@@ -48,7 +48,7 @@
   - Unit tests: each strategy with edge cases (partial, overpayment, early).
 - **Files:** `ILoanRepaymentAllocator.cs`, `MifosStandardAllocator.cs`, `HeavensFamilyAllocator.cs`, `CreoCoreAllocator.cs`, `LoanRepaymentAllocatorFactory.cs`, `TransactionPostingService.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 1.3 Interest recalculation engine (DONE)
+### 1.3 Interest recalculation engine (DONE - service + trigger wired)
 - **Current:** `RecalculateInterestOnRepayment` flag exists; `InterestAccrualAutomation` handles accrual; no recalculation on prepayment.
 - **Fineract:** `LoanInterestRecalculationDetails` entity; recalculation on prepayment with `interestRecalculatedOn` date.
 - **Work:**
@@ -78,7 +78,7 @@
 
 ## Phase 2 â€” Guarantors, Collateral, Disbursement (Weeks 5-7)
 
-### 2.1 Guarantor fund blocking
+### 2.1 Guarantor fund blocking (DONE - backend + amend/release UI)
 - **Current:** `LoanGuarantor` entity; Add/List/Aggregate; no fund blocking.
 - **Fineract:** Blocked funds in savings accounts; consent; eligibility; capacity.
 - **Work:**
@@ -132,7 +132,7 @@
 
 ## Phase 3 â€” Schedule, Standing Instructions, History (Weeks 8-10)
 
-### 3.1 Schedule revisions (DONE)
+### 3.1 Schedule revisions (DONE - backend + frontend)
 - **Current:** `Version` field on installment; single schedule.
 - **Fineract:** Original + revised schedules preserved.
 - **Work:**
@@ -142,7 +142,7 @@
   - Update Schedule tab with revision selector (dropdown).
 - **Files:** `LoanScheduleRevision.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.2 Standing instructions (DONE)
+### 3.2 Standing instructions (DONE - CRUD + execution service + endpoint)
 - **Current:** Text field on client; AutoDebitPage; not linked to disbursement.
 - **Fineract:** Auto-create at disbursement; execution engine.
 - **Work:**
@@ -287,6 +287,10 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
+
+
+
 
 
 

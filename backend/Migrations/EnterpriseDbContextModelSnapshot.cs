@@ -1805,8 +1805,14 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("ExecutionCount")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastExecutedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("LoanAccountId")
                         .HasColumnType("uuid");

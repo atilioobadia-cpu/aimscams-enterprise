@@ -232,3 +232,57 @@ treatment, whether spreading is allowed, schedule-change authority, and interest
 accounting and reconciliation. Define how PMT-based installments use variable
 daily interest. The 48-hour refund clock, transaction-day ordering, rounding
 stage and transaction accounting remain open.
+
+---
+
+## Fineract-derived rules (added 2026-12-10)
+
+### Status model
+Fineract defines 8+ loan statuses with explicit transition guards:
+SUBMITTED_AND_PENDING_APPROVAL ? APPROVED ? ACTIVE ? CLOSED_OBLIGATIONS_MET / CLOSED_WRITTEN_OFF / CLOSED_RESCHEULED / OVERPAID
+Also: WITHDRAWN_BY_CLIENT, REJECTED, WRITTEN_OFF.
+AIMSCAMS maps: NEW ? SubmittedAndPendingApproval, ACTIVE ? Active, CLOSED ? ClosedObligationsMet, WRITTEN_OFF ? WrittenOff.
+Status transitions are now enforced in `LoanStatusTransitionValidator` (backend).
+
+### Repayment allocation priority
+Fineract uses pluggable strategies: mifos-standard (penalties ? charges ? interest ? principal), heavensfamily (interest ? principal ? charges ? penalties), creocore (principal ? interest ? charges ? penalties).
+AIMSCAMS uses `LoanScheduleCalculator.AllocateRepayment` with strategy string parsing. Default: "Charges, Interest and Principal".
+
+### Interest recalculation
+Fineract recalculates interest on prepayment using `LoanInterestRecalculationDetails`.
+AIMSCAMS: `LoanInterestRecalculationService.RecalculateAsync()` implements reducing-balance recalculation. Triggered when `RecalculateInterestOnRepayment` is true during repayment posting.
+
+### Charge lifecycle
+Fineract: charges have statuses (ASSESSED ? PAID/WAIVED/REVERSED), due dates by payment mode, waiver posting, reversal posting.
+AIMSCAMS: `LoanAccountCharge` now has `Status`, `AmountPaid`, `DueDate`. Due dates calculated by payment mode (disbursement date or first unpaid installment). Waive/reverse/pay endpoints implemented.
+
+### Guarantor fund blocking
+Fineract: blocked funds in savings accounts; consent tracking; eligibility checks; capacity.
+AIMSCAMS: `GuarantorExposureService.AddAsync` blocks funds in guarantor's savings account (if exists). Amend/release adjust blocked amounts. Consent and eligibility are partial.
+
+### Collateral management
+Fineract: `LoanCollateralManagement` with quantity, release, amendment, client collateral.
+AIMSCAMS: `LoanCollateral` entity on loan account with CRUD + release endpoints. Document versioning exists.
+
+### Disbursement tranches
+Fineract: `LoanDisbursementDetails` list with expected/actual dates; multi-tranche support.
+AIMSCAMS: `LoanDisbursementDetail` entity + GET/POST endpoints. Schedule regeneration on tranche not yet implemented.
+
+### Schedule revisions
+Fineract: original + revised schedules preserved.
+AIMSCAMS: `LoanScheduleRevision` table with snapshot + revision number. GET/POST endpoints. UI has save + list.
+
+### Standing instructions
+Fineract: auto-create at disbursement; execution engine.
+AIMSCAMS: `StandingInstruction` entity + CRUD + execution service + scheduler (disabled by default). Not yet linked to disbursement.
+
+### Write-off & recovery
+Fineract: full write-off with recovery tracking, overpaid recovery posting, totalRecovered.
+AIMSCAMS: `LoanRecoveryNotice`, write-off fields on LoanAccount, arrears scheduler, WriteOffRecoveryPage. Recovery posting via transaction engine.
+
+### Officer assignment history
+Fineract: `LoanOfficerAssignmentHistory` with start/end dates.
+AIMSCAMS: `LoanOfficerAssignmentHistory` entity + GET/POST endpoints. No frontend yet.
+
+### Accounting integration
+All financial events post balanced journals via `TransactionPostingService`. Reconciliation view (`LoanLedgerReconciliationView`) verifies subledger ? GL. Trial balance available. Idempotency keys prevent duplicates. Reversals generate corrective entries.

@@ -221,8 +221,17 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [scheduleRevisions, setScheduleRevisions] = useState<Array<{ id: string; revisionNumber: number; reason: string; createdAt: string }>>([]);
+  const [revisionSaving, setRevisionSaving] = useState(false);
   const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
+  const [officerHistory, setOfficerHistory] = useState<Array<{ id: string; loanOfficerName: string; startDate: string; endDate?: string | null }>>([]);
+  const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
+  const [disbursements, setDisbursements] = useState<Array<{ id: string; expectedDisbursementDate: string; actualDisbursementDate?: string | null; principalMinorUnits: number; status: string }>>([]);
+  const [collateralDialogOpen, setCollateralDialogOpen] = useState(false);
+  const [collateralSaving, setCollateralSaving] = useState(false);
+  const [collateralError, setCollateralError] = useState<string | null>(null);
+  const [collateralForm, setCollateralForm] = useState({ assetName: '', type: '', currentValuation: '', blockAmount: '' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -246,6 +255,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [chargeError, setChargeError] = useState<string | null>(null);
   const [chargeForm, setChargeForm] = useState({ chargeName: '', paymentMode: 'Payment Upon Processing And Disbursement', chargeFeeType: 'Percentage', component: 'Loan Amount', value: '' });
   const [guarantorDialogOpen, setGuarantorDialogOpen] = useState(false);
+  const [guarantorAmendOpen, setGuarantorAmendOpen] = useState(false);
+  const [guarantorAmendTarget, setGuarantorAmendTarget] = useState<string | null>(null);
+  const [guarantorAmendAmount, setGuarantorAmendAmount] = useState('');
+  const [guarantorAmendSaving, setGuarantorAmendSaving] = useState(false);
+  const [guarantorAmendError, setGuarantorAmendError] = useState<string | null>(null);
   const [guarantorSaving, setGuarantorSaving] = useState(false);
   const [guarantorError, setGuarantorError] = useState<string | null>(null);
   const [guarantorForm, setGuarantorForm] = useState({ guarantorClientId: '', amountMinorUnits: '' });
@@ -315,6 +329,46 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
     return () => controller.abort();
   }, [loanId]);
+
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/schedule/revisions`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setScheduleRevisions(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setCollaterals(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/disbursements`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setDisbursements(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/officer-assignments`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setOfficerHistory(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
+
   useEffect(() => {
     if (!loanId) return;
     const controller = new AbortController();
@@ -656,7 +710,24 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                       <dt>Destination account</dt><dd>{application?.bankAccountNumber || application?.mnoWalletNumber || 'N/A'}</dd>
                       <dt>Bank name</dt><dd>{application?.bankName || 'N/A'}</dd>
                       <dt>MNO provider</dt><dd>{application?.mnoProvider || 'N/A'}</dd>
-                    </dl>
+                     </dl>
+                     {disbursements.length > 0 && (
+                       <div className='loan-applications-table-wrap' style={{ marginTop: 'var(--space-2)' }}>
+                         <table className='loan-applications-table'>
+                           <thead><tr><th scope='col'>Expected date</th><th scope='col'>Actual date</th><th scope='col'>Principal</th><th scope='col'>Status</th></tr></thead>
+                           <tbody>
+                             {disbursements.map((d) => (
+                               <tr key={d.id}>
+                                 <td>{formatDate(d.expectedDisbursementDate)}</td>
+                                 <td>{d.actualDisbursementDate ? formatDate(d.actualDisbursementDate) : 'N/A'}</td>
+                                 <td>{money2(d.principalMinorUnits)}</td>
+                                 <td>{d.status || 'Pending'}</td>
+                               </tr>
+                             ))}
+                           </tbody>
+                         </table>
+                       </div>
+                     )}
                   </div>
                   <div className="client-detail-section">
                     <h3>Standing instructions</h3>
@@ -680,6 +751,27 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                          </table>
                        </div>
                      )}
+                   <div className='client-detail-section' style={{ marginTop: 'var(--space-3)' }}>
+                     <h3>Loan officer history</h3>
+                     {officerHistory.length === 0 ? (
+                       <p className='loan-detail-empty'>No officer changes recorded.</p>
+                     ) : (
+                       <div className='loan-applications-table-wrap'>
+                         <table className='loan-applications-table'>
+                           <thead><tr><th scope='col'>Officer</th><th scope='col'>Start date</th><th scope='col'>End date</th></tr></thead>
+                           <tbody>
+                             {officerHistory.map((o) => (
+                               <tr key={o.id}>
+                                 <td>{o.loanOfficerName || 'N/A'}</td>
+                                 <td>{formatDate(o.startDate)}</td>
+                                 <td>{o.endDate ? formatDate(o.endDate) : 'Current'}</td>
+                               </tr>
+                             ))}
+                           </tbody>
+                         </table>
+                       </div>
+                     )}
+                   </div>
                 </div>
               </div>
              </div>
@@ -765,6 +857,22 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           {/* Schedule */}
           {activeTab === 2 && (
             <div style={{ marginTop: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                <button type='button' className='button-secondary' disabled={revisionSaving} onClick={() => {
+                  setRevisionSaving(true);
+                   void apiSend('POST', `/api/access/loan-accounts/${loan.id}/schedule/revisions`, { reason: 'Manual snapshot' })
+                     .then(() => fetch(`/api/access/loan-accounts/${loan.id}/schedule/revisions`, { credentials: 'include' }))
+                    .then((r) => (r.ok ? r.json() : []))
+                    .then((d) => { if (Array.isArray(d)) setScheduleRevisions(d); })
+                    .catch(() => {})
+                    .finally(() => setRevisionSaving(false));
+                }}>{revisionSaving ? 'Saving...' : 'Save revision'}</button>
+              </div>
+              {scheduleRevisions.length > 0 && (
+                <p className='loan-detail-empty' style={{ marginBottom: 'var(--space-2)' }}>
+                   Revisions: {scheduleRevisions.map((r) => `#${r.revisionNumber}`).join(', ')}
+                </p>
+              )}
               {scheduleLoading ? <p role="status">Loading repayment scheduleâ€¦</p> : scheduleError ? <p role="alert">{scheduleError}</p> : schedule.length === 0 ? <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p> : (
                 <div className="loan-applications-table-wrap">
                   <table className="loan-applications-table">
@@ -898,13 +1006,41 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                           <td>N/A</td>
                           <td>N/A</td>
                           <td>{money(g.guaranteedAmountMinorUnits)}</td>
-                          <td>â€”</td>
+                           <td><button type='button' onClick={() => { setGuarantorAmendTarget(g.id); setGuarantorAmendAmount(String(g.guaranteedAmountMinorUnits)); setGuarantorAmendError(null); setGuarantorAmendOpen(true); }}>Amend</button> <button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/guarantors/${g.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); }); }); }}>Release</button></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
+               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+                 <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary' onClick={() => { setCollateralError(null); setCollateralDialogOpen(true); }}>Add collateral</ActionButton>
+               </div>
+               <div className='client-detail-section'>
+                 <h3>Collateral</h3>
+                 {collaterals.length === 0 ? <p className='loan-detail-empty'>No data available.</p> : (
+                   <div className='loan-applications-table-wrap'>
+                     <table className='loan-applications-table'>
+                       <thead><tr><th scope='col'>Asset name</th><th scope='col'>Type</th><th scope='col'>Current valuation</th><th scope='col'>Block amount</th><th scope='col'>Status</th><th scope='col'>Action</th></tr></thead>
+                       <tbody>
+                         {collaterals.map((c) => (
+                           <tr key={c.id}>
+                             <td>{c.assetName}</td>
+                             <td>{c.type}</td>
+                             <td>{c.currentValuation.toLocaleString()}</td>
+                             <td>{c.blockAmount.toLocaleString()}</td>
+                             <td>{c.isReleased ? 'Released' : 'Blocked'}</td>
+                             <td>
+                                {!c.isReleased && <button type='button' onClick={() => { void apiSend('PUT', `/api/access/loan-accounts/${loan.id}/collaterals/${c.id}/release`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/collaterals`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); }); }); }}>Release</button>}
+                                <button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/collaterals/${c.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/collaterals`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); }); }); }}>Delete</button>
+                             </td>
+                           </tr>
+                         ))}
+                       </tbody>
+                     </table>
+                   </div>
+                 )}
+               </div>
             </div>
           )}
 
@@ -1007,6 +1143,34 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         {noticeError && <p role="alert">{noticeError}</p>}
       </Modal>
 
+      {/* Add collateral modal */}
+      <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
+        footer={<>
+          <ActionButton type='button' icon={<X />} className='button-secondary' disabled={collateralSaving} onClick={() => setCollateralDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={collateralSaving} onClick={() => {
+            if (!loanId || !collateralForm.assetName.trim()) { setCollateralError('Enter asset name.'); return; }
+            setCollateralSaving(true); setCollateralError(null);
+             void apiSend('POST', `/api/access/loan-accounts/${loanId}/collaterals`, {
+              assetName: collateralForm.assetName.trim(),
+              type: collateralForm.type || 'Others',
+              currentValuation: Number(collateralForm.currentValuation) || 0,
+              blockAmount: Number(collateralForm.blockAmount) || 0,
+            }).then(() => {
+              setCollateralDialogOpen(false);
+              setCollateralForm({ assetName: '', type: '', currentValuation: '', blockAmount: '' });
+              return fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include' });
+            }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); })
+              .catch((e) => setCollateralError(e instanceof Error ? e.message : 'Failed'))
+              .finally(() => setCollateralSaving(false));
+          }}>{collateralSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>Asset name *<input type='text' value={collateralForm.assetName} onChange={(e) => setCollateralForm((f) => ({ ...f, assetName: e.target.value }))} /></label>
+        <label>Type<input type='text' value={collateralForm.type} onChange={(e) => setCollateralForm((f) => ({ ...f, type: e.target.value }))} /></label>
+        <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
+        <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
+        {collateralError && <p role='alert'>{collateralError}</p>}
+      </Modal>
+
       {/* Add charge modal */}
       <Modal title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
         footer={<>
@@ -1054,6 +1218,68 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
         <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>
         {uploadError && <p role="alert">{uploadError}</p>}
+      </Modal>
+      {/* Amend guarantor modal */}
+      <Modal title='Amend guarantor' open={guarantorAmendOpen} onClose={() => { if (!guarantorAmendSaving) setGuarantorAmendOpen(false); }}
+        footer={<>
+          <ActionButton type='button' icon={<X />} className='button-secondary' disabled={guarantorAmendSaving} onClick={() => setGuarantorAmendOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={guarantorAmendSaving} onClick={() => {
+            if (!guarantorAmendTarget || !guarantorAmendAmount.trim()) { setGuarantorAmendError('Enter new amount.'); return; }
+            setGuarantorAmendSaving(true); setGuarantorAmendError(null);
+            void apiSend('PUT', 
+`
+/api/access/loan-accounts/
+$
+{loan.id}/guarantors/
+$
+{guarantorAmendTarget}
+`
+, { amountMinorUnits: Number(guarantorAmendAmount) })
+              .then(() => {
+                setGuarantorAmendOpen(false);
+                return fetch(
+`
+/api/access/loan-accounts/
+$
+{loan.id}/guarantors
+`
+, { credentials: 'include' });
+              }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); })
+              .catch((e) => setGuarantorAmendError(e instanceof Error ? e.message : 'Failed'))
+              .finally(() => setGuarantorAmendSaving(false));
+          }}>{guarantorAmendSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>New guaranteed amount (minor units) *<input type='number' value={guarantorAmendAmount} onChange={(e) => setGuarantorAmendAmount(e.target.value)} /></label>
+        {guarantorAmendError && <p role='alert'>{guarantorAmendError}</p>}
+      </Modal>
+
+      {/* Add collateral modal */}
+      <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
+        footer={<>
+          <ActionButton type='button' icon={<X />} className='button-secondary' disabled={collateralSaving} onClick={() => setCollateralDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={collateralSaving} onClick={() => {
+            if (!loanId || !collateralForm.assetName.trim()) { setCollateralError('Enter asset name.'); return; }
+            setCollateralSaving(true); setCollateralError(null);
+             void apiSend('POST', `/api/access/loan-accounts/${loanId}/collaterals`, {
+              assetName: collateralForm.assetName.trim(),
+              type: collateralForm.type || 'Others',
+              currentValuation: Number(collateralForm.currentValuation) || 0,
+              blockAmount: Number(collateralForm.blockAmount) || 0,
+            }).then(() => {
+             }).then(() => {
+               setCollateralDialogOpen(false);
+               setCollateralForm({ assetName: '', type: '', currentValuation: '', blockAmount: '' });
+              return fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include' });
+             }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); })
+               .catch((e) => setCollateralError(e instanceof Error ? e.message : 'Failed'))
+               .finally(() => setCollateralSaving(false));
+           }}>{collateralSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>Asset name *<input type='text' value={collateralForm.assetName} onChange={(e) => setCollateralForm((f) => ({ ...f, assetName: e.target.value }))} /></label>
+        <label>Type<input type='text' value={collateralForm.type} onChange={(e) => setCollateralForm((f) => ({ ...f, type: e.target.value }))} /></label>
+        <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
+        <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
+        {collateralError && <p role='alert'>{collateralError}</p>}
       </Modal>
     </>
   );

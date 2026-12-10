@@ -135,7 +135,7 @@ public static class LoanScheduleCalculator
             throw new InvalidOperationException("Interest accrual after maturity is not supported by the schedule engine.");
         if (loan.CapOnPrincipalBorrowed is not null)
             throw new InvalidOperationException("A cap on principal borrowed is not supported by the schedule engine.");
-        if (loan.RecalculateInterestOnRepayment || loan.RecalculateInterestOnAccrual)
+        if (loan.RecalculateInterestOnAccrual)
             throw new InvalidOperationException("Product interest recalculation settings are not supported by the schedule engine.");
         if (!string.IsNullOrWhiteSpace(loan.InterestCompoundingOn))
             throw new InvalidOperationException("Interest compounding settings are not supported by the schedule engine.");

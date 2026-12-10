@@ -27,3 +27,43 @@ This approval record is not itself proof that this Windows checkout can currentl
 
 Implementation follow-up: manual accrual posting, interest suspense/restore, provision adjustment/release, principal write-off, and principal recovery now follow the saved product rule and existing ledger mappings with maker-checker controls. Automated accrual scheduling, restructuring, interest recovery, and non-loan reconciliation dimensions remain technical work; these are not pending owner approvals.
 
+
+---
+
+## Fineract-derived decisions (added 2026-12-10)
+
+### Status model
+Adopted Fineract's 8+ status model with transition guards. AIMSCAMS uses 6 statuses mapped to Fineract states. Status transitions enforced at backend via `LoanStatusTransitionValidator`.
+
+### Repayment allocation
+Adopted Fineract's mifos-standard priority (penalties ? charges ? interest ? principal). AIMSCAMS uses strategy string parsing in `LoanScheduleCalculator.AllocateRepayment`. Pluggable strategy selector not yet implemented (fixed to "Charges, Interest and Principal").
+
+### Interest recalculation
+Adopted Fineract's recalculation-on-prepayment concept. AIMSCAMS implements reducing-balance recalculation via `LoanInterestRecalculationService`. Triggered when `RecalculateInterestOnRepayment` flag is true.
+
+### Charge lifecycle
+Adopted Fineract's charge status model (ASSESSED ? PAID/WAIVED/REVERSED). AIMSCAMS implements waive/reverse/pay endpoints. Due dates calculated by payment mode. Duplicate prevention via existing charge check.
+
+### Guarantor fund blocking
+Adopted Fineract's blocked funds concept. AIMSCAMS blocks funds in guarantor's savings account on add, releases on delete/amend. Consent and eligibility partially implemented.
+
+### Collateral management
+Adopted Fineract's loan-account-level collateral (not application-level). AIMSCAMS has `LoanCollateral` entity with CRUD + release. Document versioning exists.
+
+### Disbursement tranches
+Adopted Fineract's multi-tranche concept. AIMSCAMS has `LoanDisbursementDetail` entity + GET/POST endpoints. Schedule regeneration on tranche not yet implemented.
+
+### Schedule revisions
+Adopted Fineract's original + revised schedule preservation. AIMSCAMS has `LoanScheduleRevision` table with snapshot. UI has save + list.
+
+### Standing instructions
+Adopted Fineract's auto-create at disbursement + execution engine. AIMSCAMS has CRUD + scheduler (disabled by default). Auto-creation at disbursement not yet linked.
+
+### Write-off & recovery
+Adopted Fineract's write-off with recovery tracking. AIMSCAMS has recovery notices, write-off fields, arrears scheduler. Recovery posting via transaction engine.
+
+### Officer assignment history
+Adopted Fineract's `LoanOfficerAssignmentHistory`. AIMSCAMS has entity + GET/POST endpoints.
+
+### Accounting integration
+All financial events post balanced journals via `TransactionPostingService`. Reconciliation view verifies subledger ? GL. Trial balance available. Idempotency keys prevent duplicates. Reversals generate corrective entries. Decimal precision in minor units.

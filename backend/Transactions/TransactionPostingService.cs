@@ -16,7 +16,8 @@ namespace Aimscams.Enterprise.Api.Transactions;
 /// </summary>
 public sealed class TransactionPostingService(
     EnterpriseDbContext db,
-    TimeProvider clock)
+    TimeProvider clock,
+    LoanInterestRecalculationService recalculationService)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -1308,6 +1309,10 @@ public sealed class TransactionPostingService(
                     loan, schedules, valueDate, holidays.ToHashSet());
                 loan.OverdueDays = delinquency.DaysPastDue;
                 loan.Status = delinquency.DaysPastDue > 0 ? "DELINQUENT" : "ACTIVE";
+            }
+            if (loan.RecalculateInterestOnRepayment)
+            {
+                await recalculationService.RecalculateAsync(scope.InstitutionId, loan.Id, cancellationToken);
             }
         }
         else return "The saved loan operation is invalid.";

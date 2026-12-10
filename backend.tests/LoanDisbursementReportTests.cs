@@ -1,4 +1,4 @@
-using Aimscams.Enterprise.Api.Access;
+﻿using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Transactions;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,7 +38,7 @@ public class LoanDisbursementReportTests
             new FinancialTransaction { Id = Guid.NewGuid(), InstitutionId = institution, BranchId = branch, LoanOperation = "DISBURSEMENT", Status = TransactionStatus.Posted, ValueDate = date.AddDays(-1) });
         await db.SaveChangesAsync();
 
-        var service = new TransactionPostingService(db, TimeProvider.System);
+        var service = new TransactionPostingService(db, TimeProvider.System, new LoanInterestRecalculationService(db));
         var scope = new BranchScope(institution, Guid.NewGuid(), false, [branch]);
         var first = await service.GetLoanDisbursementsAsync(scope, date, date, 1, 500, CancellationToken.None);
         var second = await service.GetLoanDisbursementsAsync(scope, date, date, 2, 500, CancellationToken.None);
@@ -56,7 +56,7 @@ public class LoanDisbursementReportTests
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EnterpriseDbContext(options);
-        var service = new TransactionPostingService(db, TimeProvider.System);
+        var service = new TransactionPostingService(db, TimeProvider.System, new LoanInterestRecalculationService(db));
         var scope = new BranchScope(Guid.NewGuid(), Guid.NewGuid(), true, []);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.GetLoanDisbursementsAsync(
@@ -88,7 +88,7 @@ public class LoanDisbursementReportTests
             Status = TransactionStatus.Posted,
         });
         await db.SaveChangesAsync();
-        var service = new TransactionPostingService(db, TimeProvider.System);
+        var service = new TransactionPostingService(db, TimeProvider.System, new LoanInterestRecalculationService(db));
         var scope = new BranchScope(institution, Guid.NewGuid(), false, [branch]);
 
         var result = await service.GetLoanDisbursementsAsync(scope, date, date, 1, 100, CancellationToken.None);
@@ -111,7 +111,7 @@ public class LoanDisbursementReportTests
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EnterpriseDbContext(options);
-        var service = new TransactionPostingService(db, TimeProvider.System);
+        var service = new TransactionPostingService(db, TimeProvider.System, new LoanInterestRecalculationService(db));
         var scope = new BranchScope(Guid.NewGuid(), Guid.NewGuid(), true, []);
         var date = new DateOnly(2026, 1, 1);
 
@@ -119,3 +119,5 @@ public class LoanDisbursementReportTests
             service.GetLoanDisbursementsAsync(scope, date, date, page, pageSize, CancellationToken.None));
     }
 }
+
+
