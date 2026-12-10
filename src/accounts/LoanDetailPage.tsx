@@ -221,6 +221,8 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [scheduleRevisions, setScheduleRevisions] = useState<Array<{ id: string; revisionNumber: number; reason: string; createdAt: string }>>([]);
+  const [revisionSaving, setRevisionSaving] = useState(false);
   const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -313,6 +315,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     apiGet<RecoveryNotice[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, controller.signal)
       .then((rows) => { if (!controller.signal.aborted) setRecoveryNotices(rows); })
       .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
+    return () => controller.abort();
+  }, [loanId]);
+
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/schedule/revisions`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setScheduleRevisions(d); })
+      .catch(() => {});
     return () => controller.abort();
   }, [loanId]);
   useEffect(() => {
@@ -765,6 +777,22 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           {/* Schedule */}
           {activeTab === 2 && (
             <div style={{ marginTop: 'var(--space-3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                <button type='button' className='button-secondary' disabled={revisionSaving} onClick={() => {
+                  setRevisionSaving(true);
+                   void apiSend('POST', `/api/access/loan-accounts/${loan.id}/schedule/revisions`, { reason: 'Manual snapshot' })
+                     .then(() => fetch(`/api/access/loan-accounts/${loan.id}/schedule/revisions`, { credentials: 'include' }))
+                    .then((r) => (r.ok ? r.json() : []))
+                    .then((d) => { if (Array.isArray(d)) setScheduleRevisions(d); })
+                    .catch(() => {})
+                    .finally(() => setRevisionSaving(false));
+                }}>{revisionSaving ? 'Saving...' : 'Save revision'}</button>
+              </div>
+              {scheduleRevisions.length > 0 && (
+                <p className='loan-detail-empty' style={{ marginBottom: 'var(--space-2)' }}>
+                   Revisions: {scheduleRevisions.map((r) => `#${r.revisionNumber}`).join(', ')}
+                </p>
+              )}
               {scheduleLoading ? <p role="status">Loading repayment scheduleâ€¦</p> : scheduleError ? <p role="alert">{scheduleError}</p> : schedule.length === 0 ? <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p> : (
                 <div className="loan-applications-table-wrap">
                   <table className="loan-applications-table">
