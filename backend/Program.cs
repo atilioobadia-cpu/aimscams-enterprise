@@ -1,4 +1,4 @@
-using Aimscams.Enterprise.Api;
+﻿using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Monitoring;
@@ -165,6 +165,7 @@ builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddScoped<DashboardReports>();
 builder.Services.AddScoped<TransactionPostingService>();
 builder.Services.AddScoped<LoanInterestRecalculationService>();
+builder.Services.AddScoped<StandingInstructionExecutionService>();
 builder.Services.AddScoped<TransactionImportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
@@ -2258,6 +2259,14 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/standing-instructions/{siId:g
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] StandingInstructionExecutionService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var count = await service.ExecuteAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(new { executed = count });
+}).RequireAuthorization();
+
 
 app.MapPost("/api/access/loan-accounts/{id:guid}/status", async (HttpContext context, Guid id, [FromBody] LoanStatusTransitionRequest request, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -4188,3 +4197,4 @@ public sealed record VerifyInstitutionRegulatoryFactInput(string? Note);
 public sealed record DocumentAuditRequest(string? Action, string? EntityType, string? EntityId);
 
 public partial class Program;
+
