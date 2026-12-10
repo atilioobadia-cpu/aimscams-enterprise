@@ -18,5 +18,6 @@ public sealed class SavingsAccount
     public string Status { get; set; } = "Active";
     [ConcurrencyCheck]
     public long BalanceMinorUnits { get; set; }
+    public long BlockedAmountMinorUnits { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

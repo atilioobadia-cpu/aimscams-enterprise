@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -25,6 +25,9 @@ type LoanCharge = {
   component: string;
   value: number;
   paymentMode: string;
+  amountPaid?: number;
+  dueDate?: string | null;
+  status?: string;
 };
 
 type LoanDetailView = {
@@ -218,6 +221,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -311,6 +315,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
     return () => controller.abort();
   }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/standing-instructions`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setStandingInstructions(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
 
   useEffect(() => {
     if (!loanId) return;
@@ -361,6 +375,17 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     if (dialog && !dialog.open) { try { dialog.showModal(); } catch { /* ignore */ } }
     return () => { if (dialog?.open) dialog.close(); };
   }, [loading, loan, error]);
+
+  async function handleStatusTransition(newStatus: string) {
+    if (!loanId) return;
+    try {
+      const updated = await apiSend<LoanDetailView>('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/status`, { status: newStatus });
+      setLoan(updated);
+      notify.success({ title: 'Success', message: `Status changed to ${formatEnum(newStatus)}.` });
+    } catch (cause: unknown) {
+      notify.error({ title: 'Error', message: isApiError(cause) ? cause.message : 'Status transition failed.' });
+    }
+  }
 
   async function recordRecoveryNotice() {
     if (!loanId || !noticeIssuedOn || !noticeEvidenceReference.trim()) { setNoticeError('Enter the notice date and the external delivery evidence reference.'); return; }
@@ -534,6 +559,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
+                {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('APPROVED'); }}>Approve</button>}
+                {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</button>}
+                {can('loans.edit') && loan.status === 'APPROVED' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('ACTIVE'); }}>Disburse</button>}
+                {can('loans.edit') && (loan.status === 'ACTIVE' || loan.status === 'DELINQUENT') && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('CLOSED'); }}>Close loan</button>}
+                  {can('loans.edit') && loan.status === 'ACTIVE' && <button type='button' className='button-secondary' onClick={() => { close(); navigate('/account/write-off'); }}>Write off</button>}
                 {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
                 <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
               </div>
@@ -630,10 +660,29 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                   </div>
                   <div className="client-detail-section">
                     <h3>Standing instructions</h3>
-                    <p className="loan-detail-empty">No standing instructions are recorded.</p>
-                  </div>
+                     {standingInstructions.length === 0 ? (
+                       <p className='loan-detail-empty'>No standing instructions are recorded.</p>
+                     ) : (
+                       <div className='loan-applications-table-wrap'>
+                         <table className='loan-applications-table'>
+                           <thead><tr><th scope='col'>Rule</th><th scope='col'>Product/charge</th><th scope='col'>Source product</th><th scope='col'>Source account</th><th scope='col'>Status</th></tr></thead>
+                           <tbody>
+                             {standingInstructions.map((si) => (
+                               <tr key={si.id}>
+                                 <td>{si.rule || 'N/A'}</td>
+                                 <td>{si.productChargeName || 'N/A'}</td>
+                                 <td>{si.sourceProduct || 'N/A'}</td>
+                                 <td>{si.sourceAccount || 'N/A'}</td>
+                                 <td>{si.status || 'Active'}</td>
+                               </tr>
+                             ))}
+                           </tbody>
+                         </table>
+                       </div>
+                     )}
                 </div>
               </div>
+             </div>
               <div className="loan-popup-two-col" style={{ marginTop: 'var(--space-3)' }}>
                 <div className="client-detail-section">
                   <h3>Loan terms</h3>
@@ -791,34 +840,42 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           )}
 
           {/* Charges */}
-          {activeTab === 4 && (
-            <div style={{ marginTop: 'var(--space-3)' }}>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
-                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
-              </div>
-              {!loan.charges || loan.charges.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
-                <div className="loan-applications-table-wrap">
-                  <table className="loan-applications-table">
-                    <thead><tr><th scope="col">Charge name</th><th scope="col">Payment mode</th><th scope="col">Amount (TZS)</th><th scope="col">Amount paid (TZS)</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-                    <tbody>
-                      {visibleCharges.map((c) => (
-                        <tr key={c.id}>
-                          <td>{c.chargeName}</td>
-                          <td>{c.paymentMode}</td>
-                          <td>{c.chargeFeeType === 'Percentage' ? `${c.value}%` : money2(Math.round(c.value * 100))}</td>
-                          <td>N/A</td>
-                          <td>N/A</td>
-                          <td>Assessed</td>
-                          <td>â€”</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {chargesPagination}
-                </div>
-              )}
-            </div>
-          )}
+           {activeTab === 4 && (
+             <div style={{ marginTop: 'var(--space-3)' }}>
+               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
+                 <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
+               </div>
+               {!loan.charges || loan.charges.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
+                 <div className="loan-applications-table-wrap">
+                   <table className="loan-applications-table">
+                     <thead><tr><th scope="col">Charge name</th><th scope="col">Payment mode</th><th scope="col">Amount (TZS)</th><th scope="col">Amount paid (TZS)</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                     <tbody>
+                       {visibleCharges.map((c) => (
+                         <tr key={c.id}>
+                           <td>{c.chargeName}</td>
+                           <td>{c.paymentMode}</td>
+                           <td>{c.chargeFeeType === 'Percentage' ? `${c.value}%` : money2(Math.round(c.value * 100))}</td>
+                           <td>{c.amountPaid ? money2(Math.round(c.amountPaid * 100)) : 'N/A'}</td>
+                           <td>{c.dueDate ? formatDate(c.dueDate) : 'N/A'}</td>
+                           <td>{c.status || 'ASSESSED'}</td>
+                           <td>
+                             {c.status === 'ASSESSED' && (
+                               <>
+                                 <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/pay`, { amount: c.value }).then(() => load()); }}>Pay</button>
+                                 <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/waive`, { reason: 'Waived' }).then(() => load()); }}>Waive</button>
+                                 <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/reverse`, null).then(() => load()); }}>Reverse</button>
+                               </>
+                             )}
+                           </td>
+                         </tr>
+                       ))}
+                     </tbody>
+                   </table>
+                   {chargesPagination}
+                 </div>
+               )}
+             </div>
+           )}
 
           {/* Guarantors */}
           {activeTab === 5 && (

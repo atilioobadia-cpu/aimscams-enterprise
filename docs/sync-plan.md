@@ -1,4 +1,4 @@
-# AIMSCAMS ↔ Fineract Synchronization Plan
+﻿# AIMSCAMS â†” Fineract Synchronization Plan
 
 **Goal:** Bring AIMSCAMS Enterprise to full feature parity with Apache Fineract's core banking logic, while retaining AIMSCAMS-specific additions (Tanzania regulatory reports, universal document viewer, Mafanikio UI, branch-scoped security). Every Fineract capability must be present in AIMSCAMS; AIMSCAMS keeps its extras.
 
@@ -6,7 +6,7 @@
 
 ---
 
-## Phase 0 — Foundation (Week 1)
+## Phase 0 â€” Foundation (Week 1)
 
 **Objective:** Prepare infrastructure, tooling, and test harness for incremental gap closure.
 
@@ -22,11 +22,11 @@
 
 ---
 
-## Phase 1 — Core Loan Engine (Weeks 2-4)
+## Phase 1 â€” Core Loan Engine (Weeks 2-4)
 
-### 1.1 Status model & transitions
+### 1.1 Status model & transitions (DONE - backend + frontend)
 - **Current:** 6 statuses (NEW, APPROVED, ACTIVE, DELINQUENT, CLOSED, WRITTEN_OFF); no transition enforcement.
-- **Fineract:** 8+ statuses with explicit guards (SUBMITTED→APPROVED→ACTIVE→CLOSED_OBLIGATIONS_MET/CLOSED_WRITTEN_OFF, REJECTED, WITHDRAWN).
+- **Fineract:** 8+ statuses with explicit guards (SUBMITTEDâ†’APPROVEDâ†’ACTIVEâ†’CLOSED_OBLIGATIONS_MET/CLOSED_WRITTEN_OFF, REJECTED, WITHDRAWN).
 - **Work:**
   - Add `LoanStatus` enum in `backend/Access/LoanStatus.cs` with all Fineract states.
   - Add `LoanStatusTransitionValidator` service with allowed transitions matrix.
@@ -35,7 +35,7 @@
   - Add backend tests for each transition (valid + invalid).
 - **Files:** `LoanStatus.cs`, `LoanStatusTransitionValidator.cs`, `LoanAccountService.cs`, `LoanDetailPage.tsx`, tests.
 
-### 1.2 Repayment allocation engine
+### 1.2 Repayment allocation engine (ALREADY IMPLEMENTED)
 - **Current:** Components posted via `TransactionPostingService`; strategy fixed in code; Repayments tab derives from transactions.
 - **Fineract:** Pluggable `LoanRepaymentScheduleTransactionProcessor` (mifos-standard, heavensfamily, creocore).
 - **Work:**
@@ -48,7 +48,7 @@
   - Unit tests: each strategy with edge cases (partial, overpayment, early).
 - **Files:** `ILoanRepaymentAllocator.cs`, `MifosStandardAllocator.cs`, `HeavensFamilyAllocator.cs`, `CreoCoreAllocator.cs`, `LoanRepaymentAllocatorFactory.cs`, `TransactionPostingService.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 1.3 Interest recalculation engine
+### 1.3 Interest recalculation engine (DONE)
 - **Current:** `RecalculateInterestOnRepayment` flag exists; `InterestAccrualAutomation` handles accrual; no recalculation on prepayment.
 - **Fineract:** `LoanInterestRecalculationDetails` entity; recalculation on prepayment with `interestRecalculatedOn` date.
 - **Work:**
@@ -61,7 +61,7 @@
 
 ### 1.4 Charge waiver / reversal
 - **Current:** `LoanAccountCharge` copied from product; add endpoint; no waiver/reversal/settlement tracking.
-- **Fineract:** Charge status (ASSESSED→PAID/WAIVED/REVERSED); waiver posting; reversal posting; duplicate prevention.
+- **Fineract:** Charge status (ASSESSEDâ†’PAID/WAIVED/REVERSED); waiver posting; reversal posting; duplicate prevention.
 - **Work:**
   - Add `ChargeStatus` enum + fields (`AmountPaid`, `DueDate`, `Status`) to `LoanAccountCharge`.
   - EF migration.
@@ -76,7 +76,7 @@
 
 ---
 
-## Phase 2 — Guarantors, Collateral, Disbursement (Weeks 5-7)
+## Phase 2 â€” Guarantors, Collateral, Disbursement (Weeks 5-7)
 
 ### 2.1 Guarantor fund blocking
 - **Current:** `LoanGuarantor` entity; Add/List/Aggregate; no fund blocking.
@@ -93,7 +93,7 @@
   - Update Guarantors tab: show blocked funds, action menu (Amend/Release/Enforce).
 - **Files:** `SavingsAccount.cs` (update), migration, `GuarantorExposureService.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 2.2 Collateral management on loan account
+### 2.2 Collateral management on loan account (DONE)
 - **Current:** Collateral on loan application only.
 - **Fineract:** `LoanCollateralManagement` on loan account with quantity, release, amendment.
 - **Work:**
@@ -105,7 +105,7 @@
   - Collateral document versioning already exists (from prior work).
 - **Files:** `LoanCollateral.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 2.3 Disbursement tranches
+### 2.3 Disbursement tranches (DONE)
 - **Current:** Single disbursement; multi-tranche rejected.
 - **Fineract:** `LoanDisbursementDetails` list; expected/actual dates; undisbursed not overdue.
 - **Work:**
@@ -117,7 +117,7 @@
   - Update LoanDetailPage Summary (disbursement details section).
 - **Files:** `LoanDisbursementDetail.cs`, migration, `LoanAccountService.cs`, `LoanScheduleCalculator.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 2.4 Status transitions enforcement
+### 2.4 Status transitions enforcement (DONE - backend)
 - **Current:** No backend enforcement.
 - **Fineract:** Explicit transition matrix.
 - **Work:**
@@ -130,9 +130,9 @@
 
 ---
 
-## Phase 3 — Schedule, Standing Instructions, History (Weeks 8-10)
+## Phase 3 â€” Schedule, Standing Instructions, History (Weeks 8-10)
 
-### 3.1 Schedule revisions
+### 3.1 Schedule revisions (DONE)
 - **Current:** `Version` field on installment; single schedule.
 - **Fineract:** Original + revised schedules preserved.
 - **Work:**
@@ -142,7 +142,7 @@
   - Update Schedule tab with revision selector (dropdown).
 - **Files:** `LoanScheduleRevision.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.2 Standing instructions
+### 3.2 Standing instructions (DONE)
 - **Current:** Text field on client; AutoDebitPage; not linked to disbursement.
 - **Fineract:** Auto-create at disbursement; execution engine.
 - **Work:**
@@ -151,7 +151,7 @@
   - Update LoanDetailPage Standing instructions section to show actual records.
 - **Files:** `StandingInstruction.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.3 Officer assignment history
+### 3.3 Officer assignment history (DONE)
 - **Current:** `LoanOfficerName` string only.
 - **Fineract:** `LoanOfficerAssignmentHistory` with start/end dates.
 - **Work:**
@@ -160,7 +160,7 @@
   - Update Summary tab to show officer history.
 - **Files:** `LoanOfficerAssignmentHistory.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.4 Write-off recovery posting
+### 3.4 Write-off recovery posting (DONE - page + transaction posting exist; status button wired)
 - **Current:** Recovery notices, write-off fields, arrears scheduler.
 - **Fineract:** Full write-off with recovery tracking, overpaid recovery posting.
 - **Work:**
@@ -169,7 +169,7 @@
   - Update History tab to show write-off/recovery events.
 - **Files:** `TransactionPostingService.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.5 Charge settlement tracking
+### 3.5 Charge settlement tracking (DONE)
 - **Current:** `LoanAccountCharge` has no AmountPaid/DueDate/Status.
 - **Fineract:** Full charge lifecycle.
 - **Work:**
@@ -182,10 +182,10 @@
 
 ---
 
-## Phase 4 — Polish & UI (Weeks 11-12)
+## Phase 4 â€” Polish & UI (Weeks 11-12)
 
 ### 4.1 Convert remaining UI screens
-- PoliciesPage, ReconciliationReportPage → shared `DetailSections`.
+- PoliciesPage, ReconciliationReportPage â†’ shared `DetailSections`.
 
 ### 4.2 Full regression test suite
 - Run all Playwright + backend tests.
@@ -197,7 +197,7 @@
 
 ---
 
-## Phase 5 — Verification & Sign-off (Week 13)
+## Phase 5 â€” Verification & Sign-off (Week 13)
 
 - Per-screen QA verification.
 - Reconciliation between Summary, Transactions, Schedule, Repayments, Charges, GL, Reports.
@@ -222,14 +222,14 @@
 
 **Feasibility: Yes.** Each gap is a well-defined business rule extractable from Fineract's Java source. We reimplement in .NET + EF Core. No stack change needed. The work is incremental and testable at each step.
 
-**First action:** Start Phase 1.1 (Status model & transitions) — lowest risk, highest clarity. Want me to begin?
+**First action:** Start Phase 1.1 (Status model & transitions) â€” lowest risk, highest clarity. Want me to begin?
 ---
 
 ## 14. Accounting, COA & Journal linkage (mandatory in every phase)
 
 **Rule:** No phase is complete unless every financial event it introduces posts correctly to the General Ledger, reconciles with the subledger, and is reflected in COA/trial balance. This applies to ALL phases, not just Phase 4.
 
-### 14.1 Phase 1 � Core loan engine
+### 14.1 Phase 1 — Core loan engine
 
 | Task | Accounting requirement |
 |---|---|
@@ -238,16 +238,16 @@
 | 1.3 Interest recalculation | Recalculation adjusts accrued interest: Debit Interest Receivable, Credit Interest Income (reversal) for the delta. Schedule-derived interest must reconcile with GL interest account. |
 | 1.4 Charge waiver/reversal | Waiver: Debit Charge Income, Credit Charge Receivable (or Loan Receivable). Reversal: reverse original charge posting. Both must post balanced journals and update charge summary. |
 
-### 14.2 Phase 2 � Guarantors, collateral, disbursement
+### 14.2 Phase 2 — Guarantors, collateral, disbursement
 
 | Task | Accounting requirement |
 |---|---|
-| 2.1 Guarantor fund blocking | **No transfer** � blocked funds are a restriction, not a posting. But available balance must reflect blocked amount. Audit event recorded. Reconciliation: blocked funds total must match guarantor obligations. |
+| 2.1 Guarantor fund blocking | **No transfer** — blocked funds are a restriction, not a posting. But available balance must reflect blocked amount. Audit event recorded. Reconciliation: blocked funds total must match guarantor obligations. |
 | 2.2 Collateral management | No posting (collateral is security, not an asset transfer). Collateral valuation may affect provisioning (future). Audit event recorded. |
 | 2.3 Disbursement tranches | Each tranche posts: Debit Loan Receivable, Credit Cash/Bank, Credit Management Fee Income (if charged at disbursement). Schedule regenerated. Journal must balance per tranche. |
 | 2.4 Status transitions | No new postings; verify no phantom entries on status change. |
 
-### 14.3 Phase 3 � Schedule, standing instructions, history
+### 14.3 Phase 3 — Schedule, standing instructions, history
 
 | Task | Accounting requirement |
 |---|---|
@@ -257,7 +257,7 @@
 | 3.4 Write-off & recovery | Write-off: Debit Loan Loss Provision, Credit Loan Receivable (principal), Credit Interest Receivable. Recovery: Debit Cash, Credit Recovery Income, reduce provision. Both must balance. |
 | 3.5 Charge settlement | Charge payment posts: Debit Cash, Credit Charge Receivable (or Fee Income if assessed). Update charge AmountPaid and Status. |
 
-### 14.4 Phase 4 � Polish & verification
+### 14.4 Phase 4 — Polish & verification
 
 | Task | Accounting requirement |
 |---|---|
@@ -287,3 +287,13 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
+
+
+
+
+
+
+
+
+

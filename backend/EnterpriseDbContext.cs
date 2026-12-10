@@ -40,6 +40,12 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();
+    public DbSet<LoanInterestRecalculationDetails> LoanInterestRecalculationDetails => Set<LoanInterestRecalculationDetails>();
+    public DbSet<LoanScheduleRevision> LoanScheduleRevisions => Set<LoanScheduleRevision>();
+    public DbSet<LoanDisbursementDetail> LoanDisbursementDetails => Set<LoanDisbursementDetail>();
+    public DbSet<LoanOfficerAssignmentHistory> LoanOfficerAssignmentHistories => Set<LoanOfficerAssignmentHistory>();
+    public DbSet<LoanCollateral> LoanCollaterals => Set<LoanCollateral>();
+    public DbSet<StandingInstruction> StandingInstructions => Set<StandingInstruction>();
     public DbSet<LoanRecoveryNotice> LoanRecoveryNotices => Set<LoanRecoveryNotice>();
     public DbSet<InterestAccrualJobRun> InterestAccrualJobRuns => Set<InterestAccrualJobRun>();
     public DbSet<AccrualPostingSettings> AccrualPostingSettings => Set<AccrualPostingSettings>();
@@ -338,6 +344,44 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
             entity.Property(item => item.Version).ValueGeneratedOnAddOrUpdate().IsConcurrencyToken()
                 .HasColumnType("xid").HasColumnName("xmin");
+        });
+
+        builder.Entity<LoanInterestRecalculationDetails>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => item.LoanAccountId).IsUnique();
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<LoanScheduleRevision>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId, item.RevisionNumber }).IsUnique();
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<LoanDisbursementDetail>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<LoanOfficerAssignmentHistory>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<LoanCollateral>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<StandingInstruction>(entity =>
+        {
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
+            entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<LoanRecoveryNotice>(entity =>
         {

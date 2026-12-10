@@ -2,6 +2,7 @@ import ReportPage from './ReportPage';
 import { useEffect, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ErrorState, LoadingState } from '../ui/States';
+import { DetailSections } from '../ui/DetailSections';
 import './ReconciliationReportPage.css';
 
 type LoanReconciliation = {
@@ -83,25 +84,29 @@ export default function ReconciliationReportPage() {
       {loanReconciliationLoading ? <LoadingState label="Loading loan reconciliation…" />
         : loanReconciliationError ? <ErrorState message={loanReconciliationError} />
           : !loanReconciliation?.hasSourceData ? <p>No loan posting data is available to reconcile.</p>
-            : <dl className="loan-reconciliation-summary">
-              <div><dt>Loan accounts</dt><dd>{loanReconciliation.loanAccountCount}</dd></div>
-              <div><dt>Principal subledger</dt><dd>{loanReconciliation.principalSubledgerMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Principal journal</dt><dd>{loanReconciliation.principalJournalMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Principal variance</dt><dd>{loanReconciliation.principalVarianceMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Provision subledger</dt><dd>{loanReconciliation.provisionSubledgerMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Provision liability journal</dt><dd>{loanReconciliation.provisionLiabilityJournalMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Provision variance</dt><dd>{loanReconciliation.provisionVarianceMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Accrued interest subledger</dt><dd>{loanReconciliation.accruedInterestSubledgerMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Interest receivable journal</dt><dd>{loanReconciliation.accruedInterestJournalMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Accrued interest variance</dt><dd>{loanReconciliation.accruedInterestVarianceMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Written-off principal subledger</dt><dd>{loanReconciliation.writtenOffPrincipalSubledgerMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Written-off principal journal</dt><dd>{loanReconciliation.writtenOffPrincipalJournalMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Written-off principal variance</dt><dd>{loanReconciliation.writtenOffPrincipalVarianceMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Post-write-off recoveries subledger</dt><dd>{loanReconciliation.recoveredAfterWriteOffSubledgerMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Recovery income journal</dt><dd>{loanReconciliation.recoveredAfterWriteOffJournalMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Recovery variance</dt><dd>{loanReconciliation.recoveredAfterWriteOffVarianceMinorUnits.toLocaleString()}</dd></div>
-              <div><dt>Result</dt><dd>{loanReconciliation.isReconciled ? 'Reconciled' : 'Variance found'}</dd></div>
-            </dl>}
+           : (<DetailSections sections={[{
+               title: 'Loan reconciliation',
+               fields: [
+                 { label: 'Loan accounts', value: loanReconciliation.loanAccountCount },
+                 { label: 'Principal subledger', value: loanReconciliation.principalSubledgerMinorUnits.toLocaleString() },
+                 { label: 'Principal journal', value: loanReconciliation.principalJournalMinorUnits.toLocaleString() },
+                 { label: 'Principal variance', value: loanReconciliation.principalVarianceMinorUnits.toLocaleString() },
+                 { label: 'Provision subledger', value: loanReconciliation.provisionSubledgerMinorUnits.toLocaleString() },
+                 { label: 'Provision liability journal', value: loanReconciliation.provisionLiabilityJournalMinorUnits.toLocaleString() },
+                 { label: 'Provision variance', value: loanReconciliation.provisionVarianceMinorUnits.toLocaleString() },
+                 { label: 'Accrued interest subledger', value: loanReconciliation.accruedInterestSubledgerMinorUnits.toLocaleString() },
+                 { label: 'Interest receivable journal', value: loanReconciliation.accruedInterestJournalMinorUnits.toLocaleString() },
+                 { label: 'Accrued interest variance', value: loanReconciliation.accruedInterestVarianceMinorUnits.toLocaleString() },
+                 { label: 'Written-off principal subledger', value: loanReconciliation.writtenOffPrincipalSubledgerMinorUnits.toLocaleString() },
+                 { label: 'Written-off principal journal', value: loanReconciliation.writtenOffPrincipalJournalMinorUnits.toLocaleString() },
+                 { label: 'Written-off principal variance', value: loanReconciliation.writtenOffPrincipalVarianceMinorUnits.toLocaleString() },
+                 { label: 'Post-write-off recoveries subledger', value: loanReconciliation.recoveredAfterWriteOffSubledgerMinorUnits.toLocaleString() },
+                 { label: 'Recovery income journal', value: loanReconciliation.recoveredAfterWriteOffJournalMinorUnits.toLocaleString() },
+                 { label: 'Recovery variance', value: loanReconciliation.recoveredAfterWriteOffVarianceMinorUnits.toLocaleString() },
+                 { label: 'Result', value: loanReconciliation.isReconciled ? 'Reconciled' : 'Variance found' },
+               ],
+              }]} />)
+            }
     </section>
     <section className="shell-panel" aria-label="Savings and share reconciliation">
       <h2>Savings and share reconciliation</h2>

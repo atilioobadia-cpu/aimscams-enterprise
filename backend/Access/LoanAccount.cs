@@ -1,4 +1,4 @@
-namespace Aimscams.Enterprise.Api.Access;
+﻿namespace Aimscams.Enterprise.Api.Access;
 
 /// <summary>
 /// A loan account. Field names follow the live Wakandi loan detail view
@@ -130,8 +130,7 @@ public sealed class LoanScheduleInstallment
     public uint Version { get; set; }
 }
 
-public sealed class LoanAccountCharge
-{
+public sealed class LoanAccountCharge {
     public Guid Id { get; set; }
     public Guid LoanAccountId { get; set; }
     public string PaymentMode { get; set; } = "Payment Upon Processing And Disbursement";
@@ -140,4 +139,27 @@ public sealed class LoanAccountCharge
     public string ChargeFeeType { get; set; } = "Percentage";
     public string Component { get; set; } = "Loan Amount";
     public decimal Value { get; set; }
+    public decimal AmountPaid { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public string Status { get; set; } = "ASSESSED";
 }
+
+public enum LoanChargeStatus
+{
+    Assessed,
+    Paid,
+    Waived,
+    Reversed,
+}
+
+
+public sealed record LoanStatusTransitionRequest(string Status);
+
+public sealed record LoanChargeWaiveRequest(string Reason);
+public sealed record LoanChargePayRequest(decimal Amount);
+
+public sealed record GuarantorAmendRequest(long AmountMinorUnits);
+
+public sealed record ScheduleRevisionRequest(string? Reason);
+
+public sealed record OfficerAssignmentRequest(Guid? LoanOfficerId, string? LoanOfficerName);
