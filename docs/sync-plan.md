@@ -93,7 +93,7 @@
   - Update Guarantors tab: show blocked funds, action menu (Amend/Release/Enforce).
 - **Files:** `SavingsAccount.cs` (update), migration, `GuarantorExposureService.cs`, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 2.2 Collateral management on loan account
+### 2.2 Collateral management on loan account (DONE)
 - **Current:** Collateral on loan application only.
 - **Fineract:** `LoanCollateralManagement` on loan account with quantity, release, amendment.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
