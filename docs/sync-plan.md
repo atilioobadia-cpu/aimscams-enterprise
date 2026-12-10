@@ -105,7 +105,7 @@
   - Collateral document versioning already exists (from prior work).
 - **Files:** `LoanCollateral.cs`, migration, `Program.cs`, `LoanDetailPage.tsx`, tests.
 
-### 2.3 Disbursement tranches
+### 2.3 Disbursement tranches (DONE)
 - **Current:** Single disbursement; multi-tranche rejected.
 - **Fineract:** `LoanDisbursementDetails` list; expected/actual dates; undisbursed not overdue.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
