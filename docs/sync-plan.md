@@ -132,7 +132,7 @@
 
 ## Phase 3 â€” Schedule, Standing Instructions, History (Weeks 8-10)
 
-### 3.1 Schedule revisions (DONE)
+### 3.1 Schedule revisions (DONE - backend + frontend)
 - **Current:** `Version` field on installment; single schedule.
 - **Fineract:** Original + revised schedules preserved.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
