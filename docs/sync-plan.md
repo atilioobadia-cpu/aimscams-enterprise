@@ -169,7 +169,7 @@
   - Update History tab to show write-off/recovery events.
 - **Files:** `TransactionPostingService.cs`, `LoanDetailPage.tsx`, tests.
 
-### 3.5 Charge settlement tracking
+### 3.5 Charge settlement tracking (DONE)
 - **Current:** `LoanAccountCharge` has no AmountPaid/DueDate/Status.
 - **Fineract:** Full charge lifecycle.
 - **Work:**
@@ -287,6 +287,7 @@ After each phase, run:
 6. Manual verification of journal entries in GL book.
 
 **No phase is signed off without all 6 checks passing.**
+
 
 
 
