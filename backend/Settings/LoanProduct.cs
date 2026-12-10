@@ -38,6 +38,7 @@ public sealed class LoanProduct
     public bool EnableMultipleLoans { get; set; }
     public bool QuickLoan { get; set; }
     public bool ExcludeHolidaysOnArrears { get; set; }
+    public bool CreateStandingInstructionAtDisbursement { get; set; }
 
     // Interest
     public decimal InterestRate { get; set; }

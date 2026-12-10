@@ -1186,6 +1186,21 @@ public sealed class TransactionPostingService(
             loan.Status = "ACTIVE";
             try { db.LoanScheduleInstallments.AddRange(LoanScheduleCalculator.BuildSchedule(loan, valueDate, principal)); }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) { return exception.Message; }
+            if (loan.CreateStandingInstructionAtDisbursement)
+            {
+                db.StandingInstructions.Add(new StandingInstruction
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = loan.InstitutionId,
+                    LoanAccountId = loan.Id,
+                    Rule = "Auto debit at disbursement",
+                    ProductChargeName = "Loan repayment",
+                    SourceProduct = loan.ProductName,
+                    SourceAccount = "",
+                    Status = "Active",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                });
+            }
         }
         else if (isProvision)
         {
