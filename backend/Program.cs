@@ -2301,6 +2301,20 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/charges", async (HttpContext co
     var loan = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
     if (loan is null) return Results.NotFound();
     input.Id = Guid.NewGuid();
+    input.Status = "ASSESSED";
+    if (input.DueDate is null)
+    {
+        if (input.PaymentMode.Contains("Disbursement", StringComparison.OrdinalIgnoreCase))
+            input.DueDate = loan.InstallmentStartDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        else
+        {
+            var firstUnpaid = await db.LoanScheduleInstallments
+                .Where(i => i.LoanAccountId == id && i.InstitutionId == user.InstitutionId && i.PrincipalPaidMinorUnits < i.PrincipalDueMinorUnits)
+                .OrderBy(i => i.DueDate)
+                .FirstOrDefaultAsync(cancellationToken);
+            input.DueDate = firstUnpaid?.DueDate ?? loan.InstallmentStartDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        }
+    }
     loan.Charges.Add(input);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/access/loan-accounts/{id}/charges/{input.Id}", input);
