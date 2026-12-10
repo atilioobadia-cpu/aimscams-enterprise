@@ -227,6 +227,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [officerHistory, setOfficerHistory] = useState<Array<{ id: string; loanOfficerName: string; startDate: string; endDate?: string | null }>>([]);
   const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
+  const [disbursements, setDisbursements] = useState<Array<{ id: string; expectedDisbursementDate: string; actualDisbursementDate?: string | null; principalMinorUnits: number; status: string }>>([]);
   const [collateralDialogOpen, setCollateralDialogOpen] = useState(false);
   const [collateralSaving, setCollateralSaving] = useState(false);
   const [collateralError, setCollateralError] = useState<string | null>(null);
@@ -342,6 +343,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .catch(() => {});
     return () => controller.abort();
   }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/disbursements`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setDisbursements(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
   useEffect(() => {
     if (!loanId) return;
     const controller = new AbortController();
@@ -694,7 +705,24 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                       <dt>Destination account</dt><dd>{application?.bankAccountNumber || application?.mnoWalletNumber || 'N/A'}</dd>
                       <dt>Bank name</dt><dd>{application?.bankName || 'N/A'}</dd>
                       <dt>MNO provider</dt><dd>{application?.mnoProvider || 'N/A'}</dd>
-                    </dl>
+                     </dl>
+                     {disbursements.length > 0 && (
+                       <div className='loan-applications-table-wrap' style={{ marginTop: 'var(--space-2)' }}>
+                         <table className='loan-applications-table'>
+                           <thead><tr><th scope='col'>Expected date</th><th scope='col'>Actual date</th><th scope='col'>Principal</th><th scope='col'>Status</th></tr></thead>
+                           <tbody>
+                             {disbursements.map((d) => (
+                               <tr key={d.id}>
+                                 <td>{formatDate(d.expectedDisbursementDate)}</td>
+                                 <td>{d.actualDisbursementDate ? formatDate(d.actualDisbursementDate) : 'N/A'}</td>
+                                 <td>{money2(d.principalMinorUnits)}</td>
+                                 <td>{d.status || 'Pending'}</td>
+                               </tr>
+                             ))}
+                           </tbody>
+                         </table>
+                       </div>
+                     )}
                   </div>
                   <div className="client-detail-section">
                     <h3>Standing instructions</h3>
