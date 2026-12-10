@@ -145,6 +145,7 @@ builder.Services.AddSingleton<IAlertProvider>(sp => sp.GetRequiredService<LogAle
 builder.Services.AddHostedService<InterestAccrualSchedulerHostedService>();
 builder.Services.AddHostedService<BackupSchedulerHostedService>();
 builder.Services.AddHostedService<ArrearsClassificationSchedulerHostedService>();
+builder.Services.AddHostedService<StandingInstructionSchedulerHostedService>();
 builder.Services.AddScoped<TaxRateService>();
 builder.Services.AddScoped<TrialBalanceService>();
 builder.Services.AddScoped<AccountingSettingsService>();
@@ -4197,4 +4198,6 @@ public sealed record VerifyInstitutionRegulatoryFactInput(string? Note);
 public sealed record DocumentAuditRequest(string? Action, string? EntityType, string? EntityId);
 
 public partial class Program;
+
+
 
