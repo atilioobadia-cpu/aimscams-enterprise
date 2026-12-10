@@ -225,6 +225,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [revisionSaving, setRevisionSaving] = useState(false);
   const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
+  const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
+  const [collateralDialogOpen, setCollateralDialogOpen] = useState(false);
+  const [collateralSaving, setCollateralSaving] = useState(false);
+  const [collateralError, setCollateralError] = useState<string | null>(null);
+  const [collateralForm, setCollateralForm] = useState({ assetName: '', type: '', currentValuation: '', blockAmount: '' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -327,6 +332,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .catch(() => {});
     return () => controller.abort();
   }, [loanId]);
+  useEffect(() => {
+    if (!loanId) return;
+    const controller = new AbortController();
+    fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setCollaterals(d); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loanId]);
+
   useEffect(() => {
     if (!loanId) return;
     const controller = new AbortController();
@@ -933,6 +948,34 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                   </table>
                 </div>
               )}
+               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+                 <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary' onClick={() => { setCollateralError(null); setCollateralDialogOpen(true); }}>Add collateral</ActionButton>
+               </div>
+               <div className='client-detail-section'>
+                 <h3>Collateral</h3>
+                 {collaterals.length === 0 ? <p className='loan-detail-empty'>No data available.</p> : (
+                   <div className='loan-applications-table-wrap'>
+                     <table className='loan-applications-table'>
+                       <thead><tr><th scope='col'>Asset name</th><th scope='col'>Type</th><th scope='col'>Current valuation</th><th scope='col'>Block amount</th><th scope='col'>Status</th><th scope='col'>Action</th></tr></thead>
+                       <tbody>
+                         {collaterals.map((c) => (
+                           <tr key={c.id}>
+                             <td>{c.assetName}</td>
+                             <td>{c.type}</td>
+                             <td>{c.currentValuation.toLocaleString()}</td>
+                             <td>{c.blockAmount.toLocaleString()}</td>
+                             <td>{c.isReleased ? 'Released' : 'Blocked'}</td>
+                             <td>
+                                {!c.isReleased && <button type='button' onClick={() => { void apiSend('PUT', `/api/access/loan-accounts/${loan.id}/collaterals/${c.id}/release`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/collaterals`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); }); }); }}>Release</button>}
+                                <button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/collaterals/${c.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/collaterals`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); }); }); }}>Delete</button>
+                             </td>
+                           </tr>
+                         ))}
+                       </tbody>
+                     </table>
+                   </div>
+                 )}
+               </div>
             </div>
           )}
 
@@ -1035,6 +1078,34 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         {noticeError && <p role="alert">{noticeError}</p>}
       </Modal>
 
+      {/* Add collateral modal */}
+      <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
+        footer={<>
+          <ActionButton type='button' icon={<X />} className='button-secondary' disabled={collateralSaving} onClick={() => setCollateralDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={collateralSaving} onClick={() => {
+            if (!loanId || !collateralForm.assetName.trim()) { setCollateralError('Enter asset name.'); return; }
+            setCollateralSaving(true); setCollateralError(null);
+             void apiSend('POST', `/api/access/loan-accounts/${loanId}/collaterals`, {
+              assetName: collateralForm.assetName.trim(),
+              type: collateralForm.type || 'Others',
+              currentValuation: Number(collateralForm.currentValuation) || 0,
+              blockAmount: Number(collateralForm.blockAmount) || 0,
+            }).then(() => {
+              setCollateralDialogOpen(false);
+              setCollateralForm({ assetName: '', type: '', currentValuation: '', blockAmount: '' });
+              return fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include' });
+            }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); })
+              .catch((e) => setCollateralError(e instanceof Error ? e.message : 'Failed'))
+              .finally(() => setCollateralSaving(false));
+          }}>{collateralSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>Asset name *<input type='text' value={collateralForm.assetName} onChange={(e) => setCollateralForm((f) => ({ ...f, assetName: e.target.value }))} /></label>
+        <label>Type<input type='text' value={collateralForm.type} onChange={(e) => setCollateralForm((f) => ({ ...f, type: e.target.value }))} /></label>
+        <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
+        <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
+        {collateralError && <p role='alert'>{collateralError}</p>}
+      </Modal>
+
       {/* Add charge modal */}
       <Modal title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
         footer={<>
@@ -1082,6 +1153,35 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
         <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>
         {uploadError && <p role="alert">{uploadError}</p>}
+      </Modal>
+
+      {/* Add collateral modal */}
+      <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
+        footer={<>
+          <ActionButton type='button' icon={<X />} className='button-secondary' disabled={collateralSaving} onClick={() => setCollateralDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={collateralSaving} onClick={() => {
+            if (!loanId || !collateralForm.assetName.trim()) { setCollateralError('Enter asset name.'); return; }
+            setCollateralSaving(true); setCollateralError(null);
+             void apiSend('POST', `/api/access/loan-accounts/${loanId}/collaterals`, {
+              assetName: collateralForm.assetName.trim(),
+              type: collateralForm.type || 'Others',
+              currentValuation: Number(collateralForm.currentValuation) || 0,
+              blockAmount: Number(collateralForm.blockAmount) || 0,
+            }).then(() => {
+             }).then(() => {
+               setCollateralDialogOpen(false);
+               setCollateralForm({ assetName: '', type: '', currentValuation: '', blockAmount: '' });
+              return fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include' });
+             }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setCollaterals(d); })
+               .catch((e) => setCollateralError(e instanceof Error ? e.message : 'Failed'))
+               .finally(() => setCollateralSaving(false));
+           }}>{collateralSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>Asset name *<input type='text' value={collateralForm.assetName} onChange={(e) => setCollateralForm((f) => ({ ...f, assetName: e.target.value }))} /></label>
+        <label>Type<input type='text' value={collateralForm.type} onChange={(e) => setCollateralForm((f) => ({ ...f, type: e.target.value }))} /></label>
+        <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
+        <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
+        {collateralError && <p role='alert'>{collateralError}</p>}
       </Modal>
     </>
   );
