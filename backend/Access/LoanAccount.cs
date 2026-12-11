@@ -131,7 +131,8 @@ public sealed class LoanScheduleInstallment
     public uint Version { get; set; }
 }
 
-public sealed class LoanAccountCharge {
+public sealed class LoanAccountCharge
+{
     public Guid Id { get; set; }
     public Guid LoanAccountId { get; set; }
     public string PaymentMode { get; set; } = "Payment Upon Processing And Disbursement";

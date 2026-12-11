@@ -47,6 +47,11 @@ public class MigrationCoverageTests
         Assert.Contains("IX_FinancialTransactions_InstitutionId_BranchId", script);
         Assert.Contains("IX_ImportBatches_InstitutionId_BranchId", script);
         Assert.Contains("20261209043735_DocumentIntegrityAndCollateralRevisions", migrations);
+        Assert.Contains("20261210123850_RestoreLoanServicingSchema", migrations);
+        Assert.Contains("CREATE TABLE \"StandingInstructions\"", script);
+        Assert.Contains("CREATE TABLE \"LoanScheduleRevisions\"", script);
+        Assert.Contains("ADD \"BlockedAmountMinorUnits\"", script);
+        Assert.Contains("Existing charges or guarantees require an approved migration", script);
         Assert.Contains("ADD \"Sha256\"", script);
         Assert.Contains("ADD \"DocumentVersion\"", script);
         Assert.Contains("CREATE TABLE \"LoanApplicationCollateralDocumentVersions\"", script);

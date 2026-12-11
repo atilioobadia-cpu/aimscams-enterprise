@@ -299,6 +299,10 @@ function templateFields(type: string): Field[] {
   if (type in LOAN_OPERATIONS && type !== 'Loan Repayment' && type !== 'Disburse Loan') return getFields(type);
   if (type === 'Loan Repayment') return getFields(type).filter((field) => ['amount', 'transactionMode', 'reference', 'receiptNo', 'chequeNo', 'narration'].includes(field.key));
   if (type === 'Disburse Loan') return getFields(type).filter((field) => ['amount', 'paymentMethod', 'referenceNo'].includes(field.key));
+  if (type === 'Journal Entry') {
+    return getFields(type).filter((field) =>
+      !POSTING_ONLY_FIELDS.has(field.key) && !['debitAccount', 'creditAccount'].includes(field.key));
+  }
   return getFields(type).filter((field) => !POSTING_ONLY_FIELDS.has(field.key));
 }
 

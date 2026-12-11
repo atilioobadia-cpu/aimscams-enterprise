@@ -4,6 +4,7 @@ public enum LoanRepaymentComponent
 {
     Charges,
     Interest,
+    Penalties,
     Principal
 }
 
@@ -217,6 +218,13 @@ public static class LoanScheduleCalculator
                     chargesPaid += applied;
                     remaining -= applied;
                 }
+                else if (component == LoanRepaymentComponent.Penalties)
+                {
+                    var outstanding = installment.PenaltiesDueMinorUnits - installment.PenaltiesPaidMinorUnits;
+                    var applied = Math.Min(remaining, outstanding);
+                    penaltiesPaid += applied;
+                    remaining -= applied;
+                }
                 if (remaining == 0) break;
             }
             if (remaining == 0) break;
@@ -241,6 +249,7 @@ public static class LoanScheduleCalculator
             {
                 "charges" => LoanRepaymentComponent.Charges,
                 "interest" => LoanRepaymentComponent.Interest,
+                "penalties" => LoanRepaymentComponent.Penalties,
                 "principal" => LoanRepaymentComponent.Principal,
                 _ => throw new InvalidOperationException("The saved repayment strategy contains an unsupported component.")
             };

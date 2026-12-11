@@ -1,5 +1,61 @@
 # AIMSCAMS ↔ Fineract — Remaining Work Plan
 
+> **Status correction:** The checklist and completion claims below are historical
+> and must not be used for sign-off. Follow the authoritative current sequence
+> in `docs/sync-plan.md`; this file's sequence is superseded. The Fineract fork is
+> a reference, not approval of accounting examples.
+> Use owner-approved decisions and existing saved institution/product settings.
+> Escalate only a demonstrated missing or contradictory approval/configuration;
+> do not re-request decisions already recorded by the owner.
+
+> **Roadmap authority:** The ordered, gate-based implementation plan is now
+> `docs/sync-plan.md` → **Authoritative implementation roadmap**. Its owner
+> decisions, parity classifications, acceptance evidence and gate rules supersede
+> the older sequence in this file. Preserve this file's migration investigation
+> notes as evidence; do not use its historical status table as current sign-off.
+
+## Phase 1 baseline: migration investigation
+
+The latest checked-in migration designer is
+`20261209043735_DocumentIntegrityAndCollateralRevisions.Designer.cs`. A
+source comparison with `EnterpriseDbContextModelSnapshot.cs` found six entity
+types present only in the snapshot: `LoanCollateral`, `LoanDisbursementDetail`,
+`LoanInterestRecalculationDetails`, `LoanOfficerAssignmentHistory`,
+`LoanScheduleRevision` and `StandingInstruction`. It also found added properties
+on `LoanAccount`, `LoanAccountCharge`, `SavingsAccount` and `LoanProduct`.
+This is a preliminary model comparison, not a complete migration or database
+audit; indexes, constraints, types and prior manual schema changes still need
+review.
+
+Do not apply a repair to an existing database until its migration history and
+actual schema have been inspected and a backup and recovery plan are approved.
+First generate and inspect the repair against the last migration target model,
+then test fresh creation and an upgrade on isolated synthetic PostgreSQL
+databases. A model-snapshot-only check cannot prove that a migration exists.
+
+An EF-generated candidate was produced outside the repository by comparing the
+current model with the last migration target. On 2026-12-10, an isolated
+PostgreSQL 17 cluster successfully applied the existing migration chain and then
+the candidate to an empty synthetic database. This demonstrates only that this
+candidate can be applied to an empty baseline. It does not validate existing
+data, databases with manual schema changes, financial semantics, or rollback.
+The checked-in repair fails closed when existing loan charges or guarantees
+would require a historical backfill. On an isolated PostgreSQL cluster, a fresh
+migration and an upgrade from `20261201135119_AddJournalLineComponent` both
+succeeded. A separate synthetic database with a guarantor rejected the repair
+without recording the migration or adding the new savings column. Databases
+with manually added schema or historical data still require an individual
+inventory and reviewed migration strategy.
+
+The separately documented WSL development database was inspected read-only on
+2026-12-10. Its latest migration was
+`20261201135119_AddJournalLineComponent` (36 migration history rows). The six
+servicing tables and six columns listed by the candidate were absent.
+`LoanAccounts`, `LoanAccountCharges` and `SavingsAccounts` each had zero rows
+at that time. These observations apply only to that development database and
+do not establish the state of another database or remain valid after new data
+is entered. No migrations were applied to it.
+
 **Date:** 2026-12-10
 **Branch:** `codex/aimscams-ui-redesign` (pushed, up to date)
 **Backend tests:** 348 passing
@@ -24,6 +80,12 @@
 
 ### A. Backend wiring gaps (high value)
 
+#### A0. Controls verified on 2026-12-10
+- Savings withdrawals and debits now refuse to consume balances blocked for loan guarantees (`TransactionPostingService.ApplySavingsPostingAsync`); covered by `SavingsPostingTests.Savings_withdrawal_cannot_consume_balance_blocked_for_guarantees`.
+- Guarantor create/amend keep the documented rule: funds are blocked when an active savings account exists; a guarantee without savings is still recorded, so members without deposits are not silently rejected.
+- Guarantor create now returns 400 with the reason instead of a 500 when a business rule fails.
+- Nested modals opened from a page inside a `showModal()` dialog were unreachable because the portal mounted on `document.body`, below the browser top layer. `Modal` now portals into the open modal dialog. This affected Add charge, Add guarantor, Add collateral, Upload document, Amend guarantor, and Add tranche.
+
 #### A1. Interest recalculation trigger (Medium effort, High value)
 - **Current:** `LoanInterestRecalculationService.RecalculateAsync()` exists but is never called. `LoanScheduleCalculator.ValidateTerms()` throws "not supported" when `RecalculateInterestOnRepayment` is true.
 - **Work:**
@@ -35,34 +97,31 @@
 - **Accounting:** Recalculation adjusts accrued interest: Debit Interest Receivable, Credit Interest Income (reversal) for the delta. Schedule-derived interest must reconcile with GL interest account.
 
 #### A2. Standing instructions execution engine (Medium effort, Medium value)
-- **Current:** CRUD endpoints exist; LoanDetailPage displays list. No auto-execution, no linkage to disbursement.
+- **Current:** CRUD endpoints exist; LoanDetailPage displays list. Execution is deliberately fail-closed: the service throws and the endpoint returns 409. The scheduler defaults to disabled because no `StandingInstructions` configuration section exists.
+- **Blocking decisions:** the source account to debit, the amount due per run, the run frequency, and the idempotency key scheme are not approved. Until they are, enabling execution would invent financial behaviour.
 - **Work:**
-  1. Add `StandingInstructionScheduler` (hosted service, like `InterestAccrualScheduler`).
-  2. On disbursement, auto-create standing instruction if `CreateStandingInstructionAtDisbursement` is true.
-  3. Execution: iterate active standing instructions, post repayment transaction (principal/interest/charges), mark as executed.
-  4. Add `LastExecutedAt`, `ExecutionCount` to `StandingInstruction`.
-  5. Update Standing instructions section to show execution history.
+  1. Record approved rules for source account, amount, frequency, and idempotency.
+  2. Execution: build a repayment through `CreateTransactionRequest` so the existing validation, allocation, journal, and audit paths apply; never write balances directly.
+  3. Auto-create on disbursement only after the source-account rule is approved.
+  4. Update Standing instructions section to show execution history.
 - **Files:** `StandingInstructionScheduler.cs`, `StandingInstruction.cs` (update), `TransactionPostingService.cs`, `LoanDetailPage.tsx`, migration, tests.
 - **Accounting:** Auto-deduction posts a full repayment journal (Debit Cash, Credit Loan Receivable/Interest/Fee). Idempotency key prevents duplicates.
 
 #### A3. Write-off recovery posting (Medium effort, Medium value)
-- **Current:** WriteOffRecoveryPage posts via transaction engine; LoanAccount has write-off fields; recovery notices tracked. But recovery allocation on payment after write-off is unclear.
-- **Work:**
-  1. Verify `TransactionPostingService` handles `RECOVERY` operation (already exists at line ~1029).
-  2. Ensure recovery amount is allocated to `RecoveredAfterWriteOffMinorUnits`.
-  3. Update History tab to show write-off/recovery events (already fetches audit events).
-  4. Add recovery allocation logic: recovery → reduce provision, post to recovery income.
+- **Current:** Implemented and covered by `TransactionEndpointTests` (`POST /api/transactions` with a `RECOVERY` operation): recovery requires `WRITTEN_OFF` status, principal-only allocation, the amount capped at written-off principal minus amounts already recovered, an aged recovery notice (14-day period), and a cash/`RecoveryIncome` line pair pointing at the provisioning rule's income ledger. Posting increments `RecoveredAfterWriteOffMinorUnits`, writes the `loan-recovery-posted` audit event, and reconciles the recovery subledger against the `RecoveryIncome` journal component.
+- **Remaining:** the write-off UI path and history display are separate from the posting engine; schedule/provision presentation is still manual.
 - **Files:** `TransactionPostingService.cs` (verify), `LoanDetailPage.tsx`, tests.
 - **Accounting:** Recovery: Debit Cash, Credit Recovery Income, reduce Loan Loss Provision. Must balance.
 
 #### A4. Disbursement tranches (Medium effort, Medium value)
-- **Current:** `LoanDisbursementDetail` entity + GET/POST endpoints. No schedule regeneration on tranche. No frontend.
+- **Current:** `LoanDisbursementDetail` entity + GET/POST endpoints, and the Summary tab now shows the tranche list with an "Add tranche" modal. Saving a tranche writes **Pending** metadata only; it deliberately does not move money or write a journal. Marking a tranche disbursed still posts nothing, so it is not exposed in the UI.
 - **Work:**
   1. Add `PUT /disbursements/{id}` (update expected date/amount).
   2. Add `POST /disbursements/{id}/disburse` (mark as disbursed, set actual date).
   3. On disburse: regenerate schedule using `LoanScheduleCalculator.BuildSchedule` with new disbursement date.
   4. Update `isDisbursementMissed` logic.
-  5. Frontend: Disbursement details section in Summary tab (show tranche list, Add tranche button).
+  5. ~~Frontend: Disbursement details section in Summary tab (show tranche list, Add tranche button).~~ Done, pending-only.
+  6. Post each tranche through the authorized disbursement path so the ledger matches the tranche record.
 - **Files:** `Program.cs`, `LoanAccountService.cs`, `LoanScheduleCalculator.cs`, `LoanDetailPage.tsx`, tests.
 - **Accounting:** Each tranche posts: Debit Loan Receivable, Credit Cash, Credit Management Fee (if charged at disbursement). Journal must balance per tranche.
 

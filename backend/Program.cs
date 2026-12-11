@@ -2195,8 +2195,15 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var g = await service.AddAsync(user.InstitutionId, id, guarantorClientId, amountMinorUnits, cancellationToken);
-    return Results.Created($"/api/access/loan-accounts/{id}/guarantors/{g.Id}", g);
+    try
+    {
+        var g = await service.AddAsync(user.InstitutionId, id, guarantorClientId, amountMinorUnits, cancellationToken);
+        return Results.Created($"/api/access/loan-accounts/{id}/guarantors/{g.Id}", g);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
 }).RequireAuthorization();
 app.MapPut("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}", async (HttpContext context, Guid id, Guid guarantorId, [FromBody] GuarantorAmendRequest request, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -2204,7 +2211,7 @@ app.MapPut("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}", 
     if (user is null) return Results.Forbid();
     try
     {
-        var g = await service.AmendAsync(user.InstitutionId, guarantorId, request.AmountMinorUnits, cancellationToken);
+        var g = await service.AmendAsync(user.InstitutionId, id, guarantorId, request.AmountMinorUnits, cancellationToken);
         return Results.Ok(g);
     }
     catch (InvalidOperationException ex)
@@ -2219,7 +2226,7 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}
     if (user is null) return Results.Forbid();
     try
     {
-        await service.ReleaseAsync(user.InstitutionId, guarantorId, cancellationToken);
+        await service.ReleaseAsync(user.InstitutionId, id, guarantorId, cancellationToken);
         return Results.NoContent();
     }
     catch (InvalidOperationException ex)
@@ -2260,12 +2267,11 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/standing-instructions/{siId:g
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] StandingInstructionExecutionService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var count = await service.ExecuteAsync(user.InstitutionId, cancellationToken);
-    return Results.Ok(new { executed = count });
+    return Results.Conflict(new { message = "Standing instruction execution is unavailable." });
 }).RequireAuthorization();
 
 

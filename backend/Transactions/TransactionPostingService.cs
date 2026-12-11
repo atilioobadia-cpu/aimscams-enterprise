@@ -786,6 +786,8 @@ public sealed class TransactionPostingService(
             controlLines.Sum(line => line.DebitMinorUnits));
         var updated = checked(account.BalanceMinorUnits + delta);
         if (updated < 0) return "The withdrawal exceeds the available savings balance.";
+        if (updated < account.BlockedAmountMinorUnits)
+            return "The withdrawal exceeds the unblocked savings balance; part of this balance is held for loan guarantees.";
         account.BalanceMinorUnits = updated;
         return null;
     }
@@ -1180,27 +1182,14 @@ public sealed class TransactionPostingService(
                 string.Equals(line.Component, "ManagementFee", StringComparison.OrdinalIgnoreCase));
             if (expectedFee > 0 && managementFeeLine?.LedgerId != loan.ManagementFeeLedgerId)
                 return "The management fee must post to the income ledger saved on the loan account.";
+            if (loan.CreateStandingInstructionAtDisbursement)
+                return "Automatic standing instructions are unavailable; disbursement cannot proceed with this setting.";
             loan.DisbursedPrincipalMinorUnits += principal;
             loan.ManagementFeeChargedMinorUnits += transaction.LoanManagementFeeMinorUnits;
             loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;
             loan.Status = "ACTIVE";
             try { db.LoanScheduleInstallments.AddRange(LoanScheduleCalculator.BuildSchedule(loan, valueDate, principal)); }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) { return exception.Message; }
-            if (loan.CreateStandingInstructionAtDisbursement)
-            {
-                db.StandingInstructions.Add(new StandingInstruction
-                {
-                    Id = Guid.NewGuid(),
-                    InstitutionId = loan.InstitutionId,
-                    LoanAccountId = loan.Id,
-                    Rule = "Auto debit at disbursement",
-                    ProductChargeName = "Loan repayment",
-                    SourceProduct = loan.ProductName,
-                    SourceAccount = "",
-                    Status = "Active",
-                    CreatedAt = DateTimeOffset.UtcNow,
-                });
-            }
         }
         else if (isProvision)
         {
@@ -1392,6 +1381,12 @@ public sealed class TransactionPostingService(
                     var applied = Math.Min(chargesRemaining, installment.ChargesDueMinorUnits - installment.ChargesPaidMinorUnits);
                     installment.ChargesPaidMinorUnits += applied;
                     chargesRemaining -= applied;
+                }
+                else if (component == LoanRepaymentComponent.Penalties)
+                {
+                    var applied = Math.Min(penaltiesRemaining, installment.PenaltiesDueMinorUnits - installment.PenaltiesPaidMinorUnits);
+                    installment.PenaltiesPaidMinorUnits += applied;
+                    penaltiesRemaining -= applied;
                 }
             }
         }

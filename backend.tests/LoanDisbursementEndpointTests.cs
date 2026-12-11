@@ -19,6 +19,42 @@ public class LoanDisbursementEndpointTests
     private const string Url = "/api/reports/loan-disbursements?from=2026-01-01&to=2026-01-31";
 
     [Fact]
+    public async Task Standing_instruction_execution_is_unavailable_and_does_not_change_other_loans()
+    {
+        await using var app = CreateApp();
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var role = Guid.NewGuid();
+        var instructionId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "EXECUTOR" });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
+            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "loans.edit" });
+            db.StandingInstructions.Add(new StandingInstruction
+            {
+                Id = instructionId,
+                InstitutionId = institution,
+                LoanAccountId = Guid.NewGuid(),
+                Status = "Active"
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var url = $"/api/access/loan-accounts/{Guid.NewGuid()}/standing-instructions/execute";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(url, null)).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(url, null)).StatusCode);
+        using var verificationScope = app.Services.CreateScope();
+        var stored = await verificationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
+            .StandingInstructions.SingleAsync(si => si.Id == instructionId);
+        Assert.Equal(0, stored.ExecutionCount);
+        Assert.Null(stored.LastExecutedAt);
+    }
+
+    [Fact]
     public async Task Requires_authentication_and_both_permissions()
     {
         await using var app = CreateApp();

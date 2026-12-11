@@ -1,10 +1,121 @@
 ﻿# AIMSCAMS â†” Fineract Synchronization Plan
 
-**Goal:** Bring AIMSCAMS Enterprise to full feature parity with Apache Fineract's core banking logic, while retaining AIMSCAMS-specific additions (Tanzania regulatory reports, universal document viewer, Mafanikio UI, branch-scoped security). Every Fineract capability must be present in AIMSCAMS; AIMSCAMS keeps its extras.
+> **Status correction:** The historical phase notes later in this file are not
+> evidence of completion or approved financial policy. Their “done” labels,
+> parity claims, estimates and test counts are not verified. Standing-instruction
+> execution does not post repayments and has been blocked in the current working
+> tree. Tranche posting, guarantor savings holds, schedule revisions, charge
+> accounting and interest recalculation require review. Existing owner-approved
+> rules in `financial-rules.md` remain authoritative.
 
-**Is it doable?** Yes. Fineract's logic is stack-agnostic (business rules, not code). We reimplement each rule in .NET + EF Core. Estimated total: ~12-16 weeks across 5 phases.
+## Authoritative implementation roadmap (2026-12-11)
 
----
+This section supersedes the historical phase labels and completion claims below.
+Those sections remain as research notes only. No phase is complete because code,
+an endpoint, a migration, or a test file exists; a phase closes only when its
+acceptance evidence is recorded in `aimscams-regulatory-intelligence/10_CURRENT_IMPLEMENTATION_AUDIT.md`.
+
+### Reference and decision hierarchy
+
+- Backend comparison baseline: Apache Fineract **1.14.0**, pinned to release
+  commit `7923d9e` ([release](https://github.com/apache/fineract/releases/tag/1.14.0),
+  [versioned documentation](https://fineract.apache.org/docs/1.14.0/)).
+- UI workflow reference: Mifos Web App **1.0.1**, tag
+  `v1.0.0-fineract1.14` ([release](https://github.com/openMF/web-app/releases/tag/v1.0.0-fineract1.14)).
+- The separate reference clones were removed. Compare against these pinned
+  upstream sources and docs; do not re-clone them as part of ordinary AIMSCAMS
+  development.
+- Fineract is a configurable platform. Match the semantics and supported
+  workflows that AIMSCAMS adopts; do not copy defaults as institution policy.
+- Decision authority: current binding Mainland Tanzania law/regulator evidence
+  governs legal obligations; existing approved owner/Finance decisions in
+  `aimscams-regulatory-intelligence/owner-decisions.md` govern institutional
+  treatment; saved institution and product configuration supplies operational
+  values. Fineract is a technical reference, not a source of Tanzania law or new
+  owner approvals. Already-granted approvals are not pending questions. A
+  missing runtime value or unavailable source is a verification/implementation
+  gap, not a reason to request the same approval again.
+- Preserve the existing AIMSCAMS COA; never create duplicate accounts. Use the
+  approved active ledgers and saved product terms. Keep Tanzania-specific
+  classification, reporting and controls separate from Fineract's generic loan
+  lifecycle behavior.
+- Apply the recorded interest convention: include the disbursement date and
+  repayment date in accrual; reduce principal beginning the following date;
+  aggregate exact interest by calendar month and round that month's total once
+  to the nearest minor unit, with midpoint ties away from zero. Cadence and rate
+  remain per saved product. The four-week weekly loan is only the approved
+  worked test scenario, not a global product default.
+
+### Baseline snapshot
+
+- Checkout inspected: `codex/aimscams-ui-redesign`, HEAD `645e38d` on
+  2026-12-11. The worktree contains 19 modified/untracked paths; preserve them
+  and do not treat their presence as evidence of completion.
+- The current source-level domain baseline is
+  `aimscams-regulatory-intelligence/11_FINERACT_PARITY_MATRIX.md`. Phase 0 is
+  still in progress; the matrix is not runtime or phase sign-off.
+- Source inspection is not runtime verification. The prior source pass found
+  the loan interest recalculation path inconsistent with the approved rate and
+  rounding rules; it needs a complete schedule-aware correction, not a one-line
+  rate patch. Runtime product values, COA identities, migration state and
+  transaction history must be verified read-only in the intended local
+  environment before their behavior is signed off.
+- Never seed synthetic institution settings or business records into the
+  owner's working database. Use approved worked examples for deterministic
+  formula tests and isolated disposable databases for automated integration
+  tests; clearly separate those from live application evidence.
+
+### Gate and sign-off rule
+
+Work strictly in phase order. Each phase must reach at least **95% of its
+acceptance criteria**, with **100% of critical financial, authorization,
+concurrency, audit and data-integrity criteria** verified and no open critical
+or high-severity defect, before the next phase starts. Every phase includes
+backend, persistence/migration, accounting where applicable, UI workflow,
+negative-path and regression verification. Record commands, outcomes, source
+revision, environment/database identity (without secrets), and any remaining
+non-critical gap. Do not claim a test passed if it was not run.
+
+### Phased plan
+
+| Phase | Scope and dependency | Exit evidence |
+|---|---|---|
+| 0. Parity baseline | Inventory applicable Fineract APIs, entities, state transitions, product settings, formulas, posting events and Mifos UI workflows. Map each to AIMSCAMS source, migration, endpoint, page and test; classify `match`, `partial`, `missing`, `AIMSCAMS-specific`, `not applicable` or `runtime unverified`. | Reviewed parity matrix with pinned upstream links, exact AIMSCAMS evidence, explicit scope exclusions and no unclassified financial event. |
+| 1. Institution and accounting foundation | Verify institution/branch scope, fiscal year, settings, existing COA, ledger activity, tax and inter-branch mappings, maker-checker roles and journal contracts. Repair only source/schema defects; never invent or duplicate accounts. | Read-only runtime evidence for actual approved settings and ledgers; transaction-event-to-ledger contract; balanced journal, authorization, branch-scope, idempotency and audit tests. |
+| 2. Product and policy contracts | Inspect persisted products and policies; verify interest method/rate period, cadence, charges, repayment strategy, grace/arrears settings, compounding and supported flags. Ensure unsupported combinations fail closed before approval/disbursement. | Product-by-product configuration inventory (redacted); validated API/UI forms; each saved term has a calculation/posting owner and regression case. |
+| 3. Schedule and interest engine | Complete schedule generation, daily accrual, calendar-month aggregation/rounding, installment residuals, repayment-date principal timing, accrual posting and repayment-triggered recalculation. Align with owner decisions and product terms. | Approved worked examples across monthly boundaries and product cadences; exact schedule totals and persisted rows; accrual journal and recalculation/replay tests; loan detail UI agrees with API. |
+| 4. Origination and approval | Member/product eligibility, application capture, assessment, maker-checker approval, rejection/withdrawal, repeat actions, conversion to loan account and status-transition guards. | Backend and UI lifecycle tested for allowed and rejected transitions, self-approval, branch access, duplicate conversion and audit history. |
+| 5. Disbursement and charges | Single and supported multiple tranches, value dates, management/other charges, limits, maker-checker, ledger selection, schedule creation/regeneration and rollback behavior. | Each posting atomically balances journal, disbursement subledger, balance, schedule and status; failure/retry cannot duplicate or partially commit. |
+| 6. Repayment and servicing | Product-selected allocation; due/past-due/future behavior; partial and multi-installment payments; prepayment, overpayment/refund, early settlement, fees/penalties, reversals and chronological replay. Add standing-instruction execution only when it submits the same authorized repayment command. | Allocation vectors match approved rules; UI quote equals posting; linked journal, loan balance, installment balances and audit trail reconcile after success, retry, backdate and reversal. |
+| 7. Arrears and exception accounting | DPD, grace/holiday policy, operational delinquency, local regulatory classification, non-accrual/suspense, provisions/releases, notices, write-off and recovery. Keep legal classification and Fineract operational states distinct. | Approved rule tables applied to actual saved settings; maker-checker and required notices enforced; each event has a balanced mapped journal and repeatable audit evidence. |
+| 8. Other financial operations | Savings and shares, deposits/withdrawals, teller/cash, bank reconciliation, tax, inter-branch entries, account charges and standing instructions, as applicable to enabled AIMSCAMS modules. | Module-by-module API/UI flow, permissions, journal mapping, balances, reversal and reconciliation evidence; disabled/unimplemented flows are visibly blocked, not falsely successful. |
+| 9. Reporting and reconciliation | General ledger/trial balance, loan subledger, savings/share balances, arrears/PAR, provisions/loss ratios, guarantor exposure, cash/bank and dashboard figures. Verify filters use the same posted data and dates. | Independent totals reconcile across source transactions, subledgers, journals and reports; no placeholder `unavailable` for an enabled required report; discrepancy behavior is tested. |
+| 10. UI and end-to-end sign-off | Walk all enabled modules and wizards through setup → member → application → approval → account → disbursement → schedule → repayment → exception/closure → reconciliation/report. Match Mifos workflows where adopted while retaining AIMSCAMS design and local rules. | Visible UI evidence per workflow, no dead controls or broken fields, backend state and ledger results verified, regression suite and required CI gates pass. |
+| 11. Operational readiness | Migrations, restore/backup evidence, secrets, logs, access control, performance, error recovery and Ubuntu deployment rehearsal. | Clean documented deployment/recovery rehearsal in the intended non-production environment; no production cutover or data migration without separate authorization. |
+
+### Required parity record for each feature
+
+For every formula, state transition or posting, record: (1) pinned Fineract
+source/API and behavior; (2) AIMSCAMS endpoint/service/entity/migration/UI; (3)
+approved institution or product rule; (4) amount units, dates, rounding and
+allocation order; (5) journal debit/credit components and existing ledger
+selection; (6) authorization, idempotency, concurrency, rollback and audit
+behavior; (7) focused automated test and UI/runtime evidence; and (8) remaining
+gap/status. A reference feature that conflicts with owner-approved local rules
+must be documented as a deliberate local difference, not implemented blindly.
+
+### Immediate first slice
+
+Start with Phase 0's loan/accounting trace, then close the confirmed
+interest-recalculation gap under Phase 3 before using it for real servicing.
+Keep the investigation read-only against live institutional data; implement
+against source and isolated automated tests. Do not proceed to the next gate
+until the current gate meets the sign-off rule above.
+
+## Historical phase notes (reference only; not current status)
+
+These original estimates and “DONE” annotations are retained for traceability.
+Use the authoritative roadmap above for implementation order and sign-off.
 
 ## Phase 0 â€” Foundation (Week 1)
 
