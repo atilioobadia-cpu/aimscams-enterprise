@@ -123,6 +123,7 @@ builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<OrganisationSettingsService>();
 builder.Services.AddScoped<InstitutionRegulatoryApplicabilityGate>();
 builder.Services.AddScoped<CoaService>();
+builder.Services.AddScoped<CoaContractService>();
 builder.Services.AddScoped<FinancialYearService>();
 builder.Services.AddScoped<AccountingCategoryService>();
 builder.Services.AddScoped<CashBankAccountService>();
@@ -1291,6 +1292,15 @@ app.MapPut("/api/accounting/ledgers/{id:guid}", async (HttpContext context, Guid
     var (ledger, error) = await coa.UpdateLedgerAsync(user.InstitutionId, id, input, cancellationToken);
     return ledger is null ? error == "Ledger not found." ? Results.NotFound() : Results.BadRequest(new { message = error }) : Results.Ok(ledger);
 }).RequireAuthorization();
+
+app.MapPost("/api/accounting/coa-contract/validate", async (HttpContext context, CoaContractValidationRequest input, CoaContractService contract, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var error = await contract.ValidateEventLedgersAsync(user.InstitutionId, input.EventType, input.LedgerCodes, cancellationToken);
+    return error is null ? Results.Ok(new { valid = true }) : Results.BadRequest(new { valid = false, message = error });
+}).RequireAuthorization();
+
 
 app.MapGet("/api/accounting/financial-years", async (HttpContext context, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
