@@ -150,18 +150,20 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
       {!organisation && !editing && <p role="status">Organisation settings are not yet configured. Click Edit to add them.</p>}
       {editing ? (
         <div className="settings-general-edit">
-          <label>Name<input value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
-          <label>Description<input value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></label>
-          <label>Address<input value={form.address || ''} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></label>
-          <label>Registration number<input value={form.registrationNumber || ''} onChange={e => setForm(f => ({ ...f, registrationNumber: e.target.value }))} /></label>
-          <label>License number<input value={form.licenceNumber || ''} onChange={e => setForm(f => ({ ...f, licenceNumber: e.target.value }))} /></label>
-          <label>Tax number<input value={form.taxNumber || ''} onChange={e => setForm(f => ({ ...f, taxNumber: e.target.value }))} /></label>
-          <label>Module type<input value={form.moduleTypeName || ''} onChange={e => setForm(f => ({ ...f, moduleTypeName: e.target.value }))} /></label>
-          <label>Mode<input value={form.mode || ''} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))} /></label>
-          <label>Stage<select value={form.stage ?? 1} onChange={e => setForm(f => ({ ...f, stage: Number(e.target.value) }))}><option value={1}>Test</option><option value={2}>Live</option></select></label>
-          <label>KYC status<select value={form.kycStatus ?? 0} onChange={e => setForm(f => ({ ...f, kycStatus: Number(e.target.value) }))}><option value={0}>Unverified</option><option value={1}>Verified</option></select></label>
-          <label>Wakandi id<input value={form.wakandiId || ''} onChange={e => setForm(f => ({ ...f, wakandiId: e.target.value }))} /></label>
-          <label>Transaction PIN<input value={form.mpin || ''} onChange={e => setForm(f => ({ ...f, mpin: e.target.value }))} /></label>
+          <div className="branch-grid branch-grid--two">
+            <label className="branch-field"><span>Name</span><input className="input" value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
+            <label className="branch-field"><span>Description</span><input className="input" value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></label>
+            <label className="branch-field"><span>Address</span><input className="input" value={form.address || ''} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></label>
+            <label className="branch-field"><span>Registration number</span><input className="input" value={form.registrationNumber || ''} onChange={e => setForm(f => ({ ...f, registrationNumber: e.target.value }))} /></label>
+            <label className="branch-field"><span>License number</span><input className="input" value={form.licenceNumber || ''} onChange={e => setForm(f => ({ ...f, licenceNumber: e.target.value }))} /></label>
+            <label className="branch-field"><span>Tax number</span><input className="input" value={form.taxNumber || ''} onChange={e => setForm(f => ({ ...f, taxNumber: e.target.value }))} /></label>
+            <label className="branch-field"><span>Module type</span><input className="input" value={form.moduleTypeName || ''} onChange={e => setForm(f => ({ ...f, moduleTypeName: e.target.value }))} /></label>
+            <label className="branch-field"><span>Mode</span><input className="input" value={form.mode || ''} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))} /></label>
+            <label className="branch-field"><span>Stage</span><select className="input" value={form.stage ?? 1} onChange={e => setForm(f => ({ ...f, stage: Number(e.target.value) }))}><option value={1}>Test</option><option value={2}>Live</option></select></label>
+            <label className="branch-field"><span>KYC status</span><select className="input" value={form.kycStatus ?? 0} onChange={e => setForm(f => ({ ...f, kycStatus: Number(e.target.value) }))}><option value={0}>Unverified</option><option value={1}>Verified</option></select></label>
+            <label className="branch-field"><span>Wakandi id</span><input className="input" value={form.wakandiId || ''} onChange={e => setForm(f => ({ ...f, wakandiId: e.target.value }))} /></label>
+            <label className="branch-field"><span>Transaction PIN</span><input className="input" value={form.mpin || ''} onChange={e => setForm(f => ({ ...f, mpin: e.target.value }))} /></label>
+          </div>
           {saveError && <p className="settings-general-error" role="alert">{saveError}</p>}
           <div className="settings-general-actions">
             <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setEditing(false)}>Cancel</ActionButton>
