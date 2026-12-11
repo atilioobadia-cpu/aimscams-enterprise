@@ -159,6 +159,61 @@ public static class LoanScheduleCalculator
         };
     }
 
+    /// <summary>
+    /// Recalculates only future unpaid installment interest after a repayment.
+    /// The repayment date itself accrues on the pre-payment balance, so the
+    /// recalculated balance applies beginning the following day.
+    /// </summary>
+    public static long RecalculateFutureInterest(
+        LoanAccount loan,
+        IList<LoanScheduleInstallment> installments,
+        DateOnly repaymentDate)
+    {
+        ValidateTerms(loan);
+        if (!loan.RecalculateInterestOnRepayment) return 0;
+
+        var remainingPrincipal = installments.Sum(item =>
+            checked(item.PrincipalDueMinorUnits - item.PrincipalPaidMinorUnits));
+        if (remainingPrincipal <= 0) return 0;
+
+        var future = installments.Where(item => item.DueDate > repaymentDate)
+            .OrderBy(item => item.DueDate)
+            .ThenBy(item => item.Sequence)
+            .ToList();
+        var exactInterestByMonth = new Dictionary<int, decimal>();
+        var roundedInterestByMonth = new Dictionary<int, long>();
+        var periodStart = repaymentDate.AddDays(1);
+
+        foreach (var installment in future)
+        {
+            var exactInterestForPeriod = new Dictionary<int, decimal>();
+            for (var day = periodStart; day <= installment.DueDate; day = day.AddDays(1))
+            {
+                var month = day.Year * 100 + day.Month;
+                exactInterestForPeriod[month] = exactInterestForPeriod.GetValueOrDefault(month) +
+                    remainingPrincipal * DailyRate(loan.InterestRate, loan.InterestRatePeriod ?? string.Empty, day);
+            }
+
+            long installmentInterest = 0;
+            foreach (var (month, exactAmount) in exactInterestForPeriod.OrderBy(item => item.Key))
+            {
+                var cumulativeExact = exactInterestByMonth.GetValueOrDefault(month) + exactAmount;
+                var cumulativeRounded = decimal.ToInt64(decimal.Round(
+                    cumulativeExact, 0, MidpointRounding.AwayFromZero));
+                installmentInterest += cumulativeRounded - roundedInterestByMonth.GetValueOrDefault(month);
+                exactInterestByMonth[month] = cumulativeExact;
+                roundedInterestByMonth[month] = cumulativeRounded;
+            }
+
+            installment.InterestDueMinorUnits = Math.Max(installment.InterestPaidMinorUnits, installmentInterest);
+            remainingPrincipal = Math.Max(0, checked(remainingPrincipal -
+                (installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits)));
+            periodStart = installment.DueDate.AddDays(1);
+        }
+
+        return future.Sum(item => item.InterestDueMinorUnits - item.InterestPaidMinorUnits);
+    }
+
     public static string NormalizeRatePeriod(string period) => period.Trim().ToLowerInvariant() switch
     {
         "day" or "daily" => "Day",

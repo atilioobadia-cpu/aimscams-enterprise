@@ -219,6 +219,96 @@ public class LoanScheduleCalculatorTests
             schedule.Sum(item => item.InterestDueMinorUnits));
     }
 
+    [Fact]
+    public void Recalculation_uses_the_post_repayment_balance_and_monthly_rounding()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 2,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+            RecalculateInterestOnRepayment = true
+        };
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = loan.InstitutionId,
+                LoanAccountId = loan.Id,
+                Sequence = 1,
+                DueDate = new DateOnly(2026, 1, 31),
+                PrincipalDueMinorUnits = 50_000,
+                InterestDueMinorUnits = 1
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = loan.InstitutionId,
+                LoanAccountId = loan.Id,
+                Sequence = 2,
+                DueDate = new DateOnly(2026, 2, 7),
+                PrincipalDueMinorUnits = 50_000,
+                InterestDueMinorUnits = 1
+            }
+        };
+
+        LoanScheduleCalculator.RecalculateFutureInterest(loan, installments, new DateOnly(2026, 1, 30));
+
+        Assert.Equal([113L, 438L], installments.Select(item => item.InterestDueMinorUnits));
+    }
+
+    [Fact]
+    public void Recalculation_preserves_paid_installment_and_starts_after_repayment_date()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 2,
+            TenureUnit = "Weeks",
+            InterestRate = 3.5m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+            RecalculateInterestOnRepayment = true
+        };
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = loan.InstitutionId,
+                LoanAccountId = loan.Id,
+                Sequence = 1,
+                DueDate = new DateOnly(2026, 1, 31),
+                PrincipalDueMinorUnits = 50_000,
+                PrincipalPaidMinorUnits = 50_000,
+                InterestDueMinorUnits = 113,
+                InterestPaidMinorUnits = 113
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = loan.InstitutionId,
+                LoanAccountId = loan.Id,
+                Sequence = 2,
+                DueDate = new DateOnly(2026, 2, 7),
+                PrincipalDueMinorUnits = 50_000,
+                InterestDueMinorUnits = 1
+            }
+        };
+
+        LoanScheduleCalculator.RecalculateFutureInterest(loan, installments, new DateOnly(2026, 1, 31));
+
+        Assert.Equal([113L, 438L], installments.Select(item => item.InterestDueMinorUnits));
+    }
+
     [Theory]
     [InlineData("Charges, Interest and Principal", 10, 40)]
     [InlineData("Principal, Interest and Charges", 50, 0)]

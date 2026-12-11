@@ -159,6 +159,7 @@ public class TransactionEndpointTests
             InterestRatePeriod = "Month",
             InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
             RepaymentStrategy = "Charges, Interest and Principal",
+            RecalculateInterestOnRepayment = true,
             GracePeriodBeforeArrear = 0,
             DaysBeforeNPA = 30,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-30),
@@ -455,6 +456,25 @@ public class TransactionEndpointTests
         Assert.Equal(firstInstallment.PrincipalDueMinorUnits, quote.PrincipalMinorUnits);
         Assert.Equal(firstInstallment.InterestDueMinorUnits, quote.InterestMinorUnits);
 
+        var expectedRecalculatedSchedule = await scheduleDb.LoanScheduleInstallments
+            .AsNoTracking()
+            .Where(item => item.LoanAccountId == loan.Id)
+            .OrderBy(item => item.Sequence)
+            .Select(item => new LoanScheduleInstallment
+            {
+                Sequence = item.Sequence,
+                DueDate = item.DueDate,
+                PrincipalDueMinorUnits = item.PrincipalDueMinorUnits,
+                PrincipalPaidMinorUnits = item.PrincipalPaidMinorUnits,
+                InterestDueMinorUnits = item.InterestDueMinorUnits,
+                InterestPaidMinorUnits = item.InterestPaidMinorUnits
+            })
+            .ToListAsync();
+        expectedRecalculatedSchedule[0].PrincipalPaidMinorUnits += quote.PrincipalMinorUnits;
+        expectedRecalculatedSchedule[0].InterestPaidMinorUnits += quote.InterestMinorUnits;
+        var expectedRemainingInterest = LoanScheduleCalculator.RecalculateFutureInterest(
+            loan, expectedRecalculatedSchedule, firstInstallment.DueDate);
+
         var repayment = new CreateTransactionRequest(
             "Loan Repayment", "Client Transaction", repaymentAmount, "TZS", 0, 0,
             "SYNTH-REPAY-001", "Synthetic first weekly repayment", firstInstallment.DueDate.ToString("yyyy-MM-dd"),
@@ -482,14 +502,35 @@ public class TransactionEndpointTests
         var finalDb = verifyRepayment.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
         var finalLoan = await finalDb.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
         var paidInstallment = await finalDb.LoanScheduleInstallments.SingleAsync(item => item.Id == firstInstallment.Id);
+        var recalculatedSchedule = await finalDb.LoanScheduleInstallments
+            .Where(item => item.LoanAccountId == loan.Id)
+            .OrderBy(item => item.Sequence)
+            .ToListAsync();
         Assert.Equal((100_007 - quote.PrincipalMinorUnits) / 100m, finalLoan.Balance);
         Assert.Equal(quote.PrincipalMinorUnits, finalLoan.RepaidPrincipalMinorUnits);
         Assert.Equal(quote.PrincipalMinorUnits, paidInstallment.PrincipalPaidMinorUnits);
         Assert.Equal(quote.InterestMinorUnits, paidInstallment.InterestPaidMinorUnits);
+        Assert.Equal(expectedRecalculatedSchedule.Select(item => item.InterestDueMinorUnits),
+            recalculatedSchedule.Select(item => item.InterestDueMinorUnits));
+        Assert.Equal(expectedRemainingInterest,
+            (await finalDb.LoanInterestRecalculationDetails.SingleAsync(item => item.LoanAccountId == loan.Id))
+                .RecalculatedInterestMinorUnits);
         Assert.Equal(2, await finalDb.JournalEntries.CountAsync());
         Assert.Equal(6, await finalDb.JournalLines.CountAsync());
         Assert.Contains(await finalDb.JournalLines.ToListAsync(), line => line.Component == "ManagementFee");
         Assert.Contains(await finalDb.JournalLines.ToListAsync(), line => line.Component == "Interest");
+
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var loanReversalResponse = await client.PostAsJsonAsync(
+            $"/api/transactions/{repaymentTransaction.Id}/reverse",
+            new { reason = "Historical loan repayments require schedule replay.", idempotencyKey = "idem-synth-loan-reversal" });
+        Assert.Equal(HttpStatusCode.Conflict, loanReversalResponse.StatusCode);
+        Assert.Contains("linked loan reversal workflow", await loanReversalResponse.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(TransactionStatus.Posted,
+            (await finalDb.FinancialTransactions.SingleAsync(item => item.Id == repaymentTransaction.Id)).Status);
+        Assert.False(await finalDb.FinancialTransactions.AnyAsync(item => item.ReversalOfId == repaymentTransaction.Id));
 
         var secondInstallment = await finalDb.LoanScheduleInstallments
             .Where(item => item.LoanAccountId == loan.Id).OrderBy(item => item.Sequence).Skip(1).FirstAsync();
@@ -498,6 +539,30 @@ public class TransactionEndpointTests
         var latePaymentAmount = secondInstallmentTotal / 2;
         client.DefaultRequestHeaders.Remove("X-Test-User");
         client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var backdatedValueDate = lateValueDate.AddDays(-1);
+        var backdatedQuoteResponseBeforeLaterPosting = await client.GetAsync(
+            $"/api/transactions/loan-repayment-quote?loanAccountId={loan.Id}&amountMinorUnits={latePaymentAmount}&valueDate={backdatedValueDate:yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.OK, backdatedQuoteResponseBeforeLaterPosting.StatusCode);
+        var backdatedQuote = await backdatedQuoteResponseBeforeLaterPosting.Content.ReadFromJsonAsync<LoanRepaymentQuote>();
+        Assert.NotNull(backdatedQuote);
+        var backdatedPending = new CreateTransactionRequest(
+            "Loan Repayment", "Client Transaction", latePaymentAmount, "TZS", 0, 0,
+            "SYNTH-REPAY-BACKDATED-PENDING-001", "Pending earlier repayment", backdatedValueDate.ToString("yyyy-MM-dd"),
+            "SYNTH-REPAY-BACKDATED-PENDING-001", "idem-synth-repay-backdated-pending-001",
+            [
+                new PostingLineInput(fixture.DebitLedger, latePaymentAmount, 0, "Cash"),
+                new PostingLineInput(fixture.CreditLedger, 0, backdatedQuote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(fixture.IncomeLedger, 0, backdatedQuote.InterestMinorUnits, "Interest")
+            ],
+            new LoanPostingInput(loan.Id, "REPAYMENT", backdatedQuote.PrincipalMinorUnits,
+                backdatedQuote.InterestMinorUnits, backdatedQuote.ChargesMinorUnits, backdatedQuote.PenaltiesMinorUnits, 0));
+        var backdatedPendingResponse = await client.PostAsJsonAsync("/api/transactions", backdatedPending);
+        Assert.Equal(HttpStatusCode.Created, backdatedPendingResponse.StatusCode);
+        var backdatedPendingTransaction = await backdatedPendingResponse.Content.ReadFromJsonAsync<TransactionView>();
+        Assert.NotNull(backdatedPendingTransaction);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsync($"/api/transactions/{backdatedPendingTransaction.Id}/submit", null)).StatusCode);
+
         var lateQuoteResponse = await client.GetAsync(
             $"/api/transactions/loan-repayment-quote?loanAccountId={loan.Id}&amountMinorUnits={latePaymentAmount}&valueDate={lateValueDate:yyyy-MM-dd}");
         Assert.Equal(HttpStatusCode.OK, lateQuoteResponse.StatusCode);
@@ -526,6 +591,18 @@ public class TransactionEndpointTests
         var lateApproval = await client.PostAsJsonAsync(
             $"/api/transactions/{lateRepaymentTransaction.Id}/approve", new { reason = "Synthetic late repayment." });
         Assert.Equal(HttpStatusCode.OK, lateApproval.StatusCode);
+        var staleBackdatedApproval = await client.PostAsJsonAsync(
+            $"/api/transactions/{backdatedPendingTransaction.Id}/approve", new { reason = "Earlier repayment created before a later posting." });
+        Assert.Equal(HttpStatusCode.Conflict, staleBackdatedApproval.StatusCode);
+        Assert.Contains("later posted repayment", await staleBackdatedApproval.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+        using (var staleApprovalVerifyScope = fixture.App.Services.CreateScope())
+        {
+            var db = staleApprovalVerifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.JournalEntries.AnyAsync(item => item.TransactionId == backdatedPendingTransaction.Id));
+            Assert.Equal(TransactionStatus.PendingApproval,
+                (await db.FinancialTransactions.SingleAsync(item => item.Id == backdatedPendingTransaction.Id)).Status);
+        }
         using (var delinquencyScope = fixture.App.Services.CreateScope())
         {
             var db = delinquencyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -536,6 +613,31 @@ public class TransactionEndpointTests
             var arrears = LoanDelinquencyService.Calculate(delinquentLoan, schedules, lateValueDate);
             Assert.True(arrears.ScheduledPrincipalAndInterestMinorUnits > 0);
             Assert.Equal(5, arrears.DaysPastDue);
+        }
+
+        client.DefaultRequestHeaders.Remove("X-Test-User");
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+        var backdatedQuoteResponse = await client.GetAsync(
+            $"/api/transactions/loan-repayment-quote?loanAccountId={loan.Id}&amountMinorUnits={latePaymentAmount}&valueDate={backdatedValueDate:yyyy-MM-dd}");
+        Assert.Equal(HttpStatusCode.BadRequest, backdatedQuoteResponse.StatusCode);
+        Assert.Contains("later posted repayment", await backdatedQuoteResponse.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+
+        var backdatedRepaymentResponse = await client.PostAsJsonAsync("/api/transactions", lateRepayment with
+        {
+            Reference = "SYNTH-REPAY-BACKDATED-001",
+            ValueDate = backdatedValueDate.ToString("yyyy-MM-dd"),
+            SourceReference = "SYNTH-REPAY-BACKDATED-001",
+            IdempotencyKey = "idem-synth-repay-backdated-001"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, backdatedRepaymentResponse.StatusCode);
+        Assert.Contains("later posted repayment", await backdatedRepaymentResponse.Content.ReadAsStringAsync(),
+            StringComparison.OrdinalIgnoreCase);
+        using (var backdateVerifyScope = fixture.App.Services.CreateScope())
+        {
+            var db = backdateVerifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            Assert.False(await db.FinancialTransactions.AnyAsync(item =>
+                item.SourceReference == "SYNTH-REPAY-BACKDATED-001"));
         }
 
         client.DefaultRequestHeaders.Remove("X-Test-User");

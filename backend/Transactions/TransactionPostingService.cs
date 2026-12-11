@@ -701,6 +701,9 @@ public sealed class TransactionPostingService(
         if (loan is null || !scope.Allows(loan.BranchId)) return (null, "Loan account not found in your branch scope.");
         if (loan.Status is not ("ACTIVE" or "DISBURSED" or "DELINQUENT"))
             return (null, "This loan is not open for repayment.");
+        var chronologyError = await ValidateRepaymentChronologyAsync(
+            scope.InstitutionId, loan.Id, valueDate, cancellationToken);
+        if (chronologyError is not null) return (null, chronologyError);
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
             .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
@@ -906,10 +909,13 @@ public sealed class TransactionPostingService(
             return "Choose a supported loan operation.";
         if (loan.Status is not ("ACTIVE" or "DISBURSED" or "DELINQUENT")) return "This loan is not open for repayment.";
         if (posting.ManagementFeeMinorUnits != 0) return "Management fee is deducted at disbursement.";
+        if (!DateOnly.TryParse(request.ValueDate, out var valueDate)) return "A valid repayment date is required.";
+        var chronologyError = await ValidateRepaymentChronologyAsync(
+            scope.InstitutionId, loan.Id, valueDate, cancellationToken);
+        if (chronologyError is not null) return chronologyError;
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
             .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
-        if (!DateOnly.TryParse(request.ValueDate, out var valueDate)) return "A valid repayment date is required.";
         (long Principal, long Interest, long Charges, long Penalties) expectedAllocation;
         try { expectedAllocation = LoanScheduleCalculator.AllocateRepayment(schedules, loan.RepaymentStrategy, request.AmountMinorUnits, valueDate); }
         catch (InvalidOperationException exception) { return exception.Message; }
@@ -924,6 +930,23 @@ public sealed class TransactionPostingService(
             || !HasComponent(request.Lines, "Charges", expectedAllocation.Charges, false)
             || !HasComponent(request.Lines, "Penalties", expectedAllocation.Penalties, false))
             return "Posting lines must match the repayment allocation.";
+        return null;
+    }
+
+    private async Task<string?> ValidateRepaymentChronologyAsync(
+        Guid institutionId, Guid loanAccountId, DateOnly valueDate, CancellationToken cancellationToken)
+    {
+        var latestPostedRepaymentDate = await db.FinancialTransactions.AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId &&
+                item.LoanAccountId == loanAccountId &&
+                item.LoanOperation == "REPAYMENT" &&
+                item.Status == TransactionStatus.Posted &&
+                item.ReversalOfId == null)
+            .OrderByDescending(item => item.ValueDate)
+            .Select(item => (DateOnly?)item.ValueDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (latestPostedRepaymentDate is { } latestDate && valueDate < latestDate)
+            return "A repayment cannot be backdated before a later posted repayment. Chronological replay is required to protect the schedule and journal.";
         return null;
     }
 
@@ -1275,6 +1298,9 @@ public sealed class TransactionPostingService(
         }
         else if (transaction.LoanOperation == "REPAYMENT")
         {
+            var chronologyError = await ValidateRepaymentChronologyAsync(
+                scope.InstitutionId, loan.Id, valueDate, cancellationToken);
+            if (chronologyError is not null) return chronologyError;
             var schedules = await db.LoanScheduleInstallments
                 .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
                 .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
@@ -1316,7 +1342,7 @@ public sealed class TransactionPostingService(
             }
             if (loan.RecalculateInterestOnRepayment)
             {
-                await recalculationService.RecalculateAsync(scope.InstitutionId, loan.Id, cancellationToken);
+                await recalculationService.RecalculateAsync(scope.InstitutionId, loan.Id, valueDate, cancellationToken);
             }
         }
         else return "The saved loan operation is invalid.";

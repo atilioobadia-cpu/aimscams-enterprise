@@ -2285,13 +2285,13 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/status", async (HttpContext con
     return Results.Ok(account);
 }).RequireAuthorization();
 
-app.MapPost("/api/access/loan-accounts/{id:guid}/recalculate-interest", async (HttpContext context, Guid id, [FromServices] LoanInterestRecalculationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/recalculate-interest", async (HttpContext context, Guid id, DateOnly asOfDate, [FromServices] LoanInterestRecalculationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
-        var accrued = await service.RecalculateAsync(user.InstitutionId, id, cancellationToken);
+        var accrued = await service.RecalculateAsync(user.InstitutionId, id, asOfDate, cancellationToken);
         return Results.Ok(new { accruedMinorUnits = accrued });
     }
     catch (InvalidOperationException ex)
