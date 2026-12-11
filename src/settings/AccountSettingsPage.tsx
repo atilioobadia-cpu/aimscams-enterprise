@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
+import { Pencil, Save, X } from 'lucide-react';
 import { DetailSections } from '../ui/DetailSections';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { getOrganisationSettings, getOnlineCollectionSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings } from './account';
+import { ActionButton } from '../ui/ActionButton';
+import { getOrganisationSettings, getOnlineCollectionSettings, setOrganisationSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings, type UpdateOrganisationSettingsInput } from './account';
 import './branches.css';
 
 type Tab = 'info' | 'appearance';
@@ -16,6 +18,8 @@ export default function AccountSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -55,6 +59,19 @@ export default function AccountSettingsPage() {
     return () => controllerRef.current?.abort();
   }, [load]);
 
+  const handleSave = useCallback(async (input: UpdateOrganisationSettingsInput) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await setOrganisationSettings(input);
+      setOrganisation(updated);
+    } catch (failure) {
+      setSaveError(isApiError(failure) ? failure.message : 'Could not save organisation settings.');
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
   return (
     <>
       <PageHeader title="General" trail={[{ label: 'Settings' }, { label: 'General' }]} />
@@ -69,7 +86,7 @@ export default function AccountSettingsPage() {
         ) : loading ? (
           <LoadingState label="Loading organisation settings…" />
         ) : tab === 'info' ? (
-          <InfoTab organisation={organisation} onlineCollection={onlineCollection} />
+          <InfoTab organisation={organisation} onlineCollection={onlineCollection} onSave={handleSave} saving={saving} saveError={saveError} />
         ) : (
           <AppearanceTab />
         )}
@@ -79,7 +96,23 @@ export default function AccountSettingsPage() {
   );
 }
 
-function InfoTab({ organisation, onlineCollection }: { organisation: OrganisationSettings | null; onlineCollection: OnlineCollectionSettings | null }) {
+function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: { organisation: OrganisationSettings | null; onlineCollection: OnlineCollectionSettings | null; onSave: (input: UpdateOrganisationSettingsInput) => void; saving: boolean; saveError: string | null }) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<UpdateOrganisationSettingsInput>({
+    name: organisation?.name || '',
+    description: organisation?.description || '',
+    address: organisation?.address || '',
+    registrationNumber: organisation?.registrationNumber || '',
+    licenceNumber: organisation?.licenceNumber || '',
+    taxNumber: organisation?.taxNumber || '',
+    moduleTypeName: organisation?.moduleTypeName || '',
+    mode: organisation?.mode || '',
+    stage: organisation?.stage ?? 1,
+    kycStatus: organisation?.kycStatus ?? 0,
+    wakandiId: organisation?.wakandiId || '',
+    mpin: organisation?.mpin || '',
+  });
+
   const rows: [string, string][] = [
     ['Credit union name', organisation?.name || 'Not available'],
     ['Description', organisation?.description || 'Not available'],
@@ -95,13 +128,57 @@ function InfoTab({ organisation, onlineCollection }: { organisation: Organisatio
     ['Transaction PIN', organisation?.mpin || 'Not available'],
   ];
 
+  const handleSave = () => {
+    void onSave({
+      name: form.name || null,
+      description: form.description || null,
+      address: form.address || null,
+      registrationNumber: form.registrationNumber || null,
+      licenceNumber: form.licenceNumber || null,
+      taxNumber: form.taxNumber || null,
+      moduleTypeName: form.moduleTypeName || null,
+      mode: form.mode || null,
+      stage: form.stage ?? null,
+      kycStatus: form.kycStatus ?? null,
+      wakandiId: form.wakandiId || null,
+      mpin: form.mpin || null,
+    });
+  };
+
   return (
     <div className="settings-general-body">
-      {!organisation && <p role="status">Organisation settings are unavailable. These fields are read-only and cannot be configured here yet.</p>}
-      <DetailSections sections={[{
-        title: 'Organisation settings',
-        fields: rows.map(([label, value]) => ({ label, value })),
-      }]} />
+      {!organisation && !editing && <p role="status">Organisation settings are not yet configured. Click Edit to add them.</p>}
+      {editing ? (
+        <div className="settings-general-edit">
+          <label>Name<input value={form.name || ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></label>
+          <label>Description<input value={form.description || ''} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} /></label>
+          <label>Address<input value={form.address || ''} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} /></label>
+          <label>Registration number<input value={form.registrationNumber || ''} onChange={e => setForm(f => ({ ...f, registrationNumber: e.target.value }))} /></label>
+          <label>License number<input value={form.licenceNumber || ''} onChange={e => setForm(f => ({ ...f, licenceNumber: e.target.value }))} /></label>
+          <label>Tax number<input value={form.taxNumber || ''} onChange={e => setForm(f => ({ ...f, taxNumber: e.target.value }))} /></label>
+          <label>Module type<input value={form.moduleTypeName || ''} onChange={e => setForm(f => ({ ...f, moduleTypeName: e.target.value }))} /></label>
+          <label>Mode<input value={form.mode || ''} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))} /></label>
+          <label>Stage<select value={form.stage ?? 1} onChange={e => setForm(f => ({ ...f, stage: Number(e.target.value) }))}><option value={1}>Test</option><option value={2}>Live</option></select></label>
+          <label>KYC status<select value={form.kycStatus ?? 0} onChange={e => setForm(f => ({ ...f, kycStatus: Number(e.target.value) }))}><option value={0}>Unverified</option><option value={1}>Verified</option></select></label>
+          <label>Wakandi id<input value={form.wakandiId || ''} onChange={e => setForm(f => ({ ...f, wakandiId: e.target.value }))} /></label>
+          <label>Transaction PIN<input value={form.mpin || ''} onChange={e => setForm(f => ({ ...f, mpin: e.target.value }))} /></label>
+          {saveError && <p className="settings-general-error" role="alert">{saveError}</p>}
+          <div className="settings-general-actions">
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setEditing(false)}>Cancel</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving} onClick={handleSave}>{saving ? 'Saving...' : 'Save'}</ActionButton>
+          </div>
+        </div>
+      ) : (
+        <>
+          <DetailSections sections={[{
+            title: 'Organisation settings',
+            fields: rows.map(([label, value]) => ({ label, value })),
+          }]} />
+          <div className="settings-general-actions">
+            <ActionButton type="button" icon={<Pencil />} className="button-primary" onClick={() => setEditing(true)}>{organisation ? 'Edit' : 'Add settings'}</ActionButton>
+          </div>
+        </>
+      )}
 
       {organisation && <section className="settings-general-collections" aria-labelledby="online-collections-heading">
         <h2 id="online-collections-heading">Online collections</h2>

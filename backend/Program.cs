@@ -1068,6 +1068,15 @@ app.MapGet("/api/settings/account", async (HttpContext context, OrganisationSett
     return organisation is null ? Results.NotFound() : Results.Ok(organisation);
 }).RequireAuthorization();
 
+app.MapPut("/api/settings/account", async (HttpContext context, UpdateOrganisationSettingsRequest input, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (result, error) = await settings.SetAsync(user.InstitutionId, input, cancellationToken);
+    if (error is not null) return Results.BadRequest(new { message = error });
+    return Results.Ok(result);
+}).RequireAuthorization();
+
 app.MapGet("/api/settings/account/online-collection", async (HttpContext context, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
