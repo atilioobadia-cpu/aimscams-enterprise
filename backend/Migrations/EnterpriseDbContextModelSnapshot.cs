@@ -3820,6 +3820,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid?>("LoanRecoveryNoticeId")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("LoanSuspendedInterestMinorUnits")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("MakerUserId")
                         .HasColumnType("uuid");
 

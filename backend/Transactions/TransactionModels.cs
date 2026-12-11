@@ -24,6 +24,8 @@ public sealed class FinancialTransaction
     public long LoanChargesMinorUnits { get; set; }
     public long LoanPenaltiesMinorUnits { get; set; }
     public long LoanManagementFeeMinorUnits { get; set; }
+    /// <summary>Repayment interest applied to suspended interest; null identifies legacy transactions without a saved split.</summary>
+    public long? LoanSuspendedInterestMinorUnits { get; set; }
     public Guid? LoanRecoveryNoticeId { get; set; }
     public string Currency { get; set; } = "";
     public long FeeMinorUnits { get; set; }
@@ -251,7 +253,8 @@ public sealed record TransactionView(
     DateTimeOffset? PostedAt,
     Guid? ReversalOfId,
     Guid? ReversedById,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    long? LoanSuspendedInterestMinorUnits = null)
 {
     public static TransactionView From(FinancialTransaction transaction) => new(
         transaction.Id, transaction.InstitutionId, transaction.BranchId, transaction.Number,
@@ -262,7 +265,7 @@ public sealed record TransactionView(
         transaction.Currency, transaction.FeeMinorUnits, transaction.TaxMinorUnits, transaction.Reference,
         transaction.Narration, transaction.ValueDate.ToString("yyyy-MM-dd"), transaction.SourceReference,
         transaction.MakerUserId, transaction.CheckerUserId, transaction.PostedAt, transaction.ReversalOfId,
-        transaction.ReversedById, transaction.CreatedAt);
+        transaction.ReversedById, transaction.CreatedAt, transaction.LoanSuspendedInterestMinorUnits);
 }
 
 public sealed record JournalLineView(

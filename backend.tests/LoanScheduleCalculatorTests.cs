@@ -337,6 +337,50 @@ public class LoanScheduleCalculatorTests
         Assert.Equal(50, result.Principal + result.Interest);
     }
 
+    [Fact]
+    public void Reversing_the_latest_repayment_unapplies_components_in_reverse_schedule_order()
+    {
+        var institutionId = Guid.NewGuid();
+        var loanId = Guid.NewGuid();
+        var schedules = new List<LoanScheduleInstallment>
+        {
+            new()
+            {
+                InstitutionId = institutionId,
+                LoanAccountId = loanId,
+                Sequence = 1,
+                DueDate = new DateOnly(2026, 1, 8),
+                PrincipalDueMinorUnits = 100,
+                InterestDueMinorUnits = 10,
+                ChargesDueMinorUnits = 5,
+                PrincipalPaidMinorUnits = 100,
+                InterestPaidMinorUnits = 10,
+                ChargesPaidMinorUnits = 5
+            },
+            new()
+            {
+                InstitutionId = institutionId,
+                LoanAccountId = loanId,
+                Sequence = 2,
+                DueDate = new DateOnly(2026, 1, 15),
+                PrincipalDueMinorUnits = 100,
+                InterestDueMinorUnits = 10,
+                ChargesDueMinorUnits = 5,
+                PrincipalPaidMinorUnits = 50,
+                InterestPaidMinorUnits = 10,
+                ChargesPaidMinorUnits = 5
+            }
+        };
+
+        LoanScheduleCalculator.ReverseRepaymentAllocation(
+            schedules, "Charges, Interest and Principal", 50, 10, 5, 0, new DateOnly(2026, 1, 15));
+
+        Assert.Equal((100L, 10L, 5L),
+            (schedules[0].PrincipalPaidMinorUnits, schedules[0].InterestPaidMinorUnits, schedules[0].ChargesPaidMinorUnits));
+        Assert.Equal((0L, 0L, 0L),
+            (schedules[1].PrincipalPaidMinorUnits, schedules[1].InterestPaidMinorUnits, schedules[1].ChargesPaidMinorUnits));
+    }
+
     [Theory]
     [InlineData("Charges, Charges and Principal")]
     [InlineData("Interest, Fees and Principal")]

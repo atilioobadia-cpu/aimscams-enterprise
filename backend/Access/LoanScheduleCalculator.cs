@@ -289,6 +289,67 @@ public static class LoanScheduleCalculator
         return (principalPaid, interestPaid, chargesPaid, penaltiesPaid);
     }
 
+    public static void ReverseRepaymentAllocation(
+        IList<LoanScheduleInstallment> installments,
+        string repaymentStrategy,
+        long principalMinorUnits,
+        long interestMinorUnits,
+        long chargesMinorUnits,
+        long penaltiesMinorUnits,
+        DateOnly valueDate)
+    {
+        if (principalMinorUnits < 0 || interestMinorUnits < 0 || chargesMinorUnits < 0 || penaltiesMinorUnits < 0)
+            throw new ArgumentOutOfRangeException(nameof(principalMinorUnits), "Reversed repayment components cannot be negative.");
+
+        var remaining = new Dictionary<LoanRepaymentComponent, long>
+        {
+            [LoanRepaymentComponent.Principal] = principalMinorUnits,
+            [LoanRepaymentComponent.Interest] = interestMinorUnits,
+            [LoanRepaymentComponent.Charges] = chargesMinorUnits,
+            [LoanRepaymentComponent.Penalties] = penaltiesMinorUnits
+        };
+        var reverseOrder = ParseRepaymentStrategy(repaymentStrategy).Reverse().ToList();
+        var installmentsInReverse = installments
+            .Where(item => item.DueDate <= valueDate)
+            .OrderByDescending(item => item.DueDate)
+            .ThenByDescending(item => item.Sequence);
+
+        foreach (var installment in installmentsInReverse)
+        {
+            foreach (var component in reverseOrder)
+            {
+                var paid = component switch
+                {
+                    LoanRepaymentComponent.Principal => installment.PrincipalPaidMinorUnits,
+                    LoanRepaymentComponent.Interest => installment.InterestPaidMinorUnits,
+                    LoanRepaymentComponent.Charges => installment.ChargesPaidMinorUnits,
+                    LoanRepaymentComponent.Penalties => installment.PenaltiesPaidMinorUnits,
+                    _ => throw new InvalidOperationException("The saved repayment strategy contains an unsupported component.")
+                };
+                var unapplied = Math.Min(remaining[component], paid);
+                switch (component)
+                {
+                    case LoanRepaymentComponent.Principal:
+                        installment.PrincipalPaidMinorUnits -= unapplied;
+                        break;
+                    case LoanRepaymentComponent.Interest:
+                        installment.InterestPaidMinorUnits -= unapplied;
+                        break;
+                    case LoanRepaymentComponent.Charges:
+                        installment.ChargesPaidMinorUnits -= unapplied;
+                        break;
+                    case LoanRepaymentComponent.Penalties:
+                        installment.PenaltiesPaidMinorUnits -= unapplied;
+                        break;
+                }
+                remaining[component] -= unapplied;
+            }
+        }
+
+        if (remaining.Values.Any(amount => amount != 0))
+            throw new InvalidOperationException("The repayment allocation no longer matches the posted schedule; its reversal is unsafe.");
+    }
+
     public static IReadOnlyList<LoanRepaymentComponent> ParseRepaymentStrategy(string repaymentStrategy)
     {
         if (string.IsNullOrWhiteSpace(repaymentStrategy))
