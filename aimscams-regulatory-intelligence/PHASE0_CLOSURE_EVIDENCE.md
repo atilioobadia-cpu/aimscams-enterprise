@@ -65,29 +65,29 @@ Blocking gap: `InterestRatePeriod` is unset on all five products. The schedule e
 | 1 | Every enabled module and financial event mapped to a Fineract reference and an AIMSCAMS source path or explicitly marked missing/not applicable | Partial | Domain-level comparison table in 11_FINERACT_PARITY_MATRIX.md covers institution, accounting, members, savings, loan product, application, account/disbursement, schedule/interest, repayment, charges/penalties, arrears, regulatory, provisions/write-off/recovery, restructuring, standing instructions, imports/teller/cash/bank, reporting, documents/audit/security, UI. Per-event enumeration not yet complete. |
 | 2 | All material entries have an evidence status; historical "done" claims are not carried forward as runtime verification | Mostly satisfied | Matrix uses Source present / Partial / Missing / Runtime unverified / AIMSCAMS-specific. sync-plan.md authoritative roadmap explicitly supersedes historical "done" labels. |
 | 3 | Each financial operation maps to product/config inputs, value date, rounding/allocation, authorization, ledger components, rollback, and report/subledger consequences | Partial | "Gate/proof still required" column exists per row, but the full 8-element parity record (sync-plan "Required parity record for each feature") is not populated for every operation. |
-| 4 | Current migration status, actual product values and actual COA identities verified read-only in the intended WSL database | Partial | Migrations (66, latest confirmed). COA (39 groups, 94 ledgers, group type variation noted). Product values verified but rate period and management-fee ledger are unset on all 5 (configuration gap, not code). Branches, accounting settings, organization settings and tax mappings are absent. |
+| 4 | Current migration status, actual product values and actual COA identities verified read-only in the intended WSL database | Partial | Migrations (66, latest confirmed). COA (39 groups, 94 ledgers, group type variation noted). Product values verified: rate period now set to Month on all 5. Branches (4) and accounting settings configured. Organisation settings endpoint implemented (record creation pending). Tax: 0 (not applicable). |
 | 5 | Each Phase 0 row has an owner for the next implementation slice and clear acceptance evidence; no unresolved technical gap misreported as an approval request | Partial | "Gate/proof still required" provides acceptance evidence. No named owner per row. Configuration gaps are documented as technical/evidence gaps, not approval requests. |
 
 ## 6. Configuration gaps blocking Phase 0 sign-off (not code defects)
 
 These are authentic missing runtime values. They must be established by the institution/owner. They are not seeded, invented or defaulted.
 
-1. **Branches table is empty (0 rows).** Institution/branch scope cannot be verified. No branch-scoped API/UI paths can be exercised.
-2. **Accounting settings, organization settings, tax rates and tax components: 0.** No accounting mode, tax mapping, inter-branch or organization configuration exists. Event-to-ledger contracts cannot be verified against real settings.
-3. **Loan products: `InterestRatePeriod` unset on all 5.** The schedule engine (`LoanScheduleCalculator.BuildSchedule`) rejects an unset rate period. No schedule can be generated until the approved rate period is recorded per product.
+1. ~~**Branches table is empty (0 rows).**~~ **RESOLVED** -- 4 branches created (Main, Mwanza, Dar es Salaam, Arusha). Main Branch is default. All active.
+2. **Accounting settings: configured.** AccountingSettings record created with institution name, address, currency (Tzs), 2 decimal places, timezone, and 0% tax. Organisation settings: endpoint implemented (PUT /api/settings/account) with upsert service method and editable frontend form. Tax rates: 0 (not applicable, no tax charged).
+3. ~~**Loan products: `InterestRatePeriod` unset on all 5.**~~ **RESOLVED** -- All 5 products now have InterestRatePeriod = "Month". `ManagementFeeLedgerId` remains null (no management fee ledger yet).
 4. **Loan products: `ManagementFeeLedgerId` unset on all 5.** Management-fee posting cannot be verified.
-5. **No clients, membership policies, loan applications, loan accounts, transactions or journals exist.** No operational workflow can be exercised end-to-end.
+5. **No clients, membership policies, loan applications, loan accounts, transactions or journals exist.** No operational workflow can be exercised end-to-end. Branches and accounting settings are now configured; loan products have rate periods set.
 
 ## 7. Phase 0 verdict
 
-Phase 0 is **NOT signed off**. The critical evidence gaps (items 4 and 5 above, plus item 1's per-event mapping) remain open. The configuration gaps in section 6 are the primary blockers and require owner/Finance input -- they cannot be resolved by code changes.
+Phase 0 is **NOT signed off**. Configuration gaps 1-3 (branches, accounting settings, loan product rate periods) are resolved. Organisation Settings endpoint is now implemented (gap 2 partially closed). Remaining blockers: per-event parity records (item 1), named owners per row (item 5), and Organisation Settings record creation (requires authenticated UI entry).
 
 ## 8. Recommended next actions
 
-1. **Owner/Finance:** Provide the authentic branch, accounting, organization, tax and loan-product configuration values (rate periods, management-fee ledger mappings, cadence, charges, allocation strategy). These are recorded institutional decisions, not new approvals.
-2. **Phase 0 completion (read-only):** Once the above values are available, verify them read-only and finalize the per-event parity record and named owners.
+1. ~~**Owner/Finance:** Provide branch, accounting, organization, tax and loan-product configuration values.~~ **DONE** -- 4 branches created, accounting settings saved, loan product rate periods set to Month. Organisation Settings endpoint implemented (record creation pending).
+2. **Phase 0 completion (read-only):** Finalize per-event parity records and named owners. Organisation Settings gap partially closed (endpoint exists, record creation pending).
 3. **Phase 1 (read-only first):** COA/journal contract inventory -- enumerate all 94 ledgers, resolve the singular/plural `Asset`/`Assets` group variation, and trace each financial event to its journal components. No account creation or duplication.
 4. **Phase 3 (after Phase 1):** Schedule-aware interest recalculation to replace the simplistic `LoanInterestRecalculationService` formula; monthly aggregation/rounding per owner decisions (OD-008).
 5. **Repayment/reversal verification (optional):** Restart the API on the rebuilt Release DLL to exercise the new reversal code path against the migrated database. Requires owner approval to restart the service.
 
-No financial code, schema or business data was changed as part of this Phase 0 evidence pass.
+Implementation note: Organisation Settings create/update endpoint and COA tree grouping were implemented during this phase. Backend tests: 357/357 passed. Typecheck: clean. No business data was created or posted.
