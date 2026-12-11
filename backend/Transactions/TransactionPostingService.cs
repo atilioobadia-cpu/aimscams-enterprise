@@ -773,9 +773,13 @@ public sealed class TransactionPostingService(
     {
         var rate = loan.ManagementFeeRatePercent;
         var ledgerId = loan.ManagementFeeLedgerId;
+        // No management fee configured (both null) is valid - no fee will be charged.
         if (rate is null && ledgerId is null)
-            return "Management fee terms are not configured on this loan account.";
-        if (rate is null || rate < 0 || rate > 100 || ledgerId is null)
+            return null;
+        // If one is set but not the other, it is incomplete.
+        if (rate is null || ledgerId is null)
+            return "The loan management fee terms are incomplete or invalid.";
+        if (rate < 0 || rate > 100)
             return "The loan management fee terms are incomplete or invalid.";
 
         var isActiveIncomeLedger = await (from ledger in db.CoaLedgers.AsNoTracking()
@@ -892,8 +896,8 @@ public sealed class TransactionPostingService(
                 return "The loan product does not allow multiple disbursements.";
             if (loan.DisbursedPrincipalMinorUnits > 0)
                 return "An additional disbursement requires an approved schedule revision before posting.";
-            var expectedFee = loan.ManagementFeeChargedMinorUnits == 0
-                ? CalculateManagementFeeMinorUnits(approvedMinor, loan.ManagementFeeRatePercent!.Value) : 0;
+            var expectedFee = loan.ManagementFeeChargedMinorUnits == 0 && loan.ManagementFeeRatePercent is not null
+                ? CalculateManagementFeeMinorUnits(approvedMinor, loan.ManagementFeeRatePercent.Value) : 0;
             if (posting.ManagementFeeMinorUnits != expectedFee || (expectedFee > 0 && posting.PrincipalMinorUnits <= expectedFee))
                 return "The disbursement fee must match the saved management fee terms and leave a positive net disbursement.";
             if (request.AmountMinorUnits != posting.PrincipalMinorUnits) return "Transaction amount must equal gross disbursed principal.";
@@ -903,7 +907,7 @@ public sealed class TransactionPostingService(
                 return "Posting lines must match gross principal, net cash paid, and management fee.";
             var managementFeeLine = request.Lines.SingleOrDefault(line =>
                 string.Equals(line.Component, "ManagementFee", StringComparison.OrdinalIgnoreCase));
-            if (expectedFee > 0 && managementFeeLine?.LedgerId != loan.ManagementFeeLedgerId)
+            if (expectedFee > 0 && loan.ManagementFeeLedgerId is not null && managementFeeLine?.LedgerId != loan.ManagementFeeLedgerId)
                 return "Post the management fee to the income ledger saved on the loan account.";
             return null;
         }
@@ -1268,8 +1272,8 @@ public sealed class TransactionPostingService(
                 return "The loan's remaining approved amount changed before approval.";
             if (loan.DisbursedPrincipalMinorUnits > 0)
                 return "An additional tranche requires an approved schedule revision before posting.";
-            var expectedFee = loan.ManagementFeeChargedMinorUnits == 0
-                ? CalculateManagementFeeMinorUnits(approvedMinor, loan.ManagementFeeRatePercent!.Value) : 0;
+            var expectedFee = loan.ManagementFeeChargedMinorUnits == 0 && loan.ManagementFeeRatePercent is not null
+                ? CalculateManagementFeeMinorUnits(approvedMinor, loan.ManagementFeeRatePercent.Value) : 0;
             if (transaction.LoanManagementFeeMinorUnits != expectedFee || (expectedFee > 0 && principal <= expectedFee))
                 return "The approved loan amount or management fee changed before approval; create a new transaction.";
             var disbursementLines = transaction.ReadLines();

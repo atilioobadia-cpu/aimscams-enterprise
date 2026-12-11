@@ -532,7 +532,7 @@ public class TransactionEndpointTests
         }
         var unconfigured = await client.PostAsJsonAsync("/api/transactions", disbursement);
         Assert.Equal(HttpStatusCode.BadRequest, unconfigured.StatusCode);
-        Assert.Contains("not configured", await unconfigured.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("must match", await unconfigured.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         using (var configurationScope = fixture.App.Services.CreateScope())
         {
             var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
