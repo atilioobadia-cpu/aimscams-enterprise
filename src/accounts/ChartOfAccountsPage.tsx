@@ -10,7 +10,8 @@ import './coa.css';
 import CoaDialog from './CoaDialog';
 
 function toSentenceCase(str: string): string {
-  return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  const normalized = str.trim().toLocaleLowerCase();
+  return normalized ? normalized[0].toLocaleUpperCase() + normalized.slice(1) : normalized;
 }
 
 type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number; isActive: boolean };
@@ -40,40 +41,60 @@ function normalizeGroupType(type: string): string {
 function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNode[] {
   const nodes = new Map<string, CoaNode>();
   for (const group of groups) {
-    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: group.groupType, openingBalance: '\u2014', closingBalance: '\u2014', children: [] });
-  }
-
-  // Group by normalized type to create virtual parent nodes
-  const typeMap = new Map<string, CoaNode>();
-  const roots: CoaNode[] = [];
-  for (const group of groups) {
-    const normalized = normalizeGroupType(group.groupType);
-    if (!typeMap.has(normalized)) {
-      const virtualParent: CoaNode = { id: 'vparent-' + normalized, name: normalized, code: '', type: 'Group', category: normalized, openingBalance: '\u2014', closingBalance: '\u2014', children: [] };
-      typeMap.set(normalized, virtualParent);
-      roots.push(virtualParent);
-    }
-    const parent = typeMap.get(normalized)!;
-    const node = nodes.get(group.id);
-    if (node) parent.children.push(node);
+    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: normalizeGroupType(group.groupType), openingBalance: '—', closingBalance: '—', children: [] });
   }
 
   for (const ledger of ledgers) {
     const parent = nodes.get(ledger.groupId);
     if (!parent) continue;
-    const opening = ledger.openingBalanceMinorUnits == null ? '\u2014' : 'TZS ' + (ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr');
-    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: '\u2014', children: [] });
+    const opening = ledger.openingBalanceMinorUnits == null ? '—' : 'TZS ' + (ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr');
+    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: '—', children: [] });
   }
 
-  // Sort roots by a fixed order
-  const order = ['Assets', 'Liabilities and Owners Equity', 'Capital Account', 'Incomes', 'Expenses'];
-  roots.sort((a, b) => {
-    const ai = order.indexOf(a.name);
-    const bi = order.indexOf(b.name);
-    return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-  });
+  const topLevelByType = new Map<string, CoaNode[]>();
+  const sortOrderById = new Map(groups.map((group) => [group.id, group.sortOrder]));
+  for (const group of groups) {
+    const node = nodes.get(group.id);
+    if (!node) continue;
 
-  return roots;
+    const parent = group.parentGroupId ? nodes.get(group.parentGroupId) : undefined;
+    if (parent && parent.id !== node.id) {
+      parent.children.push(node);
+      continue;
+    }
+
+    const normalized = normalizeGroupType(group.groupType);
+    const topLevel = topLevelByType.get(normalized) ?? [];
+    topLevel.push(node);
+    topLevelByType.set(normalized, topLevel);
+  }
+
+  const order = ['Assets', 'Liabilities and Owners Equity', 'Capital Account', 'Incomes', 'Expenses'];
+  return [...topLevelByType.entries()]
+    .sort(([a], [b]) => {
+      const ai = order.indexOf(a);
+      const bi = order.indexOf(b);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    })
+    .flatMap(([category, categoryRoots]) => {
+      categoryRoots.sort((a, b) => (sortOrderById.get(a.id) ?? 0) - (sortOrderById.get(b.id) ?? 0));
+      const categoryRootIndex = categoryRoots.findIndex((root) => toSentenceCase(root.name) === toSentenceCase(category));
+      if (categoryRootIndex >= 0) {
+        const [categoryRoot] = categoryRoots.splice(categoryRootIndex, 1);
+        categoryRoot.children.push(...categoryRoots);
+        return [categoryRoot];
+      }
+      return [{
+        id: 'vparent-' + category,
+        name: category,
+        code: '',
+        type: 'Group' as const,
+        category,
+        openingBalance: '—',
+        closingBalance: '—',
+        children: categoryRoots,
+      }];
+    });
 }
 
 function TreeNode({ node, depth = 0, onSelect, onEditLedger }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void; onEditLedger: (node: CoaNode) => void }) {
