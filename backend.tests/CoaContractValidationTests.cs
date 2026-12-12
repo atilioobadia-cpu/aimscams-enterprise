@@ -1,6 +1,6 @@
 using System.Net;
-using System.Security.Claims;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -14,116 +14,219 @@ using Aimscams.Enterprise.Api.Accounting;
 
 namespace Aimscams.Enterprise.Api.Tests;
 
-public class CoaContractValidationTests
+public sealed class CoaContractValidationTests
 {
     [Fact]
-    public async Task Valid_disbursement_ledgers_pass()
+    public async Task Disbursement_accepts_debit_receivable_and_credit_cash()
     {
-        var userId = Guid.NewGuid();
-        var institution = Guid.NewGuid();
-        var role = Guid.NewGuid();
-        await using var app = CreateApp(Guid.NewGuid().ToString());
-        using (var scope = app.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
-            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
-            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
-            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.accounting.view" });
-            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = Guid.NewGuid(), Code = "1201", Name = "ASSET LOAN", IsActive = true });
-            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = Guid.NewGuid(), Code = "1002", Name = "Cash on Hand", IsActive = true });
-            await db.SaveChangesAsync();
-        }
-        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Asset"), new LedgerSeed("1002", "Asset"));
 
-        var response = await client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
             eventType = "LOAN_DISBURSEMENT",
-            ledgerCodes = new[] { "1201", "1002" },
+            lines = new[]
+            {
+                Line(fixture, "1201", 100_000, 0, "Principal"),
+                Line(fixture, "1002", 0, 100_000, "Cash")
+            }
         });
+
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
-    public async Task Disbursement_without_loan_receivable_fails()
+    public async Task Disbursement_rejects_reversed_debit_credit_direction()
     {
-        var userId = Guid.NewGuid();
-        var institution = Guid.NewGuid();
-        var role = Guid.NewGuid();
-        await using var app = CreateApp(Guid.NewGuid().ToString());
-        using (var scope = app.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
-            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
-            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
-            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.accounting.view" });
-            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = Guid.NewGuid(), Code = "1002", Name = "Cash on Hand", IsActive = true });
-            await db.SaveChangesAsync();
-        }
-        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Asset"), new LedgerSeed("1002", "Asset"));
 
-        var response = await client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
             eventType = "LOAN_DISBURSEMENT",
-            ledgerCodes = new[] { "1002" },
+            lines = new[]
+            {
+                Line(fixture, "1201", 0, 100_000, "Principal"),
+                Line(fixture, "1002", 100_000, 0, "Cash")
+            }
         });
+
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
-    public async Task Interest_accrual_requires_interest_receivable()
+    public async Task Repayment_requires_cash_debit_and_receivable_credit()
     {
-        var userId = Guid.NewGuid();
-        var institution = Guid.NewGuid();
-        var role = Guid.NewGuid();
-        await using var app = CreateApp(Guid.NewGuid().ToString());
-        using (var scope = app.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
-            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
-            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
-            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.accounting.view" });
-            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = Guid.NewGuid(), Code = "1505", Name = "Interest Receivable", IsActive = true });
-            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = Guid.NewGuid(), Code = "4001", Name = "Interest Income", IsActive = true });
-            await db.SaveChangesAsync();
-        }
-        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1002", "Asset"), new LedgerSeed("1201", "Asset"));
 
-        var response = await client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        var validResponse = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "REPAYMENT",
+            lines = new[]
+            {
+                Line(fixture, "1002", 100_000, 0, "Cash"),
+                Line(fixture, "1201", 0, 100_000, "Principal")
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
+
+        var wrongDirectionResponse = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "REPAYMENT",
+            lines = new[]
+            {
+                Line(fixture, "1002", 0, 100_000, "Cash"),
+                Line(fixture, "1201", 100_000, 0, "Principal")
+            }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongDirectionResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Event_contract_rejects_unbalanced_journal()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Asset"), new LedgerSeed("1002", "Asset"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "LOAN_DISBURSEMENT",
+            lines = new[]
+            {
+                Line(fixture, "1201", 100_000, 0, "Principal"),
+                Line(fixture, "1002", 0, 99_999, "Cash")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Recovery_rejects_cash_or_income_on_wrong_account_type()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1002", "Asset"), new LedgerSeed("1201", "Asset"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "RECOVERY",
+            lines = new[]
+            {
+                Line(fixture, "1002", 100_000, 0, "Cash"),
+                Line(fixture, "1201", 0, 100_000, "RecoveryIncome")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Interest_accrual_requires_receivable_debit_and_income_credit()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1505", "Asset"), new LedgerSeed("4001", "Income"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
             eventType = "INTEREST_ACCRUAL",
-            ledgerCodes = new[] { "1505", "4001" },
+            lines = new[]
+            {
+                Line(fixture, "1505", 1_250, 0, "InterestReceivable"),
+                Line(fixture, "4001", 0, 1_250, "Interest")
+            }
         });
+
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
     public async Task Inactive_ledger_is_rejected()
     {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Asset", IsActive: false), new LedgerSeed("1002", "Asset"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "LOAN_DISBURSEMENT",
+            lines = new[]
+            {
+                Line(fixture, "1201", 1_000, 0, "Principal"),
+                Line(fixture, "1002", 0, 1_000, "Cash")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Unknown_event_type_is_rejected()
+    {
+        await using var fixture = await CreateClientAsync(new LedgerSeed("1002", "Asset"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "UNMAPPED_EVENT",
+            lines = new[] { Line(fixture, "1002", 100, 0, "Cash") }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static object Line(TestFixture fixture, string code, long debit, long credit, string component) => new
+    {
+        ledgerId = fixture.LedgerIds[code],
+        debitMinorUnits = debit,
+        creditMinorUnits = credit,
+        component
+    };
+
+    private static async Task<TestFixture> CreateClientAsync(params LedgerSeed[] ledgerSeeds)
+    {
         var userId = Guid.NewGuid();
         var institution = Guid.NewGuid();
-        var role = Guid.NewGuid();
-        await using var app = CreateApp(Guid.NewGuid().ToString());
+        var roleId = Guid.NewGuid();
+        var app = CreateApp(Guid.NewGuid().ToString());
+        var ids = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
-            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
-            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.accounting.view" });
-            db.CoaLedgers.Add(new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = Guid.NewGuid(), Code = "1201", Name = "ASSET LOAN", IsActive = false });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+            db.RoleAccessGrants.Add(new RoleAccessGrant
+            {
+                Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institution,
+                InstitutionWide = true, Permission = "settings.accounting.view"
+            });
+
+            var groupsByType = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+            foreach (var seed in ledgerSeeds)
+            {
+                if (!groupsByType.TryGetValue(seed.GroupType, out var groupId))
+                {
+                    groupId = Guid.NewGuid();
+                    groupsByType.Add(seed.GroupType, groupId);
+                    db.CoaGroups.Add(new CoaGroup
+                    {
+                        Id = groupId, InstitutionId = institution,
+                        Name = $"{seed.GroupType} test group", Code = $"G{groupsByType.Count}",
+                        GroupType = seed.GroupType, IsActive = true
+                    });
+                }
+                var ledgerId = Guid.NewGuid();
+                ids.Add(seed.Code, ledgerId);
+                db.CoaLedgers.Add(new CoaLedger
+                {
+                    Id = ledgerId, InstitutionId = institution, GroupId = groupId,
+                    Code = seed.Code, Name = $"Test ledger {seed.Code}", IsActive = seed.IsActive
+                });
+            }
             await db.SaveChangesAsync();
         }
-        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
-        var response = await client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
-        {
-            eventType = "LOAN_DISBURSEMENT",
-            ledgerCodes = new[] { "1201", "1002" },
-        });
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        return new TestFixture(app, client, ids);
     }
 
     private static WebApplicationFactory<Program> CreateApp(string database) =>
@@ -135,6 +238,23 @@ public class CoaContractValidationTests
             services.AddTransient<IStartupFilter, SyntheticIdentityFilter>();
         }));
 
+    private sealed record LedgerSeed(string Code, string GroupType, bool IsActive = true);
+
+    private sealed class TestFixture(
+        WebApplicationFactory<Program> app,
+        HttpClient client,
+        IReadOnlyDictionary<string, Guid> ledgerIds) : IAsyncDisposable
+    {
+        public HttpClient Client { get; } = client;
+        public IReadOnlyDictionary<string, Guid> LedgerIds { get; } = ledgerIds;
+
+        public async ValueTask DisposeAsync()
+        {
+            Client.Dispose();
+            await app.DisposeAsync();
+        }
+    }
+
     private sealed class SyntheticIdentityFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
@@ -143,10 +263,8 @@ public class CoaContractValidationTests
             app.Use(async (context, nextMiddleware) =>
             {
                 if (Guid.TryParse(context.Request.Headers["X-Test-User"], out var id))
-                {
                     context.User = new ClaimsPrincipal(new ClaimsIdentity(
                         [new Claim(ClaimTypes.NameIdentifier, id.ToString()), new Claim("amr", "mfa")], "synthetic"));
-                }
                 await nextMiddleware();
             });
             next(app);

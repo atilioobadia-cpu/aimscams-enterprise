@@ -159,7 +159,6 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
             <label className="branch-field"><span>Stage</span><select className="input" value={form.stage ?? 1} onChange={e => setForm(f => ({ ...f, stage: Number(e.target.value) }))}><option value={1}>Test</option><option value={2}>Live</option></select></label>
             <label className="branch-field"><span>KYC status</span><select className="input" value={form.kycStatus ?? 0} onChange={e => setForm(f => ({ ...f, kycStatus: Number(e.target.value) }))}><option value={0}>Unverified</option><option value={1}>Verified</option></select></label>
             <label className="branch-field"><span>Wakandi id</span><input className="input" value={form.wakandiId || ''} onChange={e => setForm(f => ({ ...f, wakandiId: e.target.value }))} /></label>
-            <label className="branch-field"><span>Transaction PIN</span><input className="input" value={form.mpin || ''} onChange={e => setForm(f => ({ ...f, mpin: e.target.value }))} /></label>
           </div>
           {saveError && <p className="settings-general-error" role="alert">{saveError}</p>}
           <div className="settings-general-actions">

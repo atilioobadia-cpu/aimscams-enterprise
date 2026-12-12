@@ -58,7 +58,7 @@ public class SavingsPostingTests
         long openingBalance = 0,
         bool makerBranchScoped = false,
         bool clientInOtherBranch = false,
-        string? productLedgerCode = "2100",
+        string? productLedgerCode = "2201",
         long blockedAmount = 0)
     {
         var seed = new Seed(
@@ -124,7 +124,7 @@ public class SavingsPostingTests
             new CoaGroup { Id = liabilityGroup, InstitutionId = seed.InstitutionId, Name = "Liabilities", Code = "L", GroupType = "Liability" });
         db.CoaLedgers.AddRange(
             new CoaLedger { Id = seed.CashLedgerId, InstitutionId = seed.InstitutionId, GroupId = assetGroup, Name = "Cash", Code = "1000", IsActive = true },
-            new CoaLedger { Id = seed.SavingsLedgerId, InstitutionId = seed.InstitutionId, GroupId = liabilityGroup, Name = "Member Savings", Code = "2100", IsActive = true });
+            new CoaLedger { Id = seed.SavingsLedgerId, InstitutionId = seed.InstitutionId, GroupId = liabilityGroup, Name = "Member Savings", Code = "2201", IsActive = true });
         db.SavingsProducts.Add(new SavingsProduct
         {
             Id = seed.ProductId,

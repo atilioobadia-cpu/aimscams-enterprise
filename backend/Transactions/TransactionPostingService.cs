@@ -82,6 +82,16 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "transaction-created", "Every posting line must use an active ledger from the approved chart of accounts.", 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        var coaEventType = ResolveCoaEventType(request);
+        if (coaEventType is not null)
+        {
+            var coaError = await coaContract.ValidateEventPostingAsync(
+                institutionId, coaEventType, request.Lines, cancellationToken);
+            if (coaError is not null)
+                return await FailAsync(scope, "transaction-created", coaError, 400,
+                    "FinancialTransaction", null, request.SourceReference, cancellationToken);
+        }
+
         if (!DateOnly.TryParse(request.ValueDate, out var valueDate))
             return await FailAsync(scope, "transaction-created", "A valid value date is required.", 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
@@ -1656,6 +1666,10 @@ public sealed class TransactionPostingService(
             "loan interest accrual" => "INTEREST_ACCRUAL",
             "loan write off" => "WRITE_OFF",
             "loan recovery" => "RECOVERY",
+            "loan provision" => "PROVISION",
+            "loan provision release" => "PROVISION_RELEASE",
+            "loan interest suspense" => "INTEREST_SUSPENSE",
+            "loan interest restore" => "INTEREST_RESTORE",
             "savings deposit" => "SAVINGS_DEPOSIT",
             "savings withdrawal" => "SAVINGS_WITHDRAWAL",
             "overpayment refund" => "OVERPAYMENT_REFUND",
@@ -1666,6 +1680,10 @@ public sealed class TransactionPostingService(
                 "ACCRUE_INTEREST" => "INTEREST_ACCRUAL",
                 "WRITE_OFF" => "WRITE_OFF",
                 "RECOVERY" => "RECOVERY",
+                "PROVISION" => "PROVISION",
+                "PROVISION_RELEASE" => "PROVISION_RELEASE",
+                "NON_ACCRUAL" => "INTEREST_SUSPENSE",
+                "ACCRUAL_RESTORE" => "INTEREST_RESTORE",
                 _ => null
             }
         };

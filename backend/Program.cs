@@ -1328,7 +1328,7 @@ app.MapPost("/api/accounting/coa-contract/validate", async (HttpContext context,
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
     if (user is null) return Results.Forbid();
-    var error = await contract.ValidateEventLedgersAsync(user.InstitutionId, input.EventType, input.LedgerCodes, cancellationToken);
+    var error = await contract.ValidateEventPostingAsync(user.InstitutionId, input.EventType, input.Lines ?? [], cancellationToken);
     return error is null ? Results.Ok(new { valid = true }) : Results.BadRequest(new { valid = false, message = error });
 }).RequireAuthorization();
 

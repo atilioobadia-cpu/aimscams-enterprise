@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Aimscams.Enterprise.Api.Transactions;
 
 namespace Aimscams.Enterprise.Api.Accounting;
 
@@ -63,6 +64,6 @@ public sealed class AccountingSettingsService(EnterpriseDbContext db)
 
 public sealed record SetInterBranchLedgerRequest(Guid? LedgerId);
 
-public sealed record CoaContractValidationRequest(string EventType, IReadOnlyList<string> LedgerCodes);
+public sealed record CoaContractValidationRequest(string EventType, IReadOnlyList<PostingLineInput>? Lines);
 
 public sealed record UpdateAccountingSettingsRequest(string? Name, string? Address, string? Email, string? CurrencySymbol, string? CurrencyFormat, int? DecimalPlaces, string? DateFormat, string? Timezone, int? TaxPercentage, long? TaxAmount, int? CountryId);
