@@ -1,5 +1,11 @@
 ﻿# AIMSCAMS Enterprise vs Apache Fineract â€” Comparative Gap Analysis
 
+> **Historical comparison only:** This file compared against the personal fork
+> `atilioobadia-cpu/mfi` on `develop`, not the pinned Apache upstream release.
+> Its endpoint counts, statuses and completion claims are not current sign-off.
+> Use [`11_FINERACT_PARITY_MATRIX.md`](../aimscams-regulatory-intelligence/11_FINERACT_PARITY_MATRIX.md)
+> for the current Apache Fineract 1.14.0 baseline and implementation status.
+
 **Date:** 2026-12-09
 **AIMSCAMS repo:** `C:\Users\atili\aimscams-enterprise` (branch `codex/aimscams-ui-redesign`)
 **Fineract repo:** https://github.com/atilioobadia-cpu/mfi-sacco (fork of apache/fineract, `develop`)

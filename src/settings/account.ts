@@ -1,4 +1,4 @@
-import { apiGet } from '../api/client';
+import { apiGet, apiSend } from '../api/client';
 
 export type OrganisationSettings = {
   institutionId: string;
@@ -26,6 +26,26 @@ export type OnlineCollectionSettings = {
 
 export function getOrganisationSettings(signal?: AbortSignal): Promise<OrganisationSettings> {
   return apiGet<OrganisationSettings>('/api/settings/account', signal);
+}
+
+export type UpdateOrganisationSettingsInput = {
+  name?: string | null;
+  description?: string | null;
+  address?: string | null;
+  registrationNumber?: string | null;
+  licenceNumber?: string | null;
+  taxNumber?: string | null;
+  moduleTypeName?: string | null;
+  mode?: string | null;
+  stage?: number | null;
+  kycStatus?: number | null;
+  wakandiId?: string | null;
+  mpin?: string | null;
+  preferredSavingProductId?: string | null;
+};
+
+export function setOrganisationSettings(input: UpdateOrganisationSettingsInput): Promise<OrganisationSettings> {
+  return apiSend<OrganisationSettings>('PUT', '/api/settings/account', input);
 }
 
 export function getOnlineCollectionSettings(signal?: AbortSignal): Promise<OnlineCollectionSettings> {

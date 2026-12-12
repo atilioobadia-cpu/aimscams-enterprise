@@ -123,6 +123,7 @@ builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<OrganisationSettingsService>();
 builder.Services.AddScoped<InstitutionRegulatoryApplicabilityGate>();
 builder.Services.AddScoped<CoaService>();
+builder.Services.AddScoped<CoaContractService>();
 builder.Services.AddScoped<FinancialYearService>();
 builder.Services.AddScoped<AccountingCategoryService>();
 builder.Services.AddScoped<CashBankAccountService>();
@@ -1068,6 +1069,15 @@ app.MapGet("/api/settings/account", async (HttpContext context, OrganisationSett
     return organisation is null ? Results.NotFound() : Results.Ok(organisation);
 }).RequireAuthorization();
 
+app.MapPut("/api/settings/account", async (HttpContext context, UpdateOrganisationSettingsRequest input, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (result, error) = await settings.SetAsync(user.InstitutionId, input, cancellationToken);
+    if (error is not null) return Results.BadRequest(new { message = error });
+    return Results.Ok(result);
+}).RequireAuthorization();
+
 app.MapGet("/api/settings/account/online-collection", async (HttpContext context, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
@@ -1282,6 +1292,15 @@ app.MapPut("/api/accounting/ledgers/{id:guid}", async (HttpContext context, Guid
     var (ledger, error) = await coa.UpdateLedgerAsync(user.InstitutionId, id, input, cancellationToken);
     return ledger is null ? error == "Ledger not found." ? Results.NotFound() : Results.BadRequest(new { message = error }) : Results.Ok(ledger);
 }).RequireAuthorization();
+
+app.MapPost("/api/accounting/coa-contract/validate", async (HttpContext context, CoaContractValidationRequest input, CoaContractService contract, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var error = await contract.ValidateEventLedgersAsync(user.InstitutionId, input.EventType, input.LedgerCodes, cancellationToken);
+    return error is null ? Results.Ok(new { valid = true }) : Results.BadRequest(new { valid = false, message = error });
+}).RequireAuthorization();
+
 
 app.MapGet("/api/accounting/financial-years", async (HttpContext context, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -2195,8 +2214,15 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var g = await service.AddAsync(user.InstitutionId, id, guarantorClientId, amountMinorUnits, cancellationToken);
-    return Results.Created($"/api/access/loan-accounts/{id}/guarantors/{g.Id}", g);
+    try
+    {
+        var g = await service.AddAsync(user.InstitutionId, id, guarantorClientId, amountMinorUnits, cancellationToken);
+        return Results.Created($"/api/access/loan-accounts/{id}/guarantors/{g.Id}", g);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
 }).RequireAuthorization();
 app.MapPut("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}", async (HttpContext context, Guid id, Guid guarantorId, [FromBody] GuarantorAmendRequest request, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -2204,7 +2230,7 @@ app.MapPut("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}", 
     if (user is null) return Results.Forbid();
     try
     {
-        var g = await service.AmendAsync(user.InstitutionId, guarantorId, request.AmountMinorUnits, cancellationToken);
+        var g = await service.AmendAsync(user.InstitutionId, id, guarantorId, request.AmountMinorUnits, cancellationToken);
         return Results.Ok(g);
     }
     catch (InvalidOperationException ex)
@@ -2219,7 +2245,7 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}
     if (user is null) return Results.Forbid();
     try
     {
-        await service.ReleaseAsync(user.InstitutionId, guarantorId, cancellationToken);
+        await service.ReleaseAsync(user.InstitutionId, id, guarantorId, cancellationToken);
         return Results.NoContent();
     }
     catch (InvalidOperationException ex)
@@ -2260,12 +2286,11 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/standing-instructions/{siId:g
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] StandingInstructionExecutionService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var count = await service.ExecuteAsync(user.InstitutionId, cancellationToken);
-    return Results.Ok(new { executed = count });
+    return Results.Conflict(new { message = "Standing instruction execution is unavailable." });
 }).RequireAuthorization();
 
 
@@ -2279,13 +2304,13 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/status", async (HttpContext con
     return Results.Ok(account);
 }).RequireAuthorization();
 
-app.MapPost("/api/access/loan-accounts/{id:guid}/recalculate-interest", async (HttpContext context, Guid id, [FromServices] LoanInterestRecalculationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/recalculate-interest", async (HttpContext context, Guid id, DateOnly asOfDate, [FromServices] LoanInterestRecalculationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
-        var accrued = await service.RecalculateAsync(user.InstitutionId, id, cancellationToken);
+        var accrued = await service.RecalculateAsync(user.InstitutionId, id, asOfDate, cancellationToken);
         return Results.Ok(new { accruedMinorUnits = accrued });
     }
     catch (InvalidOperationException ex)

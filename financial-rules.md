@@ -258,7 +258,7 @@ AIMSCAMS: `LoanAccountCharge` now has `Status`, `AmountPaid`, `DueDate`. Due dat
 
 ### Guarantor fund blocking
 Fineract: blocked funds in savings accounts; consent tracking; eligibility checks; capacity.
-AIMSCAMS: `GuarantorExposureService.AddAsync` blocks funds in guarantor's savings account (if exists). Amend/release adjust blocked amounts. Consent and eligibility are partial.
+AIMSCAMS: `GuarantorExposureService.AddAsync` blocks funds in the guarantor's savings account (if exists). When no active savings account exists the guarantee is still recorded, matching the documented behaviour and the existing endpoint test; that exposure shows in the guarantor report as unsecured. Amend/release adjust blocked amounts. Blocked funds are now enforced on the withdrawal side: a savings debit may not reduce the balance below `BlockedAmountMinorUnits`. Consent tracking and eligibility are still partial.
 
 ### Collateral management
 Fineract: `LoanCollateralManagement` with quantity, release, amendment, client collateral.
@@ -266,7 +266,7 @@ AIMSCAMS: `LoanCollateral` entity on loan account with CRUD + release endpoints.
 
 ### Disbursement tranches
 Fineract: `LoanDisbursementDetails` list with expected/actual dates; multi-tranche support.
-AIMSCAMS: `LoanDisbursementDetail` entity + GET/POST endpoints. Schedule regeneration on tranche not yet implemented.
+AIMSCAMS: `LoanDisbursementDetail` entity + GET/POST endpoints, and a Summary-tab tranche list with an "Add tranche" modal. Recording a tranche stores Pending metadata and does not move money; disbursed tranches and schedule regeneration are not implemented.
 
 ### Schedule revisions
 Fineract: original + revised schedules preserved.

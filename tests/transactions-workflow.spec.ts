@@ -263,8 +263,8 @@ async function fillBalancedJournal(page: Page, sourceReference: string) {
   const dialog = page.getByRole('dialog', { name: 'Journal Entry' });
   await expect(dialog).toBeVisible();
   await dialog.locator('textarea').first().fill('Synthetic journal entry');
-  await chooseSearchableValue(dialog, 'Debit account', 'GL-001 · Synthetic ledger');
-  await chooseSearchableValue(dialog, 'Credit account', 'GL-001 · Synthetic ledger');
+  await expect(dialog.getByRole('combobox', { name: 'Debit account' })).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: 'Credit account' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Next' }).click();
 
   await expect(dialog.getByRole('button', { name: 'Save Draft' })).toBeDisabled();
@@ -328,4 +328,29 @@ test('Submit for Approval creates the transaction and calls the real submit endp
     call.method === 'POST' && call.path === '/api/transactions/transaction-2/submit');
   expect(createdIndex).toBeGreaterThanOrEqual(0);
   expect(submitIndex).toBeGreaterThan(createdIndex);
+});
+
+test('Journal Entry submits multiple balanced ledger lines from the posting step', async ({ page }) => {
+  await mockSignedIn(page);
+  const state = await mockTransactionApi(page);
+  const dialog = await fillBalancedJournal(page, 'SRC-UI-MULTILINE-001');
+
+  await dialog.getByRole('button', { name: 'Add line' }).click();
+  await choosePopupOption(page, 'Ledger for posting line 3', '4100 · Service income');
+  await dialog.getByRole('textbox', { name: 'Debit minor units for posting line 1' }).fill('25000');
+  await dialog.getByRole('textbox', { name: 'Credit minor units for posting line 2' }).fill('50000');
+  await dialog.getByRole('textbox', { name: 'Debit minor units for posting line 3' }).fill('25000');
+  await expect(dialog.getByText('Balanced', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save Draft' }).click();
+
+  await expect.poll(() => state.calls.some((call) =>
+    call.method === 'POST' && call.path === '/api/transactions')).toBe(true);
+  const created = state.calls.find((call) => call.method === 'POST' && call.path === '/api/transactions');
+  const body = created?.body as { lines?: unknown; amountMinorUnits?: unknown };
+  expect(body.amountMinorUnits).toBe(50000);
+  expect(body.lines).toEqual([
+    { ledgerId: 'ledger-cash', debitMinorUnits: 25000, creditMinorUnits: 0 },
+    { ledgerId: 'ledger-savings', debitMinorUnits: 0, creditMinorUnits: 50000 },
+    { ledgerId: 'ledger-income', debitMinorUnits: 25000, creditMinorUnits: 0 },
+  ]);
 });

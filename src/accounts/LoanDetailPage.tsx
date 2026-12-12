@@ -3,6 +3,7 @@ import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
+import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
@@ -103,6 +104,34 @@ type LoanScheduleRow = {
   chargesPaidMinorUnits: number;
   penaltiesPaidMinorUnits: number;
 };
+
+type ScheduleRevision = { id: string; revisionNumber: number; reason: string; createdAt: string; scheduleJson: string };
+
+function readRevisionSchedule(json: string): LoanScheduleRow[] | null {
+  try {
+    const rows: unknown = JSON.parse(json);
+    if (!Array.isArray(rows)) return null;
+    const result: LoanScheduleRow[] = [];
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') return null;
+      const { Id, Sequence, DueDate, PrincipalDueMinorUnits, InterestDueMinorUnits, ChargesDueMinorUnits,
+        PenaltiesDueMinorUnits, PrincipalPaidMinorUnits, InterestPaidMinorUnits, ChargesPaidMinorUnits,
+        PenaltiesPaidMinorUnits } = row;
+      if (typeof Id !== 'string' || typeof DueDate !== 'string' ||
+        ![Sequence, PrincipalDueMinorUnits, InterestDueMinorUnits, ChargesDueMinorUnits, PenaltiesDueMinorUnits,
+          PrincipalPaidMinorUnits, InterestPaidMinorUnits, ChargesPaidMinorUnits, PenaltiesPaidMinorUnits]
+          .every((value) => typeof value === 'number' && Number.isSafeInteger(value))) return null;
+      result.push({ id: Id, sequence: Sequence, dueDate: DueDate,
+        principalDueMinorUnits: PrincipalDueMinorUnits, interestDueMinorUnits: InterestDueMinorUnits,
+        chargesDueMinorUnits: ChargesDueMinorUnits, penaltiesDueMinorUnits: PenaltiesDueMinorUnits,
+        principalPaidMinorUnits: PrincipalPaidMinorUnits, interestPaidMinorUnits: InterestPaidMinorUnits,
+        chargesPaidMinorUnits: ChargesPaidMinorUnits, penaltiesPaidMinorUnits: PenaltiesPaidMinorUnits });
+    }
+    return result;
+  } catch {
+    return null;
+  }
+}
 
 type LoanGuarantorRow = {
   id: string;
@@ -221,13 +250,18 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [schedule, setSchedule] = useState<LoanScheduleRow[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [scheduleLoading, setScheduleLoading] = useState(true);
-  const [scheduleRevisions, setScheduleRevisions] = useState<Array<{ id: string; revisionNumber: number; reason: string; createdAt: string }>>([]);
+  const [scheduleRevisions, setScheduleRevisions] = useState<ScheduleRevision[]>([]);
+  const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [revisionSaving, setRevisionSaving] = useState(false);
   const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [officerHistory, setOfficerHistory] = useState<Array<{ id: string; loanOfficerName: string; startDate: string; endDate?: string | null }>>([]);
   const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
   const [disbursements, setDisbursements] = useState<Array<{ id: string; expectedDisbursementDate: string; actualDisbursementDate?: string | null; principalMinorUnits: number; status: string }>>([]);
+  const [disbursementDialogOpen, setDisbursementDialogOpen] = useState(false);
+  const [disbursementSaving, setDisbursementSaving] = useState(false);
+  const [disbursementError, setDisbursementError] = useState<string | null>(null);
+  const [disbursementForm, setDisbursementForm] = useState({ expectedDisbursementDate: '', principalMinorUnits: '' });
   const [collateralDialogOpen, setCollateralDialogOpen] = useState(false);
   const [collateralSaving, setCollateralSaving] = useState(false);
   const [collateralError, setCollateralError] = useState<string | null>(null);
@@ -272,7 +306,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { can } = useAuth();
   const { navigate } = useRouter();
-  const { visibleRows: visibleSchedule, pagination: schedulePagination } = usePagedRows(schedule, 'Loan repayment schedule', 'schedule');
+  const selectedRevision = scheduleRevisions.find((revision) => revision.id === selectedRevisionId);
+  const revisionSchedule = selectedRevision ? readRevisionSchedule(selectedRevision.scheduleJson) : null;
+  const displayedSchedule = selectedRevisionId ? revisionSchedule ?? [] : schedule;
+  const { visibleRows: visibleSchedule, pagination: schedulePagination } = usePagedRows(displayedSchedule, 'Loan repayment schedule', 'schedule');
   const { visibleRows: visibleCharges, pagination: chargesPagination } = usePagedRows(loan?.charges ?? [], 'Loan charges', 'charges');
 
   const close = useCallback(() => {
@@ -323,6 +360,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
 
   useEffect(() => {
     if (!loanId) return;
+    setSelectedRevisionId('');
     const controller = new AbortController();
     apiGet<RecoveryNotice[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, controller.signal)
       .then((rows) => { if (!controller.signal.aborted) setRecoveryNotices(rows); })
@@ -470,6 +508,33 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     } catch (cause: unknown) {
       setChargeError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Charge could not be added.');
     } finally { setChargeSaving(false); }
+  }
+
+  async function handleAddDisbursement() {
+    if (!loanId) return;
+    const principal = Number(disbursementForm.principalMinorUnits);
+    if (!disbursementForm.expectedDisbursementDate) { setDisbursementError('Choose the expected disbursement date.'); return; }
+    if (!Number.isInteger(principal) || principal <= 0) { setDisbursementError('Enter the tranche principal as whole minor units greater than zero.'); return; }
+    setDisbursementSaving(true); setDisbursementError(null);
+    try {
+      // Deliberately 'Pending': recording a tranche must never represent money
+      // movement. Actual disbursement posts through the loan status transition.
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/disbursements`, {
+        expectedDisbursementDate: disbursementForm.expectedDisbursementDate,
+        principalMinorUnits: principal,
+        managementFeeMinorUnits: 0,
+        status: 'Pending',
+      });
+      setDisbursementDialogOpen(false);
+      setDisbursementForm({ expectedDisbursementDate: '', principalMinorUnits: '' });
+      const rows = await fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/disbursements`, { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : []))
+        .catch(() => []);
+      setDisbursements(Array.isArray(rows) ? rows : []);
+      notify.success({ title: 'Tranche recorded', message: 'The tranche is pending. No money has been posted yet.' });
+    } catch (cause: unknown) {
+      setDisbursementError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Tranche could not be recorded.');
+    } finally { setDisbursementSaving(false); }
   }
 
   async function handleAddGuarantor() {
@@ -704,7 +769,15 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                     </dl>
                   </div>
                   <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
-                    <h3>Disbursement details</h3>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
+                      <h3>Disbursement details</h3>
+                      {can('loans.edit') && (
+                        <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary"
+                          onClick={() => { setDisbursementError(null); setDisbursementForm({ expectedDisbursementDate: '', principalMinorUnits: '' }); setDisbursementDialogOpen(true); }}>
+                          Add tranche
+                        </ActionButton>
+                      )}
+                    </div>
                     <dl>
                       <dt>Destination type</dt><dd>{application?.paymentDestination || 'N/A'}</dd>
                       <dt>Destination account</dt><dd>{application?.bankAccountNumber || application?.mnoWalletNumber || 'N/A'}</dd>
@@ -728,9 +801,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                          </table>
                        </div>
                      )}
+                     <p className='loan-detail-hint'>Tranches are planning records. Recording one does not move money; the disbursement itself posts through the loan status transition.</p>
                   </div>
                   <div className="client-detail-section">
-                    <h3>Standing instructions</h3>
+                     <h3>Standing instructions</h3>
                      {standingInstructions.length === 0 ? (
                        <p className='loan-detail-empty'>No standing instructions are recorded.</p>
                      ) : (
@@ -869,11 +943,15 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 }}>{revisionSaving ? 'Saving...' : 'Save revision'}</button>
               </div>
               {scheduleRevisions.length > 0 && (
-                <p className='loan-detail-empty' style={{ marginBottom: 'var(--space-2)' }}>
-                   Revisions: {scheduleRevisions.map((r) => `#${r.revisionNumber}`).join(', ')}
-                </p>
+                <PopupSelect ariaLabel="Schedule version" value={selectedRevisionId}
+                  options={[{ value: '', label: 'Current schedule' }, ...scheduleRevisions.map((revision) => ({
+                    value: revision.id, label: `Revision ${revision.revisionNumber}`,
+                  }))]} onChange={setSelectedRevisionId} />
               )}
-              {scheduleLoading ? <p role="status">Loading repayment scheduleâ€¦</p> : scheduleError ? <p role="alert">{scheduleError}</p> : schedule.length === 0 ? <p className="loan-detail-empty">The repayment schedule will appear after the loan is disbursed.</p> : (
+              {selectedRevisionId && (!selectedRevision || !revisionSchedule) ? <p role="alert">Could not load this schedule revision.</p>
+                : !selectedRevisionId && scheduleLoading ? <p role="status">Loading repayment scheduleâ€¦</p>
+                : !selectedRevisionId && scheduleError ? <p role="alert">{scheduleError}</p>
+                : displayedSchedule.length === 0 ? <p className="loan-detail-empty">{selectedRevisionId ? 'This revision has no installments.' : 'The repayment schedule will appear after the loan is disbursed.'}</p> : (
                 <div className="loan-applications-table-wrap">
                   <table className="loan-applications-table">
                     <thead><tr><th scope="col">#</th><th scope="col">Status</th><th scope="col">Due date</th><th scope="col">Payment date</th><th scope="col">Principal due</th><th scope="col">Interest due</th><th scope="col">Total due</th><th scope="col">Principal paid</th><th scope="col">Interest paid</th><th scope="col">Remaining</th></tr></thead>
@@ -1169,6 +1247,20 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
         <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
         {collateralError && <p role='alert'>{collateralError}</p>}
+      </Modal>
+
+      {/* Add tranche modal */}
+      <Modal title="Add tranche" open={disbursementDialogOpen} onClose={() => { if (!disbursementSaving) setDisbursementDialogOpen(false); }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={disbursementSaving} onClick={() => setDisbursementDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={disbursementSaving} onClick={() => { void handleAddDisbursement(); }}>{disbursementSaving ? 'Saving...' : 'Save'}</ActionButton>
+        </>}>
+        <label>Expected disbursement date *<input type="date" value={disbursementForm.expectedDisbursementDate} onChange={(e) => setDisbursementForm((f) => ({ ...f, expectedDisbursementDate: e.target.value }))} /></label>
+        <label>Principal (minor units) *<input type="number" min='1' step='1' value={disbursementForm.principalMinorUnits} onChange={(e) => setDisbursementForm((f) => ({ ...f, principalMinorUnits: e.target.value }))} /></label>
+        {disbursementForm.principalMinorUnits && Number.isInteger(Number(disbursementForm.principalMinorUnits)) && Number(disbursementForm.principalMinorUnits) > 0 && (
+          <p className='loan-detail-hint'>Equivalent to {money2(Number(disbursementForm.principalMinorUnits))}.</p>
+        )}
+        {disbursementError && <p role="alert">{disbursementError}</p>}
       </Modal>
 
       {/* Add charge modal */}

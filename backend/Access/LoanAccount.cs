@@ -60,6 +60,7 @@ public sealed class LoanAccount
     public bool EnableMultipleLoans { get; set; }
     public bool QuickLoan { get; set; }
     public bool ExcludeHolidaysOnArrears { get; set; }
+    public bool CreateStandingInstructionAtDisbursement { get; set; }
 
     // Interest
     public decimal InterestRate { get; set; }
@@ -130,7 +131,8 @@ public sealed class LoanScheduleInstallment
     public uint Version { get; set; }
 }
 
-public sealed class LoanAccountCharge {
+public sealed class LoanAccountCharge
+{
     public Guid Id { get; set; }
     public Guid LoanAccountId { get; set; }
     public string PaymentMode { get; set; } = "Payment Upon Processing And Disbursement";

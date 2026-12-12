@@ -9,6 +9,11 @@ import '../accounts/loan-applications.css';
 import './coa.css';
 import CoaDialog from './CoaDialog';
 
+function toSentenceCase(str: string): string {
+  const normalized = str.trim().toLocaleLowerCase();
+  return normalized ? normalized[0].toLocaleUpperCase() + normalized.slice(1) : normalized;
+}
+
 type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number; isActive: boolean };
 type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean; openingBalanceMinorUnits?: number | null; openingBalanceDc?: string };
 
@@ -23,29 +28,73 @@ type CoaNode = {
   children: CoaNode[];
 };
 
+function normalizeGroupType(type: string): string {
+  const t = type.trim().toLowerCase();
+  if (t === 'asset' || t === 'assets') return 'Assets';
+  if (t === 'liability' || t === 'liabilities' || t === 'liabilities and owners equity') return 'Liabilities and Owners Equity';
+  if (t === 'equity' || t === 'capital account') return 'Capital Account';
+  if (t === 'income' || t === 'incomes') return 'Incomes';
+  if (t === 'expense' || t === 'expenses') return 'Expenses';
+  return type.trim();
+}
+
 function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNode[] {
   const nodes = new Map<string, CoaNode>();
   for (const group of groups) {
-    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: group.groupType, openingBalance: '—', closingBalance: '—', children: [] });
-  }
-
-  const roots: CoaNode[] = [];
-  for (const group of groups) {
-    const node = nodes.get(group.id);
-    if (!node) continue;
-    const parent = group.parentGroupId ? nodes.get(group.parentGroupId) : undefined;
-    if (parent) parent.children.push(node);
-    else roots.push(node);
+    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: normalizeGroupType(group.groupType), openingBalance: '—', closingBalance: '—', children: [] });
   }
 
   for (const ledger of ledgers) {
     const parent = nodes.get(ledger.groupId);
     if (!parent) continue;
-    const opening = ledger.openingBalanceMinorUnits == null ? '—' : `TZS ${(ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr'}`;
+    const opening = ledger.openingBalanceMinorUnits == null ? '—' : 'TZS ' + (ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr');
     parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: '—', children: [] });
   }
 
-  return roots;
+  const topLevelByType = new Map<string, CoaNode[]>();
+  const sortOrderById = new Map(groups.map((group) => [group.id, group.sortOrder]));
+  for (const group of groups) {
+    const node = nodes.get(group.id);
+    if (!node) continue;
+
+    const parent = group.parentGroupId ? nodes.get(group.parentGroupId) : undefined;
+    if (parent && parent.id !== node.id) {
+      parent.children.push(node);
+      continue;
+    }
+
+    const normalized = normalizeGroupType(group.groupType);
+    const topLevel = topLevelByType.get(normalized) ?? [];
+    topLevel.push(node);
+    topLevelByType.set(normalized, topLevel);
+  }
+
+  const order = ['Assets', 'Liabilities and Owners Equity', 'Capital Account', 'Incomes', 'Expenses'];
+  return [...topLevelByType.entries()]
+    .sort(([a], [b]) => {
+      const ai = order.indexOf(a);
+      const bi = order.indexOf(b);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+    })
+    .flatMap(([category, categoryRoots]) => {
+      categoryRoots.sort((a, b) => (sortOrderById.get(a.id) ?? 0) - (sortOrderById.get(b.id) ?? 0));
+      const categoryRootIndex = categoryRoots.findIndex((root) => toSentenceCase(root.name) === toSentenceCase(category));
+      if (categoryRootIndex >= 0) {
+        const [categoryRoot] = categoryRoots.splice(categoryRootIndex, 1);
+        categoryRoot.children.push(...categoryRoots);
+        return [categoryRoot];
+      }
+      return [{
+        id: 'vparent-' + category,
+        name: category,
+        code: '',
+        type: 'Group' as const,
+        category,
+        openingBalance: '—',
+        closingBalance: '—',
+        children: categoryRoots,
+      }];
+    });
 }
 
 function TreeNode({ node, depth = 0, onSelect, onEditLedger }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void; onEditLedger: (node: CoaNode) => void }) {
@@ -75,9 +124,9 @@ function TreeNode({ node, depth = 0, onSelect, onEditLedger }: { node: CoaNode; 
             )}
           </span>
           {depth > 0 ? (
-            <button type="button" className="coa-tree-entry" aria-label={`Open statement for ${node.name}`} onClick={() => onSelect(node)}>{node.name}</button>
+            <button type="button" className="coa-tree-entry" aria-label={`Open statement for ${node.name}`} onClick={() => onSelect(node)}>{toSentenceCase(node.name)}</button>
           ) : (
-            <span className="coa-tree-root">{node.name}</span>
+            <span className="coa-tree-root">{toSentenceCase(node.name)}</span>
           )}
         </div>
         <span className="coa-tree-code">{node.code || '—'}</span>

@@ -84,6 +84,12 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
 
   if (!rendered) return null;
 
+  // A modal opened from inside a native <dialog> that used showModal() must
+  // mount inside that top-layer dialog. A portal appended to document.body
+  // paints below the top layer, which leaves the modal visible but unable to
+  // receive pointer events.
+  const portalTarget = document.querySelector<HTMLElement>('dialog[open]:modal') ?? document.body;
+
   return createPortal(
     <div className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}>
       <div
@@ -103,6 +109,6 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
         {footer && <footer className="ui-modal-footer">{footer}</footer>}
       </div>
     </div>,
-    document.body,
+    portalTarget,
   );
 }

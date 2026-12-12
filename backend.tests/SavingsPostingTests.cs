@@ -58,7 +58,8 @@ public class SavingsPostingTests
         long openingBalance = 0,
         bool makerBranchScoped = false,
         bool clientInOtherBranch = false,
-        string? productLedgerCode = "2100")
+        string? productLedgerCode = "2100",
+        long blockedAmount = 0)
     {
         var seed = new Seed(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
@@ -153,7 +154,8 @@ public class SavingsPostingTests
             AccountName = "Synthetic Member",
             Type = "Savings",
             Status = "Active",
-            BalanceMinorUnits = openingBalance
+            BalanceMinorUnits = openingBalance,
+            BlockedAmountMinorUnits = blockedAmount
         });
         await db.SaveChangesAsync();
         return seed;
@@ -273,6 +275,33 @@ public class SavingsPostingTests
         Assert.False(await db.JournalEntries.AnyAsync());
         Assert.Equal(TransactionStatus.PendingApproval,
             (await db.FinancialTransactions.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Savings_withdrawal_cannot_consume_balance_blocked_for_guarantees()
+    {
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        var seed = await SeedAsync(app, openingBalance: 50_000, blockedAmount: 40_000);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        // 50,000 balance with 40,000 blocked leaves only 10,000 available.
+        var created = await PostAsAsync(client, seed.MakerId, "/api/transactions",
+            Request(seed, "Savings Withdrawal", 20_000, "SAV-WDR-BLOCKED", deposit: false));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var view = await created.Content.ReadFromJsonAsync<TransactionView>();
+        Assert.NotNull(view);
+        Assert.Equal(HttpStatusCode.OK,
+            (await PostAsAsync(client, seed.MakerId, $"/api/transactions/{view.Id}/submit", new { })).StatusCode);
+        var approved = await PostAsAsync(client, seed.CheckerId, $"/api/transactions/{view.Id}/approve",
+            new { reason = "Attempt withdrawal above unblocked balance" });
+        Assert.Equal(HttpStatusCode.Conflict, approved.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        var account = await db.SavingsAccounts.SingleAsync();
+        Assert.Equal(50_000, account.BalanceMinorUnits);
+        Assert.Equal(40_000, account.BlockedAmountMinorUnits);
+        Assert.False(await db.JournalEntries.AnyAsync());
     }
 
     [Fact]

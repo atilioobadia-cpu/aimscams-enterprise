@@ -63,6 +63,7 @@ async function mockLoanApis(page: import('@playwright/test').Page) {
   await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1', (route) => route.fulfill({ json: loan }));
   await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1/schedule', (route) => route.fulfill({ json: [] }));
   await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1/recovery-notices', (route) => route.fulfill({ json: [] }));
+  await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1/disbursements', (route) => route.fulfill({ json: [] }));
   await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1/guarantors', (route) => route.fulfill({
     json: [{ id: 'guarantor-1', guarantorClientId: 'client-g', guaranteedAmountMinorUnits: 10000000, createdAt: '2026-11-02T08:00:00Z' }],
   }));
@@ -85,6 +86,37 @@ test('clicking a loan row opens the full loan detail view', async ({ page }) => 
   await expect(page.getByText('Guarantor Person')).toBeVisible();
   await expect(page.getByText('Last updated')).toHaveCount(0);
   await expect(page.getByText('No guarantors are recorded on this loan account.')).toHaveCount(0);
+});
+
+test('recording a tranche saves it as pending without moving money', async ({ page }) => {
+  await mockSignedIn(page);
+  await mockLoanApis(page);
+  const posted: Array<Record<string, unknown>> = [];
+  await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1/disbursements', async (route) => {
+    if (route.request().method() === 'POST') {
+      posted.push(route.request().postDataJSON() as Record<string, unknown>);
+      await route.fulfill({ status: 201, json: {} });
+      return;
+    }
+    await route.fulfill({ json: [] });
+  });
+  await page.goto('/account/loan/loan-1');
+
+  await page.getByRole('button', { name: 'Add tranche' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add tranche' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Expected disbursement date').fill('2026-12-20');
+  await dialog.getByLabel('Principal (minor units)').fill('250000');
+  await expect(dialog.getByText('Equivalent to')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  await expect.poll(() => posted.length).toBe(1);
+  expect(posted[0]).toMatchObject({
+    expectedDisbursementDate: '2026-12-20',
+    principalMinorUnits: 250000,
+    status: 'Pending',
+  });
+  await expect(dialog).toHaveCount(0);
 });
 
 test('loan row actions expose View details and Edit for permitted roles', async ({ page }) => {

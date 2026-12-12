@@ -47,10 +47,10 @@ public sealed class GuarantorExposureService(EnterpriseDbContext db)
         return g;
     }
 
-    public async Task<LoanGuarantor> AmendAsync(Guid institutionId, Guid guarantorId, long newAmountMinorUnits, CancellationToken cancellationToken)
+    public async Task<LoanGuarantor> AmendAsync(Guid institutionId, Guid loanAccountId, Guid guarantorId, long newAmountMinorUnits, CancellationToken cancellationToken)
     {
         if (newAmountMinorUnits <= 0) throw new InvalidOperationException("Guaranteed amount must be positive.");
-        var g = await db.LoanGuarantors.FirstOrDefaultAsync(x => x.Id == guarantorId && x.InstitutionId == institutionId, cancellationToken);
+        var g = await db.LoanGuarantors.FirstOrDefaultAsync(x => x.Id == guarantorId && x.InstitutionId == institutionId && x.LoanAccountId == loanAccountId, cancellationToken);
         if (g is null) throw new InvalidOperationException("Guarantor not found.");
 
         var oldAmount = g.GuaranteedAmountMinorUnits;
@@ -60,10 +60,12 @@ public sealed class GuarantorExposureService(EnterpriseDbContext db)
         {
             var savingsAccount = await db.SavingsAccounts
                 .FirstOrDefaultAsync(a => a.InstitutionId == institutionId && a.ClientId == g.GuarantorClientId && a.Status == "Active", cancellationToken);
-            if (savingsAccount is null) throw new InvalidOperationException("Guarantor has no active savings account.");
-            var available = savingsAccount.BalanceMinorUnits - savingsAccount.BlockedAmountMinorUnits;
-            if (available < delta) throw new InvalidOperationException("Insufficient available balance to increase guarantee.");
-            savingsAccount.BlockedAmountMinorUnits += delta;
+            if (savingsAccount is not null)
+            {
+                var available = savingsAccount.BalanceMinorUnits - savingsAccount.BlockedAmountMinorUnits;
+                if (available < delta) throw new InvalidOperationException("Insufficient available balance to increase guarantee.");
+                savingsAccount.BlockedAmountMinorUnits += delta;
+            }
         }
         else if (delta < 0)
         {
@@ -78,9 +80,9 @@ public sealed class GuarantorExposureService(EnterpriseDbContext db)
         return g;
     }
 
-    public async Task ReleaseAsync(Guid institutionId, Guid guarantorId, CancellationToken cancellationToken)
+    public async Task ReleaseAsync(Guid institutionId, Guid loanAccountId, Guid guarantorId, CancellationToken cancellationToken)
     {
-        var g = await db.LoanGuarantors.FirstOrDefaultAsync(x => x.Id == guarantorId && x.InstitutionId == institutionId, cancellationToken);
+        var g = await db.LoanGuarantors.FirstOrDefaultAsync(x => x.Id == guarantorId && x.InstitutionId == institutionId && x.LoanAccountId == loanAccountId, cancellationToken);
         if (g is null) throw new InvalidOperationException("Guarantor not found.");
 
         var savingsAccount = await db.SavingsAccounts

@@ -11,10 +11,11 @@ public sealed class LoanInterestRecalculationService(EnterpriseDbContext db)
 {
     /// <summary>
     /// Recomputes interest for unpaid installments of a loan after a repayment.
-    /// Uses reducing-balance: remaining principal / remaining installments.
-    /// Returns the total recalculated interest minor units.
+    /// Reuses the approved schedule rate, value-date and monthly-rounding rules.
+    /// Returns the remaining future interest minor units.
     /// </summary>
-    public async Task<long> RecalculateAsync(Guid institutionId, Guid loanAccountId, CancellationToken cancellationToken)
+    public async Task<long> RecalculateAsync(
+        Guid institutionId, Guid loanAccountId, DateOnly asOfDate, CancellationToken cancellationToken)
     {
         var loan = await db.LoanAccounts
             .AsNoTracking()
@@ -27,33 +28,7 @@ public sealed class LoanInterestRecalculationService(EnterpriseDbContext db)
             .OrderBy(i => i.Sequence)
             .ToListAsync(cancellationToken);
 
-        var unpaid = installments.Where(i => i.PrincipalPaidMinorUnits < i.PrincipalDueMinorUnits).ToList();
-        if (unpaid.Count == 0) return 0;
-
-        // Outstanding principal = sum of unpaid principal due - paid
-        long outstandingPrincipal = unpaid.Sum(i => i.PrincipalDueMinorUnits - i.PrincipalPaidMinorUnits);
-        if (outstandingPrincipal <= 0) return 0;
-
-        // Simple reducing-balance: distribute interest proportionally to remaining principal
-        // Interest per installment = outstandingPrincipal * rate / 100 / periods
-        var monthlyRate = loan.InterestRate / 100m;
-        if (loan.InterestRatePeriod?.ToLowerInvariant() == "year")
-            monthlyRate = loan.InterestRate / 1200m;
-        else if (loan.InterestRatePeriod?.ToLowerInvariant() == "month")
-            monthlyRate = loan.InterestRate / 100m;
-
-        long totalInterest = 0;
-        var remainingPrincipal = outstandingPrincipal;
-        foreach (var inst in unpaid)
-        {
-            var principalForPeriod = inst.PrincipalDueMinorUnits - inst.PrincipalPaidMinorUnits;
-            var interestForPeriod = (long)Math.Round((double)(remainingPrincipal * monthlyRate / 100m));
-            if (interestForPeriod < 0) interestForPeriod = 0;
-            inst.InterestDueMinorUnits = interestForPeriod;
-            totalInterest += interestForPeriod;
-            remainingPrincipal -= principalForPeriod;
-            if (remainingPrincipal < 0) remainingPrincipal = 0;
-        }
+        var totalInterest = LoanScheduleCalculator.RecalculateFutureInterest(loan, installments, asOfDate);
 
         // Update recalculation details
         var details = await db.LoanInterestRecalculationDetails

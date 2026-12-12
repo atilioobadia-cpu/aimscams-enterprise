@@ -5,7 +5,14 @@ export default defineConfig({
   plugins: [react()],
   server: {
     watch: {
-      ignored: ['**/backend/bin/**', '**/backend/obj/**'],
+      ignored: [
+        '**/backend/bin/**',
+        '**/backend/obj/**',
+        '**/backend.tests/bin/**',
+        '**/backend.tests/obj/**',
+        '**/*.integration/**',
+        '**/test-results/**',
+      ],
     },
     // Ephemeral Cloudflare quick tunnels use *.trycloudflare.com hostnames.
     allowedHosts: ['.trycloudflare.com'],

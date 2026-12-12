@@ -4,6 +4,7 @@ public enum LoanRepaymentComponent
 {
     Charges,
     Interest,
+    Penalties,
     Principal
 }
 
@@ -158,6 +159,61 @@ public static class LoanScheduleCalculator
         };
     }
 
+    /// <summary>
+    /// Recalculates only future unpaid installment interest after a repayment.
+    /// The repayment date itself accrues on the pre-payment balance, so the
+    /// recalculated balance applies beginning the following day.
+    /// </summary>
+    public static long RecalculateFutureInterest(
+        LoanAccount loan,
+        IList<LoanScheduleInstallment> installments,
+        DateOnly repaymentDate)
+    {
+        ValidateTerms(loan);
+        if (!loan.RecalculateInterestOnRepayment) return 0;
+
+        var remainingPrincipal = installments.Sum(item =>
+            checked(item.PrincipalDueMinorUnits - item.PrincipalPaidMinorUnits));
+        if (remainingPrincipal <= 0) return 0;
+
+        var future = installments.Where(item => item.DueDate > repaymentDate)
+            .OrderBy(item => item.DueDate)
+            .ThenBy(item => item.Sequence)
+            .ToList();
+        var exactInterestByMonth = new Dictionary<int, decimal>();
+        var roundedInterestByMonth = new Dictionary<int, long>();
+        var periodStart = repaymentDate.AddDays(1);
+
+        foreach (var installment in future)
+        {
+            var exactInterestForPeriod = new Dictionary<int, decimal>();
+            for (var day = periodStart; day <= installment.DueDate; day = day.AddDays(1))
+            {
+                var month = day.Year * 100 + day.Month;
+                exactInterestForPeriod[month] = exactInterestForPeriod.GetValueOrDefault(month) +
+                    remainingPrincipal * DailyRate(loan.InterestRate, loan.InterestRatePeriod ?? string.Empty, day);
+            }
+
+            long installmentInterest = 0;
+            foreach (var (month, exactAmount) in exactInterestForPeriod.OrderBy(item => item.Key))
+            {
+                var cumulativeExact = exactInterestByMonth.GetValueOrDefault(month) + exactAmount;
+                var cumulativeRounded = decimal.ToInt64(decimal.Round(
+                    cumulativeExact, 0, MidpointRounding.AwayFromZero));
+                installmentInterest += cumulativeRounded - roundedInterestByMonth.GetValueOrDefault(month);
+                exactInterestByMonth[month] = cumulativeExact;
+                roundedInterestByMonth[month] = cumulativeRounded;
+            }
+
+            installment.InterestDueMinorUnits = Math.Max(installment.InterestPaidMinorUnits, installmentInterest);
+            remainingPrincipal = Math.Max(0, checked(remainingPrincipal -
+                (installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits)));
+            periodStart = installment.DueDate.AddDays(1);
+        }
+
+        return future.Sum(item => item.InterestDueMinorUnits - item.InterestPaidMinorUnits);
+    }
+
     public static string NormalizeRatePeriod(string period) => period.Trim().ToLowerInvariant() switch
     {
         "day" or "daily" => "Day",
@@ -217,6 +273,13 @@ public static class LoanScheduleCalculator
                     chargesPaid += applied;
                     remaining -= applied;
                 }
+                else if (component == LoanRepaymentComponent.Penalties)
+                {
+                    var outstanding = installment.PenaltiesDueMinorUnits - installment.PenaltiesPaidMinorUnits;
+                    var applied = Math.Min(remaining, outstanding);
+                    penaltiesPaid += applied;
+                    remaining -= applied;
+                }
                 if (remaining == 0) break;
             }
             if (remaining == 0) break;
@@ -224,6 +287,67 @@ public static class LoanScheduleCalculator
         if (remaining != 0)
             throw new InvalidOperationException("The repayment exceeds the amount currently due; process an approved refund or settlement flow first.");
         return (principalPaid, interestPaid, chargesPaid, penaltiesPaid);
+    }
+
+    public static void ReverseRepaymentAllocation(
+        IList<LoanScheduleInstallment> installments,
+        string repaymentStrategy,
+        long principalMinorUnits,
+        long interestMinorUnits,
+        long chargesMinorUnits,
+        long penaltiesMinorUnits,
+        DateOnly valueDate)
+    {
+        if (principalMinorUnits < 0 || interestMinorUnits < 0 || chargesMinorUnits < 0 || penaltiesMinorUnits < 0)
+            throw new ArgumentOutOfRangeException(nameof(principalMinorUnits), "Reversed repayment components cannot be negative.");
+
+        var remaining = new Dictionary<LoanRepaymentComponent, long>
+        {
+            [LoanRepaymentComponent.Principal] = principalMinorUnits,
+            [LoanRepaymentComponent.Interest] = interestMinorUnits,
+            [LoanRepaymentComponent.Charges] = chargesMinorUnits,
+            [LoanRepaymentComponent.Penalties] = penaltiesMinorUnits
+        };
+        var reverseOrder = ParseRepaymentStrategy(repaymentStrategy).Reverse().ToList();
+        var installmentsInReverse = installments
+            .Where(item => item.DueDate <= valueDate)
+            .OrderByDescending(item => item.DueDate)
+            .ThenByDescending(item => item.Sequence);
+
+        foreach (var installment in installmentsInReverse)
+        {
+            foreach (var component in reverseOrder)
+            {
+                var paid = component switch
+                {
+                    LoanRepaymentComponent.Principal => installment.PrincipalPaidMinorUnits,
+                    LoanRepaymentComponent.Interest => installment.InterestPaidMinorUnits,
+                    LoanRepaymentComponent.Charges => installment.ChargesPaidMinorUnits,
+                    LoanRepaymentComponent.Penalties => installment.PenaltiesPaidMinorUnits,
+                    _ => throw new InvalidOperationException("The saved repayment strategy contains an unsupported component.")
+                };
+                var unapplied = Math.Min(remaining[component], paid);
+                switch (component)
+                {
+                    case LoanRepaymentComponent.Principal:
+                        installment.PrincipalPaidMinorUnits -= unapplied;
+                        break;
+                    case LoanRepaymentComponent.Interest:
+                        installment.InterestPaidMinorUnits -= unapplied;
+                        break;
+                    case LoanRepaymentComponent.Charges:
+                        installment.ChargesPaidMinorUnits -= unapplied;
+                        break;
+                    case LoanRepaymentComponent.Penalties:
+                        installment.PenaltiesPaidMinorUnits -= unapplied;
+                        break;
+                }
+                remaining[component] -= unapplied;
+            }
+        }
+
+        if (remaining.Values.Any(amount => amount != 0))
+            throw new InvalidOperationException("The repayment allocation no longer matches the posted schedule; its reversal is unsafe.");
     }
 
     public static IReadOnlyList<LoanRepaymentComponent> ParseRepaymentStrategy(string repaymentStrategy)
@@ -241,6 +365,7 @@ public static class LoanScheduleCalculator
             {
                 "charges" => LoanRepaymentComponent.Charges,
                 "interest" => LoanRepaymentComponent.Interest,
+                "penalties" => LoanRepaymentComponent.Penalties,
                 "principal" => LoanRepaymentComponent.Principal,
                 _ => throw new InvalidOperationException("The saved repayment strategy contains an unsupported component.")
             };

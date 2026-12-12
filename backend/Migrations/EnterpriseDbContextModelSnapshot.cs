@@ -356,6 +356,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("CreateStandingInstructionAtDisbursement")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3228,6 +3231,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<bool>("CreateStandingInstructionAtDisbursement")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3813,6 +3819,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<Guid?>("LoanRecoveryNoticeId")
                         .HasColumnType("uuid");
+
+                    b.Property<long?>("LoanSuspendedInterestMinorUnits")
+                        .HasColumnType("bigint");
 
                     b.Property<Guid>("MakerUserId")
                         .HasColumnType("uuid");
