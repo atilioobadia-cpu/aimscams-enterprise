@@ -401,6 +401,10 @@ function CreditPolicyDialog({ policy, onClose, onSaved }: { policy: CreditPolicy
       if (!isRecord(candidate)) throw new Error();
       parsed = candidate;
     } catch { setError('Enter valid JSON for the policy sections.'); return; }
+    if ((status === 'Active' || status === 'Approved') && Object.keys(parsed).length === 0) {
+      setError('Add credit policy configuration before approving or activating it.');
+      return;
+    }
     setSaving(true);
     try {
       await apiSend(policy ? 'PUT' : 'POST', policy ? `/api/settings/credit-product-policies/${policy.id}` : '/api/settings/credit-product-policies', { code: code.trim(), name: name.trim(), description: description.trim() || null, status, content: parsed });

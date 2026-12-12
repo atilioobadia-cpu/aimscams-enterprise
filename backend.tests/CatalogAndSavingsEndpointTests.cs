@@ -105,7 +105,18 @@ public class CatalogAndSavingsEndpointTests
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
         var response = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new { name = "Configured product", interestRatePeriod = "Month", managementFeeRatePercent = 5m, managementFeeLedgerId = ledgerId });
+            new
+            {
+                name = "Configured product",
+                minimumLoanAmount = 0m,
+                maximumLoanAmount = 100000m,
+                tenureMin = 1,
+                tenureMax = 12,
+                tenureUnit = "Months",
+                interestRatePeriod = "Month",
+                managementFeeRatePercent = 5m,
+                managementFeeLedgerId = ledgerId
+            });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var product = await response.Content.ReadFromJsonAsync<LoanProduct>();
         Assert.NotNull(product);
@@ -992,7 +1003,17 @@ public class CatalogAndSavingsEndpointTests
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
         var loanResponse = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new LoanProduct { Name = "Synthetic loan", LoanType = "Group", InterestRatePeriod = "Month" });
+            new LoanProduct
+            {
+                Name = "Synthetic loan",
+                LoanType = "Group",
+                MinimumLoanAmount = 0m,
+                MaximumLoanAmount = 100000m,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRatePeriod = "Month"
+            });
         var savingsResponse = await client.PostAsJsonAsync("/api/settings/savings-products",
             new SavingsProduct
             {

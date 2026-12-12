@@ -189,3 +189,54 @@ Phase 2 is **partially verified**. The product terms are documented and mapped t
 2. **Remove the InterestRatePeriod default** in LoanAccountService and LoanProductService (fail closed instead)
 3. **Begin Phase 3** ? schedule and interest engine (schedule-aware recalculation, monthly rounding)
 4. **Exercise repayment/reversal flow** ? requires creating a client, loan application, and loan account (business data, needs owner approval)
+
+## Implementation and verification update (2026-12-12)
+
+### Implemented
+
+- `LoanProductContractValidator` is enforced from product create and update. It requires explicit supported interest periods and repayment allocation components, validates amount and tenure bounds and non-negative arrears/notification values, and invokes the schedule engine's supported-terms checks at save time. Unsupported grace, interest, calculation, accrual, compounding and cap configurations are rejected before persistence.
+- Multiple disbursements are rejected while tranche-aware schedule revision is not supported.
+- `LoanProductFormPage` now presents only supported calculation, rate, configuration and accrual choices and blocks invalid bounds, day counts, unsupported settings and multiple disbursements before submit. Server-side validation remains authoritative.
+- Focused contract and schedule regression verification: 31 passed, 0 failed (in-memory tests; no live business data changed).
+- Frontend production build: passed (`tsc --noEmit` and Vite build).
+
+### Revalidation limits and remaining Phase 2 blockers
+
+- The full backend suite did not complete in this verification session; the long-running run was stopped after remaining silent. Do not report a full-suite pass from this session. The focused 31-test run is the verified result.
+- The saved-product table above is a read-only snapshot from the earlier verification. It was not re-queried from the live database in this implementation pass.
+- Credit product policies still persist `ContentJson` without a server-side domain schema or lending-term validation. The UI editor schema (`src/accounts/creditPolicySchema.ts`) is implementation code, not proof of the institution's approved or regulator-required policy field contract.
+- Reference-capture correction (2026-12-12): inspected source captures establish the visible Membership Policy create form, Individual and Group edit variants, and the detailed Credit Product Policy Edit sections and visible fields. The evidence inventory is `docs/replication/POLICY_REFERENCE_FIELD_CONTRACTS_2026-12-12.md`; DW-001 and DW-004 are now `PARTIALLY VERIFIED`, replacing the prior claim that the policy forms were wholly unverified.
+- Evidence is still incomplete for the dedicated Add New Credit Product Policy flow, conditional toggle subfields, complete dropdown domains, all Loan Stage tab bodies, approval transitions, and institution-specific mapping choices. These are explicitly marked unverified in the inventory; no values were copied from reference screenshots. Therefore the evidence gap is reduced but not fully closed, and policy UI/backend contracts still need implementation and tests against all available evidence.
+
+### Phase 2 gate
+
+Product create/update now fails closed for the supported loan servicing contract. Phase 2 is not closed: the credit-policy contract and regulatory evidence gaps above are still part of the phase's product-and-policy scope. Closing requires verified source evidence, a corresponding validated backend contract, UI wiring to that contract, and focused tests for each supported/blocked policy case. No database configuration, account, product or policy was created or changed by this verification update.
+
+### Regulatory applicability evidence check
+
+The source register 01_REGULATORY_FRAMEWORK.md records Mainland Tanzania as the owner scope, but says Tier 3 SACCOS is only the design target; the actual operator licence and legal tier are not established. The official Bank of Tanzania GN 675 says it applies to Tier 3 providers and its regulation 28 requires a lending policy to cover the listed lending procedures, eligibility, loan/collateral limits, pricing, approval, affordability, officer loans, guarantees, monitoring, arrears, restructuring, write-off and other specified elements, including a five-year maximum maturity. The same official source separates Tier 2 under GN 679. The project register marks the applicable instrument/amendment and supervisory-direction checks as partially verified.
+
+Accordingly, this pass does not enable Tier 3-specific legal enforcement or label current product terms compliant. The earlier saved-product snapshot lists HOUSING LOAN maximum tenure as 180 months; if Tier 3 GN 675 applies as written, that term requires resolution against the verified licence and operative amendments before the product can be signed off. Source: [Bank of Tanzania, GN 675 (2019)](https://www.bot.go.tz/Publications/Acts%2C%20Regulations%2C%20Circulars%2C%20Guidelines/Regulations/en/2020031803513151.pdf); the Tier 2 instrument is separately published as [Bank of Tanzania, GN 679 (2019)](https://www.bot.go.tz/Publications/Acts%2C%20Regulations%2C%20Circulars%2C%20Guidelines/Regulations/en/2020021122490967551.pdf).
+
+
+### Policy contract hardening follow-up (2026-12-12)
+
+- Added `CreditProductPolicyContractValidator`: trims/normalizes codes, validates existing length/status constraints, requires configuration to be a JSON object, and rejects empty or missing configuration when status is `Approved` or `Active`. Draft policies may remain unconfigured.
+- Added `MembershipPolicyContractValidator`: enforces the membership form's existing 0–20 next-of-kin limits, minimum ≤ maximum, the form's 0–36500 dormant-days range, and existing name/code/status/member-type/description/verification-type bounds. Updates validate the resulting merged bounds, not only fields present in the request.
+- Wired the validators into membership and credit-policy create/update endpoints. Duplicate institution-scoped membership name/code and credit-policy code now return HTTP 409 with a user-facing message; existing unique indexes remain authoritative against races.
+- Added 15 policy validator tests. Focused policy plus loan-product contract/schedule regression suites passed: **46 passed, 0 failed**. Full backend suite was stopped after a concurrent runtime-copy test run contended for `MvcTestingAppManifest.json`; it also reported a local SMTP handshake timeout under load. The full suite result is therefore unverified. The frontend TypeScript check passed; Vite bundling was stopped after more than 10 minutes in WSL file-system wait with no emitted build output.
+- No database records, schema, SMTP settings, or running API processes were changed. No policy values or regulatory field definitions were inferred.
+
+
+## Verification recovery update (2026-12-12)
+
+This section supersedes the earlier statement in this report that the full backend suite remained unverified and the Vite build had been stopped. Those statements describe the first attempts, which encountered concurrent test-manifest contention, an SMTP timeout under load, and slow I/O from the mounted Windows filesystem.
+
+- Backend: corrected two stale loan-product test fixtures to supply the now-required amount and tenure bounds. Then ran the full backend suite once, with no competing test run: **447 passed, 0 failed, 0 skipped**. The run completed in 21m17s; TRX evidence: `/tmp/aimscams-phase2-results/phase2.trx`. The SMTP STARTTLS-rejection test passed in that run; the earlier timeout did not reproduce. No application data or schema was changed.
+- Frontend: `npm run typecheck` passed. Vite production bundling passed from a temporary WSL-native source/dependency snapshot in **2m36s** (`vite build`; output written only under `/home/atilio/aimscams-phase2-source-20261212/dist-phase2`). Building directly from `/mnt/c` remained blocked on mounted-filesystem I/O, so the successful build used the WSL-native snapshot. No runtime server was restarted.
+- Policy reference evidence: the reference screenshot inventory and visible labels/sections are recorded in `docs/replication/POLICY_REFERENCE_FIELD_CONTRACTS_2026-12-12.md`. Membership create plus Individual/Group edit and Credit Product Policy edit/list/detail captures were inspected. This closes the claim that there was no reference evidence at all, but it does not establish the complete contract: the dedicated credit-policy Add New flow, conditional toggle fields, full dropdown domains, every Loan Stage tab body, approval transitions, and institution-specific mapping choices remain uncaptured/unverified. Do not infer those values from screenshots.
+- Regulatory applicability: the approved project record confirms Mainland Tanzania as jurisdiction and Tier 3 SACCOS as a design target only. No verified institution legal form, licence, tier, or delegated supervisor evidence was found. The applicability gate remains fail-closed; tier-specific rules must not be enabled or represented as confirmed until the institution profile is supported by its licence/registration evidence and applicable supervisory record.
+
+### Current gate decision
+
+Phase 2 remains **OPEN**. The earlier backend-suite and bundler verification blockers are resolved. The remaining blockers are evidence and scope: obtain/capture the missing policy contract details and verify the institution's legal/regulatory profile; then complete policy domain validation, UI/backend contract wiring, and focused supported/unsupported policy tests. No new regulatory status, policy values, or product configuration was fabricated in this pass.

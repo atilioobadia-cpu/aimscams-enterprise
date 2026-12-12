@@ -830,11 +830,19 @@ app.MapPost("/api/settings/membership-policies", async (HttpContext context, Mem
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.policy.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var name = input.Name?.Trim();
-    var status = input.Status?.Trim();
-    var code = string.IsNullOrWhiteSpace(input.Code) ? string.Join('-', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant() : input.Code.Trim().ToUpperInvariant();
-    if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || code.Length is 0 or > 64 || input.Description?.Length > 512 || status is not ("Active" or "Approved" or "Draft" or "Inactive") || input.MemberType is not (null or "Individual" or "Group"))
-        return Results.BadRequest(new { message = "Enter a valid policy name, code, member type, status and description." });
+    try
+    {
+        MembershipPolicyContractValidator.Validate(input);
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { message = exception.Message });
+    }
+    var name = input.Name!.Trim();
+    var status = input.Status!.Trim();
+    var code = string.IsNullOrWhiteSpace(input.Code) ? string.Join('-', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant() : input.Code.Trim().ToUpperInvariant();
+    if (await db.MembershipPolicies.AnyAsync(candidate => candidate.InstitutionId == user.InstitutionId && (candidate.Code == code || candidate.Name == name), cancellationToken))
+        return Results.Conflict(new { message = "A membership policy with this code or name already exists." });
     var policy = new MembershipPolicy
     {
         Id = Guid.NewGuid(),
@@ -868,11 +876,19 @@ app.MapPut("/api/settings/membership-policies/{id:guid}", async (HttpContext con
     if (user is null) return Results.Forbid();
     var policy = await db.MembershipPolicies.FirstOrDefaultAsync(candidate => candidate.Id == id && candidate.InstitutionId == user.InstitutionId, cancellationToken);
     if (policy is null) return Results.NotFound();
-    var name = input.Name?.Trim();
-    var status = input.Status?.Trim();
+    try
+    {
+        MembershipPolicyContractValidator.Validate(input, policy.MinNextOfKin, policy.MaxNextOfKin, policy.DormantDays);
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { message = exception.Message });
+    }
+    var name = input.Name!.Trim();
+    var status = input.Status!.Trim();
     var code = string.IsNullOrWhiteSpace(input.Code) ? policy.Code : input.Code.Trim().ToUpperInvariant();
-    if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || code.Length is 0 or > 64 || input.Description?.Length > 512 || status is not ("Active" or "Approved" or "Draft" or "Inactive") || input.MemberType is not (null or "Individual" or "Group"))
-        return Results.BadRequest(new { message = "Enter a valid policy name, code, member type, status and description." });
+    if (await db.MembershipPolicies.AnyAsync(candidate => candidate.InstitutionId == user.InstitutionId && candidate.Id != id && (candidate.Code == code || candidate.Name == name), cancellationToken))
+        return Results.Conflict(new { message = "A membership policy with this code or name already exists." });
     policy.Name = name;
     policy.Code = code;
     policy.Description = input.Description?.Trim();
@@ -908,13 +924,18 @@ app.MapPost("/api/settings/credit-product-policies", async (HttpContext context,
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.policy.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var name = input.Name?.Trim() ?? "";
-    var code = input.Code?.Trim().ToUpperInvariant() ?? "";
-    var status = input.Status?.Trim() ?? "Draft";
-    if (name.Length is 0 or > 128 || code.Length is 0 or > 64 || input.Description?.Length > 512 || status is not ("Draft" or "Active" or "Approved" or "Inactive"))
-        return Results.BadRequest(new { message = "Enter a valid code, name, status and description." });
-    var content = input.Content is { ValueKind: not System.Text.Json.JsonValueKind.Null } json ? json.GetRawText() : null;
-    var policy = new CreditProductPolicy { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, Code = code, Name = name, Status = status, Description = input.Description?.Trim(), ContentJson = content };
+    CreditProductPolicyValues values;
+    try
+    {
+        values = CreditProductPolicyContractValidator.Normalize(input);
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { message = exception.Message });
+    }
+    if (await db.CreditProductPolicies.AnyAsync(candidate => candidate.InstitutionId == user.InstitutionId && candidate.Code == values.Code, cancellationToken))
+        return Results.Conflict(new { message = "A credit product policy with this code already exists." });
+    var policy = new CreditProductPolicy { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, Code = values.Code, Name = values.Name, Status = values.Status, Description = values.Description, ContentJson = values.ContentJson };
     db.CreditProductPolicies.Add(policy);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/settings/credit-product-policies/{policy.Id}", policy);
@@ -926,13 +947,19 @@ app.MapPut("/api/settings/credit-product-policies/{id:guid}", async (HttpContext
     if (user is null) return Results.Forbid();
     var policy = await db.CreditProductPolicies.FirstOrDefaultAsync(candidate => candidate.Id == id && candidate.InstitutionId == user.InstitutionId, cancellationToken);
     if (policy is null) return Results.NotFound();
-    var name = input.Name?.Trim() ?? "";
-    var code = input.Code?.Trim().ToUpperInvariant() ?? "";
-    var status = input.Status?.Trim() ?? "Draft";
-    if (name.Length is 0 or > 128 || code.Length is 0 or > 64 || input.Description?.Length > 512 || status is not ("Draft" or "Active" or "Approved" or "Inactive"))
-        return Results.BadRequest(new { message = "Enter a valid code, name, status and description." });
-    policy.Code = code; policy.Name = name; policy.Status = status; policy.Description = input.Description?.Trim();
-    policy.ContentJson = input.Content is { ValueKind: not System.Text.Json.JsonValueKind.Null } json ? json.GetRawText() : null;
+    CreditProductPolicyValues values;
+    try
+    {
+        values = CreditProductPolicyContractValidator.Normalize(input);
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { message = exception.Message });
+    }
+    if (await db.CreditProductPolicies.AnyAsync(candidate => candidate.InstitutionId == user.InstitutionId && candidate.Id != id && candidate.Code == values.Code, cancellationToken))
+        return Results.Conflict(new { message = "A credit product policy with this code already exists." });
+    policy.Code = values.Code; policy.Name = values.Name; policy.Status = values.Status; policy.Description = values.Description;
+    policy.ContentJson = values.ContentJson;
     policy.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(policy);

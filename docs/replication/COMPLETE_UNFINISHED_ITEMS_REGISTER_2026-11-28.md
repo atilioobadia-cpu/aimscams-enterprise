@@ -230,10 +230,10 @@ Source: `C:\Users\atili\aimscams-source\docs\cams-intelligence\00-governance\def
 
 | ID | Deferred item | Source status | Evidence/closure needed | Source |
 |---|---|---|---|---|
-| DW-001 | Settings > Policies: Membership Policy tab | `NOT TESTED` | Citably observed read-only capture of fields, controls, option domains and states; governed doc, independent reviews and link check. | `deferred-work-baseline.md:13-24` |
+| DW-001 | Settings > Policies: Membership Policy tab | `PARTIALLY VERIFIED` | Field labels, required markers and Individual/Group variants are in `POLICY_REFERENCE_FIELD_CONTRACTS_2026-12-12.md`; conditional subfields, complete option domains, live lookup behavior, and operational validation remain. | `deferred-work-baseline.md:13-24` |
 | DW-002 | Settings > Policies: Holidays tab | `NOT TESTED` | Citably observed capture of fields, controls, calendars and option domains; governed doc and independent reviews. | `deferred-work-baseline.md:26-37` |
 | DW-003 | Other loan products' View/Edit surfaces | `NOT TESTED` | Captures of all tabs/sections/Loan Stages for ASSET FINANCING, STAFF LOAN, BUSINESS LOAN and HOUSING LOAN View and Edit. | `deferred-work-baseline.md:39-50` |
-| DW-004 | Add New Credit Product Policy wizard | `NOT TESTED` | Complete wizard structure, conditional fields and final-step controls, no save. | `deferred-work-baseline.md:52-63` |
+| DW-004 | Add New Credit Product Policy wizard | `PARTIALLY VERIFIED` | Detailed Edit wizard inventory is in `POLICY_REFERENCE_FIELD_CONTRACTS_2026-12-12.md`; capture the dedicated Add New flow, conditional fields, all stage-tab bodies, lookup domains, and final-step behavior without saving. | `deferred-work-baseline.md:52-63` |
 | DW-005 | Settings > Products remaining gaps (`WKD-UI-0034`) | `PARTIALLY VERIFIED` | Row actions, pagination, search, validation/save outcomes and combobox option domains. | `deferred-work-baseline.md:65-76` |
 | DW-006 | Report hubs: Loan, Savings, Transactions, Client, MSP, Statement | `NOT TESTED` | Read-only captures for each hub and governed docs with IDs and reviews. | `deferred-work-baseline.md:78-89` |
 | DW-007 | `AUTH-075`, `AUTH-078`, `AUTH-079` deferred authorizations | `DEFERRED` | Owner decision, then authorized controlled evidence for each control. | `deferred-work-baseline.md:91-102` |

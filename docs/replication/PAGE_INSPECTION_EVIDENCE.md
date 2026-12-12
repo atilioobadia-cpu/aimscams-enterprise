@@ -412,19 +412,22 @@ Unverified behaviour:
 |---|---|
 | Route | `/settings/policies` (tabs: Membership Policy, Credit Product Policy, Holidays) |
 | Module | Settings |
-| Captured | 2026-11-17 |
+| Captured | 2026-11-17 list; policy form captures 2026-10-22 |
 | State | Authenticated, organisation `MFSL MFI` |
+| Detailed evidence | `POLICY_REFERENCE_FIELD_CONTRACTS_2026-12-12.md` and linked `F:\Wakandi` captures |
 
 Observed structure:
 - Heading `Policies` with `Add New` button.
 - Tabs: Membership Policy, Credit Product Policy, Holidays.
-- Membership Policy list: columns Name, Member Type, Is Savings, Is Shares, Is Fees, Is Member Activation, SelfOnboardingPolicy, Status. Row actions (edit).
-- Create Membership Policy form: Basic Details (Name required, Member Type combobox required, Description textarea), Next of Kin, Member Dormancy, Allow Minors, Mandatory Savings, etc. (multi-step with Next).
+- Membership Policy list: Name, Member Type, Is Savings, Is Shares, Is Fees, Is Member Activation, SelfOnboardingPolicy, Status.
+- Detailed Membership Policy create, Individual edit, and Group edit field inventories verified against read-only full-page captures.
+- Credit Product Policy detail sections and Edit wizard sections/visible fields verified against captured screens 01-09.
+- The reference Accounting Setting displays six required ledger rows.
 
-Unverified behaviour:
-- Credit Product Policy and Holidays tab contents.
-- Full field set for each section.
-- Whether policies can be deleted.
+Remaining evidence limits:
+- Credit Product Policy detailed wizard evidence is Edit, not a dedicated Add New screen.
+- Conditional toggle subfields, complete lookup option domains, every stage-tab body, approval transitions, and all Loan Charges/Guarantors and Collateral fields remain unverified.
+- Holidays behavior and policy deletion behavior are outside these captures.
 
 ## Page E-010 - Auto Debit
 

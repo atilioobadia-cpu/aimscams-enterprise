@@ -22,11 +22,11 @@ function isManagementFeeLedgerOption(value: unknown): value is ManagementFeeLedg
 }
 
 const TENURE_UNITS = ['Months', 'Weeks', 'Days'];
-const INTEREST_RATE_TYPES = ['Fixed', 'Variable'];
+const INTEREST_RATE_TYPES = ['Fixed'];
 const INTEREST_RATE_PERIODS = ['Select period', 'Day', 'Week', 'Month'];
-const INTEREST_CALC_METHODS = ['Reducing Balance With Equal Installment', 'Reducing Balance With Equal Principal', 'Flat Rate'];
-const CONFIGURE_TYPES = ['Accrual', 'Cash'];
-const ACCRUAL_TERMS = ['On Due Date', 'On Disbursement'];
+const INTEREST_CALC_METHODS = ['Reducing Balance With Equal Installment'];
+const CONFIGURE_TYPES = ['Accrual'];
+const ACCRUAL_TERMS = ['On Due Date'];
 const REPAYMENT_STRATEGIES = ['Charges, Interest and Principal', 'Principal, Interest and Charges', 'Interest, Principal and Charges'];
 const ADVANCE_ADJUSTMENTS = ['Adjust Next Installment', 'Adjust Last Installment', 'No Adjustment'];
 const GUARANTORS = ['Others', 'Members', 'None'];
@@ -219,6 +219,35 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
     e.preventDefault();
     if (interestRatePeriod === 'Select period') {
       show('Select the product interest rate period.', 'error');
+      return;
+    }
+    const minimumAmount = Number(minLoanAmount);
+    const maximumAmount = Number(maxLoanAmount);
+    if (!Number.isFinite(minimumAmount) || !Number.isFinite(maximumAmount) || minimumAmount < 0 || maximumAmount <= 0 || minimumAmount > maximumAmount) {
+      show('Enter valid minimum and maximum loan amounts.', 'error');
+      return;
+    }
+    const minimumTenure = Number(tenureMin);
+    const maximumTenure = Number(tenureMax);
+    if (!Number.isInteger(minimumTenure) || !Number.isInteger(maximumTenure) || minimumTenure < 1 || maximumTenure < minimumTenure || maximumTenure > 520) {
+      show('Enter valid tenure limits within the supported schedule range.', 'error');
+      return;
+    }
+    if (!Number.isFinite(Number(interestRate)) || Number(interestRate) < 0) {
+      show('Enter a valid non-negative interest rate.', 'error');
+      return;
+    }
+    const daySettings = [beforeDueDateNotif, gracePeriodBeforeArrear, overDueDateNotif, daysBeforeNPA, afterDefaultNotif].map(Number);
+    if (daySettings.some(value => !Number.isInteger(value) || value < 0)) {
+      show('Arrears and notification days must be whole numbers of zero or more.', 'error');
+      return;
+    }
+    if (Number(gracePeriod) > 0 || interestRateType !== 'Fixed' || interestCalcMethod !== 'Reducing Balance With Equal Installment' || configureType !== 'Accrual' || accrualTerm !== 'On Due Date' || fixedYearlyInterest || accrueAfterMaturity || capOnPrincipal.trim() !== '' || recalcOnAccrual || interestCompoundingOn.trim() !== '') {
+      show('Change the unsupported loan terms before saving this product.', 'error');
+      return;
+    }
+    if (enableMultipleDisbursements) {
+      show('Multiple disbursements cannot be enabled until each tranche can revise the saved schedule.', 'error');
       return;
     }
     setSaving(true);
