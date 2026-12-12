@@ -125,6 +125,63 @@ public sealed class CoaContractValidationTests
     }
 
     [Fact]
+    public async Task Repayment_rejects_income_ledger_as_principal()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1002", "Assets"), new LedgerSeed("4101", "Incomes"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "REPAYMENT",
+            lines = new[]
+            {
+                Line(fixture, "1002", 100_000, 0, "Cash"),
+                Line(fixture, "4101", 0, 100_000, "Principal")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Recovery_accepts_cash_debit_and_recovery_income_credit()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1002", "Assets"), new LedgerSeed("4001", "Incomes"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "RECOVERY",
+            lines = new[]
+            {
+                Line(fixture, "1002", 100_000, 0, "Cash"),
+                Line(fixture, "4001", 0, 100_000, "RecoveryIncome")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Recovery_rejects_reversed_debit_credit_direction()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1002", "Assets"), new LedgerSeed("4001", "Incomes"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "RECOVERY",
+            lines = new[]
+            {
+                Line(fixture, "1002", 0, 100_000, "Cash"),
+                Line(fixture, "4001", 100_000, 0, "RecoveryIncome")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Event_contract_rejects_unbalanced_journal()
     {
         await using var fixture = await CreateClientAsync(
