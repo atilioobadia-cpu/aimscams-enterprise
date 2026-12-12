@@ -51,23 +51,6 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
-        // COA contract validation: verify ledger codes match the approved contract for this event type.
-        var eventType = ResolveCoaEventType(request);
-        if (eventType is not null)
-        {
-            var coaLedgerIdList = request.Lines.Select(line => line.LedgerId).Distinct().ToList();
-            var ledgers = await db.CoaLedgers.AsNoTracking()
-                .Where(l => l.InstitutionId == scope.InstitutionId && coaLedgerIdList.Contains(l.Id))
-                .ToListAsync(cancellationToken);
-            var ledgerCodes = ledgers.Select(l => l.Code).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
-            if (ledgerCodes.Count > 0)
-            {
-                var coaError = await coaContract.ValidateEventLedgersAsync(scope.InstitutionId, eventType, ledgerCodes, cancellationToken);
-                if (coaError is not null)
-                    return await FailAsync(scope, "coa-contract-validation", coaError, 400,
-                        "FinancialTransaction", null, request.SourceReference, cancellationToken);
-            }
-        }
 
         var fingerprint = Fingerprint(request);
         var existing = await db.FinancialTransactions.AsNoTracking()
