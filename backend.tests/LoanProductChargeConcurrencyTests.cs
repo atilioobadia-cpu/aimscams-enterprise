@@ -5,6 +5,23 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class LoanProductChargeConcurrencyTests
 {
+    private static LoanProduct ConfiguredProduct(string name) => new()
+    {
+        Name = name,
+        MinimumLoanAmount = 100_000,
+        MaximumLoanAmount = 5_000_000,
+        TenureMin = 1,
+        TenureMax = 24,
+        TenureUnit = "Months",
+        InterestRate = 3.5m,
+        InterestRateType = "Fixed",
+        InterestRatePeriod = "Month",
+        InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+        RepaymentStrategy = "Charges, Interest and Principal",
+        ConfigureType = "Accrual",
+        AccrualInterestCalculationTerm = "On Due Date",
+        GracePeriod = 0
+    };
     [Fact]
     public async Task Stale_product_edit_cannot_overwrite_a_newer_charge()
     {
@@ -12,14 +29,10 @@ public class LoanProductChargeConcurrencyTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EnterpriseDbContext(options);
         var institutionId = Guid.NewGuid();
-        var product = new LoanProduct
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            Name = "Synthetic product",
-            InterestRatePeriod = "Month",
-            Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }]
-        };
+        var product = ConfiguredProduct("Synthetic product");
+        product.Id = Guid.NewGuid();
+        product.InstitutionId = institutionId;
+        product.Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }];
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);
@@ -43,14 +56,10 @@ public class LoanProductChargeConcurrencyTests
         await using var db = new EnterpriseDbContext(options);
         var institutionId = Guid.NewGuid();
         var chargeId = Guid.NewGuid();
-        var product = new LoanProduct
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            Name = "Before",
-            InterestRatePeriod = "Month",
-            Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Synthetic fee", Value = 5 }]
-        };
+        var product = ConfiguredProduct("Before");
+        product.Id = Guid.NewGuid();
+        product.InstitutionId = institutionId;
+        product.Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Synthetic fee", Value = 5 }];
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);

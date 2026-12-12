@@ -45,7 +45,7 @@ public static class LoanProductContractValidator
         }
         catch (InvalidOperationException error)
         {
-            throw new ArgumentException("Select a supported repayment strategy that includes interest and principal.", nameof(strategy), error);
+            throw new ArgumentException(error.Message, nameof(strategy), error);
         }
     }
 

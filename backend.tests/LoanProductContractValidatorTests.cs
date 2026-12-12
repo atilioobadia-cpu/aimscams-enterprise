@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Settings;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Tests;
 
@@ -82,5 +83,20 @@ public sealed class LoanProductContractValidatorTests
         product.EnableMultipleDisbursements = true;
 
         Assert.Throws<ArgumentException>(() => LoanProductContractValidator.Validate(product));
+    }
+
+    [Fact]
+    public async Task Product_service_rejects_unsupported_terms_before_persisting()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var product = SupportedProduct();
+        product.EnableMultipleDisbursements = true;
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            new LoanProductService(db).CreateAsync(Guid.NewGuid(), Guid.NewGuid(), product, CancellationToken.None));
+
+        Assert.Empty(await db.LoanProducts.ToListAsync());
     }
 }

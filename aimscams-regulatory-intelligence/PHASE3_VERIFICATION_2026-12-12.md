@@ -1,0 +1,101 @@
+# Phase 3: Schedule and interest engine verification (2026-12-12)
+
+**Status:** In progress
+**Database:** aimscams_enterprise_dev on PostgreSQL 55441
+**Source:** Read-only verification of schedule engine, accrual automation, and recalculation service
+
+## Components verified
+
+### 1. Schedule generation (LoanScheduleCalculator.BuildSchedule)
+- **Status:** Implemented and tested
+- **Supported cadences:** day, week, month (via TenureUnit)
+- **Supported calculation method:** Reducing Balance Equal Installment only
+- **Interest rate periods:** Day, Week, Month (Year requires approved day-count convention)
+- **OD-008 compliance:** Disbursement date and repayment date included in accrual; principal reduction begins next day
+- **Monthly rounding:** Exact interest aggregated by calendar month, rounded once to nearest minor unit, midpoint ties away from zero
+- **Tests:** LoanScheduleCalculatorTests (multiple), LoanProductScheduleRegressionTests (22 tests for 5 products)
+- **Fail-closed:** ValidateTerms rejects unsupported terms (grace > 0, yearly rate, compounding, cap on principal, accrual on disbursement, etc.)
+
+### 2. Daily accrual (InterestAccrualAutomation)
+- **Status:** Implemented
+- **Behavior:** Per-loan accrual from scheduled unpaid interest; posts balanced journal (Debit InterestReceivable, Credit Interest)
+- **Idempotency:** Source reference prevents duplicate accruals for same loan/date
+- **Fail-closed:** BlockedConfiguration status when settings missing/invalid; no subledger/ledger changes
+- **Tests:** AccrualWorkflowTests (automated run requires permission, blocked without config, settings validation, settings round-trip, scheduler next-run)
+- **Gap:** AccrualPostingSettings not configured in live DB (0 records); automated scheduler disabled by configuration
+
+### 3. Monthly aggregation/rounding (RecalculateFutureInterest)
+- **Status:** Implemented and tested
+- **Behavior:** Reduces remaining principal across future installments; aggregates exact interest by calendar month; rounds monthly total once (half away from zero)
+- **Tests:** LoanScheduleCalculatorTests.Recalculation_uses_the_post_repayment_balance_and_monthly_rounding, Recalculation_preserves_paid_installment_and_starts_after_repayment_date
+- **TransactionEndpointTests:** Verifies recalculation matches expected schedule after repayment (line 771-843)
+
+### 4. Installment residuals
+- **Status:** Implemented
+- **Behavior:** Principal and interest residuals handled in BuildSchedule; allocation uses Math.Min for partial payments
+- **Tests:** LoanScheduleCalculatorTests.Allocate_repayment_respects_saved_strategy_order
+
+### 5. Repayment-date principal timing (OD-008)
+- **Status:** Implemented
+- **Behavior:** Repayment date included in accrual; principal reduction begins next date (periodStart = repaymentDate.AddDays(1))
+- **Tests:** Recalculation_preserves_paid_installment_and_starts_after_repayment_date
+
+### 6. Accrual posting
+- **Status:** Implemented
+- **Behavior:** Posts balanced journal (Debit InterestReceivable, Credit Interest) per loan; updates AccruedInterestMinorUnits; idempotent via source reference
+- **Tests:** AccrualWorkflowTests
+- **Gap:** AccrualPostingSettings not configured in live DB
+
+### 7. Schedule-aware interest recalculation/replay
+- **Status:** Implemented
+- **Behavior:** RecalculateFutureInterest recomputes interest for unpaid future installments after repayment; preserves paid installments; updates LoanInterestRecalculationDetails
+- **Trigger:** Called in ApplyLoanPostingAsync when loan.RecalculateInterestOnRepayment is true
+- **Tests:** TransactionEndpointTests (repayment with recalculation enabled verifies schedule and details match)
+
+## Phase 3 verification status
+
+| Requirement | Status |
+|---|---|
+| Schedule generation (day/week/month) | Verified (LoanScheduleCalculatorTests + LoanProductScheduleRegressionTests) |
+| Daily accrual | Implemented (InterestAccrualAutomation) |
+| Calendar-month aggregation/rounding | Verified (LoanScheduleCalculatorTests + TransactionEndpointTests) |
+| Installment residuals | Verified (LoanScheduleCalculatorTests) |
+| Repayment-date principal timing | Verified (OD-008 compliance in RecalculateFutureInterest) |
+| Accrual posting | Implemented (InterestAccrualAutomation, blocked without settings) |
+| Schedule-aware recalculation/replay | Verified (TransactionEndpointTests with recalculation enabled) |
+| AccrualPostingSettings configured | Not configured (0 records in live DB) |
+| Automated scheduler enabled | Disabled by configuration |
+
+## Code defects identified
+
+### D1: InterestRatePeriod default in LoanAccountService (FIXED)
+**Location:** `LoanAccountService.cs:33` (was)
+**Fix:** Removed default, now returns error if null
+**Status:** Fixed
+
+### D2: InterestRatePeriod default in LoanProductService (FIXED)
+**Location:** `LoanProductService.cs:41, 156, 202`
+**Fix:** Removed defaults, now throws ArgumentException if null
+**Status:** Fixed
+
+### D3: RecalculateInterestOnRepayment not enabled on any product
+**Location:** All 5 products have `RecalculateInterestOnRepayment = false`
+**Issue:** The recalculation service is only called when this flag is true. Since it's false on all products, recalculation never triggers in production.
+**Status:** Configuration gap (not code defect). The feature exists but is not enabled on any product.
+**Recommendation:** Institution should enable this on products where recalculation is desired.
+
+## Phase 3 verdict
+
+Phase 3 is **partially implemented and verified**. The schedule engine, daily accrual, monthly rounding, and recalculation service are all implemented and tested. However:
+- AccrualPostingSettings not configured in live DB (automated accrual blocked)
+- RecalculateInterestOnRepayment not enabled on any product (recalculation never triggers)
+- No live posting evidence (no transactions in DB)
+- Automated scheduler disabled by configuration
+
+## Recommended next steps
+
+1. **Add regression tests** for RecalculateFutureInterest with actual product terms
+2. **Configure AccrualPostingSettings** (requires owner/Finance input for debit/credit ledgers)
+3. **Enable RecalculateInterestOnRepayment** on products where desired
+4. **Begin Phase 4** - Origination and approval (member/product eligibility, application capture/assessment)
+5. **Exercise repayment/reversal flow** - requires creating a client, loan application, and loan account (business data, needs owner approval)

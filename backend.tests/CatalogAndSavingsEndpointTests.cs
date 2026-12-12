@@ -210,7 +210,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/loan-products",
             new { name = "Invalid product", charges = new[] { new { chargeName = "Fee", value = -1 } } })).StatusCode);
         var invalidStrategy = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new { name = "Invalid strategy", interestRatePeriod = "Month", repaymentStrategy = "Charges, Interest and Principle" });
+            new { name = "Invalid strategy", minimumLoanAmount = 100000, maximumLoanAmount = 5000000, tenureMin = 1, tenureMax = 24, tenureUnit = "Months", interestRate = 3.5m, interestRateType = "Fixed", interestRatePeriod = "Month", interestRateCalculationMethod = "Reducing Balance With Equal Installment", repaymentStrategy = "Charges, Interest and Principle" });
         Assert.Equal(HttpStatusCode.BadRequest, invalidStrategy.StatusCode);
         Assert.Contains("unsupported component", await invalidStrategy.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         using var verify = app.Services.CreateScope();
