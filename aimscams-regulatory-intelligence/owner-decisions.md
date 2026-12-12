@@ -67,3 +67,7 @@ Adopted Fineract's `LoanOfficerAssignmentHistory`. AIMSCAMS has entity + GET/POS
 
 ### Accounting integration
 All financial events post balanced journals via `TransactionPostingService`. Reconciliation view verifies subledger ? GL. Trial balance available. Idempotency keys prevent duplicates. Reversals generate corrective entries. Decimal precision in minor units.
+
+## Interpretation clarification (2026-12-12)
+
+OD-005 and the persisted, supported product repayment strategy are authoritative for AIMSCAMS repayment allocation. The Fineract-derived `penalties → charges → interest → principal` sequence is a comparison reference, not an approved replacement strategy and must not be hard-coded over product configuration. Do not post a partial allocation when a configured component is unsupported.

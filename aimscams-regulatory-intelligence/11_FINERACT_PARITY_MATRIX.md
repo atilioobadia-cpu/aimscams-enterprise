@@ -277,3 +277,7 @@ report/subledger consequences; and identify technical owners/acceptance proofs
 for any enabled route not represented in the source inventory. These are
 technical verification tasks, not requests to reopen institution approvals.
 
+
+### Superseding closeout status — 2026-12-12
+
+The current checkout is `3158087`. See [PHASE0_FINALIZATION_2026-12-12.md](PHASE0_FINALIZATION_2026-12-12.md) for the reconciled 16-event evidence and ownership register. The runtime snapshot above is historical and internally inconsistent with the older closure note. Fresh API/Vite connection checks failed from the Windows host; current DB identity/configuration is unknown. The open authenticated COA browser tab is a UI observation only. Phase 0 remains not signed off because runtime and operational evidence has not been refreshed and individual names are not documented. This is a technical/evidence limitation, not a pending institutional approval.
