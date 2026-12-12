@@ -17,6 +17,7 @@ public class LoanProductChargeConcurrencyTests
             Id = Guid.NewGuid(),
             InstitutionId = institutionId,
             Name = "Synthetic product",
+            InterestRatePeriod = "Month",
             Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }]
         };
         db.LoanProducts.Add(product);
@@ -47,6 +48,7 @@ public class LoanProductChargeConcurrencyTests
             Id = Guid.NewGuid(),
             InstitutionId = institutionId,
             Name = "Before",
+            InterestRatePeriod = "Month",
             Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Synthetic fee", Value = 5 }]
         };
         db.LoanProducts.Add(product);

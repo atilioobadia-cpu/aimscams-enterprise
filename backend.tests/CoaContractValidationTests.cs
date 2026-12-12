@@ -262,7 +262,7 @@ public sealed class CoaContractValidationTests
     [Fact]
     public async Task Tax_rate_creation_succeeds_with_accounting_edit_permission()
     {
-        await using var fixture = await CreateClientAsync();
+        await using var fixture = await CreateClientAsync(new LedgerSeed("2101", "Liabilities"));
         using (var scope = fixture.App.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -275,7 +275,7 @@ public sealed class CoaContractValidationTests
         {
             name = "Test tax",
             code = "TEST",
-            components = Array.Empty<object>()
+            components = new[] { new { name = "Tax component", code = "TAX", rate = 1.5m, ledgerCode = "2101" } }
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

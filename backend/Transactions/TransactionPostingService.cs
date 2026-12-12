@@ -1696,6 +1696,10 @@ public sealed class TransactionPostingService(
         if (string.IsNullOrWhiteSpace(request.Category)) return "A transaction category is required.";
         if (request.AmountMinorUnits <= 0) return "The amount must be greater than zero.";
         if (request.FeeMinorUnits < 0 || request.TaxMinorUnits < 0) return "Fees and tax cannot be negative.";
+        if (request.FeeMinorUnits > 0)
+            return "Non-zero transaction fees require an approved fee component and matching COA journal mapping.";
+        if (request.TaxMinorUnits > 0)
+            return "Non-zero transaction taxes require an active tax-component mapping and matching COA journal line.";
         if (string.IsNullOrWhiteSpace(request.Currency)) return "A currency is required.";
         if (string.IsNullOrWhiteSpace(request.SourceReference)) return "A source reference is required.";
         if (string.IsNullOrWhiteSpace(request.IdempotencyKey)) return "An idempotency key is required.";

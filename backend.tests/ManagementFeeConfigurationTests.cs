@@ -47,6 +47,7 @@ public class ManagementFeeConfigurationTests
             Id = Guid.NewGuid(),
             InstitutionId = institution,
             Name = "Original",
+            InterestRatePeriod = "Month",
             ManagementFeeRatePercent = 5m,
             ManagementFeeLedgerId = ledgerId
         };
@@ -68,7 +69,7 @@ public class ManagementFeeConfigurationTests
     }
 
     [Fact]
-    public async Task Legacy_product_edit_preserves_management_fee_terms()
+    public async Task Product_edit_preserves_management_fee_terms()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
@@ -80,6 +81,7 @@ public class ManagementFeeConfigurationTests
             Id = Guid.NewGuid(),
             InstitutionId = institution,
             Name = "Original",
+            InterestRatePeriod = "Month",
             ManagementFeeRatePercent = 5m,
             ManagementFeeLedgerId = ledgerId
         };
@@ -115,23 +117,23 @@ public class ManagementFeeConfigurationTests
         var service = new LoanProductService(db);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Missing ledger", ManagementFeeRatePercent = 5m }, CancellationToken.None));
+            new LoanProduct { Name = "Missing ledger", InterestRatePeriod = "Month", ManagementFeeRatePercent = 5m }, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Other ledger", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = Guid.NewGuid() }, CancellationToken.None));
+            new LoanProduct { Name = "Other ledger", InterestRatePeriod = "Month", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = Guid.NewGuid() }, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Invalid rate", ManagementFeeRatePercent = 101m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            new LoanProduct { Name = "Invalid rate", InterestRatePeriod = "Month", ManagementFeeRatePercent = 101m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Missing rate", ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            new LoanProduct { Name = "Missing rate", InterestRatePeriod = "Month", ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Guid.NewGuid(), Guid.NewGuid(),
-            new LoanProduct { Name = "Wrong institution", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            new LoanProduct { Name = "Wrong institution", InterestRatePeriod = "Month", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
         ledger.IsActive = false;
         await db.SaveChangesAsync();
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Inactive ledger", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            new LoanProduct { Name = "Inactive ledger", InterestRatePeriod = "Month", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
         ledger.IsActive = true;
         await db.SaveChangesAsync();
         var product = await service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Configured", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None);
+            new LoanProduct { Name = "Configured", InterestRatePeriod = "Month", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None);
         Assert.Equal(5m, product.ManagementFeeRatePercent);
         Assert.Equal(ledger.Id, product.ManagementFeeLedgerId);
     }

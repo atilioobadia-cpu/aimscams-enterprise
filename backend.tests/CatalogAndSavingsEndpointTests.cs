@@ -105,7 +105,7 @@ public class CatalogAndSavingsEndpointTests
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
         var response = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new { name = "Configured product", managementFeeRatePercent = 5m, managementFeeLedgerId = ledgerId });
+            new { name = "Configured product", interestRatePeriod = "Month", managementFeeRatePercent = 5m, managementFeeLedgerId = ledgerId });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var product = await response.Content.ReadFromJsonAsync<LoanProduct>();
         Assert.NotNull(product);
@@ -195,6 +195,7 @@ public class CatalogAndSavingsEndpointTests
                 Id = productId,
                 InstitutionId = institutionId,
                 Name = "Synthetic product",
+                InterestRatePeriod = "Month",
                 Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Existing fee", Value = 5 }]
             });
             await db.SaveChangesAsync();
@@ -209,7 +210,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/loan-products",
             new { name = "Invalid product", charges = new[] { new { chargeName = "Fee", value = -1 } } })).StatusCode);
         var invalidStrategy = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new { name = "Invalid strategy", repaymentStrategy = "Charges, Interest and Principle" });
+            new { name = "Invalid strategy", interestRatePeriod = "Month", repaymentStrategy = "Charges, Interest and Principle" });
         Assert.Equal(HttpStatusCode.BadRequest, invalidStrategy.StatusCode);
         Assert.Contains("unsupported component", await invalidStrategy.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         using var verify = app.Services.CreateScope();
@@ -234,6 +235,7 @@ public class CatalogAndSavingsEndpointTests
                 Id = productId,
                 InstitutionId = institutionId,
                 Name = "Synthetic product",
+                InterestRatePeriod = "Month",
                 Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }]
             });
             await db.SaveChangesAsync();
@@ -990,7 +992,7 @@ public class CatalogAndSavingsEndpointTests
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
         var loanResponse = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new LoanProduct { Name = "Synthetic loan", LoanType = "Group" });
+            new LoanProduct { Name = "Synthetic loan", LoanType = "Group", InterestRatePeriod = "Month" });
         var savingsResponse = await client.PostAsJsonAsync("/api/settings/savings-products",
             new SavingsProduct
             {

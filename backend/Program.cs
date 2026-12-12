@@ -1634,8 +1634,10 @@ app.MapPost("/api/accounting/tax-rates", async (HttpContext context, TaxRateInpu
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
-    return Results.Created($"/api/accounting/tax-rates/{created.Id}", created);
+    var (created, error) = await service.CreateAsync(user.InstitutionId, user.Id, input, cancellationToken);
+    return created is null
+        ? Results.BadRequest(new { message = error })
+        : Results.Created($"/api/accounting/tax-rates/{created.Id}", created);
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/settings", async (HttpContext context, AccountingSettingsService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>

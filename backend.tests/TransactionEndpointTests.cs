@@ -19,6 +19,33 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class TransactionEndpointTests
 {
+    [Theory]
+    [InlineData(100L, 0L)]
+    [InlineData(0L, 100L)]
+    public async Task Generic_transaction_rejects_fee_or_tax_without_a_journal_component_mapping(
+        long feeMinorUnits,
+        long taxMinorUnits)
+    {
+        await using var fixture = await NewFixtureAsync(
+            makerPermissions: [TransactionPermissions.Create, TransactionPermissions.View],
+            checkerPermissions: [TransactionPermissions.Approve, TransactionPermissions.View]);
+        using var client = fixture.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+
+        var request = fixture.Request("TXN-UNMAPPED-AMOUNT") with
+        {
+            FeeMinorUnits = feeMinorUnits,
+            TaxMinorUnits = taxMinorUnits
+        };
+        var response = await client.PostAsJsonAsync("/api/transactions", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("mapping", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Equal(0, await db.FinancialTransactions.CountAsync());
+    }
+
     [Fact]
     public async Task Maker_submits_and_checker_posts_a_balanced_journal()
     {

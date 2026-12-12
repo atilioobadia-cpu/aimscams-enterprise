@@ -38,7 +38,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
     public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
         ValidateInterestRatePeriod(input.InterestRatePeriod);
-        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) input.InterestRatePeriod = "Month";
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
         ValidateRepaymentStrategy(input.RepaymentStrategy);
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
@@ -153,7 +153,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
     {
         ValidateInterestRatePeriod(input.InterestRatePeriod);
-        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) input.InterestRatePeriod = "Month";
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
         ValidateRepaymentStrategy(input.RepaymentStrategy);
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         var existing = await db.LoanProducts
@@ -199,9 +199,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.ExcludeHolidaysOnArrears = input.ExcludeHolidaysOnArrears;
         existing.InterestRate = input.InterestRate;
         existing.InterestRateType = input.InterestRateType;
-        existing.InterestRatePeriod = string.IsNullOrWhiteSpace(input.InterestRatePeriod)
-            ? "Month"
-            : input.InterestRatePeriod.Trim();
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod))
+            throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
+        existing.InterestRatePeriod = input.InterestRatePeriod.Trim();
         existing.InterestRateCalculationMethod = input.InterestRateCalculationMethod;
         existing.FixedYearlyInterest = input.FixedYearlyInterest;
         existing.ConfigureType = input.ConfigureType;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RotateCcw, Save, Search, TableColumnsSplit, X } from 'lucide-react';
+import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { Modal } from '../ui/Modal';
@@ -18,6 +18,11 @@ import './AccountingSettings.css';
 import './accounting-settings.css';
 type Tab = 'interBranch' | 'financialYear' | 'general' | 'categories' | 'cashBank' | 'taxRates';
 type AccountingColumn = { key: string; label: string };
+type TaxComponentDraft = { key: string; name: string; code: string; rate: string; ledgerCode: string };
+
+function newTaxComponentDraft(): TaxComponentDraft {
+  return { key: crypto.randomUUID(), name: '', code: '', rate: '', ledgerCode: '' };
+}
 
 const FINANCIAL_YEAR_COLUMNS: AccountingColumn[] = [
   { key: 'label', label: 'Label' }, { key: 'prefix', label: 'Prefix' },
@@ -74,6 +79,7 @@ export default function AccountingSettingsPage() {
   const [taxRateCode, setTaxRateCode] = useState('');
   const [taxRateDescription, setTaxRateDescription] = useState('');
   const [taxRateActive, setTaxRateActive] = useState(true);
+  const [taxComponents, setTaxComponents] = useState<TaxComponentDraft[]>([newTaxComponentDraft()]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -168,20 +174,32 @@ export default function AccountingSettingsPage() {
   }
 
   async function saveTaxRate() {
+    const components = taxComponents.map((component) => ({
+      name: component.name.trim(),
+      code: component.code.trim(),
+      rate: Number(component.rate),
+      ledgerCode: component.ledgerCode,
+    }));
+    if (components.some((component) => !component.name || !component.code || !component.ledgerCode ||
+        !Number.isFinite(component.rate) || component.rate < 0 || component.rate > 100)) {
+      show('Complete each tax component with a valid rate and active COA ledger.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await createTaxRate({
-        name: taxRateName,
-        code: taxRateCode,
-        description: taxRateDescription || null,
+        name: taxRateName.trim(),
+        code: taxRateCode.trim(),
+        description: taxRateDescription.trim() || null,
         isActive: taxRateActive,
-        components: [],
+        components,
       });
       setShowTaxRateDialog(false);
       setTaxRateName('');
       setTaxRateCode('');
       setTaxRateDescription('');
       setTaxRateActive(true);
+      setTaxComponents([newTaxComponentDraft()]);
       await load();
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not add the tax rate.', 'error');
@@ -189,6 +207,14 @@ export default function AccountingSettingsPage() {
       setSaving(false);
     }
   }
+
+  const taxLedgerCounts = new Map<string, number>();
+  ledgers.filter((ledger) => ledger.isActive).forEach((ledger) => {
+    taxLedgerCounts.set(ledger.code, (taxLedgerCounts.get(ledger.code) ?? 0) + 1);
+  });
+  const taxLedgerOptions = ledgers
+    .filter((ledger) => ledger.isActive && taxLedgerCounts.get(ledger.code) === 1)
+    .map((ledger) => ({ value: ledger.code, label: `${ledger.code} · ${ledger.name}` }));
 
   async function saveInterBranchLedger(ledgerId: string | null) {
     setSaving(true);
@@ -309,7 +335,7 @@ export default function AccountingSettingsPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowTaxRateDialog(false)}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !taxRateName || !taxRateCode} onClick={() => void saveTaxRate()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+            <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !taxRateName.trim() || !taxRateCode.trim() || taxComponents.length === 0 || taxComponents.some((component) => !component.name.trim() || !component.code.trim() || !component.ledgerCode || component.rate.trim() === '')} onClick={() => void saveTaxRate()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
           </>
         )}
       >
@@ -326,6 +352,41 @@ export default function AccountingSettingsPage() {
             <span>Description</span>
             <input className="input" name="taxRateDescription" value={taxRateDescription} onChange={(e) => setTaxRateDescription(e.target.value)} />
           </div>
+          <section className="tax-component-editor" aria-labelledby="tax-components-heading">
+            <div className="tax-component-editor-heading">
+              <h3 id="tax-components-heading">Tax components</h3>
+              <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => setTaxComponents((current) => [...current, newTaxComponentDraft()])}>Add component</ActionButton>
+            </div>
+            {taxComponents.map((component, index) => (
+              <div className="tax-component-row" key={component.key}>
+                <label className="branch-field">
+                  <span>Component name <span className="required-marker" aria-hidden="true">*</span></span>
+                  <input className="input" name={`tax-component-name-${component.key}`} value={component.name} onChange={(event) => setTaxComponents((current) => current.map((item) => item.key === component.key ? { ...item, name: event.target.value } : item))} />
+                </label>
+                <label className="branch-field">
+                  <span>Component code <span className="required-marker" aria-hidden="true">*</span></span>
+                  <input className="input" name={`tax-component-code-${component.key}`} value={component.code} onChange={(event) => setTaxComponents((current) => current.map((item) => item.key === component.key ? { ...item, code: event.target.value } : item))} />
+                </label>
+                <label className="branch-field">
+                  <span>Rate (%) <span className="required-marker" aria-hidden="true">*</span></span>
+                  <input className="input" name={`tax-component-rate-${component.key}`} type="number" min="0" max="100" step="0.01" value={component.rate} onChange={(event) => setTaxComponents((current) => current.map((item) => item.key === component.key ? { ...item, rate: event.target.value } : item))} />
+                </label>
+                <div className="branch-field">
+                  <span>COA ledger <span className="required-marker" aria-hidden="true">*</span></span>
+                  <SearchableSelect
+                    options={taxLedgerOptions}
+                    value={component.ledgerCode}
+                    onChange={(ledgerCode) => setTaxComponents((current) => current.map((item) => item.key === component.key ? { ...item, ledgerCode } : item))}
+                    aria-label={`COA ledger for tax component ${index + 1}`}
+                    placeholder="Select or type to search"
+                    emptyMessage="No active unique ledger codes are available"
+                  />
+                </div>
+                <ActionButton type="button" icon={<Trash2 />} className="button-secondary tax-component-remove" aria-label={`Remove tax component ${index + 1}`} disabled={taxComponents.length === 1} onClick={() => setTaxComponents((current) => current.filter((item) => item.key !== component.key))}>Remove</ActionButton>
+              </div>
+            ))}
+            {taxLedgerOptions.length === 0 && <p className="branch-field-hint" role="status">No active, uniquely coded COA ledgers are available for tax mapping.</p>}
+          </section>
           <label className="branch-check">
             <input type="checkbox" name="taxRateActive" checked={taxRateActive} onChange={(e) => setTaxRateActive(e.target.checked)} />
             <span><strong>Active</strong></span>
