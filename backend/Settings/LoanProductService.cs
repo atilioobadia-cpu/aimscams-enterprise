@@ -37,6 +37,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
+        LoanProductContractValidator.Validate(input);
         ValidateInterestRatePeriod(input.InterestRatePeriod);
         if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
         ValidateRepaymentStrategy(input.RepaymentStrategy);
@@ -152,6 +153,7 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
     {
+        LoanProductContractValidator.Validate(input);
         ValidateInterestRatePeriod(input.InterestRatePeriod);
         if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
         ValidateRepaymentStrategy(input.RepaymentStrategy);
