@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
+using Aimscams.Enterprise.Api.Accounting;
 
 namespace Aimscams.Enterprise.Api.Settings;
 
@@ -77,10 +78,11 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         if (rate is null && ledgerId is null) return;
         if (rate is null || rate < 0 || rate > 100 || ledgerId is null)
             throw new ArgumentException("Select an income ledger and a management fee percentage from 0 to 100.");
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
         var validLedger = await (from ledger in db.CoaLedgers
                                  join ledgerGroup in db.CoaGroups on ledger.GroupId equals ledgerGroup.Id
                                  where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
-                                       ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && ledgerGroup.GroupType == "Income"
+                                       ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && incomeGroupTypes.Contains(ledgerGroup.GroupType)
                                  select ledger.Id).AnyAsync(cancellationToken);
         if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
     }
@@ -137,11 +139,12 @@ public sealed class LoanProductService(EnterpriseDbContext db)
     public async Task<IReadOnlyList<ManagementFeeLedgerOption>> ListManagementFeeLedgersAsync(
         Guid institutionId, CancellationToken cancellationToken)
     {
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
         return await (from ledger in db.CoaLedgers.AsNoTracking()
                       join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
                       where ledger.InstitutionId == institutionId && ledger.IsActive &&
                             ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
-                            ledgerGroup.GroupType == "Income"
+                            incomeGroupTypes.Contains(ledgerGroup.GroupType)
                       orderby ledger.Code, ledger.Name
                       select new ManagementFeeLedgerOption(ledger.Id, ledger.Code, ledger.Name))
             .ToListAsync(cancellationToken);

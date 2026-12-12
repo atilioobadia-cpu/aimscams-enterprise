@@ -20,7 +20,7 @@ public sealed class CoaContractValidationTests
     public async Task Disbursement_accepts_debit_receivable_and_credit_cash()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1201", "Asset"), new LedgerSeed("1002", "Asset"));
+            new LedgerSeed("1201", "Assets"), new LedgerSeed("1002", "Assets"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -39,7 +39,7 @@ public sealed class CoaContractValidationTests
     public async Task Disbursement_rejects_reversed_debit_credit_direction()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1201", "Asset"), new LedgerSeed("1002", "Asset"));
+            new LedgerSeed("1201", "Assets"), new LedgerSeed("1002", "Assets"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -58,7 +58,7 @@ public sealed class CoaContractValidationTests
     public async Task Repayment_requires_cash_debit_and_receivable_credit()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1002", "Asset"), new LedgerSeed("1201", "Asset"));
+            new LedgerSeed("1002", "Assets"), new LedgerSeed("1201", "Assets"));
 
         var validResponse = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -87,7 +87,7 @@ public sealed class CoaContractValidationTests
     public async Task Event_contract_rejects_unbalanced_journal()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1201", "Asset"), new LedgerSeed("1002", "Asset"));
+            new LedgerSeed("1201", "Assets"), new LedgerSeed("1002", "Assets"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -106,7 +106,7 @@ public sealed class CoaContractValidationTests
     public async Task Recovery_rejects_cash_or_income_on_wrong_account_type()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1002", "Asset"), new LedgerSeed("1201", "Asset"));
+            new LedgerSeed("1002", "Assets"), new LedgerSeed("1201", "Assets"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -125,7 +125,7 @@ public sealed class CoaContractValidationTests
     public async Task Interest_accrual_requires_receivable_debit_and_income_credit()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1505", "Asset"), new LedgerSeed("4001", "Income"));
+            new LedgerSeed("1505", "Assets"), new LedgerSeed("4001", "Incomes"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -144,7 +144,7 @@ public sealed class CoaContractValidationTests
     public async Task Inactive_ledger_is_rejected()
     {
         await using var fixture = await CreateClientAsync(
-            new LedgerSeed("1201", "Asset", IsActive: false), new LedgerSeed("1002", "Asset"));
+            new LedgerSeed("1201", "Assets", IsActive: false), new LedgerSeed("1002", "Assets"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
@@ -162,12 +162,42 @@ public sealed class CoaContractValidationTests
     [Fact]
     public async Task Unknown_event_type_is_rejected()
     {
-        await using var fixture = await CreateClientAsync(new LedgerSeed("1002", "Asset"));
+        await using var fixture = await CreateClientAsync(new LedgerSeed("1002", "Assets"));
 
         var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
         {
             eventType = "UNMAPPED_EVENT",
             lines = new[] { Line(fixture, "1002", 100, 0, "Cash") }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public void Coa_group_aliases_resolve_to_accounting_classes_without_rewriting_chart_labels()
+    {
+        Assert.True(CoaGroupTypes.Matches("Assets", CoaAccountClass.Asset));
+        Assert.True(CoaGroupTypes.Matches("Liabilities and Owners Equity", CoaAccountClass.Liability));
+        Assert.True(CoaGroupTypes.Matches("Capital Account", CoaAccountClass.Equity));
+        Assert.True(CoaGroupTypes.Matches("Incomes", CoaAccountClass.Income));
+        Assert.True(CoaGroupTypes.Matches("Expenses", CoaAccountClass.Expense));
+        Assert.False(CoaGroupTypes.IsSupported("Suspended Income"));
+    }
+
+    [Fact]
+    public async Task Disbursement_rejects_a_balanced_journal_missing_cash_component()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Assets"), new LedgerSeed("4101", "Incomes"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "LOAN_DISBURSEMENT",
+            lines = new[]
+            {
+                Line(fixture, "1201", 100_000, 0, "Principal"),
+                Line(fixture, "4101", 0, 100_000, "ManagementFee")
+            }
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -195,8 +225,11 @@ public sealed class CoaContractValidationTests
             db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
             db.RoleAccessGrants.Add(new RoleAccessGrant
             {
-                Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institution,
-                InstitutionWide = true, Permission = "settings.accounting.view"
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                InstitutionId = institution,
+                InstitutionWide = true,
+                Permission = "settings.accounting.view"
             });
 
             var groupsByType = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -208,17 +241,24 @@ public sealed class CoaContractValidationTests
                     groupsByType.Add(seed.GroupType, groupId);
                     db.CoaGroups.Add(new CoaGroup
                     {
-                        Id = groupId, InstitutionId = institution,
-                        Name = $"{seed.GroupType} test group", Code = $"G{groupsByType.Count}",
-                        GroupType = seed.GroupType, IsActive = true
+                        Id = groupId,
+                        InstitutionId = institution,
+                        Name = $"{seed.GroupType} test group",
+                        Code = $"G{groupsByType.Count}",
+                        GroupType = seed.GroupType,
+                        IsActive = true
                     });
                 }
                 var ledgerId = Guid.NewGuid();
                 ids.Add(seed.Code, ledgerId);
                 db.CoaLedgers.Add(new CoaLedger
                 {
-                    Id = ledgerId, InstitutionId = institution, GroupId = groupId,
-                    Code = seed.Code, Name = $"Test ledger {seed.Code}", IsActive = seed.IsActive
+                    Id = ledgerId,
+                    InstitutionId = institution,
+                    GroupId = groupId,
+                    Code = seed.Code,
+                    Name = $"Test ledger {seed.Code}",
+                    IsActive = seed.IsActive
                 });
             }
             await db.SaveChangesAsync();

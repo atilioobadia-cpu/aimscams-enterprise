@@ -361,10 +361,10 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
             return "The automated accrual currency is not configured; no value was changed.";
 
         var ledgerError = await ValidateLedgerAsync(
-            institutionId, settings.DebitLedgerId.Value, "Asset", "debit", cancellationToken);
+            institutionId, settings.DebitLedgerId.Value, CoaAccountClass.Asset, "debit", cancellationToken);
         if (ledgerError is not null) return ledgerError;
         ledgerError = await ValidateLedgerAsync(
-            institutionId, settings.CreditLedgerId.Value, "Income", "credit", cancellationToken);
+            institutionId, settings.CreditLedgerId.Value, CoaAccountClass.Income, "credit", cancellationToken);
         if (ledgerError is not null) return ledgerError;
 
         var actorExists = await db.Users.AnyAsync(
@@ -376,17 +376,18 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
     }
 
     private async Task<string?> ValidateLedgerAsync(
-        Guid institutionId, Guid ledgerId, string expectedGroupType, string label, CancellationToken cancellationToken)
+        Guid institutionId, Guid ledgerId, CoaAccountClass expectedClass, string label, CancellationToken cancellationToken)
     {
+        var acceptedGroupTypes = CoaGroupTypes.For(expectedClass);
         var match = await (from ledger in db.CoaLedgers.AsNoTracking()
                            join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
                            where ledger.Id == ledgerId && ledger.InstitutionId == institutionId &&
                                  ledger.IsActive && ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
-                                 ledgerGroup.GroupType == expectedGroupType
+                                 acceptedGroupTypes.Contains(ledgerGroup.GroupType)
                            select ledger.Id).AnyAsync(cancellationToken);
         return match
             ? null
-            : $"The automated accrual {label} ledger is not an active {expectedGroupType.ToLowerInvariant()} ledger; no value was changed.";
+            : $"The automated accrual {label} ledger is not an active {expectedClass.ToString().ToLowerInvariant()} ledger; no value was changed.";
     }
 
     private static InterestAccrualLoanOutcome Skip(Guid loanId, string reason) =>

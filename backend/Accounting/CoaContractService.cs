@@ -5,53 +5,68 @@ namespace Aimscams.Enterprise.Api.Accounting;
 
 public sealed class CoaContractService(EnterpriseDbContext db)
 {
-    private sealed record LedgerRole(string Side, string Prefix, string GroupType);
+    private sealed record LedgerRole(string Side, string Prefix, CoaAccountClass AccountClass);
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, LedgerRole>> EventRules =
         new Dictionary<string, IReadOnlyDictionary<string, LedgerRole>>(StringComparer.OrdinalIgnoreCase)
         {
             ["LOAN_DISBURSEMENT"] = Roles(
-                ("Principal", "Debit", "12", "Asset"),
-                ("Cash", "Credit", "10", "Asset"),
-                ("ManagementFee", "Credit", "41", "Income")),
+                ("Principal", "Debit", "12", CoaAccountClass.Asset),
+                ("Cash", "Credit", "10", CoaAccountClass.Asset),
+                ("ManagementFee", "Credit", "41", CoaAccountClass.Income)),
             ["REPAYMENT"] = Roles(
-                ("Cash", "Debit", "10", "Asset"),
-                ("Principal", "Credit", "12", "Asset"),
-                ("InterestReceivable", "Credit", "1505", "Asset"),
-                ("Interest", "Credit", "40", "Income"),
-                ("Charges", "Credit", "41", "Income"),
-                ("Penalties", "Credit", "4104", "Income")),
+                ("Cash", "Debit", "10", CoaAccountClass.Asset),
+                ("Principal", "Credit", "12", CoaAccountClass.Asset),
+                ("InterestReceivable", "Credit", "1505", CoaAccountClass.Asset),
+                ("Interest", "Credit", "40", CoaAccountClass.Income),
+                ("Charges", "Credit", "41", CoaAccountClass.Income),
+                ("Penalties", "Credit", "4104", CoaAccountClass.Income)),
             ["INTEREST_ACCRUAL"] = Roles(
-                ("InterestReceivable", "Debit", "1505", "Asset"),
-                ("Interest", "Credit", "40", "Income")),
+                ("InterestReceivable", "Debit", "1505", CoaAccountClass.Asset),
+                ("Interest", "Credit", "40", CoaAccountClass.Income)),
             ["INTEREST_SUSPENSE"] = Roles(
-                ("Interest", "Debit", "40", "Income"),
-                ("InterestReceivable", "Credit", "1505", "Asset")),
+                ("Interest", "Debit", "40", CoaAccountClass.Income),
+                ("InterestReceivable", "Credit", "1505", CoaAccountClass.Asset)),
             ["INTEREST_RESTORE"] = Roles(
-                ("InterestReceivable", "Debit", "1505", "Asset"),
-                ("Interest", "Credit", "40", "Income")),
+                ("InterestReceivable", "Debit", "1505", CoaAccountClass.Asset),
+                ("Interest", "Credit", "40", CoaAccountClass.Income)),
             ["WRITE_OFF"] = Roles(
-                ("ProvisionLiability", "Debit", "2", "Liability"),
-                ("ProvisionExpense", "Debit", "5", "Expense"),
-                ("WriteOffPrincipal", "Credit", "12", "Asset")),
+                ("ProvisionLiability", "Debit", "2", CoaAccountClass.Liability),
+                ("ProvisionExpense", "Debit", "5", CoaAccountClass.Expense),
+                ("WriteOffPrincipal", "Credit", "12", CoaAccountClass.Asset)),
             ["RECOVERY"] = Roles(
-                ("Cash", "Debit", "10", "Asset"),
-                ("RecoveryIncome", "Credit", "4", "Income")),
+                ("Cash", "Debit", "10", CoaAccountClass.Asset),
+                ("RecoveryIncome", "Credit", "4", CoaAccountClass.Income)),
             ["PROVISION"] = Roles(
-                ("ProvisionExpense", "Debit", "5", "Expense"),
-                ("ProvisionLiability", "Credit", "2", "Liability")),
+                ("ProvisionExpense", "Debit", "5", CoaAccountClass.Expense),
+                ("ProvisionLiability", "Credit", "2", CoaAccountClass.Liability)),
             ["PROVISION_RELEASE"] = Roles(
-                ("ProvisionLiability", "Debit", "2", "Liability"),
-                ("ProvisionIncome", "Credit", "4", "Income")),
+                ("ProvisionLiability", "Debit", "2", CoaAccountClass.Liability),
+                ("ProvisionIncome", "Credit", "4", CoaAccountClass.Income)),
             ["SAVINGS_DEPOSIT"] = Roles(
-                ("Cash", "Debit", "10", "Asset"),
-                ("Savings", "Credit", "22", "Liability")),
+                ("Cash", "Debit", "10", CoaAccountClass.Asset),
+                ("Savings", "Credit", "22", CoaAccountClass.Liability)),
             ["SAVINGS_WITHDRAWAL"] = Roles(
-                ("Savings", "Debit", "22", "Liability"),
-                ("Cash", "Credit", "10", "Asset")),
+                ("Savings", "Debit", "22", CoaAccountClass.Liability),
+                ("Cash", "Credit", "10", CoaAccountClass.Asset)),
             ["OVERPAYMENT_REFUND"] = Roles(
-                ("Overpayment", "Debit", "2004", "Liability"),
-                ("Cash", "Credit", "10", "Asset"))
+                ("Overpayment", "Debit", "2004", CoaAccountClass.Liability),
+                ("Cash", "Credit", "10", CoaAccountClass.Asset))
+        };
+
+    private static readonly IReadOnlyDictionary<string, string[]> RequiredComponents =
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["LOAN_DISBURSEMENT"] = ["Principal", "Cash"],
+            ["INTEREST_ACCRUAL"] = ["InterestReceivable", "Interest"],
+            ["INTEREST_SUSPENSE"] = ["Interest", "InterestReceivable"],
+            ["INTEREST_RESTORE"] = ["InterestReceivable", "Interest"],
+            ["RECOVERY"] = ["Cash", "RecoveryIncome"],
+            ["PROVISION"] = ["ProvisionExpense", "ProvisionLiability"],
+            ["PROVISION_RELEASE"] = ["ProvisionLiability", "ProvisionIncome"],
+            ["SAVINGS_DEPOSIT"] = ["Cash", "Savings"],
+            ["SAVINGS_WITHDRAWAL"] = ["Savings", "Cash"],
+            ["OVERPAYMENT_REFUND"] = ["Overpayment", "Cash"]
         };
 
     /// <summary>
@@ -69,6 +84,34 @@ public sealed class CoaContractService(EnterpriseDbContext db)
         if (lines.Count < 2) return "A balanced journal needs at least two posting lines.";
         if (!EventRules.TryGetValue(eventType.Trim(), out var rules))
             return $"No COA contract is defined for event type '{eventType}'.";
+        if (RequiredComponents.TryGetValue(eventType.Trim(), out var requiredComponents))
+        {
+            var suppliedComponents = lines.Select(line => line.Component?.Trim())
+                .Where(component => !string.IsNullOrWhiteSpace(component))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missingComponent = requiredComponents.FirstOrDefault(component => !suppliedComponents.Contains(component));
+            if (missingComponent is not null)
+                return $"The {eventType} journal is missing its required {missingComponent} component.";
+        }
+        else if (string.Equals(eventType.Trim(), "REPAYMENT", StringComparison.OrdinalIgnoreCase))
+        {
+            var suppliedComponents = lines.Select(line => line.Component?.Trim())
+                .Where(component => !string.IsNullOrWhiteSpace(component))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!suppliedComponents.Contains("Cash") ||
+                !new[] { "Principal", "InterestReceivable", "Interest", "Charges", "Penalties" }
+                    .Any(suppliedComponents.Contains))
+                return "A repayment journal requires cash and at least one allocated repayment component.";
+        }
+        else if (string.Equals(eventType.Trim(), "WRITE_OFF", StringComparison.OrdinalIgnoreCase))
+        {
+            var suppliedComponents = lines.Select(line => line.Component?.Trim())
+                .Where(component => !string.IsNullOrWhiteSpace(component))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!suppliedComponents.Contains("WriteOffPrincipal") ||
+                !suppliedComponents.Contains("ProvisionLiability") && !suppliedComponents.Contains("ProvisionExpense"))
+                return "A write-off journal requires principal reduction and a provision or loss-expense component.";
+        }
         if (lines.Select(line => line.LedgerId).Distinct().Count() != lines.Count)
             return "A ledger cannot appear more than once in a journal.";
         var debitTotal = lines.Sum(line => (decimal)line.DebitMinorUnits);
@@ -110,17 +153,17 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             var codeMatches = role.Prefix.Length >= 4
                 ? string.Equals(ledger.Code, role.Prefix, StringComparison.OrdinalIgnoreCase)
                 : ledger.Code.StartsWith(role.Prefix, StringComparison.OrdinalIgnoreCase);
-            if (!codeMatches || !string.Equals(row.GroupType, role.GroupType, StringComparison.OrdinalIgnoreCase))
-                return $"{component} must use an active {role.GroupType.ToLowerInvariant()} ledger matching the approved {role.Prefix} COA mapping.";
+            if (!codeMatches || !CoaGroupTypes.Matches(row.GroupType, role.AccountClass))
+                return $"{component} must use an active {role.AccountClass.ToString().ToLowerInvariant()} ledger matching the approved {role.Prefix} COA mapping.";
         }
 
         return null;
     }
 
     private static IReadOnlyDictionary<string, LedgerRole> Roles(
-        params (string Component, string Side, string Prefix, string GroupType)[] values) =>
+        params (string Component, string Side, string Prefix, CoaAccountClass AccountClass)[] values) =>
         values.ToDictionary(
             value => value.Component,
-            value => new LedgerRole(value.Side, value.Prefix, value.GroupType),
+            value => new LedgerRole(value.Side, value.Prefix, value.AccountClass),
             StringComparer.OrdinalIgnoreCase);
 }

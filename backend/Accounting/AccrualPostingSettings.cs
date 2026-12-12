@@ -79,10 +79,10 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
                 return (null, "Select a dedicated service identity before enabling automated posting.");
             if (string.IsNullOrWhiteSpace(currency))
                 return (null, "A currency is required before enabling automated posting.");
-            var ledgerError = await ValidateLedgerAsync(institutionId, input.DebitLedgerId.Value, "Asset",
+            var ledgerError = await ValidateLedgerAsync(institutionId, input.DebitLedgerId.Value, CoaAccountClass.Asset,
                 "accrual debit", cancellationToken);
             if (ledgerError is not null) return (null, ledgerError);
-            ledgerError = await ValidateLedgerAsync(institutionId, input.CreditLedgerId.Value, "Income",
+            ledgerError = await ValidateLedgerAsync(institutionId, input.CreditLedgerId.Value, CoaAccountClass.Income,
                 "accrual credit", cancellationToken);
             if (ledgerError is not null) return (null, ledgerError);
             var actorExists = await db.Users.AnyAsync(
@@ -151,11 +151,11 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
         if (string.IsNullOrWhiteSpace(settings.Currency)) return "A currency is required.";
         var debitError = debit is null
             ? "The accrual debit ledger is not in the chart of accounts."
-            : await ValidateLedgerAsync(institutionId, debit.Id, "Asset", "accrual debit", cancellationToken);
+            : await ValidateLedgerAsync(institutionId, debit.Id, CoaAccountClass.Asset, "accrual debit", cancellationToken);
         if (debitError is not null) return debitError;
         var creditError = credit is null
             ? "The accrual credit ledger is not in the chart of accounts."
-            : await ValidateLedgerAsync(institutionId, credit.Id, "Income", "accrual credit", cancellationToken);
+            : await ValidateLedgerAsync(institutionId, credit.Id, CoaAccountClass.Income, "accrual credit", cancellationToken);
         if (creditError is not null) return creditError;
         var actorExists = await db.Users.AnyAsync(
             user => user.Id == settings.SystemActorUserId.Value && user.InstitutionId == institutionId,
@@ -164,16 +164,17 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
     }
 
     private async Task<string?> ValidateLedgerAsync(
-        Guid institutionId, Guid ledgerId, string expectedGroupType, string label, CancellationToken cancellationToken)
+        Guid institutionId, Guid ledgerId, CoaAccountClass expectedClass, string label, CancellationToken cancellationToken)
     {
+        var acceptedGroupTypes = CoaGroupTypes.For(expectedClass);
         var match = await (from ledger in db.CoaLedgers.AsNoTracking()
                            join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
                            where ledger.Id == ledgerId && ledger.InstitutionId == institutionId &&
                                  ledger.IsActive && ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
-                                 ledgerGroup.GroupType == expectedGroupType
+                                 acceptedGroupTypes.Contains(ledgerGroup.GroupType)
                            select ledger.Id).AnyAsync(cancellationToken);
         return match
             ? null
-            : $"The {label} ledger must be an active {expectedGroupType.ToLowerInvariant()} ledger in the approved chart of accounts.";
+            : $"The {label} ledger must be an active {expectedClass.ToString().ToLowerInvariant()} ledger in the approved chart of accounts.";
     }
 }

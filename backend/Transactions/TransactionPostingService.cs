@@ -794,11 +794,12 @@ public sealed class TransactionPostingService(
         if (rate < 0 || rate > 100)
             return "The loan management fee terms are incomplete or invalid.";
 
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
         var isActiveIncomeLedger = await (from ledger in db.CoaLedgers.AsNoTracking()
                                           join incomeGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals incomeGroup.Id
                                           where ledger.Id == ledgerId && ledger.InstitutionId == institutionId &&
                                                 ledger.IsActive && incomeGroup.InstitutionId == institutionId &&
-                                                incomeGroup.IsActive && incomeGroup.GroupType == "Income"
+                                                incomeGroup.IsActive && incomeGroupTypes.Contains(incomeGroup.GroupType)
                                           select ledger.Id).AnyAsync(cancellationToken);
         return isActiveIncomeLedger
             ? null

@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Auditing;
+using Aimscams.Enterprise.Api.Accounting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
@@ -136,9 +137,9 @@ public sealed class LoanProvisioningRuleService(EnterpriseDbContext db, TimeProv
             throw new ArgumentException("Every category must reference active ledgers from this institution's existing chart of accounts.");
         foreach (var item in criteria)
         {
-            if (activeLedgers[item.LiabilityLedgerId] != "Liability" ||
-                activeLedgers[item.ExpenseLedgerId] != "Expense" ||
-                activeLedgers[item.IncomeLedgerId] != "Income")
+            if (!CoaGroupTypes.Matches(activeLedgers[item.LiabilityLedgerId], CoaAccountClass.Liability) ||
+                !CoaGroupTypes.Matches(activeLedgers[item.ExpenseLedgerId], CoaAccountClass.Expense) ||
+                !CoaGroupTypes.Matches(activeLedgers[item.IncomeLedgerId], CoaAccountClass.Income))
                 throw new ArgumentException("Provision liability, expense and recovery income ledgers must match their COA group types.");
         }
     }
