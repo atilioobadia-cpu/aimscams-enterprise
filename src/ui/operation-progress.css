@@ -1,0 +1,76 @@
+.operation-progress-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(480px, calc(100vw - 32px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-floating);
+  overflow: hidden;
+}
+
+.operation-progress-dialog::backdrop {
+  background: rgb(32 42 53 / 30%);
+  backdrop-filter: blur(2px);
+}
+
+.operation-progress-accent {
+  height: 6px;
+  background: var(--color-blue);
+}
+
+.operation-progress-content {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: 28px var(--space-6) var(--space-6);
+  text-align: center;
+}
+
+.operation-progress-content h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.operation-progress-track {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+
+.operation-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-blue-strong) 0,
+    var(--color-blue-strong) 17px,
+    var(--color-surface) 17px,
+    var(--color-surface) 19px
+  );
+  animation: operation-progress-move 1.3s ease-in-out infinite alternate;
+}
+
+.operation-progress-content p {
+  margin: -4px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+}
+
+@keyframes operation-progress-move {
+  from { width: 24%; }
+  to { width: 76%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .operation-progress-fill { animation: none; width: 50%; }
+}

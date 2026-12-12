@@ -11,6 +11,8 @@ import './ui/reference-ui.css';
 import './ui/description-panel.css';
 
 import { NotifyProvider } from './ui/notify';
+import { OperationProgressLayer } from './ui/OperationProgressLayer';
+import { installOperationProgressFetch, startPageLoadProgress } from './ui/operationProgress';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -18,11 +20,14 @@ if (!root) {
 }
 
 trackPointerFieldFocus();
+installOperationProgressFetch();
+startPageLoadProgress();
 
 createRoot(root).render(
   <StrictMode>
     <NotifyProvider>
       <App />
+      <OperationProgressLayer />
     </NotifyProvider>
   </StrictMode>,
 );
