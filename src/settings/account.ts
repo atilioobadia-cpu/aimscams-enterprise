@@ -13,7 +13,6 @@ export type OrganisationSettings = {
   stage: number;
   kycStatus: number;
   wakandiId: string | null;
-  mpin: string | null;
   preferredSavingProductId: string | null;
 };
 
@@ -40,7 +39,6 @@ export type UpdateOrganisationSettingsInput = {
   stage?: number | null;
   kycStatus?: number | null;
   wakandiId?: string | null;
-  mpin?: string | null;
   preferredSavingProductId?: string | null;
 };
 

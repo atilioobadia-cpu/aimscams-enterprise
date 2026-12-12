@@ -110,7 +110,6 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
     stage: organisation?.stage ?? 1,
     kycStatus: organisation?.kycStatus ?? 0,
     wakandiId: organisation?.wakandiId || '',
-    mpin: organisation?.mpin || '',
   });
 
   const rows: [string, string][] = [
@@ -125,7 +124,6 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
     ['Stage', organisation ? stageLabel(organisation.stage) : 'Not available'],
     ['KYC status', organisation ? kycLabel(organisation.kycStatus) : 'Not available'],
     ['Wakandi id', organisation?.wakandiId || 'Not available'],
-    ['Transaction PIN', organisation?.mpin || 'Not available'],
   ];
 
   const handleSave = () => {
@@ -141,7 +139,6 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
       stage: form.stage ?? null,
       kycStatus: form.kycStatus ?? null,
       wakandiId: form.wakandiId || null,
-      mpin: form.mpin || null,
     });
   };
 

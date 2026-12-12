@@ -26,17 +26,18 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             .Where(l => l.InstitutionId == institutionId && l.IsActive)
             .ToListAsync(cancellationToken);
 
-        var ledgerByCode = ledgers.ToDictionary(l => l.Code, l => l, StringComparer.OrdinalIgnoreCase);
+        var ledgerByCode = ledgers
+            .GroupBy(l => l.Code, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         foreach (var code in ledgerCodes)
         {
             if (!ledgerByCode.ContainsKey(code))
                 return $"Ledger code '{code}' is not an active ledger for this institution.";
         }
 
-        // Event-specific contract validation (only enforced when recognizable ledger codes are present)
-        var hasRecognizedCodes = ledgerCodes.Any(c => c.Length >= 2 && char.IsDigit(c[0]));
-        if (!hasRecognizedCodes)
-            return null;
+        // Reject non-numeric ledger codes
+        if (ledgerCodes.Any(c => !c.All(char.IsDigit)))
+            return "Ledger codes must be numeric.";
 
         return eventType.ToUpperInvariant() switch
         {
@@ -48,7 +49,7 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             "SAVINGS_DEPOSIT" => ValidateSavingsDeposit(ledgerCodes, ledgerByCode),
             "SAVINGS_WITHDRAWAL" => ValidateSavingsWithdrawal(ledgerCodes, ledgerByCode),
             "OVERPAYMENT_REFUND" => ValidateOverpaymentRefund(ledgerCodes, ledgerByCode),
-            _ => null, // Unknown event types pass (no contract defined yet)
+            _ => $"No COA contract is defined for event type '{eventType}'." 
         };
     }
 

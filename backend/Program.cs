@@ -1066,16 +1066,47 @@ app.MapGet("/api/settings/account", async (HttpContext context, OrganisationSett
     }
 
     var organisation = await settings.GetAsync(user.InstitutionId, cancellationToken);
-    return organisation is null ? Results.NotFound() : Results.Ok(organisation);
+    if (organisation is null) return Results.NotFound();
+    return Results.Ok(new
+    {
+        organisation.InstitutionId,
+        organisation.Name,
+        organisation.Description,
+        organisation.Address,
+        organisation.RegistrationNumber,
+        organisation.LicenceNumber,
+        organisation.TaxNumber,
+        organisation.ModuleTypeName,
+        organisation.Mode,
+        organisation.Stage,
+        organisation.KycStatus,
+        organisation.WakandiId,
+        organisation.PreferredSavingProductId,
+    });
 }).RequireAuthorization();
 
 app.MapPut("/api/settings/account", async (HttpContext context, UpdateOrganisationSettingsRequest input, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.view", cancellationToken);
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.organisation.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     var (result, error) = await settings.SetAsync(user.InstitutionId, input, cancellationToken);
     if (error is not null) return Results.BadRequest(new { message = error });
-    return Results.Ok(result);
+    return Results.Ok(new
+    {
+        result!.InstitutionId,
+        result.Name,
+        result.Description,
+        result.Address,
+        result.RegistrationNumber,
+        result.LicenceNumber,
+        result.TaxNumber,
+        result.ModuleTypeName,
+        result.Mode,
+        result.Stage,
+        result.KycStatus,
+        result.WakandiId,
+        result.PreferredSavingProductId,
+    });
 }).RequireAuthorization();
 
 app.MapGet("/api/settings/account/online-collection", async (HttpContext context, OrganisationSettingsService settings, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
