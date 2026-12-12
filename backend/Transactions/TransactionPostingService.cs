@@ -17,7 +17,8 @@ namespace Aimscams.Enterprise.Api.Transactions;
 public sealed class TransactionPostingService(
     EnterpriseDbContext db,
     TimeProvider clock,
-    LoanInterestRecalculationService recalculationService)
+    LoanInterestRecalculationService recalculationService,
+    CoaContractService coaContract)
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -49,6 +50,24 @@ public sealed class TransactionPostingService(
         if (savingsValidation is not null)
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
+        // COA contract validation: verify ledger codes match the approved contract for this event type.
+        var eventType = ResolveCoaEventType(request);
+        if (eventType is not null)
+        {
+            var coaLedgerIdList = request.Lines.Select(line => line.LedgerId).Distinct().ToList();
+            var ledgers = await db.CoaLedgers.AsNoTracking()
+                .Where(l => l.InstitutionId == scope.InstitutionId && coaLedgerIdList.Contains(l.Id))
+                .ToListAsync(cancellationToken);
+            var ledgerCodes = ledgers.Select(l => l.Code).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+            if (ledgerCodes.Count > 0)
+            {
+                var coaError = await coaContract.ValidateEventLedgersAsync(scope.InstitutionId, eventType, ledgerCodes, cancellationToken);
+                if (coaError is not null)
+                    return await FailAsync(scope, "coa-contract-validation", coaError, 400,
+                        "FinancialTransaction", null, request.SourceReference, cancellationToken);
+            }
+        }
 
         var fingerprint = Fingerprint(request);
         var existing = await db.FinancialTransactions.AsNoTracking()
@@ -1642,6 +1661,32 @@ public sealed class TransactionPostingService(
     private static IReadOnlyList<PostingLineInput> NormalizeLines(IEnumerable<PostingLineInput> lines) =>
         lines.Select(line => new PostingLineInput(line.LedgerId, line.DebitMinorUnits, line.CreditMinorUnits, line.Component?.Trim()))
             .OrderBy(line => line.LedgerId).ThenBy(line => line.Component).ToList();
+
+    private static string? ResolveCoaEventType(CreateTransactionRequest request)
+    {
+        var type = request.Type?.Trim() ?? "";
+        var operation = request.LoanPosting?.Operation?.Trim().ToUpperInvariant() ?? "";
+        return type.ToLowerInvariant() switch
+        {
+            "disburse loan" => "LOAN_DISBURSEMENT",
+            "loan repayment" => "REPAYMENT",
+            "loan interest accrual" => "INTEREST_ACCRUAL",
+            "loan write off" => "WRITE_OFF",
+            "loan recovery" => "RECOVERY",
+            "savings deposit" => "SAVINGS_DEPOSIT",
+            "savings withdrawal" => "SAVINGS_WITHDRAWAL",
+            "overpayment refund" => "OVERPAYMENT_REFUND",
+            _ => operation switch
+            {
+                "DISBURSEMENT" => "LOAN_DISBURSEMENT",
+                "REPAYMENT" => "REPAYMENT",
+                "ACCRUE_INTEREST" => "INTEREST_ACCRUAL",
+                "WRITE_OFF" => "WRITE_OFF",
+                "RECOVERY" => "RECOVERY",
+                _ => null
+            }
+        };
+    }
 
     private static string? Validate(CreateTransactionRequest request)
     {

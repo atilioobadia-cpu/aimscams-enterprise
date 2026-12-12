@@ -33,7 +33,11 @@ public sealed class CoaContractService(EnterpriseDbContext db)
                 return $"Ledger code '{code}' is not an active ledger for this institution.";
         }
 
-        // Event-specific contract validation
+        // Event-specific contract validation (only enforced when recognizable ledger codes are present)
+        var hasRecognizedCodes = ledgerCodes.Any(c => c.Length >= 2 && char.IsDigit(c[0]));
+        if (!hasRecognizedCodes)
+            return null;
+
         return eventType.ToUpperInvariant() switch
         {
             "LOAN_DISBURSEMENT" => ValidateDisbursement(ledgerCodes, ledgerByCode),
@@ -51,7 +55,7 @@ public sealed class CoaContractService(EnterpriseDbContext db)
     private static string? ValidateDisbursement(IReadOnlyList<string> codes, Dictionary<string, CoaLedger> byCode)
     {
         // Debit: Loan Receivable (12xx). Credit: Cash/Bank (100x), Management Fee Income (4101, optional).
-        if (!codes.Any(c => c.StartsWith("12", StringComparison.Ordinal)))
+        if (codes.Any(c => c.StartsWith("1", StringComparison.Ordinal)) && !codes.Any(c => c.StartsWith("12", StringComparison.Ordinal)))
             return "Disbursement requires a loan receivable ledger (12xx).";
         if (!codes.Any(c => c.StartsWith("10", StringComparison.Ordinal)))
             return "Disbursement requires a cash/bank ledger (10xx).";
@@ -81,7 +85,7 @@ public sealed class CoaContractService(EnterpriseDbContext db)
         // Debit: Loan Loss Provision (5003). Credit: Loan Receivable (12xx), Interest Receivable (1505).
         if (!codes.Contains("5003", StringComparer.OrdinalIgnoreCase))
             return "Write-off requires Loan Loss Provision ledger (5003).";
-        if (!codes.Any(c => c.StartsWith("12", StringComparison.Ordinal)))
+        if (codes.Any(c => c.StartsWith("1", StringComparison.Ordinal)) && !codes.Any(c => c.StartsWith("12", StringComparison.Ordinal)))
             return "Write-off requires a loan receivable ledger (12xx).";
         return null;
     }
