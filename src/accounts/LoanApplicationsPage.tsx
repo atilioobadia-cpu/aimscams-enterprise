@@ -1493,7 +1493,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={(event) => { event.preventDefault(); event.stopPropagation(); advanceStep(); }}>Next</ActionButton>
             ) : (
               <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null} onClick={() => void handleSubmit()}>
-                {saving ? <><span className="ui-spinner" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
+                {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
               </ActionButton>
             )}
           </footer>

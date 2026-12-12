@@ -340,7 +340,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         open
         onClose={() => navigate('/settings/products')}
         className="product-wizard product-aligned-wizard"
-        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="loan-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
+        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="loan-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
       >
         <form id="loan-product-form" className="product-form" onSubmit={handleSubmit}>
           <fieldset>

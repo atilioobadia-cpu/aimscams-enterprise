@@ -46,10 +46,14 @@ public sealed class AccountingSettingsService(EnterpriseDbContext db)
         Guid? ledgerId,
         CancellationToken cancellationToken)
     {
-        if (ledgerId is Guid selectedLedgerId && !await db.CoaLedgers.AnyAsync(
-                ledger => ledger.Id == selectedLedgerId && ledger.InstitutionId == institutionId && ledger.IsActive,
-                cancellationToken))
-            return (null, "Select an active ledger that belongs to this institution.");
+        if (ledgerId is Guid selectedLedgerId && !await (
+                from ledger in db.CoaLedgers.AsNoTracking()
+                join coaGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals coaGroup.Id
+                where ledger.Id == selectedLedgerId &&
+                    ledger.InstitutionId == institutionId && ledger.IsActive &&
+                    coaGroup.InstitutionId == institutionId && coaGroup.IsActive
+                select ledger.Id).AnyAsync(cancellationToken))
+            return (null, "Select an active ledger in an active COA group that belongs to this institution.");
 
         var settings = await db.AccountingSettings
             .SingleOrDefaultAsync(s => s.InstitutionId == institutionId, cancellationToken);

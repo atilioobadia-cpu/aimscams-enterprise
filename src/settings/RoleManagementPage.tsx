@@ -434,7 +434,7 @@ export default function RoleManagementPage() {
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
             <ActionButton type="submit" icon={<Save />} form="role-form" className="button-primary" disabled={saving}>
-              {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
+              {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}
             </ActionButton>
           </>
         }
@@ -476,7 +476,7 @@ export default function RoleManagementPage() {
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" disabled={seedingRoles} onClick={() => setShowTemplateConfirm(false)}>Cancel</ActionButton>
             <ActionButton type="button" icon={<ShieldCheck />} className="button-primary" disabled={seedingRoles} onClick={() => void addMissingStandardRoles()}>
-              {seedingRoles ? <><span className="ui-spinner" aria-hidden="true" /> Adding…</> : 'Add missing roles'}
+              {seedingRoles ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Adding…</> : 'Add missing roles'}
             </ActionButton>
           </>
         }

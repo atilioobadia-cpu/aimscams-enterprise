@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, TableColumnsSplit, RotateCcw, Download } from 'lucide-react';
+import { Search, TableColumnsSplit, RotateCcw, Download, Plus } from 'lucide-react';
 import { DatePicker } from '../ui/DatePicker';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -10,6 +10,8 @@ import { downloadCsv } from '../ui/download';
 import { getJournalLines, type JournalLineView } from '../api/transactions';
 import { isApiError } from '../api/client';
 import { formatMinorUnits } from './TransactionActionDialog';
+import TransactionDialog from './TransactionDialog';
+import { useAuth } from '../session/AuthProvider';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = [
@@ -65,6 +67,9 @@ export default function EntriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [showJournalDialog, setShowJournalDialog] = useState(false);
+  const { can } = useAuth();
+  const canCreateJournal = can('transactions.create');
 
   useEffect(() => {
     void reloadToken;
@@ -157,6 +162,7 @@ export default function EntriesPage() {
       <div className="shell-heading">
         <div><h1>Entries</h1></div>
         <div className="panel-actions">
+          <ActionButton type="button" icon={<Plus />} onClick={() => setShowJournalDialog(true)} disabled={!canCreateJournal}>New journal entry</ActionButton>
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadEntries}>Download</ActionButton>
         </div>
       </div>
@@ -206,6 +212,16 @@ export default function EntriesPage() {
           {pagination}
         </div>
       </section>
+      {showJournalDialog && (
+        <TransactionDialog
+          type="Journal Entry"
+          onClose={() => setShowJournalDialog(false)}
+          onPosted={() => {
+            setShowJournalDialog(false);
+            setReloadToken((token) => token + 1);
+          }}
+        />
+      )}
     </>
   );
 }

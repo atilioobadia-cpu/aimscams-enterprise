@@ -1397,7 +1397,7 @@ app.MapGet("/api/accounting/cash-bank-accounts", async (HttpContext context, Cas
 
 app.MapPut("/api/accounting/cash-bank-accounts/{id:guid}", async (HttpContext context, Guid id, CashBankAccountInput input, CashBankAccountService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
@@ -1632,7 +1632,7 @@ app.MapGet("/api/accounting/tax-rates", async (HttpContext context, TaxRateServi
 
 app.MapPost("/api/accounting/tax-rates", async (HttpContext context, TaxRateInput input, TaxRateService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
     return Results.Created($"/api/accounting/tax-rates/{created.Id}", created);
@@ -1648,7 +1648,7 @@ app.MapGet("/api/accounting/settings", async (HttpContext context, AccountingSet
 
 app.MapPut("/api/accounting/settings/inter-branch-ledger", async (HttpContext context, SetInterBranchLedgerRequest input, AccountingSettingsService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     var (settings, error) = await service.SetInterBranchLedgerAsync(user.InstitutionId, input.LedgerId, cancellationToken);
     return settings is null ? Results.BadRequest(new { error }) : Results.Ok(settings);

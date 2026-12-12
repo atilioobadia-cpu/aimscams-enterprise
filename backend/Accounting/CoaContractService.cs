@@ -54,6 +54,18 @@ public sealed class CoaContractService(EnterpriseDbContext db)
                 ("Cash", "Credit", "10", CoaAccountClass.Asset))
         };
 
+    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlySet<string>>> ExactLedgerCodes =
+        new Dictionary<string, IReadOnlyDictionary<string, IReadOnlySet<string>>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["LOAN_DISBURSEMENT"] = Exact(
+                ("Principal", ["1201", "1202", "1203", "1204", "1205"]),
+                ("ManagementFee", ["4101"])),
+            ["REPAYMENT"] = Exact(
+                ("Principal", ["1201", "1202", "1203", "1204", "1205"])),
+            ["WRITE_OFF"] = Exact(
+                ("WriteOffPrincipal", ["1201", "1202", "1203", "1204", "1205"]))
+        };
+
     private static readonly IReadOnlyDictionary<string, string[]> RequiredComponents =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
@@ -150,15 +162,25 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             if (!string.Equals(role.Side, isDebit ? "Debit" : "Credit", StringComparison.Ordinal))
                 return $"{component} must be posted on the {role.Side.ToLowerInvariant()} side for {eventType}.";
 
-            var codeMatches = role.Prefix.Length >= 4
-                ? string.Equals(ledger.Code, role.Prefix, StringComparison.OrdinalIgnoreCase)
-                : ledger.Code.StartsWith(role.Prefix, StringComparison.OrdinalIgnoreCase);
+            var codeMatches = ExactLedgerCodes.TryGetValue(eventType.Trim(), out var exactComponents) &&
+                exactComponents.TryGetValue(component, out var allowedCodes)
+                    ? allowedCodes.Contains(ledger.Code.Trim())
+                    : role.Prefix.Length >= 4
+                        ? string.Equals(ledger.Code.Trim(), role.Prefix, StringComparison.OrdinalIgnoreCase)
+                        : ledger.Code.Trim().StartsWith(role.Prefix, StringComparison.OrdinalIgnoreCase);
             if (!codeMatches || !CoaGroupTypes.Matches(row.GroupType, role.AccountClass))
                 return $"{component} must use an active {role.AccountClass.ToString().ToLowerInvariant()} ledger matching the approved {role.Prefix} COA mapping.";
         }
 
         return null;
     }
+
+    private static IReadOnlyDictionary<string, IReadOnlySet<string>> Exact(
+        params (string Component, string[] Codes)[] values) =>
+        values.ToDictionary(
+            value => value.Component,
+            value => (IReadOnlySet<string>)new HashSet<string>(value.Codes, StringComparer.OrdinalIgnoreCase),
+            StringComparer.OrdinalIgnoreCase);
 
     private static IReadOnlyDictionary<string, LedgerRole> Roles(
         params (string Component, string Side, string Prefix, CoaAccountClass AccountClass)[] values) =>

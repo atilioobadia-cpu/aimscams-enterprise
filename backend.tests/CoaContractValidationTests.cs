@@ -55,6 +55,47 @@ public sealed class CoaContractValidationTests
     }
 
     [Fact]
+    public async Task Disbursement_rejects_loan_suspense_ledger_as_principal_receivable()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1206", "Assets"), new LedgerSeed("1002", "Assets"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "LOAN_DISBURSEMENT",
+            lines = new[]
+            {
+                Line(fixture, "1206", 100_000, 0, "Principal"),
+                Line(fixture, "1002", 0, 100_000, "Cash")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Disbursement_management_fee_must_use_the_fee_income_ledger()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Assets"),
+            new LedgerSeed("1002", "Assets"),
+            new LedgerSeed("4102", "Incomes"));
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/coa-contract/validate", new
+        {
+            eventType = "LOAN_DISBURSEMENT",
+            lines = new[]
+            {
+                Line(fixture, "1201", 100_000, 0, "Principal"),
+                Line(fixture, "1002", 0, 99_000, "Cash"),
+                Line(fixture, "4102", 0, 1_000, "ManagementFee")
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Repayment_requires_cash_debit_and_receivable_credit()
     {
         await using var fixture = await CreateClientAsync(
@@ -203,6 +244,68 @@ public sealed class CoaContractValidationTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Tax_rate_creation_requires_accounting_edit_permission()
+    {
+        await using var fixture = await CreateClientAsync();
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/tax-rates", new
+        {
+            name = "Test tax",
+            code = "TEST",
+            components = Array.Empty<object>()
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Tax_rate_creation_succeeds_with_accounting_edit_permission()
+    {
+        await using var fixture = await CreateClientAsync();
+        using (var scope = fixture.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var grant = await db.RoleAccessGrants.SingleAsync();
+            grant.Permission = "settings.accounting.edit";
+            await db.SaveChangesAsync();
+        }
+
+        var response = await fixture.Client.PostAsJsonAsync("/api/accounting/tax-rates", new
+        {
+            name = "Test tax",
+            code = "TEST",
+            components = Array.Empty<object>()
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cash_bank_account_update_requires_accounting_edit_permission()
+    {
+        await using var fixture = await CreateClientAsync();
+
+        var response = await fixture.Client.PutAsJsonAsync(
+            $"/api/accounting/cash-bank-accounts/{Guid.NewGuid()}",
+            new { name = "Bank", type = "bank", accountCode = "1003", accountNumber = "TEST" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Inter_branch_ledger_update_requires_accounting_edit_permission()
+    {
+        await using var fixture = await CreateClientAsync();
+
+        var response = await fixture.Client.PutAsJsonAsync("/api/accounting/settings/inter-branch-ledger", new
+        {
+            ledgerId = (Guid?)null
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     private static object Line(TestFixture fixture, string code, long debit, long credit, string component) => new
     {
         ledgerId = fixture.LedgerIds[code],
@@ -280,13 +383,24 @@ public sealed class CoaContractValidationTests
 
     private sealed record LedgerSeed(string Code, string GroupType, bool IsActive = true);
 
-    private sealed class TestFixture(
-        WebApplicationFactory<Program> app,
-        HttpClient client,
-        IReadOnlyDictionary<string, Guid> ledgerIds) : IAsyncDisposable
+    private sealed class TestFixture : IAsyncDisposable
     {
-        public HttpClient Client { get; } = client;
-        public IReadOnlyDictionary<string, Guid> LedgerIds { get; } = ledgerIds;
+        private readonly WebApplicationFactory<Program> app;
+
+        public TestFixture(
+            WebApplicationFactory<Program> app,
+            HttpClient client,
+            IReadOnlyDictionary<string, Guid> ledgerIds)
+        {
+            this.app = app;
+            App = app;
+            Client = client;
+            LedgerIds = ledgerIds;
+        }
+
+        public WebApplicationFactory<Program> App { get; }
+        public HttpClient Client { get; }
+        public IReadOnlyDictionary<string, Guid> LedgerIds { get; }
 
         public async ValueTask DisposeAsync()
         {

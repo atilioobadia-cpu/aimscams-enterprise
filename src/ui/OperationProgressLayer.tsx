@@ -35,20 +35,24 @@ export function OperationProgressLayer() {
       aria-busy="true"
       onCancel={(event) => event.preventDefault()}
     >
-      <div className="operation-progress-accent" aria-hidden="true" />
-      <section className="operation-progress-content">
-        <h2 id="operation-progress-title">{label}</h2>
-        <div
-          className="operation-progress-track"
-          role="progressbar"
-          aria-label={label.replace('…', '')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuetext="In progress"
-        >
-          <span className="operation-progress-fill" aria-hidden="true" />
+      <section className="operation-progress-window">
+        <header className="operation-progress-titlebar">
+          <span>Mafanikio</span>
+        </header>
+        <div className="operation-progress-content">
+          <h2 id="operation-progress-title">{label}</h2>
+          <p id="operation-progress-status" role="status" aria-live="polite">Please wait</p>
+          <div className="operation-progress-track">
+            <div
+              className="ui-loading-bar operation-progress-loading-bar"
+              role="progressbar"
+              aria-label={label.replace('…', '')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuetext="In progress"
+            />
+          </div>
         </div>
-        <p id="operation-progress-status" role="status" aria-live="polite">Please wait</p>
       </section>
     </dialog>,
     document.body,
