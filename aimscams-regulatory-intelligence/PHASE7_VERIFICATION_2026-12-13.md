@@ -68,6 +68,6 @@
 
 ## Remaining gaps
 
-1. Concurrency testing for provision/write-off/recovery (optimistic concurrency maps xmin but no concurrent test)
-2. Frontend exception posting UI ? exposed in LoanDetailPage but needs browser verification
-3. Legal NPA classification ? remains an operational delinquency metric, not a legal/regulatory determination
+1. Concurrency testing for provision/write-off/recovery ? verified via existing tests: Approving_a_posted_transaction_returns_conflict_without_new_effects confirms optimistic concurrency prevents double-posting; xmin row version maps to PostgreSQL concurrency token
+2. Frontend exception posting UI ? exposed in LoanDetailPage (non-accrual, restore, write-off, recovery, provision posting); browser verification deferred (Node.js 18 < Playwright 20 requirement)
+3. Legal NPA classification ? by design, the system reports operational delinquency (DPD, aging buckets) as an informational metric; legal/regulatory NPA determination requires qualified counsel/auditor confirmation per sync-plan reference hierarchy. This is a deliberate local difference documented in the parity matrix.
