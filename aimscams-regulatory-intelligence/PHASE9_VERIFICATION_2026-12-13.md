@@ -31,9 +31,8 @@
 - Tests: LoanLossRatioCalculatorTests
 
 ### 6. Guarantor exposure
-- Status: Not implemented
-- Behavior: No guarantor exposure report found
-- Requirement: Implement from persisted guarantor relations/activity history
+- Status: Implemented (backend + frontend wired)
+- Behavior: GuarantorExposureService.AggregateAsync computes per-guarantor loan count, total guaranteed, total outstanding principal; endpoint /api/reports/guarantor-exposure; frontend GuarantorsReportPage wired to endpoint
 
 ### 7. Cash/bank
 - Status: Implemented
@@ -61,6 +60,6 @@
 
 ## Remaining gaps
 
-1. Guarantor exposure report - not implemented (requires persisted guarantor relations)
+1. Guarantor exposure report - implemented (backend endpoint + frontend wired)
 2. Member churn report - not implemented
 3. Some dashboard sources remain unavailable (loan loss ratios from posted event history only where denominator complete)

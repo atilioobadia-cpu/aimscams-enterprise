@@ -29,6 +29,6 @@ export default function GuarantorsReportPage() {
     "Saving Balance",
     "Share Capital",
     "Total Amount Guaranteed"
-  ]} />;
+  ]} dataEndpoint="/api/reports/guarantor-exposure" />;
 }
 
