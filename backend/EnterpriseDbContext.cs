@@ -460,6 +460,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(policy => policy.Status).HasMaxLength(16).IsRequired();
             entity.Property(policy => policy.MemberType).HasMaxLength(24).IsRequired();
             entity.Property(policy => policy.VerificationType).HasMaxLength(64);
+            entity.Property(policy => policy.ConfigurationJson).HasColumnType("jsonb");
             entity.HasIndex(policy => new { policy.InstitutionId, policy.Code }).IsUnique();
             entity.HasIndex(policy => new { policy.InstitutionId, policy.Name }).IsUnique();
         });

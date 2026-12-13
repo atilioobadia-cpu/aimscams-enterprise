@@ -5,6 +5,8 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public sealed class PolicyContractValidatorTests
 {
+    private const string CompleteOperationalCreditPolicy = """{"terms":{"minimumLoanAmount":10,"maximumLoanAmount":1000,"tenurePeriod":"Months","minimumTenure":1,"maximumTenure":6},"interest":{"interestRate":5,"interestRateCalculationMethod":"Reducing balance","periodType":"Month"},"income":{"configureType":"Accrual","accrualInterestCalculationTerm":"Monthly"},"loanStages":[{"loanStage":"Application","defaultRole":"Loan Officer"},{"loanStage":"KYC & Documentation"},{"loanStage":"Guarantor & Collateral"},{"loanStage":"Eligibility & Credit Verification"},{"loanStage":"Fee & Payments"},{"loanStage":"Sanctions & Approval"},{"loanStage":"Disbursement"}],"accountingSetting":[{"accountType":"Loan Portfolio Account","accounts":"1201","type":"Asset"},{"accountType":"Accrued Account","accounts":"1505","type":"Asset"},{"accountType":"Income From Interest","accounts":"4001","type":"Income"},{"accountType":"Expenses Losses Written Off","accounts":"5004","type":"Expense"},{"accountType":"Overpayment Account","accounts":"2004","type":"Liability"},{"accountType":"Loan Suspense Account","accounts":"1206","type":"Asset"}]}""";
+
     [Fact]
     public void Credit_policy_code_is_trimmed_and_normalized()
     {
@@ -40,6 +42,52 @@ public sealed class PolicyContractValidatorTests
         Assert.Throws<ArgumentException>(() => CreditProductPolicyContractValidator.Normalize(input));
     }
 
+    [Theory]
+    [InlineData("""{"terms":{"maximumLoanAmount":1000}}""")]
+    [InlineData("""{"terms":{"minimumLoanAmount":10,"maximumLoanAmount":1000,"tenurePeriod":"Months","minimumTenure":12,"maximumTenure":6},"interest":{"interestRate":5,"interestRateCalculationMethod":"Reducing balance","periodType":"Month"},"income":{"configureType":"Accrual","accrualInterestCalculationTerm":"Monthly"}}""")]
+    [InlineData("""{"terms":{"minimumLoanAmount":10,"maximumLoanAmount":1000,"tenurePeriod":"Months","minimumTenure":1,"maximumTenure":6},"interest":{"interestRate":-1,"interestRateCalculationMethod":"Reducing balance","periodType":"Month"},"income":{"configureType":"Accrual","accrualInterestCalculationTerm":"Monthly"}}""")]
+    public void Operational_credit_policy_rejects_incomplete_or_inconsistent_required_terms(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var input = new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement);
+        Assert.Throws<ArgumentException>(() => CreditProductPolicyContractValidator.Normalize(input));
+    }
+
+    [Fact]
+    public void Operational_credit_policy_accepts_captured_required_fields()
+    {
+        using var document = JsonDocument.Parse(CompleteOperationalCreditPolicy);
+        var input = new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement);
+        var normalized = CreditProductPolicyContractValidator.Normalize(input);
+        Assert.NotNull(normalized.ContentJson);
+    }
+
+    [Fact]
+    public void Operational_credit_policy_rejects_missing_stage_or_accounting_contracts()
+    {
+        using var document = JsonDocument.Parse("""{"terms":{"minimumLoanAmount":10,"maximumLoanAmount":1000,"tenurePeriod":"Months","minimumTenure":1,"maximumTenure":6},"interest":{"interestRate":5,"interestRateCalculationMethod":"Reducing balance","periodType":"Month"},"income":{"configureType":"Accrual","accrualInterestCalculationTerm":"Monthly"}}""");
+        var input = new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement);
+        Assert.Throws<ArgumentException>(() => CreditProductPolicyContractValidator.Normalize(input));
+    }
+
+    [Fact]
+    public void Operational_credit_policy_accepts_all_captured_stages_and_mappings()
+    {
+        using var document = JsonDocument.Parse(CompleteOperationalCreditPolicy);
+        var input = new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement);
+        var normalized = CreditProductPolicyContractValidator.Normalize(input);
+        Assert.Equal(6, CreditProductPolicyContractValidator.GetAccountingLedgerCodes(normalized.ContentJson).Count);
+    }
+
+    [Fact]
+    public void Credit_policy_ledger_codes_are_extracted_for_institution_lookup_validation()
+    {
+        using var document = JsonDocument.Parse(CompleteOperationalCreditPolicy);
+        var values = CreditProductPolicyContractValidator.Normalize(
+            new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement));
+        Assert.Contains("1201", CreditProductPolicyContractValidator.GetAccountingLedgerCodes(values.ContentJson));
+    }
+
     [Fact]
     public void Draft_credit_policy_may_be_saved_without_configuration()
     {
@@ -63,11 +111,66 @@ public sealed class PolicyContractValidatorTests
     }
 
     [Fact]
+    public void New_membership_policy_requires_explicit_reference_required_rule_values()
+    {
+        var input = new MembershipPolicyInput("Individual", null, "Draft", "INDIVIDUAL", "Individual");
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: true));
+    }
+
+    [Fact]
     public void Membership_policy_accepts_valid_group_rules()
     {
         var input = new MembershipPolicyInput("Group", null, "Approved", "GROUP", "Group",
             MinNextOfKin: 1, MaxNextOfKin: 4, DormantDays: 365);
         MembershipPolicyContractValidator.Validate(input);
+    }
+
+    [Fact]
+    public void Group_membership_configuration_requires_captured_group_fields_and_valid_limits()
+    {
+        using var invalid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":5,"maximumNumberOfMembers":2,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");
+        var input = new MembershipPolicyInput("Group", null, "Approved", "GROUP", "Group", Configuration: invalid.RootElement);
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+
+    [Fact]
+    public void Membership_configuration_rejects_enabled_mandatory_product_without_product_and_amount()
+    {
+        using var configuration = JsonDocument.Parse("""{"enableMandatorySavings":true}""");
+        var input = new MembershipPolicyInput("Individual", null, "Approved", "INDIVIDUAL", "Individual", Configuration: configuration.RootElement);
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+
+    [Fact]
+    public void Membership_configuration_returns_only_configured_product_references()
+    {
+        using var configuration = JsonDocument.Parse("""{"enableMandatorySavings":true,"mandatorySavings":{"productId":"d9ad6a50-0342-40f5-8a01-3cf4fd488001","amount":100},"enableMandatoryShares":false}""");
+        var input = new MembershipPolicyInput("Individual", null, "Approved", "INDIVIDUAL", "Individual", Configuration: configuration.RootElement);
+        Assert.Single(MembershipPolicyContractValidator.GetMandatoryProductIds(input));
+    }
+
+    [Fact]
+    public void Group_membership_configuration_accepts_captured_fields()
+    {
+        using var valid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":2,"maximumNumberOfMembers":20,"minimumNumberOfSignatories":1,"minimumShareRequired":1000,"allowMemberInMultipleGroups":false},"allowMinors":false,"fees":[]}""");
+        var input = new MembershipPolicyInput("Group", null, "Approved", "GROUP", "Group", Configuration: valid.RootElement);
+        Assert.NotNull(MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+
+    [Fact]
+    public void Group_membership_configuration_rejects_fractional_member_counts()
+    {
+        using var configuration = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":2.5,"maximumNumberOfMembers":20,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");
+        var input = new MembershipPolicyInput("Group", null, "Draft", "GROUP", "Group", Configuration: configuration.RootElement);
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+
+    [Fact]
+    public void Membership_configuration_rejects_non_boolean_flags()
+    {
+        using var configuration = JsonDocument.Parse("""{"allowMinors":"yes","fees":[]}""");
+        var input = new MembershipPolicyInput("Individual", null, "Draft", "INDIVIDUAL", "Individual", Configuration: configuration.RootElement);
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
     }
 
     [Fact]

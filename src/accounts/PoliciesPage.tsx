@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Save, Search, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
 import {
   CREDIT_APPROVAL_SECTION,
+  CREDIT_BASIC_FIELDS,
   CREDIT_EDIT_SECTIONS,
   CREDIT_VIEW_SECTIONS,
   cloneContent,
@@ -36,12 +37,13 @@ type MembershipPolicy = {
   id: string; code: string; name: string; description: string | null; status: PolicyStatus; memberType: 'Individual' | 'Group';
   isSavings: boolean; isShares: boolean; isFees: boolean; isMemberActivation: boolean; selfOnboardingPolicy: boolean;
   minNextOfKin: number; maxNextOfKin: number; dormantDays: number; allowWithdraw: boolean; autoActiveUponDeposit: boolean;
-  enableMemberVerification: boolean; verificationType: string | null; updatedAt: string;
+  enableMemberVerification: boolean; verificationType: string | null; configuration: Record<string, unknown> | null; updatedAt: string;
 };
 type CreditPolicy = { id: string; code: string; name: string; description: string | null; status: PolicyStatus; content: Record<string, unknown> | null };
 type SystemUserView = { id: string; email: string; fullName: string | null; isActive: boolean };
 type ChargeLookupView = { chargeName: string; chargeFeeType?: string | null };
 type LedgerLookupView = { name: string; code: string };
+type SavingsProductView = { id: string; name: string; type: string };
 type PolicyLookupOptions = Partial<Record<PolicyLookup, SearchableOption[]>>;
 type Holiday = { id: string; name: string; holidayDate: string; branchId: string | null };
 type Branch = { id: string; name: string };
@@ -88,7 +90,7 @@ function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: Membership
 ]}]} /></div>
       <div className="policy-detail-grid">
         <article><h4>Member Activation</h4><DetailSections sections={[{ title: 'Member Activation', fields: [
-  { label: 'Enable Member Verification Required', value: bool(policy.isMemberActivation || policy.enableMemberVerification) },
+  { label: 'Enable Member Verification Required', value: bool(policy.enableMemberVerification) },
   { label: 'Verification Type', value: policy.verificationType || 'N/A' },
 ]}]} /></article>
         <article><h4>Member Dormancy</h4><DetailSections sections={[{ title: 'Member Dormancy', fields: [
@@ -101,6 +103,25 @@ function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: Membership
   { label: 'Maximum Next of Kin', value: policy.maxNextOfKin },
 ]}]} /></article>
       </div>
+      {policy.configuration && <article className="policy-membership-configuration"><h4>Additional Policy Configuration</h4><DetailSections sections={[{ title: 'Saved policy settings', fields: [
+        { label: 'Allow Minors', value: policy.configuration.allowMinors === true ? 'Yes' : 'No' },
+        { label: 'Mandatory Savings', value: policy.configuration.enableMandatorySavings === true ? 'Yes' : 'No' },
+        { label: 'Mandatory Savings Product', value: isRecord(policy.configuration.mandatorySavings) ? String(policy.configuration.mandatorySavings.productName ?? 'N/A') : 'N/A' },
+        { label: 'Mandatory Savings Amount', value: isRecord(policy.configuration.mandatorySavings) ? String(policy.configuration.mandatorySavings.amount ?? 'N/A') : 'N/A' },
+        { label: 'Mandatory Shares', value: policy.configuration.enableMandatoryShares === true ? 'Yes' : 'No' },
+        { label: 'Mandatory Shares Product', value: isRecord(policy.configuration.mandatoryShares) ? String(policy.configuration.mandatoryShares.productName ?? 'N/A') : 'N/A' },
+        { label: 'Mandatory Shares Amount', value: isRecord(policy.configuration.mandatoryShares) ? String(policy.configuration.mandatoryShares.amount ?? 'N/A') : 'N/A' },
+        { label: 'Allow Deactivate or Exit', value: policy.configuration.allowDeactivateOrExit === true ? 'Yes' : 'No' },
+        { label: 'Credit Product Mapping', value: policy.configuration.enableCreditProductMapping === true ? 'Enabled' : 'Disabled' },
+      ]}]} />{isRecord(policy.configuration.groupSettings) && <DetailSections sections={[{ title: 'Group Settings', fields: [
+        { label: 'Group Type', value: String(policy.configuration.groupSettings.groupType ?? 'N/A') },
+        { label: 'Minimum Members', value: String(policy.configuration.groupSettings.minimumNumberOfMembers ?? 'N/A') },
+        { label: 'Maximum Members', value: String(policy.configuration.groupSettings.maximumNumberOfMembers ?? 'N/A') },
+        { label: 'Minimum Signatories', value: String(policy.configuration.groupSettings.minimumNumberOfSignatories ?? 'N/A') },
+        { label: 'Minimum Share Required', value: String(policy.configuration.groupSettings.minimumShareRequired ?? 'N/A') },
+        { label: 'Allow Member In Multiple Groups', value: policy.configuration.groupSettings.allowMemberInMultipleGroups === true ? 'Yes' : 'No' },
+      ]}]} />}</article>}
+      {policy.configuration && Array.isArray(policy.configuration.fees) && <section className="policy-membership-fees"><h4>Membership Policy Fees</h4><div className="policy-table-scroll"><table className="data-grid"><thead><tr><th>Fee Type</th><th>Charges Type</th><th>Amount</th><th>Auto Debit</th><th>Apply To Migrated Members</th></tr></thead><tbody>{policy.configuration.fees.filter(isRecord).length === 0 ? <tr><td className="grid-empty" colSpan={5}>No membership fees configured.</td></tr> : policy.configuration.fees.filter(isRecord).map((fee, index) => <tr key={'membership-detail-fee-' + index}><td>{String(fee.feeType ?? 'N/A')}</td><td>{String(fee.chargesType ?? 'N/A')}</td><td>{String(fee.amount ?? 'N/A')}</td><td>{fee.autoDebit === true ? 'Yes' : 'No'}</td><td>{fee.applyToMigratedMembers === true ? 'Yes' : 'No'}</td></tr>)}</tbody></table></div></section>}
       <article className="policy-approval-state"><h4>Approval Status Timeline</h4><label>Board Member<select disabled aria-label="Board Member"><option>No approver assigned</option></select></label></article>
       <article className="policy-approval-list"><h4>Membership Policy Approval List</h4><div className="policy-table-scroll"><table className="data-grid"><thead><tr><th>Assigned To User</th><th>Policy Approval Status</th><th>Comment</th><th>Action Date</th><th>Actions</th></tr></thead><tbody><tr><td className="grid-empty" colSpan={5} role="status">Approval assignments are not configured for this policy.</td></tr></tbody></table></div></article>
       <article className="policy-auto-debit"><h4>Auto Debit Rules</h4><div className="policy-table-scroll"><table className="data-grid"><thead><tr><th>Rule</th><th>Product/Charge Name</th><th>Source Product</th><th>Trigger Events</th><th>Requires Consent</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td className="grid-empty" colSpan={7} role="status">No auto debit rules saved.</td></tr></tbody></table></div></article>
@@ -150,7 +171,7 @@ function usePolicyLookupOptions() {
       const next: PolicyLookupOptions = {};
       const failed: string[] = [];
       if (usersResult.status === 'fulfilled') {
-        next.user = uniqueLookupOptions(usersResult.value.map((user) => ({
+        next.user = uniqueLookupOptions(usersResult.value.filter((user) => user.isActive).map((user) => ({
           value: user.email,
           label: user.fullName ? `${user.fullName} (${user.email})` : user.email,
         })));
@@ -215,25 +236,42 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
   const [isSavings, setIsSavings] = useState(policy?.isSavings ?? false);
   const [isShares, setIsShares] = useState(policy?.isShares ?? false);
   const [isFees, setIsFees] = useState(policy?.isFees ?? false);
-  const [activation, setActivation] = useState(policy?.isMemberActivation ?? true);
+  const [verificationRequired, setVerificationRequired] = useState(policy?.enableMemberVerification ?? false);
+  const [verificationType, setVerificationType] = useState(policy?.verificationType ?? '');
   const [selfOnboarding, setSelfOnboarding] = useState(policy?.selfOnboardingPolicy ?? false);
   const [minKin, setMinKin] = useState(String(policy?.minNextOfKin ?? 1));
   const [maxKin, setMaxKin] = useState(String(policy?.maxNextOfKin ?? 4));
   const [dormantDays, setDormantDays] = useState(String(policy?.dormantDays ?? 365));
   const [allowWithdraw, setAllowWithdraw] = useState(policy?.allowWithdraw ?? true);
   const [autoActive, setAutoActive] = useState(policy?.autoActiveUponDeposit ?? true);
+  const [configuration, setConfiguration] = useState<JsonRecord>(() => cloneContent(policy?.configuration));
+  const [savingsProducts, setSavingsProducts] = useState<SavingsProductView[]>([]);
+  const [productLookupError, setProductLookupError] = useState('');
+  const mandatorySavings = isRecord(configuration.mandatorySavings) ? configuration.mandatorySavings : {};
+  const mandatoryShares = isRecord(configuration.mandatoryShares) ? configuration.mandatoryShares : {};
+  const groupSettings = isRecord(configuration.groupSettings) ? configuration.groupSettings : {};
+  const feeRows = Array.isArray(configuration.fees) ? configuration.fees.filter(isRecord) : [];
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => { dialogRef.current?.showModal(); return () => dialogRef.current?.close(); }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    void apiGet<SavingsProductView[]>('/api/settings/savings-products', controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setSavingsProducts(rows); })
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) setProductLookupError(isApiError(failure) ? failure.message : 'Could not load savings and share products.');
+      });
+    return () => controller.abort();
+  }, []);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError('');
     try {
       const body = {
         name: name.trim(), description: description.trim() || null, status, memberType,
-        isSavings, isShares, isFees, isMemberActivation: activation, selfOnboardingPolicy: selfOnboarding,
+        isSavings, isShares, isFees, isMemberActivation: policy?.isMemberActivation ?? false, selfOnboardingPolicy: memberType === 'Individual' ? selfOnboarding : false,
         minNextOfKin: Number(minKin), maxNextOfKin: Number(maxKin), dormantDays: Number(dormantDays),
-        allowWithdraw, autoActiveUponDeposit: autoActive, enableMemberVerification: activation,
+        allowWithdraw, autoActiveUponDeposit: autoActive, enableMemberVerification: verificationRequired, verificationType: verificationRequired ? verificationType.trim() : null, configuration,
       };
       await apiSend(policy ? 'PUT' : 'POST', policy ? `/api/settings/membership-policies/${policy.id}` : '/api/settings/membership-policies', body);
       onSaved(); onClose();
@@ -251,27 +289,54 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
         <label className="policy-field-wide"><span>Description</span><textarea name="membershipPolicyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       </div></section>
       <section className="policy-form-section"><h3>Membership Rules</h3><div className="policy-form-grid">
-        <label><span>Minimum Next of Kin</span><input type="number" name="minimumNextOfKin" min="0" max="20" value={minKin} onChange={(event) => setMinKin(event.target.value)} /></label>
-        <label><span>Maximum Next of Kin</span><input type="number" name="maximumNextOfKin" min="0" max="20" value={maxKin} onChange={(event) => setMaxKin(event.target.value)} /></label>
-        <label><span>Dormant Days</span><input type="number" name="dormantDays" min="0" max="36500" value={dormantDays} onChange={(event) => setDormantDays(event.target.value)} /></label>
+        <label><span>Minimum Next of Kin <span className="required-marker" aria-hidden="true">*</span></span><input type="number" name="minimumNextOfKin" min="0" max="20" required value={minKin} onChange={(event) => setMinKin(event.target.value)} /></label>
+        <label><span>Maximum Next of Kin <span className="required-marker" aria-hidden="true">*</span></span><input type="number" name="maximumNextOfKin" min="0" max="20" required value={maxKin} onChange={(event) => setMaxKin(event.target.value)} /></label>
+        <label><span>Dormant Days <span className="required-marker" aria-hidden="true">*</span></span><input type="number" name="dormantDays" min="0" max="36500" required value={dormantDays} onChange={(event) => setDormantDays(event.target.value)} /></label>
       </div><div className="policy-check-grid">
         <label><input type="checkbox" name="isSavings" checked={isSavings} onChange={(event) => setIsSavings(event.target.checked)} />Is Savings</label>
         <label><input type="checkbox" name="isShares" checked={isShares} onChange={(event) => setIsShares(event.target.checked)} />Is Shares</label>
         <label><input type="checkbox" name="isFees" checked={isFees} onChange={(event) => setIsFees(event.target.checked)} />Is Fees</label>
-        <label><input type="checkbox" name="isMemberActivation" checked={activation} onChange={(event) => setActivation(event.target.checked)} />Is Member Activation</label>
-        <label><input type="checkbox" name="selfOnboarding" checked={selfOnboarding} onChange={(event) => setSelfOnboarding(event.target.checked)} />Self Onboarding Policy</label>
+        {memberType === 'Individual' && <label><input type="checkbox" name="selfOnboarding" checked={selfOnboarding} onChange={(event) => setSelfOnboarding(event.target.checked)} />Self Onboarding Policy</label>}
         <label><input type="checkbox" name="allowWithdraw" checked={allowWithdraw} onChange={(event) => setAllowWithdraw(event.target.checked)} />Allow Withdraw</label>
         <label><input type="checkbox" name="autoActiveUponDeposit" checked={autoActive} onChange={(event) => setAutoActive(event.target.checked)} />Auto Active Upon Deposit</label>
       </div></section>
       {memberType === 'Group' && <section className="policy-form-section"><h3>Group Settings</h3><div className="policy-form-grid">
-        {['Group Type', 'Minimum Number of Members', 'Maximum Number of Members', 'Minimum Number of Signatories', 'Minimum Share Required'].map((label) => <label key={label}><span>{label}</span><input name={`groupSetting-${label.replace(/\s+/g, '-')}`} disabled placeholder="Not set" /></label>)}
-      </div><label className="policy-unavailable-toggle"><input type="checkbox" name="allowMultipleGroups" disabled />Allow Member In Multiple Groups</label></section>}
-      <section className="policy-form-section"><h3>Allow Minors</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="allowMinors" disabled />Allow Minors</label></section>
-      <section className="policy-form-section"><h3>Mandatory Savings</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableMandatorySavings" disabled />Enable Mandatory Savings</label></section>
-      <section className="policy-form-section"><h3>Mandatory Shares</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableMandatoryShares" disabled />Enable Mandatory Shares</label></section>
-      <section className="policy-form-section"><h3>Membership Policy Fees</h3><ActionButton type="button" icon={<Plus />} className="button-secondary" disabled>Add Fee</ActionButton></section>
-      <section className="policy-form-section"><h3>Member Activation</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="allowDeactivateOrExit" disabled />Allow Deactivate or Exit</label></section>
-      <section className="policy-form-section"><h3>Mandatory Credit Products</h3><label className="policy-unavailable-toggle"><input type="checkbox" name="enableCreditProductMapping" disabled />Enable Credit Product Mapping</label></section>
+        <label><span>Group Type <span className="required-marker" aria-hidden="true">*</span></span><input required maxLength={64} value={String(groupSettings.groupType ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), groupType: event.target.value } }))} /></label>
+        <label><span>Minimum Number of Members <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" required value={String(groupSettings.minimumNumberOfMembers ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), minimumNumberOfMembers: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
+        <label><span>Maximum Number of Members <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" required value={String(groupSettings.maximumNumberOfMembers ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), maximumNumberOfMembers: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
+        <label><span>Minimum Number of Signatories <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" required value={String(groupSettings.minimumNumberOfSignatories ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), minimumNumberOfSignatories: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
+        <label><span>Minimum Share Required <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" step="0.01" required value={String(groupSettings.minimumShareRequired ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), minimumShareRequired: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
+      </div><label className="policy-unavailable-toggle"><input type="checkbox" checked={groupSettings.allowMemberInMultipleGroups === true} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), allowMemberInMultipleGroups: event.target.checked } }))} />Allow Member In Multiple Groups</label></section>}
+      <section className="policy-form-section"><h3>Allow Minors</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.allowMinors === true} onChange={(event) => setConfiguration((current) => ({ ...current, allowMinors: event.target.checked }))} />Allow Minors</label></section>
+      <section className="policy-form-section"><h3>Mandatory Savings</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.enableMandatorySavings === true} onChange={(event) => setConfiguration((current) => ({ ...current, enableMandatorySavings: event.target.checked }))} />Enable Mandatory Savings</label>
+        {configuration.enableMandatorySavings === true && <div className="policy-form-grid">
+          {productLookupError && <p className="form-error" role="alert">{productLookupError}</p>}
+          <div className="policy-field"><SearchableSelect aria-label="Mandatory savings product" options={savingsProducts.map((product) => ({ value: product.id, label: product.name + ' (' + product.type + ')' }))} value={String(mandatorySavings.productId ?? '')} fallbackLabel={String(mandatorySavings.productName ?? '')} filterOnly={savingsProducts.length === 0} emptyMessage="No savings products available" onChange={(value) => { const product = savingsProducts.find((row) => row.id === value); setConfiguration((current) => ({ ...current, mandatorySavings: { ...(isRecord(current.mandatorySavings) ? current.mandatorySavings : {}), productId: value, productName: product?.name ?? '' } })); }} /></div>
+          <label><span>Mandatory Savings Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" step="0.01" required value={String(mandatorySavings.amount ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, mandatorySavings: { ...(isRecord(current.mandatorySavings) ? current.mandatorySavings : {}), amount: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
+        </div>}
+      </section>
+      <section className="policy-form-section"><h3>Mandatory Shares</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.enableMandatoryShares === true} onChange={(event) => setConfiguration((current) => ({ ...current, enableMandatoryShares: event.target.checked }))} />Enable Mandatory Shares</label>
+        {configuration.enableMandatoryShares === true && <div className="policy-form-grid">
+          {productLookupError && <p className="form-error" role="alert">{productLookupError}</p>}
+          <div className="policy-field"><SearchableSelect aria-label="Mandatory shares product" options={savingsProducts.map((product) => ({ value: product.id, label: product.name + ' (' + product.type + ')' }))} value={String(mandatoryShares.productId ?? '')} fallbackLabel={String(mandatoryShares.productName ?? '')} filterOnly={savingsProducts.length === 0} emptyMessage="No savings or share products available" onChange={(value) => { const product = savingsProducts.find((row) => row.id === value); setConfiguration((current) => ({ ...current, mandatoryShares: { ...(isRecord(current.mandatoryShares) ? current.mandatoryShares : {}), productId: value, productName: product?.name ?? '' } })); }} /></div>
+          <label><span>Mandatory Shares Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min="0" step="0.01" required value={String(mandatoryShares.amount ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, mandatoryShares: { ...(isRecord(current.mandatoryShares) ? current.mandatoryShares : {}), amount: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
+        </div>}
+      </section>
+      <section className="policy-form-section"><h3>Membership Policy Fees</h3>
+        <div className="policy-row-editor-wrap"><div className="policy-table-scroll"><table className="data-grid policy-row-editor"><thead><tr><th>Fee Type</th><th>Charges Type</th><th>Amount</th><th>Auto Debit</th><th>Apply To Migrated Members</th><th>Actions</th></tr></thead><tbody>
+          {feeRows.length === 0 ? <tr><td className="grid-empty" colSpan={6}>No membership fees configured.</td></tr> : feeRows.map((row, index) => <tr key={'membership-fee-' + index}>
+            <td><input aria-label={'Fee type row ' + (index + 1)} required value={String(row.feeType ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, fees: feeRows.map((item, rowIndex) => rowIndex === index ? { ...item, feeType: event.target.value } : item) }))} /></td>
+            <td><input aria-label={'Charges type row ' + (index + 1)} required value={String(row.chargesType ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, fees: feeRows.map((item, rowIndex) => rowIndex === index ? { ...item, chargesType: event.target.value } : item) }))} /></td>
+            <td><input aria-label={'Amount row ' + (index + 1)} type="number" min="0" step="0.01" required value={String(row.amount ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, fees: feeRows.map((item, rowIndex) => rowIndex === index ? { ...item, amount: event.target.value === '' ? '' : Number(event.target.value) } : item) }))} /></td>
+            <td><input aria-label={'Auto debit row ' + (index + 1)} type="checkbox" checked={row.autoDebit === true} onChange={(event) => setConfiguration((current) => ({ ...current, fees: feeRows.map((item, rowIndex) => rowIndex === index ? { ...item, autoDebit: event.target.checked } : item) }))} /></td>
+            <td><input aria-label={'Apply to migrated members row ' + (index + 1)} type="checkbox" checked={row.applyToMigratedMembers === true} onChange={(event) => setConfiguration((current) => ({ ...current, fees: feeRows.map((item, rowIndex) => rowIndex === index ? { ...item, applyToMigratedMembers: event.target.checked } : item) }))} /></td>
+            <td><button type="button" className="policy-row-remove" aria-label={'Remove fee row ' + (index + 1)} onClick={() => setConfiguration((current) => ({ ...current, fees: feeRows.filter((_, rowIndex) => rowIndex !== index) }))}><X size={15} /></button></td>
+          </tr>)}
+        </tbody></table></div>
+        <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => setConfiguration((current) => ({ ...current, fees: [...feeRows, { feeType: '', chargesType: '', amount: '', autoDebit: false, applyToMigratedMembers: false }] }))}>Add Fee</ActionButton></div>
+      </section>
+      <section className="policy-form-section"><h3>Member Activation</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={verificationRequired} onChange={(event) => setVerificationRequired(event.target.checked)} />Enable Member Verification Required</label>{verificationRequired && <label><span>Verification Type <span className="required-marker" aria-hidden="true">*</span></span><input required maxLength={64} value={verificationType} onChange={(event) => setVerificationType(event.target.value)} /></label>}<label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.allowDeactivateOrExit === true} onChange={(event) => setConfiguration((current) => ({ ...current, allowDeactivateOrExit: event.target.checked }))} />Allow Deactivate or Exit</label></section>
+      <section className="policy-form-section"><h3>Mandatory Credit Products</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.enableCreditProductMapping === true} onChange={(event) => setConfiguration((current) => ({ ...current, enableCreditProductMapping: event.target.checked }))} />Enable Credit Product Mapping</label></section>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
     </form>
@@ -287,13 +352,13 @@ function CreditFieldControl({ field, value, onChange, lookupOptions }: { field: 
   if (field.kind === 'boolean') {
     const selected = value === true ? 'Yes' : value === false ? 'No' : '';
     return <FormPopupSelect
-      label={field.label}
+      label={field.required ? field.label + ' *' : field.label}
       value={selected}
       options={[{ value: '', label: 'Not set' }, { value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }]}
       onChange={(next) => onChange(next === '' ? undefined : next === 'Yes')}
     />;
   }
-  return <label className="policy-field"><span>{field.label}</span><input type="text" name={field.key} value={textValue} onChange={(event) => onChange(event.target.value)} /></label>;
+  return <label className="policy-field"><span>{field.label}{field.required && <span className="required-marker" aria-hidden="true"> *</span>}</span><input type={field.kind === 'number' ? 'number' : 'text'} step={field.kind === 'number' ? 'any' : undefined} required={field.required} name={field.key} value={textValue} onChange={(event) => onChange(field.kind === 'number' ? (event.target.value === '' ? undefined : Number(event.target.value)) : event.target.value)} /></label>;
 }
 
 function CreditTableEditor({ section, rows, onChange, lookupOptions }: { section: PolicySection; rows: JsonRecord[]; onChange: (rows: JsonRecord[]) => void; lookupOptions: PolicyLookupOptions }) {
@@ -319,11 +384,21 @@ function CreditTableEditor({ section, rows, onChange, lookupOptions }: { section
     onChange([...rows, {}]);
   }
   function cellValue(row: JsonRecord, key: string) {
-    return typeof row[key] === 'string' || typeof row[key] === 'number' ? String(row[key]) : '';
+    return typeof row[key] === 'string' || typeof row[key] === 'number' || typeof row[key] === 'boolean' ? String(row[key]) : '';
   }
   function renderCell(row: JsonRecord, column: PolicyColumn, index: number) {
     const current = cellValue(row, column.key);
     const ariaLabel = `${column.label}, row ${index + 1}`;
+    if (column.options) {
+      return <select className="policy-inline-select" aria-label={ariaLabel} name={section.value + '.' + column.key + '.' + (index + 1)} value={current} onChange={(event) => updateCell(index, column.key, event.target.value)}>
+        <option value="">Select {column.label}</option>{column.options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>;
+    }
+    if (column.kind === 'boolean') {
+      return <select className="policy-inline-select" aria-label={ariaLabel} name={section.value + '.' + column.key + '.' + (index + 1)} value={current} onChange={(event) => onChange(rows.map((row, rowIndex) => rowIndex === index ? { ...row, [column.key]: event.target.value === '' ? null : event.target.value === 'true' } : row))}>
+        <option value="">Not set</option><option value="true">Yes</option><option value="false">No</option>
+      </select>;
+    }
     if (column.lookup) {
       const options = lookupOptions[column.lookup] ?? [];
       return <SearchableSelect
@@ -421,6 +496,7 @@ function CreditPolicyDialog({ policy, onClose, onSaved }: { policy: CreditPolicy
         <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <FormPopupSelect label="Status *" value={status} options={['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))} onChange={(value) => setStatus(value as PolicyStatus)} />
         <label className="policy-field-wide"><span>Description</span><textarea name="policyDescription" maxLength={512} rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+        {CREDIT_BASIC_FIELDS.map((field) => <CreditFieldControl key={field.key} field={field} value={readField(content, field)} lookupOptions={lookups.options} onChange={(value) => changeField(field, value)} />)}
       </div></section>
       <section className="policy-form-section"><h3>Policy configuration</h3>
         <PageTabs idPrefix="credit-policy-editor" ariaLabel="Credit policy configuration sections" options={CREDIT_EDIT_SECTIONS.map((item) => ({ value: item.value, label: item.label }))} value={section} onChange={setSection} />

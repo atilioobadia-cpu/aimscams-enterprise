@@ -152,7 +152,7 @@ All 5 products have:
 - InterestRatePeriod: Month (just set) ?
 - GracePeriod: 0 ?
 - InterestOnGracePeriod: false ?
-- ConfigureType: (need to verify) 
+- ConfigureType: (need to verify)
 - AccrualInterestCalculationTerm: (need to verify)
 - FixedYearlyInterest: (need to verify)
 - RecalculateInterestOnAccrual: false ?
@@ -240,3 +240,20 @@ This section supersedes the earlier statement in this report that the full backe
 ### Current gate decision
 
 Phase 2 remains **OPEN**. The earlier backend-suite and bundler verification blockers are resolved. The remaining blockers are evidence and scope: obtain/capture the missing policy contract details and verify the institution's legal/regulatory profile; then complete policy domain validation, UI/backend contract wiring, and focused supported/unsupported policy tests. No new regulatory status, policy values, or product configuration was fabricated in this pass.
+
+
+## Policy implementation follow-up (2026-12-13)
+
+- Credit Product Policy editor now exposes the fields observed in the captured Edit screens across Basic Details, Terms, Settings, Repayment, Interest, Income and Quick Loan. Numeric controls remain numeric; explicitly required fields are marked and constrained by browser form validation. Existing JSON aliases are retained so legacy values continue to display.
+- The backend now rejects Approved/Active credit policies unless the captured required fields are present and correctly typed: minimum/maximum amount, tenure period and bounds, interest rate/method/period, and income configuration/accrual term. It rejects negative amount/tenure/rate values and minimum values greater than their maximums. Draft policies remain saveable without a completed operational configuration.
+- Focused policy validator tests: **19 passed, 0 failed**. The first test attempts exposed two implementation defects (the validator edit had not been written, then missing JSON paths raised an exception); both were corrected before the passing run.
+- Frontend typecheck and Vite production build were verified earlier in this pass after the editor-field changes. The browser page on port 5174 currently returns a session-check failure, so a live signed-in editor review could not be completed. No form was saved.
+- No live API restart, policy/configuration data change, schema change, or database mutation was made.
+
+### Still open
+
+- This validation covers only required scalar fields directly evidenced by the current captures. It does not validate all conditional fields, charge/stage/accounting row structures, lookup option domains, approval transitions, or institution-specific ledger choices.
+- The Membership Policy editor still has captured sections whose persistence/control details are incomplete. The capture corpus also lacks the dedicated Add New Credit Product Policy flow and several conditional/domain details.
+- The institution's actual legal form, licence, regulatory tier and supervisor remain unsupported by evidence. Mainland Tanzania and Tier 3 SACCOS remain the approved design scope/target only; tier-specific behavior remains fail-closed.
+
+Phase 2 therefore remains **OPEN**. The backend gate is stronger and the captured required credit-policy fields are now enforced, but this is a partial closure of the product/policy implementation gap, not an assertion that every policy behavior or regulatory condition is complete.

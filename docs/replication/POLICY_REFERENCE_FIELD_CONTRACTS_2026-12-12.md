@@ -66,3 +66,8 @@ Detail tabs additionally name Terms, Settings, Interest, Repayments, Guarantors 
 ## Existing AIMSCAMS gap mapped to evidence
 
 Membership Policy persists legacy basic fields but not all Group Settings, minor eligibility, mandatory product choices/amounts, fee rows, exit behavior, or credit-product mappings. Credit Product Policy persists a JSON object, while its editor does not expose/validate every captured section and its backend checks only basic JSON shape/status. Reference evidence is now catalogued; remaining work is implementation and focused tests using real institution lookups and leaving unverified rule values unset.
+
+
+## Implementation status update (2026-12-13)
+
+The Credit Product Policy editor now renders the captured scalar fields in Basic Details, Terms, Settings, Repayment, Interest, Income and Quick Loan. Approved/Active saves are server-validated for the visible required scalar fields, numeric types, nonnegative amount/tenure/rate and minimum/maximum ordering. This does not close the unverified domain items above: conditional controls, enum values, all Loan Stage tab bodies, charge/accounting row semantics, and institution-specific GL mappings remain unverified. The Membership Policy create form still does not persist or expose every captured section; its full field contract remains open.

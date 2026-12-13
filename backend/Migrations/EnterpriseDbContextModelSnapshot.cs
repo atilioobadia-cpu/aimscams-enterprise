@@ -3464,6 +3464,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<bool>("AutoActiveUponDeposit")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("ConfigurationJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(64)

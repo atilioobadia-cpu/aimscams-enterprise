@@ -1,5 +1,5 @@
 export type JsonRecord = Record<string, unknown>;
-export type PolicyFieldKind = 'text' | 'boolean';
+export type PolicyFieldKind = 'text' | 'number' | 'boolean';
 export type PolicyLookup = 'user' | 'role' | 'charge' | 'ledger';
 
 export type PolicyField = {
@@ -8,9 +8,10 @@ export type PolicyField = {
   paths: string[];
   kind?: PolicyFieldKind;
   lookup?: PolicyLookup;
+  required?: boolean;
 };
 
-export type PolicyColumn = { key: string; label: string; lookup?: PolicyLookup };
+export type PolicyColumn = { key: string; label: string; lookup?: PolicyLookup; options?: string[]; kind?: PolicyFieldKind };
 export type PolicyTable = { paths: string[]; columns: PolicyColumn[] };
 
 export type PolicySection = {
@@ -35,63 +36,71 @@ function aliases(section: string, key: string, extra: string[] = []): string[] {
   ];
 }
 
-function field(label: string, key: string, section: string, kind: PolicyFieldKind = 'text', extra: string[] = []): PolicyField {
-  return { label, key, paths: aliases(section, key, extra), kind };
+function field(label: string, key: string, section: string, kind: PolicyFieldKind = 'text', extra: string[] = [], required = false): PolicyField {
+  return { label, key, paths: aliases(section, key, extra), kind, required };
 }
 
+export const CREDIT_BASIC_FIELDS: PolicyField[] = [
+  field('Active', 'active', 'basicDetails', 'boolean'),
+  field('Loan Type', 'loanType', 'basicDetails'),
+];
+
 const termsFields: PolicyField[] = [
-  field('Minimum Loan Amount (TZS)', 'minimumLoanAmount', 'terms'),
-  field('Maximum Loan Amount (TZS)', 'maximumLoanAmount', 'terms'),
-  field('Tenure Period', 'tenurePeriod', 'terms'),
-  field('Grace Period', 'gracePeriod', 'terms'),
+  field('Minimum Loan Amount (TZS)', 'minimumLoanAmount', 'terms', 'number', [], true),
+  field('Maximum Loan Amount (TZS)', 'maximumLoanAmount', 'terms', 'number', [], true),
+  field('Tenure Period', 'tenurePeriod', 'terms', 'text', [], true),
+  field('Allow Frequency Override', 'allowFrequencyOverride', 'terms', 'boolean'),
+  field('Minimum Tenure', 'minimumTenure', 'terms', 'number', [], true),
+  field('Maximum Tenure', 'maximumTenure', 'terms', 'number', [], true),
+  field('Grace Period', 'gracePeriod', 'terms', 'number'),
   field('Interest On Grace Period', 'interestOnGracePeriod', 'terms', 'boolean'),
-  field('Multiplier On Savings', 'multiplierOnSavings', 'terms'),
-  field('Multiplier On Shares', 'multiplierOnShares', 'terms'),
+  field('Multiplier On Savings', 'multiplierOnSavingsEnabled', 'terms', 'boolean'),
+  field('Multiplier On Savings Amount', 'multiplierOnSavings', 'terms', 'number'),
+  field('Multiplier On Shares', 'multiplierOnSharesEnabled', 'terms', 'boolean'),
+  field('Multiplier On Shares Amount', 'multiplierOnShares', 'terms', 'number'),
 ];
 
 const settingsFields: PolicyField[] = [
-  field('Loan Type', 'loanType', 'settings'),
-  field('Before Due Date Notification Days', 'beforeDueDateNotificationDays', 'settings'),
-  field('Number of Grace Period Before Moving Into Arrear', 'gracePeriodBeforeArrear', 'settings', 'text', [
+  field('Before Due Date Notification Days', 'beforeDueDateNotificationDays', 'settings', 'number'),
+  field('Number of Grace Period Before Moving Into Arrear', 'gracePeriodBeforeArrear', 'settings', 'number', [
     'numberOfGracePeriodBeforeMovingIntoArrear',
     'settings.numberOfGracePeriodBeforeMovingIntoArrear',
   ]),
-  field('Over Due Date Notification Days', 'overDueDateNotificationDays', 'settings'),
-  field('Number Of Days Before Becoming NPA', 'daysBeforeBecomingNpa', 'settings', 'text', [
+  field('Over Due Date Notification Days', 'overDueDateNotificationDays', 'settings', 'number'),
+  field('Number Of Days Before Becoming NPA', 'daysBeforeBecomingNpa', 'settings', 'number', [
     'numberOfDaysBeforeBecomingNpa',
     'settings.numberOfDaysBeforeBecomingNpa',
   ]),
-  field('After Default Notification Days', 'afterDefaultNotificationDays', 'settings'),
-  field('Loan Provisioning', 'loanProvisioning', 'settings'),
+  field('After Default Notification Days', 'afterDefaultNotificationDays', 'settings', 'number'),
+  field('Provisioning Name', 'provisioningName', 'settings', 'text', ['loanProvisioning', 'settings.loanProvisioning']),
   field('Enable Multiple Disbursements (Loan Tranche)', 'enableMultipleDisbursements', 'settings', 'boolean', [
     'enableMultipleDisbursementsLoanTranche',
   ]),
-  field('Enable Multiple Loans', 'enableMultipleLoans', 'settings', 'boolean'),
-  field('Enable Multiple Loan Applications', 'enableMultipleLoanApplications', 'settings', 'boolean'),
-  field('Quick Loan', 'quickLoan', 'settings', 'boolean'),
-  field('External Credits', 'externalCredits', 'settings', 'boolean'),
   field('Exclude holidays on arrears', 'excludeHolidaysOnArrears', 'settings', 'boolean'),
+  field('Enable Multiple Loans', 'enableMultipleLoans', 'settings', 'boolean'),
 ];
 
 const interestFields: PolicyField[] = [
-  field('Interest Rate', 'interestRate', 'interest'),
-  field('Interest Rate Calculation Method', 'interestRateCalculationMethod', 'interest'),
+  field('Interest Rate (%)', 'interestRate', 'interest', 'number', [], true),
+  field('Interest Rate Calculation Method', 'interestRateCalculationMethod', 'interest', 'text', [], true),
+  field('Period Type', 'periodType', 'interest', 'text', ['interestRatePeriod'], true),
+  field('Allow Interest Rate Override', 'allowInterestRateOverride', 'interest', 'boolean'),
+  field('Allow Interest Method Override', 'allowInterestMethodOverride', 'interest', 'boolean'),
   field('Fixed Yearly Interest', 'fixedYearlyInterest', 'interest', 'boolean'),
-  field('Income', 'income', 'interest'),
-  field('Configure Type', 'configureType', 'interest'),
-  field('Accrual Interest Calculation Term', 'accrualInterestCalculationTerm', 'interest'),
-  field('Accrue interest after maturity', 'accrueInterestAfterMaturity', 'interest', 'boolean'),
-  field('% cap on principal Borrowed is required', 'capOnPrincipalBorrowedIsRequired', 'interest'),
+  field('% Cap On Principal Borrowed', 'capOnPrincipalBorrowed', 'interest', 'number', ['capOnPrincipalBorrowedIsRequired']),
 ];
 
 const repaymentFields: PolicyField[] = [
   field('Repayment Strategy', 'repaymentStrategy', 'repayments', 'text', ['repayment.repaymentStrategy']),
   field('Advance Payment Strategy', 'advancePaymentStrategy', 'repayments', 'text', ['repayment.advancePaymentStrategy']),
   field('Advance Payments Adjustment', 'advancePaymentsAdjustment', 'repayments', 'text', ['repayment.advancePaymentsAdjustment']),
-  field('Pre-closure Interest Calculation', 'preClosureInterestCalculation', 'repayments', 'text', ['repayment.preClosureInterestCalculation']),
-  field('Recalculate Interest On Repayment', 'recalculateInterestOnRepayment', 'repayments', 'boolean', ['repayment.recalculateInterestOnRepayment']),
+  field('Automatic Overpayment Adjustment', 'automaticOverpaymentAdjustment', 'repayments', 'boolean'),
+  field('Auto Debit', 'autoDebit', 'repayments', 'boolean'),
   field('Recalculate Interest On Accrual', 'recalculateInterestOnAccrual', 'repayments', 'boolean', ['repayment.recalculateInterestOnAccrual']),
+  field('Recalculate Interest On Repayment', 'recalculateInterestOnRepayment', 'repayments', 'boolean', ['repayment.recalculateInterestOnRepayment']),
+  field('Gradual Guarantor Fund Release On Repayment', 'gradualGuarantorFundReleaseOnRepayment', 'repayments', 'boolean'),
   field('Balloon Payment', 'balloonPayment', 'repayments', 'boolean', ['repayment.balloonPayment']),
+  field('Pre-closure Interest Calculation', 'preClosureInterestCalculation', 'repayments', 'text', ['repayment.preClosureInterestCalculation']),
   field('Interest Compounding On', 'interestCompoundingOn', 'repayments', 'text', ['repayment.interestCompoundingOn']),
 ];
 
@@ -115,15 +124,26 @@ const loanChargesColumns: PolicyColumn[] = [
   { key: 'value', label: 'Value' },
 ];
 
+export const CREDIT_ACCOUNTING_MAPPING_NAMES = [
+  'Loan Portfolio Account', 'Accrued Account', 'Income From Interest',
+  'Expenses Losses Written Off', 'Overpayment Account', 'Loan Suspense Account',
+];
+
+export const CREDIT_STAGE_NAMES = [
+  'Application', 'KYC & Documentation', 'Guarantor & Collateral',
+  'Eligibility & Credit Verification', 'Fee & Payments', 'Sanctions & Approval', 'Disbursement',
+];
+
 const loanStagesColumns: PolicyColumn[] = [
-  { key: 'loanStage', label: 'Loan Stages' },
+  { key: 'loanStage', label: 'Loan Stages', options: CREDIT_STAGE_NAMES },
+  { key: 'cppRequiredApproval', label: 'CPP Required Approval', kind: 'boolean' },
   { key: 'defaultRole', label: 'Default Role', lookup: 'role' },
   { key: 'defaultAssignee', label: 'Default Assignee', lookup: 'user' },
   { key: 'description', label: 'Description' },
 ];
 
 const accountingColumns: PolicyColumn[] = [
-  { key: 'accountType', label: 'Account Type' },
+  { key: 'accountType', label: 'Account Type', options: CREDIT_ACCOUNTING_MAPPING_NAMES },
   { key: 'accounts', label: 'Accounts', lookup: 'ledger' },
   { key: 'type', label: 'Type' },
 ];
@@ -187,14 +207,16 @@ export const CREDIT_APPROVAL_SECTION: PolicySection = {
 const incomeSection: PolicySection = {
   value: 'income',
   label: 'Income',
-  fields: [],
-  emptyMessage: 'No income settings saved.',
+  fields: [
+    field('Configure Type', 'configureType', 'income', 'text', [], true),
+    field('Accrual Interest Calculation Term', 'accrualInterestCalculationTerm', 'income', 'text', [], true),
+    field('Accrue Interest After Maturity', 'accrueInterestAfterMaturity', 'income', 'boolean'),
+  ],
 };
 const quickLoanSection: PolicySection = {
   value: 'quickLoan',
   label: 'Quick Loan',
-  fields: [],
-  emptyMessage: 'No quick loan settings saved.',
+  fields: [field('Quick Loan', 'quickLoan', 'quickLoan', 'boolean')],
 };
 
 export const CREDIT_VIEW_SECTIONS: PolicySection[] = [
@@ -219,9 +241,6 @@ export const CREDIT_EDIT_SECTIONS: PolicySection[] = [
   loanChargesSection,
   loanStagesSection,
   accountingSection,
-  guarantorsSection,
-  autoDebitSection,
-  CREDIT_APPROVAL_SECTION,
 ];
 
 export function isRecord(value: unknown): value is JsonRecord {

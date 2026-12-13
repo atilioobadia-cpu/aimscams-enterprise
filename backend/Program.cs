@@ -823,21 +823,37 @@ app.MapGet("/api/settings/membership-policies", async (HttpContext context, User
     if (user is null) return Results.Forbid();
     var policies = await db.MembershipPolicies.AsNoTracking().Where(policy => policy.InstitutionId == user.InstitutionId)
         .OrderBy(policy => policy.Name).ToListAsync(cancellationToken);
-    return Results.Ok(policies);
+    return Results.Ok(policies.Select(policy => new
+    {
+        policy.Id, policy.InstitutionId, policy.Name, policy.Code, policy.Description, policy.Status, policy.MemberType,
+        policy.IsSavings, policy.IsShares, policy.IsFees, policy.IsMemberActivation, policy.SelfOnboardingPolicy,
+        policy.MinNextOfKin, policy.MaxNextOfKin, policy.DormantDays, policy.AllowWithdraw, policy.AutoActiveUponDeposit,
+        policy.EnableMemberVerification, policy.VerificationType,
+        configuration = string.IsNullOrWhiteSpace(policy.ConfigurationJson)
+            ? (JsonElement?)null
+            : JsonSerializer.Deserialize<JsonElement>(policy.ConfigurationJson),
+        policy.CreatedAt, policy.UpdatedAt
+    }));
 }).RequireAuthorization();
 
 app.MapPost("/api/settings/membership-policies", async (HttpContext context, MembershipPolicyInput input, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.policy.edit", cancellationToken);
     if (user is null) return Results.Forbid();
+    string? configurationJson;
     try
     {
-        MembershipPolicyContractValidator.Validate(input);
+        MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: true);
+        configurationJson = MembershipPolicyContractValidator.NormalizeConfiguration(input);
     }
     catch (ArgumentException exception)
     {
         return Results.BadRequest(new { message = exception.Message });
     }
+    var productIds = MembershipPolicyContractValidator.GetMandatoryProductIds(input).Distinct().ToArray();
+    if (productIds.Length > 0 && await db.SavingsProducts.AsNoTracking()
+        .CountAsync(product => product.InstitutionId == user.InstitutionId && productIds.Contains(product.Id), cancellationToken) != productIds.Length)
+        return Results.BadRequest(new { message = "Select savings/share products configured for this institution." });
     var name = input.Name!.Trim();
     var status = input.Status!.Trim();
     var code = string.IsNullOrWhiteSpace(input.Code) ? string.Join('-', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant() : input.Code.Trim().ToUpperInvariant();
@@ -864,6 +880,7 @@ app.MapPost("/api/settings/membership-policies", async (HttpContext context, Mem
         AutoActiveUponDeposit = input.AutoActiveUponDeposit ?? false,
         EnableMemberVerification = input.EnableMemberVerification ?? false,
         VerificationType = input.VerificationType?.Trim(),
+        ConfigurationJson = configurationJson,
     };
     db.MembershipPolicies.Add(policy);
     await db.SaveChangesAsync(cancellationToken);
@@ -876,13 +893,28 @@ app.MapPut("/api/settings/membership-policies/{id:guid}", async (HttpContext con
     if (user is null) return Results.Forbid();
     var policy = await db.MembershipPolicies.FirstOrDefaultAsync(candidate => candidate.Id == id && candidate.InstitutionId == user.InstitutionId, cancellationToken);
     if (policy is null) return Results.NotFound();
+    var effectiveInput = input with { MemberType = input.MemberType ?? policy.MemberType };
+    string? configurationJson;
     try
     {
-        MembershipPolicyContractValidator.Validate(input, policy.MinNextOfKin, policy.MaxNextOfKin, policy.DormantDays);
+        MembershipPolicyContractValidator.Validate(effectiveInput, policy.MinNextOfKin, policy.MaxNextOfKin, policy.DormantDays);
+        configurationJson = input.Configuration.HasValue
+            ? MembershipPolicyContractValidator.NormalizeConfiguration(effectiveInput)
+            : policy.ConfigurationJson;
+        if (string.Equals(effectiveInput.MemberType, "Group", StringComparison.OrdinalIgnoreCase) &&
+            !input.Configuration.HasValue)
+            throw new ArgumentException("Group policies require saved group settings.");
     }
     catch (ArgumentException exception)
     {
         return Results.BadRequest(new { message = exception.Message });
+    }
+    if (input.Configuration.HasValue)
+    {
+        var productIds = MembershipPolicyContractValidator.GetMandatoryProductIds(effectiveInput).Distinct().ToArray();
+        if (productIds.Length > 0 && await db.SavingsProducts.AsNoTracking()
+            .CountAsync(product => product.InstitutionId == user.InstitutionId && productIds.Contains(product.Id), cancellationToken) != productIds.Length)
+            return Results.BadRequest(new { message = "Select savings/share products configured for this institution." });
     }
     var name = input.Name!.Trim();
     var status = input.Status!.Trim();
@@ -893,7 +925,7 @@ app.MapPut("/api/settings/membership-policies/{id:guid}", async (HttpContext con
     policy.Code = code;
     policy.Description = input.Description?.Trim();
     policy.Status = status;
-    policy.MemberType = input.MemberType ?? policy.MemberType;
+    policy.MemberType = effectiveInput.MemberType!;
     policy.IsSavings = input.IsSavings ?? policy.IsSavings;
     policy.IsShares = input.IsShares ?? policy.IsShares;
     policy.IsFees = input.IsFees ?? policy.IsFees;
@@ -906,6 +938,7 @@ app.MapPut("/api/settings/membership-policies/{id:guid}", async (HttpContext con
     policy.AutoActiveUponDeposit = input.AutoActiveUponDeposit ?? policy.AutoActiveUponDeposit;
     policy.EnableMemberVerification = input.EnableMemberVerification ?? policy.EnableMemberVerification;
     policy.VerificationType = input.VerificationType?.Trim() ?? policy.VerificationType;
+    policy.ConfigurationJson = configurationJson;
     policy.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(policy);
@@ -933,6 +966,9 @@ app.MapPost("/api/settings/credit-product-policies", async (HttpContext context,
     {
         return Results.BadRequest(new { message = exception.Message });
     }
+    var referenceError = await CreditProductPolicyContractValidator.ValidateInstitutionReferencesAsync(
+        db, user.InstitutionId, values.ContentJson, cancellationToken);
+    if (referenceError is not null) return Results.BadRequest(new { message = referenceError });
     if (await db.CreditProductPolicies.AnyAsync(candidate => candidate.InstitutionId == user.InstitutionId && candidate.Code == values.Code, cancellationToken))
         return Results.Conflict(new { message = "A credit product policy with this code already exists." });
     var policy = new CreditProductPolicy { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, Code = values.Code, Name = values.Name, Status = values.Status, Description = values.Description, ContentJson = values.ContentJson };
@@ -956,6 +992,9 @@ app.MapPut("/api/settings/credit-product-policies/{id:guid}", async (HttpContext
     {
         return Results.BadRequest(new { message = exception.Message });
     }
+    var referenceError = await CreditProductPolicyContractValidator.ValidateInstitutionReferencesAsync(
+        db, user.InstitutionId, values.ContentJson, cancellationToken);
+    if (referenceError is not null) return Results.BadRequest(new { message = referenceError });
     if (await db.CreditProductPolicies.AnyAsync(candidate => candidate.InstitutionId == user.InstitutionId && candidate.Id != id && candidate.Code == values.Code, cancellationToken))
         return Results.Conflict(new { message = "A credit product policy with this code already exists." });
     policy.Code = values.Code; policy.Name = values.Name; policy.Status = values.Status; policy.Description = values.Description;
@@ -3268,11 +3307,50 @@ app.MapPost("/api/access/loan-applications/{id:guid}/reject", async (HttpContext
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
+    if (string.Equals(existing.Status, "Withdrawn", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
+    {
+        if (string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
+        {
+            existing.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return Results.NoContent();
+        }
+        return Results.Conflict(new { message = "The application is already closed." });
+    }
+    var hasLoanAccount = await db.LoanAccounts.AsNoTracking()
+        .AnyAsync(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id, cancellationToken);
+    if (hasLoanAccount)
+        return Results.Conflict(new { message = "The application has already been converted to a loan account." });
     existing.Status = "Rejected";
     existing.Stage = "Rejected";
     existing.UpdatedAt = DateTimeOffset.UtcNow;
     db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = existing.Stage, Decision = "Rejected", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
     db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-rejected", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.NoContent();
+}).RequireAuthorization();
+
+app.MapPost("/api/access/loan-applications/{id:guid}/withdraw", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.approve", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    if (existing is null) return Results.NotFound();
+    if (string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(existing.Status, "Withdrawn", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new { message = "The application is already closed." });
+    var hasLoanAccount = await db.LoanAccounts.AsNoTracking()
+        .AnyAsync(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id, cancellationToken);
+    if (hasLoanAccount)
+        return Results.Conflict(new { message = "The application has already been converted to a loan account." });
+    var previousStage = existing.Stage;
+    existing.Status = "Withdrawn";
+    existing.Stage = "Withdrawn";
+    existing.UpdatedAt = DateTimeOffset.UtcNow;
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = previousStage, Decision = "Withdrawn", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
+    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-withdrawn", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
