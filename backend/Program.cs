@@ -130,6 +130,7 @@ builder.Services.AddScoped<CashBankAccountService>();
 builder.Services.AddScoped<BankReconciliationService>();
 builder.Services.AddScoped<SavingsShareReconciliationService>();
 builder.Services.AddScoped<BranchConsolidationService>();
+builder.Services.AddScoped<TellerReconciliationService>();
 builder.Services.AddScoped<InterBranchReconciliationService>();
 builder.Services.AddScoped<AutomatedInterestAccrualService>();
 builder.Services.AddScoped<DistributedRateLimitService>();
@@ -1545,6 +1546,13 @@ app.MapPost("/api/accounting/bank-reconciliation/exception", async (HttpContext 
 app.MapGet("/api/accounting/savings-share-reconciliation", async (HttpContext context, SavingsShareReconciliationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(user.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/teller-reconciliation", async (HttpContext context, TellerReconciliationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "reports.view", cancellationToken);
     if (user is null) return Results.Forbid();
     return Results.Ok(await service.GetAsync(user.InstitutionId, cancellationToken));
 }).RequireAuthorization();

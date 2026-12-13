@@ -68,6 +68,7 @@ const ExpectedPaymentByDateReportPage = lazy(() => import('./accounts/ExpectedPa
 const ExpectedRepaymentReportPage = lazy(() => import('./accounts/ExpectedRepaymentReportPage'));
 const FeeStatusReportPage = lazy(() => import('./accounts/FeeStatusReportPage'));
 const GuarantorsReportPage = lazy(() => import('./accounts/GuarantorsReportPage'));
+const InterBranchReconciliationPage = lazy(() => import('./accounts/InterBranchReconciliationPage'));
 const MemberChurnReportPage = lazy(() => import('./accounts/MemberChurnReportPage'));
 const IssuedLoansAndArrearsReportPage = lazy(() => import('./accounts/IssuedLoansAndArrearsReportPage'));
 const LoanAgingReportPage = lazy(() => import('./accounts/LoanAgingReportPage'));
@@ -218,6 +219,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/reports/loan/ExpectedRepayment': () => <ExpectedRepaymentReportPage />,
   '/reports/loan/FeeStatus': () => <FeeStatusReportPage />,
   '/reports/loan/Guarantors': () => <GuarantorsReportPage />,
+  '/reports/accounting/InterBranchReconciliation': () => <InterBranchReconciliationPage />,
   '/reports/loan/MemberChurn': () => <MemberChurnReportPage />,
   '/reports/loan/IssuedLoansAndArrears': () => <IssuedLoansAndArrearsReportPage />,
   '/reports/loan/LoanAging': () => <LoanAgingReportPage />,
