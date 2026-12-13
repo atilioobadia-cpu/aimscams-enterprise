@@ -15,6 +15,8 @@ public sealed class LoanProduct
     public string LoanType { get; set; } = "";
     public decimal? ManagementFeeRatePercent { get; set; }
     public Guid? ManagementFeeLedgerId { get; set; }
+    /// <summary>Approved interest income ledger snapshotted onto each originated loan.</summary>
+    public Guid? InterestIncomeLedgerId { get; set; }
 
     // Terms
     public decimal MinimumLoanAmount { get; set; }
@@ -70,6 +72,14 @@ public sealed class LoanProduct
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public List<LoanProductCharge> Charges { get; set; } = [];
+}
+
+/// <summary>Interest income ledgers approved for product-level accrual posting by the COA contract.</summary>
+public static class LoanInterestIncomeLedgerContract
+{
+    private static readonly HashSet<string> ApprovedCodes = ["4001", "4002", "4003", "4004", "4005"];
+
+    public static bool IsApprovedCode(string? code) => code is not null && ApprovedCodes.Contains(code.Trim());
 }
 
 public sealed class LoanProductCharge

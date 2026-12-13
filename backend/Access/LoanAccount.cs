@@ -35,6 +35,8 @@ public sealed class LoanAccount
     public long ManagementFeeChargedMinorUnits { get; set; }
     public decimal? ManagementFeeRatePercent { get; set; }
     public Guid? ManagementFeeLedgerId { get; set; }
+    /// <summary>Interest income ledger copied from the product at loan origination.</summary>
+    public Guid? InterestIncomeLedgerId { get; set; }
     public DateOnly? InstallmentStartDate { get; set; }
     public int OverdueDays { get; set; }
     public string? ProvisioningStatus { get; set; }

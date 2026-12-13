@@ -439,6 +439,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<Guid?>("ManagementFeeLedgerId")
                         .HasColumnType("uuid");
+                    b.Property<Guid?>("InterestIncomeLedgerId")
+                        .HasColumnType("uuid");
+
 
                     b.Property<decimal?>("ManagementFeeRatePercent")
                         .HasColumnType("numeric");
@@ -3300,6 +3303,10 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid?>("ManagementFeeLedgerId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
+                    b.Property<Guid?>("InterestIncomeLedgerId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
 
                     b.Property<decimal?>("ManagementFeeRatePercent")
                         .IsConcurrencyToken()

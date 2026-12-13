@@ -46,6 +46,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [charges, setCharges] = useState<unknown[]>([]);
   const [managementFeeRate, setManagementFeeRate] = useState('');
   const [managementFeeLedgerId, setManagementFeeLedgerId] = useState('');
+  const [interestIncomeLedgerId, setInterestIncomeLedgerId] = useState('');
   const [managementFeeVersion, setManagementFeeVersion] = useState<string | null>(null);
   const [managementFeeLedgers, setManagementFeeLedgers] = useState<ManagementFeeLedgerOption[]>([]);
   const [loadingManagementFeeLedgers, setLoadingManagementFeeLedgers] = useState(true);
@@ -167,6 +168,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         setName(data.name || '');
         setManagementFeeRate(data.managementFeeRatePercent == null ? '' : String(data.managementFeeRatePercent));
         setManagementFeeLedgerId(data.managementFeeLedgerId || '');
+        setInterestIncomeLedgerId(data.interestIncomeLedgerId || '');
         setManagementFeeVersion(typeof data.updatedAt === 'string' ? data.updatedAt : null);
         setStatus(data.status || 'Active');
         setLoanType(data.loanType || '');
@@ -217,6 +219,10 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!interestIncomeLedgerId) {
+      show('Select the approved interest income ledger for this loan product.', 'error');
+      return;
+    }
     if (interestRatePeriod === 'Select period') {
       show('Select the product interest rate period.', 'error');
       return;
@@ -273,6 +279,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
         enableMultipleLoans,
         quickLoan,
         excludeHolidaysOnArrears: excludeHolidays,
+        interestIncomeLedgerId,
         interestRate: Number(interestRate),
         interestRateType,
         interestRatePeriod,
@@ -466,6 +473,16 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
 
           <fieldset>
             <legend>Interest</legend>
+            <div className="product-form-field">
+              <PopupSelect ariaLabel="Interest income ledger" label="Interest Income Ledger (COA 4001-4005)" value={interestIncomeLedgerId}
+                options={[
+                  { value: '', label: 'Select approved interest income ledger' },
+                  ...managementFeeLedgers.filter(ledger => ['4001', '4002', '4003', '4004', '4005'].includes(ledger.code))
+                    .map(ledger => ({ value: ledger.id, label: ledger.code + ' · ' + ledger.name })),
+                ]}
+                onChange={setInterestIncomeLedgerId} disabled={loadingManagementFeeLedgers || Boolean(managementFeeLedgerError)} floatingMenu />
+              <p>New loan accounts snapshot this ledger. Existing accounts keep their saved mapping.</p>
+            </div>
             <label><span>Interest Rate</span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
             <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
             <ProductSelectField label="Interest Rate Period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />

@@ -45,7 +45,7 @@ public class AccrualWorkflowTests
     }
 
     private sealed record Seeded(
-        Guid UserId, Guid InstitutionId, Guid AssetLedgerId, Guid IncomeLedgerId, Guid LiabilityLedgerId);
+        Guid UserId, Guid InstitutionId, Guid AssetLedgerId, Guid IncomeLedgerId, Guid AlternativeIncomeLedgerId, Guid LiabilityLedgerId);
 
     private static async Task<Seeded> SeedAsync(
         WebApplicationFactory<Program> app, Guid? userId, IEnumerable<string> permissions)
@@ -55,6 +55,7 @@ public class AccrualWorkflowTests
         var role = Guid.NewGuid();
         var asset = Guid.NewGuid();
         var income = Guid.NewGuid();
+        var alternativeIncome = Guid.NewGuid();
         var liability = Guid.NewGuid();
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -78,10 +79,11 @@ public class AccrualWorkflowTests
             new CoaGroup { Id = liabilityGroup, InstitutionId = institution, Name = "Liabilities", Code = "L", GroupType = "Liability" });
         db.CoaLedgers.AddRange(
             new CoaLedger { Id = asset, InstitutionId = institution, GroupId = assetGroup, Code = "1505", Name = "Interest Receivable", IsActive = true },
-            new CoaLedger { Id = income, InstitutionId = institution, GroupId = incomeGroup, Code = "4000", Name = "Interest Income", IsActive = true },
+            new CoaLedger { Id = income, InstitutionId = institution, GroupId = incomeGroup, Code = "4001", Name = "Interest Income on Asset Loan", IsActive = true },
+            new CoaLedger { Id = alternativeIncome, InstitutionId = institution, GroupId = incomeGroup, Code = "4002", Name = "Interest Income on Emergency Loan", IsActive = true },
             new CoaLedger { Id = liability, InstitutionId = institution, GroupId = liabilityGroup, Code = "2000", Name = "Member Deposits", IsActive = true });
         await db.SaveChangesAsync();
-        return new Seeded(actorId, institution, asset, income, liability);
+        return new Seeded(actorId, institution, asset, income, alternativeIncome, liability);
     }
 
     [Fact]
@@ -158,7 +160,7 @@ public class AccrualWorkflowTests
             var lines = await db.JournalLines.Where(item => item.JournalEntryId == journal.Id).ToListAsync();
             Assert.Collection(lines.OrderBy(item => item.LineNo),
                 debit => { Assert.Equal(seeded.AssetLedgerId, debit.LedgerId); Assert.Equal(1_250, debit.DebitMinorUnits); Assert.Equal("InterestReceivable", debit.Component); },
-                credit => { Assert.Equal(seeded.IncomeLedgerId, credit.LedgerId); Assert.Equal(1_250, credit.CreditMinorUnits); Assert.Equal("Interest", credit.Component); });
+                credit => { Assert.Equal(seeded.AlternativeIncomeLedgerId, credit.LedgerId); Assert.Equal(1_250, credit.CreditMinorUnits); Assert.Equal("Interest", credit.Component); });
             Assert.True(await db.AuditEvents.AnyAsync(item => item.Action == "interest-accrual-posted" && item.EntityId == firstRun.RunId.ToString()));
         }
 
@@ -179,7 +181,7 @@ public class AccrualWorkflowTests
         Assert.Single(await verifyDb.FinancialTransactions.Where(item => item.LoanAccountId == loanId).ToListAsync());
         Assert.Single(await verifyDb.JournalEntries.ToListAsync());
         Assert.Equal(1_250, (await verifyDb.LedgerBalances.SingleAsync(item => item.LedgerId == seeded.AssetLedgerId)).DebitMinorUnits);
-        Assert.Equal(1_250, (await verifyDb.LedgerBalances.SingleAsync(item => item.LedgerId == seeded.IncomeLedgerId)).CreditMinorUnits);
+        Assert.Equal(1_250, (await verifyDb.LedgerBalances.SingleAsync(item => item.LedgerId == seeded.AlternativeIncomeLedgerId)).CreditMinorUnits);
     }
 
     [Fact]
@@ -215,6 +217,39 @@ public class AccrualWorkflowTests
         Assert.Empty(await verifyDb.LedgerBalances.ToListAsync());
     }
 
+    [Fact]
+    public async Task Automated_run_skips_loan_without_a_product_income_ledger_mapping()
+    {
+        var database = Guid.NewGuid().ToString();
+        await using var app = CreateApp(database);
+        var seeded = await SeedAsync(app, null, ["transactions.create"]);
+        var asOfDate = new DateOnly(2026, 12, 12);
+        var loanId = await SeedScheduledLoanAsync(app, seeded, asOfDate);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var loan = await db.LoanAccounts.SingleAsync(item => item.Id == loanId);
+            loan.InterestIncomeLedgerId = null;
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", seeded.UserId.ToString());
+        var response = await client.PostAsync($"/api/accounting/interest-accrual/run?asOfDate={asOfDate:yyyy-MM-dd}", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<InterestAccrualRunResult>();
+        Assert.NotNull(result);
+        Assert.Equal("Completed", result!.Status);
+        Assert.Equal(1, result.LoansSkipped);
+        Assert.Equal(0, result.AccruedMinorUnits);
+
+        using var verifyScope = app.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Equal(0, (await verifyDb.LoanAccounts.SingleAsync(item => item.Id == loanId)).AccruedInterestMinorUnits);
+        Assert.Empty(await verifyDb.FinancialTransactions.ToListAsync());
+        Assert.Empty(await verifyDb.JournalEntries.ToListAsync());
+    }
+
     private static async Task<Guid> SeedScheduledLoanAsync(
         WebApplicationFactory<Program> app, Seeded seeded, DateOnly dueDate)
     {
@@ -225,7 +260,7 @@ public class AccrualWorkflowTests
         {
             InstitutionId = seeded.InstitutionId,
             DebitLedgerId = seeded.AssetLedgerId,
-            CreditLedgerId = seeded.IncomeLedgerId,
+            CreditLedgerId = seeded.IncomeLedgerId, // Legacy global mapping must not override the loan snapshot.
             SystemActorUserId = seeded.UserId,
             Currency = "TZS",
             Enabled = true,
@@ -244,7 +279,8 @@ public class AccrualWorkflowTests
             LoanOfficerName = "Test actor",
             Status = "ACTIVE",
             AccrualInterestCalculationTerm = "On Due Date",
-            InterestRatePeriod = "Month"
+            InterestRatePeriod = "Month",
+            InterestIncomeLedgerId = seeded.AlternativeIncomeLedgerId
         });
         db.LoanScheduleInstallments.Add(new LoanScheduleInstallment
         {
@@ -270,16 +306,16 @@ public class AccrualWorkflowTests
         client.DefaultRequestHeaders.Add("X-Test-User", seeded.UserId.ToString());
 
         var incomplete = await client.PutAsJsonAsync("/api/accounting/interest-accrual/settings",
-            new AccrualPostingSettingsInput(seeded.AssetLedgerId, seeded.IncomeLedgerId, null, "TZS", true, null));
+            new AccrualPostingSettingsInput(seeded.AssetLedgerId, null, "TZS", true, null));
         Assert.Equal(HttpStatusCode.BadRequest, incomplete.StatusCode);
 
         var wrongDebit = await client.PutAsJsonAsync("/api/accounting/interest-accrual/settings",
-            new AccrualPostingSettingsInput(seeded.LiabilityLedgerId, seeded.IncomeLedgerId, seeded.UserId, "TZS", true, null));
+            new AccrualPostingSettingsInput(seeded.LiabilityLedgerId, seeded.UserId, "TZS", true, null));
         Assert.Equal(HttpStatusCode.BadRequest, wrongDebit.StatusCode);
 
-        var wrongCredit = await client.PutAsJsonAsync("/api/accounting/interest-accrual/settings",
-            new AccrualPostingSettingsInput(seeded.AssetLedgerId, seeded.LiabilityLedgerId, seeded.UserId, "TZS", true, null));
-        Assert.Equal(HttpStatusCode.BadRequest, wrongCredit.StatusCode);
+        var unknownActor = await client.PutAsJsonAsync("/api/accounting/interest-accrual/settings",
+            new AccrualPostingSettingsInput(seeded.AssetLedgerId, Guid.NewGuid(), "TZS", true, null));
+        Assert.Equal(HttpStatusCode.BadRequest, unknownActor.StatusCode);
     }
 
     [Fact]
@@ -292,13 +328,12 @@ public class AccrualWorkflowTests
         client.DefaultRequestHeaders.Add("X-Test-User", seeded.UserId.ToString());
 
         var saved = await client.PutAsJsonAsync("/api/accounting/interest-accrual/settings",
-            new AccrualPostingSettingsInput(seeded.AssetLedgerId, seeded.IncomeLedgerId, seeded.UserId, "TZS", true, null));
+            new AccrualPostingSettingsInput(seeded.AssetLedgerId, seeded.UserId, "TZS", true, null));
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var view = await saved.Content.ReadFromJsonAsync<AccrualPostingSettingsView>();
         Assert.NotNull(view);
         Assert.True(view!.Configured);
         Assert.Equal("1505", view.DebitLedgerCode);
-        Assert.Equal("4000", view.CreditLedgerCode);
 
         var read = await client.GetFromJsonAsync<AccrualPostingSettingsView>("/api/accounting/interest-accrual/settings");
         Assert.NotNull(read);
@@ -316,7 +351,7 @@ public class AccrualWorkflowTests
         client.DefaultRequestHeaders.Add("X-Test-User", seeded.UserId.ToString());
 
         var response = await client.PutAsJsonAsync("/api/accounting/interest-accrual/settings",
-            new AccrualPostingSettingsInput(seeded.AssetLedgerId, seeded.IncomeLedgerId, seeded.UserId, "TZS", true, null));
+            new AccrualPostingSettingsInput(seeded.AssetLedgerId, seeded.UserId, "TZS", true, null));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 

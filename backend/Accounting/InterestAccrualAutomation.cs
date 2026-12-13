@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Transactions;
+using Aimscams.Enterprise.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Accounting;
@@ -208,14 +209,18 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
                 : Skip(loan.Id, "A non-posted automated accrual already exists for this loan and date.");
         }
 
+        if (loan.InterestIncomeLedgerId is not { } creditLedgerId)
+            return Skip(loan.Id, "The loan has no saved product interest income ledger mapping.");
+
         var debitLedgerId = settings.DebitLedgerId!.Value;
-        var creditLedgerId = settings.CreditLedgerId!.Value;
         var ledgers = await db.CoaLedgers.AsNoTracking()
             .Where(ledger => ledger.InstitutionId == institutionId &&
                 (ledger.Id == debitLedgerId || ledger.Id == creditLedgerId))
             .ToDictionaryAsync(ledger => ledger.Id, cancellationToken);
-        if (ledgers.Count != 2)
-            return Skip(loan.Id, "An accrual ledger is no longer available in the approved chart of accounts.");
+        if (ledgers.Count != 2 || !LoanInterestIncomeLedgerContract.IsApprovedCode(ledgers[creditLedgerId].Code))
+            return Skip(loan.Id, "The loan interest income ledger is no longer an active approved account (COA 4001-4005).");
+        var creditError = await ValidateLedgerAsync(institutionId, creditLedgerId, CoaAccountClass.Income, "interest income", cancellationToken);
+        if (creditError is not null) return Skip(loan.Id, creditError);
 
         var now = clock.GetUtcNow();
         var actorId = settings.SystemActorUserId!.Value;
@@ -353,8 +358,8 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
             return "Automated accrual posting is not configured for this institution; no subledger or ledger value was changed.";
         if (!settings.Enabled)
             return "Automated accrual posting is disabled for this institution; no subledger or ledger value was changed.";
-        if (settings.DebitLedgerId is null || settings.CreditLedgerId is null)
-            return "The automated accrual debit and credit ledgers are not both selected; no value was changed.";
+        if (settings.DebitLedgerId is null)
+            return "The automated accrual debit ledger is not selected; no value was changed.";
         if (settings.SystemActorUserId is null)
             return "The automated accrual service identity is not selected; no value was changed.";
         if (string.IsNullOrWhiteSpace(settings.Currency))
@@ -364,9 +369,6 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
 
         var ledgerError = await ValidateLedgerAsync(
             institutionId, settings.DebitLedgerId.Value, CoaAccountClass.Asset, "debit", cancellationToken);
-        if (ledgerError is not null) return ledgerError;
-        ledgerError = await ValidateLedgerAsync(
-            institutionId, settings.CreditLedgerId.Value, CoaAccountClass.Income, "credit", cancellationToken);
         if (ledgerError is not null) return ledgerError;
 
         var actorExists = await db.Users.AnyAsync(
