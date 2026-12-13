@@ -1,3 +1,4 @@
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,6 +6,14 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class LoanProductChargeConcurrencyTests
 {
+    private static Guid AddInterestLedger(EnterpriseDbContext db, Guid institution)
+    {
+        var groupId = Guid.NewGuid(); var ledgerId = Guid.NewGuid();
+        db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institution, Name = "Interest Income", GroupType = "Income", IsActive = true });
+        db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institution, GroupId = groupId, Name = "Interest Income", Code = "4001", IsActive = true });
+        return ledgerId;
+    }
+
     private static LoanProduct ConfiguredProduct(string name) => new()
     {
         Name = name,
@@ -32,6 +41,7 @@ public class LoanProductChargeConcurrencyTests
         var product = ConfiguredProduct("Synthetic product");
         product.Id = Guid.NewGuid();
         product.InstitutionId = institutionId;
+        product.InterestIncomeLedgerId = AddInterestLedger(db, institutionId);
         product.Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }];
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();
@@ -59,6 +69,7 @@ public class LoanProductChargeConcurrencyTests
         var product = ConfiguredProduct("Before");
         product.Id = Guid.NewGuid();
         product.InstitutionId = institutionId;
+        product.InterestIncomeLedgerId = AddInterestLedger(db, institutionId);
         product.Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Synthetic fee", Value = 5 }];
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();

@@ -93,6 +93,7 @@ public class CatalogAndSavingsEndpointTests
         var institutionId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
         var ledgerId = Guid.NewGuid();
+        var interestLedgerId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         using (var scope = app.Services.CreateScope())
         {
@@ -100,6 +101,7 @@ public class CatalogAndSavingsEndpointTests
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
             db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+            db.CoaLedgers.Add(new CoaLedger { Id = interestLedgerId, InstitutionId = institutionId, GroupId = groupId, Name = "Interest Income", Code = "4001", IsActive = true });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -115,7 +117,8 @@ public class CatalogAndSavingsEndpointTests
                 tenureUnit = "Months",
                 interestRatePeriod = "Month",
                 managementFeeRatePercent = 5m,
-                managementFeeLedgerId = ledgerId
+                managementFeeLedgerId = ledgerId,
+                interestIncomeLedgerId = interestLedgerId
             });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var product = await response.Content.ReadFromJsonAsync<LoanProduct>();
@@ -1097,10 +1100,16 @@ public class CatalogAndSavingsEndpointTests
         var userId = Guid.NewGuid();
         var institution = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
+        var interestGroupId = Guid.NewGuid();
+        var interestLedgerId = Guid.NewGuid();
         using (var scope = app.Services.CreateScope())
         {
             await SeedUser(scope, userId, institution,
                 "settings.product.view", "settings.product.create", "settings.product.edit");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.CoaGroups.Add(new CoaGroup { Id = interestGroupId, InstitutionId = institution, Name = "Interest Income", GroupType = "Income", IsActive = true });
+            db.CoaLedgers.Add(new CoaLedger { Id = interestLedgerId, InstitutionId = institution, GroupId = interestGroupId, Name = "Interest Income", Code = "4001", IsActive = true });
+            await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
@@ -1115,7 +1124,8 @@ public class CatalogAndSavingsEndpointTests
                 TenureMin = 1,
                 TenureMax = 12,
                 TenureUnit = "Months",
-                InterestRatePeriod = "Month"
+                InterestRatePeriod = "Month",
+                InterestIncomeLedgerId = interestLedgerId
             });
         var savingsResponse = await client.PostAsJsonAsync("/api/settings/savings-products",
             new SavingsProduct

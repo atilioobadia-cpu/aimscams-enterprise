@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -189,23 +190,22 @@ public class SecurityRegressionTests
         var userId = Guid.NewGuid();
         var institution = Guid.NewGuid();
         var applicationId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
 
         await using var app = CreateApp(Guid.NewGuid().ToString());
         using (var scope = app.Services.CreateScope())
         {
             await SeedUser(scope, userId, institution, permission);
-            if (operation == "reject")
+            if (expected is HttpStatusCode.Created or HttpStatusCode.NoContent)
             {
                 var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
-                db.LoanApplications.Add(new LoanApplication
-                {
-                    Id = applicationId,
-                    InstitutionId = institution,
-                    ClientId = Guid.NewGuid(),
-                    ProductId = Guid.NewGuid(),
-                    LoanOfficerId = Guid.NewGuid(),
-                    MemberName = "Synthetic member"
-                });
+                db.Branches.Add(new Branch { Id = branchId, InstitutionId = institution, Name = "Test Branch", Code = "TEST", Region = "Mwanza", District = "Mwanza", IsActive = true });
+                db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, BranchId = branchId, MemberNo = "TEST-MEMBER-001", FullName = "Synthetic member", Status = "ACTIVE", KycStatus = "VERIFIED" });
+                db.LoanProducts.Add(new LoanProduct { Id = productId, InstitutionId = institution, Name = "Synthetic product", Status = "Active", MinimumLoanAmount = 0m, MaximumLoanAmount = 100_000m, TenureMin = 1, TenureMax = 12, TenureUnit = "Months", InterestRate = 3.5m, InterestRateType = "Fixed", InterestRatePeriod = "Month", InterestRateCalculationMethod = "Reducing Balance With Equal Installment" });
+                if (operation == "reject")
+                    db.LoanApplications.Add(new LoanApplication { Id = applicationId, InstitutionId = institution, ClientId = clientId, ProductId = productId, LoanOfficerId = userId, MemberName = "Synthetic member" });
                 await db.SaveChangesAsync();
             }
         }
@@ -215,9 +215,9 @@ public class SecurityRegressionTests
         var response = operation == "create"
             ? await client.PostAsJsonAsync("/api/access/loan-applications", new
             {
-                ClientId = Guid.NewGuid(),
+                ClientId = clientId,
                 MemberName = "Synthetic member",
-                ProductId = Guid.NewGuid(),
+                ProductId = productId,
                 ProductName = "Synthetic product",
                 LoanOfficerId = Guid.NewGuid(),
                 LoanOfficerName = "Synthetic officer",

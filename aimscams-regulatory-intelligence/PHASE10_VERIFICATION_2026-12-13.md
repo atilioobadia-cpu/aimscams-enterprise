@@ -85,3 +85,15 @@ Manual verification steps:
 5. Other product charges posting
 6. Teller-specific transaction posting module
 7. Inter-branch reconciliation (service implemented, frontend not wired)
+
+
+## Verification refresh (2026-12-13)
+
+- Source checkout: /mnt/c/Users/atili/aimscams-enterprise, branch codex/aimscams-ui-redesign, base revision 9669c8e plus the uncommitted changes listed in the final report.
+- WSL frontend check: npm test -- --project=desktop completed with **163 passed, 0 failed**. npm run typecheck completed successfully.
+- Visible browser check: http://127.0.0.1:5174/settings/branch/add renders the Add Branch wizard after a direct load and reload. The shared modal portal now excludes the temporary operation-progress dialog, which previously swallowed the lazy-loaded wizard.
+- Runtime checks: API /health/ready returned HTTP 200 and Healthy; Vite on port 5174 returned HTTP 200 and served the updated modal source.
+- Backend verification in WSL used .NET SDK 10.0.404 at /home/atilio/.dotnet/dotnet. The focused regression tests passed 12/12; the full backend suite passed 472/472 (8m 8s). The build completed with zero errors.
+- No financial operation was submitted and no database settings or business records were changed.
+
+**Gate remains open.** The desktop suite verifies UI behavior with isolated API fixtures; it does not verify the full live setup-to-loan-to-repayment-to-journal lifecycle against persisted financial records. Complete that end-to-end persistence and accounting verification in an approved non-production workflow before signing off Phase 10 or beginning Phase 11.

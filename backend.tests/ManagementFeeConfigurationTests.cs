@@ -6,6 +6,14 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class ManagementFeeConfigurationTests
 {
+    private static Guid AddInterestLedger(EnterpriseDbContext db, Guid institution)
+    {
+        var groupId = Guid.NewGuid(); var ledgerId = Guid.NewGuid();
+        db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institution, Name = "Interest Income", GroupType = "Income", IsActive = true });
+        db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institution, GroupId = groupId, Name = "Interest Income", Code = "4001", IsActive = true });
+        return ledgerId;
+    }
+
     private static LoanProduct ConfiguredProduct(string name, decimal? feeRate = null, Guid? feeLedgerId = null) => new()
     {
         Name = name,
@@ -61,9 +69,11 @@ public class ManagementFeeConfigurationTests
         await using var db = new EnterpriseDbContext(options);
         var institution = Guid.NewGuid();
         var ledgerId = Guid.NewGuid();
+        var interestLedgerId = AddInterestLedger(db, institution);
         var product = ConfiguredProduct("Original");
         product.Id = Guid.NewGuid();
         product.InstitutionId = institution;
+        product.InterestIncomeLedgerId = interestLedgerId;
         product.ManagementFeeRatePercent = 5m;
         product.ManagementFeeLedgerId = ledgerId;
         db.LoanProducts.Add(product);
@@ -91,9 +101,11 @@ public class ManagementFeeConfigurationTests
         await using var db = new EnterpriseDbContext(options);
         var institution = Guid.NewGuid();
         var ledgerId = Guid.NewGuid();
+        var interestLedgerId = AddInterestLedger(db, institution);
         var product = ConfiguredProduct("Original");
         product.Id = Guid.NewGuid();
         product.InstitutionId = institution;
+        product.InterestIncomeLedgerId = interestLedgerId;
         product.ManagementFeeRatePercent = 5m;
         product.ManagementFeeLedgerId = ledgerId;
         db.LoanProducts.Add(product);
@@ -124,6 +136,8 @@ public class ManagementFeeConfigurationTests
         var ledger = new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = incomeGroup.Id, IsActive = true };
         db.CoaGroups.Add(incomeGroup);
         db.CoaLedgers.Add(ledger);
+        var interestLedger = new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = incomeGroup.Id, Name = "Interest Income", Code = "4001", IsActive = true };
+        db.CoaLedgers.Add(interestLedger);
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);
 
@@ -143,8 +157,9 @@ public class ManagementFeeConfigurationTests
             ConfiguredProduct("Inactive ledger", 5m, ledger.Id), CancellationToken.None));
         ledger.IsActive = true;
         await db.SaveChangesAsync();
-        var product = await service.CreateAsync(institution, Guid.NewGuid(),
-            ConfiguredProduct("Configured", 5m, ledger.Id), CancellationToken.None);
+        var configured = ConfiguredProduct("Configured", 5m, ledger.Id);
+        configured.InterestIncomeLedgerId = interestLedger.Id;
+        var product = await service.CreateAsync(institution, Guid.NewGuid(), configured, CancellationToken.None);
         Assert.Equal(5m, product.ManagementFeeRatePercent);
         Assert.Equal(ledger.Id, product.ManagementFeeLedgerId);
     }
