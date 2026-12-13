@@ -117,7 +117,7 @@ public static class CreditProductPolicyContractValidator
         if (string.IsNullOrWhiteSpace(contentJson)) return [];
         using var document = JsonDocument.Parse(contentJson);
         if (!TryReadAnyPath(document.RootElement,
-                ["accountingSetting", "accountingSettings", "accounting", "accountingSetting.rows", "accountingSettings.rows"],
+                ["accountingSetting.rows", "accountingSettings.rows", "accounting.rows", "accountingSetting", "accountingSettings", "accounting"],
                 out var mappings) || mappings.ValueKind != JsonValueKind.Array)
             return [];
         var codes = new List<string>();
@@ -156,7 +156,7 @@ public static class CreditProductPolicyContractValidator
         }
 
         if (!TryReadAnyPath(content,
-                ["loanStages", "stages", "loanStages.rows", "stages.rows"], out var stages) ||
+                ["loanStages.rows", "stages.rows", "loanStages", "stages"], out var stages) ||
             stages.ValueKind != JsonValueKind.Array)
             return null;
 
@@ -197,7 +197,7 @@ public static class CreditProductPolicyContractValidator
 
     private static void ValidateLoanStages(JsonElement content)
     {
-        if (!TryReadAnyPath(content, ["loanStages", "stages", "loanStages.rows", "stages.rows"], out var stages) ||
+        if (!TryReadAnyPath(content, ["loanStages.rows", "stages.rows", "loanStages", "stages"], out var stages) ||
             stages.ValueKind != JsonValueKind.Array)
             throw new ArgumentException("Add all seven captured loan stages before approving or activating a credit policy.");
 
@@ -233,7 +233,7 @@ public static class CreditProductPolicyContractValidator
     private static void ValidateAccountingMappings(JsonElement content)
     {
         if (!TryReadAnyPath(content,
-                ["accountingSetting", "accountingSettings", "accounting", "accountingSetting.rows", "accountingSettings.rows"],
+                ["accountingSetting.rows", "accountingSettings.rows", "accounting.rows", "accountingSetting", "accountingSettings", "accounting"],
                 out var mappings) || mappings.ValueKind != JsonValueKind.Array)
             throw new ArgumentException("Configure all six captured accounting mappings before approving or activating a credit policy.");
 

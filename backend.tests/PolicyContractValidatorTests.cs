@@ -89,6 +89,16 @@ public sealed class PolicyContractValidatorTests
     }
 
     [Fact]
+    public void Credit_policy_accepts_legacy_nested_stage_and_mapping_rows()
+    {
+        using var document = JsonDocument.Parse("""{"terms":{"minimumLoanAmount":10,"maximumLoanAmount":1000,"tenurePeriod":"Months","minimumTenure":1,"maximumTenure":6},"interest":{"interestRate":5,"interestRateCalculationMethod":"Reducing balance","periodType":"Month"},"income":{"configureType":"Accrual","accrualInterestCalculationTerm":"Monthly"},"loanStages":{"rows":[{"loanStage":"Application","defaultRole":"Loan Officer"},{"loanStage":"KYC & Documentation"},{"loanStage":"Guarantor & Collateral"},{"loanStage":"Eligibility & Credit Verification"},{"loanStage":"Fee & Payments"},{"loanStage":"Sanctions & Approval"},{"loanStage":"Disbursement"}]},"accountingSetting":{"rows":[{"accountType":"Loan Portfolio Account","accounts":"1201","type":"Asset"},{"accountType":"Accrued Account","accounts":"1505","type":"Asset"},{"accountType":"Income From Interest","accounts":"4001","type":"Income"},{"accountType":"Expenses Losses Written Off","accounts":"5004","type":"Expense"},{"accountType":"Overpayment Account","accounts":"2004","type":"Liability"},{"accountType":"Loan Suspense Account","accounts":"1206","type":"Asset"}]}}""");
+        var normalized = CreditProductPolicyContractValidator.Normalize(new CreditProductPolicyInput(
+            "CREDIT-1", "Credit policy", "Approved", null, document.RootElement));
+
+        Assert.Equal(6, CreditProductPolicyContractValidator.GetAccountingLedgerCodes(normalized.ContentJson).Count);
+    }
+
+    [Fact]
     public void Draft_credit_policy_may_be_saved_without_configuration()
     {
         var input = new CreditProductPolicyInput("credit-1", "Credit policy", "Draft", null, null);

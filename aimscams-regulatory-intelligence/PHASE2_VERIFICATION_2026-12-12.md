@@ -257,3 +257,20 @@ Phase 2 remains **OPEN**. The earlier backend-suite and bundler verification blo
 - The institution's actual legal form, licence, regulatory tier and supervisor remain unsupported by evidence. Mainland Tanzania and Tier 3 SACCOS remain the approved design scope/target only; tier-specific behavior remains fail-closed.
 
 Phase 2 therefore remains **OPEN**. The backend gate is stronger and the captured required credit-policy fields are now enforced, but this is a partial closure of the product/policy implementation gap, not an assertion that every policy behavior or regulatory condition is complete.
+
+
+## Policy persistence implementation update (2026-12-13)
+
+This update supersedes the earlier membership-policy and partial policy-contract statements above for code status. Historical verification results remain as recorded for their dates.
+
+- Membership policy configuration now has a JSONB persistence field and migration. The API accepts and persists the captured Group settings, toggles, product/amount selections, fee rows and mapping flag; GET returns configuration in the property the editor consumes. Update preserves existing configuration when an individual-policy request omits it. Group configuration is mandatory for Group policy create/update.
+- Membership validation checks the captured required values and types, integer member/signatory bounds, signatories ≤ maximum group size, valid amounts/fee rows, and institution-scoped savings/share product IDs.
+- Approved/Active credit-policy saves now enforce the seven captured stage names and six accounting-mapping rows, required mapping code/type fields, uniqueness, and active institution-owned COA ledger codes. Configured stage roles must exist; assignees must be active users in the institution. The known UI lookup references are fetched from APIs. Unsupported or undocumented domains remain unguessed and are not presented as validated institutional policy.
+- Focused verification in WSL: backend build succeeded; policy validator and persistence endpoint suites passed **32/32**; frontend TypeScript typecheck passed. Endpoint tests cover configuration create/read/update round-trip and cross-institution product/ledger rejection. No live business records were created or changed.
+- The membership JSONB migration is committed to the working change set but was not applied to a database in this pass. The full backend suite and signed-in browser review remain unverified for this change.
+- The source captures still do not provide complete option lists, all conditional field rules, detailed contents for all stage tabs, or approved institution-specific mapping semantics. This remains an evidence limitation, not a reason to invent values.
+- The legal applicability gate remains open: the repository establishes Mainland Tanzania and a Tier 3 SACCOS design target, but does not provide evidence of this institution's legal form, licence, tier, or assigned supervisor. Tier-specific behavior remains disabled until that evidence is entered and verified.
+
+### Current policy gate
+
+The code-level persistence and known institution-reference validation gaps are implemented and focused-tested. Phase 2 is still **OPEN** for the outstanding evidence and environment steps above: apply the migration in the intended database, obtain authoritative policy domain/stage/accounting evidence, and verify the institution's legal/regulatory profile before enabling applicable tier-specific rules. No migration was applied, no production configuration was changed, and no regulatory compliance claim is made.
