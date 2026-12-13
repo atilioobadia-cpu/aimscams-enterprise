@@ -890,8 +890,20 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       show(err?.message || (action === 'approve' ? 'Failed to approve.' : action === 'reject' ? 'Failed to reject.' : 'Failed to withdraw.'), 'error');
       return;
     }
-    show(action === 'approve' ? 'Application approved.' : action === 'reject' ? 'Application rejected.' : 'Application withdrawn.', 'success');
-    void load();
+    if (action === 'approve') {
+      try {
+        const refreshed = await apiGet<LoanApplicationView>("/api/access/loan-applications/" + application.id);
+        const finalApproval = refreshed.status.trim().toUpperCase() === 'APPROVED';
+        show(finalApproval
+          ? (refreshed.linkedLoanAccountId ? 'Application approved and loan account created.' : 'Application approved.')
+          : 'Review stage approved. Application moved to ' + refreshed.stage + '.', 'success');
+      } catch {
+        show('Review stage approved. Refresh the application to see its new stage.', 'success');
+      }
+    } else {
+      show(action === 'reject' ? 'Application rejected.' : 'Application withdrawn.', 'success');
+    }
+    await load();
   }
 
   async function createLoanAccount(application: LoanApplicationView) {
@@ -1025,7 +1037,9 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 <tbody>
                   {visibleRows.map((a, index) => {
                     const actions: RowAction[] = a.status === 'Pending' ? [
-                      { ariaLabel: `Edit loan application ${a.memberName}`, label: 'Edit', onSelect: () => { navigate(`/account/loan-application/edit/${a.id}`); } },
+                      ...(a.stage.trim().toUpperCase() === 'KYC & DOCUMENTATION' ? [
+                        { ariaLabel: `Edit loan application ${a.memberName}`, label: 'Edit', onSelect: () => { navigate(`/account/loan-application/edit/${a.id}`); } },
+                      ] : []),
                       { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
                       { ariaLabel: `Withdraw loan application ${a.memberName}`, label: 'Withdraw', onSelect: () => { void changeApplicationStatus(a, 'withdraw'); }, danger: true },

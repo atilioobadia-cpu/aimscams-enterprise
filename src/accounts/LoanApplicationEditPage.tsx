@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
+import { apiGet } from '../api/client';
 import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -226,8 +227,19 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
         show(err?.message || (action === 'approve' ? 'Failed to approve.' : 'Failed to reject.'), 'error');
         return;
       }
-      show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
       await load();
+      if (action === 'approve') {
+        try {
+          const refreshed = await apiGet<LoanApplicationDetailView>("/api/access/loan-applications/" + applicationId);
+          show(refreshed.status.trim().toUpperCase() === 'APPROVED'
+            ? (refreshed.linkedLoanAccountId ? 'Application approved and loan account created.' : 'Application approved.')
+            : 'Review stage approved. Application moved to ' + refreshed.stage + '.', 'success');
+        } catch {
+          show('Review stage approved. Refresh the application to see its new stage.', 'success');
+        }
+      } else {
+        show('Application rejected.', 'success');
+      }
     } catch (err) {
       show(err instanceof Error ? err.message : 'Failed to update application.', 'error');
     }

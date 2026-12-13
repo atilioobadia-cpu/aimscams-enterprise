@@ -2598,56 +2598,40 @@ app.MapDelete("/api/access/savings-accounts/{id:guid}", async (HttpContext conte
 
 app.MapGet("/api/access/loan-applications/{id:guid}", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
-    if (user is null) return Results.Forbid();
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var item = await db.LoanApplications.AsNoTracking()
-        .FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
-    if (item is not null && string.IsNullOrWhiteSpace(item.MemberNo))
-    {
-        var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == item.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
-        if (client is not null) item.MemberNo = client.MemberNo;
-    }
-    if (item is not null)
-        item.LinkedLoanAccountId = await db.LoanAccounts.AsNoTracking()
-            .Where(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id)
-            .Select(account => (Guid?)account.Id).SingleOrDefaultAsync(cancellationToken);
-    return item is null ? Results.NotFound() : Results.Ok(item);
+        .FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (item is null) return Results.NotFound();
+    var client = await db.Clients.AsNoTracking()
+        .FirstOrDefaultAsync(c => c.Id == item.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (client is null || !scope.Allows(client.BranchId)) return Results.NotFound();
+    if (string.IsNullOrWhiteSpace(item.MemberNo)) item.MemberNo = client.MemberNo;
+    item.LinkedLoanAccountId = await db.LoanAccounts.AsNoTracking()
+        .Where(account => account.InstitutionId == scope.InstitutionId && account.LoanApplicationId == id)
+        .Select(account => (Guid?)account.Id).SingleOrDefaultAsync(cancellationToken);
+    return Results.Ok(item);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBody] LoanApplication input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.create", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var validationError = await PrepareLoanApplicationSubmissionAsync(db, scope, input, null, cancellationToken);
+    if (validationError is not null) return Results.BadRequest(new { message = validationError });
+
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
+    input.LoanOfficerId = user.Id;
+    input.LoanOfficerName = user.FullName ?? user.UserName ?? "";
+    input.Status = "Pending";
+    input.Stage = "KYC & Documentation";
     input.CreatedAt = DateTimeOffset.UtcNow;
-    if (input.LoanOfficerId == Guid.Empty) input.LoanOfficerId = user.Id;
-    if (string.IsNullOrWhiteSpace(input.LoanOfficerName)) input.LoanOfficerName = user.FullName ?? user.UserName ?? "";
-    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    if (string.IsNullOrWhiteSpace(input.MemberNo) && input.ClientId != Guid.Empty)
-    {
-        var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == input.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
-        if (client is not null)
-        {
-            input.MemberNo = client.MemberNo;
-            if (!string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { message = "Loan application cannot be created until the client KYC is approved." });
-        }
-    }
-    if (input.ProductId != Guid.Empty)
-    {
-        var product = await db.LoanProducts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == input.ProductId && p.InstitutionId == user.InstitutionId, cancellationToken);
-        if (product is not null)
-        {
-            if (!string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
-                return Results.BadRequest(new { message = "The loan product is not active." });
-            if (input.PrincipalAmount > 0 && (input.PrincipalAmount < product.MinimumLoanAmount || input.PrincipalAmount > product.MaximumLoanAmount))
-                return Results.BadRequest(new { message = "The principal amount is outside the product limits." });
-            if (input.Tenure > 0 && (input.Tenure < product.TenureMin || input.Tenure > product.TenureMax))
-                return Results.BadRequest(new { message = "The tenure is outside the product limits." });
-        }
-    }
+    input.UpdatedAt = input.CreatedAt;
     db.LoanApplications.Add(input);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/access/loan-applications/{input.Id}", input);
@@ -2655,13 +2639,25 @@ app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBo
 
 app.MapGet("/api/access/loan-applications", async (HttpContext context, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
-    if (user is null) return Results.Forbid();
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var list = await db.LoanApplications.AsNoTracking().Where(a => a.InstitutionId == user.InstitutionId).OrderByDescending(a => a.CreatedAt).ToListAsync(cancellationToken);
+    IQueryable<LoanApplication> applicationsQuery = db.LoanApplications.AsNoTracking()
+        .Where(application => application.InstitutionId == scope.InstitutionId);
+    if (!scope.InstitutionWide)
+    {
+        var allowedBranches = scope.BranchIds.ToArray();
+        applicationsQuery =
+            from application in applicationsQuery
+            join client in db.Clients.AsNoTracking()
+                on new { application.ClientId, application.InstitutionId } equals new { ClientId = client.Id, client.InstitutionId }
+            where client.BranchId.HasValue && allowedBranches.Contains(client.BranchId.Value)
+            select application;
+    }
+    var list = await applicationsQuery.OrderByDescending(a => a.CreatedAt).ToListAsync(cancellationToken);
     var applicationIds = list.Select(application => application.Id).ToArray();
     var linkedAccounts = await db.LoanAccounts.AsNoTracking()
-        .Where(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId != null && applicationIds.Contains(account.LoanApplicationId.Value))
+        .Where(account => account.InstitutionId == scope.InstitutionId && account.LoanApplicationId != null && applicationIds.Contains(account.LoanApplicationId.Value))
         .Select(account => new { ApplicationId = account.LoanApplicationId!.Value, account.Id })
         .ToDictionaryAsync(account => account.ApplicationId, account => account.Id, cancellationToken);
     foreach (var application in list)
@@ -2671,26 +2667,46 @@ app.MapGet("/api/access/loan-applications", async (HttpContext context, [FromSer
 
 app.MapPost("/api/access/loan-applications/{id:guid}/create-loan-account", async (HttpContext context, Guid id, LoanAccountService loans, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.create", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
-    var (account, error) = await loans.CreateFromApprovedApplicationAsync(user.InstitutionId, id, user.Id, cancellationToken);
+    var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+    var clientId = await db.LoanApplications.AsNoTracking()
+        .Where(application => application.Id == id && application.InstitutionId == scope.InstitutionId)
+        .Select(application => (Guid?)application.ClientId).SingleOrDefaultAsync(cancellationToken);
+    if (clientId is null) return Results.NotFound();
+    var clientBranch = await db.Clients.AsNoTracking()
+        .Where(client => client.Id == clientId && client.InstitutionId == scope.InstitutionId)
+        .Select(client => client.BranchId).SingleOrDefaultAsync(cancellationToken);
+    if (!scope.Allows(clientBranch)) return Results.NotFound();
+    var (account, error) = await loans.CreateFromApprovedApplicationAsync(scope.InstitutionId, id, user.Id, cancellationToken);
     if (account is null) return Results.BadRequest(new { message = error });
     return Results.Ok(account);
 }).RequireAuthorization();
 app.MapPut("/api/access/loan-applications/{id:guid}", async (HttpContext context, Guid id, [FromBody] LoanApplication input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
-    if (input.ClientId != Guid.Empty) existing.ClientId = input.ClientId;
-    if (!string.IsNullOrWhiteSpace(input.MemberName)) existing.MemberName = input.MemberName;
-    if (!string.IsNullOrWhiteSpace(input.MemberNo)) existing.MemberNo = input.MemberNo;
-    if (input.ProductId != Guid.Empty) existing.ProductId = input.ProductId;
-    if (!string.IsNullOrWhiteSpace(input.ProductName)) existing.ProductName = input.ProductName;
-    if (input.LoanOfficerId != Guid.Empty) existing.LoanOfficerId = input.LoanOfficerId;
-    if (!string.IsNullOrWhiteSpace(input.LoanOfficerName)) existing.LoanOfficerName = input.LoanOfficerName;
+    var currentClient = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == existing.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (currentClient is null || !scope.Allows(currentClient.BranchId)) return Results.NotFound();
+    if (!string.Equals(existing.Status, "Pending", StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(existing.Stage, "KYC & Documentation", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new { message = "Only applications awaiting initial review can be edited." });
+    if (await db.LoanAccounts.AsNoTracking().AnyAsync(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id, cancellationToken))
+        return Results.Conflict(new { message = "An application linked to a loan account cannot be edited." });
+    var validationError = await PrepareLoanApplicationSubmissionAsync(db, scope, input, id, cancellationToken);
+    if (validationError is not null) return Results.BadRequest(new { message = validationError });
+    existing.ClientId = input.ClientId;
+    existing.MemberName = input.MemberName;
+    existing.MemberNo = input.MemberNo;
+    existing.ProductId = input.ProductId;
+    existing.ProductName = input.ProductName;
     existing.PrincipalAmount = input.PrincipalAmount;
     existing.Tenure = input.Tenure;
     existing.TenurePeriod = input.TenurePeriod;
@@ -2725,9 +2741,7 @@ app.MapPut("/api/access/loan-applications/{id:guid}", async (HttpContext context
     existing.BankAccountNumber = input.BankAccountNumber;
     existing.MnoProvider = input.MnoProvider;
     existing.MnoWalletNumber = input.MnoWalletNumber;
-    // Status and stage move only through the review endpoints; keep them when the form omits them.
-    if (!string.IsNullOrWhiteSpace(input.Status)) existing.Status = input.Status;
-    if (!string.IsNullOrWhiteSpace(input.Stage)) existing.Stage = input.Stage;
+    // Maker identity and review state are server-owned and cannot be changed by the edit form.
     existing.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync(cancellationToken);
     return Results.Ok(existing);
@@ -3260,142 +3274,187 @@ app.MapPost("/api/access/document-audit", async (HttpContext context, [FromBody]
 
 app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, LoanAccountService loans, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.approve", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.approve", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
-    if (existing.LoanOfficerId != Guid.Empty && existing.LoanOfficerId == user.Id)
-        return Results.Forbid();
-    var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == existing.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
-    if (client is null || !string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
-    {
-        return Results.BadRequest(new { message = "Loan application cannot be approved until the client's KYC is approved." });
-    }
-    var previousStatus = existing.Status;
+    if (!string.Equals(existing.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new { message = "Only pending applications can advance through review." });
+    if (existing.LoanOfficerId == user.Id) return Results.Forbid();
+    if (existing.StageAssigneeId is { } assigneeId && assigneeId != user.Id) return Results.Forbid();
+
+    var client = await db.Clients.AsNoTracking()
+        .FirstOrDefaultAsync(c => c.Id == existing.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (client is null || !scope.Allows(client.BranchId)) return Results.NotFound();
+    if (!string.Equals(client.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { message = "The member must remain active with verified KYC through loan approval." });
+    var product = await db.LoanProducts.AsNoTracking()
+        .FirstOrDefaultAsync(p => p.Id == existing.ProductId && p.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (product is null || !string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { message = "The saved loan product is no longer active." });
+
     var previousStage = existing.Stage;
+    var nextStage = previousStage.Trim().ToUpperInvariant() switch
+    {
+        "KYC & DOCUMENTATION" => "Guarantor & Collateral",
+        "GUARANTOR & COLLATERAL" => "Eligibility & Credit Verification",
+        "ELIGIBILITY & CREDIT VERIFICATION" => "Sanctions & Approval",
+        "SANCTIONS & APPROVAL" => "Approved",
+        _ => null,
+    };
+    if (nextStage is null)
+        return Results.Conflict(new { message = "Application is not in an approvable stage." });
+    var finalApproval = string.Equals(nextStage, "Approved", StringComparison.Ordinal);
+    await using var transaction = db.Database.IsRelational()
+        ? await db.Database.BeginTransactionAsync(cancellationToken)
+        : null;
 
-    // Advance through the four review stages; only the final stage (Sanctions & Approval) books the loan.
-    string nextStage;
-    bool finalApproval;
-    if (string.Equals(existing.Stage, "KYC & Documentation", StringComparison.OrdinalIgnoreCase))
-        nextStage = "Guarantor & Collateral";
-    else if (string.Equals(existing.Stage, "Guarantor & Collateral", StringComparison.OrdinalIgnoreCase))
-        nextStage = "Eligibility & Credit Verification";
-    else if (string.Equals(existing.Stage, "Eligibility & Credit Verification", StringComparison.OrdinalIgnoreCase))
-        nextStage = "Sanctions & Approval";
-    else if (string.Equals(existing.Stage, "Sanctions & Approval", StringComparison.OrdinalIgnoreCase))
-    { nextStage = "Approved"; finalApproval = true; }
-    else
-        return Results.BadRequest(new { message = "Application is not in an approvable stage." });
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
+    {
+        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
+        Stage = previousStage, Decision = "Approved", Note = null, Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+    });
+    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
+        scope.InstitutionId, user.Id, "loan-application-stage-approved", "success",
+        "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
 
-    finalApproval = nextStage == "Approved";
-    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = previousStage, Decision = "Approved", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
-    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-stage-approved", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
+    existing.Stage = nextStage;
+    existing.Status = finalApproval ? "Approved" : "Pending";
+    existing.UpdatedAt = DateTimeOffset.UtcNow;
+    await db.SaveChangesAsync(cancellationToken);
 
     if (finalApproval)
     {
-        existing.Status = "Approved";
-        existing.Stage = "Approved";
-        existing.UpdatedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
-        var (account, error) = await loans.CreateFromApprovedApplicationAsync(user.InstitutionId, id, user.Id, cancellationToken);
+        var (account, error) = await loans.CreateFromApprovedApplicationAsync(scope.InstitutionId, id, user.Id, cancellationToken);
         if (account is null)
         {
-            existing.Status = previousStatus;
-            existing.Stage = previousStage;
-            db.Entry(existing).State = EntityState.Unchanged;
+            if (transaction is not null) await transaction.RollbackAsync(cancellationToken);
             return Results.BadRequest(new { message = error });
         }
-        return Results.NoContent();
     }
-    else
-    {
-        existing.Stage = nextStage;
-        existing.Status = "Pending";
-        existing.UpdatedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
-        return Results.NoContent();
-    }
+    if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-
 app.MapPost("/api/access/loan-applications/{id:guid}/reject", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.approve", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.approve", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
-    if (string.Equals(existing.Status, "Withdrawn", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
-    {
-        if (string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
-        {
-            existing.UpdatedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-            return Results.NoContent();
-        }
-        return Results.Conflict(new { message = "The application is already closed." });
-    }
-    var hasLoanAccount = await db.LoanAccounts.AsNoTracking()
-        .AnyAsync(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id, cancellationToken);
-    if (hasLoanAccount)
+    if (string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase))
+        return Results.NoContent();
+    if (!string.Equals(existing.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new { message = "Only a pending application can be rejected." });
+    var clientBranch = await db.Clients.AsNoTracking()
+        .Where(client => client.Id == existing.ClientId && client.InstitutionId == scope.InstitutionId)
+        .Select(client => client.BranchId).SingleOrDefaultAsync(cancellationToken);
+    if (!scope.Allows(clientBranch)) return Results.NotFound();
+    if (await db.LoanAccounts.AsNoTracking().AnyAsync(account =>
+        account.InstitutionId == scope.InstitutionId && account.LoanApplicationId == id, cancellationToken))
         return Results.Conflict(new { message = "The application has already been converted to a loan account." });
+
+    var previousStage = existing.Stage;
     existing.Status = "Rejected";
     existing.Stage = "Rejected";
     existing.UpdatedAt = DateTimeOffset.UtcNow;
-    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = existing.Stage, Decision = "Rejected", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
-    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-rejected", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
+    {
+        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
+        Stage = previousStage, Decision = "Rejected", Note = null, Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+    });
+    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
+        scope.InstitutionId, user.Id, "loan-application-rejected", "success",
+        "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-
 app.MapPost("/api/access/loan-applications/{id:guid}/withdraw", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.approve", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.approve", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
-    if (string.Equals(existing.Status, "Rejected", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(existing.Status, "Withdrawn", StringComparison.OrdinalIgnoreCase))
-        return Results.Conflict(new { message = "The application is already closed." });
-    var hasLoanAccount = await db.LoanAccounts.AsNoTracking()
-        .AnyAsync(account => account.InstitutionId == user.InstitutionId && account.LoanApplicationId == id, cancellationToken);
-    if (hasLoanAccount)
+    if (!string.Equals(existing.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new { message = "Only a pending application can be withdrawn." });
+    var clientBranch = await db.Clients.AsNoTracking()
+        .Where(client => client.Id == existing.ClientId && client.InstitutionId == scope.InstitutionId)
+        .Select(client => client.BranchId).SingleOrDefaultAsync(cancellationToken);
+    if (!scope.Allows(clientBranch)) return Results.NotFound();
+    if (await db.LoanAccounts.AsNoTracking().AnyAsync(account =>
+        account.InstitutionId == scope.InstitutionId && account.LoanApplicationId == id, cancellationToken))
         return Results.Conflict(new { message = "The application has already been converted to a loan account." });
+
     var previousStage = existing.Stage;
     existing.Status = "Withdrawn";
     existing.Stage = "Withdrawn";
     existing.UpdatedAt = DateTimeOffset.UtcNow;
-    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = previousStage, Decision = "Withdrawn", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
-    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(user.InstitutionId, user.Id, "loan-application-withdrawn", "success", "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
+    {
+        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
+        Stage = previousStage, Decision = "Withdrawn", Note = null, Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+    });
+    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
+        scope.InstitutionId, user.Id, "loan-application-withdrawn", "success",
+        "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-
 app.MapPut("/api/access/loan-applications/{id:guid}/assign", async (HttpContext context, Guid id, [FromBody] LoanApplicationAssignmentRequest input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var user = await users.FindByIdAsync(scope.UserId.ToString());
     if (user is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
-    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
+    var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
+    var clientBranch = await db.Clients.AsNoTracking()
+        .Where(client => client.Id == existing.ClientId && client.InstitutionId == scope.InstitutionId)
+        .Select(client => client.BranchId).SingleOrDefaultAsync(cancellationToken);
+    if (!scope.Allows(clientBranch)) return Results.NotFound();
+    if (!string.Equals(existing.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+        return Results.Conflict(new { message = "Only a pending application can be assigned." });
+
     if (input.UserId.HasValue)
     {
-        var assignee = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == input.UserId.Value && u.InstitutionId == user.InstitutionId, cancellationToken);
-        if (assignee is null) return Results.BadRequest(new { message = "User not found." });
+        var assignee = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == input.UserId.Value && u.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (assignee is null) return Results.BadRequest(new { message = "User not found in this institution." });
+        var reviewerGrants = await grants.GetGrantsAsync(assignee.Id, "loans.approve", cancellationToken);
+        var reviewerScope = BranchScope.From(scope.InstitutionId, assignee.Id, reviewerGrants);
+        if (!reviewerScope.Allows(clientBranch))
+            return Results.BadRequest(new { message = "The selected user is not authorized to approve applications for this branch." });
         existing.StageAssigneeId = assignee.Id;
         existing.StageAssigneeName = assignee.FullName ?? assignee.UserName;
     }
     else
     {
         existing.StageAssigneeId = null;
-        existing.StageAssigneeName = input.UserName;
+        existing.StageAssigneeName = null;
     }
+
     existing.UpdatedAt = DateTimeOffset.UtcNow;
-    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, ApplicationId = id, Stage = existing.Stage, Decision = "Assigned", Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow });
+    db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
+    {
+        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
+        Stage = existing.Stage, Decision = input.UserId.HasValue ? "Assigned" : "Assignment cleared",
+        Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+    });
+    db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
+        scope.InstitutionId, user.Id, "loan-application-assigned", "success",
+        "database", DateTimeOffset.UtcNow, "LoanApplication", id.ToString()));
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
@@ -4313,6 +4372,80 @@ static string NormalizeLoanDocumentType(string? documentType)
     return string.IsNullOrWhiteSpace(normalized) ? "Document" : normalized;
 }
 
+static async Task<string?> PrepareLoanApplicationSubmissionAsync(
+    EnterpriseDbContext db,
+    BranchScope scope,
+    LoanApplication input,
+    Guid? currentApplicationId,
+    CancellationToken cancellationToken)
+{
+    if (input.ClientId == Guid.Empty || input.ProductId == Guid.Empty)
+        return "Select a valid member and loan product.";
+    if (input.PrincipalAmount <= 0 || input.Tenure <= 0)
+        return "Enter a positive principal amount and tenure.";
+
+    var client = await db.Clients.AsNoTracking()
+        .FirstOrDefaultAsync(item => item.Id == input.ClientId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (client is null) return "The selected member is not available in this institution.";
+    if (!scope.Allows(client.BranchId)) return "The selected member is outside your branch access.";
+    if (!string.Equals(client.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+        return "Only active members can submit a loan application.";
+    if (!string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+        return "Loan application cannot be created until the client's KYC is approved.";
+
+    var product = await db.LoanProducts.AsNoTracking()
+        .FirstOrDefaultAsync(item => item.Id == input.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (product is null) return "The selected loan product is not available in this institution.";
+    if (!string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        return "The loan product is not active.";
+    if (input.PrincipalAmount < product.MinimumLoanAmount || input.PrincipalAmount > product.MaximumLoanAmount)
+        return "The principal amount is outside the product limits.";
+    if (input.Tenure < product.TenureMin || input.Tenure > product.TenureMax)
+        return "The tenure is outside the product limits.";
+    if (!string.IsNullOrWhiteSpace(input.TenurePeriod) &&
+        !string.Equals(input.TenurePeriod.Trim(), product.TenureUnit.Trim(), StringComparison.OrdinalIgnoreCase))
+        return "The tenure unit must match the saved loan product.";
+    if (string.IsNullOrWhiteSpace(product.InterestRatePeriod))
+        return "Configure the loan product interest rate period before submitting an application.";
+    try
+    {
+        if (LoanScheduleCalculator.NormalizeRatePeriod(product.InterestRatePeriod) == "Year")
+            return "The saved product uses an annual rate convention that the current schedule engine does not support.";
+    }
+    catch (InvalidOperationException)
+    {
+        return "The saved loan product has an unsupported interest rate period.";
+    }
+    if (!string.Equals(product.InterestRateType, "Fixed", StringComparison.OrdinalIgnoreCase) ||
+        LoanScheduleCalculator.NormalizeCalculationMethod(product.InterestRateCalculationMethod) != "REDUCINGBALANCEEQUALINSTALLMENT")
+        return "The saved loan product uses interest terms that the current schedule engine does not support.";
+
+    if (!product.EnableMultipleLoans)
+    {
+        var terminalStatuses = new[] { "CLOSED", "CLOSED_OBLIGATIONS_MET", "CLOSED_WRITTEN_OFF", "CLOSED_RESCHEDULED", "CLOSED_RESCHEULED", "WITHDRAWN", "WITHDRAWN_BY_CLIENT", "REJECTED" };
+        var hasOpenLoan = await db.LoanAccounts.AsNoTracking().AnyAsync(account =>
+            account.InstitutionId == scope.InstitutionId && account.ClientId == client.Id &&
+            account.ProductId == product.Id && !terminalStatuses.Contains(account.Status.ToUpper()), cancellationToken);
+        var hasOtherOpenApplication = await db.LoanApplications.AsNoTracking().AnyAsync(application =>
+            application.InstitutionId == scope.InstitutionId && application.ClientId == client.Id &&
+            application.ProductId == product.Id && application.Id != currentApplicationId &&
+            (application.Status.ToUpper() == "PENDING" || application.Status.ToUpper() == "APPROVED"), cancellationToken);
+        if (hasOpenLoan || hasOtherOpenApplication)
+            return "This loan product does not allow another open application or loan for the member.";
+    }
+
+    input.MemberName = client.FullName;
+    input.MemberNo = client.MemberNo;
+    input.ProductName = product.Name;
+    input.TenurePeriod = product.TenureUnit;
+    input.InterestRate = product.InterestRate;
+    input.InterestRatePeriod = LoanScheduleCalculator.NormalizeRatePeriod(product.InterestRatePeriod);
+    input.InterestCalculationMethod = product.InterestRateCalculationMethod;
+    input.GracePeriod = product.GracePeriod;
+    input.InterestOnGrace = product.InterestOnGracePeriod;
+    return null;
+}
+
 static async Task<StaffUser?> ResolveAuthorizedUserAsync(
     HttpContext context,
     UserManager<StaffUser> users,
@@ -4327,7 +4460,35 @@ static async Task<StaffUser?> ResolveAuthorizedUserAsync(
     }
 
     var access = await grants.GetGrantsAsync(userId, permission, cancellationToken);
-    return access.Count == 0 ? null : await users.FindByIdAsync(userId.ToString());
+    if (access.Count == 0) return null;
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return null;
+
+    // Every application child resource inherits the parent application's branch boundary.
+    if (context.Request.Path.StartsWithSegments("/api/access/loan-applications") &&
+        context.Request.RouteValues.TryGetValue("id", out var routeId) &&
+        Guid.TryParse(routeId?.ToString(), out var applicationId))
+    {
+        var scope = BranchScope.From(user.InstitutionId, user.Id, access);
+        var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
+        var applicationScope = await (from application in db.LoanApplications.AsNoTracking()
+                                       join client in db.Clients.AsNoTracking()
+                                           on new { application.ClientId, application.InstitutionId } equals new { ClientId = client.Id, client.InstitutionId }
+                                       where application.Id == applicationId && application.InstitutionId == user.InstitutionId
+                                       select new { BranchId = client.BranchId, application.Status }).SingleOrDefaultAsync(cancellationToken);
+        if (applicationScope is null || !scope.Allows(applicationScope.BranchId)) return null;
+
+        var isMutation = HttpMethods.IsPost(context.Request.Method) ||
+            HttpMethods.IsPut(context.Request.Method) ||
+            HttpMethods.IsPatch(context.Request.Method) ||
+            HttpMethods.IsDelete(context.Request.Method);
+        var isAppendOnlyNote = context.Request.Path.Value?.EndsWith("/notes", StringComparison.OrdinalIgnoreCase) == true;
+        if (isMutation && !isAppendOnlyNote &&
+            !string.Equals(applicationScope.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+            return null;
+    }
+
+    return user;
 }
 
 static async Task<BranchScope?> ResolveBranchScopeAsync(
