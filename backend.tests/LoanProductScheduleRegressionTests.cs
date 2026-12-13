@@ -42,7 +42,7 @@ public class LoanProductScheduleRegressionTests
 
         var schedule = LoanScheduleCalculator.BuildSchedule(loan, disbursementDate, principal);
 
-        Assert.Equal(tenure, schedule.Count);
+        Assert.True(schedule.Count == tenure, $"{productName} schedule should contain {tenure} installments.");
         Assert.Equal(principal, schedule.Sum(item => item.PrincipalDueMinorUnits));
         Assert.All(schedule, item => Assert.True(item.PrincipalDueMinorUnits > 0));
         Assert.True(schedule.Sum(item => item.InterestDueMinorUnits) > 0);
@@ -58,7 +58,7 @@ public class LoanProductScheduleRegressionTests
 
         var schedule = LoanScheduleCalculator.BuildSchedule(loan, disbursementDate, principal);
 
-        Assert.Equal(tenure, schedule.Count);
+        Assert.True(schedule.Count == tenure, $"{productName} schedule should contain {tenure} installments.");
         Assert.Equal(principal, schedule.Sum(item => item.PrincipalDueMinorUnits));
         Assert.All(schedule, item => Assert.True(item.PrincipalDueMinorUnits > 0));
         Assert.True(schedule.Sum(item => item.InterestDueMinorUnits) > 0);

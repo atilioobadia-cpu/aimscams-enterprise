@@ -114,3 +114,17 @@ This update supersedes source-status statements above where current code and tes
 ### Current Phase 3 gate
 
 Source behavior for supported schedule calculation, rounding, repayment-date principal timing, accrual posting, and repayment-triggered recalculation has focused automated coverage. Phase 3 remains **OPEN** until the intended WSL development runtime is available to verify migration history and saved product/accrual settings, confirm the Loan Details schedule against the live API, and record a controlled runtime accrual/reconciliation result. No global product cadence or live financial value was inferred from the isolated tests.
+
+## Runtime follow-up (2026-12-13)
+
+This follow-up supersedes the earlier statement that the API and database were unavailable at the time of the prior check.
+
+- The tracked WSL checkout is `/mnt/c/Users/atili/aimscams-enterprise` on `codex/aimscams-ui-redesign`. The running API returned `/health/ready` HTTP 200; Vite returned HTTP 200 on port 5174.
+- The live API process connection identified `aimscams_enterprise_dev` on PostgreSQL port 55441. The required Phase 3 migrations are present in `__EFMigrationsHistory`: `20261205164823_AddAccrualPostingSettings`, `20261210123850_RestoreLoanServicingSchema`, and `20261211132510_PersistRepaymentSuspendedInterestAllocation`.
+- Read-only inspection found five active products. All use fixed reducing-balance equal installments, 3.5% per month, and `On Due Date` accrual. Business Loan uses weekly tenure; Asset Financing, Emergency Loan, Housing Loan, and Staff Loan use monthly tenure. Repayment interest recalculation is disabled on all five saved products.
+- The development COA has active 1505 Interest Receivable and product-specific income ledgers 4001 through 4005.
+- There are currently no accrual posting settings, loan accounts, persisted schedule installments, or accrual run records. Scheduler enablement is false by default and no runtime override was present.
+- The authenticated dashboard shows zero members and TZS 0 outstanding loan principal. The /settings/accrual page loads and shows no debit ledger, credit ledger, service actor, or effective date; Enabled is false and run history is empty. No Loan Details schedule can be opened because the database has no loan accounts.
+- No schema, settings, loan, or transaction records were changed, and no synthetic business data was created.
+
+**Gate result:** The Phase 3 implementation and required schema are present, and saved product terms were inspected. Operational end-to-end verification remains open because there is no configured accrual posting setup or live loan schedule to exercise, and authenticated UI verification is unavailable. The automatic ledger selection must remain unset until the actual approved configuration is saved; the observed per-product COA ledgers are not interchangeable defaults.
