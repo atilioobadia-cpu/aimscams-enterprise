@@ -138,3 +138,16 @@ It deliberately does **not** create a journal. The source comment states that le
 2. Use the manual `ACCRUE_INTEREST` transaction path with Finance-approved ledgers.
 3. Do not produce interest-income or receivable figures from automated accruals without a posted journal.
 4. Run loan-accrual reconciliation and explain any subsidiary/GL variance before month-end close.
+
+
+## Source status correction (2026-12-13)
+
+The implementation in the tracked checkout has advanced since this acceptance report was written. The statements above that the scheduler only logs a tick, and that no end-to-end manual accrual scenario exists, are historical and no longer describe current source:
+
+- `InterestAccrualSchedulerHostedService` now executes a scheduled institution pass, uses a PostgreSQL advisory lock, catches up missed runs, retries failures and records per-run history. It remains off by default and runs only for institutions with enabled posting settings.
+- `AutomatedInterestAccrualService` now validates institution-configured debit/credit ledgers and service identity, then atomically posts the scheduled accrual transaction, balanced journal, ledger balances and loan accrued-interest balance. Duplicate source references prevent re-posting the same loan/date.
+- The existing isolated `Synthetic_weekly_loan_can_be_disbursed_quoted_and_repaid_end_to_end` integration test includes manual `ACCRUE_INTEREST` creation, submission, separate-checker approval and reconciliation. The 2026-12-13 Phase 3 focused run passed 62 tests across accrual workflow, schedule calculation, saved-product schedule regressions and that end-to-end path.
+- A newly covered effective-date guard blocks automated accrual when the requested as-of date is earlier than `AccrualPostingSettings.EffectiveFrom`; it records a blocked run and changes no balances or journals.
+- These are source and isolated-test findings only. The development API and database were not available for this pass, so actual settings, applied migration history, live journal/subledger agreement and scheduler process state remain unverified. The scheduler must stay disabled until the approved runtime configuration is verified.
+
+The original findings ACC-01 through ACC-04 should therefore be re-evaluated against current deployed code and settings before being treated as open or closed operationally; this correction does not assert that the current local database has the settings or migrations applied.

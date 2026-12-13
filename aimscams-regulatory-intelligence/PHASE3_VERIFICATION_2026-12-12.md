@@ -99,3 +99,18 @@ Phase 3 is **partially implemented and verified**. The schedule engine, daily ac
 3. **Enable RecalculateInterestOnRepayment** on products where desired
 4. **Begin Phase 4** - Origination and approval (member/product eligibility, application capture/assessment)
 5. **Exercise repayment/reversal flow** - requires creating a client, loan application, and loan account (business data, needs owner approval)
+
+
+## Implementation verification update (2026-12-13)
+
+This update supersedes source-status statements above where current code and tests provide newer evidence. The historic live-database observations remain time-bound and have not been refreshed.
+
+- Static source review confirmed that the scheduler is no longer a logging-only stub in this checkout. `InterestAccrualSchedulerHostedService.RunOnceAsync` discovers institutions with enabled posting settings, serializes runs with a PostgreSQL advisory lock, calls `AutomatedInterestAccrualService`, retries failures, records run history, and performs a missed-run catch-up. It remains disabled unless explicitly enabled in configuration and institution posting settings.
+- The posting service validates configured active asset/income ledgers and a same-institution service actor. Eligible scheduled interest is posted with a balanced journal and ledger-balance updates, while the loan accrued-interest subledger changes in the per-loan transaction. Per-loan source references prevent duplicate postings.
+- A boundary defect was fixed: the accrual service previously ignored `AccrualPostingSettings.EffectiveFrom`. A run whose as-of date precedes that date now returns `BlockedConfiguration` and makes no loan, transaction, journal, or ledger-balance changes. The effective date itself is accepted.
+- Focused WSL verification command: `dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --no-restore --filter "FullyQualifiedName~AccrualWorkflowTests|FullyQualifiedName~LoanScheduleCalculatorTests|FullyQualifiedName~LoanProductScheduleRegressionTests|FullyQualifiedName~Synthetic_weekly_loan_can_be_disbursed_quoted_and_repaid_end_to_end" --verbosity minimal`. Result: **62 passed, 0 failed, 0 skipped**. This is an isolated test result, not live institution data. The existing end-to-end synthetic workflow includes manual accrual through maker-checker and journal reconciliation.
+- The full backend suite was not run for this slice. API port 5042, frontend port 5174, and PostgreSQL port 55441 were not listening when checked. No database migration was applied, no product or institution records were inspected or changed, and no services were started or restarted.
+
+### Current Phase 3 gate
+
+Source behavior for supported schedule calculation, rounding, repayment-date principal timing, accrual posting, and repayment-triggered recalculation has focused automated coverage. Phase 3 remains **OPEN** until the intended WSL development runtime is available to verify migration history and saved product/accrual settings, confirm the Loan Details schedule against the live API, and record a controlled runtime accrual/reconciliation result. No global product cadence or live financial value was inferred from the isolated tests.

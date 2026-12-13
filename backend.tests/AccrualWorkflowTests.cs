@@ -229,7 +229,7 @@ public class AccrualWorkflowTests
             SystemActorUserId = seeded.UserId,
             Currency = "TZS",
             Enabled = true,
-            EffectiveFrom = dueDate.AddDays(-1)
+            EffectiveFrom = dueDate
         });
         db.LoanAccounts.Add(new LoanAccount
         {

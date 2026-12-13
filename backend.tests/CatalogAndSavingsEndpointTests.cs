@@ -1786,4 +1786,92 @@ public class CatalogAndSavingsEndpointTests
 
     
 
+
+    [Fact]
+    public async Task Loan_application_duplicate_conversion_returns_existing_account()
+    {
+        var creatorId = Guid.NewGuid();
+        var approverId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        Guid productId;
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, creatorId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "dashboard.members.view");
+            await SeedUser(scope, approverId, institutionId,
+                "loans.view", "loans.approve");
+            policyId = await SeedMembershipPolicy(scope, institutionId);
+            productId = Guid.NewGuid();
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic dup product",
+                Status = "Active",
+                MinimumLoanAmount = 50_000,
+                MaximumLoanAmount = 500_000,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRate = 3.5m,
+                InterestRatePeriod = "Month",
+                InterestRateType = "Fixed",
+                RepaymentStrategy = "Charges, Interest and Principal",
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", creatorId.ToString());
+
+        var registration = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            ReferenceNo = "DUP-CLIENT-001",
+            FullName = "Synthetic dup client",
+            MembershipPolicyId = policyId,
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var member = await registration.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(member);
+
+        var kycApproval = await client.PostAsync($"/api/clients/{member.Id}/kyc/approve", content: null);
+        Assert.Equal(HttpStatusCode.OK, kycApproval.StatusCode);
+
+        var applicationResponse = await client.PostAsJsonAsync("/api/access/loan-applications", new LoanApplication
+        {
+            ClientId = member.Id,
+            MemberName = member.FullName,
+            ProductId = productId,
+            ProductName = "Synthetic dup product",
+            PrincipalAmount = 100_000,
+            Tenure = 6,
+            InterestRate = 3.5m,
+            InterestRatePeriod = "Month",
+        });
+        Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
+        var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
+        Assert.NotNull(application);
+
+        using var approverClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        approverClient.DefaultRequestHeaders.Add("X-Test-User", approverId.ToString());
+        for (var stage = 0; stage < 4; stage += 1)
+        {
+            var stageApproval = await approverClient.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+            Assert.Equal(HttpStatusCode.NoContent, stageApproval.StatusCode);
+        }
+
+        var firstCreation = await client.PostAsync($"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, firstCreation.StatusCode);
+        var firstLoan = await firstCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(firstLoan);
+
+        var secondCreation = await client.PostAsync($"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, secondCreation.StatusCode);
+        var secondLoan = await secondCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(secondLoan);
+        Assert.Equal(firstLoan.Id, secondLoan.Id);
+    }
+
 }

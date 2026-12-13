@@ -75,7 +75,7 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
 
         var settings = await db.AccrualPostingSettings.AsNoTracking()
             .SingleOrDefaultAsync(item => item.InstitutionId == institutionId, cancellationToken);
-        var configurationError = await ValidateConfigurationAsync(institutionId, settings, cancellationToken);
+        var configurationError = await ValidateConfigurationAsync(institutionId, asOfDate, settings, cancellationToken);
         if (configurationError is not null)
         {
             run.Status = "BlockedConfiguration";
@@ -347,7 +347,7 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
     }
 
     private async Task<string?> ValidateConfigurationAsync(
-        Guid institutionId, AccrualPostingSettings? settings, CancellationToken cancellationToken)
+        Guid institutionId, DateOnly asOfDate, AccrualPostingSettings? settings, CancellationToken cancellationToken)
     {
         if (settings is null)
             return "Automated accrual posting is not configured for this institution; no subledger or ledger value was changed.";
@@ -359,6 +359,8 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
             return "The automated accrual service identity is not selected; no value was changed.";
         if (string.IsNullOrWhiteSpace(settings.Currency))
             return "The automated accrual currency is not configured; no value was changed.";
+        if (settings.EffectiveFrom is { } effectiveFrom && asOfDate < effectiveFrom)
+            return $"Automated accrual posting is not effective until {effectiveFrom:yyyy-MM-dd}; no value was changed.";
 
         var ledgerError = await ValidateLedgerAsync(
             institutionId, settings.DebitLedgerId.Value, CoaAccountClass.Asset, "debit", cancellationToken);

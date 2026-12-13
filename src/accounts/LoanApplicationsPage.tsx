@@ -873,11 +873,11 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setStep(0);
   }
 
-  async function changeApplicationStatus(application: LoanApplicationView, action: 'approve' | 'reject') {
+  async function changeApplicationStatus(application: LoanApplicationView, action: 'approve' | 'reject' | 'withdraw') {
     const ok = await notify.confirm({
-      title: action === 'approve' ? 'Approve this loan application?' : 'Reject this loan application?',
-      message: `Loan application for ${application.memberName}, TZS ${application.loanAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, ${application.productName}. ${action === 'reject' ? 'This cannot be undone.' : ''}`,
-      destructive: action === 'reject',
+      title: action === 'approve' ? 'Approve this loan application?' : action === 'reject' ? 'Reject this loan application?' : 'Withdraw this loan application?',
+      message: `Loan application for ${application.memberName}, TZS ${application.loanAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, ${application.productName}. ${action === 'reject' || action === 'withdraw' ? 'This cannot be undone.' : ''}`,
+      destructive: action === 'reject' || action === 'withdraw',
     });
     if (!ok) return;
     const response = await fetch(`/api/access/loan-applications/${application.id}/${action}`, {
@@ -887,10 +887,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     });
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      show(err?.message || (action === 'approve' ? 'Failed to approve.' : 'Failed to reject.'), 'error');
+      show(err?.message || (action === 'approve' ? 'Failed to approve.' : action === 'reject' ? 'Failed to reject.' : 'Failed to withdraw.'), 'error');
       return;
     }
-    show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
+    show(action === 'approve' ? 'Application approved.' : action === 'reject' ? 'Application rejected.' : 'Application withdrawn.', 'success');
     void load();
   }
 
@@ -1028,6 +1028,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       { ariaLabel: `Edit loan application ${a.memberName}`, label: 'Edit', onSelect: () => { navigate(`/account/loan-application/edit/${a.id}`); } },
                       { ariaLabel: `Approve loan application ${a.memberName}`, label: 'Approve', onSelect: () => { void changeApplicationStatus(a, 'approve'); } },
                       { ariaLabel: `Reject loan application ${a.memberName}`, label: 'Reject', onSelect: () => { void changeApplicationStatus(a, 'reject'); }, danger: true },
+                      { ariaLabel: `Withdraw loan application ${a.memberName}`, label: 'Withdraw', onSelect: () => { void changeApplicationStatus(a, 'withdraw'); }, danger: true },
                     ] : a.status.trim().toLocaleUpperCase() === 'APPROVED' && !a.linkedLoanAccountId ? [
                       { ariaLabel: `Create loan account for ${a.memberName}`, label: 'Create loan account', onSelect: () => { void createLoanAccount(a); } },
                     ] : [];

@@ -2628,7 +2628,25 @@ app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBo
     if (string.IsNullOrWhiteSpace(input.MemberNo) && input.ClientId != Guid.Empty)
     {
         var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == input.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
-        if (client is not null) input.MemberNo = client.MemberNo;
+        if (client is not null)
+        {
+            input.MemberNo = client.MemberNo;
+            if (!string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { message = "Loan application cannot be created until the client KYC is approved." });
+        }
+    }
+    if (input.ProductId != Guid.Empty)
+    {
+        var product = await db.LoanProducts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == input.ProductId && p.InstitutionId == user.InstitutionId, cancellationToken);
+        if (product is not null)
+        {
+            if (!string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                return Results.BadRequest(new { message = "The loan product is not active." });
+            if (input.PrincipalAmount > 0 && (input.PrincipalAmount < product.MinimumLoanAmount || input.PrincipalAmount > product.MaximumLoanAmount))
+                return Results.BadRequest(new { message = "The principal amount is outside the product limits." });
+            if (input.Tenure > 0 && (input.Tenure < product.TenureMin || input.Tenure > product.TenureMax))
+                return Results.BadRequest(new { message = "The tenure is outside the product limits." });
+        }
     }
     db.LoanApplications.Add(input);
     await db.SaveChangesAsync(cancellationToken);
