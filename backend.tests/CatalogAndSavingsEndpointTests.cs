@@ -519,15 +519,18 @@ public class CatalogAndSavingsEndpointTests
     [Fact]
     public async Task Registered_client_flows_through_loan_application_approval_and_supported_reports()
     {
-        var userId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var approverId = Guid.NewGuid();
         var institutionId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         Guid policyId;
         Guid productId;
         using (var scope = app.Services.CreateScope())
         {
-            await SeedUser(scope, userId, institutionId,
-                "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve", "dashboard.members.view");
+            await SeedUser(scope, creatorId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "dashboard.members.view");
+            await SeedUser(scope, approverId, institutionId,
+                "loans.view", "loans.approve");
             policyId = await SeedMembershipPolicy(scope, institutionId);
             productId = Guid.NewGuid();
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -550,7 +553,7 @@ public class CatalogAndSavingsEndpointTests
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        client.DefaultRequestHeaders.Add("X-Test-User", creatorId.ToString());
 
         var registration = await client.PostAsJsonAsync("/api/clients", new Client
         {
@@ -581,9 +584,11 @@ public class CatalogAndSavingsEndpointTests
         Assert.NotNull(application);
         Assert.Equal(institutionId, application.InstitutionId);
 
+        using var approverClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        approverClient.DefaultRequestHeaders.Add("X-Test-User", approverId.ToString());
         for (var stage = 0; stage < 4; stage += 1)
         {
-            var stageApproval = await client.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+            var stageApproval = await approverClient.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
             Assert.Equal(HttpStatusCode.NoContent, stageApproval.StatusCode);
         }
         var savedApplication = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
@@ -1777,5 +1782,8 @@ public class CatalogAndSavingsEndpointTests
         var rejectResponse = await client.PostAsync($"/api/access/loan-applications/{otherAppId}/reject", content: null);
         Assert.Equal(HttpStatusCode.NotFound, rejectResponse.StatusCode);
     }
+
+
+    
 
 }

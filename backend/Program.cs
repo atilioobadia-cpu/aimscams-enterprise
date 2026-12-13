@@ -3247,6 +3247,8 @@ app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContex
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == user.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
+    if (existing.LoanOfficerId != Guid.Empty && existing.LoanOfficerId == user.Id)
+        return Results.Forbid();
     var client = await db.Clients.AsNoTracking().FirstOrDefaultAsync(c => c.Id == existing.ClientId && c.InstitutionId == user.InstitutionId, cancellationToken);
     if (client is null || !string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
     {

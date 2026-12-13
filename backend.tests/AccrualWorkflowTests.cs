@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
+using Aimscams.Enterprise.Api.Transactions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -119,6 +120,144 @@ public class AccrualWorkflowTests
         Assert.Empty(context.FinancialTransactions);
         Assert.Empty(context.JournalEntries);
         Assert.Empty(context.LedgerBalances);
+    }
+
+    [Fact]
+    public async Task Configured_accrual_posts_balanced_journal_once_and_records_history()
+    {
+        var database = Guid.NewGuid().ToString();
+        await using var app = CreateApp(database);
+        var seeded = await SeedAsync(app, null, ["transactions.create", "accounting.view"]);
+        var loanId = await SeedScheduledLoanAsync(app, seeded, new DateOnly(2026, 12, 12));
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", seeded.UserId.ToString());
+
+        var first = await client.PostAsync("/api/accounting/interest-accrual/run?asOfDate=2026-12-12", null);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var firstRun = await first.Content.ReadFromJsonAsync<InterestAccrualRunResult>();
+        Assert.NotNull(firstRun);
+        Assert.Equal("Completed", firstRun!.Status);
+        Assert.Equal(1, firstRun.LoansProcessed);
+        Assert.Equal(1, firstRun.LoansAccrued);
+        Assert.Equal(1_250, firstRun.AccruedMinorUnits);
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var loan = await db.LoanAccounts.SingleAsync(item => item.Id == loanId);
+            Assert.Equal(1_250, loan.AccruedInterestMinorUnits);
+
+            var transaction = await db.FinancialTransactions.SingleAsync(item => item.LoanAccountId == loanId);
+            Assert.Equal(TransactionStatus.Posted, transaction.Status);
+            Assert.Equal("ACCRUE_INTEREST", transaction.LoanOperation);
+            Assert.Equal("AUTO-ACCRUAL-" + loanId.ToString("N") + "-20261212", transaction.SourceReference);
+
+            var journal = await db.JournalEntries.SingleAsync(item => item.TransactionId == transaction.Id);
+            Assert.Equal(1_250, journal.TotalDebitMinorUnits);
+            Assert.Equal(1_250, journal.TotalCreditMinorUnits);
+            var lines = await db.JournalLines.Where(item => item.JournalEntryId == journal.Id).ToListAsync();
+            Assert.Collection(lines.OrderBy(item => item.LineNo),
+                debit => { Assert.Equal(seeded.AssetLedgerId, debit.LedgerId); Assert.Equal(1_250, debit.DebitMinorUnits); Assert.Equal("InterestReceivable", debit.Component); },
+                credit => { Assert.Equal(seeded.IncomeLedgerId, credit.LedgerId); Assert.Equal(1_250, credit.CreditMinorUnits); Assert.Equal("Interest", credit.Component); });
+            Assert.True(await db.AuditEvents.AnyAsync(item => item.Action == "interest-accrual-posted" && item.EntityId == firstRun.RunId.ToString()));
+        }
+
+        var repeated = await client.PostAsync("/api/accounting/interest-accrual/run?asOfDate=2026-12-12", null);
+        Assert.Equal(HttpStatusCode.OK, repeated.StatusCode);
+        var repeatedRun = await repeated.Content.ReadFromJsonAsync<InterestAccrualRunResult>();
+        Assert.NotNull(repeatedRun);
+        Assert.Equal("Completed", repeatedRun!.Status);
+        Assert.Equal(0, repeatedRun.LoansAccrued);
+        Assert.Equal(1, repeatedRun.LoansSkipped);
+        Assert.Equal(0, repeatedRun.AccruedMinorUnits);
+
+        var history = await client.GetFromJsonAsync<List<InterestAccrualJobRun>>("/api/accounting/interest-accrual/history");
+        Assert.NotNull(history);
+        Assert.Equal(2, history!.Count);
+        using var verifyScope = app.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Single(await verifyDb.FinancialTransactions.Where(item => item.LoanAccountId == loanId).ToListAsync());
+        Assert.Single(await verifyDb.JournalEntries.ToListAsync());
+        Assert.Equal(1_250, (await verifyDb.LedgerBalances.SingleAsync(item => item.LedgerId == seeded.AssetLedgerId)).DebitMinorUnits);
+        Assert.Equal(1_250, (await verifyDb.LedgerBalances.SingleAsync(item => item.LedgerId == seeded.IncomeLedgerId)).CreditMinorUnits);
+    }
+
+    [Fact]
+    public async Task Accrual_before_posting_configuration_effective_date_is_blocked()
+    {
+        var database = Guid.NewGuid().ToString();
+        await using var app = CreateApp(database);
+        var seeded = await SeedAsync(app, null, ["transactions.create"]);
+        var asOfDate = new DateOnly(2026, 12, 12);
+        var loanId = await SeedScheduledLoanAsync(app, seeded, asOfDate);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var settings = await db.AccrualPostingSettings.SingleAsync(item => item.InstitutionId == seeded.InstitutionId);
+            settings.EffectiveFrom = asOfDate.AddDays(1);
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", seeded.UserId.ToString());
+        var response = await client.PostAsync($"/api/accounting/interest-accrual/run?asOfDate={asOfDate:yyyy-MM-dd}", null);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<InterestAccrualRunResult>();
+        Assert.NotNull(result);
+        Assert.Equal("BlockedConfiguration", result!.Status);
+        Assert.Equal(0, result.AccruedMinorUnits);
+
+        using var verifyScope = app.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Equal(0, (await verifyDb.LoanAccounts.SingleAsync(item => item.Id == loanId)).AccruedInterestMinorUnits);
+        Assert.Empty(await verifyDb.FinancialTransactions.ToListAsync());
+        Assert.Empty(await verifyDb.JournalEntries.ToListAsync());
+        Assert.Empty(await verifyDb.LedgerBalances.ToListAsync());
+    }
+
+    private static async Task<Guid> SeedScheduledLoanAsync(
+        WebApplicationFactory<Program> app, Seeded seeded, DateOnly dueDate)
+    {
+        var loanId = Guid.NewGuid();
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        db.AccrualPostingSettings.Add(new AccrualPostingSettings
+        {
+            InstitutionId = seeded.InstitutionId,
+            DebitLedgerId = seeded.AssetLedgerId,
+            CreditLedgerId = seeded.IncomeLedgerId,
+            SystemActorUserId = seeded.UserId,
+            Currency = "TZS",
+            Enabled = true,
+            EffectiveFrom = dueDate.AddDays(-1)
+        });
+        db.LoanAccounts.Add(new LoanAccount
+        {
+            Id = loanId,
+            InstitutionId = seeded.InstitutionId,
+            AccountNumber = "LN-ACCRUAL-" + loanId.ToString("N")[..8],
+            ClientId = Guid.NewGuid(),
+            MemberName = "Isolated accrual fixture",
+            ProductId = Guid.NewGuid(),
+            ProductName = "Isolated accrual fixture",
+            LoanOfficerId = seeded.UserId,
+            LoanOfficerName = "Test actor",
+            Status = "ACTIVE",
+            AccrualInterestCalculationTerm = "On Due Date",
+            InterestRatePeriod = "Month"
+        });
+        db.LoanScheduleInstallments.Add(new LoanScheduleInstallment
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = seeded.InstitutionId,
+            LoanAccountId = loanId,
+            Sequence = 1,
+            DueDate = dueDate,
+            PrincipalDueMinorUnits = 10_000,
+            InterestDueMinorUnits = 1_250
+        });
+        await db.SaveChangesAsync();
+        return loanId;
     }
 
     [Fact]
