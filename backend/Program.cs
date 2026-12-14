@@ -1386,6 +1386,14 @@ app.MapPut("/api/accounting/ledgers/{id:guid}", async (HttpContext context, Guid
     return ledger is null ? error == "Ledger not found." ? Results.NotFound() : Results.BadRequest(new { message = error }) : Results.Ok(ledger);
 }).RequireAuthorization();
 
+app.MapGet("/api/accounting/coa-contract/eligible-ledgers", async (HttpContext context, string eventType, string component, CoaContractService contract, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var ledgers = await contract.ListEligibleLedgersAsync(user.InstitutionId, eventType, component, cancellationToken);
+    return Results.Ok(ledgers);
+}).RequireAuthorization();
+
 app.MapPost("/api/accounting/coa-contract/validate", async (HttpContext context, CoaContractValidationRequest input, CoaContractService contract, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
@@ -2387,21 +2395,27 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/guarantors/{guarantorId:guid}
 }).RequireAuthorization();
 app.MapGet("/api/access/loan-accounts/{id:guid}/standing-instructions", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
-    if (user is null) return Results.Forbid();
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(
+        item => item.Id == id && item.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (loan is null || !scope.Allows(loan.BranchId)) return Results.NotFound();
     var items = await db.StandingInstructions.AsNoTracking()
-        .Where(s => s.InstitutionId == user.InstitutionId && s.LoanAccountId == id)
+        .Where(s => s.InstitutionId == scope.InstitutionId && s.LoanAccountId == id)
         .ToListAsync(cancellationToken);
     return Results.Ok(items);
 }).RequireAuthorization();
 
-app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions", async (HttpContext context, Guid id, [FromBody] StandingInstruction input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions", async (HttpContext context, Guid id, [FromBody] StandingInstruction input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CoaContractService coaContracts, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(item =>
         item.Id == id && item.InstitutionId == user.InstitutionId, cancellationToken);
     if (loan is null || loan.BranchId is not { } branchId) return Results.NotFound();
+    var loanEditGrants = await grants.GetGrantsAsync(user.Id, "loans.edit", cancellationToken);
+    if (!BranchAccess.IsAllowed(loanEditGrants, user.InstitutionId, branchId, "loans.edit"))
+        return Results.NotFound();
     if (loan.Status is not ("ACTIVE" or "DELINQUENT" or "DISBURSED"))
         return Results.Conflict(new { message = "Standing instructions require an open disbursed loan." });
     var transactionGrants = await grants.GetGrantsAsync(user.Id, "transactions.create", cancellationToken);
@@ -2411,15 +2425,38 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions", async (
         item.Id == input.SourceSavingsAccountId && item.InstitutionId == user.InstitutionId, cancellationToken);
     if (savings is null || savings.ClientId != loan.ClientId || savings.Status != "Active")
         return Results.BadRequest(new { message = "Choose an active savings account owned by the borrower." });
-    var principalLedger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
-        item.Id == input.PrincipalLedgerId && item.InstitutionId == user.InstitutionId && item.IsActive &&
-        item.Code.StartsWith("12"), cancellationToken);
-    if (principalLedger is null)
-        return Results.BadRequest(new { message = "Choose an active loan portfolio ledger from the approved chart." });
+    var eligiblePrincipalLedgers = await coaContracts.ListEligibleLedgersAsync(
+        user.InstitutionId, "REPAYMENT", "Principal", cancellationToken);
+    if (!eligiblePrincipalLedgers.Any(item => item.Id == input.PrincipalLedgerId))
+        return Results.BadRequest(new { message = "Choose an active principal ledger allowed by the approved repayment contract." });
+
+    var repaymentChargeLedgerIds = await db.LoanAccountCharges.AsNoTracking()
+        .Where(item => item.LoanAccountId == id &&
+            item.PaymentMode == "Payment Upon Loan Repayment")
+        .Select(item => item.IncomeLedgerId)
+        .Distinct()
+        .ToListAsync(cancellationToken);
+    if (repaymentChargeLedgerIds.Count > 1)
+        return Results.BadRequest(new { message = "Repayment charges must use one approved income ledger before a standing instruction can be created." });
+    if (repaymentChargeLedgerIds.Count == 1)
+    {
+        var eligibleChargeLedgers = await coaContracts.ListEligibleLedgersAsync(
+            user.InstitutionId, "REPAYMENT", "Charges", cancellationToken);
+        if (input.ChargeIncomeLedgerId != repaymentChargeLedgerIds[0] ||
+            !eligibleChargeLedgers.Any(item => item.Id == input.ChargeIncomeLedgerId))
+            return Results.BadRequest(new { message = "Select the approved repayment-charge ledger configured on this loan." });
+    }
+    else if (input.ChargeIncomeLedgerId is Guid chargeLedgerId)
+    {
+        var eligibleChargeLedgers = await coaContracts.ListEligibleLedgersAsync(
+            user.InstitutionId, "REPAYMENT", "Charges", cancellationToken);
+        if (!eligibleChargeLedgers.Any(item => item.Id == chargeLedgerId))
+            return Results.BadRequest(new { message = "Choose an active charge ledger allowed by the approved repayment contract." });
+    }
     if (input.AmountMinorUnits <= 0 || input.Interval is < 1 or > 365 ||
-        input.NextExecutionDate == default || string.IsNullOrWhiteSpace(input.ConsentReference))
+        input.NextExecutionDate == default || string.IsNullOrWhiteSpace(input.ConsentReference) || input.ConsentReference.Trim().Length > 256)
         return Results.BadRequest(new { message = "Amount, schedule, and consent reference are required." });
-    if (input.Frequency.Trim().ToLowerInvariant() is not ("daily" or "day" or "weekly" or "week" or "monthly" or "month"))
+    if (string.IsNullOrWhiteSpace(input.Frequency) || input.Frequency.Trim().ToLowerInvariant() is not ("daily" or "day" or "weekly" or "week" or "monthly" or "month"))
         return Results.BadRequest(new { message = "Choose a supported daily, weekly, or monthly frequency." });
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
@@ -2442,19 +2479,31 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions", async (
 
 app.MapDelete("/api/access/loan-accounts/{id:guid}/standing-instructions/{siId:guid}", async (HttpContext context, Guid id, Guid siId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
-    if (user is null) return Results.Forbid();
-    var si = await db.StandingInstructions.FirstOrDefaultAsync(s => s.Id == siId && s.InstitutionId == user.InstitutionId && s.LoanAccountId == id, cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(
+        item => item.Id == id && item.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (loan is null || !scope.Allows(loan.BranchId)) return Results.NotFound();
+    var si = await db.StandingInstructions.FirstOrDefaultAsync(s =>
+        s.Id == siId && s.InstitutionId == scope.InstitutionId && s.LoanAccountId == id, cancellationToken);
     if (si is null) return Results.NotFound();
+    if (si.LastTransactionId is { } pendingTransactionId &&
+        await db.FinancialTransactions.AsNoTracking().AnyAsync(item =>
+            item.Id == pendingTransactionId && item.InstitutionId == scope.InstitutionId &&
+            (item.Status == TransactionStatus.Draft || item.Status == TransactionStatus.PendingApproval), cancellationToken))
+        return Results.Conflict(new { message = "A standing instruction with an unreviewed repayment cannot be removed." });
     db.StandingInstructions.Remove(si);
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, StandingInstructionExecutionService service, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, StandingInstructionExecutionService service, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
-    if (user is null) return Results.Forbid();
-    var count = await service.ExecuteForLoanAsync(user.InstitutionId, id, cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(
+        item => item.Id == id && item.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (loan is null || !scope.Allows(loan.BranchId)) return Results.NotFound();
+    var count = await service.ExecuteForLoanAsync(scope.InstitutionId, id, cancellationToken);
     return Results.Ok(new { submitted = count });
 }).RequireAuthorization();
 

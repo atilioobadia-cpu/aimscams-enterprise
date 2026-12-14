@@ -26,23 +26,30 @@ public class LoanDisbursementEndpointTests
         var institution = Guid.NewGuid();
         var role = Guid.NewGuid();
         var instructionId = Guid.NewGuid();
+        var loanId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "EXECUTOR" });
             db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
             db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "loans.edit" });
+            db.LoanAccounts.Add(new LoanAccount
+            {
+                Id = loanId, InstitutionId = institution, BranchId = branchId, Status = "ACTIVE"
+            });
             db.StandingInstructions.Add(new StandingInstruction
             {
                 Id = instructionId,
                 InstitutionId = institution,
-                LoanAccountId = Guid.NewGuid(),
+                LoanAccountId = loanId,
+                BranchId = branchId,
                 Status = "Active"
             });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var url = $"/api/access/loan-accounts/{Guid.NewGuid()}/standing-instructions/execute";
+        var url = $"/api/access/loan-accounts/{loanId}/standing-instructions/execute";
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(url, null)).StatusCode);
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
@@ -56,6 +63,42 @@ public class LoanDisbursementEndpointTests
             .StandingInstructions.SingleAsync(si => si.Id == instructionId);
         Assert.Equal(0, stored.ExecutionCount);
         Assert.Null(stored.LastExecutedAt);
+    }
+
+    [Fact]
+    public async Task Standing_instruction_execution_rejects_a_loan_outside_the_users_branch_scope()
+    {
+        await using var app = CreateApp();
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var allowedBranchId = Guid.NewGuid();
+        var loanBranchId = Guid.NewGuid();
+        var loanId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institutionId, NormalizedUserName = "BRANCHLIMITED" });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+            db.RoleAccessGrants.Add(new RoleAccessGrant
+            {
+                Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institutionId,
+                BranchId = allowedBranchId, Permission = "loans.edit"
+            });
+            db.LoanAccounts.Add(new LoanAccount
+            {
+                Id = loanId, InstitutionId = institutionId, BranchId = loanBranchId, Status = "ACTIVE"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.PostAsync(
+            $"/api/access/loan-accounts/{loanId}/standing-instructions/execute", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

@@ -39,6 +39,9 @@ public sealed class StandingInstructionExecutionService(
 
     private async Task<bool> SubmitPeriodAsync(StandingInstruction instruction, CancellationToken cancellationToken)
     {
+        if (!HasCompleteExecutionConfiguration(instruction))
+            return false;
+
         var creatorGrants = await grants.GetGrantsAsync(instruction.CreatedByUserId, "transactions.create", cancellationToken);
         var scope = BranchScope.From(instruction.InstitutionId, instruction.CreatedByUserId, creatorGrants);
         if (!scope.Allows(instruction.BranchId)) return false;
@@ -54,12 +57,25 @@ public sealed class StandingInstructionExecutionService(
             return false;
 
         var idempotencyKey = $"standing:{instruction.Id:N}:{instruction.NextExecutionDate:yyyyMMdd}";
-        if (instruction.LastExecutionIdempotencyKey == idempotencyKey && instruction.LastTransactionId is not null)
+        if (instruction.LastTransactionId is { } priorId)
         {
             var prior = await db.FinancialTransactions.AsNoTracking().SingleOrDefaultAsync(
-                item => item.Id == instruction.LastTransactionId && item.InstitutionId == instruction.InstitutionId,
+                item => item.Id == priorId && item.InstitutionId == instruction.InstitutionId,
                 cancellationToken);
-            if (prior?.Status == TransactionStatus.PendingApproval) return false;
+            if (prior is null || !CanStartNextPeriod(prior.Status)) return false;
+
+            // Recover the narrow crash window where checker approval posted the
+            // repayment before the instruction recorded its transaction ID.
+            if (prior?.Status == TransactionStatus.Posted &&
+                string.Equals(instruction.LastExecutionIdempotencyKey, idempotencyKey, StringComparison.Ordinal))
+            {
+                instruction.NextExecutionDate = NextDate(
+                    instruction.NextExecutionDate, instruction.Frequency, instruction.Interval);
+                instruction.ExecutionCount++;
+                instruction.LastExecutedAt = prior.PostedAt ?? clock.GetUtcNow();
+                await db.SaveChangesAsync(cancellationToken);
+                return false;
+            }
         }
 
         var quote = await transactions.GetLoanRepaymentQuoteAsync(
@@ -141,11 +157,28 @@ public sealed class StandingInstructionExecutionService(
         instruction.LastExecutionIdempotencyKey = idempotencyKey;
         instruction.LastTransactionId = transaction.Id;
         instruction.LastExecutedAt = clock.GetUtcNow();
-        instruction.ExecutionCount++;
-        instruction.NextExecutionDate = NextDate(instruction.NextExecutionDate, instruction.Frequency, instruction.Interval);
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    public static bool CanStartNextPeriod(string? previousTransactionStatus) =>
+        string.IsNullOrWhiteSpace(previousTransactionStatus) ||
+        string.Equals(previousTransactionStatus, TransactionStatus.Posted, StringComparison.OrdinalIgnoreCase);
+
+    public static bool HasCompleteExecutionConfiguration(StandingInstruction instruction) =>
+        instruction.InstitutionId != Guid.Empty &&
+        instruction.LoanAccountId != Guid.Empty &&
+        instruction.AmountMinorUnits > 0 &&
+        instruction.BranchId != Guid.Empty &&
+        instruction.CreatedByUserId != Guid.Empty &&
+        instruction.SourceSavingsAccountId != Guid.Empty &&
+        instruction.PrincipalLedgerId != Guid.Empty &&
+        instruction.NextExecutionDate != default &&
+        !string.IsNullOrWhiteSpace(instruction.ConsentReference) &&
+        instruction.ConsentReference.Trim().Length <= 256 &&
+        instruction.Interval is >= 1 and <= 365 &&
+        instruction.Frequency?.Trim().ToLowerInvariant() is
+            "day" or "daily" or "week" or "weekly" or "month" or "monthly";
 
     private Task<CoaLedger?> ActiveLedger(Guid institutionId, Guid id, CancellationToken cancellationToken) =>
         db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>

@@ -85,7 +85,7 @@ public static class LoanScheduleCalculator
             var principal = i == dueDates.Count - 1
                 ? remainingPrincipal
                 : Math.Min(remainingPrincipal, decimal.ToInt64(paymentMinor) - interest);
-            var chargesPerInstallment = CalculateRepaymentChargesPerInstallment(loan, principalMinorUnits, dueDates.Count);
+            var chargesPerInstallment = CalculateRepaymentChargeForInstallment(loan, principalMinorUnits, dueDates.Count, i);
             if (principal <= 0) throw new InvalidOperationException("The product terms do not produce a positive principal installment.");
             result.Add(new LoanScheduleInstallment
             {
@@ -230,6 +230,25 @@ public static class LoanScheduleCalculator
             ? "REDUCINGBALANCEEQUALINSTALLMENT"
             : normalized;
     }
+
+    public static bool HasOutstandingScheduledBalance(IReadOnlyCollection<LoanScheduleInstallment> installments) =>
+        installments.Count > 0 && installments.Any(item =>
+            item.PrincipalDueMinorUnits > item.PrincipalPaidMinorUnits ||
+            item.InterestDueMinorUnits > item.InterestPaidMinorUnits ||
+            item.ChargesDueMinorUnits > item.ChargesPaidMinorUnits ||
+            item.PenaltiesDueMinorUnits > item.PenaltiesPaidMinorUnits);
+
+    public static bool IsFullySettled(
+        IReadOnlyCollection<LoanScheduleInstallment> installments,
+        long accruedInterestMinorUnits,
+        long suspendedInterestMinorUnits) =>
+        installments.Count > 0 &&
+        accruedInterestMinorUnits == 0 && suspendedInterestMinorUnits == 0 &&
+        installments.All(item =>
+            item.PrincipalPaidMinorUnits >= item.PrincipalDueMinorUnits &&
+            item.InterestPaidMinorUnits >= item.InterestDueMinorUnits &&
+            item.ChargesPaidMinorUnits >= item.ChargesDueMinorUnits &&
+            item.PenaltiesPaidMinorUnits >= item.PenaltiesDueMinorUnits);
 
     public static (long Principal, long Interest, long Charges, long Penalties, long Excess) AllocateRepayment(
         IReadOnlyList<LoanScheduleInstallment> installments,
@@ -410,9 +429,13 @@ public static class LoanScheduleCalculator
             throw new InvalidOperationException("The saved repayment strategy has no components.");
         return order;
     }
-    private static long CalculateRepaymentChargesPerInstallment(LoanAccount loan, long principalMinorUnits, int installmentCount)
+    private static long CalculateRepaymentChargeForInstallment(
+        LoanAccount loan, long principalMinorUnits, int installmentCount, int installmentIndex)
     {
         if (installmentCount <= 0) return 0;
+        if (installmentIndex < 0 || installmentIndex >= installmentCount)
+            throw new ArgumentOutOfRangeException(nameof(installmentIndex));
+
         var totalCharges = 0m;
         foreach (var charge in loan.Charges)
         {
@@ -423,6 +446,9 @@ public static class LoanScheduleCalculator
                 : charge.Value * 100m;
             totalCharges += chargeAmount;
         }
-        return decimal.ToInt64(decimal.Round(totalCharges / installmentCount, 0, MidpointRounding.AwayFromZero));
+
+        var roundedTotal = decimal.ToInt64(decimal.Round(totalCharges, 0, MidpointRounding.AwayFromZero));
+        var baseInstallmentAmount = Math.DivRem(roundedTotal, installmentCount, out var remainder);
+        return baseInstallmentAmount + (installmentIndex < remainder ? 1 : 0);
     }
 }

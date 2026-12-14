@@ -30,4 +30,61 @@ public class StandingInstructionSafetyTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             StandingInstructionExecutionService.NextDate(new DateOnly(2026, 1, 1), "monthly", 0));
     }
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("POSTED", true)]
+    [InlineData("DRAFT", false)]
+    [InlineData("PENDING_APPROVAL", false)]
+    [InlineData("REJECTED", false)]
+    [InlineData("REVERSED", false)]
+    public void Next_period_waits_for_previous_transaction_to_post(string? status, bool expected)
+    {
+        Assert.Equal(expected, StandingInstructionExecutionService.CanStartNextPeriod(status));
+    }
+
+    [Fact]
+    public void Migration_sentinel_values_are_not_executable()
+    {
+        var instruction = new StandingInstruction
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            LoanAccountId = Guid.NewGuid(),
+            BranchId = Guid.Empty,
+            CreatedByUserId = Guid.Empty,
+            AmountMinorUnits = 0,
+            Frequency = "Monthly",
+            Interval = 1,
+            NextExecutionDate = default,
+            SourceSavingsAccountId = Guid.Empty,
+            ConsentReference = "",
+            PrincipalLedgerId = Guid.Empty,
+            LastExecutionIdempotencyKey = ""
+        };
+
+        Assert.False(StandingInstructionExecutionService.HasCompleteExecutionConfiguration(instruction));
+    }
+
+    [Fact]
+    public void Complete_standing_instruction_configuration_is_executable()
+    {
+        var instruction = new StandingInstruction
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            LoanAccountId = Guid.NewGuid(),
+            BranchId = Guid.NewGuid(),
+            CreatedByUserId = Guid.NewGuid(),
+            AmountMinorUnits = 1,
+            Frequency = "Monthly",
+            Interval = 1,
+            NextExecutionDate = new DateOnly(2026, 12, 14),
+            SourceSavingsAccountId = Guid.NewGuid(),
+            ConsentReference = "consent",
+            PrincipalLedgerId = Guid.NewGuid()
+        };
+
+        Assert.True(StandingInstructionExecutionService.HasCompleteExecutionConfiguration(instruction));
+    }
+
 }

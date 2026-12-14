@@ -220,7 +220,7 @@ type LoanApplicationRow = {
 type DocumentRow = LoanApplicationDocumentRow & { uploadedAt?: string | null };
 type StandingInstructionRow = { id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string; amountMinorUnits: number; frequency: string; interval: number; nextExecutionDate: string; consentReference: string };
 type SavingsAccountOption = { id: string; accountNumber: string; accountName?: string | null; status: string; balanceMinorUnits: number };
-type StandingLedgerOption = { id: string; code: string; name: string; isActive: boolean };
+type StandingLedgerOption = { id: string; code: string; name: string; isActive: boolean; component: 'Principal' | 'Charges' };
 
 const TABS = ['Summary', 'Transactions', 'Schedule', 'Repayments', 'Charges', 'Guarantors', 'Documents', 'History'] as const;
 
@@ -247,6 +247,14 @@ function money(minorUnits: number): string {
   return `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function toMinorUnits(value: string): number | null {
+  const normalized = value.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+  const [whole, fraction = ''] = normalized.split('.');
+  const minorUnits = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(minorUnits) ? minorUnits : null;
+}
+
 type LoanDetailPageProps = { loanId?: string; onClose?: () => void };
 
 export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps) {
@@ -264,7 +272,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [standingInstructionError, setStandingInstructionError] = useState<string | null>(null);
   const [standingSavingsAccounts, setStandingSavingsAccounts] = useState<SavingsAccountOption[]>([]);
   const [standingLedgers, setStandingLedgers] = useState<StandingLedgerOption[]>([]);
-  const [standingInstructionForm, setStandingInstructionForm] = useState({ amountMinorUnits: '', frequency: 'Monthly', interval: '1', nextExecutionDate: localDate(), sourceSavingsAccountId: '', consentReference: '', principalLedgerId: '', chargeIncomeLedgerId: '' });
+  const [standingInstructionForm, setStandingInstructionForm] = useState({ amountTzs: '', frequency: 'Monthly', interval: '1', nextExecutionDate: localDate(), sourceSavingsAccountId: '', consentReference: '', principalLedgerId: '', chargeIncomeLedgerId: '' });
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [officerHistory, setOfficerHistory] = useState<Array<{ id: string; loanOfficerName: string; startDate: string; endDate?: string | null }>>([]);
   const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
@@ -272,7 +280,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [disbursementDialogOpen, setDisbursementDialogOpen] = useState(false);
   const [disbursementSaving, setDisbursementSaving] = useState(false);
   const [disbursementError, setDisbursementError] = useState<string | null>(null);
-  const [disbursementForm, setDisbursementForm] = useState({ expectedDisbursementDate: '', principalMinorUnits: '' });
+  const [disbursementForm, setDisbursementForm] = useState({ expectedDisbursementDate: '', principalTzs: '' });
   const [collateralDialogOpen, setCollateralDialogOpen] = useState(false);
   const [collateralSaving, setCollateralSaving] = useState(false);
   const [collateralError, setCollateralError] = useState<string | null>(null);
@@ -308,7 +316,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [guarantorAmendError, setGuarantorAmendError] = useState<string | null>(null);
   const [guarantorSaving, setGuarantorSaving] = useState(false);
   const [guarantorError, setGuarantorError] = useState<string | null>(null);
-  const [guarantorForm, setGuarantorForm] = useState({ guarantorClientId: '', amountMinorUnits: '' });
+  const [guarantorForm, setGuarantorForm] = useState({ guarantorClientId: '', amountTzs: '' });
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const [uploadSaving, setUploadSaving] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -526,20 +534,29 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     if (!loan?.clientId) return;
     setStandingInstructionError(null);
     try {
-      const [sr, lr] = await Promise.all([
-        fetch('/api/access/savings-accounts?clientId=' + encodeURIComponent(loan.clientId), { credentials: 'include' }),
-        fetch('/api/accounting/ledgers', { credentials: 'include' }),
+      const query = (component: 'Principal' | 'Charges') =>
+        `/api/accounting/coa-contract/eligible-ledgers?eventType=REPAYMENT&component=${encodeURIComponent(component)}`;
+      const [sr, principalResponse, chargeResponse] = await Promise.all([
+        fetch(`/api/access/savings-accounts?clientId=${encodeURIComponent(loan.clientId)}`, { credentials: 'include' }),
+        fetch(query('Principal'), { credentials: 'include' }),
+        fetch(query('Charges'), { credentials: 'include' }),
       ]);
-      if (!sr.ok || !lr.ok) throw new Error('Your role cannot load borrower savings accounts or approved ledgers required for this instruction.');
-      const [savingsRows, ledgerRows] = await Promise.all([sr.json(), lr.json()]);
+      if (!sr.ok || !principalResponse.ok || !chargeResponse.ok)
+        throw new Error('Your role cannot load borrower savings accounts or ledgers allowed by the repayment contract.');
+      const [savingsRows, principalRows, chargeRows] = await Promise.all([
+        sr.json(), principalResponse.json(), chargeResponse.json(),
+      ]);
       const accounts = (Array.isArray(savingsRows) ? savingsRows : []).filter((row: SavingsAccountOption) => row.status?.toLowerCase() === 'active');
-      const ledgers = (Array.isArray(ledgerRows) ? ledgerRows : []).filter((row: StandingLedgerOption) => row.isActive && /^\\d+$/.test(row.code));
+      const ledgers: StandingLedgerOption[] = [
+        ...(Array.isArray(principalRows) ? principalRows : []).map((row: Omit<StandingLedgerOption, 'component'>) => ({ ...row, component: 'Principal' as const })),
+        ...(Array.isArray(chargeRows) ? chargeRows : []).map((row: Omit<StandingLedgerOption, 'component'>) => ({ ...row, component: 'Charges' as const })),
+      ];
       setStandingSavingsAccounts(accounts); setStandingLedgers(ledgers);
       setStandingInstructionForm((current) => ({
         ...current,
         sourceSavingsAccountId: accounts.some((x: SavingsAccountOption) => x.id === current.sourceSavingsAccountId) ? current.sourceSavingsAccountId : accounts[0]?.id ?? '',
-        principalLedgerId: ledgers.find((x: StandingLedgerOption) => x.id === current.principalLedgerId && x.code.startsWith('12'))?.id ?? ledgers.find((x: StandingLedgerOption) => x.code.startsWith('12'))?.id ?? '',
-        chargeIncomeLedgerId: ledgers.find((x: StandingLedgerOption) => x.id === current.chargeIncomeLedgerId && x.code.startsWith('4'))?.id ?? ledgers.find((x: StandingLedgerOption) => x.code.startsWith('4'))?.id ?? '',
+        principalLedgerId: ledgers.find((x) => x.component === 'Principal' && x.id === current.principalLedgerId)?.id ?? ledgers.find((x) => x.component === 'Principal')?.id ?? '',
+        chargeIncomeLedgerId: ledgers.find((x) => x.component === 'Charges' && x.id === current.chargeIncomeLedgerId)?.id ?? ledgers.find((x) => x.component === 'Charges')?.id ?? '',
       }));
       setStandingInstructionDialogOpen(true);
     } catch (e) { setStandingInstructionError(e instanceof Error ? e.message : 'Could not load standing-instruction choices.'); }
@@ -547,9 +564,9 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
 
   async function handleCreateStandingInstruction() {
     if (!loanId) return;
-    const amount = Number(standingInstructionForm.amountMinorUnits), interval = Number(standingInstructionForm.interval);
+    const amount = toMinorUnits(standingInstructionForm.amountTzs), interval = Number(standingInstructionForm.interval);
     const incomeRequired = loan?.charges.some((charge) => charge.paymentMode.toLowerCase() === 'payment upon loan repayment' && charge.value > 0);
-    if (!Number.isSafeInteger(amount) || amount <= 0) { setStandingInstructionError('Enter a positive whole amount in minor units.'); return; }
+    if (amount === null || amount <= 0) { setStandingInstructionError('Enter a positive TZS amount with up to two decimal places.'); return; }
     if (!Number.isInteger(interval) || interval < 1 || interval > 365) { setStandingInstructionError('Interval must be between 1 and 365.'); return; }
     if (!standingInstructionForm.nextExecutionDate || !standingInstructionForm.sourceSavingsAccountId || !standingInstructionForm.principalLedgerId || !standingInstructionForm.consentReference.trim()) {
       setStandingInstructionError('Choose a funding account and loan ledger, and enter the due date and consent reference.'); return;
@@ -557,7 +574,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     if (incomeRequired && !standingInstructionForm.chargeIncomeLedgerId) { setStandingInstructionError('Choose the mapped charge income ledger for this loan.'); return; }
     setStandingInstructionSaving(true); setStandingInstructionError(null);
     try {
-      await apiSend('POST', '/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions', {
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/standing-instructions`, {
         amountMinorUnits: amount, frequency: standingInstructionForm.frequency, interval,
         nextExecutionDate: standingInstructionForm.nextExecutionDate,
         sourceSavingsAccountId: standingInstructionForm.sourceSavingsAccountId,
@@ -565,9 +582,9 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         principalLedgerId: standingInstructionForm.principalLedgerId,
         chargeIncomeLedgerId: standingInstructionForm.chargeIncomeLedgerId || null,
       });
-      setStandingInstructions(await apiGet<StandingInstructionRow[]>('/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions'));
+      setStandingInstructions(await apiGet<StandingInstructionRow[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/standing-instructions`));
       setStandingInstructionDialogOpen(false);
-      setStandingInstructionForm((x) => ({ ...x, amountMinorUnits: '', consentReference: '', nextExecutionDate: localDate() }));
+      setStandingInstructionForm((x) => ({ ...x, amountTzs: '', consentReference: '', nextExecutionDate: localDate() }));
       notify.success({ title: 'Standing instruction saved', message: 'Due execution submits a savings-funded repayment for maker-checker approval.' });
     } catch (e) { setStandingInstructionError(isApiError(e) ? e.message : e instanceof Error ? e.message : 'Standing instruction could not be saved.'); }
     finally { setStandingInstructionSaving(false); }
@@ -577,18 +594,18 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     if (!loanId) return;
     setStandingInstructionExecuting(true); setStandingInstructionError(null);
     try {
-      const result = await apiSend<{ submitted: number }>('POST', '/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions/execute', {});
-      setStandingInstructions(await apiGet<StandingInstructionRow[]>('/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions'));
-      notify.success({ title: 'Standing instructions checked', message: result.submitted ? result.submitted + ' due repayment(s) submitted for maker-checker approval.' : 'No due instruction was submitted. Check due date, savings balance, saved loan terms, and ledger mappings.' });
+      const result = await apiSend<{ submitted: number }>('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/standing-instructions/execute`, {});
+      setStandingInstructions(await apiGet<StandingInstructionRow[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/standing-instructions`));
+      notify.success({ title: 'Standing instructions checked', message: result.submitted ? `${result.submitted} due repayment(s) submitted for maker-checker approval.` : 'No due instruction was submitted. Check due date, savings balance, saved loan terms, and ledger mappings.' });
     } catch (e) { setStandingInstructionError(isApiError(e) ? e.message : e instanceof Error ? e.message : 'Standing instructions could not be executed.'); }
     finally { setStandingInstructionExecuting(false); }
   }
 
   async function handleAddDisbursement() {
     if (!loanId) return;
-    const principal = Number(disbursementForm.principalMinorUnits);
+    const principal = toMinorUnits(disbursementForm.principalTzs);
     if (!disbursementForm.expectedDisbursementDate) { setDisbursementError('Choose the expected disbursement date.'); return; }
-    if (!Number.isInteger(principal) || principal <= 0) { setDisbursementError('Enter the tranche principal as whole minor units greater than zero.'); return; }
+    if (principal === null || principal <= 0) { setDisbursementError('Enter a positive TZS principal with up to two decimal places.'); return; }
     setDisbursementSaving(true); setDisbursementError(null);
     try {
       // Deliberately 'Pending': recording a tranche must never represent money
@@ -600,7 +617,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         status: 'Pending',
       });
       setDisbursementDialogOpen(false);
-      setDisbursementForm({ expectedDisbursementDate: '', principalMinorUnits: '' });
+      setDisbursementForm({ expectedDisbursementDate: '', principalTzs: '' });
       const rows = await fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/disbursements`, { credentials: 'include' })
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => []);
@@ -612,12 +629,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   }
 
   async function handleAddGuarantor() {
-    if (!loanId || !guarantorForm.guarantorClientId.trim() || !guarantorForm.amountMinorUnits.trim()) { setGuarantorError('Enter guarantor client ID and amount.'); return; }
+    const amountMinorUnits = toMinorUnits(guarantorForm.amountTzs);
+    if (!loanId || !guarantorForm.guarantorClientId.trim() || amountMinorUnits === null || amountMinorUnits <= 0) {
+      setGuarantorError('Enter a guarantor client ID and positive TZS amount with up to two decimal places.');
+      return;
+    }
     setGuarantorSaving(true); setGuarantorError(null);
     try {
-      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors?guarantorClientId=${encodeURIComponent(guarantorForm.guarantorClientId.trim())}&amountMinorUnits=${encodeURIComponent(guarantorForm.amountMinorUnits.trim())}`, null);
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors?guarantorClientId=${encodeURIComponent(guarantorForm.guarantorClientId.trim())}&amountMinorUnits=${amountMinorUnits}`, null);
       setGuarantorDialogOpen(false);
-      setGuarantorForm({ guarantorClientId: '', amountMinorUnits: '' });
+      setGuarantorForm({ guarantorClientId: '', amountTzs: '' });
       // refetch guarantors
       const [guarantorRows, clients] = await Promise.all([
         fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
@@ -847,7 +868,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                       <h3>Disbursement details</h3>
                       {can('loans.edit') && loan.enableMultipleDisbursements && ['NEW', 'APPROVED', 'ACTIVE', 'DELINQUENT'].includes(loan.status) && (
                         <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary"
-                          onClick={() => { setDisbursementError(null); setDisbursementForm({ expectedDisbursementDate: '', principalMinorUnits: '' }); setDisbursementDialogOpen(true); }}>
+                          onClick={() => { setDisbursementError(null); setDisbursementForm({ expectedDisbursementDate: '', principalTzs: '' }); setDisbursementDialogOpen(true); }}>
                           Plan tranche
                         </ActionButton>
                       )}
@@ -895,7 +916,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                              {standingInstructions.map((si) => (
                                <tr key={si.id}>
                                  <td>{money(si.amountMinorUnits)}</td>
-                                 <td>{si.interval > 1 ? 'Every ' + si.interval + ' ' : ''}{si.frequency}</td>
+                                 <td>{si.interval > 1 ? `Every ${si.interval} ` : ''}{si.frequency}</td>
                                  <td>{formatDate(si.nextExecutionDate)}</td>
                                  <td>{si.sourceAccount || 'N/A'}</td>
                                  <td>{si.consentReference || 'N/A'}</td>
@@ -1346,13 +1367,13 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <Modal title='Add standing instruction' open={standingInstructionDialogOpen} onClose={() => { if (!standingInstructionSaving) setStandingInstructionDialogOpen(false); }}
         footer={<><ActionButton type='button' icon={<X />} className='button-secondary' disabled={standingInstructionSaving} onClick={() => setStandingInstructionDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type='button' icon={<Save />} className='button-primary' disabled={standingInstructionSaving} onClick={() => { void handleCreateStandingInstruction(); }}>{standingInstructionSaving ? 'Saving...' : 'Save instruction'}</ActionButton></>}>
-        <label>Repayment amount (minor units) *<input type='number' min='1' step='1' value={standingInstructionForm.amountMinorUnits} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, amountMinorUnits: e.target.value }))} /></label>
-        <label>Frequency *<PopupSelect ariaLabel='Standing instruction frequency' value={standingInstructionForm.frequency} floatingMenu options={[{ value: 'Daily', label: 'Daily' }, { value: 'Weekly', label: 'Weekly' }, { value: 'Monthly', label: 'Monthly' }]} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, frequency: value }))} /></label>
+        <label>Repayment amount (TZS) *<input type='number' min='0.01' step='0.01' value={standingInstructionForm.amountTzs} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, amountTzs: e.target.value }))} /></label>
+        <PopupSelect label="Frequency *" ariaLabel="Standing instruction frequency" value={standingInstructionForm.frequency} floatingMenu options={[{ value: 'Daily', label: 'Daily' }, { value: 'Weekly', label: 'Weekly' }, { value: 'Monthly', label: 'Monthly' }]} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, frequency: value }))} />
         <label>Interval *<input type='number' min='1' max='365' step='1' value={standingInstructionForm.interval} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, interval: e.target.value }))} /></label>
-        <label>Next execution date *<input type='date' value={standingInstructionForm.nextExecutionDate} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, nextExecutionDate: e.target.value }))} /></label>
-        <label>Source savings account *<PopupSelect ariaLabel='Source savings account' value={standingInstructionForm.sourceSavingsAccountId} floatingMenu options={standingSavingsAccounts.map((x) => ({ value: x.id, label: x.accountNumber + ' / ' + (x.accountName || 'Savings') + ' / ' + money(x.balanceMinorUnits) }))} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, sourceSavingsAccountId: value }))} /></label>
-        <label>Loan principal ledger *<PopupSelect ariaLabel='Loan principal ledger' value={standingInstructionForm.principalLedgerId} floatingMenu options={standingLedgers.filter((x) => x.code.startsWith('12')).map((x) => ({ value: x.id, label: x.code + ' / ' + x.name }))} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, principalLedgerId: value }))} /></label>
-        <label>Charge income ledger<PopupSelect ariaLabel='Charge income ledger' value={standingInstructionForm.chargeIncomeLedgerId} floatingMenu options={[{ value: '', label: 'Not applicable' }, ...standingLedgers.filter((x) => x.code.startsWith('4')).map((x) => ({ value: x.id, label: x.code + ' / ' + x.name }))]} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, chargeIncomeLedgerId: value }))} /></label>
+        <label htmlFor="standing-instruction-next-date">Next execution date *</label><DatePicker id="standing-instruction-next-date" ariaLabel="Next execution date" value={standingInstructionForm.nextExecutionDate} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, nextExecutionDate: value }))} />
+        <PopupSelect label="Source savings account *" ariaLabel="Source savings account" value={standingInstructionForm.sourceSavingsAccountId} floatingMenu options={standingSavingsAccounts.map((x) => ({ value: x.id, label: `${x.accountNumber} / ${x.accountName || 'Savings'} / ${money(x.balanceMinorUnits)}` }))} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, sourceSavingsAccountId: value }))} />
+        <PopupSelect label="Loan principal ledger *" ariaLabel="Loan principal ledger" value={standingInstructionForm.principalLedgerId} floatingMenu options={standingLedgers.filter((x) => x.component === 'Principal').map((x) => ({ value: x.id, label: `${x.code} / ${x.name}` }))} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, principalLedgerId: value }))} />
+        <PopupSelect label="Charge income ledger" ariaLabel="Charge income ledger" value={standingInstructionForm.chargeIncomeLedgerId} floatingMenu options={[{ value: '', label: 'Not applicable' }, ...standingLedgers.filter((x) => x.component === 'Charges').map((x) => ({ value: x.id, label: `${x.code} / ${x.name}` }))]} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, chargeIncomeLedgerId: value }))} />
         <label>Consent reference *<input type='text' maxLength={256} value={standingInstructionForm.consentReference} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, consentReference: e.target.value }))} /></label>
         <p className='loan-detail-hint'>Due runs create a savings-funded repayment and submit it for maker-checker approval. They do not auto-approve or post cash.</p>
         {standingInstructionError && <p role='alert'>{standingInstructionError}</p>}
@@ -1364,11 +1385,8 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={disbursementSaving} onClick={() => setDisbursementDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={disbursementSaving} onClick={() => { void handleAddDisbursement(); }}>{disbursementSaving ? 'Saving...' : 'Save'}</ActionButton>
         </>}>
-        <label>Expected disbursement date *<input type="date" value={disbursementForm.expectedDisbursementDate} onChange={(e) => setDisbursementForm((f) => ({ ...f, expectedDisbursementDate: e.target.value }))} /></label>
-        <label>Principal (minor units) *<input type="number" min='1' step='1' value={disbursementForm.principalMinorUnits} onChange={(e) => setDisbursementForm((f) => ({ ...f, principalMinorUnits: e.target.value }))} /></label>
-        {disbursementForm.principalMinorUnits && Number.isInteger(Number(disbursementForm.principalMinorUnits)) && Number(disbursementForm.principalMinorUnits) > 0 && (
-          <p className='loan-detail-hint'>Equivalent to {money2(Number(disbursementForm.principalMinorUnits))}.</p>
-        )}
+        <label htmlFor="loan-tranche-expected-date">Expected disbursement date *</label><DatePicker id="loan-tranche-expected-date" ariaLabel="Expected disbursement date" value={disbursementForm.expectedDisbursementDate} onChange={(value) => setDisbursementForm((f) => ({ ...f, expectedDisbursementDate: value }))} />
+        <label>Principal (TZS) *<input type="number" min='0.01' step='0.01' value={disbursementForm.principalTzs} onChange={(e) => setDisbursementForm((f) => ({ ...f, principalTzs: e.target.value }))} /></label>
         {disbursementError && <p role="alert">{disbursementError}</p>}
       </Modal>
 
@@ -1406,7 +1424,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
         </>}>
         <label>Guarantor client ID *<input type="text" value={guarantorForm.guarantorClientId} onChange={(e) => setGuarantorForm((f) => ({ ...f, guarantorClientId: e.target.value }))} /></label>
-        <label>Guaranteed amount (minor units) *<input type="number" value={guarantorForm.amountMinorUnits} onChange={(e) => setGuarantorForm((f) => ({ ...f, amountMinorUnits: e.target.value }))} /></label>
+        <label>Guaranteed amount (TZS) *<input type="number" min='0.01' step='0.01' value={guarantorForm.amountTzs} onChange={(e) => setGuarantorForm((f) => ({ ...f, amountTzs: e.target.value }))} /></label>
         {guarantorError && <p role="alert">{guarantorError}</p>}
       </Modal>
 
@@ -1425,7 +1443,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         footer={<>
           <ActionButton type='button' icon={<X />} className='button-secondary' disabled={guarantorAmendSaving} onClick={() => setGuarantorAmendOpen(false)}>Cancel</ActionButton>
           <ActionButton type='button' icon={<Save />} className='button-primary' disabled={guarantorAmendSaving} onClick={() => {
-            if (!guarantorAmendTarget || !guarantorAmendAmount.trim()) { setGuarantorAmendError('Enter new amount.'); return; }
+            const amountMinorUnits = toMinorUnits(guarantorAmendAmount);
+            if (!guarantorAmendTarget || amountMinorUnits === null || amountMinorUnits <= 0) {
+              setGuarantorAmendError('Enter a positive TZS amount with up to two decimal places.');
+              return;
+            }
             setGuarantorAmendSaving(true); setGuarantorAmendError(null);
             void apiSend('PUT', 
 `
@@ -1435,7 +1457,7 @@ $
 $
 {guarantorAmendTarget}
 `
-, { amountMinorUnits: Number(guarantorAmendAmount) })
+, { amountMinorUnits })
               .then(() => {
                 setGuarantorAmendOpen(false);
                 return fetch(
@@ -1450,7 +1472,7 @@ $
               .finally(() => setGuarantorAmendSaving(false));
           }}>{guarantorAmendSaving ? 'Saving...' : 'Save'}</ActionButton>
         </>}>
-        <label>New guaranteed amount (minor units) *<input type='number' value={guarantorAmendAmount} onChange={(e) => setGuarantorAmendAmount(e.target.value)} /></label>
+        <label>New guaranteed amount (TZS) *<input type='number' min='0.01' step='0.01' value={guarantorAmendAmount} onChange={(e) => setGuarantorAmendAmount(e.target.value)} /></label>
         {guarantorAmendError && <p role='alert'>{guarantorAmendError}</p>}
       </Modal>
 

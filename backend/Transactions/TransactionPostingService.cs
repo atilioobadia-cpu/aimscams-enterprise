@@ -339,11 +339,27 @@ public sealed class TransactionPostingService(
         transaction.CheckerUserId = userId;
         transaction.PostedAt = now;
         transaction.UpdatedAt = now;
+        var standingInstruction = await db.StandingInstructions.SingleOrDefaultAsync(item =>
+            item.InstitutionId == institutionId && item.LastTransactionId == transaction.Id &&
+            item.Status == "Active", cancellationToken);
+        if (standingInstruction is not null &&
+            string.Equals(standingInstruction.LastExecutionIdempotencyKey, transaction.IdempotencyKey, StringComparison.Ordinal))
+        {
+            standingInstruction.NextExecutionDate = StandingInstructionExecutionService.NextDate(
+                standingInstruction.NextExecutionDate, standingInstruction.Frequency, standingInstruction.Interval);
+            standingInstruction.ExecutionCount++;
+            standingInstruction.LastExecutedAt = now;
+        }
         if (reversalSource is not null)
         {
             reversalSource.Status = TransactionStatus.Reversed;
             reversalSource.ReversedById = transaction.Id;
             reversalSource.UpdatedAt = now;
+            var reversedStandingInstruction = await db.StandingInstructions.SingleOrDefaultAsync(item =>
+                item.InstitutionId == institutionId && item.LastTransactionId == reversalSource.Id &&
+                item.Status == "Active", cancellationToken);
+            if (reversedStandingInstruction is not null)
+                reversedStandingInstruction.Status = "NeedsReview";
         }
         if (string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase))
         {
@@ -425,6 +441,11 @@ public sealed class TransactionPostingService(
         transaction.Status = TransactionStatus.Rejected;
         transaction.CheckerUserId = userId;
         transaction.UpdatedAt = now;
+        var rejectedStandingInstruction = await db.StandingInstructions.SingleOrDefaultAsync(item =>
+            item.InstitutionId == institutionId && item.LastTransactionId == transaction.Id &&
+            item.Status == "Active", cancellationToken);
+        if (rejectedStandingInstruction is not null)
+            rejectedStandingInstruction.Status = "NeedsReview";
         if (string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase))
         {
             var overpayment = await db.OverpaymentRecords.SingleOrDefaultAsync(
@@ -803,6 +824,8 @@ public sealed class TransactionPostingService(
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
             .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+        if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
+            return (null, "This loan has no outstanding repayment schedule to allocate against.");
         try
         {
             var allocation = LoanScheduleCalculator.AllocateRepayment(
@@ -1046,6 +1069,8 @@ public sealed class TransactionPostingService(
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
             .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+        if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
+            return "This loan has no outstanding repayment schedule to allocate against.";
         (long Principal, long Interest, long Charges, long Penalties, long Excess) expectedAllocation;
         try { expectedAllocation = LoanScheduleCalculator.AllocateRepayment(
             schedules, loan.RepaymentStrategy, request.AmountMinorUnits, valueDate,
@@ -1481,8 +1506,8 @@ public sealed class TransactionPostingService(
             loan.AccruedInterestMinorUnits = checked(loan.AccruedInterestMinorUnits + accruedInterest);
             loan.SuspendedInterestMinorUnits = checked(loan.SuspendedInterestMinorUnits + suspendedInterest);
             loan.Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m;
-            var isSettled = schedules.All(item => item.PrincipalPaidMinorUnits >= item.PrincipalDueMinorUnits
-                && item.InterestPaidMinorUnits >= item.InterestDueMinorUnits);
+            var isSettled = LoanScheduleCalculator.IsFullySettled(
+                schedules, loan.AccruedInterestMinorUnits, loan.SuspendedInterestMinorUnits);
             if (isSettled)
             {
                 loan.Status = "CLOSED";
@@ -1594,13 +1619,18 @@ public sealed class TransactionPostingService(
             var schedules = await db.LoanScheduleInstallments
                 .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
                 .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+            if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
+                return "This loan has no outstanding repayment schedule to allocate against.";
             (long Principal, long Interest, long Charges, long Penalties, long Excess) allocation;
             try { allocation = LoanScheduleCalculator.AllocateRepayment(
                 schedules, loan.RepaymentStrategy, transaction.AmountMinorUnits, valueDate,
                 loan.AdvancePaymentStrategy, loan.AdvancePaymentsAdjustment); }
             catch (InvalidOperationException exception) { return exception.Message; }
-            if (allocation.Principal != transaction.LoanPrincipalMinorUnits || allocation.Interest != transaction.LoanInterestMinorUnits)
-                return "A different repayment changed the amount due; refresh the quote.";
+            if (allocation.Principal != transaction.LoanPrincipalMinorUnits ||
+                allocation.Interest != transaction.LoanInterestMinorUnits ||
+                allocation.Charges != transaction.LoanChargesMinorUnits ||
+                allocation.Penalties != transaction.LoanPenaltiesMinorUnits)
+                return "A different repayment changed the saved allocation; refresh the quote and journal lines.";
             var accruedPaid = Math.Min(allocation.Interest, loan.AccruedInterestMinorUnits);
             var suspendedPaid = Math.Min(
                 loan.SuspendedInterestMinorUnits,

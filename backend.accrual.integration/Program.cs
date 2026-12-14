@@ -25,12 +25,17 @@ if (adminConnectionString.Contains("PLACEHOLDER", StringComparison.Ordinal))
 }
 
 var connectionBuilder = new NpgsqlConnectionStringBuilder(adminConnectionString);
-if (connectionBuilder.Database is not ("aimscams_enterprise_test" or "aimscams_enterprise_dev") ||
-    (connectionBuilder.Host != "127.0.0.1" && connectionBuilder.Host != "localhost") ||
-    connectionBuilder.Port != 55440)
+var isLocalDatabase = connectionBuilder.Database is ("aimscams_enterprise_test" or "aimscams_enterprise_dev") &&
+    (connectionBuilder.Host == "127.0.0.1" || connectionBuilder.Host == "localhost") &&
+    connectionBuilder.Port == 55440;
+var isIsolatedGitHubActionsDatabase = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+    connectionBuilder.Database == "aimscams_enterprise_test" &&
+    (connectionBuilder.Host == "127.0.0.1" || connectionBuilder.Host == "localhost") &&
+    connectionBuilder.Port == 5432 && connectionBuilder.Username == "postgres";
+if (!isLocalDatabase && !isIsolatedGitHubActionsDatabase)
 {
     throw new InvalidOperationException(
-        "Accrual integration requires the local enterprise PostgreSQL on port 55440 (test or dev database).");
+        "Accrual integration requires the local enterprise test/dev database or the isolated GitHub Actions test database.");
 }
 
 var schema = "accrual_check_" + Guid.NewGuid().ToString("N");
@@ -97,7 +102,7 @@ static EnterpriseDbContext CreateDb(string connectionString) =>
         .Options);
 
 static TransactionPostingService Posting(EnterpriseDbContext db) =>
-    new(db, TimeProvider.System);
+    new(db, TimeProvider.System, new LoanInterestRecalculationService(db), new CoaContractService(db));
 
 static AutomatedInterestAccrualService Automation(EnterpriseDbContext db) =>
     new(db, TimeProvider.System);

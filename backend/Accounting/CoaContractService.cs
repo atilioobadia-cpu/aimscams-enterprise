@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Accounting;
 
+public sealed record CoaEligibleLedger(Guid Id, string Code, string Name, bool IsActive);
+
 public sealed class CoaContractService(EnterpriseDbContext db)
 {
     private sealed record LedgerRole(string Side, string Prefix, CoaAccountClass AccountClass);
@@ -83,6 +85,38 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             ["SAVINGS_WITHDRAWAL"] = ["Savings", "Cash"],
             ["OVERPAYMENT_REFUND"] = ["Overpayment", "Cash"]
         };
+
+    public async Task<IReadOnlyList<CoaEligibleLedger>> ListEligibleLedgersAsync(
+        Guid institutionId, string eventType, string component, CancellationToken cancellationToken)
+    {
+        if (!EventRules.TryGetValue(eventType.Trim(), out var rules) ||
+            !rules.TryGetValue(component.Trim(), out var role))
+            return [];
+
+        var exactCodes = ExactLedgerCodes.TryGetValue(eventType.Trim(), out var exactComponents) &&
+            exactComponents.TryGetValue(component.Trim(), out var allowedCodes)
+                ? allowedCodes
+                : null;
+        var rows = await (from ledger in db.CoaLedgers.AsNoTracking()
+                          join coaGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals coaGroup.Id
+                          where ledger.InstitutionId == institutionId && ledger.IsActive &&
+                              coaGroup.InstitutionId == institutionId && coaGroup.IsActive
+                          select new { ledger.Id, ledger.Code, ledger.Name, coaGroup.GroupType })
+            .ToListAsync(cancellationToken);
+
+        return rows.Where(row =>
+                !string.IsNullOrWhiteSpace(row.Code) &&
+                (exactCodes is not null
+                    ? exactCodes.Contains(row.Code.Trim())
+                    : role.Prefix.Length >= 4
+                        ? string.Equals(row.Code.Trim(), role.Prefix, StringComparison.OrdinalIgnoreCase)
+                        : row.Code.Trim().StartsWith(role.Prefix, StringComparison.OrdinalIgnoreCase)) &&
+                CoaGroupTypes.Matches(row.GroupType, role.AccountClass))
+            .OrderBy(row => row.Code)
+            .ThenBy(row => row.Name)
+            .Select(row => new CoaEligibleLedger(row.Id, row.Code, row.Name, true))
+            .ToArray();
+    }
 
     /// <summary>
     /// Checks each posted line against the approved event/component contract,

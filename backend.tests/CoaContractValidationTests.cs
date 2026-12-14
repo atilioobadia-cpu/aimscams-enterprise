@@ -272,6 +272,36 @@ public sealed class CoaContractValidationTests
     }
 
     [Fact]
+    public async Task Eligible_ledger_lookup_uses_the_approved_event_component_mapping()
+    {
+        await using var fixture = await CreateClientAsync(
+            new LedgerSeed("1201", "Assets"),
+            new LedgerSeed("1206", "Assets"),
+            new LedgerSeed("4101", "Incomes"),
+            new LedgerSeed("4102", "Incomes"),
+            new LedgerSeed("4103", "Assets"));
+        using (var scope = fixture.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var grant = await db.RoleAccessGrants.SingleAsync();
+            grant.Permission = "loans.edit";
+            await db.SaveChangesAsync();
+        }
+
+        var principalResponse = await fixture.Client.GetAsync(
+            "/api/accounting/coa-contract/eligible-ledgers?eventType=REPAYMENT&component=Principal");
+        var principalRows = await principalResponse.Content.ReadFromJsonAsync<CoaEligibleLedger[]>();
+        var chargeResponse = await fixture.Client.GetAsync(
+            "/api/accounting/coa-contract/eligible-ledgers?eventType=REPAYMENT&component=Charges");
+        var chargeRows = await chargeResponse.Content.ReadFromJsonAsync<CoaEligibleLedger[]>();
+
+        Assert.Equal(HttpStatusCode.OK, principalResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, chargeResponse.StatusCode);
+        Assert.Equal(["1201"], principalRows!.Select(item => item.Code));
+        Assert.Equal(["4101", "4102"], chargeRows!.Select(item => item.Code));
+    }
+
+    [Fact]
     public void Coa_group_aliases_resolve_to_accounting_classes_without_rewriting_chart_labels()
     {
         Assert.True(CoaGroupTypes.Matches("Assets", CoaAccountClass.Asset));
