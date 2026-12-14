@@ -136,6 +136,14 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setPage(1);
   }
 
+  function rawCellText(record: ReportRecord, column: string) {
+    const field = columnFields[column] ?? '';
+    const value = record[field];
+    return value === null || value === undefined ? '' : String(value);
+  }
+
+  // Money crosses the API boundary as integer minor units. Group the digits for
+  // display; the CSV export keeps the raw value so downstream sums stay exact.
   function cellText(record: ReportRecord, column: string) {
     const field = columnFields[column] ?? '';
     const value = record[field];
@@ -144,11 +152,15 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
     }
+    if (/minorunits$/i.test(field)) {
+      if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value).toLocaleString('en-US');
+      if (typeof value === 'string' && /^-?\d+$/.test(value)) return Number(value).toLocaleString('en-US');
+    }
     return String(value);
   }
 
   function downloadReport() {
-    const rows = filteredRecords.map((record) => exportColumns.map((column) => cellText(record, column)));
+    const rows = filteredRecords.map((record) => exportColumns.map((column) => rawCellText(record, column)));
     downloadCsv(csvFileName(title), exportColumns, rows);
   }
 

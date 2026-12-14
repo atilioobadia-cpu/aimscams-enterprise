@@ -1,34 +1,22 @@
 import ReportPage from './ReportPage';
-export default function GuarantorsReportPage() {
-  return <ReportPage title="Guarantors Report" filters={[
-    "Date range",
-    "Start date",
-    "End date",
-    "Loan Status",
-    "Branch",
-    "Loan Officer",
-    "Product Name",
-    "Guarantor",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "Guarantor Name",
-    "Guarantor Member Id",
-    "Membership Policy",
-    "Number Of Dependents",
-    "Person With Disability",
-    "Impairment Type",
-    "Borrower Name(s)",
-    "Borrower Reference ID",
-    "Loan Account Number(s)",
-    "Loan Amount",
-    "Outstanding Balance",
-    "Loan Status",
-    "Loan Officer",
-    "Loan Product",
-    "Saving Balance",
-    "Share Capital",
-    "Total Amount Guaranteed"
-  ]} dataEndpoint="/api/reports/guarantor-exposure" />;
-}
 
+export default function GuarantorsReportPage() {
+  return <ReportPage
+    title="Guarantor exposure"
+    columns={[
+      'Guarantor name',
+      'Guarantor client ID',
+      'Loans guaranteed',
+      'Total guaranteed (TZS minor units)',
+      'Outstanding principal (TZS minor units)',
+    ]}
+    columnFields={{
+      'Guarantor name': 'guarantorName',
+      'Guarantor client ID': 'guarantorClientId',
+      'Loans guaranteed': 'loanCount',
+      'Total guaranteed (TZS minor units)': 'totalGuaranteedMinorUnits',
+      'Outstanding principal (TZS minor units)': 'totalOutstandingPrincipalMinorUnits',
+    }}
+    dataEndpoint="/api/reports/guarantor-exposure"
+  />;
+}

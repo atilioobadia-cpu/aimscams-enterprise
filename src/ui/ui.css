@@ -92,6 +92,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-spinner { animation: none; }
   .ui-loading-bar::before { animation: none; width: 50%; }
+  .clients-column-option input::before { transition: none; }
 }
 
 .ui-filter-bar {
@@ -717,6 +718,12 @@
 .clients-column-option input:checked { border-color: var(--color-blue); background: var(--color-blue); }
 .clients-column-option input:checked::before { border-color: #fff; transform: rotate(-45deg) scale(1); }
 .clients-column-option input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .clients-column-option,
+  .clients-column-option input,
+  .clients-column-option input::before { transition: none; }
+}
 
 .ui-pagination-controls {
   display: inline-flex;

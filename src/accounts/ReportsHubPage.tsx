@@ -17,6 +17,8 @@ const reportIcons: Record<string, React.ComponentType<{ size?: number }>> = {
   "Owner's-Equity": Users,
   'General Ledger Book': BookOpen,
   'Reconciliation': Scale,
+  'Inter-Branch Reconciliation': Scale,
+  'Teller Reconciliation': Scale,
   'Corporate Tax Statement': Percent,
 };
 
@@ -35,6 +37,8 @@ const reports = [
   { title: "Owner's-Equity", desc: "Owner's equity report.", route: '/accounting/reports/OwnersEquity' },
   { title: 'General Ledger Book', desc: 'General ledger book report.', route: '/accounting/reports/GeneralLedgerBook' },
   { title: 'Reconciliation', desc: 'Reconciliation report.', route: '/accounting/reports/Reconciliation' },
+  { title: 'Inter-Branch Reconciliation', desc: 'Branch-owned transactions with source branches and totals.', route: '/accounting/reports/InterBranchReconciliation' },
+  { title: 'Teller Reconciliation', desc: 'Cash in, cash out, and net cash by teller.', route: '/accounting/reports/TellerReconciliation' },
   { title: 'Corporate Tax Statement', desc: 'Corporate tax statement report.', route: '/accounting/reports/CorporateTaxStatement' },
 ];
 

@@ -885,6 +885,8 @@ public sealed class TransactionPostingService(
             return "The linked loan application is no longer approved or does not match this loan account.";
         if (request.Lines.Any(line => line.Component is not ("Principal" or "WriteOffPrincipal" or "Cash" or "Interest" or "InterestReceivable" or "RecoveryIncome" or "Charges" or "Penalties" or "ManagementFee" or "ProvisionExpense" or "ProvisionLiability" or "ProvisionIncome")))
             return "Every loan journal line must identify a supported loan component.";
+        var interestLedgerError = ValidateInterestIncomeLedger(loan, request.Lines);
+        if (interestLedgerError is not null) return interestLedgerError;
 
         var isProvision = string.Equals(posting.Operation, "PROVISION", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(posting.Operation, "PROVISION_RELEASE", StringComparison.OrdinalIgnoreCase);
@@ -899,7 +901,9 @@ public sealed class TransactionPostingService(
                 scope.InstitutionId, loan, cancellationToken);
             if (feeConfigurationError is not null) return feeConfigurationError;
             if (!string.Equals(request.Type, "Disburse Loan", StringComparison.OrdinalIgnoreCase)) return "Loan operation does not match the transaction type.";
-            if (loan.Status is not ("NEW" or "ACTIVE" or "DISBURSED")) return "This loan is not open for disbursement.";
+            if (loan.Status is not ("NEW" or "APPROVED")) return "Only an approved, undisbursed loan account can be disbursed.";
+            if (loan.CreateStandingInstructionAtDisbursement)
+                return "Automatic standing instruction creation is not supported by the current disbursement workflow; disable it on the loan product before creating the transaction.";
             if (posting.PrincipalMinorUnits <= 0 || posting.InterestMinorUnits != 0 || posting.ChargesMinorUnits != 0 || posting.PenaltiesMinorUnits != 0)
                 return "A disbursement must carry principal only.";
             var approvedMinor = decimal.ToInt64(decimal.Round(loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero));
@@ -1271,6 +1275,8 @@ public sealed class TransactionPostingService(
             || application.ClientId != loan.ClientId || application.ProductId != loan.ProductId
             || application.PrincipalAmount != loan.LoanAmount)
             return "The linked loan application is no longer approved or does not match this loan account.";
+        var interestLedgerError = ValidateInterestIncomeLedger(loan, transaction.ReadLines());
+        if (interestLedgerError is not null) return interestLedgerError;
         var isProvision = transaction.LoanOperation is "PROVISION" or "PROVISION_RELEASE";
         if (!isProvision && loan.Charges.Any(charge => charge.Value < 0))
             return "Configured loan charges require approved posting mappings before approval.";
@@ -1281,6 +1287,8 @@ public sealed class TransactionPostingService(
             if (feeConfigurationError is not null) return feeConfigurationError;
             var principal = transaction.LoanPrincipalMinorUnits;
             var approvedMinor = decimal.ToInt64(decimal.Round(loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero));
+            if (loan.Status is not ("NEW" or "APPROVED"))
+                return "Only an approved, undisbursed loan account can be disbursed.";
             if (principal <= 0 || principal > approvedMinor - loan.DisbursedPrincipalMinorUnits)
                 return "The loan's remaining approved amount changed before approval.";
             if (loan.DisbursedPrincipalMinorUnits > 0)
@@ -1540,6 +1548,19 @@ public sealed class TransactionPostingService(
         return matching.Count == 1 && (debit
             ? matching[0].DebitMinorUnits == amount && matching[0].CreditMinorUnits == 0
             : matching[0].CreditMinorUnits == amount && matching[0].DebitMinorUnits == 0);
+    }
+
+    private static string? ValidateInterestIncomeLedger(LoanAccount loan, IReadOnlyList<PostingLineInput> lines)
+    {
+        var interestLines = lines.Where(line =>
+            string.Equals(line.Component, "Interest", StringComparison.OrdinalIgnoreCase) &&
+            (line.DebitMinorUnits != 0 || line.CreditMinorUnits != 0)).ToList();
+        if (interestLines.Count == 0) return null;
+        if (loan.InterestIncomeLedgerId is not { } approvedLedgerId)
+            return "The loan account has no approved interest income ledger mapping.";
+        return interestLines.All(line => line.LedgerId == approvedLedgerId)
+            ? null
+            : "Interest must post to the income ledger saved on the approved loan account.";
     }
 
     private static void ApplyScheduleAllocation(

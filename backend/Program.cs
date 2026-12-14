@@ -204,13 +204,6 @@ builder.Services.AddHealthChecks()
             ? HealthCheckResult.Healthy()
             : HealthCheckResult.Unhealthy("Required email or OTP verifier configuration is missing or invalid.");
     }, tags: ["ready"]);
-if (builder.Environment.IsDevelopment())
-{
-    // Register last so development cookies and antiforgery tokens never depend
-    // on a writable user-profile key directory. Restarts invalidate dev sessions.
-    builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
-}
-
 var app = builder.Build();
 if (args.Length == 1 && args[0] == "--migrate")
 {
@@ -2154,25 +2147,45 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/schedule/revisions", async (Htt
 
 app.MapGet("/api/access/loan-accounts/{id:guid}/disbursements", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
-    if (user is null) return Results.Forbid();
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.AsNoTracking()
+        .SingleOrDefaultAsync(item => item.Id == id && item.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (loan is null || !scope.Allows(loan.BranchId)) return Results.NotFound();
     var items = await db.LoanDisbursementDetails.AsNoTracking()
-        .Where(d => d.InstitutionId == user.InstitutionId && d.LoanAccountId == id)
+        .Where(d => d.InstitutionId == scope.InstitutionId && d.LoanAccountId == id)
+        .OrderBy(d => d.ExpectedDisbursementDate).ThenBy(d => d.CreatedAt)
         .ToListAsync(cancellationToken);
     return Results.Ok(items);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-accounts/{id:guid}/disbursements", async (HttpContext context, Guid id, [FromBody] LoanDisbursementDetail input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
-    if (user is null) return Results.Forbid();
-    var loan = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == user.InstitutionId, cancellationToken);
-    if (loan is null) return Results.NotFound();
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.FirstOrDefaultAsync(l => l.Id == id && l.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (loan is null || !scope.Allows(loan.BranchId)) return Results.NotFound();
+    if (!loan.EnableMultipleDisbursements)
+        return Results.Conflict(new { message = "This loan product does not allow tranche planning." });
+    if (loan.Status is not ("NEW" or "APPROVED" or "ACTIVE" or "DELINQUENT"))
+        return Results.Conflict(new { message = "Only an open loan can have a planned tranche." });
+    if (input.ExpectedDisbursementDate == default || input.PrincipalMinorUnits <= 0 || input.ManagementFeeMinorUnits != 0)
+        return Results.BadRequest(new { message = "A planned tranche needs a valid expected date and positive principal; fees are calculated when a transaction is posted." });
+    if (!string.Equals(input.Status, "Pending", StringComparison.OrdinalIgnoreCase) || input.ActualDisbursementDate is not null)
+        return Results.BadRequest(new { message = "Tranche records are planning-only. Actual disbursement must use the maker-checker transaction workflow." });
+    var approvedMinor = decimal.ToInt64(decimal.Round(loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero));
+    var alreadyPlannedMinor = await db.LoanDisbursementDetails.AsNoTracking()
+        .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == id &&
+            item.Status == "Pending")
+        .SumAsync(item => item.PrincipalMinorUnits, cancellationToken);
+    if (input.PrincipalMinorUnits > approvedMinor - loan.DisbursedPrincipalMinorUnits - alreadyPlannedMinor)
+        return Results.BadRequest(new { message = "Planned tranches cannot exceed the approved amount remaining after prior disbursements and pending plans." });
     input.Id = Guid.NewGuid();
-    input.InstitutionId = user.InstitutionId;
+    input.InstitutionId = scope.InstitutionId;
     input.LoanAccountId = id;
     input.CreatedAt = DateTimeOffset.UtcNow;
-    if (input.Status == "Disbursed") input.ActualDisbursementDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    input.ActualDisbursementDate = null;
+    input.Status = "Pending";
     db.LoanDisbursementDetails.Add(input);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/access/loan-accounts/{id}/disbursements/{input.Id}", input);

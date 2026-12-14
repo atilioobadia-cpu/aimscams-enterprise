@@ -55,6 +55,53 @@ public class LoanDisbursementEndpointTests
     }
 
     [Fact]
+    public async Task Tranche_endpoint_cannot_mark_a_planning_record_as_disbursed()
+    {
+        await using var app = CreateApp();
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var loanId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institutionId, NormalizedUserName = "TRANCHE" });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+            db.RoleAccessGrants.Add(new RoleAccessGrant
+            {
+                Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institutionId,
+                InstitutionWide = true, Permission = "loans.edit"
+            });
+            db.LoanAccounts.Add(new LoanAccount
+            {
+                Id = loanId, InstitutionId = institutionId, BranchId = branchId,
+                Status = "APPROVED", LoanAmount = 1000m, EnableMultipleDisbursements = true
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        var response = await client.PostAsJsonAsync($"/api/access/loan-accounts/{loanId}/disbursements", new LoanDisbursementDetail
+        {
+            ExpectedDisbursementDate = new DateOnly(2026, 12, 20),
+            PrincipalMinorUnits = 25_000,
+            Status = "Disbursed",
+            ActualDisbursementDate = new DateOnly(2026, 12, 14)
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var verificationScope = app.Services.CreateScope();
+        var dbAfter = verificationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Empty(await dbAfter.LoanDisbursementDetails.ToListAsync());
+        var unchangedLoan = await dbAfter.LoanAccounts.SingleAsync(item => item.Id == loanId);
+        Assert.Equal(0, unchangedLoan.DisbursedPrincipalMinorUnits);
+        Assert.Equal(0m, unchangedLoan.Balance);
+        Assert.Equal("APPROVED", unchangedLoan.Status);
+    }
+
+    [Fact]
     public async Task Requires_authentication_and_both_permissions()
     {
         await using var app = CreateApp();

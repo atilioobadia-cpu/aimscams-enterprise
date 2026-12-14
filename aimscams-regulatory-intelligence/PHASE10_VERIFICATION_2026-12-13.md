@@ -1,7 +1,34 @@
 # Phase 10 verification: UI and end-to-end sign-off (2026-12-13)
 
-**Status:** Automated verification complete; manual browser verification required
-**Services:** API http://127.0.0.1:5042 (Healthy), Frontend http://127.0.0.1:5174 (Running)
+**Status:** Browser-verified for the new reporting routes and authenticated shell; full data-driven loan lifecycle walk remains limited by an empty dev database (0 clients, 0 loan products, 0 loan accounts, 0 transactions).
+**Services:** API http://127.0.0.1:5042 (Healthy), Frontend http://127.0.0.1:5174 (Vite, restarted to pick up `/mnt/c` route changes), PostgreSQL 127.0.0.1:55441 (Running).
+
+## Route-registry finding (fixed)
+
+- `src/App.tsx` page entries alone do not make a route reachable. `ShellRoute` resolves through `src/routing/routes.ts` (`matchRoute` + `appRoutes`) and only renders when `pages[route.path]` exists. A path added only to `App.tsx` produces "Page not found".
+- Fixed by registering: `/reports/loan/MemberChurn` (Reports, phase 11, interactive, `reports.view`) and `/accounting/reports/InterBranchReconciliation` (Accounting, phase 11, interactive, `reports.view`). `/reports/loan/Guarantors` was already registered.
+- Inter-branch reconciliation was moved to the accounting-reports convention (`/accounting/reports/InterBranchReconciliation`) instead of the invented `/reports/accounting/...` path.
+- Operational note: Vite on WSL does not reliably watch `/mnt/c` file changes. After editing source under `/mnt/c/Users/atili/aimscams-enterprise`, restart the dev server before browser verification.
+
+## Browser verification (Chrome DevTools, authenticated as atilioobadia@gmail.com)
+
+| Page / check | Result | Evidence |
+|---|---|---|
+| `/clients` authenticated shell | Pass | Sidebar, branch selector, filters, 14-column table, pagination 0-0 of 0, no dead controls |
+| `/reports/loan/MemberChurn` | Pass | Renders heading, start/end date pickers, Submit and Clear filters; live summary from `/api/reports/member-churn` shows 0/0/0/0, "No period applied", "New member count equals total members"; no error state |
+| `/accounting/reports/InterBranchReconciliation` | Pass | Renders totals from `/api/accounting/inter-branch-reconciliation` (0 transactions, 0 branches, 0 amount), server basis note, empty-state table message, Download disabled when empty, Refresh enabled |
+| `/reports/loan/Guarantors` | Pass | Renders 5 mapped columns (Guarantor name, Guarantor client ID, Loans guaranteed, Total guaranteed (TZS minor units), Outstanding principal (TZS minor units)); live empty result 0-0 of 0; no dead filter controls |
+| `/reports/loan` hub | Pass | "Member Churn Report" link present |
+| `/accounting/reports` hub | Pass (source) | Inter-Branch Reconciliation card added; card route matches registered path. Reconfirm after final Vite restart if browser cache is stale. |
+| Console (Chrome DevTools) | Pass | Only Vite connect/debug lines and React DevTools info; no errors |
+
+## Report fixes applied
+
+- `MemberChurnReportPage`: replaced broken `ReportPage` array assumption with a summary page that consumes the object payload (`totalMembers`, `activeMembers`, `exitedMembers`, `newMembersInPeriod`, `periodFrom`, `periodTo`) and wires `from`/`to` query params.
+- `InterBranchReconciliationPage`: replaced broken array assumption with a summary + paged table over `view.items`, showing server totals and `basisNote`.
+- `GuarantorsReportPage`: reduced to the five real DTO fields and added `columnFields` mapping; removed unmapped dead filters.
+- `ReportPage`: minor-unit money fields (`*MinorUnits`) are formatted with grouping for display; CSV export keeps raw values.
+- `TellerReconciliationPage` + route + hub card added for the existing `/api/accounting/teller-reconciliation` endpoint (no frontend consumer existed before).
 
 ## Modules to verify (end-to-end)
 
@@ -53,47 +80,37 @@
 - Loan arrears report
 - Guarantor exposure report
 - Member churn report
+- Inter-branch reconciliation report
+- Teller reconciliation report
 
 ## Automated verification
 
 | Check | Status |
 |---|---|
 | Backend build (0 errors) | Verified |
-| TypeScript typecheck (0 errors) | Verified |
-| Full test suite (458+ tests) | Verified (passed) |
+| TypeScript typecheck (0 errors) | Verified (this session) |
+| Full test suite (458+ tests) | Previously verified; not re-run after this session's source edits |
 | API health check | Healthy (200) |
 | Frontend serving | Running (200) |
 
-## Manual browser verification required
+## Data / environment limits
 
-Playwright requires Node.js 20+ (environment has 18.19.1).
-Chrome is available at /mnt/c/Program Files/Google/Chrome/Application/chrome.exe.
-
-Manual verification steps:
-1. Open http://127.0.0.1:5174 in Chrome
-2. Log in with test credentials
-3. Walk through each module listed above
-4. Verify no dead controls, broken fields, or missing data
-5. Verify backend state matches UI after each operation
+- Dev DB has 0 clients, 0 loans, 0 loan products, and 0 transactions; a real data-driven lifecycle walk (create client -> apply -> approve -> disburse -> repay -> close) cannot be completed without seeding test data.
+- Playwright requires Node.js 20+ (environment has 18.19.1); browser verification used Chrome DevTools MCP instead.
+- Vite must be restarted after source edits on `/mnt/c` because file watching is unreliable across the WSL boundary.
 
 ## Remaining blocked items (require owner-approved rules)
 
-1. Standing instruction execution
-2. Prepayment allocation
-3. Overpayment refund posting
-4. Multiple tranche support
-5. Other product charges posting
-6. Teller-specific transaction posting module
-7. Inter-branch reconciliation (service implemented, frontend not wired)
+1. Standing instruction execution ? needs approved source account, amount, frequency, idempotency rules.
+2. Prepayment allocation ? needs approved prepayment rules.
+3. Overpayment refund posting ? needs approved overpayment handling rules.
+4. Multiple tranche support ? needs approved schedule revision rules.
+5. Other product charges posting ? needs approved ledger posting mappings.
 
+## Remaining implementation / verification gaps
 
-## Verification refresh (2026-12-13)
-
-- Source checkout: /mnt/c/Users/atili/aimscams-enterprise, branch codex/aimscams-ui-redesign, base revision 9669c8e plus the uncommitted changes listed in the final report.
-- WSL frontend check: npm test -- --project=desktop completed with **163 passed, 0 failed**. npm run typecheck completed successfully.
-- Visible browser check: http://127.0.0.1:5174/settings/branch/add renders the Add Branch wizard after a direct load and reload. The shared modal portal now excludes the temporary operation-progress dialog, which previously swallowed the lazy-loaded wizard.
-- Runtime checks: API /health/ready returned HTTP 200 and Healthy; Vite on port 5174 returned HTTP 200 and served the updated modal source.
-- Backend verification in WSL used .NET SDK 10.0.404 at /home/atilio/.dotnet/dotnet. The focused regression tests passed 12/12; the full backend suite passed 472/472 (8m 8s). The build completed with zero errors.
-- No financial operation was submitted and no database settings or business records were changed.
-
-**Gate remains open.** The desktop suite verifies UI behavior with isolated API fixtures; it does not verify the full live setup-to-loan-to-repayment-to-journal lifecycle against persisted financial records. Complete that end-to-end persistence and accounting verification in an approved non-production workflow before signing off Phase 10 or beginning Phase 11.
+1. Run the full backend test suite after the current backend/frontend changes.
+2. Perform a seeded end-to-end lifecycle walk in the browser (or via API scripts) once test data exists.
+3. Verify `TellerPage` end to end (page exists with history/requests/action dialogs; not a missing module).
+4. Confirm the Inter-Branch Reconciliation card is visible in the accounting reports hub after a fresh Vite restart (source is correct).
+5. Capture screenshots for the three verified report pages and attach to evidence if required by sign-off owners.

@@ -136,6 +136,7 @@ public class TransactionEndpointTests
             LoanAmount = 100m,
             ManagementFeeRatePercent = 0m,
             ManagementFeeLedgerId = fixture.IncomeLedger,
+            InterestIncomeLedgerId = fixture.IncomeLedger,
             InterestRate = 0m,
             InterestRateType = "Fixed",
             InterestRatePeriod = "Month",
@@ -439,6 +440,7 @@ public class TransactionEndpointTests
         var incomeGroupId = Guid.NewGuid();
         var otherIncomeLedgerId = Guid.NewGuid();
         var interestIncomeLedgerId = Guid.NewGuid();
+        var wrongInterestIncomeLedgerId = Guid.NewGuid();
         var loan = new LoanAccount
         {
             Id = Guid.NewGuid(),
@@ -458,6 +460,7 @@ public class TransactionEndpointTests
             LoanAmount = 1_000.07m,
             ManagementFeeRatePercent = 8m,
             ManagementFeeLedgerId = fixture.IncomeLedger,
+            InterestIncomeLedgerId = interestIncomeLedgerId,
             InterestRate = 3.5m,
             InterestRateType = "Fixed",
             InterestRatePeriod = "Month",
@@ -503,6 +506,14 @@ public class TransactionEndpointTests
                 GroupId = incomeGroupId,
                 Name = "Synthetic interest income",
                 Code = "4001"
+            });
+            db.CoaLedgers.Add(new CoaLedger
+            {
+                Id = wrongInterestIncomeLedgerId,
+                InstitutionId = fixture.InstitutionId,
+                GroupId = incomeGroupId,
+                Name = "Other synthetic interest income",
+                Code = "4002"
             });
             db.LoanApplications.Add(new LoanApplication
             {
@@ -575,6 +586,17 @@ public class TransactionEndpointTests
             var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
             configuredLoan.ManagementFeeRatePercent = 8m;
             configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
+            configuredLoan.CreateStandingInstructionAtDisbursement = true;
+            await db.SaveChangesAsync();
+        }
+        var unsupportedStandingInstruction = await client.PostAsJsonAsync("/api/transactions", disbursement);
+        Assert.Equal(HttpStatusCode.BadRequest, unsupportedStandingInstruction.StatusCode);
+        Assert.Contains("Automatic standing instruction creation is not supported", await unsupportedStandingInstruction.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.CreateStandingInstructionAtDisbursement = false;
             await db.SaveChangesAsync();
         }
         var incorrectFee = await client.PostAsJsonAsync("/api/transactions", disbursement with
@@ -798,6 +820,21 @@ public class TransactionEndpointTests
             ],
             new LoanPostingInput(loan.Id, "REPAYMENT", quote.PrincipalMinorUnits,
                 quote.InterestMinorUnits, quote.ChargesMinorUnits, quote.PenaltiesMinorUnits, 0));
+        var wrongInterestLedger = await client.PostAsJsonAsync("/api/transactions", repayment with
+        {
+            Reference = "SYNTH-REPAY-WRONG-INTEREST-LEDGER",
+            SourceReference = "SYNTH-REPAY-WRONG-INTEREST-LEDGER",
+            IdempotencyKey = "idem-synth-repay-wrong-interest-ledger",
+            Lines =
+            [
+                new PostingLineInput(fixture.DebitLedger, repaymentAmount, 0, "Cash"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 0, quote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(wrongInterestIncomeLedgerId, 0, quote.InterestMinorUnits, "Interest")
+            ]
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongInterestLedger.StatusCode);
+        Assert.Contains("saved on the approved loan account", await wrongInterestLedger.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
         var wrongPrincipalLedger = await client.PostAsJsonAsync("/api/transactions", repayment with
         {
             Reference = "SYNTH-REPAY-WRONG-LEDGER",

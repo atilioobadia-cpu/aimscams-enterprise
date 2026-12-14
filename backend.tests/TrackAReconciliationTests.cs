@@ -112,6 +112,30 @@ public class TrackAReconciliationTests
     }
 
     [Fact]
+    public async Task BankReconciliation_AutoMatchSkipsAmbiguousLedgerCodes()
+    {
+        var db = Guid.NewGuid().ToString();
+        await using var app = CreateApp(db);
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        using (var scope = app.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            context.CoaLedgers.Add(new CoaLedger
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution,
+                GroupId = Guid.NewGuid(), Name = "Duplicate code ledger", Code = "1000", IsActive = true
+            });
+            await context.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.PostAsync("/api/accounting/bank-reconciliation/auto-match", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task SavingsShareReconciliation_Endpoint()
     {
         var db = Guid.NewGuid().ToString();
@@ -122,6 +146,77 @@ public class TrackAReconciliationTests
 
         var resp = await client.GetAsync("/api/accounting/savings-share-reconciliation");
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task SavingsShareReconciliation_EmptyDataDoesNotThrowOnDuplicateLedgerCodes()
+    {
+        var db = Guid.NewGuid().ToString();
+        await using var app = CreateApp(db);
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        using (var scope = app.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            context.CoaLedgers.Add(new CoaLedger
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution,
+                GroupId = Guid.NewGuid(), Name = "Duplicate code ledger", Code = "1000", IsActive = true
+            });
+            await context.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.GetAsync("/api/accounting/savings-share-reconciliation");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<SavingsShareReconciliationView>();
+        Assert.NotNull(result);
+        Assert.False(result.HasSourceData);
+        Assert.False(result.IsReconciled);
+    }
+
+    [Fact]
+    public async Task SavingsShareReconciliation_AmbiguousLedgerMappingIsReportedWithoutChoosingLedger()
+    {
+        var db = Guid.NewGuid().ToString();
+        await using var app = CreateApp(db);
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        var productId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            context.CoaLedgers.Add(new CoaLedger
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution,
+                GroupId = Guid.NewGuid(), Name = "Duplicate code ledger", Code = "1000", IsActive = true
+            });
+            context.SavingsProducts.Add(new Aimscams.Enterprise.Api.Settings.SavingsProduct
+            {
+                Id = productId, InstitutionId = institution, Name = "Test savings", Type = "Savings",
+                GeneralLedgerCode = "1000"
+            });
+            context.SavingsAccounts.Add(new SavingsAccount
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = Guid.NewGuid(),
+                ProductId = productId, AccountNumber = "TEST-SAV-1", BalanceMinorUnits = 250
+            });
+            await context.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.GetAsync("/api/accounting/savings-share-reconciliation");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<SavingsShareReconciliationView>();
+        Assert.NotNull(result);
+        Assert.True(result.HasSourceData);
+        Assert.False(result.IsReconciled);
+        var item = Assert.Single(result.Items);
+        Assert.Equal("Ambiguous", item.LedgerMappingStatus);
+        Assert.False(item.IsReconciled);
+        Assert.Equal(0, item.GlNetMinorUnits);
     }
 
     [Fact]

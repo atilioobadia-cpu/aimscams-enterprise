@@ -14,6 +14,7 @@ import { useRouter } from '../routing/router';
 import { formatEnum } from '../ui/enumLabels';
 import { notify } from '../ui/notify';
 import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
+import TransactionDialog from './TransactionDialog';
 import { Pencil, Plus, Printer, Save, Upload, X } from 'lucide-react';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
@@ -277,6 +278,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [noticeSaving, setNoticeSaving] = useState(false);
   const [noticeError, setNoticeError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
+  const [loanTransactionType, setLoanTransactionType] = useState<string | null>(null);
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
   const [client, setClient] = useState<ClientRow | null>(null);
   const [application, setApplication] = useState<LoanApplicationRow | null>(null);
@@ -680,8 +682,8 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
               <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
                 {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('APPROVED'); }}>Approve</button>}
                 {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</button>}
-                {can('loans.edit') && loan.status === 'APPROVED' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('ACTIVE'); }}>Disburse</button>}
-                {can('loans.edit') && (loan.status === 'ACTIVE' || loan.status === 'DELINQUENT') && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('CLOSED'); }}>Close loan</button>}
+                {can('transactions.create') && ['NEW', 'APPROVED'].includes(loan.status) && loan.disbursedPrincipalMinorUnits === 0 && <button type='button' className='button-secondary' onClick={() => setLoanTransactionType('Disburse Loan')}>Disburse loan</button>}
+                {can('transactions.create') && ['ACTIVE', 'DISBURSED', 'DELINQUENT'].includes(loan.status) && <button type='button' className='button-secondary' onClick={() => setLoanTransactionType('Loan Repayment')}>Record repayment</button>}
                   {can('loans.edit') && loan.status === 'ACTIVE' && <button type='button' className='button-secondary' onClick={() => { close(); navigate('/account/write-off'); }}>Write off</button>}
                 {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
                 <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
@@ -771,10 +773,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                   <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
                       <h3>Disbursement details</h3>
-                      {can('loans.edit') && (
+                      {can('loans.edit') && loan.enableMultipleDisbursements && ['NEW', 'APPROVED', 'ACTIVE', 'DELINQUENT'].includes(loan.status) && (
                         <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary"
                           onClick={() => { setDisbursementError(null); setDisbursementForm({ expectedDisbursementDate: '', principalMinorUnits: '' }); setDisbursementDialogOpen(true); }}>
-                          Add tranche
+                          Plan tranche
                         </ActionButton>
                       )}
                     </div>
@@ -801,7 +803,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                          </table>
                        </div>
                      )}
-                     <p className='loan-detail-hint'>Tranches are planning records. Recording one does not move money; the disbursement itself posts through the loan status transition.</p>
+                     <p className='loan-detail-hint'>A planned tranche does not move money. Every disbursement must be submitted as a balanced maker-checker transaction; additional tranche posting also requires an approved schedule revision.</p>
                   </div>
                   <div className="client-detail-section">
                      <h3>Standing instructions</h3>
@@ -1220,6 +1222,19 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Delivery evidence reference *<input type="text" maxLength={256} value={noticeEvidenceReference} onChange={(event) => setNoticeEvidenceReference(event.target.value)} /></label>
         {noticeError && <p role="alert">{noticeError}</p>}
       </Modal>
+
+      {loanTransactionType && loan && (
+        <TransactionDialog
+          key={loanTransactionType + loan.id}
+          type={loanTransactionType}
+          initialAccountId={loan.id}
+          onClose={() => setLoanTransactionType(null)}
+          onPosted={() => {
+            setLoanTransactionType(null);
+            void load();
+          }}
+        />
+      )}
 
       {/* Add collateral modal */}
       <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}

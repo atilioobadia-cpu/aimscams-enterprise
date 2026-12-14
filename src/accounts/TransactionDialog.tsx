@@ -369,9 +369,10 @@ type Props = {
   type: string;
   onClose: () => void;
   onPosted?: () => void;
+  initialAccountId?: string;
 };
 
-export default function TransactionDialog({ type, onClose, onPosted }: Props) {
+export default function TransactionDialog({ type, onClose, onPosted, initialAccountId }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(true);
@@ -491,7 +492,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           }
           if (isLoanTransaction && type !== 'Loan Repayment') {
             const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
-            if (type === 'Disburse Loan' && status !== 'NEW') return [];
+            if (type === 'Disburse Loan' && status !== 'NEW' && status !== 'APPROVED') return [];
             if (type === 'Loan Recovery' && status !== 'WRITTEN_OFF') return [];
             if (type !== 'Disburse Loan' && type !== 'Loan Recovery' && !['ACTIVE', 'DELINQUENT'].includes(status)) return [];
           }
@@ -550,7 +551,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     const initial: Record<string, string> = {};
     if (hasAccountStep) {
       initial.searchAccount = '';
-      initial.selectedAccount = '';
+      initial.selectedAccount = initialAccountId ?? '';
     }
     templateFields(type).forEach((f) => { initial[f.key] = ''; });
     if (type === 'Loan Recovery') initial.recoveryNoticeId = '';
@@ -595,12 +596,15 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     ? postingOptions?.ledgers.find((ledger) => ledger.id === selectedLoanFeeTerms.ledgerId)
     : undefined;
   const managementFeeConfigurationError = selectedLoanFeeTerms === undefined
-    || selectedLoanFeeTerms.ratePercent === null
-    || selectedLoanFeeTerms.ratePercent < 0
-    || selectedLoanFeeTerms.ratePercent > 100
-    || !selectedLoanFeeTerms.ledgerId
-    ? 'Management fee terms are not configured on this loan account.'
-    : postingOptionsLoading
+    ? 'Loan fee terms are still loading.'
+    : selectedLoanFeeTerms.ratePercent === null && selectedLoanFeeTerms.ledgerId === null
+      ? null
+      : selectedLoanFeeTerms.ratePercent === null
+        || selectedLoanFeeTerms.ratePercent < 0
+        || selectedLoanFeeTerms.ratePercent > 100
+        || !selectedLoanFeeTerms.ledgerId
+        ? 'The saved management fee rate and approved income ledger must both be configured.'
+        : postingOptionsLoading
       ? 'Wait while the management fee ledger is checked.'
       : postingOptionsForbidden || postingOptionsError
         ? 'The management fee ledger could not be verified. Reload posting ledgers before continuing.'
@@ -608,6 +612,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           ? 'The saved management fee ledger is not an active income ledger.'
           : null;
   const hasConfiguredManagementFee = managementFeeConfigurationError === null;
+  const hasManagementFee = selectedLoanFeeTerms?.ratePercent !== null && selectedLoanFeeTerms?.ratePercent !== undefined;
   const managementFeeLedgerLabel = selectedFeeLedger
     ? selectedFeeLedger.code ? `${selectedFeeLedger.code} · ${selectedFeeLedger.name}` : selectedFeeLedger.name
     : null;
@@ -861,6 +866,9 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
             {type === 'Disburse Loan' && formValues.selectedAccount && !hasConfiguredManagementFee && (
               <p className="client-preview-note">{managementFeeConfigurationError} Disbursement is blocked until an authorized user resolves it.</p>
             )}
+            {type === 'Disburse Loan' && formValues.selectedAccount && hasConfiguredManagementFee && !hasManagementFee && (
+              <p className="client-preview-note" role="status">No management fee is configured; the disbursement will post the full gross principal to cash.</p>
+            )}
           </fieldset>
         )}
         <fieldset className="client-preview-fields" hidden={hasAccountStep ? step < 1 : step < 0}>
@@ -922,7 +930,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
             </p>
           )}
           {isLoanRepayment && repaymentQuoteError && <p className="client-preview-note" role="alert">{repaymentQuoteError}</p>}
-          {type === 'Disburse Loan' && hasConfiguredManagementFee && (
+          {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">
               Management fee: {selectedLoanFeeTerms?.ratePercent}% of approved principal
               ({managementFeeAmountDescription}), credited to {managementFeeLedgerLabel}.
@@ -932,7 +940,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
         </fieldset>
         <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep}>
           <legend>Posting</legend>
-          {type === 'Disburse Loan' && hasConfiguredManagementFee && (
+          {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">
               Management fee: {selectedLoanFeeTerms?.ratePercent}% of approved principal
               ({managementFeeAmountDescription}) to {managementFeeLedgerLabel}.
