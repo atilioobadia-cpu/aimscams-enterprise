@@ -136,6 +136,35 @@ public sealed class PolicyContractValidatorTests
     }
 
     [Fact]
+    public void Draft_group_membership_policy_can_be_saved_without_group_configuration()
+    {
+        var input = new MembershipPolicyInput("GROUP POLICY", null, "Draft", MemberType: "Group",
+            MinNextOfKin: 1, MaxNextOfKin: 4, DormantDays: 365);
+
+        MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: true);
+
+        Assert.Null(MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+
+    [Fact]
+    public void Draft_group_membership_policy_can_be_saved_with_empty_group_settings()
+    {
+        using var configuration = JsonDocument.Parse("""{"groupSettings":{}}""");
+        var input = new MembershipPolicyInput("GROUP POLICY", null, "Draft", MemberType: "Group",
+            MinNextOfKin: 1, MaxNextOfKin: 4, DormantDays: 365, Configuration: configuration.RootElement);
+
+        Assert.NotNull(MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+
+    [Fact]
+    public void Approved_group_membership_policy_still_requires_group_configuration()
+    {
+        var input = new MembershipPolicyInput("GROUP POLICY", null, "Approved", MemberType: "Group",
+            MinNextOfKin: 1, MaxNextOfKin: 4, DormantDays: 365);
+
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
+    }
+    [Fact]
     public void Group_membership_configuration_requires_captured_group_fields_and_valid_limits()
     {
         using var invalid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":5,"maximumNumberOfMembers":2,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");

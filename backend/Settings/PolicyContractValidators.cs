@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Settings;
@@ -418,9 +418,10 @@ public static class MembershipPolicyContractValidator
 
     public static string? NormalizeConfiguration(MembershipPolicyInput input)
     {
+        var isDraft = string.Equals(input.Status, "Draft", StringComparison.OrdinalIgnoreCase);
         if (input.Configuration is not { ValueKind: not JsonValueKind.Null } configuration)
         {
-            if (string.Equals(input.MemberType, "Group", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(input.MemberType, "Group", StringComparison.OrdinalIgnoreCase) && !isDraft)
                 throw new ArgumentException("Group policies require saved group settings.");
             return null;
         }
@@ -437,7 +438,7 @@ public static class MembershipPolicyContractValidator
         })
             ValidateOptionalBoolean(configuration, flag);
 
-        if (string.Equals(input.MemberType, "Group", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(input.MemberType, "Group", StringComparison.OrdinalIgnoreCase) && !isDraft)
             ValidateGroupConfiguration(configuration);
         ValidateMandatoryProduct(configuration, "enableMandatorySavings", "mandatorySavings");
         ValidateMandatoryProduct(configuration, "enableMandatoryShares", "mandatoryShares");

@@ -898,8 +898,9 @@ app.MapPut("/api/settings/membership-policies/{id:guid}", async (HttpContext con
             ? MembershipPolicyContractValidator.NormalizeConfiguration(effectiveInput)
             : policy.ConfigurationJson;
         if (string.Equals(effectiveInput.MemberType, "Group", StringComparison.OrdinalIgnoreCase) &&
-            !input.Configuration.HasValue)
-            throw new ArgumentException("Group policies require saved group settings.");
+            !string.Equals(effectiveInput.Status, "Draft", StringComparison.OrdinalIgnoreCase) &&
+            configurationJson is null)
+            throw new ArgumentException("Group policies require saved group settings before approval.");
     }
     catch (ArgumentException exception)
     {
