@@ -50,7 +50,7 @@ Interest: Interest Rate (required), Interest Rate Calculation Method (required),
 Income: Configure Type (required), Accrual Interest Calculation Term (required), Accrue Interest After Maturity.
 Quick Loan: Quick Loan.
 
-Loan Stages: Captured tabs are Application, KYC & Documentation, Guarantor & Collateral, Eligibility & Credit Verification, Fee & Payments, Sanctions & Approval, Disbursement. Application capture shows CppRequiredApproval, Default Role (required), Default Assignee, Description. Other stage-specific field contents/options are not captured.
+Loan Stages: the 2026-12-12 screenshots captured Application, KYC & Documentation, Guarantor & Collateral, Eligibility & Credit Verification, Fee & Payments, Sanctions & Approval, and Disbursement tabs. The newer 2026-12-14 live policy detail showed five listed stages; see the live refresh below for the current observed set.
 
 Accounting Setting: six required mapping rows, each with General Ledger Code and Type: Loan Portfolio Account; Accrued Account; Income From Interest; Expenses Losses Written Off; Overpayment Account; Loan Suspense Account. Example codes/names in the reference are not approved AIMSCAMS mappings.
 
@@ -76,8 +76,65 @@ The Credit Product Policy editor now renders the captured scalar fields in Basic
 
 - Membership policy configuration is now stored as JSONB on the membership policy record and returned by the list API as `configuration`, matching the UI contract. Create/update persist group settings, minor allowance, mandatory savings/shares product IDs and amounts, fee rows, exit behavior and credit-product mapping. Existing scalar columns remain the source for legacy member type, next-of-kin, dormancy and activation fields. Updates that omit configuration preserve the prior JSON; Group policies cannot be saved without group settings.
 - Membership configuration validation enforces required group values, whole-number member/signatory counts, signatories not exceeding maximum group size, boolean flags, and required amounts/fee fields. Mandatory savings/share product references must resolve within the current institution.
-- Approved/Active credit policies now require the six captured accounting rows and seven captured stage names, reject duplicate/unknown rows, require the observed Application default role and validate stage role/user references against configured records. Each accounting code must resolve to exactly one active ledger in the current institution. The UI lookup values for users, roles, charges and ledgers come from the application APIs. No uncaptured enum values were invented; fields without a verified option domain remain text inputs.
+- Approved/Active credit policies require the six captured accounting rows and the five required stages in the current live reference: Application, KYC & Documentation, Guarantor & Collateral, Eligibility & Credit Verification, and Sanctions & Approval. Fee & Payments and Disbursement remain supported optional stages. Duplicate/unknown values are rejected, and accounting codes are validated against the institution chart of accounts.
 - Focused WSL verification: backend build succeeded; policy validator plus persistence endpoint tests passed **32/32**; frontend TypeScript typecheck passed. The persistence tests exercise create/list/update round-trip and reject cross-institution product and COA references. The full backend suite and live-browser review were not run in this pass.
 - Migration `20261213150000_AddMembershipPolicyConfiguration` is present but has not been applied to the live/dev database. Deploying this schema change requires applying the migration in the intended environment.
 - The visible field/section inventory is implemented, but reference material still does not establish all conditional Credit Product Policy subfields, complete dropdown domains, detailed contents of every stage tab, or the institution-approved accounting treatment for each policy mapping. Those values remain unset/unconstrained where evidence is absent rather than guessed.
 - Mainland Tanzania is the approved jurisdiction and Tier 3 SACCOS is the recorded design target. The institution's actual legal form, licence, tier and supervisory assignment are not evidenced in the repository. Regulatory applicability remains fail-closed; no tier-specific behavior or compliance claim is enabled by this implementation.
+
+
+## Live reference refresh (2026-12-14)
+
+The authenticated live Policies pages were inspected after the 2026-12-12 screenshot inventory. This live view supersedes the older stage-count statement above. These values are reference evidence for preparing institution-scoped Drafts; they do not make the institution's policies Approved or replace local product, role, or COA records.
+
+### Membership policies
+
+Two reference policies were listed: `GROUP POLICY` (Group) and `INDIVIDUAL` (Individual). Both showed Savings No, Shares No, Fees No, Member Activation Yes, Self Onboarding No, and Approved status. Details showed manual verification required, 365 dormant days, withdrawal allowed, and activation upon deposit. Group next-of-kin limits were 1–4; Individual limits were 1–2.
+
+The Group editor showed Group Type `Others`, minimum members 1, maximum members 15, minimum signatories 1, minimum share 0, and multiple-group membership disabled. Individual member login was enabled. The Group member-login state was not verified and must stay unset. Both had no configured fee rows; mandatory savings/shares and credit-product mapping were disabled; minors were not allowed; deactivate/exit was allowed.
+
+### Credit policy list values
+
+| Policy | Loan type | Rate | Amount range (TSh) | Tenure |
+| --- | --- | --- | --- | --- |
+| ASSET FINANCING | Business Individual Loans | 3.5% per Month | 100,000–20,000,000 | 4–96 Months |
+| EMERGENCY LOAN | Emergency Loans | 3.5% per Month | 50,000–10,000,000 | 1–24 Months |
+| STAFF LOAN | Emergency Loans | 3.5% per Month | 100,000–20,000,000 | 1–24 Months |
+| BUSINESS LOAN | Business Individual Loans | 3.5% per Month | 500,000–10,000,000 | 4–96 Weeks |
+| HOUSING LOAN | Housing Microfinance Loans | 3.5% per Month | 500,000–20,000,000 | 1–180 Months |
+
+Interest detail inspected for all five: fixed 3.5% monthly, reducing balance with equal installments, fixed yearly interest No, accrual income, accrue on due date, and no accrual after maturity. Repayment strategy was `Charges, Interest and Principal`; adjust next installment; running balance shown; schedule hidden; accrual recalculation off. Staff differed with advance-payment strategy `Principal` and repayment recalculation on; the other four used `Charges, Interest and Principal` for advance payments and repayment recalculation off.
+
+All five showed zero for the before-due, grace-before-arrear, overdue-notification, NPA-days, and after-default notification settings; multiple disbursements, multiple applications, and quick loan were disabled. Provisioning and holiday-exclusion detail appeared N/A and remain unset in AIMSCAMS pending a local configured selection.
+
+All five showed two charge rows:
+
+| Payment mode | Charge | Type/criteria | Frequency | Component | Value |
+| --- | --- | --- | --- | --- | --- |
+| Payment Upon Processing And Disbursement | LOAN MANAGEMENT FEE | Percentage / Percentage | N/A | Loan Amount | 5% |
+| Payment Upon Delayed Repayment | LOAN PENALTY | Percentage / Percentage | Weekly | Current Due Principal And Interest | 0.5% |
+
+The live details showed these five loan stages: Application; KYC & Documentation; Guarantor & Collateral; Eligibility & Credit Verification; Sanctions & Approval. Fee & Payments was not present in this live detail; Disbursement was an editor tab and was unchecked for Asset Financing. The older captured seven-stage inventory remains historical field evidence, not a current required-stage set.
+
+The four non-Application stage roles were LoanOfficer, CreditOfficer, Accountant, Managing Director for Asset Financing, Emergency, Staff and Housing; Business Loan used Admin for each. Default assignee and descriptions showed N/A. Only Asset Financing's Application role was directly verified as LoanOfficer; other Application roles remain unset. Stage roles are imported only when a matching institution role exists.
+
+### Live accounting mappings
+
+Each policy exposed six mapping rows. The following reference codes were visible. AIMSCAMS resolves a code only when exactly one active local ledger of the matching group type exists; no new ledger is created. An unresolved mapping stays blank.
+
+| Policy | Portfolio (Assets) | Accrued (Assets) | Interest income (Income) | Write-off expense (Expense) | Overpayment (Liablities, reference label) | Suspense (Assets) |
+| --- | --- | --- | --- | --- | --- | --- |
+| ASSET FINANCING | 1201 | 1505 | 4001 | 5004 | 2004 | 1206 |
+| EMERGENCY LOAN | 1202 | 1505 | 4002 | 5004 | 2004 | 1206 |
+| STAFF LOAN | 1205 | 1505 | 4005 | 5004 | 2004 | 1205 |
+| BUSINESS LOAN | 1203 | 1505 | 4004 | 5004 | 2004 | 1206 |
+| HOUSING LOAN | 1204 | 1505 | 4003 | 5004 | 2004 | 1206 |
+
+Staff Loan additionally showed `Income from write off` mapped to code 1205 with type Assets. That extra row is retained as reference-only because the label/type combination is anomalous for AIMSCAMS accounting and must not be silently mapped into the local chart.
+
+### Safe implementation boundary
+
+- Draft import is restricted to the current development environment and `aimscams_enterprise_dev`; it never changes an Approved/Active policy.
+- Credit policy Drafts combine verified reference fields with saved local loan-product terms where an exact local product exists. Unknown dropdown options, Approval roles, unconfigured ledger mappings and institution-specific provisioning/holiday choices remain unset.
+- Reference ledger codes are resolved against active institution ledgers and account group types. Reference role names are resolved against roles granted within the same institution. Remote database IDs are never copied.
+- Drafts require review before approval. A policy's Draft JSON `active` flag remains unset unless local evidence establishes it.

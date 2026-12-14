@@ -63,11 +63,42 @@ public sealed class PolicyContractValidatorTests
     }
 
     [Fact]
+    public void Operational_credit_policy_accepts_the_current_reference_stage_set()
+    {
+        var json = CompleteOperationalCreditPolicy
+            .Replace(",{\"loanStage\":\"Fee & Payments\"}", "")
+            .Replace(",{\"loanStage\":\"Disbursement\"}", "");
+        using var document = JsonDocument.Parse(json);
+        var normalized = CreditProductPolicyContractValidator.Normalize(
+            new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement));
+        Assert.NotNull(normalized.ContentJson);
+    }
+
+    [Fact]
     public void Operational_credit_policy_rejects_missing_stage_or_accounting_contracts()
     {
         using var document = JsonDocument.Parse("""{"terms":{"minimumLoanAmount":10,"maximumLoanAmount":1000,"tenurePeriod":"Months","minimumTenure":1,"maximumTenure":6},"interest":{"interestRate":5,"interestRateCalculationMethod":"Reducing balance","periodType":"Month"},"income":{"configureType":"Accrual","accrualInterestCalculationTerm":"Monthly"}}""");
         var input = new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement);
         Assert.Throws<ArgumentException>(() => CreditProductPolicyContractValidator.Normalize(input));
+    }
+
+    [Fact]
+    public void Operational_credit_policy_accepts_product_specific_write_off_income_mapping()
+    {
+        var json = CompleteOperationalCreditPolicy.Replace("]}", ",{\"accountType\":\"Income from write off\",\"accounts\":\"1205\",\"type\":\"Assets\"}]}");
+        using var document = JsonDocument.Parse(json);
+        var normalized = CreditProductPolicyContractValidator.Normalize(
+            new CreditProductPolicyInput("STAFF-01", "STAFF LOAN", "Approved", null, document.RootElement));
+        Assert.Equal(7, CreditProductPolicyContractValidator.GetAccountingLedgerCodes(normalized.ContentJson).Count);
+    }
+
+    [Fact]
+    public void Operational_credit_policy_rejects_unknown_accounting_mapping()
+    {
+        var json = CompleteOperationalCreditPolicy.Replace("]}", ",{\"accountType\":\"Unapproved Mapping\",\"accounts\":\"1205\",\"type\":\"Assets\"}]}");
+        using var document = JsonDocument.Parse(json);
+        Assert.Throws<ArgumentException>(() => CreditProductPolicyContractValidator.Normalize(
+            new CreditProductPolicyInput("CREDIT-1", "Credit policy", "Approved", null, document.RootElement)));
     }
 
     [Fact]
@@ -123,8 +154,36 @@ public sealed class PolicyContractValidatorTests
     [Fact]
     public void New_membership_policy_requires_explicit_reference_required_rule_values()
     {
-        var input = new MembershipPolicyInput("Individual", null, "Draft", "INDIVIDUAL", "Individual");
+        var input = new MembershipPolicyInput("Individual", null, "Approved", "INDIVIDUAL", "Individual");
         Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: true));
+    }
+
+    [Fact]
+    public void Draft_membership_policy_can_be_saved_without_rule_values()
+    {
+        var input = new MembershipPolicyInput("Individual", null, "Draft", "INDIVIDUAL", "Individual");
+        MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: MembershipPolicyContractValidator.RequiresExplicitRuleValues(input.Status));
+    }
+
+    [Theory]
+    [InlineData("Email")]
+    [InlineData("Phone")]
+    [InlineData("PhoneEmail")]
+    [InlineData("KYC")]
+    [InlineData("Manual")]
+    public void Membership_policy_accepts_observed_verification_types(string verificationType)
+    {
+        var input = new MembershipPolicyInput("Individual", null, "Approved", "INDIVIDUAL", "Individual",
+            EnableMemberVerification: true, VerificationType: verificationType);
+        MembershipPolicyContractValidator.Validate(input);
+    }
+
+    [Fact]
+    public void Membership_policy_rejects_unknown_verification_type()
+    {
+        var input = new MembershipPolicyInput("Individual", null, "Approved", "INDIVIDUAL", "Individual",
+            EnableMemberVerification: true, VerificationType: "Biometric");
+        Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.Validate(input));
     }
 
     [Fact]
@@ -167,7 +226,7 @@ public sealed class PolicyContractValidatorTests
     [Fact]
     public void Group_membership_configuration_requires_captured_group_fields_and_valid_limits()
     {
-        using var invalid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":5,"maximumNumberOfMembers":2,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");
+        using var invalid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Others","minimumNumberOfMembers":5,"maximumNumberOfMembers":2,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");
         var input = new MembershipPolicyInput("Group", null, "Approved", "GROUP", "Group", Configuration: invalid.RootElement);
         Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
     }
@@ -191,7 +250,7 @@ public sealed class PolicyContractValidatorTests
     [Fact]
     public void Group_membership_configuration_accepts_captured_fields()
     {
-        using var valid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":2,"maximumNumberOfMembers":20,"minimumNumberOfSignatories":1,"minimumShareRequired":1000,"allowMemberInMultipleGroups":false},"allowMinors":false,"fees":[]}""");
+        using var valid = JsonDocument.Parse("""{"groupSettings":{"groupType":"Others","minimumNumberOfMembers":2,"maximumNumberOfMembers":20,"minimumNumberOfSignatories":1,"minimumShareRequired":1000,"allowMemberInMultipleGroups":false},"allowMinors":false,"fees":[]}""");
         var input = new MembershipPolicyInput("Group", null, "Approved", "GROUP", "Group", Configuration: valid.RootElement);
         Assert.NotNull(MembershipPolicyContractValidator.NormalizeConfiguration(input));
     }
@@ -199,8 +258,8 @@ public sealed class PolicyContractValidatorTests
     [Fact]
     public void Group_membership_configuration_rejects_fractional_member_counts()
     {
-        using var configuration = JsonDocument.Parse("""{"groupSettings":{"groupType":"Village","minimumNumberOfMembers":2.5,"maximumNumberOfMembers":20,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");
-        var input = new MembershipPolicyInput("Group", null, "Draft", "GROUP", "Group", Configuration: configuration.RootElement);
+        using var configuration = JsonDocument.Parse("""{"groupSettings":{"groupType":"Others","minimumNumberOfMembers":2.5,"maximumNumberOfMembers":20,"minimumNumberOfSignatories":1,"minimumShareRequired":1000}}""");
+        var input = new MembershipPolicyInput("Group", null, "Approved", "GROUP", "Group", Configuration: configuration.RootElement);
         Assert.Throws<ArgumentException>(() => MembershipPolicyContractValidator.NormalizeConfiguration(input));
     }
 

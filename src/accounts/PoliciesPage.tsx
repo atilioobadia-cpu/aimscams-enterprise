@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Save, Search, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Search, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
 import {
   CREDIT_APPROVAL_SECTION,
   CREDIT_BASIC_FIELDS,
@@ -45,9 +45,10 @@ type ChargeLookupView = { chargeName: string; chargeFeeType?: string | null };
 type LedgerLookupView = { name: string; code: string };
 type SavingsProductView = { id: string; name: string; type: string };
 type PolicyLookupOptions = Partial<Record<PolicyLookup, SearchableOption[]>>;
-type Holiday = { id: string; name: string; holidayDate: string; branchId: string | null };
+type Holiday = { id: string; name: string; holidayDate: string; branchId: string | null; isRecurring: boolean };
 type Branch = { id: string; name: string };
 type Tab = 'membership' | 'credit' | 'holidays';
+type PolicyDraftImportSummary = { created: string[]; enriched: string[]; alreadyConfigured: string[] };
 const TABS: { value: Tab; label: string }[] = [
   { value: 'membership', label: 'Membership Policy' },
   { value: 'credit', label: 'Credit Product Policy' },
@@ -105,6 +106,7 @@ function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: Membership
       </div>
       {policy.configuration && <article className="policy-membership-configuration"><h4>Additional Policy Configuration</h4><DetailSections sections={[{ title: 'Saved policy settings', fields: [
         { label: 'Allow Minors', value: policy.configuration.allowMinors === true ? 'Yes' : 'No' },
+        { label: 'Member Login', value: policy.configuration.memberLoginEnabled === true ? 'Yes' : 'No' },
         { label: 'Mandatory Savings', value: policy.configuration.enableMandatorySavings === true ? 'Yes' : 'No' },
         { label: 'Mandatory Savings Product', value: isRecord(policy.configuration.mandatorySavings) ? String(policy.configuration.mandatorySavings.productName ?? 'N/A') : 'N/A' },
         { label: 'Mandatory Savings Amount', value: isRecord(policy.configuration.mandatorySavings) ? String(policy.configuration.mandatorySavings.amount ?? 'N/A') : 'N/A' },
@@ -231,7 +233,7 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(policy?.name ?? '');
   const [description, setDescription] = useState(policy?.description ?? '');
-  const [status, setStatus] = useState<PolicyStatus>(policy?.status ?? 'Approved');
+  const [status, setStatus] = useState<PolicyStatus>(policy?.status ?? 'Draft');
   const [memberType, setMemberType] = useState(policy?.memberType ?? 'Individual');
   const [isSavings, setIsSavings] = useState(policy?.isSavings ?? false);
   const [isShares, setIsShares] = useState(policy?.isShares ?? false);
@@ -280,9 +282,9 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
     finally { setSaving(false); }
   }
 
-  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog" aria-labelledby="policy-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog policy-wizard-dialog" aria-labelledby="policy-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className="client-preview-header"><h2 id="policy-dialog-title">{policy ? 'Edit Membership Policy' : 'Add Membership Policy'}</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
-    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form">
+    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form policy-wizard-form">
       <section className="policy-form-section"><h3>Basic Details</h3><div className="policy-form-grid">
         <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="membershipPolicyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <FormPopupSelect label="Member Type *" value={memberType} options={[{ value: 'Individual', label: 'Individual' }, { value: 'Group', label: 'Group' }]} onChange={(value) => setMemberType(value as 'Individual' | 'Group')} />
@@ -302,13 +304,16 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
         <label><input type="checkbox" name="autoActiveUponDeposit" checked={autoActive} onChange={(event) => setAutoActive(event.target.checked)} />Auto Active Upon Deposit</label>
       </div></section>
       {memberType === 'Group' && <section className="policy-form-section"><h3>Group Settings</h3><div className="policy-form-grid">
-        <label><span>Group Type {groupSettingsRequired && <span className="required-marker" aria-hidden="true">*</span>}</span><input required={groupSettingsRequired} maxLength={64} value={String(groupSettings.groupType ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), groupType: event.target.value } }))} /></label>
+        <FormPopupSelect label={'Group Type' + (groupSettingsRequired ? ' *' : '')} value={String(groupSettings.groupType ?? '')} options={['VSLA', 'Others', 'School', 'Church', 'Employer'].map((value) => ({ value, label: value }))} onChange={(value) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), groupType: value } }))} />
         <label><span>Minimum Number of Members {groupSettingsRequired && <span className="required-marker" aria-hidden="true">*</span>}</span><input type="number" min="0" required={groupSettingsRequired} value={String(groupSettings.minimumNumberOfMembers ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), minimumNumberOfMembers: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
         <label><span>Maximum Number of Members {groupSettingsRequired && <span className="required-marker" aria-hidden="true">*</span>}</span><input type="number" min="0" required={groupSettingsRequired} value={String(groupSettings.maximumNumberOfMembers ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), maximumNumberOfMembers: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
         <label><span>Minimum Number of Signatories {groupSettingsRequired && <span className="required-marker" aria-hidden="true">*</span>}</span><input type="number" min="0" required={groupSettingsRequired} value={String(groupSettings.minimumNumberOfSignatories ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), minimumNumberOfSignatories: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
         <label><span>Minimum Share Required {groupSettingsRequired && <span className="required-marker" aria-hidden="true">*</span>}</span><input type="number" min="0" step="0.01" required={groupSettingsRequired} value={String(groupSettings.minimumShareRequired ?? '')} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), minimumShareRequired: event.target.value === '' ? '' : Number(event.target.value) } }))} /></label>
       </div><label className="policy-unavailable-toggle"><input type="checkbox" checked={groupSettings.allowMemberInMultipleGroups === true} onChange={(event) => setConfiguration((current) => ({ ...current, groupSettings: { ...(isRecord(current.groupSettings) ? current.groupSettings : {}), allowMemberInMultipleGroups: event.target.checked } }))} />Allow Member In Multiple Groups</label></section>}
-      <section className="policy-form-section"><h3>Allow Minors</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.allowMinors === true} onChange={(event) => setConfiguration((current) => ({ ...current, allowMinors: event.target.checked }))} />Allow Minors</label></section>
+      <section className="policy-form-section"><h3>Member Access</h3><div className="policy-check-grid">
+        <label><input type="checkbox" checked={configuration.allowMinors === true} onChange={(event) => setConfiguration((current) => ({ ...current, allowMinors: event.target.checked }))} />Allow Minors</label>
+        <label><input type="checkbox" checked={configuration.memberLoginEnabled === true} onChange={(event) => setConfiguration((current) => ({ ...current, memberLoginEnabled: event.target.checked }))} />Enable Member Login</label>
+      </div></section>
       <section className="policy-form-section"><h3>Mandatory Savings</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.enableMandatorySavings === true} onChange={(event) => setConfiguration((current) => ({ ...current, enableMandatorySavings: event.target.checked }))} />Enable Mandatory Savings</label>
         {configuration.enableMandatorySavings === true && <div className="policy-form-grid">
           {productLookupError && <p className="form-error" role="alert">{productLookupError}</p>}
@@ -336,7 +341,7 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
         </tbody></table></div>
         <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => setConfiguration((current) => ({ ...current, fees: [...feeRows, { feeType: '', chargesType: '', amount: '', autoDebit: false, applyToMigratedMembers: false }] }))}>Add Fee</ActionButton></div>
       </section>
-      <section className="policy-form-section"><h3>Member Activation</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={verificationRequired} onChange={(event) => setVerificationRequired(event.target.checked)} />Enable Member Verification Required</label>{verificationRequired && <label><span>Verification Type <span className="required-marker" aria-hidden="true">*</span></span><input required maxLength={64} value={verificationType} onChange={(event) => setVerificationType(event.target.value)} /></label>}<label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.allowDeactivateOrExit === true} onChange={(event) => setConfiguration((current) => ({ ...current, allowDeactivateOrExit: event.target.checked }))} />Allow Deactivate or Exit</label></section>
+      <section className="policy-form-section"><h3>Member Activation</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={verificationRequired} onChange={(event) => setVerificationRequired(event.target.checked)} />Enable Member Verification Required</label>{verificationRequired && <FormPopupSelect label="Verification Type *" value={verificationType} options={['Email', 'Phone', 'PhoneEmail', 'KYC', 'Manual'].map((value) => ({ value, label: value }))} onChange={setVerificationType} />}<label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.allowDeactivateOrExit === true} onChange={(event) => setConfiguration((current) => ({ ...current, allowDeactivateOrExit: event.target.checked }))} />Allow Deactivate or Exit</label></section>
       <section className="policy-form-section"><h3>Mandatory Credit Products</h3><label className="policy-unavailable-toggle"><input type="checkbox" checked={configuration.enableCreditProductMapping === true} onChange={(event) => setConfiguration((current) => ({ ...current, enableCreditProductMapping: event.target.checked }))} />Enable Credit Product Mapping</label></section>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
@@ -347,6 +352,20 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
 function CreditFieldControl({ field, value, onChange, lookupOptions }: { field: PolicyField; value: unknown; onChange: (value: unknown) => void; lookupOptions: PolicyLookupOptions }) {
   const textValue = value === null || value === undefined ? '' : String(value);
   const lookupId = useId();
+  const knownOptions: Record<string, string[]> = {
+    loanType: ['Business Individual Loans', 'Emergency Loans', 'Housing Microfinance Loans'],
+    tenurePeriod: ['Days', 'Weeks', 'Months', 'Quarter', 'Years', 'Fortnights', 'Bimonths'],
+    interestRateCalculationMethod: ['Flat', 'ReducingBalanceWithEqualInstallment', 'ReducingBalanceWithUnequalInstallment'],
+    periodType: ['Day', 'Week', 'Month', 'Year'],
+    repaymentStrategy: ['Charges, Interest and Principal', 'Principal, Charges and Interest', 'Interest, Charges and Principal'],
+    advancePaymentStrategy: ['Principal', 'Charges and Principal', 'Charges, Interest and Principal'],
+    advancePaymentsAdjustment: ['Adjust Next Installment'],
+  };
+  const options = knownOptions[field.key];
+  if (options) {
+    const choices = [...new Set([...options, ...(textValue && !options.includes(textValue) ? [textValue] : [])])];
+    return <FormPopupSelect label={field.required ? field.label + ' *' : field.label} value={textValue} options={choices.map((option) => ({ value: option, label: option }))} onChange={onChange} />;
+  }
   if (field.lookup) {
     return <div className="policy-field"><label htmlFor={lookupId}>{field.label}</label><SearchableSelect id={lookupId} name={field.key} aria-label={field.label} options={lookupOptions[field.lookup] ?? []} value={textValue} fallbackLabel={textValue} filterOnly={(lookupOptions[field.lookup] ?? []).length === 0} emptyMessage="Unavailable" onChange={onChange} /></div>;
   }
@@ -373,7 +392,7 @@ function CreditTableEditor({ section, rows, onChange, lookupOptions }: { section
   }
   while (rowKeys.current.length < rows.length) rowKeys.current.push(createRowKey());
   if (rowKeys.current.length > rows.length) rowKeys.current.length = rows.length;
-  function updateCell(index: number, key: string, value: string) {
+  function updateCell(index: number, key: string, value: unknown) {
     onChange(rows.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
   }
   function removeRow(index: number) {
@@ -399,6 +418,9 @@ function CreditTableEditor({ section, rows, onChange, lookupOptions }: { section
       return <select className="policy-inline-select" aria-label={ariaLabel} name={section.value + '.' + column.key + '.' + (index + 1)} value={current} onChange={(event) => onChange(rows.map((row, rowIndex) => rowIndex === index ? { ...row, [column.key]: event.target.value === '' ? null : event.target.value === 'true' } : row))}>
         <option value="">Not set</option><option value="true">Yes</option><option value="false">No</option>
       </select>;
+    }
+    if (column.kind === 'number') {
+      return <input type="number" min="0" step="any" aria-label={ariaLabel} name={section.value + '.' + column.key + '.' + (index + 1)} value={current} onChange={(event) => updateCell(index, column.key, event.target.value === '' ? '' : Number(event.target.value))} />;
     }
     if (column.lookup) {
       const options = lookupOptions[column.lookup] ?? [];
@@ -489,9 +511,9 @@ function CreditPolicyDialog({ policy, onClose, onSaved }: { policy: CreditPolicy
     finally { setSaving(false); }
   }
 
-  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog" aria-labelledby="credit-policy-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog policy-wizard-dialog" aria-labelledby="credit-policy-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className="client-preview-header"><h2 id="credit-policy-dialog-title">{policy ? 'Edit Credit Product Policy' : 'Add Credit Product Policy'}</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
-    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form">
+    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form policy-wizard-form">
       <section className="policy-form-section"><h3>Basic Details</h3><div className="policy-form-grid">
         <label><span>Code <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyCode" maxLength={64} value={code} onChange={(event) => setCode(event.target.value)} /></label>
         <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="policyName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -564,13 +586,18 @@ function HolidayCalendar({ holidays, onAdd }: { holidays: Holiday[]; onAdd: () =
   const holidaysByDate = useMemo(() => {
     const grouped = new Map<string, Holiday[]>();
     for (const holiday of holidays) {
-      const key = holiday.holidayDate.slice(0, 10);
-      const entries = grouped.get(key) ?? [];
-      entries.push(holiday);
-      grouped.set(key, entries);
+      const datePart = holiday.holidayDate.slice(0, 10);
+      const displayDates = holiday.isRecurring
+        ? days.filter((date) => dateKeyOf(date).slice(5) === datePart.slice(5)).map(dateKeyOf)
+        : [datePart];
+      for (const key of displayDates) {
+        const entries = grouped.get(key) ?? [];
+        entries.push(holiday);
+        grouped.set(key, entries);
+      }
     }
     return grouped;
-  }, [holidays]);
+  }, [holidays, days]);
   const changeMonth = (delta: number) => setMonthDate(new Date(year, month + delta, 1));
   const selectMonth = (value: string) => setMonthDate(new Date(year, Number(value), 1));
   const selectYear = (value: string) => setMonthDate(new Date(Number(value), month, 1));
@@ -597,23 +624,47 @@ function HolidayCalendar({ holidays, onAdd }: { holidays: Holiday[]; onAdd: () =
 
 function HolidayDialog({ branches, onClose, onSaved }: { branches: Branch[]; onClose: () => void; onSaved: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState(''); const [holidayDate, setHolidayDate] = useState(''); const [branchId, setBranchId] = useState('');
-  const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
+  const nextRowKey = useRef(1);
+  const [rows, setRows] = useState([{ key: 'holiday-1', name: '', holidayDate: '', branchId: '', isRecurring: false }]);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   useEffect(() => { dialogRef.current?.showModal(); return () => dialogRef.current?.close(); }, []);
+
+  function updateRow(index: number, patch: Partial<(typeof rows)[number]>) {
+    setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, ...patch } : row));
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError('');
-    try { await apiSend('POST', '/api/settings/holidays', { name: name.trim(), holidayDate, branchId: branchId || null }); onSaved(); onClose(); }
-    catch (failure) { setError(isApiError(failure) ? failure.message : 'Could not save this holiday.'); }
-    finally { setSaving(false); }
+    try {
+      await apiSend('POST', '/api/settings/holidays/batch', {
+        holidays: rows.map(({ name, holidayDate, branchId, isRecurring }) => ({
+          name: name.trim(), holidayDate, branchId: branchId || null, isRecurring,
+        })),
+      });
+      onSaved(); onClose();
+    } catch (failure) {
+      setError(isApiError(failure) ? failure.message : 'Could not save these holidays.');
+    } finally {
+      setSaving(false);
+    }
   }
-  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog" aria-labelledby="holiday-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={dialogRef} className="client-preview-dialog client-form-dialog policy-wizard-dialog" aria-labelledby="holiday-dialog-title" onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <div className="client-preview-header"><h2 id="holiday-dialog-title">Add Holiday</h2><button type="button" className="client-preview-close" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
-    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form"><section className="policy-form-section"><h3>Holiday Details</h3><div className="policy-form-grid">
-      <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name="holidayName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <div className="policy-form-label"><span>Date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker required value={holidayDate} onChange={setHolidayDate} ariaLabel="Holiday date" /></div>
-      <div className="policy-form-label"><span>Branch</span><SearchableSelect name="holidayBranch" aria-label="Branch" value={branchId} options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} onChange={setBranchId} placeholder="All branches" /></div>
-    </div></section>{error && <p className="form-error" role="alert">{error}</p>}
-      <section className="policy-form-section"><label className="policy-unavailable-toggle"><input type="checkbox" name="recurringHoliday" disabled />Recurring holiday</label><ActionButton type="button" icon={<Plus />} className="button-secondary" disabled>Add another holiday</ActionButton></section>
+    <form onSubmit={(event) => void save(event)} className="client-preview-body policy-dialog-form policy-wizard-form">
+      {rows.map((row, index) => <section className="policy-form-section holiday-entry" key={row.key}>
+        <div className="holiday-entry-heading"><h3>Holiday Details {rows.length > 1 ? index + 1 : ''}</h3>{rows.length > 1 && <button type="button" className="policy-row-remove" aria-label={'Remove holiday ' + (index + 1)} onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))}><X size={15} /></button>}</div>
+        <div className="policy-form-grid">
+          <label><span>Name <span className="required-marker" aria-hidden="true">*</span></span><input required name={'holidayName' + index} maxLength={128} value={row.name} onChange={(event) => updateRow(index, { name: event.target.value })} /></label>
+          <div className="policy-form-label"><span>Date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker required value={row.holidayDate} onChange={(holidayDate) => updateRow(index, { holidayDate })} ariaLabel={'Holiday date ' + (index + 1)} /></div>
+          <div className="policy-form-label"><span>Branch</span><SearchableSelect name={'holidayBranch' + index} aria-label={'Branch ' + (index + 1)} value={row.branchId} options={branches.map((branch) => ({ value: branch.id, label: branch.name }))} onChange={(branchId) => updateRow(index, { branchId })} placeholder="All branches" /></div>
+          <label className="policy-unavailable-toggle"><input type="checkbox" name={'recurringHoliday' + index} checked={row.isRecurring} onChange={(event) => updateRow(index, { isRecurring: event.target.checked })} />Recurring holiday</label>
+        </div>
+      </section>)}
+      <ActionButton type="button" icon={<Plus />} className="button-secondary" disabled={rows.length >= 20} onClick={() => {
+        nextRowKey.current += 1;
+        setRows((current) => [...current, { key: 'holiday-' + nextRowKey.current, name: '', holidayDate: '', branchId: '', isRecurring: false }]);
+      }}>Add another holiday</ActionButton>
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="client-preview-actions"><ActionButton type="button" icon={<X />} className="button-secondary" onClick={onClose}>Cancel</ActionButton><ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</ActionButton></div>
     </form>
   </dialog>;
@@ -622,6 +673,8 @@ function HolidayDialog({ branches, onClose, onSaved }: { branches: Branch[]; onC
 export default function PoliciesPage() {
   const [tab, setTab] = useState<Tab>('membership');
   const [reload, setReload] = useState(0); const [search, setSearch] = useState(''); const [status, setStatus] = useState('');
+  const [importingReferenceDrafts, setImportingReferenceDrafts] = useState(false);
+  const [referenceImportMessage, setReferenceImportMessage] = useState('');
   const [editingMembership, setEditingMembership] = useState<MembershipPolicy | null | undefined>(undefined);
   const [viewingMembership, setViewingMembership] = useState<MembershipPolicy | null>(null);
   const [editingCredit, setEditingCredit] = useState<CreditPolicy | null | undefined>(undefined);
@@ -648,7 +701,23 @@ export default function PoliciesPage() {
   }), [search, sourceRows, status]);
   const { visibleRows, pagination, page, pageSize, setPage } = usePagedRows(filtered, tab === 'membership' ? 'Membership policies' : tab === 'credit' ? 'Credit product policies' : 'Holidays', 'policies', { showBoundaryControls: true });
   const onSaved = () => { setReload((value) => value + 1); };
-  const columnCount = tab === 'membership' ? 10 : tab === 'credit' ? 8 : 4;
+  async function importReferenceDrafts() {
+    setImportingReferenceDrafts(true);
+    setReferenceImportMessage('');
+    try {
+      const result = await apiSend<PolicyDraftImportSummary>('POST', '/api/settings/policies/reference-drafts/import', {});
+      const created = result.created.length;
+      const enriched = result.enriched.length;
+      const unchanged = result.alreadyConfigured.length;
+      setReferenceImportMessage('Reference policy drafts: ' + created + ' added, ' + enriched + ' completed, ' + unchanged + ' already present.');
+      onSaved();
+    } catch (failure) {
+      setReferenceImportMessage(isApiError(failure) ? failure.message : 'Could not import the reference policy drafts.');
+    } finally {
+      setImportingReferenceDrafts(false);
+    }
+  }
+  const columnCount = tab === 'membership' ? 10 : tab === 'credit' ? 8 : 5;
   const emptyTitle = tab === 'credit' ? 'credit product policies' : tab === 'holidays' ? 'holidays' : 'membership policies';
 
   if (viewingMembership) return <>
@@ -663,14 +732,16 @@ export default function PoliciesPage() {
     {editingCredit !== undefined && <CreditPolicyDialog policy={editingCredit} onClose={() => setEditingCredit(undefined)} onSaved={onSaved} />}
   </>;
 
-  const actions = tab === 'membership' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setEditingMembership(null)}>Add New</ActionButton>
-    : tab === 'credit' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setEditingCredit(null)}>Add New</ActionButton>
+  const importDraftButton = import.meta.env.DEV ? <ActionButton type="button" icon={<Download />} className="button-secondary" disabled={importingReferenceDrafts} title="Adds missing verified reference policies as Drafts and only fills blank fields on existing Drafts." onClick={() => void importReferenceDrafts()}>{importingReferenceDrafts ? 'Importing…' : 'Import Reference Drafts'}</ActionButton> : null;
+  const actions = tab === 'membership' ? <>{importDraftButton}<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setEditingMembership(null)}>Add New</ActionButton></>
+    : tab === 'credit' ? <>{importDraftButton}<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setEditingCredit(null)}>Add New</ActionButton></>
       : <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowHolidayDialog(true)}>Add Holiday</ActionButton>;
 
   return <>
     <div className="shell-heading"><h1>Policies</h1><div className="panel-actions">{actions}</div></div>
     <section className="shell-panel clients-panel" aria-label="Policies">
       <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { setTab(value as Tab); setSearch(''); setStatus(''); setPage(1); }} />
+      {referenceImportMessage && <p className="policy-import-feedback" role="status">{referenceImportMessage}</p>}
       <div className="clients-filters accounts-list-filters accounts-compact-filters">
         <label className="clients-filter-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>
         {tab !== 'holidays' && <FormPopupSelect label="Status" value={status} options={[{ value: '', label: 'All statuses' }, ...['Draft', 'Approved', 'Active', 'Inactive'].map((value) => ({ value, label: value }))]} onChange={(value) => { setStatus(value); setPage(1); }} />}
@@ -683,7 +754,7 @@ export default function PoliciesPage() {
         <table className="data-grid"><thead><tr><th scope="col" className="clients-serial-heading">S/N</th>
           {tab === 'membership' ? <><th scope="col">Name</th><th scope="col">Member Type</th><th scope="col">Is Savings</th><th scope="col">Is Shares</th><th scope="col">Is Fees</th><th scope="col">Member Activation</th><th scope="col">Self Onboarding</th><th scope="col">Status</th><th scope="col">Actions</th></> : null}
           {tab === 'credit' ? <><th scope="col">Name</th><th scope="col">Loan Type</th><th scope="col">Interest Rate</th><th scope="col">Loan Amount</th><th scope="col">Tenure</th><th scope="col">Status</th><th scope="col">Actions</th></> : null}
-          {tab === 'holidays' ? <><th scope="col">Name</th><th scope="col">Date</th><th scope="col">Branch</th></> : null}
+          {tab === 'holidays' ? <><th scope="col">Name</th><th scope="col">Date</th><th scope="col">Recurring</th><th scope="col">Branch</th></> : null}
         </tr></thead><tbody>
             {current.loading ? <tr><td className="grid-empty" colSpan={columnCount}><LoadingState label="Loading policies…" /></td></tr>
               : current.error ? <tr><td className="grid-empty" colSpan={columnCount}><ErrorState message={current.error} onRetry={onSaved} /></td></tr>
@@ -692,7 +763,7 @@ export default function PoliciesPage() {
               const serial = (page - 1) * pageSize + index + 1;
               if (tab === 'membership') { const item = row as MembershipPolicy; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{item.memberType}</td><td>{item.isSavings ? 'Yes' : 'No'}</td><td>{item.isShares ? 'Yes' : 'No'}</td><td>{item.isFees ? 'Yes' : 'No'}</td><td>{item.isMemberActivation ? 'Yes' : 'No'}</td><td>{item.selfOnboardingPolicy ? 'Yes' : 'No'}</td><td>{item.status}</td><td><RowActionsMenu ariaLabel={`Actions for ${item.name}`} orientation="vertical" items={[{ ariaLabel: `View ${item.name}`, label: 'View', onSelect: () => setViewingMembership(item) }, { ariaLabel: `Edit ${item.name}`, label: 'Edit', onSelect: () => setEditingMembership(item) }]} /></td></tr>; }
               if (tab === 'credit') { const item = row as CreditPolicy; return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td>{policyValue(item.content, ['loanType', 'settings.loanType'])}</td><td>{policyValue(item.content, ['interestRate', 'interest.interestRate', 'interest.rate'])}</td><td>{policyAmountRange(item.content)}</td><td>{policyValue(item.content, ['tenurePeriod', 'terms.tenurePeriod', 'maximumTenure', 'terms.maximumTenure', 'terms.tenure'])}</td><td>{item.status}</td><td><RowActionsMenu ariaLabel={`Actions for ${item.name}`} orientation="vertical" items={[{ ariaLabel: `View ${item.name}`, label: 'View', onSelect: () => setViewingCredit(item) }, { ariaLabel: `Edit ${item.name}`, label: 'Edit', onSelect: () => setEditingCredit(item) }]} /></td></tr>; }
-              const item = row as Holiday; const holidayKey = item.holidayDate.slice(0, 10); return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td><time dateTime={holidayKey} title={holidayKey}>{formatHolidayDate(item.holidayDate)}</time></td><td>{branches.find((branch) => branch.id === item.branchId)?.name ?? (item.branchId ? 'Branch' : 'All branches')}</td></tr>;
+              const item = row as Holiday; const holidayKey = item.holidayDate.slice(0, 10); return <tr key={item.id}><td className="clients-serial">{serial}</td><td>{item.name}</td><td><time dateTime={holidayKey} title={holidayKey}>{formatHolidayDate(item.holidayDate)}</time></td><td>{item.isRecurring ? 'Yes' : 'No'}</td><td>{branches.find((branch) => branch.id === item.branchId)?.name ?? (item.branchId ? 'Branch' : 'All branches')}</td></tr>;
             })}
           </tbody></table>
       </div>

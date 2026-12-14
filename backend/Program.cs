@@ -813,6 +813,24 @@ app.MapGet("/api/clients/registration-options", async (HttpContext context, User
     return Results.Ok(new ClientRegistrationOptions(branches, policies, groups, clientManagers, nextMemberNo, nextReferenceNo));
 }).RequireAuthorization();
 
+app.MapPost("/api/settings/policies/reference-drafts/import", async (HttpContext context, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, IHostEnvironment environment, CancellationToken cancellationToken) =>
+{
+    if (!environment.IsDevelopment() || !string.Equals(db.Database.GetDbConnection().Database, "aimscams_enterprise_dev", StringComparison.Ordinal))
+        return Results.NotFound();
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.policy.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var result = await PolicyReferenceDraftSeeder.PrepareAsync(db, user.InstitutionId, cancellationToken);
+    if (result.Created.Count + result.Enriched.Count > 0)
+    {
+        var now = DateTimeOffset.UtcNow;
+        db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id,
+            "policy-reference-drafts-imported", "success", "database", now,
+            "PolicyReferenceDraftImport", user.Id.ToString(), context.TraceIdentifier));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+    return Results.Ok(result);
+}).RequireAuthorization();
+
 app.MapGet("/api/settings/membership-policies", async (HttpContext context, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.policy.view", cancellationToken);
@@ -839,7 +857,7 @@ app.MapPost("/api/settings/membership-policies", async (HttpContext context, Mem
     string? configurationJson;
     try
     {
-        MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: true);
+        MembershipPolicyContractValidator.Validate(input, requireExplicitRuleValues: MembershipPolicyContractValidator.RequiresExplicitRuleValues(input.Status));
         configurationJson = MembershipPolicyContractValidator.NormalizeConfiguration(input);
     }
     catch (ArgumentException exception)
@@ -1017,10 +1035,44 @@ app.MapPost("/api/settings/holidays", async (HttpContext context, HolidayInput i
     if (name.Length is 0 or > 128 || input.HolidayDate is null) return Results.BadRequest(new { message = "Enter a holiday name and date." });
     if (input.BranchId is Guid branchId && !await db.Branches.AnyAsync(branch => branch.Id == branchId && branch.InstitutionId == user.InstitutionId && branch.IsActive, cancellationToken))
         return Results.BadRequest(new { message = "The selected branch is unavailable." });
-    var holiday = new Holiday { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, BranchId = input.BranchId, Name = name, HolidayDate = input.HolidayDate.Value };
+    var holiday = new Holiday { Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, BranchId = input.BranchId, Name = name, HolidayDate = input.HolidayDate.Value, IsRecurring = input.IsRecurring };
     db.Holidays.Add(holiday);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/settings/holidays/{holiday.Id}", holiday);
+}).RequireAuthorization();
+
+app.MapPost("/api/settings/holidays/batch", async (HttpContext context, HolidayBatchInput input, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.policy.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var items = input.Holidays ?? [];
+    if (items.Count is < 1 or > 20)
+        return Results.BadRequest(new { message = "Add between 1 and 20 holidays at a time." });
+    var normalized = new List<(HolidayInput Input, string Name)>();
+    foreach (var item in items)
+    {
+        var name = item.Name?.Trim() ?? "";
+        if (name.Length is 0 or > 128 || item.HolidayDate is null)
+            return Results.BadRequest(new { message = "Every holiday needs a name and date." });
+        normalized.Add((item, name));
+    }
+    var branchIds = normalized.Where(item => item.Input.BranchId.HasValue).Select(item => item.Input.BranchId!.Value).Distinct().ToArray();
+    if (branchIds.Length > 0 && await db.Branches.AsNoTracking().CountAsync(branch =>
+        branch.InstitutionId == user.InstitutionId && branch.IsActive && branchIds.Contains(branch.Id), cancellationToken) != branchIds.Length)
+        return Results.BadRequest(new { message = "Select active branches belonging to this institution." });
+
+    var now = DateTimeOffset.UtcNow;
+    var holidays = normalized.Select(item => new Holiday
+    {
+        Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, BranchId = item.Input.BranchId,
+        Name = item.Name, HolidayDate = item.Input.HolidayDate!.Value, IsRecurring = item.Input.IsRecurring,
+        CreatedAt = now, UpdatedAt = now
+    }).ToArray();
+    db.Holidays.AddRange(holidays);
+    db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "holidays-created", "success",
+        "database", now, "Holiday", string.Join(',', holidays.Select(holiday => holiday.Id)), context.TraceIdentifier));
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Created("/api/settings/holidays", holidays);
 }).RequireAuthorization();
 
 app.MapDelete("/api/settings/membership-policies/{id:guid}", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>

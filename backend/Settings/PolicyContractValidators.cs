@@ -103,13 +103,25 @@ public static class CreditProductPolicyContractValidator
     private static readonly string[] RequiredLoanStages =
     [
         "Application", "KYC & Documentation", "Guarantor & Collateral",
-        "Eligibility & Credit Verification", "Fee & Payments", "Sanctions & Approval", "Disbursement"
+        "Eligibility & Credit Verification", "Sanctions & Approval"
+    ];
+
+    private static readonly string[] AllowedLoanStages =
+    [
+        .. RequiredLoanStages, "Fee & Payments", "Disbursement"
     ];
 
     private static readonly string[] RequiredAccountingMappings =
     [
         "Loan Portfolio Account", "Accrued Account", "Income From Interest",
         "Expenses Losses Written Off", "Overpayment Account", "Loan Suspense Account"
+    ];
+
+    // Staff Loan displays this additional mapping in the reference system. It is
+    // allowed as product-specific configuration but is never required globally.
+    private static readonly string[] AllowedAccountingMappings =
+    [
+        .. RequiredAccountingMappings, "Income from write off"
     ];
 
     public static IReadOnlyList<string> GetAccountingLedgerCodes(string? contentJson)
@@ -199,7 +211,7 @@ public static class CreditProductPolicyContractValidator
     {
         if (!TryReadAnyPath(content, ["loanStages.rows", "stages.rows", "loanStages", "stages"], out var stages) ||
             stages.ValueKind != JsonValueKind.Array)
-            throw new ArgumentException("Add all seven captured loan stages before approving or activating a credit policy.");
+            throw new ArgumentException("Add the required Application, KYC, Guarantor, Eligibility and Approval stages before approving or activating a credit policy.");
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var stage in stages.EnumerateArray())
@@ -214,8 +226,8 @@ public static class CreditProductPolicyContractValidator
             ValidateOptionalText(stage, "defaultRole");
             ValidateOptionalText(stage, "defaultAssignee");
             ValidateOptionalText(stage, "description");
-            if (!RequiredLoanStages.Contains(name, StringComparer.OrdinalIgnoreCase))
-                throw new ArgumentException($"Loan stage '{name}' is not in the captured stage set.");
+            if (!AllowedLoanStages.Contains(name, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Loan stage '{name}' is not in the supported stage set.");
             if (!seen.Add(name))
                 throw new ArgumentException($"Loan stage '{name}' is duplicated.");
             if (string.Equals(name, "Application", StringComparison.OrdinalIgnoreCase) &&
@@ -246,7 +258,7 @@ public static class CreditProductPolicyContractValidator
                 string.IsNullOrWhiteSpace(nameValue.GetString()))
                 throw new ArgumentException("Each accounting mapping requires an account type.");
             var name = nameValue.GetString()!.Trim();
-            if (!RequiredAccountingMappings.Contains(name, StringComparer.OrdinalIgnoreCase))
+            if (!AllowedAccountingMappings.Contains(name, StringComparer.OrdinalIgnoreCase))
                 throw new ArgumentException($"Accounting mapping '{name}' is not in the captured mapping set.");
             if (!seen.Add(name))
                 throw new ArgumentException($"Accounting mapping '{name}' is duplicated.");
@@ -372,6 +384,16 @@ public static class MembershipPolicyContractValidator
     private static readonly HashSet<string> AllowedStatuses =
         ["Active", "Approved", "Draft", "Inactive"];
 
+    private static readonly HashSet<string> AllowedVerificationTypes =
+        ["Email", "Phone", "PhoneEmail", "KYC", "Manual"];
+
+    private static readonly HashSet<string> AllowedGroupTypes =
+        ["VSLA", "Others", "School", "Church", "Employer"];
+
+    public static bool RequiresExplicitRuleValues(string? status) =>
+        string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(status, "Approved", StringComparison.OrdinalIgnoreCase);
+
     public static void Validate(
         MembershipPolicyInput input,
         int currentMinKin = 1,
@@ -393,8 +415,11 @@ public static class MembershipPolicyContractValidator
             throw new ArgumentException("Select a valid policy status.");
         if (input.MemberType is not (null or "Individual" or "Group"))
             throw new ArgumentException("Select a valid member type.");
-        if (input.VerificationType?.Length > 64)
+        if (input.VerificationType is { Length: > 64 })
             throw new ArgumentException("Verification type cannot exceed 64 characters.");
+        if (!string.IsNullOrWhiteSpace(input.VerificationType) &&
+            !AllowedVerificationTypes.Contains(input.VerificationType!.Trim(), StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException("Select a verification type from the configured options.");
 
         if (requireExplicitRuleValues &&
             (input.MinNextOfKin is null || input.MaxNextOfKin is null || input.DormantDays is null))
@@ -433,7 +458,7 @@ public static class MembershipPolicyContractValidator
 
         foreach (var flag in new[]
         {
-            "allowMinors", "enableMandatorySavings", "enableMandatoryShares",
+            "allowMinors", "memberLoginEnabled", "enableMandatorySavings", "enableMandatoryShares",
             "allowDeactivateOrExit", "enableCreditProductMapping"
         })
             ValidateOptionalBoolean(configuration, flag);
@@ -503,6 +528,7 @@ public static class MembershipPolicyContractValidator
         if (!TryGetProperty(configuration, "groupSettings", out var group) ||
             group.ValueKind != JsonValueKind.Object ||
             !HasText(group, "groupType") ||
+            !AllowedGroupTypes.Contains(ReadText(group, "groupType") ?? "", StringComparer.OrdinalIgnoreCase) ||
             !HasFiniteNumber(group, "minimumNumberOfMembers", out var minimumMembers) ||
             !HasFiniteNumber(group, "maximumNumberOfMembers", out var maximumMembers) ||
             !HasFiniteNumber(group, "minimumNumberOfSignatories", out var signatories) ||
@@ -524,6 +550,12 @@ public static class MembershipPolicyContractValidator
         TryGetProperty(element, propertyName, out var value) &&
         value.ValueKind == JsonValueKind.String &&
         !string.IsNullOrWhiteSpace(value.GetString());
+
+    private static string? ReadText(JsonElement element, string propertyName) =>
+        TryGetProperty(element, propertyName, out var value) &&
+        value.ValueKind == JsonValueKind.String
+            ? value.GetString()?.Trim()
+            : null;
 
     private static void ValidateOptionalBoolean(JsonElement element, string propertyName)
     {

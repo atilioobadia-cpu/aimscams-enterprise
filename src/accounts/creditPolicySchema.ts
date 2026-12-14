@@ -114,14 +114,14 @@ const guarantorFields: PolicyField[] = [
 ];
 
 const loanChargesColumns: PolicyColumn[] = [
-  { key: 'paymentMode', label: 'Payment Mode' },
-  { key: 'paymentUponLoanRepayment', label: 'Payment Upon Loan Repayment' },
+  { key: 'paymentMode', label: 'Payment Mode', options: ['Disbursement', 'Repayment'] },
+  { key: 'paymentUponLoanRepayment', label: 'Payment Upon Loan Repayment', options: ['At Disbursement', 'Delayed Repayment'] },
   { key: 'chargeName', label: 'Charge Name', lookup: 'charge' },
-  { key: 'chargeFeeType', label: 'Charge Fee Type' },
-  { key: 'chargeCriteria', label: 'Charge Criteria' },
-  { key: 'chargeFrequency', label: 'Charge Frequency' },
-  { key: 'component', label: 'Component' },
-  { key: 'value', label: 'Value' },
+  { key: 'chargeFeeType', label: 'Charge Fee Type', options: ['Flat', 'Percentage'] },
+  { key: 'chargeCriteria', label: 'Charge Criteria', options: ['Loan Amount', 'Current Due Principal and Interest'] },
+  { key: 'chargeFrequency', label: 'Charge Frequency', options: ['One Time', 'Weekly'] },
+  { key: 'component', label: 'Component', options: ['Loan Amount', 'Current Due Principal and Interest'] },
+  { key: 'value', label: 'Value', kind: 'number' },
 ];
 
 export const CREDIT_ACCOUNTING_MAPPING_NAMES = [
@@ -235,12 +235,14 @@ export const CREDIT_EDIT_SECTIONS: PolicySection[] = [
   termsSection,
   settingsSection,
   { ...repaymentsSection, label: 'Repayment' },
+  guarantorsSection,
   interestSection,
   incomeSection,
   quickLoanSection,
   loanChargesSection,
   loanStagesSection,
   accountingSection,
+  autoDebitSection,
 ];
 
 export function isRecord(value: unknown): value is JsonRecord {

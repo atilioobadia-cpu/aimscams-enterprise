@@ -60,8 +60,10 @@ public sealed class Holiday
     public Guid? BranchId { get; set; }
     public string Name { get; set; } = "";
     public DateOnly HolidayDate { get; set; }
+    public bool IsRecurring { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public sealed record HolidayInput(string? Name, DateOnly? HolidayDate, Guid? BranchId);
+public sealed record HolidayInput(string? Name, DateOnly? HolidayDate, Guid? BranchId, bool IsRecurring = false);
+public sealed record HolidayBatchInput(IReadOnlyList<HolidayInput>? Holidays);
