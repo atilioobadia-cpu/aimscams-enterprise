@@ -19,6 +19,7 @@ interface ReportPageProps {
   filterFields?: Record<string, string>;
   resultMessage?: string;
   relatedLookups?: ReportLookup[];
+  filterOptionsEndpoint?: string;
   dateField?: string;
   asOfDateParam?: string;
   recordPredicate?: (record: ReportRecord) => boolean;
@@ -26,6 +27,7 @@ interface ReportPageProps {
 
 type ReportRecord = Record<string, unknown>;
 type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
+type ReportFilterOption = { value: string; label: string };
 const EMPTY_LOOKUPS: ReportLookup[] = [];
 
 function csvFileName(title: string) {
@@ -33,7 +35,7 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, dateField, asOfDateParam, recordPredicate }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate }: ReportPageProps) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
@@ -42,6 +44,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   const [asOfDate, setAsOfDate] = useState('');
   const [appliedAsOfDate, setAppliedAsOfDate] = useState('');
   const [records, setRecords] = useState<ReportRecord[]>([]);
+  const [filterOptions, setFilterOptions] = useState<Record<string, ReportFilterOption[]> | null>(null);
   const [loading, setLoading] = useState(Boolean(dataEndpoint));
   const [loadError, setLoadError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -70,6 +73,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
   useEffect(() => {
     if (!requestEndpoint) {
       setRecords([]);
+      setFilterOptions(null);
       setLoading(false);
       setLoadError(null);
       setForbidden(false);
@@ -78,6 +82,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     const controller = new AbortController();
     setLoading(true);
     setRecords([]);
+    setFilterOptions(null);
     setLoadError(null);
     setForbidden(false);
     apiGet<unknown>(requestEndpoint, controller.signal)
@@ -85,9 +90,26 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
         if (!Array.isArray(payload)) throw new Error('The report data response was not a list.');
         const rows = payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
         const lookups = await Promise.allSettled(relatedLookups.map((lookup) => apiGet<unknown>(lookup.endpoint, controller.signal)));
+        const filterPayload = filterOptionsEndpoint
+          ? await apiGet<unknown>(filterOptionsEndpoint, controller.signal)
+          : null;
         if (controller.signal.aborted) return;
         if (lookups.some((result) => result.status !== 'fulfilled' || !Array.isArray(result.value))) {
           throw new Error('Could not load report details.');
+        }
+        if (filterOptionsEndpoint) {
+          if (typeof filterPayload !== 'object' || filterPayload === null || Array.isArray(filterPayload)) {
+            throw new Error('Could not load report filter options.');
+          }
+          const parsed: Record<string, ReportFilterOption[]> = {};
+          for (const [key, options] of Object.entries(filterPayload)) {
+            if (!Array.isArray(options)) throw new Error('Could not load report filter options.');
+            parsed[key] = options.filter((option): option is ReportFilterOption =>
+              typeof option === 'object' && option !== null &&
+              typeof (option as ReportFilterOption).value === 'string' &&
+              typeof (option as ReportFilterOption).label === 'string');
+          }
+          setFilterOptions(parsed);
         }
         setRecords(rows.map((row) => {
           const enriched = { ...row };
@@ -108,12 +130,19 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [requestEndpoint, relatedLookups, reloadToken]);
+  }, [requestEndpoint, relatedLookups, filterOptionsEndpoint, reloadToken]);
 
   function getFilterOptions(field: string) {
-    const values = [...new Set(records.filter((record) => !recordPredicate || recordPredicate(record)).map((record) => String(record[field] ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types' : field === 'kycStatus' ? 'All verification statuses' : field === 'productName' ? 'All products' : field === 'stage' ? 'All stages' : 'All values';
-    return [{ value: '', label: allLabel }, ...values.map((value) => ({ value, label: value }))];
+    const external = filterOptions?.[field];
+    const values = external ?? [...new Set(records
+      .filter((record) => !recordPredicate || recordPredicate(record))
+      .map((record) => String(record[field] ?? '')).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({ value, label: value }));
+    const allLabel = field === 'status' ? 'All statuses' : field === 'clientType' ? 'All client types'
+      : field === 'kycStatus' ? 'All verification statuses' : field === 'productName' ? 'All products'
+      : field === 'stage' ? 'All stages' : 'All values';
+    return [{ value: '', label: allLabel }, ...values];
   }
 
   function toggleColumn(column: string) {
@@ -180,6 +209,9 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
             if (normalized.includes('start date') || normalized.includes('from date')) {
               return <label key={filter} className="accounts-filter-date" htmlFor="report-start-date"><span>{label}</span><DatePicker id="report-start-date" value={startDate} onChange={setStartDate} /></label>;
             }
+            if (normalized.includes('end date') && asOfDateParam) {
+              return <label key={filter} className="accounts-filter-date" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
+            }
             if (normalized.includes('end date') || normalized.includes('to date')) {
               return <label key={filter} className="accounts-filter-date" htmlFor="report-end-date"><span>{label}</span><DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
             }
@@ -187,7 +219,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
               return <label key={filter} className="accounts-filter-date" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
             }
             const field = filterFields[label];
-            return <PopupSelect key={filter} ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || records.length === 0} />;
+            return <PopupSelect key={filter} ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || (!filterOptionsEndpoint && records.length === 0)} />;
           })}
           <div className="accounts-filter-actions">
           <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>

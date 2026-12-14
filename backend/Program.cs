@@ -4446,6 +4446,9 @@ if (app.Environment.IsDevelopment())
             : StatusCodes.Status503ServiceUnavailable);
     }).AllowAnonymous();
 }
+Aimscams.Enterprise.Api.Reporting.LoanAgingReportEndpoints.Map(app);
+Aimscams.Enterprise.Api.Messaging.MessageEndpoints.Map(app);
+
 app.Run();
 
 static async Task SignOutAndRejectAsync(HttpContext context, string code)
