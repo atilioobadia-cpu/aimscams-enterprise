@@ -1,78 +1,29 @@
-# Phase 6 verification: Repayment and servicing (2026-12-13)
+# Phase 6 verification: Repayment and servicing (refreshed 2026-12-14)
 
-**Status:** Code verified - core repayment, reversal, backdate, chronology, and early settlement implemented and tested; prepayment, overpayment refund, and standing instruction execution blocked pending approved rules
-**Database:** aimscams_enterprise_dev on PostgreSQL 55441
+**Status:** Core allocation and posting paths are implemented in source and regression-tested. This is not live financial sign-off: the migration and a real approved loan lifecycle have not been verified in this pass.
 
-## Components verified
+## Implemented behavior
 
-### 1. Repayment allocation engine
-- Status: Implemented and tested
-- Behavior: AllocateRepayment uses saved repayment strategy; allocates across due installments; uses Math.Min for partial payments
-- Tests: LoanScheduleCalculatorTests.Allocate_repayment_respects_saved_strategy_order; TransactionEndpointTests
+- Repayment allocation uses the saved repayment component strategy, processes due installments first, then eligible future installments according to the saved advance-payment strategy and adjustment, and returns any remaining amount as excess.
+- Quote and checker approval recompute the same allocation. Approval validates journal components, updates the loan and schedule, and records an overpayment liability for excess in the posting transaction.
+- Overpayment refunds use the existing OVERPAYMENT_REFUND maker-checker contract. Credit-to-savings remains unavailable because no approved savings-control refund path is wired.
+- Standing instructions persist amount, cadence, interval, next date, source savings account, consent reference, and per-period idempotency/transaction references. Due execution creates a savings-control-funded repayment and submits it for independent approval; it does not auto-approve or use cash.
+- Product charges snapshot an approved income-ledger mapping. Disbursement charges post during disbursement; repayment-time charges are scheduled and credit the configured income ledger. Repayment charges must share one ledger because each installment stores an aggregate charge amount.
+- Additional disbursements require a matching pending tranche and the product permission. Approval links the tranche, snapshots the prior schedule revision, and adds a schedule for that tranche without rewriting paid allocations.
+- Unsupported account-level charge and savings-refund cases remain fail-closed rather than posting without a valid mapping.
 
-### 2. Due/past-due/future behavior
-- Status: Implemented
-- Behavior: Only due installments (DueDate <= valueDate) are allocated; future installments untouched
+## Regression coverage
 
-### 3. Partial and multi-installment payments
-- Status: Implemented
-- Behavior: Partial payments allocate what fits; remaining amount carries to next installment if strategy allows
+The full backend Release suite passed: **491 passed, 0 failed** (2026-12-14). Focused coverage includes due/future/excess allocation, standing-instruction safety and cadence, multi-disbursement product validation, and charge-ledger consistency.
 
-### 4. Early settlement
-- Status: Implemented and tested
-- Behavior: Covers complete outstanding principal + accrued interest; validates principal, interest, zero charges/penalties
+## Runtime evidence still required
 
-### 5. Reversal
-- Status: Implemented and tested
-- Behavior: Repayment reversal restores subledger; posts linked reversal journal; requires separate authorized actor; blocked if later event posted
-- Tests: Latest_loan_repayment_reversal_restores_the_subledger_and_posts_a_linked_journal; Loan_repayment_reversal_is_rejected_when_a_later_loan_event_is_posted
+1. Apply the schema migration to the intended development database and verify its migration-history row.
+2. Use existing institution-approved product, tranche, loan, and borrower-owned savings records; do not seed synthetic business data into the live database.
+3. Verify maker submission, different checker approval, balanced journal, loan/savings balances, schedule rows, overpayment liability, and refund resolution against the same persisted records.
+4. Verify scheduler execution and safe handling of insufficient funds, rejected approvals, retries, and cancellation.
+5. Verify account-level ad hoc charges separately from the product-charge path.
 
-### 6. Backdate
-- Status: Implemented and tested
-- Behavior: Backdated repayment creates pending transaction; chronology validation prevents out-of-order posting; stale approval rejected
+## Gate
 
-### 7. Chronological replay
-- Status: Implemented
-- Behavior: ValidateRepaymentChronologyAsync checks latest posted repayment date; backdated repayments blocked if later event exists
-
-### 8. Fees/penalties
-- Status: Partially implemented
-- Behavior: Charges and penalties components supported in allocation; COA contract validates ledger types
-- Gap: Non-zero charges/penalties on delinquent accounts remain partially supported
-
-### 9. Prepayment
-- Status: Not implemented
-- Requirement: Approved prepayment rules needed
-
-### 10. Overpayment/refund
-- Status: Not implemented (COA event type exists but no posting logic)
-- Requirement: Approved overpayment handling rules needed
-
-### 11. Standing instruction execution
-- Status: Blocked (fail-closed)
-- Reason: Source account, amount, frequency, and idempotency rules not approved
-
-## Phase 6 verification status
-
-| Requirement | Status |
-|---|---|
-| Allocation vectors match approved rules | Verified |
-| UI quote equals posting | Verified (loan-repayment-quote endpoint) |
-| Linked journal on success | Verified |
-| Loan balance update | Verified |
-| Installment balances update | Verified |
-| Audit trail | Verified |
-| Retry | Verified (duplicate idempotency key rejected) |
-| Backdate | Verified |
-| Reversal | Verified |
-| Prepayment | Not implemented |
-| Overpayment/refund | Not implemented |
-| Standing instruction execution | Blocked |
-| Fees/penalties | Partially supported |
-
-## Remaining gaps
-
-1. Prepayment allocation - requires approved prepayment rules
-2. Overpayment refund posting - requires approved overpayment handling rules
-3. Standing instruction execution - requires approved source account, amount, frequency, idempotency rules
-4. Non-zero charges/penalties on delinquent accounts - partially supported
+Source implementation and regression suite are complete. Operational Phase 6 remains open until migration application and authenticated UI/API verification use real approved records.

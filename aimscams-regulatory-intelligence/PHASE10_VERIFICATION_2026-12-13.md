@@ -88,8 +88,8 @@
 | Check | Status |
 |---|---|
 | Backend build (0 errors) | Verified |
-| TypeScript typecheck (0 errors) | Verified (this session) |
-| Full test suite (458+ tests) | Previously verified; not re-run after this session's source edits |
+| TypeScript typecheck (0 errors) | Verified after loan detail UI changes |
+| Full backend test suite | 491 passed, 0 failed (Release, 2026-12-14) |
 | API health check | Healthy (200) |
 | Frontend serving | Running (200) |
 
@@ -99,18 +99,23 @@
 - Playwright requires Node.js 20+ (environment has 18.19.1); browser verification used Chrome DevTools MCP instead.
 - Vite must be restarted after source edits on `/mnt/c` because file watching is unreliable across the WSL boundary.
 
-## Remaining blocked items (require owner-approved rules)
+## Loan workflow implementation update (2026-12-14)
 
-1. Standing instruction execution ? needs approved source account, amount, frequency, idempotency rules.
-2. Prepayment allocation ? needs approved prepayment rules.
-3. Overpayment refund posting ? needs approved overpayment handling rules.
-4. Multiple tranche support ? needs approved schedule revision rules.
-5. Other product charges posting ? needs approved ledger posting mappings.
+Previously approved institutional decisions are treated as implementation requirements, not as pending approvals:
+- Prepayment allocates due then eligible future installments using the saved strategy and adjustment; any residual amount is tracked as overpayment liability.
+- Overpayment refunds use the OVERPAYMENT_REFUND maker-checker contract. Credit-to-savings remains explicitly closed.
+- Standing instructions debit the borrower's savings control ledger and submit for independent checker approval, with per-period idempotency.
+- Planned multi-tranche disbursements link a pending tranche, snapshot the previous schedule, and add tranche-specific schedule rows without rewriting paid allocations.
+- Product charges carry an approved income-ledger mapping and post at the configured disbursement or repayment stage.
+
+See PHASE6_VERIFICATION_2026-12-13.md and ../docs/LOAN_WORKFLOW_RECONCILIATION_PARITY_2026-12-14.md. These are source/test findings, not claims of live posting verification.
 
 ## Remaining implementation / verification gaps
 
-1. Run the full backend test suite after the current backend/frontend changes.
-2. Perform a seeded end-to-end lifecycle walk in the browser (or via API scripts) once test data exists.
-3. Verify `TellerPage` end to end (page exists with history/requests/action dialogs; not a missing module).
-4. Confirm the Inter-Branch Reconciliation card is visible in the accounting reports hub after a fresh Vite restart (source is correct).
-5. Capture screenshots for the three verified report pages and attach to evidence if required by sign-off owners.
+1. Apply the schema migration to the intended local development environment and verify its migration-history row.
+2. Verify authenticated disbursement, repayment, standing-instruction, additional tranche and overpayment-refund flows using existing approved records.
+3. Verify account-level ad hoc charges separately; product charge mapping does not establish that separate endpoint's behavior.
+4. Capture browser evidence for loan transaction forms and detail views after migration is loaded and the authenticated UI is open.
+5. Verify scheduler failure/retry behavior and historical/backdated transaction replay.
+
+The report-page browser checks above remain historical evidence and do not prove these loan workflows.

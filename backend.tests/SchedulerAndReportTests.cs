@@ -140,8 +140,11 @@ public class SchedulerAndReportTests
         var record = await service.DetectAsync(instId, loanId, 15000, 10000, null, default);
         Assert.NotNull(record);
 
+        await db.SaveChangesAsync();
         var (success, error) = await service.ResolveAsync(instId, record!.Id, "Refund", Guid.NewGuid(), default);
-        Assert.True(success);
+        Assert.False(success);
+        Assert.Contains("maker-checker", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await db.JournalEntries.ToListAsync());
     }
 
     [Fact]

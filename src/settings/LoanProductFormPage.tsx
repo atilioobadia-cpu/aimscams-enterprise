@@ -13,6 +13,11 @@ import './ProductSettings.css';
 type LoanProductFormPageProps = { productId?: string };
 type ManagementFeeLedgerOption = { id: string; code: string; name: string };
 type LoanProvisioningOption = { code: string; name: string; status: string };
+type LoanChargeConfig = {
+  id: string; loanProductId: string; chargeName: string; paymentMode: string;
+  paymentUponLoanRepayment?: string | null; chargeFeeType: string; component: string;
+  value: number; incomeLedgerId?: string | null;
+};
 
 function isManagementFeeLedgerOption(value: unknown): value is ManagementFeeLedgerOption {
   if (typeof value !== 'object' || value === null) return false;
@@ -43,7 +48,8 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   const [loading, setLoading] = useState(editing);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [charges, setCharges] = useState<unknown[]>([]);
+  const [charges, setCharges] = useState<LoanChargeConfig[]>([]);
+  const [savingChargeId, setSavingChargeId] = useState<string | null>(null);
   const [managementFeeRate, setManagementFeeRate] = useState('');
   const [managementFeeLedgerId, setManagementFeeLedgerId] = useState('');
   const [interestIncomeLedgerId, setInterestIncomeLedgerId] = useState('');
@@ -164,7 +170,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       .then((data) => {
         if (controller.signal.aborted) return;
         if (!Array.isArray(data.charges)) throw new Error('Loan product charges could not be loaded.');
-        setCharges(data.charges);
+        setCharges(data.charges as LoanChargeConfig[]);
         setName(data.name || '');
         setManagementFeeRate(data.managementFeeRatePercent == null ? '' : String(data.managementFeeRatePercent));
         setManagementFeeLedgerId(data.managementFeeLedgerId || '');
@@ -252,10 +258,6 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       show('Change the unsupported loan terms before saving this product.', 'error');
       return;
     }
-    if (enableMultipleDisbursements) {
-      show('Multiple disbursements cannot be enabled until each tranche can revise the saved schedule.', 'error');
-      return;
-    }
     setSaving(true);
     try {
       const body = {
@@ -319,6 +321,30 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
       show(err instanceof Error ? err.message : 'Failed to save.', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveChargeIncomeLedger(charge: LoanChargeConfig) {
+    if (!charge.incomeLedgerId) {
+      show('Select an income ledger for this charge.', 'error');
+      return;
+    }
+    setSavingChargeId(charge.id);
+    try {
+      const response = await fetch('/api/settings/charges/' + charge.id, {
+        method: 'PUT', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        body: JSON.stringify(charge),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error?.message || 'Charge mapping could not be saved.');
+      }
+      show('Charge income mapping saved.', 'success');
+    } catch (error) {
+      show(error instanceof Error ? error.message : 'Charge mapping could not be saved.', 'error');
+    } finally {
+      setSavingChargeId(null);
     }
   }
 
@@ -466,6 +492,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
               {provisioningRuleError && <p role="alert">{provisioningRuleError}</p>}
             </div>
             <label><input type="checkbox" checked={enableMultipleDisbursements} onChange={(e) => setEnableMultipleDisbursements(e.target.checked)} /> Enable Multiple Disbursements (Loan Tranche)</label>
+            <p role="note">Additional tranches use maker-checker posting and create a new schedule revision.</p>
             <label><input type="checkbox" checked={enableMultipleLoans} onChange={(e) => setEnableMultipleLoans(e.target.checked)} /> Enable Multiple Loans</label>
             <label><input type="checkbox" checked={quickLoan} onChange={(e) => setQuickLoan(e.target.checked)} /> Quick Loan</label>
             <label><input type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} /> Exclude holidays on arrears</label>
@@ -492,6 +519,29 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
             <ProductSelectField label="Accrual Interest Calculation Term" value={accrualTerm} options={ACCRUAL_TERMS} onChange={setAccrualTerm} />
             <label><input type="checkbox" checked={accrueAfterMaturity} onChange={(e) => setAccrueAfterMaturity(e.target.checked)} /> Accrue interest after maturity</label>
             <label><span>% cap on principal Borrowed is required</span><input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Product charge income mappings</legend>
+            {charges.map((charge) => (
+              <div className="product-charge-row" key={charge.id}>
+                <strong>{charge.chargeName}</strong>
+                <PopupSelect ariaLabel={charge.chargeName + ' income ledger'} label="Income ledger"
+                  value={charge.incomeLedgerId || ''}
+                  options={[
+                    { value: '', label: 'Select income ledger' },
+                    ...managementFeeLedgers.filter(ledger => ledger.code.startsWith('4'))
+                      .map(ledger => ({ value: ledger.id, label: ledger.code + ' - ' + ledger.name })),
+                  ]}
+                  onChange={(value) => setCharges(current => current.map(item =>
+                    item.id === charge.id ? { ...item, incomeLedgerId: value || null } : item))}
+                  disabled={loadingManagementFeeLedgers || Boolean(managementFeeLedgerError)} floatingMenu />
+                <ActionButton type="button" icon={<Save />} className="button-secondary" disabled={!charge.incomeLedgerId || savingChargeId === charge.id}
+                  onClick={() => { void saveChargeIncomeLedger(charge); }}>
+                  {savingChargeId === charge.id ? 'Saving...' : 'Save mapping'}
+                </ActionButton>
+              </div>
+            ))}
           </fieldset>
 
           <fieldset>

@@ -9,6 +9,7 @@ public sealed class OverpaymentRecord
     public Guid InstitutionId { get; set; }
     public Guid LoanAccountId { get; set; }
     public Guid? TransactionId { get; set; }
+    public Guid? ResolutionTransactionId { get; set; }
     public long AmountMinorUnits { get; set; }
     public string Currency { get; set; } = "TZS";
     public string Status { get; set; } = "Pending"; // Pending/Resolved
@@ -37,136 +38,95 @@ public sealed class OverpaymentService(EnterpriseDbContext db, TimeProvider cloc
             CreatedAt = clock.GetUtcNow()
         };
         db.Set<OverpaymentRecord>().Add(record);
-        await db.SaveChangesAsync(cancellationToken);
         return record;
     }
 
     public async Task<IReadOnlyList<OverpaymentRecord>> GetPendingAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         return await db.Set<OverpaymentRecord>().AsNoTracking()
-            .Where(r => r.InstitutionId == institutionId && r.Status == "Pending")
+            .Where(r => r.InstitutionId == institutionId && (r.Status == "Pending" || r.Status == "RefundPending"))
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(bool Success, string? Error)> ResolveAsync(
+    public Task<(bool Success, string? Error)> ResolveAsync(
         Guid institutionId, Guid recordId, string resolution, Guid userId,
         CancellationToken cancellationToken)
     {
-        if (resolution is not ("CreditToSavings" or "Refund"))
-            return (false, "Resolution must be CreditToSavings or Refund per approved Finance policy.");
+        _ = institutionId;
+        _ = recordId;
+        _ = resolution;
+        _ = userId;
+        _ = cancellationToken;
+        return Task.FromResult((false, (string?)"Refund resolution must be submitted through the maker-checker transaction workflow; credit-to-savings is closed until a savings-control ledger is configured."));
+    }
+}
 
-        var record = await db.Set<OverpaymentRecord>()
-            .SingleOrDefaultAsync(r => r.Id == recordId && r.InstitutionId == institutionId, cancellationToken);
-        if (record is null) return (false, "Overpayment record not found.");
-        if (record.Status != "Pending") return (false, "Overpayment already resolved.");
+public sealed record OverpaymentResolutionRequest(string Resolution, Guid? CashLedgerId);
 
-        // Approved policy: REFUND (user-confirmed).
-        // CreditToSavings requires savings account mapping which is not yet configured.
-        if (resolution == "CreditToSavings")
-            return (false, "Credit-to-savings requires an approved savings account mapping. Use Refund.");
+public sealed class OverpaymentRefundWorkflowService(
+    EnterpriseDbContext db,
+    TransactionPostingService transactions,
+    TimeProvider clock)
+{
+    public async Task<(bool Success, string? Error, Guid? TransactionId)> RequestRefundAsync(
+        BranchScope scope, Guid recordId, Guid? cashLedgerId, CancellationToken cancellationToken)
+    {
+        var record = await db.OverpaymentRecords.SingleOrDefaultAsync(
+            item => item.Id == recordId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (record is null) return (false, "Overpayment record not found.", null);
+        if (record.Status == "RefundPending" && record.ResolutionTransactionId is { } existingId)
+            return (true, "Refund is already waiting for checker approval.", existingId);
+        if (record.Status != "Pending") return (false, "Overpayment is not pending resolution.", null);
+        if (clock.GetUtcNow() - record.CreatedAt > TimeSpan.FromHours(48))
+            return (false, "The approved refund window has expired; escalate the record through the institution's exception process.", null);
 
-        // Execute refund through the transaction engine.
-        var loan = await db.LoanAccounts.AsNoTracking()
-            .SingleOrDefaultAsync(l => l.Id == record.LoanAccountId && l.InstitutionId == institutionId, cancellationToken);
-        var branchId = loan?.BranchId ?? Guid.Empty;
+        var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(
+            item => item.Id == record.LoanAccountId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (loan?.BranchId is not { } branchId || !scope.Allows(branchId))
+            return (false, "Loan account is not available in the maker's branch scope.", null);
+        if (cashLedgerId is not { } selectedCashLedgerId)
+            return (false, "Select an approved cash or bank ledger for the refund.", null);
 
-        var overpaymentLedger = await db.CoaLedgers.AsNoTracking()
-            .SingleOrDefaultAsync(l => l.InstitutionId == institutionId && l.Code == "2004", cancellationToken);
-        var cashLedger = await db.CoaLedgers.AsNoTracking()
-            .SingleOrDefaultAsync(l => l.InstitutionId == institutionId && l.Code == "1002", cancellationToken);
-        if (overpaymentLedger is null || cashLedger is null)
-            return (false, "Required ledgers (2004 Overpayments, 1002 Cash) are not configured.");
+        var overpaymentLedgers = await db.CoaLedgers.AsNoTracking()
+            .Where(item => item.InstitutionId == scope.InstitutionId && item.Code == "2004" && item.IsActive)
+            .ToListAsync(cancellationToken);
+        if (overpaymentLedgers.Count != 1)
+            return (false, "The approved overpayment liability ledger (2004) is missing or ambiguous.", null);
+        var sourceTransaction = await db.FinancialTransactions.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == record.TransactionId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (sourceTransaction is null || sourceTransaction.Status != TransactionStatus.Posted ||
+            !string.Equals(sourceTransaction.LoanOperation, "REPAYMENT", StringComparison.OrdinalIgnoreCase))
+            return (false, "The source repayment is not posted; refund cannot be requested.", null);
 
         var now = clock.GetUtcNow();
-        var transaction = new FinancialTransaction
+        var request = new CreateTransactionRequest(
+            "Overpayment Refund", "Refund", record.AmountMinorUnits, record.Currency,
+            0, 0, $"Overpayment refund {record.Id:N}", "Approved refund of posted loan overpayment.",
+            DateOnly.FromDateTime(now.UtcDateTime).ToString("yyyy-MM-dd"),
+            $"OVERPAYMENT-REFUND-{record.Id:N}", $"overpayment-refund-{record.Id:N}",
+            [
+                new PostingLineInput(overpaymentLedgers[0].Id, record.AmountMinorUnits, 0, "Overpayment"),
+                new PostingLineInput(selectedCashLedgerId, 0, record.AmountMinorUnits, "Cash")
+            ]);
+        var created = await transactions.CreateAsync(scope, branchId, request, cancellationToken);
+        if (created.Transaction is null)
+            return (false, created.Error ?? "Refund transaction could not be created.", null);
+        if (created.Transaction.Status == TransactionStatus.Draft)
         {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            BranchId = branchId,
-            Number = $"REF-{record.Id.ToString("N")[..8].ToUpperInvariant()}",
-            Type = "Overpayment Refund",
-            Category = "Refund",
-            Status = TransactionStatus.Posted,
-            AmountMinorUnits = record.AmountMinorUnits,
-            Currency = record.Currency,
-            Reference = $"Refund of overpayment {record.Id}",
-            Narration = "Overpayment refund posted.",
-            ValueDate = DateOnly.FromDateTime(now.UtcDateTime),
-            SourceReference = $"REFUND-{record.Id:N}",
-            IdempotencyKey = $"refund-{record.Id:N}",
-            RequestFingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes($"refund:{record.Id}:{record.AmountMinorUnits}"))),
-            LinesJson = System.Text.Json.JsonSerializer.Serialize(new[]
-            {
-                new PostingLineInput(overpaymentLedger.Id, 0, record.AmountMinorUnits, "OverpaymentLiability"),
-                new PostingLineInput(cashLedger.Id, record.AmountMinorUnits, 0, "Cash")
-            }),
-            MakerUserId = userId,
-            CheckerUserId = userId,
-            PostedAt = now,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        // Idempotency check
-        var existing = await db.FinancialTransactions.AsNoTracking()
-            .AnyAsync(t => t.InstitutionId == institutionId && t.SourceReference == transaction.SourceReference, cancellationToken);
-        if (existing) return (false, "Refund already posted.");
-
-        db.FinancialTransactions.Add(transaction);
-
-        var journal = new JournalEntry
+            var submitted = await transactions.SubmitAsync(scope, created.Transaction.Id, cancellationToken);
+            if (submitted.Transaction is null)
+                return (false, submitted.Error ?? "Refund transaction could not be submitted for checker approval.", created.Transaction.Id);
+        }
+        else if (created.Transaction.Status != TransactionStatus.PendingApproval)
         {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            TransactionId = transaction.Id,
-            Number = $"JE-REF-{record.Id.ToString("N")[..8].ToUpperInvariant()}",
-            PostingDate = DateOnly.FromDateTime(now.UtcDateTime),
-            ValueDate = DateOnly.FromDateTime(now.UtcDateTime),
-            Currency = record.Currency,
-            TotalDebitMinorUnits = record.AmountMinorUnits,
-            TotalCreditMinorUnits = record.AmountMinorUnits,
-            ActorUserId = userId,
-            CreatedAt = now
-        };
-        db.JournalEntries.Add(journal);
+            return (false, "A refund transaction already exists in a non-pending state; inspect its transaction history.", created.Transaction.Id);
+        }
 
-        db.JournalLines.Add(new JournalLine
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            JournalEntryId = journal.Id,
-            LedgerId = overpaymentLedger.Id,
-            LedgerCode = overpaymentLedger.Code,
-            LedgerName = overpaymentLedger.Name,
-            LineNo = 1,
-            DebitMinorUnits = 0,
-            CreditMinorUnits = record.AmountMinorUnits,
-            Component = "OverpaymentLiability",
-            Memo = transaction.Reference
-        });
-        db.JournalLines.Add(new JournalLine
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            JournalEntryId = journal.Id,
-            LedgerId = cashLedger.Id,
-            LedgerCode = cashLedger.Code,
-            LedgerName = cashLedger.Name,
-            LineNo = 2,
-            DebitMinorUnits = record.AmountMinorUnits,
-            CreditMinorUnits = 0,
-            Component = "Cash",
-            Memo = transaction.Reference
-        });
-
-        record.Status = "Resolved";
+        record.Status = "RefundPending";
         record.Resolution = "Refund";
-        record.ResolvedByUserId = userId;
-        record.ResolvedAt = now;
-
+        record.ResolutionTransactionId = created.Transaction.Id;
         await db.SaveChangesAsync(cancellationToken);
-        return (true, null);
+        return (true, "Refund submitted for independent checker approval.", created.Transaction.Id);
     }
 }

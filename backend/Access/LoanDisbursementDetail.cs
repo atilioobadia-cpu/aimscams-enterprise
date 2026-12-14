@@ -13,6 +13,7 @@ public sealed class LoanDisbursementDetail
     public DateOnly? ActualDisbursementDate { get; set; }
     public long PrincipalMinorUnits { get; set; }
     public long ManagementFeeMinorUnits { get; set; }
+    public Guid? FinancialTransactionId { get; set; }
     public string Status { get; set; } = "Pending"; // Pending/Disbursed/Reversed
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

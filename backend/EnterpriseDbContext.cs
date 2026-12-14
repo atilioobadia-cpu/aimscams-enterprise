@@ -363,6 +363,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<LoanDisbursementDetail>(entity =>
         {
             entity.HasKey(item => item.Id);
+            entity.HasIndex(item => item.FinancialTransactionId).IsUnique();
             entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -381,6 +382,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<StandingInstruction>(entity =>
         {
             entity.HasKey(item => item.Id);
+            entity.Property(item => item.Frequency).HasMaxLength(16).IsRequired();
+            entity.Property(item => item.ConsentReference).HasMaxLength(256).IsRequired();
+            entity.Property(item => item.LastExecutionIdempotencyKey).HasMaxLength(160).IsRequired();
+
             entity.HasIndex(item => new { item.InstitutionId, item.LoanAccountId });
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(item => item.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -566,6 +571,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.SourceReference }).IsUnique();
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.BranchId });
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.Status });
+            entity.HasIndex(transaction => transaction.LoanDisbursementDetailId);
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(transaction => transaction.LoanAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(table => table.HasCheckConstraint(
@@ -776,7 +782,14 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(x => x.StartedAt);
         });
         builder.Entity<PenaltyAccrualRun>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.TriggerSource).HasMaxLength(32); });
-        builder.Entity<OverpaymentRecord>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.Currency).HasMaxLength(8); });
+        builder.Entity<OverpaymentRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.Currency).HasMaxLength(8);
+            entity.HasIndex(x => new { x.InstitutionId, x.TransactionId }).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.ResolutionTransactionId }).IsUnique();
+        });
         builder.Entity<RestructuringApplication>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.Reason).HasMaxLength(512); entity.Property(x => x.TenureUnit).HasMaxLength(16); });
         builder.Entity<ArrearsClassificationRecord>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Classification).HasMaxLength(32); });
         builder.Entity<LoanGuarantor>(entity =>

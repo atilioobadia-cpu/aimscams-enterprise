@@ -19,7 +19,7 @@ public class LoanDisbursementEndpointTests
     private const string Url = "/api/reports/loan-disbursements?from=2026-01-01&to=2026-01-31";
 
     [Fact]
-    public async Task Standing_instruction_execution_is_unavailable_and_does_not_change_other_loans()
+    public async Task Standing_instruction_execution_returns_zero_when_no_instruction_is_executable()
     {
         await using var app = CreateApp();
         var userId = Guid.NewGuid();
@@ -46,7 +46,11 @@ public class LoanDisbursementEndpointTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(url, null)).StatusCode);
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(url, null)).StatusCode);
+        var execution = await client.PostAsync(url, null);
+        Assert.Equal(HttpStatusCode.OK, execution.StatusCode);
+        var result = await execution.Content.ReadFromJsonAsync<Dictionary<string, int>>();
+        Assert.NotNull(result);
+        Assert.Equal(0, result["submitted"]);
         using var verificationScope = app.Services.CreateScope();
         var stored = await verificationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
             .StandingInstructions.SingleAsync(si => si.Id == instructionId);

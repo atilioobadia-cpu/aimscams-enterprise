@@ -27,8 +27,8 @@ public static class LoanProductContractValidator
             product.OverDueDateNotificationDays < 0 || product.DaysBeforeNPA < 0 ||
             product.AfterDefaultNotificationDays < 0)
             throw new ArgumentException("Arrears and notification day settings cannot be negative.", nameof(product));
-        if (product.EnableMultipleDisbursements)
-            throw new ArgumentException("Multiple disbursements cannot be enabled until the saved schedule can be revised for each tranche.", nameof(product));
+        if (product.CreateStandingInstructionAtDisbursement)
+            throw new ArgumentException("Automatic repayment instructions cannot be enabled until borrower consent, source-account linkage, and execution posting are supported.", nameof(product));
 
         ValidateRepaymentStrategy(product.RepaymentStrategy);
         ValidateScheduleTerms(product);

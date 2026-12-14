@@ -13,14 +13,17 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             ["LOAN_DISBURSEMENT"] = Roles(
                 ("Principal", "Debit", "12", CoaAccountClass.Asset),
                 ("Cash", "Credit", "10", CoaAccountClass.Asset),
-                ("ManagementFee", "Credit", "41", CoaAccountClass.Income)),
+                ("ManagementFee", "Credit", "41", CoaAccountClass.Income),
+                ("Charges", "Credit", "41", CoaAccountClass.Income)),
             ["REPAYMENT"] = Roles(
                 ("Cash", "Debit", "10", CoaAccountClass.Asset),
+                ("Savings", "Debit", "22", CoaAccountClass.Liability),
                 ("Principal", "Credit", "12", CoaAccountClass.Asset),
                 ("InterestReceivable", "Credit", "1505", CoaAccountClass.Asset),
                 ("Interest", "Credit", "40", CoaAccountClass.Income),
                 ("Charges", "Credit", "41", CoaAccountClass.Income),
-                ("Penalties", "Credit", "4104", CoaAccountClass.Income)),
+                ("Penalties", "Credit", "4104", CoaAccountClass.Income),
+                ("Overpayment", "Credit", "2004", CoaAccountClass.Liability)),
             ["INTEREST_ACCRUAL"] = Roles(
                 ("InterestReceivable", "Debit", "1505", CoaAccountClass.Asset),
                 ("Interest", "Credit", "40", CoaAccountClass.Income)),
@@ -110,10 +113,12 @@ public sealed class CoaContractService(EnterpriseDbContext db)
             var suppliedComponents = lines.Select(line => line.Component?.Trim())
                 .Where(component => !string.IsNullOrWhiteSpace(component))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (!suppliedComponents.Contains("Cash") ||
+            var hasCashFunding = suppliedComponents.Contains("Cash");
+            var hasSavingsFunding = suppliedComponents.Contains("Savings");
+            if (hasCashFunding == hasSavingsFunding ||
                 !new[] { "Principal", "InterestReceivable", "Interest", "Charges", "Penalties" }
-                    .Any(suppliedComponents.Contains))
-                return "A repayment journal requires cash and at least one allocated repayment component.";
+                    .Any(suppliedComponents.Contains) && !suppliedComponents.Contains("Overpayment"))
+                return "A repayment journal requires exactly one cash or savings funding line and an allocated repayment component.";
         }
         else if (string.Equals(eventType.Trim(), "WRITE_OFF", StringComparison.OrdinalIgnoreCase))
         {

@@ -1,33 +1,33 @@
 using Aimscams.Enterprise.Api.Access;
-using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Tests;
 
 public class StandingInstructionSafetyTests
 {
-    [Fact]
-    public async Task Execution_is_rejected_without_recording_a_payment()
+    [Theory]
+    [InlineData("daily", 2, "2026-12-14", "2026-12-16")]
+    [InlineData("weekly", 1, "2026-12-14", "2026-12-21")]
+    [InlineData("monthly", 1, "2026-01-31", "2026-02-28")]
+    public void Next_date_uses_saved_frequency_and_interval(
+        string frequency, int interval, string current, string expected)
     {
-        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-        await using var db = new EnterpriseDbContext(options);
-        var institutionId = Guid.NewGuid();
-        var loanId = Guid.NewGuid();
-        var instruction = new StandingInstruction
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institutionId,
-            LoanAccountId = loanId,
-            Status = "Active"
-        };
-        db.LoanAccounts.Add(new LoanAccount { Id = loanId, InstitutionId = institutionId, Status = "ACTIVE" });
-        db.StandingInstructions.Add(instruction);
-        await db.SaveChangesAsync();
+        var result = StandingInstructionExecutionService.NextDate(
+            DateOnly.Parse(current), frequency, interval);
 
-        var service = new StandingInstructionExecutionService();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteAsync(institutionId, CancellationToken.None));
+        Assert.Equal(DateOnly.Parse(expected), result);
+    }
 
-        Assert.Equal(0, instruction.ExecutionCount);
-        Assert.Null(instruction.LastExecutedAt);
+    [Fact]
+    public void Unsupported_frequency_is_rejected()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            StandingInstructionExecutionService.NextDate(new DateOnly(2026, 1, 1), "quarterly", 1));
+    }
+
+    [Fact]
+    public void Invalid_interval_is_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            StandingInstructionExecutionService.NextDate(new DateOnly(2026, 1, 1), "monthly", 0));
     }
 }

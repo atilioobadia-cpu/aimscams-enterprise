@@ -27,6 +27,7 @@ public sealed class FinancialTransaction
     /// <summary>Repayment interest applied to suspended interest; null identifies legacy transactions without a saved split.</summary>
     public long? LoanSuspendedInterestMinorUnits { get; set; }
     public Guid? LoanRecoveryNoticeId { get; set; }
+    public Guid? LoanDisbursementDetailId { get; set; }
     public string Currency { get; set; } = "";
     public long FeeMinorUnits { get; set; }
     public long TaxMinorUnits { get; set; }
@@ -174,7 +175,8 @@ public sealed record LoanPostingInput(
     long ChargesMinorUnits,
     long PenaltiesMinorUnits,
     long ManagementFeeMinorUnits,
-    Guid? RecoveryNoticeId = null);
+    Guid? RecoveryNoticeId = null,
+    Guid? DisbursementDetailId = null);
 
 public sealed record LoanRepaymentQuote(
     Guid LoanAccountId,
@@ -183,7 +185,8 @@ public sealed record LoanRepaymentQuote(
     long InterestMinorUnits,
     long ChargesMinorUnits,
     long PenaltiesMinorUnits,
-    string ValueDate);
+    string ValueDate,
+    long OverpaymentMinorUnits = 0);
 
 public sealed record CreateTransactionRequest(
     string Type,

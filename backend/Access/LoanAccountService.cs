@@ -126,7 +126,8 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
                 ChargeName = charge.ChargeName,
                 ChargeFeeType = charge.ChargeFeeType,
                 Component = charge.Component,
-                Value = charge.Value
+                Value = charge.Value,
+                IncomeLedgerId = charge.IncomeLedgerId
             }).ToList()
         };
 

@@ -1,3 +1,4 @@
+using Aimscams.Enterprise.Api.Accounting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Settings;
@@ -34,8 +35,10 @@ public sealed class ChargeService(EnterpriseDbContext db)
     public async Task<LoanProductCharge> CreateAsync(Guid institutionId, Guid loanProductId, LoanProductCharge input, CancellationToken cancellationToken)
     {
         ValidateValue(input);
+        await ValidateIncomeLedgerAsync(institutionId, input.IncomeLedgerId, cancellationToken);
         var product = await db.LoanProducts.FirstOrDefaultAsync(p => p.Id == loanProductId && p.InstitutionId == institutionId, cancellationToken);
         if (product is null) throw new InvalidOperationException("Loan product not found.");
+        await ValidateRepaymentChargeLedgerAsync(institutionId, loanProductId, input, null, cancellationToken);
 
         input.Id = Guid.NewGuid();
         input.LoanProductId = loanProductId;
@@ -50,6 +53,8 @@ public sealed class ChargeService(EnterpriseDbContext db)
             .FirstOrDefaultAsync(charge => charge.Id == id, cancellationToken);
         if (existing is null) throw new InvalidOperationException("Charge not found.");
         ValidateValue(input);
+        await ValidateIncomeLedgerAsync(institutionId, input.IncomeLedgerId, cancellationToken);
+        await ValidateRepaymentChargeLedgerAsync(institutionId, existing.LoanProductId, input, existing.Id, cancellationToken);
 
         existing.ChargeName = input.ChargeName;
         existing.ChargeFeeType = input.ChargeFeeType;
@@ -57,12 +62,42 @@ public sealed class ChargeService(EnterpriseDbContext db)
         existing.Value = input.Value;
         existing.PaymentMode = input.PaymentMode;
         existing.PaymentUponLoanRepayment = input.PaymentUponLoanRepayment;
+        existing.IncomeLedgerId = input.IncomeLedgerId;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task ValidateRepaymentChargeLedgerAsync(
+        Guid institutionId, Guid loanProductId, LoanProductCharge candidate, Guid? excludedChargeId,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(candidate.PaymentMode, "Payment Upon Loan Repayment", StringComparison.OrdinalIgnoreCase))
+            return;
+        var conflict = await ScopedCharges(institutionId).AnyAsync(charge =>
+            charge.LoanProductId == loanProductId &&
+            (excludedChargeId == null || charge.Id != excludedChargeId) &&
+            string.Equals(charge.PaymentMode, "Payment Upon Loan Repayment", StringComparison.OrdinalIgnoreCase) &&
+            charge.IncomeLedgerId != candidate.IncomeLedgerId, cancellationToken);
+        if (conflict)
+            throw new ArgumentException("Repayment-time charges must share one approved income ledger until the installment schedule stores charge-level allocations.");
     }
 
     internal static void ValidateValue(LoanProductCharge charge)
     {
         if (charge.Value < 0) throw new ArgumentException("Charge value cannot be negative.");
+        if (string.IsNullOrWhiteSpace(charge.ChargeName) || string.IsNullOrWhiteSpace(charge.ChargeFeeType))
+            throw new ArgumentException("Charge name and fee type are required.");
+    }
+
+    private async Task ValidateIncomeLedgerAsync(Guid institutionId, Guid? ledgerId, CancellationToken cancellationToken)
+    {
+        if (ledgerId is null) throw new ArgumentException("Select an active income ledger for this charge.");
+        var incomeGroups = CoaGroupTypes.For(CoaAccountClass.Income);
+        var valid = await (from ledger in db.CoaLedgers.AsNoTracking()
+                           join accountGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals accountGroup.Id
+                           where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
+                               accountGroup.InstitutionId == institutionId && accountGroup.IsActive && incomeGroups.Contains(accountGroup.GroupType)
+                           select ledger.Id).AnyAsync(cancellationToken);
+        if (!valid) throw new ArgumentException("The charge ledger must be an active income ledger in this institution.");
     }
 
     public async Task DeleteAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)

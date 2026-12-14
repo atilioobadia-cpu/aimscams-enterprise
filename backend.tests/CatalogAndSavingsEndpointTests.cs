@@ -272,6 +272,8 @@ public class CatalogAndSavingsEndpointTests
         var institutionId = Guid.NewGuid();
         var productId = Guid.NewGuid();
         var otherProductId = Guid.NewGuid();
+        var incomeGroupId = Guid.NewGuid();
+        var incomeLedgerId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         using (var scope = app.Services.CreateScope())
         {
@@ -280,6 +282,14 @@ public class CatalogAndSavingsEndpointTests
             db.LoanProducts.AddRange(
                 new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Synthetic product" },
                 new LoanProduct { Id = otherProductId, InstitutionId = Guid.NewGuid(), Name = "Other institution" });
+            db.CoaGroups.Add(new Aimscams.Enterprise.Api.Accounting.CoaGroup
+            {
+                Id = incomeGroupId, InstitutionId = institutionId, Name = "Income", Code = "4", GroupType = "Income", IsActive = true
+            });
+            db.CoaLedgers.Add(new Aimscams.Enterprise.Api.Accounting.CoaLedger
+            {
+                Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Name = "Fee income", Code = "4101", IsActive = true
+            });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -294,7 +304,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
             new { loanProductId = productId, chargeName = "Synthetic fee", chargeFeeType = " " })).StatusCode);
         var created = await client.PostAsJsonAsync("/api/settings/charges",
-            new { loanProductId = productId, chargeName = "Synthetic fee" });
+            new { loanProductId = productId, chargeName = "Synthetic fee", incomeLedgerId });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var verifyScope = app.Services.CreateScope();
         var saved = await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().LoanProductCharges.SingleAsync();

@@ -98,4 +98,5 @@ public sealed class LoanProductCharge
     public string ChargeFeeType { get; set; } = "Percentage";
     public string Component { get; set; } = "Loan Amount";
     public decimal Value { get; set; }
+    public Guid? IncomeLedgerId { get; set; }
 }

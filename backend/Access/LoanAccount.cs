@@ -144,6 +144,7 @@ public sealed class LoanAccountCharge
     public string Component { get; set; } = "Loan Amount";
     public decimal Value { get; set; }
     public decimal AmountPaid { get; set; }
+    public Guid? IncomeLedgerId { get; set; }
     public DateOnly? DueDate { get; set; }
     public string Status { get; set; } = "ASSESSED";
 }

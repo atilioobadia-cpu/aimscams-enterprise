@@ -338,6 +338,69 @@ public class LoanScheduleCalculatorTests
     }
 
     [Fact]
+    public void Allocate_repayment_pays_due_then_next_future_installment_and_returns_only_the_excess()
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new() { Sequence = 1, DueDate = dueDate, PrincipalDueMinorUnits = 70, InterestDueMinorUnits = 30 },
+            new() { Sequence = 2, DueDate = dueDate.AddDays(7), PrincipalDueMinorUnits = 80, InterestDueMinorUnits = 20 },
+            new() { Sequence = 3, DueDate = dueDate.AddDays(14), PrincipalDueMinorUnits = 90, InterestDueMinorUnits = 10 }
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment(
+            installments, "Principal, Interest", 170, dueDate,
+            advancePaymentStrategy: "Next Installment",
+            advancePaymentsAdjustment: "Adjust Next Installment");
+
+        Assert.Equal(140, result.Principal);
+        Assert.Equal(30, result.Interest);
+        Assert.Equal(0, result.Charges);
+        Assert.Equal(0, result.Penalties);
+        Assert.Equal(0, result.Excess);
+    }
+
+    [Fact]
+    public void Allocate_repayment_allocates_to_last_future_installment_when_product_adjustment_says_last()
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new() { Sequence = 1, DueDate = dueDate.AddDays(-7), PrincipalDueMinorUnits = 10 },
+            new() { Sequence = 2, DueDate = dueDate.AddDays(7), PrincipalDueMinorUnits = 20 },
+            new() { Sequence = 3, DueDate = dueDate.AddDays(14), PrincipalDueMinorUnits = 30 }
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment(
+            installments, "Principal", 20, dueDate,
+            advancePaymentStrategy: "Last Installment",
+            advancePaymentsAdjustment: "Adjust Last Installment");
+
+        Assert.Equal(20, result.Principal);
+        Assert.Equal(0, result.Excess);
+    }
+
+    [Fact]
+    public void Allocate_repayment_returns_amount_above_total_schedule_as_excess()
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new() { Sequence = 1, DueDate = dueDate, PrincipalDueMinorUnits = 70, InterestDueMinorUnits = 30 },
+            new() { Sequence = 2, DueDate = dueDate.AddDays(7), PrincipalDueMinorUnits = 80, InterestDueMinorUnits = 20 }
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment(
+            installments, "Principal, Interest", 220, dueDate,
+            advancePaymentStrategy: "Next Installment",
+            advancePaymentsAdjustment: "Adjust Next Installment");
+
+        Assert.Equal(150, result.Principal);
+        Assert.Equal(50, result.Interest);
+        Assert.Equal(20, result.Excess);
+    }
+
+    [Fact]
     public void Reversing_the_latest_repayment_unapplies_components_in_reverse_schedule_order()
     {
         var institutionId = Guid.NewGuid();

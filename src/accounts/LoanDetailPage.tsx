@@ -218,6 +218,9 @@ type LoanApplicationRow = {
 };
 
 type DocumentRow = LoanApplicationDocumentRow & { uploadedAt?: string | null };
+type StandingInstructionRow = { id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string; amountMinorUnits: number; frequency: string; interval: number; nextExecutionDate: string; consentReference: string };
+type SavingsAccountOption = { id: string; accountNumber: string; accountName?: string | null; status: string; balanceMinorUnits: number };
+type StandingLedgerOption = { id: string; code: string; name: string; isActive: boolean };
 
 const TABS = ['Summary', 'Transactions', 'Schedule', 'Repayments', 'Charges', 'Guarantors', 'Documents', 'History'] as const;
 
@@ -254,7 +257,14 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [scheduleRevisions, setScheduleRevisions] = useState<ScheduleRevision[]>([]);
   const [selectedRevisionId, setSelectedRevisionId] = useState('');
   const [revisionSaving, setRevisionSaving] = useState(false);
-  const [standingInstructions, setStandingInstructions] = useState<Array<{ id: string; rule: string; productChargeName: string; sourceProduct: string; sourceAccount: string; status: string }>>([]);
+  const [standingInstructions, setStandingInstructions] = useState<StandingInstructionRow[]>([]);
+  const [standingInstructionDialogOpen, setStandingInstructionDialogOpen] = useState(false);
+  const [standingInstructionSaving, setStandingInstructionSaving] = useState(false);
+  const [standingInstructionExecuting, setStandingInstructionExecuting] = useState(false);
+  const [standingInstructionError, setStandingInstructionError] = useState<string | null>(null);
+  const [standingSavingsAccounts, setStandingSavingsAccounts] = useState<SavingsAccountOption[]>([]);
+  const [standingLedgers, setStandingLedgers] = useState<StandingLedgerOption[]>([]);
+  const [standingInstructionForm, setStandingInstructionForm] = useState({ amountMinorUnits: '', frequency: 'Monthly', interval: '1', nextExecutionDate: localDate(), sourceSavingsAccountId: '', consentReference: '', principalLedgerId: '', chargeIncomeLedgerId: '' });
   const [guarantors, setGuarantors] = useState<LoanGuarantorRow[]>([]);
   const [officerHistory, setOfficerHistory] = useState<Array<{ id: string; loanOfficerName: string; startDate: string; endDate?: string | null }>>([]);
   const [collaterals, setCollaterals] = useState<Array<{ id: string; assetName: string; type: string; currentValuation: number; blockAmount: number; isReleased: boolean; comment?: string | null }>>([]);
@@ -510,6 +520,68 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     } catch (cause: unknown) {
       setChargeError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Charge could not be added.');
     } finally { setChargeSaving(false); }
+  }
+
+  async function openStandingInstructionDialog() {
+    if (!loan?.clientId) return;
+    setStandingInstructionError(null);
+    try {
+      const [sr, lr] = await Promise.all([
+        fetch('/api/access/savings-accounts?clientId=' + encodeURIComponent(loan.clientId), { credentials: 'include' }),
+        fetch('/api/accounting/ledgers', { credentials: 'include' }),
+      ]);
+      if (!sr.ok || !lr.ok) throw new Error('Your role cannot load borrower savings accounts or approved ledgers required for this instruction.');
+      const [savingsRows, ledgerRows] = await Promise.all([sr.json(), lr.json()]);
+      const accounts = (Array.isArray(savingsRows) ? savingsRows : []).filter((row: SavingsAccountOption) => row.status?.toLowerCase() === 'active');
+      const ledgers = (Array.isArray(ledgerRows) ? ledgerRows : []).filter((row: StandingLedgerOption) => row.isActive && /^\\d+$/.test(row.code));
+      setStandingSavingsAccounts(accounts); setStandingLedgers(ledgers);
+      setStandingInstructionForm((current) => ({
+        ...current,
+        sourceSavingsAccountId: accounts.some((x: SavingsAccountOption) => x.id === current.sourceSavingsAccountId) ? current.sourceSavingsAccountId : accounts[0]?.id ?? '',
+        principalLedgerId: ledgers.find((x: StandingLedgerOption) => x.id === current.principalLedgerId && x.code.startsWith('12'))?.id ?? ledgers.find((x: StandingLedgerOption) => x.code.startsWith('12'))?.id ?? '',
+        chargeIncomeLedgerId: ledgers.find((x: StandingLedgerOption) => x.id === current.chargeIncomeLedgerId && x.code.startsWith('4'))?.id ?? ledgers.find((x: StandingLedgerOption) => x.code.startsWith('4'))?.id ?? '',
+      }));
+      setStandingInstructionDialogOpen(true);
+    } catch (e) { setStandingInstructionError(e instanceof Error ? e.message : 'Could not load standing-instruction choices.'); }
+  }
+
+  async function handleCreateStandingInstruction() {
+    if (!loanId) return;
+    const amount = Number(standingInstructionForm.amountMinorUnits), interval = Number(standingInstructionForm.interval);
+    const incomeRequired = loan?.charges.some((charge) => charge.paymentMode.toLowerCase() === 'payment upon loan repayment' && charge.value > 0);
+    if (!Number.isSafeInteger(amount) || amount <= 0) { setStandingInstructionError('Enter a positive whole amount in minor units.'); return; }
+    if (!Number.isInteger(interval) || interval < 1 || interval > 365) { setStandingInstructionError('Interval must be between 1 and 365.'); return; }
+    if (!standingInstructionForm.nextExecutionDate || !standingInstructionForm.sourceSavingsAccountId || !standingInstructionForm.principalLedgerId || !standingInstructionForm.consentReference.trim()) {
+      setStandingInstructionError('Choose a funding account and loan ledger, and enter the due date and consent reference.'); return;
+    }
+    if (incomeRequired && !standingInstructionForm.chargeIncomeLedgerId) { setStandingInstructionError('Choose the mapped charge income ledger for this loan.'); return; }
+    setStandingInstructionSaving(true); setStandingInstructionError(null);
+    try {
+      await apiSend('POST', '/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions', {
+        amountMinorUnits: amount, frequency: standingInstructionForm.frequency, interval,
+        nextExecutionDate: standingInstructionForm.nextExecutionDate,
+        sourceSavingsAccountId: standingInstructionForm.sourceSavingsAccountId,
+        consentReference: standingInstructionForm.consentReference.trim(),
+        principalLedgerId: standingInstructionForm.principalLedgerId,
+        chargeIncomeLedgerId: standingInstructionForm.chargeIncomeLedgerId || null,
+      });
+      setStandingInstructions(await apiGet<StandingInstructionRow[]>('/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions'));
+      setStandingInstructionDialogOpen(false);
+      setStandingInstructionForm((x) => ({ ...x, amountMinorUnits: '', consentReference: '', nextExecutionDate: localDate() }));
+      notify.success({ title: 'Standing instruction saved', message: 'Due execution submits a savings-funded repayment for maker-checker approval.' });
+    } catch (e) { setStandingInstructionError(isApiError(e) ? e.message : e instanceof Error ? e.message : 'Standing instruction could not be saved.'); }
+    finally { setStandingInstructionSaving(false); }
+  }
+
+  async function handleExecuteStandingInstructions() {
+    if (!loanId) return;
+    setStandingInstructionExecuting(true); setStandingInstructionError(null);
+    try {
+      const result = await apiSend<{ submitted: number }>('POST', '/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions/execute', {});
+      setStandingInstructions(await apiGet<StandingInstructionRow[]>('/api/access/loan-accounts/' + encodeURIComponent(loanId) + '/standing-instructions'));
+      notify.success({ title: 'Standing instructions checked', message: result.submitted ? result.submitted + ' due repayment(s) submitted for maker-checker approval.' : 'No due instruction was submitted. Check due date, savings balance, saved loan terms, and ledger mappings.' });
+    } catch (e) { setStandingInstructionError(isApiError(e) ? e.message : e instanceof Error ? e.message : 'Standing instructions could not be executed.'); }
+    finally { setStandingInstructionExecuting(false); }
   }
 
   async function handleAddDisbursement() {
@@ -806,20 +878,27 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                      <p className='loan-detail-hint'>A planned tranche does not move money. Every disbursement must be submitted as a balanced maker-checker transaction; additional tranche posting also requires an approved schedule revision.</p>
                   </div>
                   <div className="client-detail-section">
-                     <h3>Standing instructions</h3>
+                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
+                       <h3>Standing instructions</h3>
+                       {can('loans.edit') && can('transactions.create') && <div style={{ display: 'flex', gap: 'var(--space-1)' }}>
+                         <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary' onClick={() => { void openStandingInstructionDialog(); }}>Add instruction</ActionButton>
+                         <ActionButton type='button' icon={<Save size={14} />} className='button-primary' disabled={standingInstructionExecuting} onClick={() => { void handleExecuteStandingInstructions(); }}>{standingInstructionExecuting ? 'Checking...' : 'Run due'}</ActionButton>
+                       </div>}
+                     </div>
                      {standingInstructions.length === 0 ? (
                        <p className='loan-detail-empty'>No standing instructions are recorded.</p>
                      ) : (
                        <div className='loan-applications-table-wrap'>
                          <table className='loan-applications-table'>
-                           <thead><tr><th scope='col'>Rule</th><th scope='col'>Product/charge</th><th scope='col'>Source product</th><th scope='col'>Source account</th><th scope='col'>Status</th></tr></thead>
+                           <thead><tr><th scope='col'>Amount</th><th scope='col'>Frequency</th><th scope='col'>Next execution</th><th scope='col'>Source savings</th><th scope='col'>Consent reference</th><th scope='col'>Status</th></tr></thead>
                            <tbody>
                              {standingInstructions.map((si) => (
                                <tr key={si.id}>
-                                 <td>{si.rule || 'N/A'}</td>
-                                 <td>{si.productChargeName || 'N/A'}</td>
-                                 <td>{si.sourceProduct || 'N/A'}</td>
+                                 <td>{money(si.amountMinorUnits)}</td>
+                                 <td>{si.interval > 1 ? 'Every ' + si.interval + ' ' : ''}{si.frequency}</td>
+                                 <td>{formatDate(si.nextExecutionDate)}</td>
                                  <td>{si.sourceAccount || 'N/A'}</td>
+                                 <td>{si.consentReference || 'N/A'}</td>
                                  <td>{si.status || 'Active'}</td>
                                </tr>
                              ))}
@@ -1262,6 +1341,21 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
         <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
         {collateralError && <p role='alert'>{collateralError}</p>}
+      </Modal>
+
+      <Modal title='Add standing instruction' open={standingInstructionDialogOpen} onClose={() => { if (!standingInstructionSaving) setStandingInstructionDialogOpen(false); }}
+        footer={<><ActionButton type='button' icon={<X />} className='button-secondary' disabled={standingInstructionSaving} onClick={() => setStandingInstructionDialogOpen(false)}>Cancel</ActionButton>
+          <ActionButton type='button' icon={<Save />} className='button-primary' disabled={standingInstructionSaving} onClick={() => { void handleCreateStandingInstruction(); }}>{standingInstructionSaving ? 'Saving...' : 'Save instruction'}</ActionButton></>}>
+        <label>Repayment amount (minor units) *<input type='number' min='1' step='1' value={standingInstructionForm.amountMinorUnits} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, amountMinorUnits: e.target.value }))} /></label>
+        <label>Frequency *<PopupSelect ariaLabel='Standing instruction frequency' value={standingInstructionForm.frequency} floatingMenu options={[{ value: 'Daily', label: 'Daily' }, { value: 'Weekly', label: 'Weekly' }, { value: 'Monthly', label: 'Monthly' }]} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, frequency: value }))} /></label>
+        <label>Interval *<input type='number' min='1' max='365' step='1' value={standingInstructionForm.interval} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, interval: e.target.value }))} /></label>
+        <label>Next execution date *<input type='date' value={standingInstructionForm.nextExecutionDate} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, nextExecutionDate: e.target.value }))} /></label>
+        <label>Source savings account *<PopupSelect ariaLabel='Source savings account' value={standingInstructionForm.sourceSavingsAccountId} floatingMenu options={standingSavingsAccounts.map((x) => ({ value: x.id, label: x.accountNumber + ' / ' + (x.accountName || 'Savings') + ' / ' + money(x.balanceMinorUnits) }))} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, sourceSavingsAccountId: value }))} /></label>
+        <label>Loan principal ledger *<PopupSelect ariaLabel='Loan principal ledger' value={standingInstructionForm.principalLedgerId} floatingMenu options={standingLedgers.filter((x) => x.code.startsWith('12')).map((x) => ({ value: x.id, label: x.code + ' / ' + x.name }))} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, principalLedgerId: value }))} /></label>
+        <label>Charge income ledger<PopupSelect ariaLabel='Charge income ledger' value={standingInstructionForm.chargeIncomeLedgerId} floatingMenu options={[{ value: '', label: 'Not applicable' }, ...standingLedgers.filter((x) => x.code.startsWith('4')).map((x) => ({ value: x.id, label: x.code + ' / ' + x.name }))]} onChange={(value) => setStandingInstructionForm((x) => ({ ...x, chargeIncomeLedgerId: value }))} /></label>
+        <label>Consent reference *<input type='text' maxLength={256} value={standingInstructionForm.consentReference} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, consentReference: e.target.value }))} /></label>
+        <p className='loan-detail-hint'>Due runs create a savings-funded repayment and submit it for maker-checker approval. They do not auto-approve or post cash.</p>
+        {standingInstructionError && <p role='alert'>{standingInstructionError}</p>}
       </Modal>
 
       {/* Add tranche modal */}

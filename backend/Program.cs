@@ -140,6 +140,7 @@ builder.Services.AddScoped<AccrualPostingSettingsService>();
 builder.Services.AddScoped<PenaltyPostingSettingsService>();
 builder.Services.AddScoped<PenaltyAccrualService>();
 builder.Services.AddScoped<OverpaymentService>();
+builder.Services.AddScoped<OverpaymentRefundWorkflowService>();
 builder.Services.AddScoped<RestructuringService>();
 builder.Services.AddScoped<ArrearsClassificationService>();
 builder.Services.AddScoped<AlertDispatcher>();
@@ -1616,12 +1617,15 @@ app.MapGet("/api/transactions/overpayments/pending", async (HttpContext context,
     return Results.Ok(await service.GetPendingAsync(user.InstitutionId, cancellationToken));
 }).RequireAuthorization();
 
-app.MapPost("/api/transactions/overpayments/{id:guid}/resolve", async (HttpContext context, Guid id, string resolution, OverpaymentService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/transactions/overpayments/{id:guid}/resolve", async (HttpContext context, Guid id, [FromBody] OverpaymentResolutionRequest request, OverpaymentRefundWorkflowService workflow, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "transactions.approve", cancellationToken);
-    if (user is null) return Results.Forbid();
-    var (success, error) = await service.ResolveAsync(user.InstitutionId, id, resolution, user.Id, cancellationToken);
-    return success ? Results.Ok(new { message = error }) : Results.BadRequest(new { error });
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.create", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    if (!string.Equals(request.Resolution, "Refund", StringComparison.OrdinalIgnoreCase))
+        return Results.BadRequest(new { error = "Credit-to-savings is closed until an approved savings-control ledger is configured." });
+    var (success, error, transactionId) = await workflow.RequestRefundAsync(scope, id, request.CashLedgerId, cancellationToken);
+    return success ? Results.Accepted($"/api/transactions/{transactionId}", new { message = error, transactionId })
+        : Results.BadRequest(new { error });
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/arrears-classification/history", async (HttpContext context, ArrearsClassificationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2395,10 +2399,42 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions", async (
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
+    var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(item =>
+        item.Id == id && item.InstitutionId == user.InstitutionId, cancellationToken);
+    if (loan is null || loan.BranchId is not { } branchId) return Results.NotFound();
+    if (loan.Status is not ("ACTIVE" or "DELINQUENT" or "DISBURSED"))
+        return Results.Conflict(new { message = "Standing instructions require an open disbursed loan." });
+    var transactionGrants = await grants.GetGrantsAsync(user.Id, "transactions.create", cancellationToken);
+    if (!BranchAccess.IsAllowed(transactionGrants, user.InstitutionId, branchId, "transactions.create"))
+        return Results.Forbid();
+    var savings = await db.SavingsAccounts.AsNoTracking().SingleOrDefaultAsync(item =>
+        item.Id == input.SourceSavingsAccountId && item.InstitutionId == user.InstitutionId, cancellationToken);
+    if (savings is null || savings.ClientId != loan.ClientId || savings.Status != "Active")
+        return Results.BadRequest(new { message = "Choose an active savings account owned by the borrower." });
+    var principalLedger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
+        item.Id == input.PrincipalLedgerId && item.InstitutionId == user.InstitutionId && item.IsActive &&
+        item.Code.StartsWith("12"), cancellationToken);
+    if (principalLedger is null)
+        return Results.BadRequest(new { message = "Choose an active loan portfolio ledger from the approved chart." });
+    if (input.AmountMinorUnits <= 0 || input.Interval is < 1 or > 365 ||
+        input.NextExecutionDate == default || string.IsNullOrWhiteSpace(input.ConsentReference))
+        return Results.BadRequest(new { message = "Amount, schedule, and consent reference are required." });
+    if (input.Frequency.Trim().ToLowerInvariant() is not ("daily" or "day" or "weekly" or "week" or "monthly" or "month"))
+        return Results.BadRequest(new { message = "Choose a supported daily, weekly, or monthly frequency." });
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
     input.LoanAccountId = id;
+    input.BranchId = branchId;
+    input.CreatedByUserId = user.Id;
     input.CreatedAt = DateTimeOffset.UtcNow;
+    input.Status = "Active";
+    input.ExecutionCount = 0;
+    input.LastExecutedAt = null;
+    input.LastTransactionId = null;
+    input.LastExecutionIdempotencyKey = "";
+    input.Rule = "Scheduled loan repayment";
+    input.SourceAccount = savings.AccountNumber;
+    input.SourceProduct = await db.SavingsProducts.AsNoTracking().Where(item => item.Id == savings.ProductId && item.InstitutionId == user.InstitutionId).Select(item => item.Name).SingleOrDefaultAsync(cancellationToken) ?? "";
     db.StandingInstructions.Add(input);
     await db.SaveChangesAsync(cancellationToken);
     return Results.Created($"/api/access/loan-accounts/{id}/standing-instructions/{input.Id}", input);
@@ -2414,11 +2450,12 @@ app.MapDelete("/api/access/loan-accounts/{id:guid}/standing-instructions/{siId:g
     await db.SaveChangesAsync(cancellationToken);
     return Results.NoContent();
 }).RequireAuthorization();
-app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/access/loan-accounts/{id:guid}/standing-instructions/execute", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, StandingInstructionExecutionService service, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
     if (user is null) return Results.Forbid();
-    return Results.Conflict(new { message = "Standing instruction execution is unavailable." });
+    var count = await service.ExecuteForLoanAsync(user.InstitutionId, id, cancellationToken);
+    return Results.Ok(new { submitted = count });
 }).RequireAuthorization();
 
 
