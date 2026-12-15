@@ -569,7 +569,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                                     { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
                                     { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
                                   ]} />
-                                : <span style={{ color: 'var(--color-text-muted)' }}>No stored file</span>}
+                                : <span style={{ color: 'var(--color-text-muted)' }}>Profile reference only</span>}
                             </td>
                           </tr>
                         ))}
@@ -867,7 +867,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                               { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
                               { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
                             ]} />
-                          : <span style={{ color: 'var(--color-text-muted)' }}>No stored file</span>}
+                          : <span style={{ color: 'var(--color-text-muted)' }}>Profile reference only</span>}
                       </td>
                     </tr>
                   ))}
