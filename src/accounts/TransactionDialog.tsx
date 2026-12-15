@@ -576,6 +576,18 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
   });
 
   useEffect(() => {
+    if (type !== 'Disburse Loan' || !formValues.selectedAccount) return;
+    const feeTerms = loanFeeTermsByAccount[formValues.selectedAccount];
+    if (feeTerms?.approvedPrincipalMinorUnits) {
+      const principal = feeTerms.approvedPrincipalMinorUnits;
+      const rate = feeTerms.ratePercent ?? 0;
+      const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+      const net = principal - fee;
+      updateField('amount', (net / 100).toFixed(2));
+    }
+  }, [formValues.selectedAccount, loanFeeTermsByAccount, type]);
+
+  useEffect(() => {
     const loanId = formValues.selectedAccount;
     if (type !== 'Loan Recovery' || !loanId) {
       setRecoveryNotices([]);
