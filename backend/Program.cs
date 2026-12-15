@@ -184,7 +184,8 @@ builder.Services.AddSingleton(serviceProvider =>
         return new EmailChallengeKey(Convert.FromBase64String(encodedKey!));
     }
 
-    if (builder.Environment.IsDevelopment())
+    if (builder.Environment.IsDevelopment() &&
+        builder.Configuration.GetValue("EmailChallenge:AllowDevelopmentFallback", false))
     {
         serviceProvider.GetRequiredService<ILoggerFactory>()
             .CreateLogger("EmailChallenge")
