@@ -381,6 +381,8 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
   const [keyboardFocus, setKeyboardFocus] = useState(true);
   const [accountOptions, setAccountOptions] = useState<SearchableOption[]>([]);
   const [loanFeeTermsByAccount, setLoanFeeTermsByAccount] = useState<Record<string, LoanManagementFeeTerms>>({});
+  const accountDataRef = useRef<Record<string, unknown>>({});
+  const [selectedClientData, setSelectedClientData] = useState<Record<string, unknown> | null>(null);
   const [disbursementPlans, setDisbursementPlans] = useState<DisbursementPlan[]>([]);
   const [disbursementPlansLoading, setDisbursementPlansLoading] = useState(false);
   const [selectedDisbursementDetailId, setSelectedDisbursementDetailId] = useState('');
@@ -474,11 +476,13 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       .then((data) => {
         if (!Array.isArray(data)) throw new Error('Account choices could not be read.');
         const feeTerms: Record<string, LoanManagementFeeTerms> = {};
+        const accountDataMap: Record<string, unknown> = {};
         const options = data.flatMap((value: unknown): SearchableOption[] => {
           if (typeof value !== 'object' || value === null || !('id' in value) || typeof value.id !== 'string') return [];
           const item = value;
           const accountId = value.id;
           if (endpoint === '/api/access/loan-accounts') {
+            accountDataMap[accountId] = item;
             feeTerms[accountId] = {
               ratePercent: 'managementFeeRatePercent' in item && typeof item.managementFeeRatePercent === 'number'
                 ? item.managementFeeRatePercent
@@ -517,6 +521,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
           return [{ value: accountId, label: `${owner}${number ? ` · ${number}` : ''}${suffix}` }];
         });
         setLoanFeeTermsByAccount(feeTerms);
+        accountDataRef.current = accountDataMap;
         setAccountOptions(options);
       })
       .catch((cause) => {
@@ -903,6 +908,13 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                       const net = principal - fee;
                       updateField('amount', (net / 100).toFixed(2));
                     }
+                    const acctData = accountDataRef.current[value] as Record<string, unknown> | undefined;
+                    if (acctData?.clientId) {
+                      fetch(`/api/clients/${acctData.clientId}`, { credentials: 'include' })
+                        .then(r => r.ok ? r.json() : null)
+                        .then(data => { if (data) setSelectedClientData(data); })
+                        .catch(() => {});
+                    }
                   }
                 }}
                 placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
@@ -915,18 +927,53 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
               const terms = loanFeeTermsByAccount[formValues.selectedAccount];
               const opt = accountOptions.find(o => o.value === formValues.selectedAccount);
               if (!opt) return null;
+              const acct = accountDataRef.current[formValues.selectedAccount] as Record<string, unknown> | undefined;
               const principal = terms?.approvedPrincipalMinorUnits ?? 0;
               const rate = terms?.ratePercent ?? 0;
               const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
               const net = principal - fee;
+              const memberName = acct?.memberName ?? opt.label.split(' � ')[0];
+              const productName = acct?.productName ?? '';
+              const accountNumber = acct?.accountNumber ?? '';
+              const loanOfficer = acct?.loanOfficerName ?? '';
+              const status = acct?.status ?? '';
+              const interestRate = acct?.interestRate;
+              const tenure = acct?.tenure;
+              const tenureUnit = acct?.tenureUnit ?? '';
+              const loanAmount = acct?.loanAmount;
+              const client = selectedClientData;
               return (
                 <div className="client-preview-note" style={{ marginTop: '0.5rem', padding: '0.75rem', background: 'var(--color-surface-alt, #f5f5f5)', borderRadius: '0.5rem' }}>
-                  <strong>Account details</strong>
+                  <strong>Client information</strong>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
-                    <span>Account:</span><span>{opt.label}</span>
-                    <span>Principal amount:</span><span>{principal > 0 ? (principal / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
-                    {rate > 0 && (<><span>Management fee ({rate}%):</span><span>{(fee / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></>)}
-                    <span>Net disbursement:</span><span>{principal > 0 ? (net / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                    {!!client?.initials && (<><span>Initials:</span><span>{String(client.initials)}</span></>)}
+                    {!!client?.email && (<><span>Email:</span><span>{String(client.email)}</span></>)}
+                    {!!client?.phone && (<><span>Phone:</span><span>{String(client.phone)}</span></>)}
+                    {!!client?.branchName && (<><span>Branch:</span><span>{String(client.branchName)}</span></>)}
+                    {!!client?.policyName && (<><span>Policy:</span><span>{String(client.policyName)}</span></>)}
+                  </div>
+                  <strong style={{ display: 'block', marginTop: '0.75rem' }}>Account details</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Member name:</span><span>{String(memberName)}</span>
+                    <span>Account number:</span><span>{String(accountNumber)}</span>
+                    <span>Product:</span><span>{String(productName)}</span>
+                    <span>Member ID:</span><span>{String(acct?.memberNo ?? acct?.clientId ?? 'N/A')}</span>
+                    <span>Member type:</span><span>{String(acct?.memberType ?? 'Individual')}</span>
+                  </div>
+                  <strong style={{ display: 'block', marginTop: '0.75rem' }}>Loan information</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Loan officer:</span><span>{String(loanOfficer || 'N/A')}</span>
+                    <span>Status:</span><span>{String(status)}</span>
+                    <span>Interest rate:</span><span>{interestRate ? `${interestRate}%` : 'N/A'}</span>
+                    <span>Tenure:</span><span>{tenure ? `${tenure} ${tenureUnit}` : 'N/A'}</span>
+                    <span>Principal amount:</span><span>{loanAmount ? Number(loanAmount).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                    <span>Amount to disburse:</span><span>{principal > 0 ? (net / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                  </div>
+                  <strong style={{ display: 'block', marginTop: '0.75rem' }}>Loan charges</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Charge type:</span><span>Loan management fee</span>
+                    <span>Rate:</span><span>{rate}%</span>
+                    <span>Balance:</span><span>{principal > 0 ? (fee / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
                   </div>
                 </div>
               );
