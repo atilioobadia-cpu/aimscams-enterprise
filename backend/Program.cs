@@ -176,16 +176,33 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(serviceProvider =>
 {
     var encodedKey = serviceProvider.GetRequiredService<IConfiguration>()["EmailChallenge:VerifierKey"];
-    if (string.IsNullOrWhiteSpace(encodedKey) ||
-        !EmailRuntimeConfiguration.Inspect(serviceProvider.GetRequiredService<IConfiguration>())
-            .Settings.Single(item => item.Key == "EmailChallenge:VerifierKey").Valid)
+    var valid = !string.IsNullOrWhiteSpace(encodedKey) &&
+        EmailRuntimeConfiguration.Inspect(serviceProvider.GetRequiredService<IConfiguration>())
+            .Settings.Single(item => item.Key == "EmailChallenge:VerifierKey").Valid;
+    if (valid)
     {
-        throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
+        return new EmailChallengeKey(Convert.FromBase64String(encodedKey!));
     }
-    var key = Convert.FromBase64String(encodedKey);
-    return new EmailChallengeKey(key);
+
+    if (builder.Environment.IsDevelopment())
+    {
+        serviceProvider.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("EmailChallenge")
+            .LogWarning("EmailChallenge:VerifierKey is missing or invalid; using an ephemeral development key. OTP challenges will not survive restart.");
+        return new EmailChallengeKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+    }
+
+    throw new InvalidOperationException("Email challenge verifier key configuration is invalid.");
 });
-builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
+if (builder.Environment.IsDevelopment() &&
+    string.IsNullOrWhiteSpace(builder.Configuration["Email:Password"]))
+{
+    builder.Services.AddTransient<IEmailSender, DevelopmentEmailSender>();
+}
+else
+{
+    builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
+}
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "RequestVerificationToken";
@@ -3443,16 +3460,18 @@ app.MapPost("/api/access/document-audit", async (HttpContext context, [FromBody]
 app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, LoanAccountService loans, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.approve", cancellationToken);
-    if (scope is null) return Results.Forbid();
+    if (scope is null) return Results.Json(new { message = "You do not have permission to approve loan applications." }, statusCode: StatusCodes.Status403Forbidden);
     var user = await users.FindByIdAsync(scope.UserId.ToString());
-    if (user is null) return Results.Forbid();
+    if (user is null) return Results.Json(new { message = "Your session user could not be resolved." }, statusCode: StatusCodes.Status403Forbidden);
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
     if (!string.Equals(existing.Status, "Pending", StringComparison.OrdinalIgnoreCase))
         return Results.Conflict(new { message = "Only pending applications can advance through review." });
-    if (existing.LoanOfficerId == user.Id) return Results.Forbid();
-    if (existing.StageAssigneeId is { } assigneeId && assigneeId != user.Id) return Results.Forbid();
+    if (existing.LoanOfficerId == user.Id)
+        return Results.Json(new { message = "The loan officer who created this application cannot approve it. Assign a different reviewer." }, statusCode: StatusCodes.Status403Forbidden);
+    if (existing.StageAssigneeId is { } assigneeId && assigneeId != user.Id)
+        return Results.Json(new { message = "This stage is assigned to another reviewer. Ask the assigned reviewer to approve it, or reassign the stage first." }, statusCode: StatusCodes.Status403Forbidden);
 
     var client = await db.Clients.AsNoTracking()
         .FirstOrDefaultAsync(c => c.Id == existing.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
@@ -3511,9 +3530,9 @@ app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContex
 app.MapPost("/api/access/loan-applications/{id:guid}/reject", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.approve", cancellationToken);
-    if (scope is null) return Results.Forbid();
+    if (scope is null) return Results.Json(new { message = "You do not have permission to reject loan applications." }, statusCode: StatusCodes.Status403Forbidden);
     var user = await users.FindByIdAsync(scope.UserId.ToString());
-    if (user is null) return Results.Forbid();
+    if (user is null) return Results.Json(new { message = "Your session user could not be resolved." }, statusCode: StatusCodes.Status403Forbidden);
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
@@ -3548,9 +3567,9 @@ app.MapPost("/api/access/loan-applications/{id:guid}/reject", async (HttpContext
 app.MapPost("/api/access/loan-applications/{id:guid}/withdraw", async (HttpContext context, Guid id, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.approve", cancellationToken);
-    if (scope is null) return Results.Forbid();
+    if (scope is null) return Results.Json(new { message = "You do not have permission to withdraw loan applications." }, statusCode: StatusCodes.Status403Forbidden);
     var user = await users.FindByIdAsync(scope.UserId.ToString());
-    if (user is null) return Results.Forbid();
+    if (user is null) return Results.Json(new { message = "Your session user could not be resolved." }, statusCode: StatusCodes.Status403Forbidden);
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     var existing = await db.LoanApplications.FirstOrDefaultAsync(a => a.Id == id && a.InstitutionId == scope.InstitutionId, cancellationToken);
     if (existing is null) return Results.NotFound();
@@ -3600,6 +3619,8 @@ app.MapPut("/api/access/loan-applications/{id:guid}/assign", async (HttpContext 
     {
         var assignee = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == input.UserId.Value && u.InstitutionId == scope.InstitutionId, cancellationToken);
         if (assignee is null) return Results.BadRequest(new { message = "User not found in this institution." });
+        if (assignee.Id == existing.LoanOfficerId)
+            return Results.BadRequest(new { message = "The loan officer who created this application cannot be assigned as its reviewer." });
         var reviewerGrants = await grants.GetGrantsAsync(assignee.Id, "loans.approve", cancellationToken);
         var reviewerScope = BranchScope.From(scope.InstitutionId, assignee.Id, reviewerGrants);
         if (!reviewerScope.Allows(clientBranch))

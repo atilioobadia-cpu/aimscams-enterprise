@@ -9,6 +9,7 @@ import ClientPreviewDialog from './ClientPreviewDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
+import { maskEmail, maskPhone } from './ui/mask';
 
 function maskNationalId(value: string): string {
   if (value.length <= 5) return value;
@@ -16,18 +17,6 @@ function maskNationalId(value: string): string {
   const suffix = value.slice(-2);
   const stars = '*'.repeat(value.length - 5);
   return `${prefix}${stars}${suffix}`;
-}
-
-function maskEmail(value: string): string {
-  const atIndex = value.indexOf('@');
-  if (atIndex < 0) return maskNationalId(value);
-  const local = value.slice(0, atIndex);
-  const domain = value.slice(atIndex);
-  if (local.length <= 5) return value;
-  const prefix = local.slice(0, 3);
-  const suffix = local.slice(-2);
-  const stars = '*'.repeat(local.length - 5);
-  return `${prefix}${stars}${suffix}${domain}`;
 }
 
 type Client = {
@@ -211,7 +200,7 @@ export default function ClientsPreview() {
                       {colVisible('Reference number') && <td>{c.referenceNo}</td>}
                       {colVisible('National ID') && <td>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</td>}
                       {colVisible('Type') && <td>{c.clientType}</td>}
-                      {colVisible('Phone number') && <td>{c.phone ?? 'N/A'}</td>}
+                      {colVisible('Phone number') && <td>{c.phone ? maskPhone(c.phone) : 'N/A'}</td>}
                       {colVisible('Email address') && <td>{c.email ? maskEmail(c.email) : 'N/A'}</td>}
                       {colVisible('Status') && <td>{c.status}</td>}
                       {colVisible('KYC status') && <td>{c.kycStatus ?? 'N/A'}</td>}

@@ -224,7 +224,9 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        show(err?.message || (action === 'approve' ? 'Failed to approve.' : 'Failed to reject.'), 'error');
+        const fallback = action === 'approve' ? 'Failed to approve.' : 'Failed to reject.';
+        const detail = err?.message || (res.status === 403 ? 'You do not have permission for this action.' : res.status === 409 ? 'This application is no longer in a state that allows this action.' : '');
+        show(detail || fallback, 'error');
         return;
       }
       await load();
@@ -485,11 +487,14 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
                     body: JSON.stringify({ userId: userId || null, userName: userId ? (users.find((u) => u.id === userId)?.fullName || users.find((u) => u.id === userId)?.email || null) : null }),
                   });
-                  if (!res.ok) throw new Error('Failed to assign.');
-                  show('Assigned.', 'success');
+                  if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err?.message || 'Failed to assign reviewer.');
+                  }
+                  show(userId ? 'Reviewer assigned.' : 'Reviewer cleared.', 'success');
                   await load();
                 } catch (err) {
-                  show(err instanceof Error ? err.message : 'Failed to assign.', 'error');
+                  show(err instanceof Error ? err.message : 'Failed to assign reviewer.', 'error');
                 }
               }} style={{ width: '100%' }}>
                 <option value="">Select user</option>
@@ -517,7 +522,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     <tr key={s}>
                       <td>{i + 1}. {s}</td>
                       <td style={{ color: done ? '#16a34a' : current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)', fontWeight: done || current ? 700 : 400 }}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
-                      <td>{current || done ? (data.loanOfficerName || 'N/A') : 'N/A'}</td>
+                      <td>{current || done ? (data.stageAssigneeName || data.loanOfficerName || 'N/A') : 'N/A'}</td>
                       <td>
                         {current && data.status.trim().toUpperCase() === 'PENDING' ? (
                           <>

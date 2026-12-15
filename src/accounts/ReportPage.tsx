@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Play, RotateCcw, TableColumnsSplit } from 'lucide-react';
+import { maskEmail, maskPhone } from '../ui/mask';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
@@ -183,9 +184,14 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     }
     if (/minorunits$/i.test(field)) {
       if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value).toLocaleString('en-US');
-      if (typeof value === 'string' && /^-?\d+$/.test(value)) return Number(value).toLocaleString('en-US');
+      if (typeof value === 'string' && /^-?\\d+$/.test(value)) return Number(value).toLocaleString('en-US');
     }
-    return String(value);
+    const text = String(value);
+    const normalizedField = field.toLowerCase();
+    const normalizedColumn = column.toLowerCase();
+    if (normalizedField.includes('email') || normalizedColumn.includes('email')) return maskEmail(text);
+    if (normalizedField === 'phone' || normalizedField.endsWith('phonenumber') || normalizedColumn.includes('phone')) return maskPhone(text);
+    return text;
   }
 
   function downloadReport() {

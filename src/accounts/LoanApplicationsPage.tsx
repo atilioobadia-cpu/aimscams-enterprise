@@ -887,7 +887,9 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     });
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      show(err?.message || (action === 'approve' ? 'Failed to approve.' : action === 'reject' ? 'Failed to reject.' : 'Failed to withdraw.'), 'error');
+      const fallback = action === 'approve' ? 'Failed to approve.' : action === 'reject' ? 'Failed to reject.' : 'Failed to withdraw.';
+      const detail = err?.message || (response.status === 403 ? 'You do not have permission for this action.' : response.status === 409 ? 'This application is no longer in a state that allows this action.' : '');
+      show(detail || fallback, 'error');
       return;
     }
     if (action === 'approve') {

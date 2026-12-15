@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, Mail, RefreshCw, Send, Wallet, RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
+import { maskEmail } from '../ui/mask';
 import { apiGet, apiRequest } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
@@ -83,7 +84,7 @@ export default function MessagesPage() {
   const { pagination, visibleRows } = usePagedRows(pageRows, tab === 'logs' ? 'Message logs' : 'Email recipients', 'records');
   const recipientOptions = [
     { value: '', label: recipients.length ? 'Select a verified member email' : 'No verified member emails available' },
-    ...recipients.map(item => ({ value: item.id, label: item.name + ' — ' + item.email })),
+    ...recipients.map(item => ({ value: item.id, label: item.name + ' — ' + maskEmail(item.email) })),
   ];
 
   function toggleColumn(column: string) {
@@ -182,12 +183,12 @@ export default function MessagesPage() {
                             const log = row;
                             value = column === 'Date' ? new Date(log.date).toLocaleString()
                               : column === 'Recipient' ? log.recipient
-                                : column === 'Email address' ? log.email ?? '—'
+                                : column === 'Email address' ? (log.email ? maskEmail(log.email) : '—')
                                   : column === 'Sending Status' ? log.sendingStatus
                                     : column === 'Message Type' ? log.messageType : log.template;
                           } else if ('name' in row) {
                             const recipient = row;
-                            value = column === 'Name' ? recipient.name : column === 'Email address' ? recipient.email : 'Verified';
+                            value = column === 'Name' ? recipient.name : column === 'Email address' ? maskEmail(recipient.email) : 'Verified';
                           }
                           return <td key={column}>{value || '—'}</td>;
                         })}
