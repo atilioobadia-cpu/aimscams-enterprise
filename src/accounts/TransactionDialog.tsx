@@ -564,6 +564,9 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     }
     templateFields(type).forEach((f) => { initial[f.key] = ''; });
     if (type === 'Loan Recovery') initial.recoveryNoticeId = '';
+    if (type === 'Disburse Loan') {
+      initial.referenceNo = `DISB-${Date.now().toString(36).toUpperCase()}`;
+    }
     return initial;
   });
 
@@ -889,13 +892,45 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                 aria-label="Search account"
                 value={formValues.selectedAccount || ''}
                 options={accountOptions}
-                onChange={(value) => updateField('selectedAccount', value)}
+                onChange={(value) => {
+                  updateField('selectedAccount', value);
+                  if (type === 'Disburse Loan' && value) {
+                    const feeTerms = loanFeeTermsByAccount[value];
+                    if (feeTerms?.approvedPrincipalMinorUnits) {
+                      const principal = feeTerms.approvedPrincipalMinorUnits;
+                      const rate = feeTerms.ratePercent ?? 0;
+                      const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+                      const net = principal - fee;
+                      updateField('amount', (net / 100).toFixed(2));
+                    }
+                  }
+                }}
                 placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
                 disabled={accountsLoading}
                 filterOnly={!accountsLoading && (accountsError !== null || accountOptions.length === 0)}
                 emptyMessage={accountsError ? 'Unavailable' : type === 'Disburse Loan' ? 'No approved, undisbursed loans available' : isLoanRepayment ? 'No open loans available' : 'No options'}
               />
             </div>
+            {type === 'Disburse Loan' && formValues.selectedAccount && (() => {
+              const terms = loanFeeTermsByAccount[formValues.selectedAccount];
+              const opt = accountOptions.find(o => o.value === formValues.selectedAccount);
+              if (!opt) return null;
+              const principal = terms?.approvedPrincipalMinorUnits ?? 0;
+              const rate = terms?.ratePercent ?? 0;
+              const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+              const net = principal - fee;
+              return (
+                <div className="client-preview-note" style={{ marginTop: '0.5rem', padding: '0.75rem', background: 'var(--color-surface-alt, #f5f5f5)', borderRadius: '0.5rem' }}>
+                  <strong>Account details</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Account:</span><span>{opt.label}</span>
+                    <span>Principal amount:</span><span>{principal > 0 ? (principal / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                    {rate > 0 && (<><span>Management fee ({rate}%):</span><span>{(fee / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span></>)}
+                    <span>Net disbursement:</span><span>{principal > 0 ? (net / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                  </div>
+                </div>
+              );
+            })()}
             {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
             {accountsError && <p className="client-preview-note" role="alert">{accountsError}</p>}
             {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">{type === 'Disburse Loan' ? 'There are no approved, undisbursed loan accounts. Create the loan account from an approved loan application first.' : isLoanRepayment ? 'No open loans are available for repayment.' : 'No accounts are available for this transaction.'}</p>}
@@ -945,7 +980,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
               <span className="client-preview-field-label">{field.label}</span>
               {field.type === 'textarea' ? (
-                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
+                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled || field.key === 'referenceNo'} required={field.required} />
               ) : field.lookup ? (
                 <SearchableSelect
                   id={`transaction-field-${field.key}`}
@@ -971,7 +1006,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
               ) : field.type === 'date' ? (
                 <DatePicker id={`transaction-field-${field.key}`} value={formValues[field.key] || ''} onChange={(value) => updateField(field.key, value)} disabled={field.disabled} />
               ) : (
-                <input type={field.type === 'number' ? 'number' : field.type === 'search' ? 'search' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
+                <input type={field.type === 'number' ? 'number' : field.type === 'search' ? 'search' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled || field.key === 'referenceNo'} required={field.required} />
               )}
             </label>
           ))}
