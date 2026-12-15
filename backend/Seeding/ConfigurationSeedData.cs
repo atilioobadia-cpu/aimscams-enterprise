@@ -22,23 +22,28 @@ public static class ConfigurationSeedData
         new(
             "ASSET FINANCING", "PROD:24,72-111", "Business Individual Loans",
             100_000m, 20_000_000m, 4, 96, "Months",
-            "Others", 2, "Others", 150),
+            "Others", 2, "Others", 150,
+            "4001", "4101", 5m),
         new(
             "EMERGENCY LOAN", "PROD:25,72-111", "Emergency Loans",
             50_000m, 10_000_000m, 1, 24, "Months",
-            "Members", 2, "Others", 150),
+            "Members", 2, "Others", 150,
+            "4002", "4101", 5m),
         new(
             "STAFF LOAN", "PROD:26,72-111", "Staff Loans",
             100_000m, 20_000_000m, 1, 24, "Months",
-            null, null, null, null),
+            null, null, null, null,
+            "4005", "4101", 5m),
         new(
             "BUSINESS LOAN", "PROD:27,72-111", "Business Individual Loans",
             500_000m, 10_000_000m, 4, 96, "Weeks",
-            "Others", 2, "Others", 150),
+            "Others", 2, "Others", 150,
+            "4004", "4101", 5m),
         new(
             "HOUSING LOAN", "PROD:28,72-111", "Housing Microfinance Loans",
             500_000m, 20_000_000m, 1, 180, "Months",
-            "Members", 2, "Others", 150)
+            "Members", 2, "Others", 150,
+            "4003", "4101", 5m)
     ];
 
     public static readonly IReadOnlyList<SeedCoaGroup> CoaGroups =
@@ -242,7 +247,10 @@ public sealed record SeedLoanProduct(
     string? Guarantors,
     int? MinimumGuarantors,
     string? CollateralType,
-    int? CollateralRatio);
+    int? CollateralRatio,
+    string? InterestIncomeLedgerCode = null,
+    string? ManagementFeeLedgerCode = null,
+    decimal? ManagementFeeRatePercent = null);
 
 public sealed record SeedCoaGroup(
     string Code,

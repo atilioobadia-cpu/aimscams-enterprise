@@ -24,9 +24,9 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
         var now = DateTimeOffset.UtcNow;
         var result = new ConfigurationSeedResult();
 
-        await SeedLoanProductsAsync(institutionId, now, result, cancellationToken);
         var groupsByCode = await SeedCoaGroupsAsync(institutionId, now, result, cancellationToken);
-        await SeedCoaLedgersAsync(institutionId, groupsByCode, now, result, cancellationToken);
+        var ledgersByCode = await SeedCoaLedgersAsync(institutionId, groupsByCode, now, result, cancellationToken);
+        await SeedLoanProductsAsync(institutionId, now, result, ledgersByCode, cancellationToken);
         await SeedCashBankAccountsAsync(institutionId, now, result, cancellationToken);
         await SeedFinancialYearsAsync(institutionId, now, result, cancellationToken);
         await SeedSavingsProductsAsync(institutionId, now, result, cancellationToken);
@@ -44,6 +44,7 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
         Guid institutionId,
         DateTimeOffset now,
         ConfigurationSeedResult result,
+        IReadOnlyDictionary<string, Guid> ledgersByCode,
         CancellationToken cancellationToken)
     {
         var existingNames = await db.LoanProducts
@@ -63,7 +64,7 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
                 continue;
             }
 
-            db.LoanProducts.Add(CreateLoanProduct(institutionId, seed, now));
+            db.LoanProducts.Add(CreateLoanProduct(institutionId, seed, now, ledgersByCode));
             result.LoanProductsCreated++;
         }
     }
@@ -71,7 +72,8 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
     private static LoanProduct CreateLoanProduct(
         Guid institutionId,
         SeedLoanProduct seed,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        IReadOnlyDictionary<string, Guid> ledgersByCode)
     {
         var product = new LoanProduct
         {
@@ -116,6 +118,21 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
             product.MinimumGuarantors = seed.MinimumGuarantors!.Value;
             product.CollateralType = seed.CollateralType!;
             product.CollateralRatio = seed.CollateralRatio!.Value;
+        }
+
+        if (seed.InterestIncomeLedgerCode is not null &&
+            ledgersByCode.TryGetValue(seed.InterestIncomeLedgerCode, out var interestLedgerId))
+        {
+            product.InterestIncomeLedgerId = interestLedgerId;
+        }
+        if (seed.ManagementFeeLedgerCode is not null &&
+            ledgersByCode.TryGetValue(seed.ManagementFeeLedgerCode, out var feeLedgerId))
+        {
+            product.ManagementFeeLedgerId = feeLedgerId;
+        }
+        if (seed.ManagementFeeRatePercent is not null)
+        {
+            product.ManagementFeeRatePercent = seed.ManagementFeeRatePercent;
         }
 
         return product;
@@ -169,13 +186,15 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
         return groupsByCode;
     }
 
-    private async Task SeedCoaLedgersAsync(
+    private async Task<Dictionary<string, Guid>> SeedCoaLedgersAsync(
         Guid institutionId,
         IReadOnlyDictionary<string, CoaGroup> groupsByCode,
         DateTimeOffset now,
         ConfigurationSeedResult result,
         CancellationToken cancellationToken)
     {
+        var ledgersByCode = new Dictionary<string, Guid>(StringComparer.Ordinal);
+
         var existingLedgers = await db.CoaLedgers
             .AsNoTracking()
             .Where(ledger => ledger.InstitutionId == institutionId)
@@ -187,6 +206,7 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
         foreach (var ledger in existingLedgers)
         {
             keys.Add((ledger.GroupId, ledger.Code, ledger.Name));
+            ledgersByCode[ledger.Code] = ledger.Id;
         }
 
         foreach (var seed in ConfigurationSeedData.CoaLedgers)
@@ -198,9 +218,10 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
                 continue;
             }
 
+            var ledgerId = Guid.NewGuid();
             db.CoaLedgers.Add(new CoaLedger
             {
-                Id = Guid.NewGuid(),
+                Id = ledgerId,
                 InstitutionId = institutionId,
                 GroupId = groupId,
                 Name = seed.Name,
@@ -209,8 +230,10 @@ public sealed class ConfigurationSeeder(EnterpriseDbContext db)
                 CreatedAt = now,
                 UpdatedAt = now
             });
+            ledgersByCode[seed.Code] = ledgerId;
             result.CoaLedgersCreated++;
         }
+        return ledgersByCode;
     }
 
     private async Task SeedCashBankAccountsAsync(
