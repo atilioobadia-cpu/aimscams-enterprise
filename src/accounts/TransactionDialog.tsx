@@ -570,7 +570,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     templateFields(type).forEach((f) => { initial[f.key] = ''; });
     if (type === 'Loan Recovery') initial.recoveryNoticeId = '';
     if (type === 'Disburse Loan') {
-      initial.referenceNo = `DISB-${Date.now().toString(36).toUpperCase()}`;
+      initial.referenceNo = String(Date.now()).slice(-10);
     }
     return initial;
   });
