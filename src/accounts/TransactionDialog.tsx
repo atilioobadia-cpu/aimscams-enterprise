@@ -642,7 +642,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       ? 'Wait while the management fee ledger is checked.'
       : postingOptionsForbidden || postingOptionsError
         ? 'The management fee ledger could not be verified. Reload posting ledgers before continuing.'
-        : selectedFeeLedger?.groupType !== 'Income'
+        : selectedFeeLedger?.groupType !== 'Income' && selectedFeeLedger?.groupType !== 'Incomes'
           ? 'The saved management fee ledger is not an active income ledger.'
           : null;
   const hasConfiguredManagementFee = managementFeeConfigurationError === null;
