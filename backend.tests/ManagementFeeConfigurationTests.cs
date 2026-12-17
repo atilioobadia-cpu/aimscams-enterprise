@@ -6,6 +6,33 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class ManagementFeeConfigurationTests
 {
+    private static Guid AddInterestLedger(EnterpriseDbContext db, Guid institution)
+    {
+        var groupId = Guid.NewGuid(); var ledgerId = Guid.NewGuid();
+        db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institution, Name = "Interest Income", GroupType = "Income", IsActive = true });
+        db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institution, GroupId = groupId, Name = "Interest Income", Code = "4001", IsActive = true });
+        return ledgerId;
+    }
+
+    private static LoanProduct ConfiguredProduct(string name, decimal? feeRate = null, Guid? feeLedgerId = null) => new()
+    {
+        Name = name,
+        MinimumLoanAmount = 100_000,
+        MaximumLoanAmount = 5_000_000,
+        TenureMin = 1,
+        TenureMax = 24,
+        TenureUnit = "Months",
+        InterestRate = 3.5m,
+        InterestRateType = "Fixed",
+        InterestRatePeriod = "Month",
+        InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+        RepaymentStrategy = "Charges, Interest and Principal",
+        ConfigureType = "Accrual",
+        AccrualInterestCalculationTerm = "On Due Date",
+        GracePeriod = 0,
+        ManagementFeeRatePercent = feeRate,
+        ManagementFeeLedgerId = feeLedgerId
+    };
     [Fact]
     public async Task Concurrent_fee_update_rejects_stale_tracked_terms()
     {
@@ -42,14 +69,13 @@ public class ManagementFeeConfigurationTests
         await using var db = new EnterpriseDbContext(options);
         var institution = Guid.NewGuid();
         var ledgerId = Guid.NewGuid();
-        var product = new LoanProduct
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institution,
-            Name = "Original",
-            ManagementFeeRatePercent = 5m,
-            ManagementFeeLedgerId = ledgerId
-        };
+        var interestLedgerId = AddInterestLedger(db, institution);
+        var product = ConfiguredProduct("Original");
+        product.Id = Guid.NewGuid();
+        product.InstitutionId = institution;
+        product.InterestIncomeLedgerId = interestLedgerId;
+        product.ManagementFeeRatePercent = 5m;
+        product.ManagementFeeLedgerId = ledgerId;
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);
@@ -68,21 +94,20 @@ public class ManagementFeeConfigurationTests
     }
 
     [Fact]
-    public async Task Legacy_product_edit_preserves_management_fee_terms()
+    public async Task Product_edit_preserves_management_fee_terms()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EnterpriseDbContext(options);
         var institution = Guid.NewGuid();
         var ledgerId = Guid.NewGuid();
-        var product = new LoanProduct
-        {
-            Id = Guid.NewGuid(),
-            InstitutionId = institution,
-            Name = "Original",
-            ManagementFeeRatePercent = 5m,
-            ManagementFeeLedgerId = ledgerId
-        };
+        var interestLedgerId = AddInterestLedger(db, institution);
+        var product = ConfiguredProduct("Original");
+        product.Id = Guid.NewGuid();
+        product.InstitutionId = institution;
+        product.InterestIncomeLedgerId = interestLedgerId;
+        product.ManagementFeeRatePercent = 5m;
+        product.ManagementFeeLedgerId = ledgerId;
         db.LoanProducts.Add(product);
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);
@@ -111,27 +136,30 @@ public class ManagementFeeConfigurationTests
         var ledger = new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = incomeGroup.Id, IsActive = true };
         db.CoaGroups.Add(incomeGroup);
         db.CoaLedgers.Add(ledger);
+        var interestLedger = new CoaLedger { Id = Guid.NewGuid(), InstitutionId = institution, GroupId = incomeGroup.Id, Name = "Interest Income", Code = "4001", IsActive = true };
+        db.CoaLedgers.Add(interestLedger);
         await db.SaveChangesAsync();
         var service = new LoanProductService(db);
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Missing ledger", ManagementFeeRatePercent = 5m }, CancellationToken.None));
+            ConfiguredProduct("Missing ledger", 5m), CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Other ledger", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = Guid.NewGuid() }, CancellationToken.None));
+            ConfiguredProduct("Other ledger", 5m, Guid.NewGuid()), CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Invalid rate", ManagementFeeRatePercent = 101m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            ConfiguredProduct("Invalid rate", 101m, ledger.Id), CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Missing rate", ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            ConfiguredProduct("Missing rate", null, ledger.Id), CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(Guid.NewGuid(), Guid.NewGuid(),
-            new LoanProduct { Name = "Wrong institution", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            ConfiguredProduct("Wrong institution", 5m, ledger.Id), CancellationToken.None));
         ledger.IsActive = false;
         await db.SaveChangesAsync();
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Inactive ledger", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None));
+            ConfiguredProduct("Inactive ledger", 5m, ledger.Id), CancellationToken.None));
         ledger.IsActive = true;
         await db.SaveChangesAsync();
-        var product = await service.CreateAsync(institution, Guid.NewGuid(),
-            new LoanProduct { Name = "Configured", ManagementFeeRatePercent = 5m, ManagementFeeLedgerId = ledger.Id }, CancellationToken.None);
+        var configured = ConfiguredProduct("Configured", 5m, ledger.Id);
+        configured.InterestIncomeLedgerId = interestLedger.Id;
+        var product = await service.CreateAsync(institution, Guid.NewGuid(), configured, CancellationToken.None);
         Assert.Equal(5m, product.ManagementFeeRatePercent);
         Assert.Equal(ledger.Id, product.ManagementFeeLedgerId);
     }

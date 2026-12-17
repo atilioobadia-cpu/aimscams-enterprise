@@ -64,11 +64,15 @@ jobs:
       - run: dotnet restore backend.integration/BootstrapIntegration.csproj --locked-mode
       - run: dotnet restore backend.reporting.integration/ReportingIntegration.csproj --locked-mode
       - run: dotnet restore backend.transaction.integration/TransactionIntegration.csproj --locked-mode
+      - run: dotnet restore backend.accrual.integration/AccrualIntegration.csproj --locked-mode
+      - run: dotnet restore backend.dashboard-default.integration/DashboardDefaultsIntegration.csproj --locked-mode
       - run: dotnet format whitespace backend/Aimscams.Enterprise.Api.csproj --verify-no-changes --no-restore
       - run: dotnet format whitespace backend.tests/Aimscams.Enterprise.Api.Tests.csproj --verify-no-changes --no-restore
       - run: dotnet format whitespace backend.integration/BootstrapIntegration.csproj --verify-no-changes --no-restore
       - run: dotnet format whitespace backend.reporting.integration/ReportingIntegration.csproj --verify-no-changes --no-restore
       - run: dotnet format whitespace backend.transaction.integration/TransactionIntegration.csproj --verify-no-changes --no-restore
+      - run: dotnet format whitespace backend.accrual.integration/AccrualIntegration.csproj --verify-no-changes --no-restore
+      - run: dotnet format whitespace backend.dashboard-default.integration/DashboardDefaultsIntegration.csproj --verify-no-changes --no-restore
       - run: dotnet test backend.tests/Aimscams.Enterprise.Api.Tests.csproj --configuration Release --no-restore
       - run: dotnet build backend.transaction.integration/TransactionIntegration.csproj --configuration Release --no-restore
       - name: Configure synthetic PostgreSQL roles
@@ -93,3 +97,16 @@ jobs:
           CI: true
           CAMS_TEST_ADMIN: Host=127.0.0.1;Port=5432;Database=aimscams_enterprise_test;Username=postgres;Password=synthetic-ci-password
         run: dotnet run --project backend.transaction.integration/TransactionIntegration.csproj --configuration Release --no-restore
+      - name: Verify accrual against PostgreSQL
+        env:
+          GITHUB_ACTIONS: true
+          CAMS_ACCRUAL_VERIFY: 1
+          CAMS_TEST_ADMIN: Host=127.0.0.1;Port=5432;Database=aimscams_enterprise_test;Username=postgres;Password=synthetic-ci-password
+        run: dotnet run --project backend.accrual.integration/AccrualIntegration.csproj --configuration Release --no-restore
+      - name: Verify dashboard defaults against PostgreSQL
+        env:
+          CI: true
+          GITHUB_ACTIONS: true
+          CAMS_DASHBOARD_DEFAULTS_CI: 1
+          CAMS_DASHBOARD_DEFAULTS_TEST_DB: Host=127.0.0.1;Port=5432;Database=aimscams_enterprise_test;Username=postgres;Password=synthetic-ci-password
+        run: dotnet run --project backend.dashboard-default.integration/DashboardDefaultsIntegration.csproj --configuration Release --no-restore

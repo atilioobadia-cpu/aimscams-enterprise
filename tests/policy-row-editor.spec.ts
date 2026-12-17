@@ -10,7 +10,7 @@ const policy = {
   status: 'Approved',
   content: {
     accountingSetting: [
-      { accountType: 'Loan portfolio', accounts: 'SIM GL 0001', type: 'Debit' },
+      { accountType: 'Loan Portfolio Account', accounts: 'SIM GL 0001', type: 'Debit' },
     ],
   },
 };
@@ -32,9 +32,10 @@ test('policy row lookups stay typeable when unavailable and show keyboard focus'
   const dialog = page.getByRole('dialog', { name: 'Edit Credit Product Policy' });
   await dialog.getByRole('tab', { name: 'Accounting Setting' }).click();
 
-  const accountType = dialog.getByRole('textbox', { name: 'Account Type, row 1' });
+  const accountType = dialog.getByRole('combobox', { name: 'Account Type, row 1' });
   const accounts = dialog.getByRole('combobox', { name: 'Accounts, row 1' });
   await expect(accountType).toBeVisible();
+  await expect(accountType).toHaveValue('Loan Portfolio Account');
   await expect(accounts).toBeVisible();
   await expect(accounts).not.toBeDisabled();
   await expect(accounts).toHaveValue('SIM GL 0001');

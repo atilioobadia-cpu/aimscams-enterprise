@@ -38,6 +38,71 @@ public class LoanScheduleCalculatorTests
         Assert.Equal(expectedDates, schedule.Select(item => item.DueDate));
     }
 
+    [Theory]
+    [InlineData("0.01", 2, 1L)]
+    [InlineData("0.015", 2, 2L)]
+    [InlineData("0.015", 3, 2L)]
+    [InlineData("0.03", 2, 3L)]
+    public void Build_schedule_conserves_rounded_repayment_charge_across_installments(
+        string chargeAmount, int installmentCount, long expectedTotalMinorUnits)
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = installmentCount,
+            TenureUnit = "Weeks",
+            InterestRate = 0m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+            Charges =
+            [
+                new LoanAccountCharge
+                {
+                    PaymentMode = "Payment Upon Loan Repayment",
+                    ChargeFeeType = "Fixed",
+                    Value = decimal.Parse(chargeAmount, System.Globalization.CultureInfo.InvariantCulture)
+                }
+            ]
+        };
+
+        var schedule = LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 10_000);
+
+        Assert.Equal(expectedTotalMinorUnits, schedule.Sum(item => item.ChargesDueMinorUnits));
+        var quotient = expectedTotalMinorUnits / installmentCount;
+        var remainder = expectedTotalMinorUnits % installmentCount;
+        Assert.Equal(
+            Enumerable.Range(0, installmentCount).Select(index => quotient + (index < remainder ? 1 : 0)),
+            schedule.Select(item => item.ChargesDueMinorUnits));
+    }
+
+    [Fact]
+    public void Build_schedule_rounds_combined_repayment_charges_once_before_distribution()
+    {
+        var loan = new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = Guid.NewGuid(),
+            Tenure = 3,
+            TenureUnit = "Weeks",
+            InterestRate = 0m,
+            InterestRateType = "Fixed",
+            InterestRatePeriod = "Month",
+            InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+            Charges =
+            [
+                new LoanAccountCharge { PaymentMode = "Payment Upon Loan Repayment", ChargeFeeType = "Fixed", Value = 0.004m },
+                new LoanAccountCharge { PaymentMode = "Payment Upon Loan Repayment", ChargeFeeType = "Fixed", Value = 0.004m }
+            ]
+        };
+
+        var schedule = LoanScheduleCalculator.BuildSchedule(loan, new DateOnly(2026, 1, 1), 10_000);
+
+        Assert.Equal(1, schedule.Sum(item => item.ChargesDueMinorUnits));
+        Assert.Equal([1L, 0L, 0L], schedule.Select(item => item.ChargesDueMinorUnits));
+    }
+
     [Fact]
     public void Build_schedule_rejects_unsupported_product_terms()
     {
@@ -335,6 +400,109 @@ public class LoanScheduleCalculatorTests
         Assert.Equal(expectedPrincipal, result.Principal);
         Assert.Equal(expectedInterest, result.Interest);
         Assert.Equal(50, result.Principal + result.Interest);
+    }
+
+    [Fact]
+    public void Allocate_repayment_pays_due_then_next_future_installment_and_returns_only_the_excess()
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new() { Sequence = 1, DueDate = dueDate, PrincipalDueMinorUnits = 70, InterestDueMinorUnits = 30 },
+            new() { Sequence = 2, DueDate = dueDate.AddDays(7), PrincipalDueMinorUnits = 80, InterestDueMinorUnits = 20 },
+            new() { Sequence = 3, DueDate = dueDate.AddDays(14), PrincipalDueMinorUnits = 90, InterestDueMinorUnits = 10 }
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment(
+            installments, "Principal, Interest", 170, dueDate,
+            advancePaymentStrategy: "Next Installment",
+            advancePaymentsAdjustment: "Adjust Next Installment");
+
+        Assert.Equal(140, result.Principal);
+        Assert.Equal(30, result.Interest);
+        Assert.Equal(0, result.Charges);
+        Assert.Equal(0, result.Penalties);
+        Assert.Equal(0, result.Excess);
+    }
+
+    [Fact]
+    public void Allocate_repayment_allocates_to_last_future_installment_when_product_adjustment_says_last()
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new() { Sequence = 1, DueDate = dueDate.AddDays(-7), PrincipalDueMinorUnits = 10 },
+            new() { Sequence = 2, DueDate = dueDate.AddDays(7), PrincipalDueMinorUnits = 20 },
+            new() { Sequence = 3, DueDate = dueDate.AddDays(14), PrincipalDueMinorUnits = 30 }
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment(
+            installments, "Principal", 20, dueDate,
+            advancePaymentStrategy: "Last Installment",
+            advancePaymentsAdjustment: "Adjust Last Installment");
+
+        Assert.Equal(20, result.Principal);
+        Assert.Equal(0, result.Excess);
+    }
+
+    [Fact]
+    public void Allocate_repayment_returns_amount_above_total_schedule_as_excess()
+    {
+        var dueDate = new DateOnly(2026, 1, 8);
+        var installments = new List<LoanScheduleInstallment>
+        {
+            new() { Sequence = 1, DueDate = dueDate, PrincipalDueMinorUnits = 70, InterestDueMinorUnits = 30 },
+            new() { Sequence = 2, DueDate = dueDate.AddDays(7), PrincipalDueMinorUnits = 80, InterestDueMinorUnits = 20 }
+        };
+
+        var result = LoanScheduleCalculator.AllocateRepayment(
+            installments, "Principal, Interest", 220, dueDate,
+            advancePaymentStrategy: "Next Installment",
+            advancePaymentsAdjustment: "Adjust Next Installment");
+
+        Assert.Equal(150, result.Principal);
+        Assert.Equal(50, result.Interest);
+        Assert.Equal(20, result.Excess);
+    }
+
+    [Fact]
+    public void Repayment_requires_an_outstanding_schedule()
+    {
+        Assert.False(LoanScheduleCalculator.HasOutstandingScheduledBalance([]));
+        Assert.False(LoanScheduleCalculator.HasOutstandingScheduledBalance([
+            new LoanScheduleInstallment
+            {
+                PrincipalDueMinorUnits = 100,
+                PrincipalPaidMinorUnits = 100,
+                InterestDueMinorUnits = 20,
+                InterestPaidMinorUnits = 20
+            }
+        ]));
+        Assert.True(LoanScheduleCalculator.HasOutstandingScheduledBalance([
+            new LoanScheduleInstallment { PrincipalDueMinorUnits = 100, PrincipalPaidMinorUnits = 99 }
+        ]));
+    }
+
+    [Fact]
+    public void Loan_is_not_settled_until_all_schedule_components_and_interest_balances_are_cleared()
+    {
+        var schedule = new LoanScheduleInstallment
+        {
+            PrincipalDueMinorUnits = 100,
+            PrincipalPaidMinorUnits = 100,
+            InterestDueMinorUnits = 20,
+            InterestPaidMinorUnits = 20,
+            ChargesDueMinorUnits = 5,
+            ChargesPaidMinorUnits = 5,
+            PenaltiesDueMinorUnits = 3,
+            PenaltiesPaidMinorUnits = 3
+        };
+
+        Assert.True(LoanScheduleCalculator.IsFullySettled([schedule], 0, 0));
+        Assert.False(LoanScheduleCalculator.IsFullySettled([schedule], 1, 0));
+        Assert.False(LoanScheduleCalculator.IsFullySettled([schedule], 0, 1));
+        schedule.PenaltiesPaidMinorUnits--;
+        Assert.False(LoanScheduleCalculator.IsFullySettled([schedule], 0, 0));
     }
 
     [Fact]

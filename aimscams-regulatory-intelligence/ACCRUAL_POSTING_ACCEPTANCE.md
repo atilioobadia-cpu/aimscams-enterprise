@@ -138,3 +138,44 @@ It deliberately does **not** create a journal. The source comment states that le
 2. Use the manual `ACCRUE_INTEREST` transaction path with Finance-approved ledgers.
 3. Do not produce interest-income or receivable figures from automated accruals without a posted journal.
 4. Run loan-accrual reconciliation and explain any subsidiary/GL variance before month-end close.
+
+
+## Source status correction (2026-12-13)
+
+The implementation in the tracked checkout has advanced since this acceptance report was written. The statements above that the scheduler only logs a tick, and that no end-to-end manual accrual scenario exists, are historical and no longer describe current source:
+
+- `InterestAccrualSchedulerHostedService` now executes a scheduled institution pass, uses a PostgreSQL advisory lock, catches up missed runs, retries failures and records per-run history. It remains off by default and runs only for institutions with enabled posting settings.
+- `AutomatedInterestAccrualService` now validates institution-configured debit/credit ledgers and service identity, then atomically posts the scheduled accrual transaction, balanced journal, ledger balances and loan accrued-interest balance. Duplicate source references prevent re-posting the same loan/date.
+- The existing isolated `Synthetic_weekly_loan_can_be_disbursed_quoted_and_repaid_end_to_end` integration test includes manual `ACCRUE_INTEREST` creation, submission, separate-checker approval and reconciliation. The 2026-12-13 Phase 3 focused run passed 62 tests across accrual workflow, schedule calculation, saved-product schedule regressions and that end-to-end path.
+- A newly covered effective-date guard blocks automated accrual when the requested as-of date is earlier than `AccrualPostingSettings.EffectiveFrom`; it records a blocked run and changes no balances or journals.
+- These are source and isolated-test findings only. The development API and database were not available for this pass, so actual settings, applied migration history, live journal/subledger agreement and scheduler process state remain unverified. The scheduler must stay disabled until the approved runtime configuration is verified.
+
+The original findings ACC-01 through ACC-04 should therefore be re-evaluated against current deployed code and settings before being treated as open or closed operationally; this correction does not assert that the current local database has the settings or migrations applied.
+
+## 8. Current implementation and development-runtime evidence (2026-12-13)
+
+This section supersedes earlier source-status statements in this document where they conflict with the current tracked code and runtime inspection.
+
+### 8.1 Current source behavior
+
+- `AutomatedInterestAccrualService` validates the institution's saved settings, including effective date, currency, active asset/income ledgers, and the service actor. Missing or invalid settings block the run without changing loan or ledger balances.
+- For each eligible loan, accrual posting creates the posted financial transaction, balanced journal entry and lines, updates the loan accrued-interest subledger and ledger balances, and records an audit event within the per-loan database transaction. A deterministic source reference prevents duplicate posting for the same loan and as-of date.
+- `InterestAccrualSchedulerHostedService` implements local-time daily scheduling, missed-run catch-up, per-institution PostgreSQL advisory locking, retry behavior, and run history. It remains disabled by default and requires both scheduler configuration and enabled institution posting settings.
+- Manual `ACCRUE_INTEREST` transactions continue through the normal maker-checker transaction flow with operator-selected approved ledgers. The accounting settings UI is implemented in `src/settings/AccrualSettingsPage.tsx`.
+- Focused service and schedule tests exist in `AccrualWorkflowTests`, `LoanScheduleCalculatorTests`, and `LoanProductScheduleRegressionTests`. The synthetic end-to-end test is isolated test evidence and is not evidence of live institution postings.
+
+### 8.2 Read-only runtime verification
+
+- The running API returned healthy on port 5042 and the frontend returned HTTP 200 on port 5174.
+- The API process's own active database configuration and PostgreSQL connection identified `aimscams_enterprise_dev` on PostgreSQL port 55441.
+- The database has applied `20261205164823_AddAccrualPostingSettings`, `20261210123850_RestoreLoanServicingSchema`, and `20261211132510_PersistRepaymentSuspendedInterestAllocation`.
+- Five active loan products are saved. Each uses fixed reducing-balance equal installments, a 3.5 monthly interest rate, and `On Due Date` accrual. Business Loan uses weekly tenure; the other four use monthly tenure. `RecalculateInterestOnRepayment` is false on all five products, so repayment recalculation remains correctly off unless a saved product setting is changed.
+- The development COA contains active ledger 1505 Interest Receivable and product-specific income ledgers 4001 through 4005.
+- The live database currently has zero `AccrualPostingSettings`, zero loan accounts, zero persisted schedule installments, and zero accrual runs. The scheduler's effective `Enabled` value is false because no enabling override is configured and its source default is false.
+- The authenticated dashboard shows zero members and TZS 0 outstanding loan principal. The /settings/accrual page loads and shows no debit ledger, credit ledger, service actor, or effective date; Enabled is false and run history is empty. No Loan Details schedule can be opened because the database has no loan accounts.
+
+### 8.3 Current gate
+
+The Phase 3 calculation, schedule, persistence, accrual, idempotency, and scheduler implementation is present in source. The development database has the servicing migrations and real saved product terms. The operational gate remains open because there is no persisted accrual configuration or loan schedule to exercise. The signed-in dashboard and accrual settings UI are now verified. No synthetic business data or configuration was created, and no database records were changed.
+
+The existing accepted ledger policy requires actual approved selections; the product-specific income ledgers observed above are not interchangeable defaults. Do not enable scheduler posting until the institution's accrual posting configuration is saved through the settings flow and an existing loan can be verified end to end.

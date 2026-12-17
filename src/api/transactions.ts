@@ -43,6 +43,7 @@ export type LoanPostingInput = {
   penaltiesMinorUnits: number;
   managementFeeMinorUnits: number;
   recoveryNoticeId?: string;
+  disbursementDetailId?: string;
 };
 
 export type LoanRepaymentQuote = {
@@ -53,6 +54,7 @@ export type LoanRepaymentQuote = {
   chargesMinorUnits: number;
   penaltiesMinorUnits: number;
   valueDate: string;
+  overpaymentMinorUnits: number;
 };
 
 export type CreateTransactionRequest = {

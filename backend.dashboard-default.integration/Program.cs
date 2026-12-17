@@ -5,20 +5,27 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
-if (Environment.GetEnvironmentVariable("CI") == "true" ||
-    Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+var isGitHubActions = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+var allowIsolatedCiTarget = isGitHubActions &&
+    Environment.GetEnvironmentVariable("CAMS_DASHBOARD_DEFAULTS_CI") == "1";
+if ((Environment.GetEnvironmentVariable("CI") == "true" || isGitHubActions) && !allowIsolatedCiTarget)
 {
-    throw new InvalidOperationException("This harness is restricted to the explicitly named local disposable database.");
+    throw new InvalidOperationException("CI execution requires the explicit isolated database opt-in.");
 }
 
 var connectionString = Environment.GetEnvironmentVariable("CAMS_DASHBOARD_DEFAULTS_TEST_DB")
     ?? throw new InvalidOperationException("CAMS_DASHBOARD_DEFAULTS_TEST_DB is required.");
 var administrator = new NpgsqlConnectionStringBuilder(connectionString);
-if ((administrator.Host != "127.0.0.1" && administrator.Host != "localhost") ||
-    administrator.Port != 55441 || administrator.Database != "aimscams_enterprise_dev" ||
-    administrator.Username != "postgres")
+var isLocalDisposableDatabase = (administrator.Host == "127.0.0.1" || administrator.Host == "localhost") &&
+    administrator.Port == 55441 && administrator.Database == "aimscams_enterprise_dev" &&
+    administrator.Username == "postgres";
+var isIsolatedGitHubActionsDatabase = allowIsolatedCiTarget &&
+    (administrator.Host == "127.0.0.1" || administrator.Host == "localhost") &&
+    administrator.Port == 5432 && administrator.Database == "aimscams_enterprise_test" &&
+    administrator.Username == "postgres";
+if (!isLocalDisposableDatabase && !isIsolatedGitHubActionsDatabase)
 {
-    throw new InvalidOperationException("Only the local disposable AIMSCAMS development database on port 55441 is accepted.");
+    throw new InvalidOperationException("Only the local disposable development database or explicitly opted-in GitHub Actions test database is accepted.");
 }
 
 var schema = "dashboard_defaults_check_" + Guid.NewGuid().ToString("N");

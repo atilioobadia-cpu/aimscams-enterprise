@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
+import { apiGet } from '../api/client';
 import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -223,11 +224,24 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        show(err?.message || (action === 'approve' ? 'Failed to approve.' : 'Failed to reject.'), 'error');
+        const fallback = action === 'approve' ? 'Failed to approve.' : 'Failed to reject.';
+        const detail = err?.message || (res.status === 403 ? 'You do not have permission for this action.' : res.status === 409 ? 'This application is no longer in a state that allows this action.' : '');
+        show(detail || fallback, 'error');
         return;
       }
-      show(action === 'approve' ? 'Application approved.' : 'Application rejected.', 'success');
       await load();
+      if (action === 'approve') {
+        try {
+          const refreshed = await apiGet<LoanApplicationDetailView>("/api/access/loan-applications/" + applicationId);
+          show(refreshed.status.trim().toUpperCase() === 'APPROVED'
+            ? (refreshed.linkedLoanAccountId ? 'Application approved and loan account created.' : 'Application approved.')
+            : 'Review stage approved. Application moved to ' + refreshed.stage + '.', 'success');
+        } catch {
+          show('Review stage approved. Refresh the application to see its new stage.', 'success');
+        }
+      } else {
+        show('Application rejected.', 'success');
+      }
     } catch (err) {
       show(err instanceof Error ? err.message : 'Failed to update application.', 'error');
     }
@@ -473,11 +487,14 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
                     body: JSON.stringify({ userId: userId || null, userName: userId ? (users.find((u) => u.id === userId)?.fullName || users.find((u) => u.id === userId)?.email || null) : null }),
                   });
-                  if (!res.ok) throw new Error('Failed to assign.');
-                  show('Assigned.', 'success');
+                  if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err?.message || 'Failed to assign reviewer.');
+                  }
+                  show(userId ? 'Reviewer assigned.' : 'Reviewer cleared.', 'success');
                   await load();
                 } catch (err) {
-                  show(err instanceof Error ? err.message : 'Failed to assign.', 'error');
+                  show(err instanceof Error ? err.message : 'Failed to assign reviewer.', 'error');
                 }
               }} style={{ width: '100%' }}>
                 <option value="">Select user</option>
@@ -505,7 +522,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     <tr key={s}>
                       <td>{i + 1}. {s}</td>
                       <td style={{ color: done ? '#16a34a' : current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)', fontWeight: done || current ? 700 : 400 }}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
-                      <td>{current || done ? (data.loanOfficerName || 'N/A') : 'N/A'}</td>
+                      <td>{current || done ? (data.stageAssigneeName || data.loanOfficerName || 'N/A') : 'N/A'}</td>
                       <td>
                         {current && data.status.trim().toUpperCase() === 'PENDING' ? (
                           <>
@@ -552,7 +569,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                                     { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
                                     { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
                                   ]} />
-                                : <span style={{ color: 'var(--color-text-muted)' }}>No stored file</span>}
+                                : <span style={{ color: 'var(--color-text-muted)' }}>Profile reference only</span>}
                             </td>
                           </tr>
                         ))}
@@ -850,7 +867,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                               { ariaLabel: 'View', label: 'View', onSelect: () => void viewDocument(d.id) },
                               { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadDocument(d.id, d.fileName ?? '') },
                             ]} />
-                          : <span style={{ color: 'var(--color-text-muted)' }}>No stored file</span>}
+                          : <span style={{ color: 'var(--color-text-muted)' }}>Profile reference only</span>}
                       </td>
                     </tr>
                   ))}

@@ -209,6 +209,7 @@ test.describe('System workspace coverage', () => {
     await expect(groupDialog).not.toBeVisible();
     await expect.poll(() => groupPosts.length).toBe(1);
     expect(groupPosts[0]).toMatchObject({ name: 'Synthetic liabilities', code: '2000', groupType: 'Liability', parentGroupId: null, sortOrder: 0 });
+    await page.getByRole('button', { name: 'Expand Liabilities and Owners Equity' }).click();
     await expect(page.getByText('Synthetic liabilities', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Add ledger' }).click();
@@ -228,6 +229,7 @@ test.describe('System workspace coverage', () => {
     await expect.poll(() => ledgerPosts.length).toBe(1);
     expect(ledgerPosts[0]).toMatchObject({ name: 'Synthetic new ledger', code: 'GL-900', groupId: 'group-liabilities', openingBalanceMinorUnits: null, openingBalanceDc: 'Credit' });
 
+    await page.getByRole('button', { name: 'Expand Liabilities and Owners Equity' }).click();
     await page.getByRole('button', { name: 'Expand Synthetic liabilities' }).click();
     await expect(page.getByRole('button', { name: 'Open statement for Synthetic new ledger' })).toBeVisible();
 
@@ -241,6 +243,7 @@ test.describe('System workspace coverage', () => {
     await expect.poll(() => ledgerPuts.length).toBe(1);
     expect(ledgerPuts[0].id).toBe('ledger-900');
     expect(ledgerPuts[0].body).toMatchObject({ name: 'Synthetic edited ledger', code: 'GL-900', groupId: 'group-liabilities', openingBalanceMinorUnits: null, openingBalanceDc: 'Credit' });
+    await page.getByRole('button', { name: 'Expand Liabilities and Owners Equity' }).click();
     await page.getByRole('button', { name: 'Expand Synthetic liabilities' }).click();
     await expect(page.getByRole('button', { name: 'Open statement for Synthetic edited ledger' })).toBeVisible();
   });

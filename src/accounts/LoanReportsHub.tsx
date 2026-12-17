@@ -20,6 +20,7 @@ const reports = [
   { title: 'Loan Outstanding Report', route: '/reports/loan/LoanOutstanding' },
   { title: 'Loan Repayment Report', route: '/reports/loan/LoanRepayment' },
   { title: 'Loan Repayment Schedule Report', route: '/reports/loan/LoanRepaymentSchedule' },
+  { title: 'Member Churn Report', route: '/reports/loan/MemberChurn' },
   { title: 'Paid Off Loans Report', route: '/reports/loan/PaidOffLoans' },
   { title: 'Pending Loan Applications', route: '/reports/loan/PendingLoanApplications' },
   { title: 'Portfolio Risk Report', route: '/reports/loan/PortfolioRisk' },

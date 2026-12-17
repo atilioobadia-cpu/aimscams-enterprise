@@ -85,7 +85,7 @@ public static class LoanScheduleCalculator
             var principal = i == dueDates.Count - 1
                 ? remainingPrincipal
                 : Math.Min(remainingPrincipal, decimal.ToInt64(paymentMinor) - interest);
-            var chargesPerInstallment = CalculateRepaymentChargesPerInstallment(loan, principalMinorUnits, dueDates.Count);
+            var chargesPerInstallment = CalculateRepaymentChargeForInstallment(loan, principalMinorUnits, dueDates.Count, i);
             if (principal <= 0) throw new InvalidOperationException("The product terms do not produce a positive principal installment.");
             result.Add(new LoanScheduleInstallment
             {
@@ -231,16 +231,41 @@ public static class LoanScheduleCalculator
             : normalized;
     }
 
-    public static (long Principal, long Interest, long Charges, long Penalties) AllocateRepayment(
+    public static bool HasOutstandingScheduledBalance(IReadOnlyCollection<LoanScheduleInstallment> installments) =>
+        installments.Count > 0 && installments.Any(item =>
+            item.PrincipalDueMinorUnits > item.PrincipalPaidMinorUnits ||
+            item.InterestDueMinorUnits > item.InterestPaidMinorUnits ||
+            item.ChargesDueMinorUnits > item.ChargesPaidMinorUnits ||
+            item.PenaltiesDueMinorUnits > item.PenaltiesPaidMinorUnits);
+
+    public static bool IsFullySettled(
+        IReadOnlyCollection<LoanScheduleInstallment> installments,
+        long accruedInterestMinorUnits,
+        long suspendedInterestMinorUnits) =>
+        installments.Count > 0 &&
+        accruedInterestMinorUnits == 0 && suspendedInterestMinorUnits == 0 &&
+        installments.All(item =>
+            item.PrincipalPaidMinorUnits >= item.PrincipalDueMinorUnits &&
+            item.InterestPaidMinorUnits >= item.InterestDueMinorUnits &&
+            item.ChargesPaidMinorUnits >= item.ChargesDueMinorUnits &&
+            item.PenaltiesPaidMinorUnits >= item.PenaltiesDueMinorUnits);
+
+    public static (long Principal, long Interest, long Charges, long Penalties, long Excess) AllocateRepayment(
         IReadOnlyList<LoanScheduleInstallment> installments,
         string repaymentStrategy,
         long amountMinorUnits,
-        DateOnly valueDate)
+        DateOnly valueDate,
+        string? advancePaymentStrategy = null,
+        string advancePaymentsAdjustment = "Adjust Next Installment")
     {
         if (amountMinorUnits <= 0) throw new ArgumentOutOfRangeException(nameof(amountMinorUnits));
-        var due = installments.Where(item => item.DueDate <= valueDate)
-            .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToList();
-        if (due.Count == 0) throw new InvalidOperationException("No installment is due on the selected repayment date.");
+
+        // "No Adjustment" keeps scheduled demand unchanged; the receipt is still allocated
+        // against a future installment and its paid amount is recorded.
+        var ordered = OrderRepaymentInstallments(
+            installments, valueDate, advancePaymentStrategy, advancePaymentsAdjustment);
+        if (ordered.Count == 0)
+            return (0, 0, 0, 0, amountMinorUnits);
 
         var remaining = amountMinorUnits;
         long principalPaid = 0;
@@ -248,45 +273,71 @@ public static class LoanScheduleCalculator
         long chargesPaid = 0;
         long penaltiesPaid = 0;
         var order = ParseRepaymentStrategy(repaymentStrategy);
-        foreach (var installment in due)
+        foreach (var installment in ordered)
         {
             foreach (var component in order)
             {
                 if (component == LoanRepaymentComponent.Interest)
                 {
-                    var outstanding = installment.InterestDueMinorUnits - installment.InterestPaidMinorUnits;
+                    var outstanding = Math.Max(0, installment.InterestDueMinorUnits - installment.InterestPaidMinorUnits);
                     var applied = Math.Min(remaining, outstanding);
-                    interestPaid += applied;
+                    interestPaid = checked(interestPaid + applied);
                     remaining -= applied;
                 }
                 else if (component == LoanRepaymentComponent.Principal)
                 {
-                    var outstanding = installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits;
+                    var outstanding = Math.Max(0, installment.PrincipalDueMinorUnits - installment.PrincipalPaidMinorUnits);
                     var applied = Math.Min(remaining, outstanding);
-                    principalPaid += applied;
+                    principalPaid = checked(principalPaid + applied);
                     remaining -= applied;
                 }
                 else if (component == LoanRepaymentComponent.Charges)
                 {
-                    var outstanding = installment.ChargesDueMinorUnits - installment.ChargesPaidMinorUnits;
+                    var outstanding = Math.Max(0, installment.ChargesDueMinorUnits - installment.ChargesPaidMinorUnits);
                     var applied = Math.Min(remaining, outstanding);
-                    chargesPaid += applied;
+                    chargesPaid = checked(chargesPaid + applied);
                     remaining -= applied;
                 }
                 else if (component == LoanRepaymentComponent.Penalties)
                 {
-                    var outstanding = installment.PenaltiesDueMinorUnits - installment.PenaltiesPaidMinorUnits;
+                    var outstanding = Math.Max(0, installment.PenaltiesDueMinorUnits - installment.PenaltiesPaidMinorUnits);
                     var applied = Math.Min(remaining, outstanding);
-                    penaltiesPaid += applied;
+                    penaltiesPaid = checked(penaltiesPaid + applied);
                     remaining -= applied;
                 }
                 if (remaining == 0) break;
             }
             if (remaining == 0) break;
         }
-        if (remaining != 0)
-            throw new InvalidOperationException("The repayment exceeds the amount currently due; process an approved refund or settlement flow first.");
-        return (principalPaid, interestPaid, chargesPaid, penaltiesPaid);
+
+        return (principalPaid, interestPaid, chargesPaid, penaltiesPaid, remaining);
+    }
+
+    public static IReadOnlyList<LoanScheduleInstallment> OrderRepaymentInstallments(
+        IReadOnlyList<LoanScheduleInstallment> installments,
+        DateOnly valueDate,
+        string? advancePaymentStrategy,
+        string advancePaymentsAdjustment)
+    {
+        var normalizedStrategy = new string((advancePaymentStrategy ?? string.Empty)
+            .Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        var normalizedAdjustment = new string((advancePaymentsAdjustment ?? string.Empty)
+            .Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        if (normalizedStrategy.Length > 0 &&
+            normalizedStrategy is not ("NEXTINSTALLMENT" or "LASTINSTALLMENT"))
+            throw new InvalidOperationException("The saved advance payment strategy is not supported.");
+        if (normalizedAdjustment is not ("ADJUSTNEXTINSTALLMENT" or "ADJUSTLASTINSTALLMENT" or "NOADJUSTMENT"))
+            throw new InvalidOperationException("The saved advance payments adjustment is not supported.");
+
+        var due = installments.Where(item => item.DueDate <= valueDate)
+            .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence);
+        var future = installments.Where(item => item.DueDate > valueDate);
+        var lastFirst = normalizedStrategy == "LASTINSTALLMENT" ||
+            (normalizedStrategy.Length == 0 && normalizedAdjustment == "ADJUSTLASTINSTALLMENT");
+        return due.Concat(lastFirst
+                ? future.OrderByDescending(item => item.DueDate).ThenByDescending(item => item.Sequence)
+                : future.OrderBy(item => item.DueDate).ThenBy(item => item.Sequence))
+            .ToList();
     }
 
     public static void ReverseRepaymentAllocation(
@@ -296,7 +347,9 @@ public static class LoanScheduleCalculator
         long interestMinorUnits,
         long chargesMinorUnits,
         long penaltiesMinorUnits,
-        DateOnly valueDate)
+        DateOnly valueDate,
+        string? advancePaymentStrategy = null,
+        string advancePaymentsAdjustment = "Adjust Next Installment")
     {
         if (principalMinorUnits < 0 || interestMinorUnits < 0 || chargesMinorUnits < 0 || penaltiesMinorUnits < 0)
             throw new ArgumentOutOfRangeException(nameof(principalMinorUnits), "Reversed repayment components cannot be negative.");
@@ -309,10 +362,8 @@ public static class LoanScheduleCalculator
             [LoanRepaymentComponent.Penalties] = penaltiesMinorUnits
         };
         var reverseOrder = ParseRepaymentStrategy(repaymentStrategy).Reverse().ToList();
-        var installmentsInReverse = installments
-            .Where(item => item.DueDate <= valueDate)
-            .OrderByDescending(item => item.DueDate)
-            .ThenByDescending(item => item.Sequence);
+        var installmentsInReverse = OrderRepaymentInstallments(
+            installments.ToList(), valueDate, advancePaymentStrategy, advancePaymentsAdjustment).Reverse();
 
         foreach (var installment in installmentsInReverse)
         {
@@ -378,9 +429,13 @@ public static class LoanScheduleCalculator
             throw new InvalidOperationException("The saved repayment strategy has no components.");
         return order;
     }
-    private static long CalculateRepaymentChargesPerInstallment(LoanAccount loan, long principalMinorUnits, int installmentCount)
+    private static long CalculateRepaymentChargeForInstallment(
+        LoanAccount loan, long principalMinorUnits, int installmentCount, int installmentIndex)
     {
         if (installmentCount <= 0) return 0;
+        if (installmentIndex < 0 || installmentIndex >= installmentCount)
+            throw new ArgumentOutOfRangeException(nameof(installmentIndex));
+
         var totalCharges = 0m;
         foreach (var charge in loan.Charges)
         {
@@ -391,6 +446,9 @@ public static class LoanScheduleCalculator
                 : charge.Value * 100m;
             totalCharges += chargeAmount;
         }
-        return decimal.ToInt64(decimal.Round(totalCharges / installmentCount, 0, MidpointRounding.AwayFromZero));
+
+        var roundedTotal = decimal.ToInt64(decimal.Round(totalCharges, 0, MidpointRounding.AwayFromZero));
+        var baseInstallmentAmount = Math.DivRem(roundedTotal, installmentCount, out var remainder);
+        return baseInstallmentAmount + (installmentIndex < remainder ? 1 : 0);
     }
 }

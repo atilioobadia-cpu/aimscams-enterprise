@@ -29,6 +29,7 @@ public class OrganisationSettingsEndpointTests
             db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
             db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
             db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.organisation.view" });
+            db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "settings.organisation.edit" });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -52,11 +53,26 @@ public class OrganisationSettingsEndpointTests
             kycStatus = 0,
         });
         Assert.Equal(HttpStatusCode.OK, putResponse.StatusCode);
+        Assert.DoesNotContain("mpin", await putResponse.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        // Legacy credential-like data remains in the model for compatibility,
+        // but is neither editable through this endpoint nor returned to clients.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var stored = await db.OrganisationSettings.SingleAsync();
+            stored.Mpin = "legacy-sensitive-value";
+            await db.SaveChangesAsync();
+        }
 
         // Read back
         var readResponse = await client.GetAsync("/api/settings/account");
         Assert.Equal(HttpStatusCode.OK, readResponse.StatusCode);
-        var settings = await readResponse.Content.ReadFromJsonAsync<OrganisationSettings>();
+        var readJson = await readResponse.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("mpin", readJson, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("legacy-sensitive-value", readJson, StringComparison.Ordinal);
+        var settings = System.Text.Json.JsonSerializer.Deserialize<OrganisationSettings>(readJson,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(settings);
         Assert.Equal("Mafanikio Finance Services Limited", settings!.Name);
         Assert.Equal("P.O. Box 14129, Dar es Salaam", settings.Address);
@@ -79,6 +95,36 @@ public class OrganisationSettingsEndpointTests
 
         var response = await client.GetAsync("/api/settings/account");
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task View_only_user_cannot_update_organisation_settings()
+    {
+        var userId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var role = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "TEST" });
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
+            db.RoleAccessGrants.Add(new RoleAccessGrant
+            {
+                Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution,
+                InstitutionWide = true, Permission = "settings.organisation.view"
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var response = await client.PutAsJsonAsync("/api/settings/account", new { name = "Unauthorized update" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        using var verifyScope = app.Services.CreateScope();
+        Assert.Empty(await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>()
+            .OrganisationSettings.ToListAsync());
     }
 
     private static WebApplicationFactory<Program> CreateApp(string database) =>

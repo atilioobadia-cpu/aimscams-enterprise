@@ -265,7 +265,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton>
           <ActionButton type="submit" form="savings-product-form" icon={<Save />} className="button-primary" disabled={!canSave}>
-            {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
+            {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}
           </ActionButton>
         </>
       }

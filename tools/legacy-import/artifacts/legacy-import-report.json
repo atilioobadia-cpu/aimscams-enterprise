@@ -1,0 +1,310 @@
+{
+  "GeneratedAt": "2026-12-16T13:43:24.6767299+00:00",
+  "SourceDatabase": "aimscams_dev (evidence only; no connection made)",
+  "TargetDatabase": "aimscams_enterprise_dev (evidence only; no connection made)",
+  "ExpectedTargetDatabase": "aimscams_enterprise_dev",
+  "SourceCounts": {
+    "Clients": 1,
+    "LoanApplications": 2,
+    "LoanAccounts": 2,
+    "Transactions": 15,
+    "JournalEntries": 21,
+    "JournalLines": 53,
+    "LoanScheduleInstallments": 24,
+    "ClientKycDocuments": 1,
+    "LoanApplicationDocuments": 1,
+    "AuditEvents": 154,
+    "LoanProducts": 5,
+    "CoaLedgers": 137,
+    "Branches": 1,
+    "BranchScheduleDays": 7,
+    "MembershipPolicies": 2,
+    "FeePenalties": 2
+  },
+  "TargetBusinessCounts": {},
+  "TargetConfigurationCounts": {},
+  "SourceTableNamesFound": [],
+  "Evidence": {
+    "SourceSessionTimezone": "Africa/Nairobi",
+    "OrganisationTimezone": "Africa/Dar_es_Salaam",
+    "UtcOffset": "UTC\u002B03",
+    "Branch": {
+      "Code": "MWZ",
+      "IsDefault": true,
+      "IsOpen": true,
+      "NumberOfEmployees": 12
+    },
+    "WeeklySchedule": [
+      {
+        "Day": 1,
+        "Label": "Monday",
+        "OpensAt": "08:00",
+        "ClosesAt": "17:00",
+        "IsOpen": true
+      },
+      {
+        "Day": 2,
+        "Label": "Tuesday",
+        "OpensAt": "08:00",
+        "ClosesAt": "17:00",
+        "IsOpen": true
+      },
+      {
+        "Day": 3,
+        "Label": "Wednesday",
+        "OpensAt": "08:00",
+        "ClosesAt": "17:00",
+        "IsOpen": true
+      },
+      {
+        "Day": 4,
+        "Label": "Thursday",
+        "OpensAt": "08:00",
+        "ClosesAt": "17:00",
+        "IsOpen": true
+      },
+      {
+        "Day": 5,
+        "Label": "Friday",
+        "OpensAt": "08:00",
+        "ClosesAt": "17:00",
+        "IsOpen": true
+      },
+      {
+        "Day": 6,
+        "Label": "Saturday",
+        "OpensAt": "08:00",
+        "ClosesAt": "13:00",
+        "IsOpen": true
+      },
+      {
+        "Day": 7,
+        "Label": "Sunday",
+        "OpensAt": null,
+        "ClosesAt": null,
+        "IsOpen": false
+      }
+    ],
+    "ProductCount": 5,
+    "GeneralLedgerCount": 137,
+    "PostableLedgerCount": 94,
+    "JournalPostableCodes": [
+      "1002",
+      "1010",
+      "1201",
+      "1205",
+      "4001",
+      "4101"
+    ],
+    "ExactTargetLedgerCodes": [
+      "1002",
+      "1201",
+      "1205",
+      "4001",
+      "4101"
+    ],
+    "GroupOnlyFixtureCodes": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "1000"
+    ],
+    "TargetCurrentFeeInterestCodes": [
+      "4001",
+      "4002",
+      "4003",
+      "4004",
+      "4005"
+    ],
+    "ExactProductLoan": "Loan 000001 maps by source product FK to STAFF LOAN.",
+    "NullProductLoanMapping": "Loan 000002 and its application map to current ASSET FINANCING, inferred from 1201/4001 journal evidence.",
+    "PenaltyDisposition": "Keep global 50bp LOAN_PENALTY and income code 4104 unmapped; cadence and receivable debit are undefined.",
+    "SchedulePaidAmountDisposition": "Reconstruct FIFO from posted journal principal/interest splits; fail if schedule or loan balances do not reconcile.",
+    "TargetBaseline": "Target starts with 0 branches, 0 membership policies, 0 OrganisationSettings, 0 product charges, 0 PenaltyPostingSettings, 5 products, 38 COA groups and 94 ledgers. Existing product/fee/interest mappings are immutable.",
+    "TransactionStatusEvidence": "15 transactions: 14 APPROVED/POSTED and 1 SUBMITTED/FAILED without a journal; approvedByUserId is NULL on posted source transactions.",
+    "ScheduleStatusEvidence": "24 source schedule rows all have PaidMinor=0; one PAID and two PARTIAL status values are not trusted as paid amount evidence.",
+    "JournalImportDisposition": "Import 14 transaction-linked posted journals and 5 additional postable non-transaction journals with deterministic historical transaction wrappers; exclude the exact net-zero opening fixture/reversal pair.",
+    "ManagementFeeBehavior": "Observed aimscams-source/apps/api/src/transactions/transactions.service.ts hardcodes disbursement feeMinor = principalMinor * 500 / 10000 (5%); fallback income lookup uses active LOAN MANAGEMENT FEE. Historical 0bp product setting is contradicted by observed runtime behavior and journal evidence.",
+    "PenaltyBehavior": "Observed repayment flow posts penaltyMinor, but the service contains no assignment/calculation for penaltyMinor. The 50bp global config is not active in this observed transaction path; keep target auto-penalty disabled because cadence and debit receivable mapping are undefined.",
+    "OpeningPairIdsStatus": "Opening fixture aaa66dc0-f4af-4366-bea5-7e82f0fab6c1 and exact reversal 137ebf2f-e79c-465f-9be1-99692a7dfb44 are listed separately in the exception report.",
+    "PerLoanReconciliationStatus": "Per-loan aggregate totals are included and principal equations pass; per-installment FIFO allocation still requires row-level schedule data."
+  },
+  "Mappings": [
+    {
+      "Entity": "Branch",
+      "SourceId": "85e85e8c-aca6-411c-9fba-e3d389e5876b",
+      "TargetId": "c5a63917-2808-768d-cdc1-6d8d862cd8d6",
+      "Status": "planned",
+      "Details": "Default, open MWZ branch; import seven weekly hours."
+    },
+    {
+      "Entity": "LoanAccount",
+      "SourceId": "000001",
+      "TargetId": "",
+      "Status": "exact",
+      "Details": "Source product FK maps to current STAFF LOAN."
+    },
+    {
+      "Entity": "LoanAccount",
+      "SourceId": "000002",
+      "TargetId": "",
+      "Status": "inferred",
+      "Details": "Map to current ASSET FINANCING from 1201 and 4001 journal evidence."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "1002",
+      "TargetId": "1002",
+      "Status": "exact",
+      "Details": "Target ledger code match."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "1201",
+      "TargetId": "1201",
+      "Status": "exact",
+      "Details": "Target ledger code match."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "1205",
+      "TargetId": "1205",
+      "Status": "exact",
+      "Details": "Target ledger code match."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "4001",
+      "TargetId": "4001",
+      "Status": "exact",
+      "Details": "Historical lines map by source code; target product configuration remains unchanged."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "4101",
+      "TargetId": "4101",
+      "Status": "exact",
+      "Details": "Target ledger code match."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "1010",
+      "TargetId": "",
+      "Status": "conditional",
+      "Details": "Create inactive historical ledger only if a retained line uses it; never map to 1011/1012."
+    },
+    {
+      "Entity": "JournalLedger",
+      "SourceId": "3409",
+      "TargetId": "",
+      "Status": "unmapped unused",
+      "Details": "Zero journal lines; target has two 3401 entries."
+    }
+  ],
+  "Blockers": [
+    "Aggregate per-loan reconciliation is verified, but exact FIFO paid allocations across the 24 individual schedule rows have not been computed from source rows.",
+    "The offline report did not re-read row-level foreign keys, journal balances, ledger-code use, or current target product mappings from either database."
+  ],
+  "Exceptions": [
+    {
+      "Status": "inferred",
+      "Message": "Null-product loan maps to ASSET FINANCING from 1201 and 4001 journal evidence.",
+      "SourceId": null
+    },
+    {
+      "Status": "conflicting",
+      "Message": "Historical STAFF LOAN repayment uses 4001; target current mapping remains 4005.",
+      "SourceId": null
+    },
+    {
+      "Status": "conflicting",
+      "Message": "Legacy product config is 0bp, but observed transactions.service.ts hardcodes 5% disbursement fee; journals confirm 3,500,000 minor units per 70,000,000 principal. Keep target 5% configuration unchanged.",
+      "SourceId": null
+    },
+    {
+      "Status": "unmapped",
+      "Message": "Legacy LOAN_PENALTY is 50bp with income 4104, but observed repayment code does not calculate/assign penaltyMinor; cadence and receivable debit remain undefined, so target auto-penalty stays disabled.",
+      "SourceId": null
+    },
+    {
+      "Status": "excluded",
+      "Message": "Opening fixture journal; exclude with its exact reversal and do not import either operationally.",
+      "SourceId": "aaa66dc0-f4af-4366-bea5-7e82f0fab6c1"
+    },
+    {
+      "Status": "excluded",
+      "Message": "Exact reversal of opening fixture; exclude with its original and do not import either operationally.",
+      "SourceId": "137ebf2f-e79c-465f-9be1-99692a7dfb44"
+    },
+    {
+      "Status": "unmapped unused",
+      "Message": "GL 3409 has no journal lines. Target has two 3401 entries; neither target row is changed to mimic 3409.",
+      "SourceId": null
+    },
+    {
+      "Status": "conditional mapping",
+      "Message": "Create inactive historical ledger 1010 only if a retained journal line needs it; never map to 1011 or 1012.",
+      "SourceId": null
+    },
+    {
+      "Status": "verified",
+      "Message": "Session timezone Africa/Nairobi and organisation timezone Africa/Dar_es_Salaam are both UTC\u002B03 for this dataset.",
+      "SourceId": null
+    },
+    {
+      "Status": "verified",
+      "Message": "All 24 source schedule rows have PaidMinor=0; posted principal/interest splits are the approved basis for FIFO reconstruction.",
+      "SourceId": null
+    },
+    {
+      "Status": "verified",
+      "Message": "Approved posted transactions have NULL approvedByUserId; keep target checker null.",
+      "SourceId": null
+    },
+    {
+      "Status": "verified",
+      "Message": "One Bank Statement PDF KYC item is 937,628 bytes; preserve metadata in Client.ProfileJson and copy to linked application evidence.",
+      "SourceId": null
+    },
+    {
+      "Status": "not imported",
+      "Message": "154 legacy audit events are retained in source; details are not imported.",
+      "SourceId": null
+    }
+  ],
+  "LoanReconciliations": [
+    {
+      "LoanNumber": "000001",
+      "SourceLoanId": "f5678826-339e-4a31-b749-615df584a5f8",
+      "ProductMapping": "STAFF LOAN",
+      "PrincipalMinorUnits": 70000000,
+      "OutstandingPrincipalMinorUnits": 60412400,
+      "JournalPrincipalCreditsMinorUnits": 9587600,
+      "JournalInterestCreditsMinorUnits": 12578428,
+      "HistoricalFeeCreditsMinorUnits": 3500000,
+      "SchedulePrincipalDueMinorUnits": 70000000,
+      "ScheduleInterestDueMinorUnits": 16926517,
+      "PrincipalReconciles": true,
+      "InterestCreditsFitSchedule": true,
+      "ScheduleInterestRemainingMinorUnits": 4348089
+    },
+    {
+      "LoanNumber": "000002",
+      "SourceLoanId": "2a4809b0-fb8d-47e6-9ff9-ef639b13f32c",
+      "ProductMapping": "ASSET FINANCING (inferred from 1201 / 4001)",
+      "PrincipalMinorUnits": 70000000,
+      "OutstandingPrincipalMinorUnits": 65206124,
+      "JournalPrincipalCreditsMinorUnits": 4793876,
+      "JournalInterestCreditsMinorUnits": 2522438,
+      "HistoricalFeeCreditsMinorUnits": 3500000,
+      "SchedulePrincipalDueMinorUnits": 70000000,
+      "ScheduleInterestDueMinorUnits": 16926517,
+      "PrincipalReconciles": true,
+      "InterestCreditsFitSchedule": true,
+      "ScheduleInterestRemainingMinorUnits": 14404079
+    }
+  ],
+  "HasBlockers": true
+}

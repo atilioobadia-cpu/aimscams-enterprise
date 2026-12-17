@@ -35,7 +35,6 @@ public sealed class OrganisationSettingsService(EnterpriseDbContext db)
         if (input.Stage is not null) settings.Stage = input.Stage.Value;
         if (input.KycStatus is not null) settings.KycStatus = input.KycStatus.Value;
         if (input.WakandiId is not null) settings.WakandiId = input.WakandiId;
-        if (input.Mpin is not null) settings.Mpin = input.Mpin;
         if (input.PreferredSavingProductId is not null) settings.PreferredSavingProductId = input.PreferredSavingProductId;
         await db.SaveChangesAsync(cancellationToken);
         return (settings, null);
@@ -54,5 +53,4 @@ public sealed record UpdateOrganisationSettingsRequest(
     int? Stage,
     int? KycStatus,
     string? WakandiId,
-    string? Mpin,
     Guid? PreferredSavingProductId);

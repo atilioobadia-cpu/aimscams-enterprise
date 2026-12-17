@@ -93,6 +93,7 @@ public class CatalogAndSavingsEndpointTests
         var institutionId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
         var ledgerId = Guid.NewGuid();
+        var interestLedgerId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         using (var scope = app.Services.CreateScope())
         {
@@ -100,12 +101,25 @@ public class CatalogAndSavingsEndpointTests
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             db.CoaGroups.Add(new CoaGroup { Id = groupId, InstitutionId = institutionId, GroupType = "Income" });
             db.CoaLedgers.Add(new CoaLedger { Id = ledgerId, InstitutionId = institutionId, GroupId = groupId });
+            db.CoaLedgers.Add(new CoaLedger { Id = interestLedgerId, InstitutionId = institutionId, GroupId = groupId, Name = "Interest Income", Code = "4001", IsActive = true });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
         var response = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new { name = "Configured product", managementFeeRatePercent = 5m, managementFeeLedgerId = ledgerId });
+            new
+            {
+                name = "Configured product",
+                minimumLoanAmount = 0m,
+                maximumLoanAmount = 100000m,
+                tenureMin = 1,
+                tenureMax = 12,
+                tenureUnit = "Months",
+                interestRatePeriod = "Month",
+                managementFeeRatePercent = 5m,
+                managementFeeLedgerId = ledgerId,
+                interestIncomeLedgerId = interestLedgerId
+            });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var product = await response.Content.ReadFromJsonAsync<LoanProduct>();
         Assert.NotNull(product);
@@ -195,6 +209,7 @@ public class CatalogAndSavingsEndpointTests
                 Id = productId,
                 InstitutionId = institutionId,
                 Name = "Synthetic product",
+                InterestRatePeriod = "Month",
                 Charges = [new LoanProductCharge { Id = chargeId, ChargeName = "Existing fee", Value = 5 }]
             });
             await db.SaveChangesAsync();
@@ -209,7 +224,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/loan-products",
             new { name = "Invalid product", charges = new[] { new { chargeName = "Fee", value = -1 } } })).StatusCode);
         var invalidStrategy = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new { name = "Invalid strategy", repaymentStrategy = "Charges, Interest and Principle" });
+            new { name = "Invalid strategy", minimumLoanAmount = 100000, maximumLoanAmount = 5000000, tenureMin = 1, tenureMax = 24, tenureUnit = "Months", interestRate = 3.5m, interestRateType = "Fixed", interestRatePeriod = "Month", interestRateCalculationMethod = "Reducing Balance With Equal Installment", repaymentStrategy = "Charges, Interest and Principle" });
         Assert.Equal(HttpStatusCode.BadRequest, invalidStrategy.StatusCode);
         Assert.Contains("unsupported component", await invalidStrategy.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         using var verify = app.Services.CreateScope();
@@ -234,6 +249,7 @@ public class CatalogAndSavingsEndpointTests
                 Id = productId,
                 InstitutionId = institutionId,
                 Name = "Synthetic product",
+                InterestRatePeriod = "Month",
                 Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Synthetic fee", Value = 5 }]
             });
             await db.SaveChangesAsync();
@@ -256,6 +272,8 @@ public class CatalogAndSavingsEndpointTests
         var institutionId = Guid.NewGuid();
         var productId = Guid.NewGuid();
         var otherProductId = Guid.NewGuid();
+        var incomeGroupId = Guid.NewGuid();
+        var incomeLedgerId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         using (var scope = app.Services.CreateScope())
         {
@@ -264,6 +282,14 @@ public class CatalogAndSavingsEndpointTests
             db.LoanProducts.AddRange(
                 new LoanProduct { Id = productId, InstitutionId = institutionId, Name = "Synthetic product" },
                 new LoanProduct { Id = otherProductId, InstitutionId = Guid.NewGuid(), Name = "Other institution" });
+            db.CoaGroups.Add(new Aimscams.Enterprise.Api.Accounting.CoaGroup
+            {
+                Id = incomeGroupId, InstitutionId = institutionId, Name = "Income", Code = "4", GroupType = "Income", IsActive = true
+            });
+            db.CoaLedgers.Add(new Aimscams.Enterprise.Api.Accounting.CoaLedger
+            {
+                Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Name = "Fee income", Code = "4101", IsActive = true
+            });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -278,7 +304,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/settings/charges",
             new { loanProductId = productId, chargeName = "Synthetic fee", chargeFeeType = " " })).StatusCode);
         var created = await client.PostAsJsonAsync("/api/settings/charges",
-            new { loanProductId = productId, chargeName = "Synthetic fee" });
+            new { loanProductId = productId, chargeName = "Synthetic fee", incomeLedgerId });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         using var verifyScope = app.Services.CreateScope();
         var saved = await verifyScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>().LoanProductCharges.SingleAsync();
@@ -506,18 +532,34 @@ public class CatalogAndSavingsEndpointTests
     [Fact]
     public async Task Registered_client_flows_through_loan_application_approval_and_supported_reports()
     {
-        var userId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var approverId = Guid.NewGuid();
+        var alternateApproverId = Guid.NewGuid();
+        var nonReviewerId = Guid.NewGuid();
+        var outOfBranchViewerId = Guid.NewGuid();
         var institutionId = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
         Guid policyId;
         Guid productId;
+        var branchId = Guid.NewGuid();
         using (var scope = app.Services.CreateScope())
         {
-            await SeedUser(scope, userId, institutionId,
-                "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve", "dashboard.members.view");
+            await SeedUser(scope, creatorId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "loans.edit", "loans.approve", "dashboard.members.view");
+            await SeedUser(scope, approverId, institutionId,
+                "loans.view", "loans.approve");
+            await SeedUser(scope, alternateApproverId, institutionId,
+                "loans.view", "loans.approve");
+            await SeedBranchScopedUser(scope, nonReviewerId, institutionId, branchId, "loans.view", "loans.edit");
+            await SeedBranchScopedUser(scope, outOfBranchViewerId, institutionId, Guid.NewGuid(), "loans.view");
             policyId = await SeedMembershipPolicy(scope, institutionId);
-            productId = Guid.NewGuid();
             var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Branches.Add(new Branch { Id = branchId, InstitutionId = institutionId, Name = "Test branch", Code = "TEST", IsActive = true });
+            var incomeGroupId = Guid.NewGuid();
+            var interestIncomeLedgerId = Guid.NewGuid();
+            db.CoaGroups.Add(new CoaGroup { Id = incomeGroupId, InstitutionId = institutionId, Name = "Interest Income", Code = "40", GroupType = "Income" });
+            db.CoaLedgers.Add(new CoaLedger { Id = interestIncomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Code = "4001", Name = "Interest Income on Asset Loan", IsActive = true });
+            productId = Guid.NewGuid();
             db.LoanProducts.Add(new LoanProduct
             {
                 Id = productId,
@@ -531,19 +573,21 @@ public class CatalogAndSavingsEndpointTests
                 TenureUnit = "Months",
                 InterestRate = 3.5m,
                 InterestRatePeriod = "Month",
+                InterestIncomeLedgerId = interestIncomeLedgerId,
                 InterestRateType = "Fixed",
                 RepaymentStrategy = "Charges, Interest and Principal",
             });
             await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+        client.DefaultRequestHeaders.Add("X-Test-User", creatorId.ToString());
 
         var registration = await client.PostAsJsonAsync("/api/clients", new Client
         {
             ReferenceNo = "FLOW-CLIENT-001",
             FullName = "Synthetic workflow client",
             MembershipPolicyId = policyId,
+            BranchId = branchId,
         });
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         var member = await registration.Content.ReadFromJsonAsync<Client>();
@@ -557,26 +601,111 @@ public class CatalogAndSavingsEndpointTests
             ClientId = member.Id,
             MemberName = member.FullName,
             ProductId = productId,
-            ProductName = "Synthetic workflow product",
+            ProductName = "Forged product name",
+            MemberNo = "FORGED-MEMBER",
+            LoanOfficerId = approverId,
+            LoanOfficerName = "Forged maker",
+            Status = "Approved",
+            Stage = "Approved",
             PrincipalAmount = 100_000,
             Tenure = 6,
-            InterestRate = 3.5m,
+            InterestRate = 99m,
             InterestRatePeriod = "Month",
+            InterestCalculationMethod = "Unsupported",
+            GracePeriod = 99,
         });
-        Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
+        Assert.True(applicationResponse.StatusCode == HttpStatusCode.Created, await applicationResponse.Content.ReadAsStringAsync());
         var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
         Assert.NotNull(application);
         Assert.Equal(institutionId, application.InstitutionId);
+        Assert.Equal(creatorId, application.LoanOfficerId);
+        Assert.Equal(member.FullName, application.MemberName);
+        Assert.Equal(member.MemberNo, application.MemberNo);
+        Assert.Equal("Synthetic workflow product", application.ProductName);
+        Assert.Equal(3.5m, application.InterestRate);
+        Assert.Equal(0, application.GracePeriod);
+        Assert.Equal("Pending", application.Status);
+        Assert.Equal("KYC & Documentation", application.Stage);
 
+        var tamperedUpdate = await client.PutAsJsonAsync($"/api/access/loan-applications/{application.Id}", new LoanApplication
+        {
+            ClientId = member.Id,
+            ProductId = productId,
+            PrincipalAmount = 100_000,
+            Tenure = 6,
+            TenurePeriod = "Months",
+            Status = "Approved",
+            Stage = "Approved",
+            LoanOfficerId = approverId,
+            LoanOfficerName = "Forged maker",
+        });
+        Assert.Equal(HttpStatusCode.OK, tamperedUpdate.StatusCode);
+        var afterTamperedUpdate = await tamperedUpdate.Content.ReadFromJsonAsync<LoanApplication>();
+        Assert.NotNull(afterTamperedUpdate);
+        Assert.Equal(creatorId, afterTamperedUpdate.LoanOfficerId);
+        Assert.Equal("Pending", afterTamperedUpdate.Status);
+        Assert.Equal("KYC & Documentation", afterTamperedUpdate.Stage);
+
+        using var outOfBranchViewer = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        outOfBranchViewer.DefaultRequestHeaders.Add("X-Test-User", outOfBranchViewerId.ToString());
+        var restrictedDocuments = await outOfBranchViewer.GetAsync($"/api/access/loan-applications/{application.Id}/documents");
+        Assert.Equal(HttpStatusCode.Forbidden, restrictedDocuments.StatusCode);
+
+        var invalidAssignment = await client.PutAsJsonAsync($"/api/access/loan-applications/{application.Id}/assign", new
+        {
+            userId = nonReviewerId,
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidAssignment.StatusCode);
+
+        var assignment = await client.PutAsJsonAsync($"/api/access/loan-applications/{application.Id}/assign", new
+        {
+            userId = approverId,
+            userName = "Client supplied display name",
+        });
+        Assert.Equal(HttpStatusCode.NoContent, assignment.StatusCode);
+
+        var selfApproval = await client.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+        Assert.Equal(HttpStatusCode.Forbidden, selfApproval.StatusCode);
+        var afterSelfApproval = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
+        Assert.NotNull(afterSelfApproval);
+        Assert.Equal("Pending", afterSelfApproval.Status);
+        Assert.Equal("KYC & Documentation", afterSelfApproval.Stage);
+
+        using var alternateApproverClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        alternateApproverClient.DefaultRequestHeaders.Add("X-Test-User", alternateApproverId.ToString());
+        var wrongChecker = await alternateApproverClient.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+        Assert.Equal(HttpStatusCode.Forbidden, wrongChecker.StatusCode);
+
+        using var approverClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        approverClient.DefaultRequestHeaders.Add("X-Test-User", approverId.ToString());
         for (var stage = 0; stage < 4; stage += 1)
         {
-            var stageApproval = await client.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+            var stageApproval = await approverClient.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
             Assert.Equal(HttpStatusCode.NoContent, stageApproval.StatusCode);
         }
         var savedApplication = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
         Assert.NotNull(savedApplication);
         Assert.Equal("Approved", savedApplication.Status);
         Assert.NotNull(savedApplication.LinkedLoanAccountId);
+        var repeatedApproval = await approverClient.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+        Assert.Equal(HttpStatusCode.Conflict, repeatedApproval.StatusCode);
+        var stageHistory = await approverClient.GetFromJsonAsync<List<LoanApplicationStageHistory>>(
+            $"/api/access/loan-applications/{application.Id}/stage-history");
+        Assert.NotNull(stageHistory);
+        Assert.Equal(5, stageHistory.Count);
+        Assert.Equal(1, stageHistory.Count(entry => entry.Decision == "Assigned"));
+        Assert.Equal(4, stageHistory.Count(entry => entry.Decision == "Approved"));
+        var lateAssignment = await client.PutAsJsonAsync($"/api/access/loan-applications/{application.Id}/assign", new
+        {
+            userId = approverId,
+        });
+        Assert.Equal(HttpStatusCode.Conflict, lateAssignment.StatusCode);
+        var lateDocument = await client.PostAsJsonAsync($"/api/access/loan-applications/{application.Id}/documents",
+            new LoanApplicationDocument { DocumentType = "Approval evidence", FileName = "late.txt" });
+        Assert.Equal(HttpStatusCode.Forbidden, lateDocument.StatusCode);
+        var postDecisionNote = await client.PostAsJsonAsync($"/api/access/loan-applications/{application.Id}/notes",
+            new LoanApplicationNote { Note = "Post-decision audit note" });
+        Assert.Equal(HttpStatusCode.Created, postDecisionNote.StatusCode);
 
         var loanCreation = await client.PostAsync(
             $"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
@@ -981,16 +1110,33 @@ public class CatalogAndSavingsEndpointTests
         var userId = Guid.NewGuid();
         var institution = Guid.NewGuid();
         await using var app = CreateApp(Guid.NewGuid().ToString());
+        var interestGroupId = Guid.NewGuid();
+        var interestLedgerId = Guid.NewGuid();
         using (var scope = app.Services.CreateScope())
         {
             await SeedUser(scope, userId, institution,
                 "settings.product.view", "settings.product.create", "settings.product.edit");
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.CoaGroups.Add(new CoaGroup { Id = interestGroupId, InstitutionId = institution, Name = "Interest Income", GroupType = "Income", IsActive = true });
+            db.CoaLedgers.Add(new CoaLedger { Id = interestLedgerId, InstitutionId = institution, GroupId = interestGroupId, Name = "Interest Income", Code = "4001", IsActive = true });
+            await db.SaveChangesAsync();
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
         var loanResponse = await client.PostAsJsonAsync("/api/settings/loan-products",
-            new LoanProduct { Name = "Synthetic loan", LoanType = "Group" });
+            new LoanProduct
+            {
+                Name = "Synthetic loan",
+                LoanType = "Group",
+                MinimumLoanAmount = 0m,
+                MaximumLoanAmount = 100000m,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRatePeriod = "Month",
+                InterestIncomeLedgerId = interestLedgerId
+            });
         var savingsResponse = await client.PostAsJsonAsync("/api/settings/savings-products",
             new SavingsProduct
             {
@@ -1559,4 +1705,305 @@ public class CatalogAndSavingsEndpointTests
         Assert.DoesNotContain(clients, item => item.Id == deniedGroupId);
         Assert.DoesNotContain(clients, item => item.Id == otherGroupId);
     }
+
+    [Fact]
+    public async Task Loan_application_withdraw_returns_no_content_and_blocks_repeat()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        Guid productId;
+        var branchId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve");
+            policyId = await SeedMembershipPolicy(scope, institutionId);
+            productId = Guid.NewGuid();
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Branches.Add(new Branch { Id = branchId, InstitutionId = institutionId, Name = "Test branch", Code = "TEST", IsActive = true });
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic withdraw product",
+                Status = "Active",
+                MinimumLoanAmount = 50_000,
+                MaximumLoanAmount = 500_000,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRate = 3.5m,
+                InterestRatePeriod = "Month",
+                InterestRateType = "Fixed",
+                RepaymentStrategy = "Charges, Interest and Principal",
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var registration = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = branchId,
+            ReferenceNo = "WD-CLIENT-001",
+            FullName = "Synthetic withdraw client",
+            MembershipPolicyId = policyId,
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var member = await registration.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(member);
+
+        var kycApproval = await client.PostAsync($"/api/clients/{member.Id}/kyc/approve", content: null);
+        Assert.Equal(HttpStatusCode.OK, kycApproval.StatusCode);
+
+        var applicationResponse = await client.PostAsJsonAsync("/api/access/loan-applications", new LoanApplication
+        {
+            ClientId = member.Id,
+            MemberName = member.FullName,
+            ProductId = productId,
+            ProductName = "Synthetic withdraw product",
+            PrincipalAmount = 100_000,
+            Tenure = 6,
+            InterestRate = 3.5m,
+            InterestRatePeriod = "Month",
+        });
+        Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
+        var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
+        Assert.NotNull(application);
+
+        var withdrawResponse = await client.PostAsync($"/api/access/loan-applications/{application.Id}/withdraw", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, withdrawResponse.StatusCode);
+
+        var saved = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
+        Assert.NotNull(saved);
+        Assert.Equal("Withdrawn", saved.Status);
+        Assert.Equal("Withdrawn", saved.Stage);
+
+        var repeatWithdraw = await client.PostAsync($"/api/access/loan-applications/{application.Id}/withdraw", content: null);
+        Assert.Equal(HttpStatusCode.Conflict, repeatWithdraw.StatusCode);
+
+        var rejectAfterWithdraw = await client.PostAsync($"/api/access/loan-applications/{application.Id}/reject", content: null);
+        Assert.Equal(HttpStatusCode.Conflict, rejectAfterWithdraw.StatusCode);
+    }
+
+    [Fact]
+    public async Task Loan_application_reject_returns_no_content_and_blocks_repeat()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        Guid productId;
+        var branchId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "loans.approve");
+            policyId = await SeedMembershipPolicy(scope, institutionId);
+            productId = Guid.NewGuid();
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Branches.Add(new Branch { Id = branchId, InstitutionId = institutionId, Name = "Test branch", Code = "TEST", IsActive = true });
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic reject product",
+                Status = "Active",
+                MinimumLoanAmount = 50_000,
+                MaximumLoanAmount = 500_000,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRate = 3.5m,
+                InterestRatePeriod = "Month",
+                InterestRateType = "Fixed",
+                RepaymentStrategy = "Charges, Interest and Principal",
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var registration = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = branchId,
+            ReferenceNo = "RJ-CLIENT-001",
+            FullName = "Synthetic reject client",
+            MembershipPolicyId = policyId,
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var member = await registration.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(member);
+
+        var kycApproval = await client.PostAsync($"/api/clients/{member.Id}/kyc/approve", content: null);
+        Assert.Equal(HttpStatusCode.OK, kycApproval.StatusCode);
+
+        var applicationResponse = await client.PostAsJsonAsync("/api/access/loan-applications", new LoanApplication
+        {
+            ClientId = member.Id,
+            MemberName = member.FullName,
+            ProductId = productId,
+            ProductName = "Synthetic reject product",
+            PrincipalAmount = 100_000,
+            Tenure = 6,
+            InterestRate = 3.5m,
+            InterestRatePeriod = "Month",
+        });
+        Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
+        var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
+        Assert.NotNull(application);
+
+        var rejectResponse = await client.PostAsync($"/api/access/loan-applications/{application.Id}/reject", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, rejectResponse.StatusCode);
+
+        var saved = await client.GetFromJsonAsync<LoanApplication>($"/api/access/loan-applications/{application.Id}");
+        Assert.NotNull(saved);
+        Assert.Equal("Rejected", saved.Status);
+        Assert.Equal("Rejected", saved.Stage);
+
+        var repeatReject = await client.PostAsync($"/api/access/loan-applications/{application.Id}/reject", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, repeatReject.StatusCode);
+    }
+
+    [Fact]
+    public async Task Loan_application_cross_institution_returns_not_found()
+    {
+        var userId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        var otherInstitutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, userId, institutionId, "loans.view", "loans.approve");
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var otherAppId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.LoanApplications.Add(new LoanApplication
+            {
+                Id = otherAppId,
+                InstitutionId = otherInstitutionId,
+                ClientId = Guid.NewGuid(),
+                ProductId = Guid.NewGuid(),
+                LoanOfficerId = Guid.NewGuid(),
+                MemberName = "Other institution member",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var getResponse = await client.GetAsync($"/api/access/loan-applications/{otherAppId}");
+        Assert.Equal(HttpStatusCode.NotFound, getResponse.StatusCode);
+
+        var withdrawResponse = await client.PostAsync($"/api/access/loan-applications/{otherAppId}/withdraw", content: null);
+        Assert.Equal(HttpStatusCode.NotFound, withdrawResponse.StatusCode);
+
+        var rejectResponse = await client.PostAsync($"/api/access/loan-applications/{otherAppId}/reject", content: null);
+        Assert.Equal(HttpStatusCode.NotFound, rejectResponse.StatusCode);
+    }
+
+
+    
+
+
+    [Fact]
+    public async Task Loan_application_duplicate_conversion_returns_existing_account()
+    {
+        var creatorId = Guid.NewGuid();
+        var approverId = Guid.NewGuid();
+        var institutionId = Guid.NewGuid();
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        Guid policyId;
+        Guid productId;
+        var branchId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            await SeedUser(scope, creatorId, institutionId,
+                "clients.view", "clients.edit", "loans.view", "loans.create", "dashboard.members.view");
+            await SeedUser(scope, approverId, institutionId,
+                "loans.view", "loans.approve");
+            policyId = await SeedMembershipPolicy(scope, institutionId);
+            productId = Guid.NewGuid();
+            var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            db.Branches.Add(new Branch { Id = branchId, InstitutionId = institutionId, Name = "Test branch", Code = "TEST", IsActive = true });
+            var incomeGroupId = Guid.NewGuid();
+            var incomeLedgerId = Guid.NewGuid();
+            db.CoaGroups.Add(new CoaGroup { Id = incomeGroupId, InstitutionId = institutionId, Name = "Interest Income", Code = "40", GroupType = "Income" });
+            db.CoaLedgers.Add(new CoaLedger { Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Code = "4001", Name = "Interest Income", IsActive = true });
+            db.LoanProducts.Add(new LoanProduct
+            {
+                Id = productId,
+                InstitutionId = institutionId,
+                Name = "Synthetic dup product",
+                Status = "Active",
+                MinimumLoanAmount = 50_000,
+                MaximumLoanAmount = 500_000,
+                TenureMin = 1,
+                TenureMax = 12,
+                TenureUnit = "Months",
+                InterestRate = 3.5m,
+                InterestRatePeriod = "Month",
+                InterestIncomeLedgerId = incomeLedgerId,
+                InterestRateType = "Fixed",
+                RepaymentStrategy = "Charges, Interest and Principal",
+            });
+            await db.SaveChangesAsync();
+        }
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", creatorId.ToString());
+
+        var registration = await client.PostAsJsonAsync("/api/clients", new Client
+        {
+            BranchId = branchId,
+            ReferenceNo = "DUP-CLIENT-001",
+            FullName = "Synthetic dup client",
+            MembershipPolicyId = policyId,
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var member = await registration.Content.ReadFromJsonAsync<Client>();
+        Assert.NotNull(member);
+
+        var kycApproval = await client.PostAsync($"/api/clients/{member.Id}/kyc/approve", content: null);
+        Assert.Equal(HttpStatusCode.OK, kycApproval.StatusCode);
+
+        var applicationResponse = await client.PostAsJsonAsync("/api/access/loan-applications", new LoanApplication
+        {
+            ClientId = member.Id,
+            MemberName = member.FullName,
+            ProductId = productId,
+            ProductName = "Synthetic dup product",
+            PrincipalAmount = 100_000,
+            Tenure = 6,
+            InterestRate = 3.5m,
+            InterestRatePeriod = "Month",
+        });
+        Assert.Equal(HttpStatusCode.Created, applicationResponse.StatusCode);
+        var application = await applicationResponse.Content.ReadFromJsonAsync<LoanApplication>();
+        Assert.NotNull(application);
+
+        using var approverClient = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        approverClient.DefaultRequestHeaders.Add("X-Test-User", approverId.ToString());
+        for (var stage = 0; stage < 4; stage += 1)
+        {
+            var stageApproval = await approverClient.PostAsync($"/api/access/loan-applications/{application.Id}/approve", content: null);
+            Assert.Equal(HttpStatusCode.NoContent, stageApproval.StatusCode);
+        }
+
+        var firstCreation = await client.PostAsync($"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, firstCreation.StatusCode);
+        var firstLoan = await firstCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(firstLoan);
+
+        var secondCreation = await client.PostAsync($"/api/access/loan-applications/{application.Id}/create-loan-account", content: null);
+        Assert.Equal(HttpStatusCode.OK, secondCreation.StatusCode);
+        var secondLoan = await secondCreation.Content.ReadFromJsonAsync<LoanAccount>();
+        Assert.NotNull(secondLoan);
+        Assert.Equal(firstLoan.Id, secondLoan.Id);
+    }
+
 }

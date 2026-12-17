@@ -19,6 +19,33 @@ namespace Aimscams.Enterprise.Api.Tests;
 
 public class TransactionEndpointTests
 {
+    [Theory]
+    [InlineData(100L, 0L)]
+    [InlineData(0L, 100L)]
+    public async Task Generic_transaction_rejects_fee_or_tax_without_a_journal_component_mapping(
+        long feeMinorUnits,
+        long taxMinorUnits)
+    {
+        await using var fixture = await NewFixtureAsync(
+            makerPermissions: [TransactionPermissions.Create, TransactionPermissions.View],
+            checkerPermissions: [TransactionPermissions.Approve, TransactionPermissions.View]);
+        using var client = fixture.App.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", fixture.MakerId.ToString());
+
+        var request = fixture.Request("TXN-UNMAPPED-AMOUNT") with
+        {
+            FeeMinorUnits = feeMinorUnits,
+            TaxMinorUnits = taxMinorUnits
+        };
+        var response = await client.PostAsJsonAsync("/api/transactions", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("mapping", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        using var scope = fixture.App.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Equal(0, await db.FinancialTransactions.CountAsync());
+    }
+
     [Fact]
     public async Task Maker_submits_and_checker_posts_a_balanced_journal()
     {
@@ -109,6 +136,7 @@ public class TransactionEndpointTests
             LoanAmount = 100m,
             ManagementFeeRatePercent = 0m,
             ManagementFeeLedgerId = fixture.IncomeLedger,
+            InterestIncomeLedgerId = fixture.IncomeLedger,
             InterestRate = 0m,
             InterestRateType = "Fixed",
             InterestRatePeriod = "Month",
@@ -133,7 +161,7 @@ public class TransactionEndpointTests
                 InstitutionId = fixture.InstitutionId,
                 GroupId = incomeGroupId,
                 Name = "Interest income",
-                Code = "3000"
+                Code = "4001"
             });
             db.LoanApplications.Add(new LoanApplication
             {
@@ -164,7 +192,7 @@ public class TransactionEndpointTests
             "REVERSAL-DISB-001", "Controlled disbursement", "2026-12-01",
             "REVERSAL-DISB-001", "idem-reversal-disb-001",
             [
-                new PostingLineInput(fixture.CreditLedger, 10_000, 0, "Principal"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 10_000, 0, "Principal"),
                 new PostingLineInput(fixture.DebitLedger, 0, 10_000, "Cash")
             ],
             new LoanPostingInput(loan.Id, "DISBURSEMENT", 10_000, 0, 0, 0, 0));
@@ -203,7 +231,7 @@ public class TransactionEndpointTests
             "REVERSAL-REPAY-001", "idem-reversal-repay-001",
             [
                 new PostingLineInput(fixture.DebitLedger, repaymentAmount, 0, "Cash"),
-                new PostingLineInput(fixture.CreditLedger, 0, firstInstallment.PrincipalDueMinorUnits, "Principal"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 0, firstInstallment.PrincipalDueMinorUnits, "Principal"),
                 new PostingLineInput(fixture.IncomeLedger, 0, suspendedInterest, "Interest")
             ],
             new LoanPostingInput(loan.Id, "REPAYMENT", firstInstallment.PrincipalDueMinorUnits, suspendedInterest, 0, 0, 0));
@@ -308,7 +336,7 @@ public class TransactionEndpointTests
         Assert.Equal(HttpStatusCode.OK, optionsResponse.StatusCode);
         var options = await optionsResponse.Content.ReadFromJsonAsync<PostingOptionsView>();
         Assert.NotNull(options);
-        Assert.DoesNotContain(options.Ledgers, ledger => ledger.Id == fixture.DebitLedger || ledger.Id == fixture.CreditLedger);
+        Assert.DoesNotContain(options.Ledgers, ledger => ledger.Id == fixture.DebitLedger || ledger.Id == fixture.LoanReceivableLedger);
 
         var approveResponse = await client.PostAsJsonAsync(
             $"/api/transactions/{created.Id}/approve", new { reason = "Parent COA group is inactive." });
@@ -411,6 +439,8 @@ public class TransactionEndpointTests
         var applicationId = Guid.NewGuid();
         var incomeGroupId = Guid.NewGuid();
         var otherIncomeLedgerId = Guid.NewGuid();
+        var interestIncomeLedgerId = Guid.NewGuid();
+        var wrongInterestIncomeLedgerId = Guid.NewGuid();
         var loan = new LoanAccount
         {
             Id = Guid.NewGuid(),
@@ -430,6 +460,7 @@ public class TransactionEndpointTests
             LoanAmount = 1_000.07m,
             ManagementFeeRatePercent = 8m,
             ManagementFeeLedgerId = fixture.IncomeLedger,
+            InterestIncomeLedgerId = interestIncomeLedgerId,
             InterestRate = 3.5m,
             InterestRateType = "Fixed",
             InterestRatePeriod = "Month",
@@ -457,8 +488,8 @@ public class TransactionEndpointTests
                 Id = fixture.IncomeLedger,
                 InstitutionId = fixture.InstitutionId,
                 GroupId = incomeGroupId,
-                Name = "Synthetic fee and interest income",
-                Code = "3000"
+                Name = "Synthetic management fee income",
+                Code = "4101"
             });
             db.CoaLedgers.Add(new CoaLedger
             {
@@ -466,7 +497,23 @@ public class TransactionEndpointTests
                 InstitutionId = fixture.InstitutionId,
                 GroupId = incomeGroupId,
                 Name = "Other synthetic income",
-                Code = "3001"
+                Code = "4102"
+            });
+            db.CoaLedgers.Add(new CoaLedger
+            {
+                Id = interestIncomeLedgerId,
+                InstitutionId = fixture.InstitutionId,
+                GroupId = incomeGroupId,
+                Name = "Synthetic interest income",
+                Code = "4001"
+            });
+            db.CoaLedgers.Add(new CoaLedger
+            {
+                Id = wrongInterestIncomeLedgerId,
+                InstitutionId = fixture.InstitutionId,
+                GroupId = incomeGroupId,
+                Name = "Other synthetic interest income",
+                Code = "4002"
             });
             db.LoanApplications.Add(new LoanApplication
             {
@@ -497,7 +544,7 @@ public class TransactionEndpointTests
             "SYNTH-DISB-001", "Synthetic loan disbursement", "2026-12-01",
             "SYNTH-DISB-001", "idem-synth-disb-001",
             [
-                new PostingLineInput(fixture.CreditLedger, 100_007, 0, "Principal"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 100_007, 0, "Principal"),
                 new PostingLineInput(fixture.DebitLedger, 0, 92_006, "Cash"),
                 new PostingLineInput(fixture.IncomeLedger, 0, 8_001, "ManagementFee")
             ],
@@ -539,13 +586,24 @@ public class TransactionEndpointTests
             var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
             configuredLoan.ManagementFeeRatePercent = 8m;
             configuredLoan.ManagementFeeLedgerId = fixture.IncomeLedger;
+            configuredLoan.CreateStandingInstructionAtDisbursement = true;
+            await db.SaveChangesAsync();
+        }
+        var unsupportedStandingInstruction = await client.PostAsJsonAsync("/api/transactions", disbursement);
+        Assert.Equal(HttpStatusCode.BadRequest, unsupportedStandingInstruction.StatusCode);
+        Assert.Contains("Automatic standing instruction creation is not supported", await unsupportedStandingInstruction.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+        using (var configurationScope = fixture.App.Services.CreateScope())
+        {
+            var db = configurationScope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+            var configuredLoan = await db.LoanAccounts.SingleAsync(item => item.Id == loan.Id);
+            configuredLoan.CreateStandingInstructionAtDisbursement = false;
             await db.SaveChangesAsync();
         }
         var incorrectFee = await client.PostAsJsonAsync("/api/transactions", disbursement with
         {
             Lines =
             [
-                new PostingLineInput(fixture.CreditLedger, 100_007, 0, "Principal"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 100_007, 0, "Principal"),
                 new PostingLineInput(fixture.DebitLedger, 0, 95_006, "Cash"),
                 new PostingLineInput(fixture.IncomeLedger, 0, 5_001, "ManagementFee")
             ],
@@ -556,7 +614,7 @@ public class TransactionEndpointTests
         {
             Lines =
             [
-                new PostingLineInput(fixture.CreditLedger, 100_007, 0, "Principal"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 100_007, 0, "Principal"),
                 new PostingLineInput(fixture.DebitLedger, 0, 92_006, "Cash"),
                 new PostingLineInput(otherIncomeLedgerId, 0, 8_001, "ManagementFee")
             ]
@@ -757,11 +815,40 @@ public class TransactionEndpointTests
             "SYNTH-REPAY-001", "idem-synth-repay-001",
             [
                 new PostingLineInput(fixture.DebitLedger, repaymentAmount, 0, "Cash"),
-                new PostingLineInput(fixture.CreditLedger, 0, quote.PrincipalMinorUnits, "Principal"),
-                new PostingLineInput(fixture.IncomeLedger, 0, quote.InterestMinorUnits, "Interest")
+                new PostingLineInput(fixture.LoanReceivableLedger, 0, quote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(interestIncomeLedgerId, 0, quote.InterestMinorUnits, "Interest")
             ],
             new LoanPostingInput(loan.Id, "REPAYMENT", quote.PrincipalMinorUnits,
                 quote.InterestMinorUnits, quote.ChargesMinorUnits, quote.PenaltiesMinorUnits, 0));
+        var wrongInterestLedger = await client.PostAsJsonAsync("/api/transactions", repayment with
+        {
+            Reference = "SYNTH-REPAY-WRONG-INTEREST-LEDGER",
+            SourceReference = "SYNTH-REPAY-WRONG-INTEREST-LEDGER",
+            IdempotencyKey = "idem-synth-repay-wrong-interest-ledger",
+            Lines =
+            [
+                new PostingLineInput(fixture.DebitLedger, repaymentAmount, 0, "Cash"),
+                new PostingLineInput(fixture.LoanReceivableLedger, 0, quote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(wrongInterestIncomeLedgerId, 0, quote.InterestMinorUnits, "Interest")
+            ]
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongInterestLedger.StatusCode);
+        Assert.Contains("saved on the approved loan account", await wrongInterestLedger.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        var wrongPrincipalLedger = await client.PostAsJsonAsync("/api/transactions", repayment with
+        {
+            Reference = "SYNTH-REPAY-WRONG-LEDGER",
+            SourceReference = "SYNTH-REPAY-WRONG-LEDGER",
+            IdempotencyKey = "idem-synth-repay-wrong-ledger",
+            Lines =
+            [
+                new PostingLineInput(fixture.DebitLedger, repaymentAmount, 0, "Cash"),
+                new PostingLineInput(fixture.CreditLedger, 0, quote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(interestIncomeLedgerId, 0, quote.InterestMinorUnits, "Interest")
+            ]
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongPrincipalLedger.StatusCode);
+        Assert.Contains("12 COA mapping", await wrongPrincipalLedger.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         var repaymentResponse = await client.PostAsJsonAsync("/api/transactions", repayment);
         Assert.True(repaymentResponse.StatusCode == HttpStatusCode.Created, await repaymentResponse.Content.ReadAsStringAsync());
         var repaymentTransaction = await repaymentResponse.Content.ReadFromJsonAsync<TransactionView>();
@@ -815,8 +902,8 @@ public class TransactionEndpointTests
             "SYNTH-REPAY-BACKDATED-PENDING-001", "idem-synth-repay-backdated-pending-001",
             [
                 new PostingLineInput(fixture.DebitLedger, latePaymentAmount, 0, "Cash"),
-                new PostingLineInput(fixture.CreditLedger, 0, backdatedQuote.PrincipalMinorUnits, "Principal"),
-                new PostingLineInput(fixture.IncomeLedger, 0, backdatedQuote.InterestMinorUnits, "Interest")
+                new PostingLineInput(fixture.LoanReceivableLedger, 0, backdatedQuote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(interestIncomeLedgerId, 0, backdatedQuote.InterestMinorUnits, "Interest")
             ],
             new LoanPostingInput(loan.Id, "REPAYMENT", backdatedQuote.PrincipalMinorUnits,
                 backdatedQuote.InterestMinorUnits, backdatedQuote.ChargesMinorUnits, backdatedQuote.PenaltiesMinorUnits, 0));
@@ -838,8 +925,8 @@ public class TransactionEndpointTests
             "SYNTH-REPAY-LATE-001", "idem-synth-repay-late-001",
             [
                 new PostingLineInput(fixture.DebitLedger, latePaymentAmount, 0, "Cash"),
-                new PostingLineInput(fixture.CreditLedger, 0, lateQuote.PrincipalMinorUnits, "Principal"),
-                new PostingLineInput(fixture.IncomeLedger, 0, lateQuote.InterestMinorUnits, "Interest")
+                new PostingLineInput(fixture.LoanReceivableLedger, 0, lateQuote.PrincipalMinorUnits, "Principal"),
+                new PostingLineInput(interestIncomeLedgerId, 0, lateQuote.InterestMinorUnits, "Interest")
             ],
             new LoanPostingInput(loan.Id, "REPAYMENT", lateQuote.PrincipalMinorUnits,
                 lateQuote.InterestMinorUnits, lateQuote.ChargesMinorUnits, lateQuote.PenaltiesMinorUnits, 0));
@@ -922,9 +1009,9 @@ public class TransactionEndpointTests
             new(fixture.DebitLedger, cureAmount, 0, "Cash")
         };
         if (cureQuote.PrincipalMinorUnits > 0)
-            cureLines.Add(new PostingLineInput(fixture.CreditLedger, 0, cureQuote.PrincipalMinorUnits, "Principal"));
+            cureLines.Add(new PostingLineInput(fixture.LoanReceivableLedger, 0, cureQuote.PrincipalMinorUnits, "Principal"));
         if (cureQuote.InterestMinorUnits > 0)
-            cureLines.Add(new PostingLineInput(fixture.IncomeLedger, 0, cureQuote.InterestMinorUnits, "Interest"));
+            cureLines.Add(new PostingLineInput(interestIncomeLedgerId, 0, cureQuote.InterestMinorUnits, "Interest"));
         var cureRepayment = new CreateTransactionRequest(
             "Loan Repayment", "Client Transaction", cureAmount, "TZS", 0, 0,
             "SYNTH-REPAY-CURE-001", "Synthetic cure repayment", cureDate.ToString("yyyy-MM-dd"),
@@ -1108,8 +1195,8 @@ public class TransactionEndpointTests
 
         var accrualLines = new[]
         {
-            new PostingLineInput(fixture.DebitLedger, accruedInterest, 0, "InterestReceivable"),
-            new PostingLineInput(fixture.IncomeLedger, 0, accruedInterest, "Interest")
+            new PostingLineInput(fixture.InterestReceivableLedger, accruedInterest, 0, "InterestReceivable"),
+            new PostingLineInput(interestIncomeLedgerId, 0, accruedInterest, "Interest")
         };
         await PostApprovedLoanEvent(new CreateTransactionRequest(
             "Loan Interest Accrual", "Client Transaction", accruedInterest, "TZS", 0, 0,
@@ -1123,8 +1210,8 @@ public class TransactionEndpointTests
             "SYNTH-SUSPENSE-001", "Suspend recognized interest at non-accrual threshold", asOfDate.ToString("yyyy-MM-dd"),
             "SYNTH-SUSPENSE-001", "idem-synth-suspense-001",
             [
-                new PostingLineInput(fixture.IncomeLedger, accruedInterest, 0, "Interest"),
-                new PostingLineInput(fixture.DebitLedger, 0, accruedInterest, "InterestReceivable")
+                new PostingLineInput(interestIncomeLedgerId, accruedInterest, 0, "Interest"),
+                new PostingLineInput(fixture.InterestReceivableLedger, 0, accruedInterest, "InterestReceivable")
             ], new LoanPostingInput(loan.Id, "NON_ACCRUAL", 0, accruedInterest, 0, 0, 0)),
             "Verify GN 675 non-accrual journal.");
 
@@ -1132,7 +1219,7 @@ public class TransactionEndpointTests
         var writeOffLines = new List<PostingLineInput>();
         if (provisionToUse > 0) writeOffLines.Add(new PostingLineInput(provisionLiabilityLedgerId, provisionToUse, 0, "ProvisionLiability"));
         if (uncoveredLoss > 0) writeOffLines.Add(new PostingLineInput(provisionExpenseLedgerId, uncoveredLoss, 0, "ProvisionExpense"));
-        writeOffLines.Add(new PostingLineInput(fixture.CreditLedger, 0, writtenOffPrincipal, "WriteOffPrincipal"));
+        writeOffLines.Add(new PostingLineInput(fixture.LoanReceivableLedger, 0, writtenOffPrincipal, "WriteOffPrincipal"));
         await PostApprovedLoanEvent(new CreateTransactionRequest(
             "Loan Write Off", "Client Transaction", writtenOffPrincipal, "TZS", 0, 0,
             "SYNTH-WRITEOFF-001", "Write off after age condition", asOfDate.ToString("yyyy-MM-dd"),
@@ -2260,6 +2347,8 @@ public class TransactionEndpointTests
         var uploaderRole = Guid.NewGuid();
         var debitLedger = Guid.NewGuid();
         var creditLedger = Guid.NewGuid();
+        var loanReceivableLedger = Guid.NewGuid();
+        var interestReceivableLedger = Guid.NewGuid();
         var incomeLedger = Guid.NewGuid();
         var group = Guid.NewGuid();
         var branchId = Guid.NewGuid();
@@ -2335,13 +2424,15 @@ public class TransactionEndpointTests
             });
             db.CoaLedgers.AddRange(
                 new CoaLedger { Id = debitLedger, InstitutionId = institution, GroupId = group, Name = "Cash", Code = "1000" },
-                new CoaLedger { Id = creditLedger, InstitutionId = institution, GroupId = group, Name = "Capital", Code = "2000" });
+                new CoaLedger { Id = creditLedger, InstitutionId = institution, GroupId = group, Name = "Capital", Code = "2000" },
+                new CoaLedger { Id = loanReceivableLedger, InstitutionId = institution, GroupId = group, Name = "Loan Receivable", Code = "1201" },
+                new CoaLedger { Id = interestReceivableLedger, InstitutionId = institution, GroupId = group, Name = "Interest Receivable", Code = "1505" });
             await db.SaveChangesAsync();
         }
 
         return new Fixture(
             app, institution, makerId, checkerId, uploaderId,
-            debitLedger, creditLedger, incomeLedger, group, branchId, otherBranchId);
+            debitLedger, creditLedger, loanReceivableLedger, interestReceivableLedger, incomeLedger, group, branchId, otherBranchId);
     }
 
     private static TellerInfo SyntheticTeller(Guid userId, Guid institutionId, Guid branchId) => new()
@@ -2364,6 +2455,8 @@ public class TransactionEndpointTests
         Guid uploaderId,
         Guid debitLedger,
         Guid creditLedger,
+        Guid loanReceivableLedger,
+        Guid interestReceivableLedger,
         Guid incomeLedger,
         Guid groupId,
         Guid branchId,
@@ -2376,6 +2469,8 @@ public class TransactionEndpointTests
         public Guid UploaderId { get; } = uploaderId;
         public Guid DebitLedger { get; } = debitLedger;
         public Guid CreditLedger { get; } = creditLedger;
+        public Guid LoanReceivableLedger { get; } = loanReceivableLedger;
+        public Guid InterestReceivableLedger { get; } = interestReceivableLedger;
         public Guid IncomeLedger { get; } = incomeLedger;
         public Guid GroupId { get; } = groupId;
         public Guid BranchId { get; } = branchId;

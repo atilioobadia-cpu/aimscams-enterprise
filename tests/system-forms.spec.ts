@@ -22,6 +22,7 @@ const loanProduct = {
   interestRate: 12,
   interestRateType: 'Fixed',
   interestRatePeriod: 'Month',
+  interestIncomeLedgerId: 'interest-ledger-1',
   tenureMin: 1,
   tenureMax: 12,
   tenureUnit: 'Months',
@@ -316,7 +317,10 @@ test.describe('System form coverage', () => {
 
     await mockSignedIn(page);
     await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
-      route.fulfill({ json: [{ id: 'income-ledger-1', code: 'INC-001', name: 'Synthetic fee income' }] }));
+      route.fulfill({ json: [
+        { id: 'income-ledger-1', code: 'INC-001', name: 'Synthetic fee income' },
+        { id: 'interest-ledger-1', code: '4001', name: 'Synthetic interest income' },
+      ] }));
     await page.route((url) => url.pathname === '/api/settings/loan-provisioning-rules', (route) =>
       route.fulfill({ json: [] }));
 
@@ -334,6 +338,7 @@ test.describe('System form coverage', () => {
     await createForm.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic e2e loan product');
     await choosePopupOption(page, 'Status', 'Active');
     await choosePopupOption(page, 'Interest Rate Period', 'Month');
+    await choosePopupOption(page, 'Interest income ledger', '4001 · Synthetic interest income');
     await createForm.getByRole('textbox', { name: 'Loan Type', exact: true }).fill('Synthetic');
     await createForm.getByRole('spinbutton', { name: 'Minimum Loan Amount', exact: true }).fill('100000');
     await createForm.getByRole('spinbutton', { name: 'Maximum Loan Amount', exact: true }).fill('500000');

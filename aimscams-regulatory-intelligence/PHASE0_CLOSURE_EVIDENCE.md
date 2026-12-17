@@ -91,3 +91,7 @@ Phase 0 is **NOT signed off**. Configuration gaps 1-4 (branches, accounting sett
 5. **Repayment/reversal verification (optional):** Restart the API on the rebuilt Release DLL to exercise the new reversal code path against the migrated database. Requires owner approval to restart the service.
 
 Implementation note: Organisation Settings create/update endpoint and COA tree grouping were implemented during this phase. COA contract validation service and endpoint (Phase 1) implemented with 4 tests. Management fee null handling fixed. Backend tests: 361/361 passed. Typecheck: clean. No business data was created or posted.
+
+## 9. Superseding inspection note (2026-12-12)
+
+For the current checkout and fresh verification boundary, see [PHASE0_FINALIZATION_2026-12-12.md](PHASE0_FINALIZATION_2026-12-12.md). The checkout is at `3158087` and was clean at inspection. Fresh Windows-side requests to API port 5042 and Vite port 5174 failed to connect. The already-open authenticated COA tab rendered the COA tree, but that is not proof of a fresh API/database connection. The 2026-12-11 runtime sections in this file and the parity matrix conflict and must be treated as historical until reverified. No approvals are pending; current runtime, posting, test, and individual-owner evidence remain unverified or absent.

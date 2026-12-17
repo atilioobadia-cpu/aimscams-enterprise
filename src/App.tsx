@@ -5,6 +5,7 @@ import { RouterProvider, useLocation, useRouter } from './routing/router';
 import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
+import { OperationProgressFallback } from './ui/OperationProgressLayer';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 
 const ClientsPreview = lazy(() => import('./ClientsPreview'));
@@ -67,6 +68,9 @@ const ExpectedPaymentByDateReportPage = lazy(() => import('./accounts/ExpectedPa
 const ExpectedRepaymentReportPage = lazy(() => import('./accounts/ExpectedRepaymentReportPage'));
 const FeeStatusReportPage = lazy(() => import('./accounts/FeeStatusReportPage'));
 const GuarantorsReportPage = lazy(() => import('./accounts/GuarantorsReportPage'));
+const InterBranchReconciliationPage = lazy(() => import('./accounts/InterBranchReconciliationPage'));
+const TellerReconciliationPage = lazy(() => import('./accounts/TellerReconciliationPage'));
+const MemberChurnReportPage = lazy(() => import('./accounts/MemberChurnReportPage'));
 const IssuedLoansAndArrearsReportPage = lazy(() => import('./accounts/IssuedLoansAndArrearsReportPage'));
 const LoanAgingReportPage = lazy(() => import('./accounts/LoanAgingReportPage'));
 const LoanArrearsReportPage = lazy(() => import('./accounts/LoanArrearsReportPage'));
@@ -216,6 +220,9 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/reports/loan/ExpectedRepayment': () => <ExpectedRepaymentReportPage />,
   '/reports/loan/FeeStatus': () => <FeeStatusReportPage />,
   '/reports/loan/Guarantors': () => <GuarantorsReportPage />,
+  '/accounting/reports/InterBranchReconciliation': () => <InterBranchReconciliationPage />,
+  '/accounting/reports/TellerReconciliation': () => <TellerReconciliationPage />,
+  '/reports/loan/MemberChurn': () => <MemberChurnReportPage />,
   '/reports/loan/IssuedLoansAndArrears': () => <IssuedLoansAndArrearsReportPage />,
   '/reports/loan/LoanAging': () => <LoanAgingReportPage />,
   '/reports/loan/LoanArrears': () => <LoanArrearsReportPage />,
@@ -281,16 +288,14 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/settings/branch/edit/:id': (params) => <BranchWizardPage branchId={params.id} />,
 };
 
-function AppState({ title, message, busy, action }: {
+function AppState({ title, message, action }: {
   title: string;
   message: string;
-  busy?: boolean;
   action?: ReactNode;
 }) {
   return (
     <div className="ui-app-state">
       <div className="ui-state" role="status" aria-live="polite">
-        {busy && <span className="ui-spinner" aria-hidden="true" />}
         <strong>{title}</strong>
         <p>{message}</p>
         {action}
@@ -325,14 +330,14 @@ function Redirect({ to }: { to: string }) {
   useEffect(() => {
     navigate(to, { replace: true });
   }, [navigate, to]);
-  return <AppState busy title="Redirecting" message="Opening the requested page…" />;
+  return <OperationProgressFallback />;
 }
 
 function AccessRoute() {
   const { status, refresh } = useAuth();
 
   if (status === 'loading') {
-    return <AppState busy title="Checking session" message="One moment…" />;
+    return <OperationProgressFallback />;
   }
   if (status === 'unavailable') {
     return (
@@ -353,7 +358,7 @@ function RequireSession({ children }: { children: ReactNode }) {
   const { status, refresh } = useAuth();
 
   if (status === 'loading') {
-    return <AppState busy title="Checking session" message="One moment…" />;
+    return <OperationProgressFallback />;
   }
   if (status === 'unavailable') {
     return (
@@ -404,7 +409,7 @@ function ShellRoute({ pathname }: { pathname: string }) {
   return (
     <ShellLayout currentPath={navPathFor(pathname)}>
       <PageLoadErrorBoundary key={pathname}>
-        <Suspense fallback={<AppState busy title="Loading page" message="Opening the requested page…" />}>
+        <Suspense fallback={<OperationProgressFallback />}>
           {content}
         </Suspense>
       </PageLoadErrorBoundary>
@@ -418,7 +423,7 @@ function AppRoutes() {
   if (pathname === '/' || pathname === '/access') {
     return (
       <PageLoadErrorBoundary key={pathname}>
-        <Suspense fallback={<AppState busy title="Loading page" message="Opening sign in…" />}>
+        <Suspense fallback={<OperationProgressFallback />}>
           <AccessRoute />
         </Suspense>
       </PageLoadErrorBoundary>

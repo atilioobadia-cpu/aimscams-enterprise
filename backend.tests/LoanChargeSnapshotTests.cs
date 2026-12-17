@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,7 +17,11 @@ public class LoanChargeSnapshotTests
         var productId = Guid.NewGuid();
         var applicationId = Guid.NewGuid();
         var feeLedgerId = Guid.NewGuid();
+        var interestIncomeLedgerId = Guid.NewGuid();
         await using var db = new EnterpriseDbContext(options);
+        var incomeGroupId = Guid.NewGuid();
+        db.CoaGroups.Add(new CoaGroup { Id = incomeGroupId, InstitutionId = institution, Name = "Interest Income", Code = "40", GroupType = "Income" });
+        db.CoaLedgers.Add(new CoaLedger { Id = interestIncomeLedgerId, InstitutionId = institution, GroupId = incomeGroupId, Code = "4001", Name = "Interest Income on Asset Loan", IsActive = true });
         db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, FullName = "Synthetic member", ReferenceNo = "TEST" });
         db.LoanProducts.Add(new LoanProduct
         {
@@ -33,6 +38,7 @@ public class LoanChargeSnapshotTests
             InterestRatePeriod = "Month",
             ManagementFeeRatePercent = 5m,
             ManagementFeeLedgerId = feeLedgerId,
+            InterestIncomeLedgerId = interestIncomeLedgerId,
             Charges = [new LoanProductCharge { Id = Guid.NewGuid(), ChargeName = "Management fee",
                 ChargeFeeType = "Percentage", Component = "Loan Amount", Value = 5 }]
         });
@@ -56,6 +62,7 @@ public class LoanChargeSnapshotTests
         Assert.NotNull(account);
         Assert.Equal(5m, account.ManagementFeeRatePercent);
         Assert.Equal(feeLedgerId, account.ManagementFeeLedgerId);
+        Assert.Equal(interestIncomeLedgerId, account.InterestIncomeLedgerId);
         var copiedCharge = Assert.Single(account.Charges);
         Assert.Equal(5, copiedCharge.Value);
 
@@ -71,5 +78,6 @@ public class LoanChargeSnapshotTests
         var savedAccount = await db.LoanAccounts.SingleAsync(item => item.Id == account.Id);
         Assert.Equal(5m, savedAccount.ManagementFeeRatePercent);
         Assert.Equal(feeLedgerId, savedAccount.ManagementFeeLedgerId);
+        Assert.Equal(interestIncomeLedgerId, savedAccount.InterestIncomeLedgerId);
     }
 }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Transactions;
+using Aimscams.Enterprise.Api.Settings;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Accounting;
@@ -75,7 +76,7 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
 
         var settings = await db.AccrualPostingSettings.AsNoTracking()
             .SingleOrDefaultAsync(item => item.InstitutionId == institutionId, cancellationToken);
-        var configurationError = await ValidateConfigurationAsync(institutionId, settings, cancellationToken);
+        var configurationError = await ValidateConfigurationAsync(institutionId, asOfDate, settings, cancellationToken);
         if (configurationError is not null)
         {
             run.Status = "BlockedConfiguration";
@@ -208,14 +209,18 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
                 : Skip(loan.Id, "A non-posted automated accrual already exists for this loan and date.");
         }
 
+        if (loan.InterestIncomeLedgerId is not { } creditLedgerId)
+            return Skip(loan.Id, "The loan has no saved product interest income ledger mapping.");
+
         var debitLedgerId = settings.DebitLedgerId!.Value;
-        var creditLedgerId = settings.CreditLedgerId!.Value;
         var ledgers = await db.CoaLedgers.AsNoTracking()
             .Where(ledger => ledger.InstitutionId == institutionId &&
                 (ledger.Id == debitLedgerId || ledger.Id == creditLedgerId))
             .ToDictionaryAsync(ledger => ledger.Id, cancellationToken);
-        if (ledgers.Count != 2)
-            return Skip(loan.Id, "An accrual ledger is no longer available in the approved chart of accounts.");
+        if (ledgers.Count != 2 || !LoanInterestIncomeLedgerContract.IsApprovedCode(ledgers[creditLedgerId].Code))
+            return Skip(loan.Id, "The loan interest income ledger is no longer an active approved account (COA 4001-4005).");
+        var creditError = await ValidateLedgerAsync(institutionId, creditLedgerId, CoaAccountClass.Income, "interest income", cancellationToken);
+        if (creditError is not null) return Skip(loan.Id, creditError);
 
         var now = clock.GetUtcNow();
         var actorId = settings.SystemActorUserId!.Value;
@@ -347,24 +352,23 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
     }
 
     private async Task<string?> ValidateConfigurationAsync(
-        Guid institutionId, AccrualPostingSettings? settings, CancellationToken cancellationToken)
+        Guid institutionId, DateOnly asOfDate, AccrualPostingSettings? settings, CancellationToken cancellationToken)
     {
         if (settings is null)
             return "Automated accrual posting is not configured for this institution; no subledger or ledger value was changed.";
         if (!settings.Enabled)
             return "Automated accrual posting is disabled for this institution; no subledger or ledger value was changed.";
-        if (settings.DebitLedgerId is null || settings.CreditLedgerId is null)
-            return "The automated accrual debit and credit ledgers are not both selected; no value was changed.";
+        if (settings.DebitLedgerId is null)
+            return "The automated accrual debit ledger is not selected; no value was changed.";
         if (settings.SystemActorUserId is null)
             return "The automated accrual service identity is not selected; no value was changed.";
         if (string.IsNullOrWhiteSpace(settings.Currency))
             return "The automated accrual currency is not configured; no value was changed.";
+        if (settings.EffectiveFrom is { } effectiveFrom && asOfDate < effectiveFrom)
+            return $"Automated accrual posting is not effective until {effectiveFrom:yyyy-MM-dd}; no value was changed.";
 
         var ledgerError = await ValidateLedgerAsync(
-            institutionId, settings.DebitLedgerId.Value, "Asset", "debit", cancellationToken);
-        if (ledgerError is not null) return ledgerError;
-        ledgerError = await ValidateLedgerAsync(
-            institutionId, settings.CreditLedgerId.Value, "Income", "credit", cancellationToken);
+            institutionId, settings.DebitLedgerId.Value, CoaAccountClass.Asset, "debit", cancellationToken);
         if (ledgerError is not null) return ledgerError;
 
         var actorExists = await db.Users.AnyAsync(
@@ -376,17 +380,18 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
     }
 
     private async Task<string?> ValidateLedgerAsync(
-        Guid institutionId, Guid ledgerId, string expectedGroupType, string label, CancellationToken cancellationToken)
+        Guid institutionId, Guid ledgerId, CoaAccountClass expectedClass, string label, CancellationToken cancellationToken)
     {
+        var acceptedGroupTypes = CoaGroupTypes.For(expectedClass);
         var match = await (from ledger in db.CoaLedgers.AsNoTracking()
                            join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
                            where ledger.Id == ledgerId && ledger.InstitutionId == institutionId &&
                                  ledger.IsActive && ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
-                                 ledgerGroup.GroupType == expectedGroupType
+                                 acceptedGroupTypes.Contains(ledgerGroup.GroupType)
                            select ledger.Id).AnyAsync(cancellationToken);
         return match
             ? null
-            : $"The automated accrual {label} ledger is not an active {expectedGroupType.ToLowerInvariant()} ledger; no value was changed.";
+            : $"The automated accrual {label} ledger is not an active {expectedClass.ToString().ToLowerInvariant()} ledger; no value was changed.";
     }
 
     private static InterestAccrualLoanOutcome Skip(Guid loanId, string reason) =>

@@ -90,9 +90,12 @@ public sealed class BankReconciliationService(EnterpriseDbContext db, TimeProvid
             .ToListAsync(cancellationToken);
 
         // Load posted journal lines for cash/bank ledgers
-        var ledgerIds = await db.CoaLedgers.AsNoTracking()
-            .Where(l => l.InstitutionId == institutionId)
-            .ToDictionaryAsync(l => l.Code, l => l.Id, cancellationToken);
+        var ledgerIds = (await db.CoaLedgers.AsNoTracking()
+                .Where(l => l.InstitutionId == institutionId)
+                .ToListAsync(cancellationToken))
+            .GroupBy(l => l.Code, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single().Id, StringComparer.OrdinalIgnoreCase);
 
         var allJournalLines = await (from jl in db.JournalLines.AsNoTracking()
                                      join je in db.JournalEntries.AsNoTracking() on jl.JournalEntryId equals je.Id

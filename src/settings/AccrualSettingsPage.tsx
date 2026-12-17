@@ -11,9 +11,6 @@ type AccrualSettings = {
   debitLedgerId: string | null;
   debitLedgerCode: string | null;
   debitLedgerName: string | null;
-  creditLedgerId: string | null;
-  creditLedgerCode: string | null;
-  creditLedgerName: string | null;
   systemActorUserId: string | null;
   currency: string;
   enabled: boolean;
@@ -56,7 +53,6 @@ export default function AccrualSettingsPage() {
   const [settings, setSettings] = useState<AccrualSettings | null>(null);
   const [ledgers, setLedgers] = useState<CoaLedger[]>([]);
   const [debitLedgerId, setDebitLedgerId] = useState('');
-  const [creditLedgerId, setCreditLedgerId] = useState('');
   const [systemActorUserId, setSystemActorUserId] = useState('');
   const [currency, setCurrency] = useState('TZS');
   const [enabled, setEnabled] = useState(false);
@@ -85,7 +81,6 @@ export default function AccrualSettingsPage() {
       const s: AccrualSettings = await settingsRes.json();
       setSettings(s);
       setDebitLedgerId(s.debitLedgerId ?? '');
-      setCreditLedgerId(s.creditLedgerId ?? '');
       setSystemActorUserId(s.systemActorUserId ?? '');
       setCurrency(s.currency || 'TZS');
       setEnabled(s.enabled);
@@ -122,7 +117,6 @@ export default function AccrualSettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           debitLedgerId: debitLedgerId || null,
-          creditLedgerId: creditLedgerId || null,
           systemActorUserId: systemActorUserId || null,
           currency,
           enabled,
@@ -170,16 +164,10 @@ export default function AccrualSettingsPage() {
       <div className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
         <h3>Configuration</h3>
         <div style={{ display: 'grid', gap: '0.75rem', maxWidth: 640 }}>
-          <label>Debit ledger (Interest Receivable, Asset)
+          <label>Debit ledger (Interest Receivable, COA 1505)
             <select value={debitLedgerId} onChange={e => setDebitLedgerId(e.target.value)}>
               <option value="">Select...</option>
-              {ledgers.map(l => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
-            </select>
-          </label>
-          <label>Credit ledger (Interest Income, Income)
-            <select value={creditLedgerId} onChange={e => setCreditLedgerId(e.target.value)}>
-              <option value="">Select...</option>
-              {ledgers.map(l => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
+              {ledgers.filter(l => l.code === '1505').map(l => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
             </select>
           </label>
           <label>System actor user ID
@@ -198,7 +186,7 @@ export default function AccrualSettingsPage() {
         </div>
         {settings?.configured && (
           <p style={{ marginTop: '0.5rem', color: 'green' }}>
-            Configured: {settings.debitLedgerCode} / {settings.creditLedgerCode} ({settings.currency}) {settings.enabled ? 'enabled' : 'disabled'}
+            Configured: debit {settings.debitLedgerCode} ({settings.currency}); credit ledger is selected per loan product. {settings.enabled ? 'enabled' : 'disabled'}
           </p>
         )}
       </div>

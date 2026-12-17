@@ -63,11 +63,14 @@ public sealed class PenaltyPostingSettingsService(EnterpriseDbContext db, TimePr
         if (string.IsNullOrWhiteSpace(input.Currency))
             return (null, "Currency is required.");
 
+        var assetGroupTypes = CoaGroupTypes.For(CoaAccountClass.Asset);
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
+
         // Validate debit = active Asset ledger
         var debitValid = await (from l in db.CoaLedgers.AsNoTracking()
                                 join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
                                 where l.Id == input.DebitLedgerId && l.InstitutionId == institutionId && l.IsActive
-                                      && g.InstitutionId == institutionId && g.IsActive && g.GroupType == "Asset"
+                                      && g.InstitutionId == institutionId && g.IsActive && assetGroupTypes.Contains(g.GroupType)
                                 select l.Id).AnyAsync(cancellationToken);
         if (!debitValid) return (null, "The debit ledger must be an active Asset ledger.");
 
@@ -75,7 +78,7 @@ public sealed class PenaltyPostingSettingsService(EnterpriseDbContext db, TimePr
         var creditValid = await (from l in db.CoaLedgers.AsNoTracking()
                                  join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
                                  where l.Id == input.CreditLedgerId && l.InstitutionId == institutionId && l.IsActive
-                                       && g.InstitutionId == institutionId && g.IsActive && g.GroupType == "Income"
+                                       && g.InstitutionId == institutionId && g.IsActive && incomeGroupTypes.Contains(g.GroupType)
                                  select l.Id).AnyAsync(cancellationToken);
         if (!creditValid) return (null, "The credit ledger must be an active Income ledger.");
 

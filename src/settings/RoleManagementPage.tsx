@@ -35,6 +35,7 @@ type RoleView = {
 const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: string }[] }[] = [
   { group: 'Settings', permissions: [
     { code: 'settings.organisation.view', label: 'Settings Organisation: Read' },
+    { code: 'settings.organisation.edit', label: 'Settings Organisation: Edit' },
     { code: 'settings.regulatory.view', label: 'Institution applicability: Read' },
     { code: 'settings.regulatory.edit', label: 'Institution applicability: Submit evidence' },
     { code: 'settings.regulatory.verify', label: 'Institution applicability: Verify evidence' },
@@ -433,7 +434,7 @@ export default function RoleManagementPage() {
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
             <ActionButton type="submit" icon={<Save />} form="role-form" className="button-primary" disabled={saving}>
-              {saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}
+              {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}
             </ActionButton>
           </>
         }
@@ -475,7 +476,7 @@ export default function RoleManagementPage() {
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" disabled={seedingRoles} onClick={() => setShowTemplateConfirm(false)}>Cancel</ActionButton>
             <ActionButton type="button" icon={<ShieldCheck />} className="button-primary" disabled={seedingRoles} onClick={() => void addMissingStandardRoles()}>
-              {seedingRoles ? <><span className="ui-spinner" aria-hidden="true" /> Adding…</> : 'Add missing roles'}
+              {seedingRoles ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Adding…</> : 'Add missing roles'}
             </ActionButton>
           </>
         }

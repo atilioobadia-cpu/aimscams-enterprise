@@ -350,7 +350,7 @@ export default function UserManagementPage() {
         footer={(
           <>
             <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
-            <ActionButton type="submit" icon={<Save />} form="user-form" className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
+            <ActionButton type="submit" icon={<Save />} form="user-form" className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
           </>
         )}
       >

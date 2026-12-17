@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Aimscams.Enterprise.Api.Settings;
+using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Access;
@@ -31,7 +32,10 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
         if (!string.Equals(product.Status, "Active", StringComparison.OrdinalIgnoreCase))
             return (null, "The application loan product is no longer active.");
         if (string.IsNullOrWhiteSpace(product.InterestRatePeriod))
-            product.InterestRatePeriod = "Month";
+            return (null, "The loan product must have a configured interest rate period before account creation.");
+        if (product.InterestIncomeLedgerId is not { } interestIncomeLedgerId ||
+            !await IsApprovedInterestIncomeLedgerAsync(institutionId, interestIncomeLedgerId, cancellationToken))
+            return (null, "The loan product must map interest to an active approved interest income ledger (4001-4005) before account creation.");
         try
         {
             if (application.Tenure < product.TenureMin || application.Tenure > product.TenureMax ||
@@ -68,6 +72,7 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             ProductName = product.Name,
             ManagementFeeRatePercent = product.ManagementFeeRatePercent,
             ManagementFeeLedgerId = product.ManagementFeeLedgerId,
+            InterestIncomeLedgerId = product.InterestIncomeLedgerId,
             LoanOfficerId = application.LoanOfficerId,
             LoanOfficerName = application.LoanOfficerName,
             Status = "NEW",
@@ -121,7 +126,8 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
                 ChargeName = charge.ChargeName,
                 ChargeFeeType = charge.ChargeFeeType,
                 Component = charge.Component,
-                Value = charge.Value
+                Value = charge.Value,
+                IncomeLedgerId = charge.IncomeLedgerId
             }).ToList()
         };
 
@@ -140,6 +146,17 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             now, "LoanAccount", account.Id.ToString(), application.Id.ToString()));
         await db.SaveChangesAsync(cancellationToken);
         return (account, null);
+    }
+
+    private async Task<bool> IsApprovedInterestIncomeLedgerAsync(Guid institutionId, Guid ledgerId, CancellationToken cancellationToken)
+    {
+        var code = await (from ledger in db.CoaLedgers.AsNoTracking()
+                          join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
+                          where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
+                                ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
+                                CoaGroupTypes.For(CoaAccountClass.Income).Contains(ledgerGroup.GroupType)
+                          select ledger.Code).SingleOrDefaultAsync(cancellationToken);
+        return LoanInterestIncomeLedgerContract.IsApprovedCode(code);
     }
 
     public async Task<IReadOnlyList<LoanAccount>> ListAsync(Guid institutionId, CancellationToken cancellationToken)

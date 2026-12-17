@@ -15,7 +15,7 @@ public sealed class AccrualPostingSettings
     public Guid InstitutionId { get; set; }
     /// <summary>Debit ledger for accrued interest, normally the Interest Receivable asset.</summary>
     public Guid? DebitLedgerId { get; set; }
-    /// <summary>Credit ledger for accrued interest, normally an interest income ledger.</summary>
+    /// <summary>Legacy single credit ledger column retained for existing database compatibility. Posting uses each loan's product snapshot.</summary>
     public Guid? CreditLedgerId { get; set; }
     /// <summary>Dedicated least-privilege staff identity recorded as the posting actor.</summary>
     public Guid? SystemActorUserId { get; set; }
@@ -32,9 +32,6 @@ public sealed record AccrualPostingSettingsView(
     Guid? DebitLedgerId,
     string? DebitLedgerCode,
     string? DebitLedgerName,
-    Guid? CreditLedgerId,
-    string? CreditLedgerCode,
-    string? CreditLedgerName,
     Guid? SystemActorUserId,
     string Currency,
     bool Enabled,
@@ -45,7 +42,6 @@ public sealed record AccrualPostingSettingsView(
 
 public sealed record AccrualPostingSettingsInput(
     Guid? DebitLedgerId,
-    Guid? CreditLedgerId,
     Guid? SystemActorUserId,
     string? Currency,
     bool Enabled,
@@ -73,17 +69,14 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
         if (currency.Length > 8) return (null, "The currency code is too long.");
         if (input.Enabled)
         {
-            if (input.DebitLedgerId is null || input.CreditLedgerId is null)
-                return (null, "Select both the accrual debit and credit ledgers before enabling automated posting.");
+            if (input.DebitLedgerId is null)
+                return (null, "Select the accrual debit ledger before enabling automated posting.");
             if (input.SystemActorUserId is null)
                 return (null, "Select a dedicated service identity before enabling automated posting.");
             if (string.IsNullOrWhiteSpace(currency))
                 return (null, "A currency is required before enabling automated posting.");
-            var ledgerError = await ValidateLedgerAsync(institutionId, input.DebitLedgerId.Value, "Asset",
+            var ledgerError = await ValidateLedgerAsync(institutionId, input.DebitLedgerId.Value, CoaAccountClass.Asset,
                 "accrual debit", cancellationToken);
-            if (ledgerError is not null) return (null, ledgerError);
-            ledgerError = await ValidateLedgerAsync(institutionId, input.CreditLedgerId.Value, "Income",
-                "accrual credit", cancellationToken);
             if (ledgerError is not null) return (null, ledgerError);
             var actorExists = await db.Users.AnyAsync(
                 user => user.Id == input.SystemActorUserId.Value && user.InstitutionId == institutionId,
@@ -99,7 +92,7 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
             db.AccrualPostingSettings.Add(settings);
         }
         settings.DebitLedgerId = input.DebitLedgerId;
-        settings.CreditLedgerId = input.CreditLedgerId;
+        settings.CreditLedgerId = null; // Clear the obsolete institution-wide credit mapping.
         settings.SystemActorUserId = input.SystemActorUserId;
         settings.Currency = currency;
         settings.Enabled = input.Enabled;
@@ -119,44 +112,36 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
         Guid institutionId, AccrualPostingSettings? settings, CancellationToken cancellationToken)
     {
         if (settings is null)
-            return new AccrualPostingSettingsView(institutionId, null, null, null, null, null, null, null,
-                "", false, null, false,
+            return new AccrualPostingSettingsView(institutionId, null, null, null, null, "", false, null, false,
                 "Automated accrual posting is not configured for this institution.", null);
 
-        var ledgerIds = new[] { settings.DebitLedgerId, settings.CreditLedgerId }
-            .Where(id => id is not null).Select(id => id!.Value).ToList();
+        var ledgerIds = settings.DebitLedgerId is { } debitLedgerId ? new List<Guid> { debitLedgerId } : [];
         var ledgers = await db.CoaLedgers.AsNoTracking()
             .Where(ledger => ledger.InstitutionId == institutionId && ledgerIds.Contains(ledger.Id))
             .ToDictionaryAsync(ledger => ledger.Id, cancellationToken);
-        CoaLedger? debit = null, credit = null;
+        CoaLedger? debit = null;
         if (settings.DebitLedgerId is { } debitId) ledgers.TryGetValue(debitId, out debit);
-        if (settings.CreditLedgerId is { } creditId) ledgers.TryGetValue(creditId, out credit);
 
-        var error = await DescribeConfigurationErrorAsync(institutionId, settings, debit, credit, cancellationToken);
+        var error = await DescribeConfigurationErrorAsync(institutionId, settings, debit, cancellationToken);
         return new AccrualPostingSettingsView(
             institutionId, settings.DebitLedgerId, debit?.Code, debit?.Name,
-            settings.CreditLedgerId, credit?.Code, credit?.Name,
             settings.SystemActorUserId, settings.Currency, settings.Enabled, settings.EffectiveFrom,
             error is null, error, settings.UpdatedAt);
     }
 
     private async Task<string?> DescribeConfigurationErrorAsync(
-        Guid institutionId, AccrualPostingSettings settings, CoaLedger? debit, CoaLedger? credit,
+        Guid institutionId, AccrualPostingSettings settings, CoaLedger? debit,
         CancellationToken cancellationToken)
     {
         if (!settings.Enabled) return "Automated accrual posting is disabled.";
-        if (settings.DebitLedgerId is null || settings.CreditLedgerId is null)
-            return "Both accrual ledgers must be selected.";
+        if (settings.DebitLedgerId is null)
+            return "The accrual debit ledger must be selected.";
         if (settings.SystemActorUserId is null) return "A service identity must be selected.";
         if (string.IsNullOrWhiteSpace(settings.Currency)) return "A currency is required.";
         var debitError = debit is null
             ? "The accrual debit ledger is not in the chart of accounts."
-            : await ValidateLedgerAsync(institutionId, debit.Id, "Asset", "accrual debit", cancellationToken);
+            : await ValidateLedgerAsync(institutionId, debit.Id, CoaAccountClass.Asset, "accrual debit", cancellationToken);
         if (debitError is not null) return debitError;
-        var creditError = credit is null
-            ? "The accrual credit ledger is not in the chart of accounts."
-            : await ValidateLedgerAsync(institutionId, credit.Id, "Income", "accrual credit", cancellationToken);
-        if (creditError is not null) return creditError;
         var actorExists = await db.Users.AnyAsync(
             user => user.Id == settings.SystemActorUserId.Value && user.InstitutionId == institutionId,
             cancellationToken);
@@ -164,16 +149,17 @@ public sealed class AccrualPostingSettingsService(EnterpriseDbContext db, TimePr
     }
 
     private async Task<string?> ValidateLedgerAsync(
-        Guid institutionId, Guid ledgerId, string expectedGroupType, string label, CancellationToken cancellationToken)
+        Guid institutionId, Guid ledgerId, CoaAccountClass expectedClass, string label, CancellationToken cancellationToken)
     {
+        var acceptedGroupTypes = CoaGroupTypes.For(expectedClass);
         var match = await (from ledger in db.CoaLedgers.AsNoTracking()
                            join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
                            where ledger.Id == ledgerId && ledger.InstitutionId == institutionId &&
                                  ledger.IsActive && ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
-                                 ledgerGroup.GroupType == expectedGroupType
+                                 acceptedGroupTypes.Contains(ledgerGroup.GroupType)
                            select ledger.Id).AnyAsync(cancellationToken);
         return match
             ? null
-            : $"The {label} ledger must be an active {expectedGroupType.ToLowerInvariant()} ledger in the approved chart of accounts.";
+            : $"The {label} ledger must be an active {expectedClass.ToString().ToLowerInvariant()} ledger in the approved chart of accounts.";
     }
 }

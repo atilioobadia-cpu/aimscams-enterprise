@@ -88,7 +88,7 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
   // mount inside that top-layer dialog. A portal appended to document.body
   // paints below the top layer, which leaves the modal visible but unable to
   // receive pointer events.
-  const portalTarget = document.querySelector<HTMLElement>('dialog[open]:modal') ?? document.body;
+  const portalTarget = document.querySelector<HTMLElement>('dialog[open]:modal:not(.operation-progress-dialog)') ?? document.body;
 
   return createPortal(
     <div className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}>

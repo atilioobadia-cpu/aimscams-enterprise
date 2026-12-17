@@ -277,7 +277,7 @@ type LoanOperationType = keyof typeof LOAN_OPERATIONS;
 function loanComponents(type: string): string[] {
   switch (type) {
     case 'Disburse Loan': return ['Principal', 'Cash', 'ManagementFee'];
-    case 'Loan Repayment': return ['Cash', 'Principal', 'InterestReceivable', 'Interest', 'Charges', 'Penalties'];
+    case 'Loan Repayment': return ['Cash', 'Principal', 'InterestReceivable', 'Interest', 'Charges', 'Penalties', 'Overpayment'];
     case 'Loan Provision': return ['ProvisionExpense', 'ProvisionLiability'];
     case 'Loan Provision Release': return ['ProvisionLiability', 'ProvisionIncome'];
     case 'Loan Interest Accrual': return ['InterestReceivable', 'Interest'];
@@ -363,20 +363,29 @@ type LoanManagementFeeTerms = {
   ratePercent: number | null;
   ledgerId: string | null;
   approvedPrincipalMinorUnits: number | null;
+  disbursedPrincipalMinorUnits: number;
+  enableMultipleDisbursements: boolean;
 };
+type DisbursementPlan = { id: string; expectedDisbursementDate: string; principalMinorUnits: number; status: string };
 
 type Props = {
   type: string;
   onClose: () => void;
   onPosted?: () => void;
+  initialAccountId?: string;
 };
 
-export default function TransactionDialog({ type, onClose, onPosted }: Props) {
+export default function TransactionDialog({ type, onClose, onPosted, initialAccountId }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(true);
   const [accountOptions, setAccountOptions] = useState<SearchableOption[]>([]);
   const [loanFeeTermsByAccount, setLoanFeeTermsByAccount] = useState<Record<string, LoanManagementFeeTerms>>({});
+  const accountDataRef = useRef<Record<string, unknown>>({});
+  const [selectedClientData, setSelectedClientData] = useState<Record<string, unknown> | null>(null);
+  const [disbursementPlans, setDisbursementPlans] = useState<DisbursementPlan[]>([]);
+  const [disbursementPlansLoading, setDisbursementPlansLoading] = useState(false);
+  const [selectedDisbursementDetailId, setSelectedDisbursementDetailId] = useState('');
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [ledgerChoices, setLedgerChoices] = useState<SearchableOption[]>([]);
@@ -467,11 +476,13 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       .then((data) => {
         if (!Array.isArray(data)) throw new Error('Account choices could not be read.');
         const feeTerms: Record<string, LoanManagementFeeTerms> = {};
+        const accountDataMap: Record<string, unknown> = {};
         const options = data.flatMap((value: unknown): SearchableOption[] => {
           if (typeof value !== 'object' || value === null || !('id' in value) || typeof value.id !== 'string') return [];
           const item = value;
           const accountId = value.id;
           if (endpoint === '/api/access/loan-accounts') {
+            accountDataMap[accountId] = item;
             feeTerms[accountId] = {
               ratePercent: 'managementFeeRatePercent' in item && typeof item.managementFeeRatePercent === 'number'
                 ? item.managementFeeRatePercent
@@ -483,6 +494,9 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
                   (typeof item.loanAmount === 'number' || typeof item.loanAmount === 'string')
                 ? parseRoundedTshToMinorUnits(String(item.loanAmount))
                 : null,
+              disbursedPrincipalMinorUnits: 'disbursedPrincipalMinorUnits' in item && typeof item.disbursedPrincipalMinorUnits === 'number'
+                ? item.disbursedPrincipalMinorUnits : 0,
+              enableMultipleDisbursements: 'enableMultipleDisbursements' in item && item.enableMultipleDisbursements === true,
             };
           }
           if (isLoanRepayment) {
@@ -491,7 +505,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           }
           if (isLoanTransaction && type !== 'Loan Repayment') {
             const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
-            if (type === 'Disburse Loan' && status !== 'NEW') return [];
+            if (type === 'Disburse Loan' && status !== 'NEW' && status !== 'APPROVED' && !(feeTerms[accountId]?.enableMultipleDisbursements && ['ACTIVE', 'DELINQUENT'].includes(status))) return [];
             if (type === 'Loan Recovery' && status !== 'WRITTEN_OFF') return [];
             if (type !== 'Disburse Loan' && type !== 'Loan Recovery' && !['ACTIVE', 'DELINQUENT'].includes(status)) return [];
           }
@@ -507,6 +521,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           return [{ value: accountId, label: `${owner}${number ? ` · ${number}` : ''}${suffix}` }];
         });
         setLoanFeeTermsByAccount(feeTerms);
+        accountDataRef.current = accountDataMap;
         setAccountOptions(options);
       })
       .catch((cause) => {
@@ -550,12 +565,27 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     const initial: Record<string, string> = {};
     if (hasAccountStep) {
       initial.searchAccount = '';
-      initial.selectedAccount = '';
+      initial.selectedAccount = initialAccountId ?? '';
     }
     templateFields(type).forEach((f) => { initial[f.key] = ''; });
     if (type === 'Loan Recovery') initial.recoveryNoticeId = '';
+    if (type === 'Disburse Loan') {
+      initial.referenceNo = String(Date.now()).slice(-10);
+    }
     return initial;
   });
+
+  useEffect(() => {
+    if (type !== 'Disburse Loan' || !formValues.selectedAccount) return;
+    const feeTerms = loanFeeTermsByAccount[formValues.selectedAccount];
+    if (feeTerms?.approvedPrincipalMinorUnits) {
+      const principal = feeTerms.approvedPrincipalMinorUnits;
+      const rate = feeTerms.ratePercent ?? 0;
+      const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+      const net = principal - fee;
+      updateField('amount', (net / 100).toFixed(2));
+    }
+  }, [formValues.selectedAccount, loanFeeTermsByAccount, type]);
 
   useEffect(() => {
     const loanId = formValues.selectedAccount;
@@ -588,6 +618,31 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       .finally(() => { if (!controller.signal.aborted) setRecoveryNoticesLoading(false); });
     return () => controller.abort();
   }, [formValues.selectedAccount, type]);
+  useEffect(() => {
+    setSelectedDisbursementDetailId('');
+    if (type !== 'Disburse Loan' || !formValues.selectedAccount) {
+      setDisbursementPlans([]);
+      return;
+    }
+    const controller = new AbortController();
+    setDisbursementPlansLoading(true);
+    apiGet<unknown>('/api/access/loan-accounts/' + encodeURIComponent(formValues.selectedAccount) + '/disbursements', controller.signal)
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error('Planned tranches could not be loaded.');
+        setDisbursementPlans(data.flatMap((item: unknown): DisbursementPlan[] => {
+          if (typeof item !== 'object' || item === null || !('id' in item) || typeof item.id !== 'string' ||
+              !('expectedDisbursementDate' in item) || typeof item.expectedDisbursementDate !== 'string' ||
+              !('principalMinorUnits' in item) || typeof item.principalMinorUnits !== 'number' ||
+              !('status' in item) || item.status !== 'Pending') return [];
+          return [{ id: item.id, expectedDisbursementDate: item.expectedDisbursementDate,
+            principalMinorUnits: item.principalMinorUnits, status: item.status }];
+        }));
+      })
+      .catch(() => { if (!controller.signal.aborted) setDisbursementPlans([]); })
+      .finally(() => { if (!controller.signal.aborted) setDisbursementPlansLoading(false); });
+    return () => controller.abort();
+  }, [formValues.selectedAccount, type]);
+
   const selectedLoanFeeTerms = formValues.selectedAccount
     ? loanFeeTermsByAccount[formValues.selectedAccount]
     : undefined;
@@ -595,19 +650,23 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
     ? postingOptions?.ledgers.find((ledger) => ledger.id === selectedLoanFeeTerms.ledgerId)
     : undefined;
   const managementFeeConfigurationError = selectedLoanFeeTerms === undefined
-    || selectedLoanFeeTerms.ratePercent === null
-    || selectedLoanFeeTerms.ratePercent < 0
-    || selectedLoanFeeTerms.ratePercent > 100
-    || !selectedLoanFeeTerms.ledgerId
-    ? 'Management fee terms are not configured on this loan account.'
-    : postingOptionsLoading
+    ? 'Loan fee terms are still loading.'
+    : selectedLoanFeeTerms.ratePercent === null && selectedLoanFeeTerms.ledgerId === null
+      ? null
+      : selectedLoanFeeTerms.ratePercent === null
+        || selectedLoanFeeTerms.ratePercent < 0
+        || selectedLoanFeeTerms.ratePercent > 100
+        || !selectedLoanFeeTerms.ledgerId
+        ? 'The saved management fee rate and approved income ledger must both be configured.'
+        : postingOptionsLoading
       ? 'Wait while the management fee ledger is checked.'
       : postingOptionsForbidden || postingOptionsError
         ? 'The management fee ledger could not be verified. Reload posting ledgers before continuing.'
-        : selectedFeeLedger?.groupType !== 'Income'
+        : selectedFeeLedger?.groupType !== 'Income' && selectedFeeLedger?.groupType !== 'Incomes'
           ? 'The saved management fee ledger is not an active income ledger.'
           : null;
   const hasConfiguredManagementFee = managementFeeConfigurationError === null;
+  const hasManagementFee = selectedLoanFeeTerms?.ratePercent !== null && selectedLoanFeeTerms?.ratePercent !== undefined;
   const managementFeeLedgerLabel = selectedFeeLedger
     ? selectedFeeLedger.code ? `${selectedFeeLedger.code} · ${selectedFeeLedger.name}` : selectedFeeLedger.name
     : null;
@@ -704,6 +763,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
   const postingReady = canCreate && !postingOptionsLoading && !postingOptionsForbidden
     && postingOptionsError === null && postingLedgerOptions.length > 0 && isBalanced
     && (!isLoanRepayment || repaymentQuote !== null)
+    && (type !== 'Disburse Loan' || !((selectedLoanFeeTerms?.disbursedPrincipalMinorUnits ?? 0) > 0) || Boolean(selectedDisbursementDetailId))
     && (type !== 'Loan Recovery' || Boolean(formValues.recoveryNoticeId));
 
   function validatePosting(): string | null {
@@ -724,7 +784,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       seen.add(line.ledgerId);
       if (isLoanTransaction) {
         if (!line.component) return 'Choose a loan component for every posting line.';
-        if (components.has(line.component)) return 'Use one posting line per loan component.';
+        if (components.has(line.component) && line.component !== 'Charges') return 'Use one posting line per loan component.';
         components.add(line.component);
       }
       const debit = parseMinorUnits(line.debit) ?? 0;
@@ -801,6 +861,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
       penaltiesMinorUnits: componentTotal('Penalties', false),
       managementFeeMinorUnits: componentTotal('ManagementFee', false),
       ...(formValues.recoveryNoticeId ? { recoveryNoticeId: formValues.recoveryNoticeId } : {}),
+      ...(selectedDisbursementDetailId ? { disbursementDetailId: selectedDisbursementDetailId } : {}),
     } : undefined;
     setSaving(true);
     setFormError(null);
@@ -848,18 +909,95 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
                 aria-label="Search account"
                 value={formValues.selectedAccount || ''}
                 options={accountOptions}
-                onChange={(value) => updateField('selectedAccount', value)}
+                onChange={(value) => {
+                  updateField('selectedAccount', value);
+                  if (type === 'Disburse Loan' && value) {
+                    const feeTerms = loanFeeTermsByAccount[value];
+                    if (feeTerms?.approvedPrincipalMinorUnits) {
+                      const principal = feeTerms.approvedPrincipalMinorUnits;
+                      const rate = feeTerms.ratePercent ?? 0;
+                      const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+                      const net = principal - fee;
+                      updateField('amount', (net / 100).toFixed(2));
+                    }
+                    const acctData = accountDataRef.current[value] as Record<string, unknown> | undefined;
+                    if (acctData?.clientId) {
+                      fetch(`/api/clients/${acctData.clientId}`, { credentials: 'include' })
+                        .then(r => r.ok ? r.json() : null)
+                        .then(data => { if (data) setSelectedClientData(data); })
+                        .catch(() => {});
+                    }
+                  }
+                }}
                 placeholder={accountsLoading ? 'Loading accounts…' : 'Search by member or account'}
                 disabled={accountsLoading}
                 filterOnly={!accountsLoading && (accountsError !== null || accountOptions.length === 0)}
-                emptyMessage={accountsError ? 'Unavailable' : isLoanRepayment ? 'No open loans available' : 'No options'}
+                emptyMessage={accountsError ? 'Unavailable' : type === 'Disburse Loan' ? 'No approved, undisbursed loans available' : isLoanRepayment ? 'No open loans available' : 'No options'}
               />
             </div>
+            {type === 'Disburse Loan' && formValues.selectedAccount && (() => {
+              const terms = loanFeeTermsByAccount[formValues.selectedAccount];
+              const opt = accountOptions.find(o => o.value === formValues.selectedAccount);
+              if (!opt) return null;
+              const acct = accountDataRef.current[formValues.selectedAccount] as Record<string, unknown> | undefined;
+              const principal = terms?.approvedPrincipalMinorUnits ?? 0;
+              const rate = terms?.ratePercent ?? 0;
+              const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+              const net = principal - fee;
+              const memberName = acct?.memberName ?? opt.label.split(' � ')[0];
+              const productName = acct?.productName ?? '';
+              const accountNumber = acct?.accountNumber ?? '';
+              const loanOfficer = acct?.loanOfficerName ?? '';
+              const status = acct?.status ?? '';
+              const interestRate = acct?.interestRate;
+              const tenure = acct?.tenure;
+              const tenureUnit = acct?.tenureUnit ?? '';
+              const loanAmount = acct?.loanAmount;
+              const client = selectedClientData;
+              return (
+                <div className="client-preview-note" style={{ marginTop: '0.5rem', padding: '0.75rem', background: 'var(--color-surface-alt, #f5f5f5)', borderRadius: '0.5rem' }}>
+                  <strong>Client information</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    {!!client?.initials && (<><span>Initials:</span><span>{String(client.initials)}</span></>)}
+                    {!!client?.email && (<><span>Email:</span><span>{String(client.email)}</span></>)}
+                    {!!client?.phone && (<><span>Phone:</span><span>{String(client.phone)}</span></>)}
+                    {!!client?.branchName && (<><span>Branch:</span><span>{String(client.branchName)}</span></>)}
+                    {!!client?.policyName && (<><span>Policy:</span><span>{String(client.policyName)}</span></>)}
+                  </div>
+                  <strong style={{ display: 'block', marginTop: '0.75rem' }}>Account details</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Member name:</span><span>{String(memberName)}</span>
+                    <span>Account number:</span><span>{String(accountNumber)}</span>
+                    <span>Product:</span><span>{String(productName)}</span>
+                    <span>Member ID:</span><span>{String(acct?.memberNo ?? acct?.clientId ?? 'N/A')}</span>
+                    <span>Member type:</span><span>{String(acct?.memberType ?? 'Individual')}</span>
+                  </div>
+                  <strong style={{ display: 'block', marginTop: '0.75rem' }}>Loan information</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Loan officer:</span><span>{String(loanOfficer || 'N/A')}</span>
+                    <span>Status:</span><span>{String(status)}</span>
+                    <span>Interest rate:</span><span>{interestRate ? `${interestRate}%` : 'N/A'}</span>
+                    <span>Tenure:</span><span>{tenure ? `${tenure} ${tenureUnit}` : 'N/A'}</span>
+                    <span>Principal amount:</span><span>{loanAmount ? Number(loanAmount).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                    <span>Amount to disburse:</span><span>{principal > 0 ? (net / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                  </div>
+                  <strong style={{ display: 'block', marginTop: '0.75rem' }}>Loan charges</strong>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem 1rem', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                    <span>Charge type:</span><span>Loan management fee</span>
+                    <span>Rate:</span><span>{rate}%</span>
+                    <span>Balance:</span><span>{principal > 0 ? (fee / 100).toLocaleString(undefined, { minimumFractionDigits: 2 }) : 'N/A'}</span>
+                  </div>
+                </div>
+              );
+            })()}
             {accountsLoading && <p className="client-preview-note" role="status">Loading accounts…</p>}
             {accountsError && <p className="client-preview-note" role="alert">{accountsError}</p>}
-            {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">{isLoanRepayment ? 'No open loans are available for repayment.' : 'No accounts are available for this transaction.'}</p>}
+            {!accountsLoading && !accountsError && accountOptions.length === 0 && <p className="client-preview-note" role="status">{type === 'Disburse Loan' ? 'There are no approved, undisbursed loan accounts. Create the loan account from an approved loan application first.' : isLoanRepayment ? 'No open loans are available for repayment.' : 'No accounts are available for this transaction.'}</p>}
             {type === 'Disburse Loan' && formValues.selectedAccount && !hasConfiguredManagementFee && (
               <p className="client-preview-note">{managementFeeConfigurationError} Disbursement is blocked until an authorized user resolves it.</p>
+            )}
+            {type === 'Disburse Loan' && formValues.selectedAccount && hasConfiguredManagementFee && !hasManagementFee && (
+              <p className="client-preview-note" role="status">No management fee is configured; the disbursement will post the full gross principal to cash.</p>
             )}
           </fieldset>
         )}
@@ -882,11 +1020,26 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
               {!recoveryNoticesLoading && !recoveryNoticesError && recoveryNotices.length === 0 && <span className="client-preview-note">No recorded notice has completed its 14-day period.</span>}
             </label>
           )}
+          {type === 'Disburse Loan' && (selectedLoanFeeTerms?.disbursedPrincipalMinorUnits ?? 0) > 0 && (
+            <label>
+              <span className="client-preview-field-label">Planned tranche *</span>
+              <PopupSelect ariaLabel="Planned tranche" value={selectedDisbursementDetailId}
+                options={[{ value: '', label: disbursementPlansLoading ? 'Loading planned tranches' : 'Select planned tranche' },
+                  ...disbursementPlans.map(plan => ({ value: plan.id,
+                    label: plan.expectedDisbursementDate + ' - ' + formatMinorUnits(plan.principalMinorUnits) }))]}
+                onChange={(value) => {
+                  setSelectedDisbursementDetailId(value);
+                  const plan = disbursementPlans.find(item => item.id === value);
+                  if (plan) updateField('amount', (plan.principalMinorUnits / 100).toFixed(2));
+                }}
+                disabled={disbursementPlansLoading || disbursementPlans.length === 0} floatingMenu />
+            </label>
+          )}
           {fields.map((field) => (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
               <span className="client-preview-field-label">{field.label}</span>
               {field.type === 'textarea' ? (
-                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
+                <textarea value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled || field.key === 'referenceNo'} required={field.required} />
               ) : field.lookup ? (
                 <SearchableSelect
                   id={`transaction-field-${field.key}`}
@@ -912,17 +1065,17 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
               ) : field.type === 'date' ? (
                 <DatePicker id={`transaction-field-${field.key}`} value={formValues[field.key] || ''} onChange={(value) => updateField(field.key, value)} disabled={field.disabled} />
               ) : (
-                <input type={field.type === 'number' ? 'number' : field.type === 'search' ? 'search' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled} required={field.required} />
+                <input type={field.type === 'number' ? 'number' : field.type === 'search' ? 'search' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled || field.key === 'referenceNo'} required={field.required} />
               )}
             </label>
           ))}
           {isLoanRepayment && repaymentQuote && (
             <p className="client-preview-note" role="status">
-              Due allocation: principal {formatMinorUnits(repaymentQuote.principalMinorUnits)}, interest {formatMinorUnits(repaymentQuote.interestMinorUnits)}, charges {formatMinorUnits(repaymentQuote.chargesMinorUnits)}, penalties {formatMinorUnits(repaymentQuote.penaltiesMinorUnits)}.
+              Allocation: principal {formatMinorUnits(repaymentQuote.principalMinorUnits)}, interest {formatMinorUnits(repaymentQuote.interestMinorUnits)}, charges {formatMinorUnits(repaymentQuote.chargesMinorUnits)}, penalties {formatMinorUnits(repaymentQuote.penaltiesMinorUnits)}{repaymentQuote.overpaymentMinorUnits > 0 && <>; overpayment liability {formatMinorUnits(repaymentQuote.overpaymentMinorUnits)}</>}.
             </p>
           )}
           {isLoanRepayment && repaymentQuoteError && <p className="client-preview-note" role="alert">{repaymentQuoteError}</p>}
-          {type === 'Disburse Loan' && hasConfiguredManagementFee && (
+          {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">
               Management fee: {selectedLoanFeeTerms?.ratePercent}% of approved principal
               ({managementFeeAmountDescription}), credited to {managementFeeLedgerLabel}.
@@ -932,7 +1085,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
         </fieldset>
         <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep}>
           <legend>Posting</legend>
-          {type === 'Disburse Loan' && hasConfiguredManagementFee && (
+          {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">
               Management fee: {selectedLoanFeeTerms?.ratePercent}% of approved principal
               ({managementFeeAmountDescription}) to {managementFeeLedgerLabel}.
@@ -1014,7 +1167,7 @@ export default function TransactionDialog({ type, onClose, onPosted }: Props) {
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closePreview}>Cancel</ActionButton>
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0 || saving} onClick={() => setStep(step - 1)}>Back</ActionButton>
           {step < postingStep && (
-            <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={advanceStep}>Next</ActionButton>
+            <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={hasAccountStep && step === 0 && (accountsLoading || Boolean(accountsError) || accountOptions.length === 0 || !formValues.selectedAccount)} onClick={advanceStep}>Next</ActionButton>
           )}
           {step === postingStep && (
             <>

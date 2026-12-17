@@ -16,25 +16,13 @@ public static class LoanStatusTransitionValidator
         },
         [LoanStatus.Approved] = new()
         {
-            LoanStatus.Active, // disbursement
             LoanStatus.Rejected,
             LoanStatus.WithdrawnByClient,
         },
-        [LoanStatus.Active] = new()
-        {
-            LoanStatus.Overpaid,
-            LoanStatus.ClosedObligationsMet,
-            LoanStatus.ClosedWrittenOff,
-            LoanStatus.ClosedRescheduled,
-            LoanStatus.WrittenOff,
-        },
-        [LoanStatus.Overpaid] = new()
-        {
-            LoanStatus.ClosedObligationsMet,
-            LoanStatus.ClosedWrittenOff,
-            LoanStatus.ClosedRescheduled,
-            LoanStatus.WrittenOff,
-        },
+        // Active, delinquent, closed and written-off states are changed only by
+        // their approved financial posting workflow, never by a status-only API.
+        [LoanStatus.Active] = new(),
+        [LoanStatus.Overpaid] = new(),
         [LoanStatus.ClosedObligationsMet] = new(),
         [LoanStatus.ClosedWrittenOff] = new(),
         [LoanStatus.ClosedRescheduled] = new(),

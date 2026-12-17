@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
+using Aimscams.Enterprise.Api.Accounting;
 
 namespace Aimscams.Enterprise.Api.Settings;
 
@@ -36,12 +37,14 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task<LoanProduct> CreateAsync(Guid institutionId, Guid actorUserId, LoanProduct input, CancellationToken cancellationToken)
     {
+        LoanProductContractValidator.Validate(input);
         ValidateInterestRatePeriod(input.InterestRatePeriod);
-        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) input.InterestRatePeriod = "Month";
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
         ValidateRepaymentStrategy(input.RepaymentStrategy);
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
         await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
+        await ValidateInterestIncomeLedgerAsync(institutionId, input.InterestIncomeLedgerId, cancellationToken);
         input.Id = Guid.NewGuid();
         input.InstitutionId = institutionId;
         input.CreatedAt = DateTimeOffset.UtcNow;
@@ -72,15 +75,29 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         return input;
     }
 
+    private async Task ValidateInterestIncomeLedgerAsync(Guid institutionId, Guid? ledgerId, CancellationToken cancellationToken)
+    {
+        if (ledgerId is null) throw new ArgumentException("Select the approved interest income ledger (COA 4001-4005) for this loan product.");
+        var code = await (from ledger in db.CoaLedgers.AsNoTracking()
+                          join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
+                          where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
+                                ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
+                                CoaGroupTypes.For(CoaAccountClass.Income).Contains(ledgerGroup.GroupType)
+                          select ledger.Code).SingleOrDefaultAsync(cancellationToken);
+        if (!LoanInterestIncomeLedgerContract.IsApprovedCode(code))
+            throw new ArgumentException("Select an active approved interest income ledger (COA 4001-4005) in this institution.");
+    }
+
     private async Task ValidateManagementFeeAsync(Guid institutionId, decimal? rate, Guid? ledgerId, CancellationToken cancellationToken)
     {
         if (rate is null && ledgerId is null) return;
         if (rate is null || rate < 0 || rate > 100 || ledgerId is null)
             throw new ArgumentException("Select an income ledger and a management fee percentage from 0 to 100.");
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
         var validLedger = await (from ledger in db.CoaLedgers
                                  join ledgerGroup in db.CoaGroups on ledger.GroupId equals ledgerGroup.Id
                                  where ledger.Id == ledgerId && ledger.InstitutionId == institutionId && ledger.IsActive &&
-                                       ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && ledgerGroup.GroupType == "Income"
+                                       ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive && incomeGroupTypes.Contains(ledgerGroup.GroupType)
                                  select ledger.Id).AnyAsync(cancellationToken);
         if (!validLedger) throw new ArgumentException("Select an active income ledger in this institution.");
     }
@@ -137,11 +154,12 @@ public sealed class LoanProductService(EnterpriseDbContext db)
     public async Task<IReadOnlyList<ManagementFeeLedgerOption>> ListManagementFeeLedgersAsync(
         Guid institutionId, CancellationToken cancellationToken)
     {
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
         return await (from ledger in db.CoaLedgers.AsNoTracking()
                       join ledgerGroup in db.CoaGroups.AsNoTracking() on ledger.GroupId equals ledgerGroup.Id
                       where ledger.InstitutionId == institutionId && ledger.IsActive &&
                             ledgerGroup.InstitutionId == institutionId && ledgerGroup.IsActive &&
-                            ledgerGroup.GroupType == "Income"
+                            incomeGroupTypes.Contains(ledgerGroup.GroupType)
                       orderby ledger.Code, ledger.Name
                       select new ManagementFeeLedgerOption(ledger.Id, ledger.Code, ledger.Name))
             .ToListAsync(cancellationToken);
@@ -149,10 +167,12 @@ public sealed class LoanProductService(EnterpriseDbContext db)
 
     public async Task UpdateAsync(Guid institutionId, Guid id, LoanProduct input, CancellationToken cancellationToken)
     {
+        LoanProductContractValidator.Validate(input);
         ValidateInterestRatePeriod(input.InterestRatePeriod);
-        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) input.InterestRatePeriod = "Month";
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod)) throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
         ValidateRepaymentStrategy(input.RepaymentStrategy);
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
+        await ValidateInterestIncomeLedgerAsync(institutionId, input.InterestIncomeLedgerId, cancellationToken);
         var existing = await db.LoanProducts
             .Include(p => p.Charges)
             .FirstOrDefaultAsync(p => p.Id == id && p.InstitutionId == institutionId, cancellationToken);
@@ -194,11 +214,12 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         existing.EnableMultipleLoans = input.EnableMultipleLoans;
         existing.QuickLoan = input.QuickLoan;
         existing.ExcludeHolidaysOnArrears = input.ExcludeHolidaysOnArrears;
+        existing.InterestIncomeLedgerId = input.InterestIncomeLedgerId;
         existing.InterestRate = input.InterestRate;
         existing.InterestRateType = input.InterestRateType;
-        existing.InterestRatePeriod = string.IsNullOrWhiteSpace(input.InterestRatePeriod)
-            ? "Month"
-            : input.InterestRatePeriod.Trim();
+        if (string.IsNullOrWhiteSpace(input.InterestRatePeriod))
+            throw new ArgumentException("Interest rate period must be Day, Week or Month.", nameof(input.InterestRatePeriod));
+        existing.InterestRatePeriod = input.InterestRatePeriod.Trim();
         existing.InterestRateCalculationMethod = input.InterestRateCalculationMethod;
         existing.FixedYearlyInterest = input.FixedYearlyInterest;
         existing.ConfigureType = input.ConfigureType;

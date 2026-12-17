@@ -439,6 +439,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<Guid?>("ManagementFeeLedgerId")
                         .HasColumnType("uuid");
+                    b.Property<Guid?>("InterestIncomeLedgerId")
+                        .HasColumnType("uuid");
+
 
                     b.Property<decimal?>("ManagementFeeRatePercent")
                         .HasColumnType("numeric");
@@ -560,6 +563,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<decimal>("AmountPaid")
                         .HasColumnType("numeric");
+
+                    b.Property<Guid?>("IncomeLedgerId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ChargeFeeType")
                         .IsRequired()
@@ -1127,6 +1133,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<long>("PrincipalMinorUnits")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("FinancialTransactionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1136,6 +1145,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasIndex("LoanAccountId");
 
                     b.HasIndex("InstitutionId", "LoanAccountId");
+
+                    b.HasIndex("FinancialTransactionId")
+                        .IsUnique();
 
                     b.ToTable("LoanDisbursementDetails");
                 });
@@ -1522,6 +1534,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsRecurring")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -1810,6 +1825,48 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<int>("ExecutionCount")
                         .HasColumnType("integer");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Interval")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("NextExecutionDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SourceSavingsAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConsentReference")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("PrincipalLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChargeIncomeLedgerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LastExecutionIdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<Guid?>("LastTransactionId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
@@ -3300,6 +3357,10 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid?>("ManagementFeeLedgerId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
+                    b.Property<Guid?>("InterestIncomeLedgerId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
 
                     b.Property<decimal?>("ManagementFeeRatePercent")
                         .IsConcurrencyToken()
@@ -3394,6 +3455,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<Guid?>("IncomeLedgerId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("LoanProductId")
                         .HasColumnType("uuid");
 
@@ -3463,6 +3527,9 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<bool>("AutoActiveUponDeposit")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ConfigurationJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -3820,6 +3887,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid?>("LoanRecoveryNoticeId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LoanDisbursementDetailId")
+                        .HasColumnType("uuid");
+
                     b.Property<long?>("LoanSuspendedInterestMinorUnits")
                         .HasColumnType("bigint");
 
@@ -3891,6 +3961,8 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LoanAccountId");
+
+                    b.HasIndex("LoanDisbursementDetailId");
 
                     b.HasIndex("InstitutionId", "BranchId");
 

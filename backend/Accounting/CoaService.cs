@@ -4,8 +4,6 @@ namespace Aimscams.Enterprise.Api.Accounting;
 
 public sealed class CoaService(EnterpriseDbContext db)
 {
-    private static readonly string[] GroupTypes = ["Asset", "Liability", "Equity", "Income", "Expense"];
-
     public async Task<IReadOnlyList<CoaGroup>> ListGroupsAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         return await db.CoaGroups
@@ -54,7 +52,7 @@ public sealed class CoaService(EnterpriseDbContext db)
         var name = input.Name?.Trim() ?? "";
         var code = input.Code?.Trim() ?? "";
         var groupType = input.GroupType?.Trim() ?? "";
-        if (name.Length is 0 or > 128 || code.Length > 32 || !GroupTypes.Contains(groupType, StringComparer.Ordinal))
+        if (name.Length is 0 or > 128 || code.Length > 32 || !CoaGroupTypes.IsCanonical(groupType))
             return (null, "Enter a group name, valid group type, and a code no longer than 32 characters.");
 
         if (input.ParentGroupId is Guid parentId && !await db.CoaGroups.AnyAsync(
@@ -89,7 +87,7 @@ public sealed class CoaService(EnterpriseDbContext db)
         var name = input.Name?.Trim() ?? group.Name;
         var code = input.Code?.Trim() ?? group.Code;
         var groupType = input.GroupType?.Trim() ?? group.GroupType;
-        if (name.Length is 0 or > 128 || code.Length > 32 || !GroupTypes.Contains(groupType, StringComparer.Ordinal))
+        if (name.Length is 0 or > 128 || code.Length > 32 || !CoaGroupTypes.IsSupported(groupType))
             return (null, "Enter a group name, valid group type, and a code no longer than 32 characters.");
 
         if (input.ParentGroupId is Guid parentId && parentId != group.Id && !await db.CoaGroups.AnyAsync(

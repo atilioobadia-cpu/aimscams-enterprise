@@ -41,7 +41,7 @@ export default async function warmDevServer(config: FullConfig) {
       await page.route('**/api/dashboard/reports', (reportRoute) => reportRoute.fulfill({
         json: emptyDashboardReport(),
       }));
-      await page.goto(`${baseURL}${route.path}`, { waitUntil: 'networkidle' });
+      await page.goto(`${baseURL}${route.path}`, { waitUntil: 'domcontentloaded' });
       await page.close();
     }
     await context.close();
