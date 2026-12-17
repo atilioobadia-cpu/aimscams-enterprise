@@ -68,7 +68,8 @@ function movementText(minorUnits: number, side: 'Dr' | 'Cr'): string {
   return minorUnits === 0 ? '0.00' : `${side} ${money(minorUnits)}`;
 }
 
-export default function TrialBalanceReportPage() {
+export default function TrialBalanceReportPage({ variant = 'standard' }: { variant?: 'standard' | 'comprehensive' }) {
+  const title = variant === 'comprehensive' ? 'Comprehensive Trial Balance' : 'Trial Balance Report';
   const { navigate } = useRouter();
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -94,7 +95,9 @@ export default function TrialBalanceReportPage() {
       .then((payload) => {
         const reportLines = Array.isArray(payload?.lines) ? payload.lines : [];
         setLines(reportLines);
-        setCollapsed(new Set(reportLines.map((line) => `group:${line.groupType}`)));
+        setCollapsed(new Set(reportLines.map((line) => variant === 'comprehensive'
+          ? `subgroup:${line.groupType}:${line.groupName}`
+          : `group:${line.groupType}`)));
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -103,7 +106,7 @@ export default function TrialBalanceReportPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [applied]);
+  }, [applied, variant]);
 
   const grouped = useMemo(() => {
     const byGroup = new Map<string, Map<string, TrialBalanceLine[]>>();
@@ -172,7 +175,7 @@ export default function TrialBalanceReportPage() {
     return result;
   }, [grouped, collapsed]);
 
-  const { pagination, visibleRows, setPage } = usePagedRows(rows, 'Trial Balance', 'rows');
+  const { pagination, visibleRows, setPage } = usePagedRows(rows, title, 'rows');
 
   function toggle(key: string) {
     setCollapsed((current) => {
@@ -215,7 +218,7 @@ export default function TrialBalanceReportPage() {
   }
 
   function downloadReport() {
-    downloadCsv('trial-balance.csv', ['Account Name', 'Type', 'O/P Balance (TSh)', 'Debit Total (TSh)', 'Credit Total (TSh)', 'C/L Balance (TSh)'],
+    downloadCsv(variant === 'comprehensive' ? 'comprehensive-trial-balance.csv' : 'trial-balance.csv', ['Account Name', 'Type', 'O/P Balance (TSh)', 'Debit Total (TSh)', 'Credit Total (TSh)', 'C/L Balance (TSh)'],
       lines.map((line) => [
         `${line.ledgerCode} ${line.ledgerName}`,
         'Ledger',
@@ -231,12 +234,12 @@ export default function TrialBalanceReportPage() {
   return (
     <>
       <div className="shell-heading">
-        <div><h1>Trial Balance Report</h1></div>
+        <div><h1>{title}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || lines.length === 0}>Download</ActionButton>
         </div>
       </div>
-      <section className="shell-panel" aria-label="Trial Balance Report">
+      <section className="shell-panel" aria-label={title}>
         <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
           <span className="accounts-filter-date"><span>Posting date range</span></span>
           <label className="accounts-filter-date" htmlFor="tb-from"><span>From</span><DatePicker id="tb-from" value={fromDate} onChange={setFromDate} disabled={booksAsOf} /></label>
