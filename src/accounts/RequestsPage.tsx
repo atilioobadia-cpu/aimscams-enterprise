@@ -25,14 +25,14 @@ import './transaction-workflow.css';
 
 const ALL_COLUMNS = [
   'Created', 'Transaction number', 'Type', 'Amount (TZS minor units)',
-  'Status', 'Requester', 'Reference', 'Actions',
+  'Status', 'Requester', 'Approved by', 'Reference', 'Actions',
 ] as const;
 
 type RequestColumn = typeof ALL_COLUMNS[number];
 
 export default function RequestsPage() {
   const { can, user } = useAuth();
-  const [tab, setTab] = useState<'active' | 'all'>('active');
+  const [tab, setTab] = useState<'active' | 'all' | 'approved'>('active');
   const [search, setSearch] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS));
@@ -41,7 +41,9 @@ export default function RequestsPage() {
 
   const requests = useTransactionRows(`requests:${tab}:${search}`, () => tab === 'active'
     ? listPendingApprovalTransactions()
-    : listTransactions({ status: 'PENDING_APPROVAL', take: 200 }));
+    : tab === 'approved'
+      ? listTransactions({ status: 'POSTED', take: 200 })
+      : listTransactions({ status: 'PENDING_APPROVAL', take: 200 }));
 
   const filteredRows = useMemo(
     () => requests.rows.filter((row) => matchesTransactionSearch(row, search)),
@@ -70,7 +72,8 @@ export default function RequestsPage() {
       case 'Type': return row.type;
       case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
-      case 'Requester': return row.makerUserId || '—';
+      case 'Requester': return row.makerName || row.makerUserId || '—';
+      case 'Approved by': return row.checkerName || row.checkerUserId || '—';
       case 'Reference': return row.reference || '—';
       case 'Actions': {
         const available = availableTransactionActions(row, can, user?.id ?? null);
@@ -104,6 +107,7 @@ export default function RequestsPage() {
           options={[
             { value: 'active', label: 'Pending requests' },
             { value: 'all', label: 'All pending requests' },
+            { value: 'approved', label: 'Approved requests' },
           ]}
           value={tab}
           onChange={(next) => { setTab(next as typeof tab); setShowColumnMenu(false); }}

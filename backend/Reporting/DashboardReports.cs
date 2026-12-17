@@ -105,16 +105,20 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         var filteredClientIds = await filteredClientIdsQuery.Select(client => client.Id).ToListAsync(cancellationToken);
         var filteredClientIdSet = filteredClientIds.ToHashSet();
 
-        var loans = await db.Loans.AsNoTracking()
+        var totalSavingsBalanceMinor = await db.SavingsAccounts.AsNoTracking()
+            .Where(account => account.InstitutionId == institutionId)
+            .SumAsync(account => account.BalanceMinorUnits, cancellationToken);
+
+        var loans = await db.LoanAccounts.AsNoTracking()
             .Where(loan => loan.InstitutionId == institutionId &&
                 (branchId.HasValue ? loan.BranchId == branchId : allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))) &&
-                (product == null || loan.Product == product) &&
-                (!startDate.HasValue || (loan.DisbursedAt.HasValue && loan.DisbursedAt.Value >= startDate.Value)) &&
-                (!endDate.HasValue || (loan.DisbursedAt.HasValue && loan.DisbursedAt.Value < endDate.Value)))
-            .Select(loan => new LoanRow(loan.DisbursedAt, loan.PrincipalAmountMinor, loan.Status, loan.ClientId, loan.Product, loan.TermMonths))
+                (product == null || loan.ProductName == product) &&
+                (!startDate.HasValue || loan.CreatedAt >= startDate.Value) &&
+                (!endDate.HasValue || loan.CreatedAt < endDate.Value))
+            .Select(loan => new LoanRow(loan.CreatedAt, loan.DisbursedPrincipalMinorUnits > 0 ? loan.DisbursedPrincipalMinorUnits : loan.LoanAmount > 0 ? (long)(loan.LoanAmount * 100) : 0L, loan.Status, loan.ClientId, loan.ProductName, loan.Tenure))
             .ToListAsync(cancellationToken);
         var scopedLoans = loans.Where(loan => loan.ClientId.HasValue && clientIdSet.Contains(loan.ClientId.Value)).ToList();
-        var disbursedLoans = scopedLoans.Where(loan => loan.DisbursedAt.HasValue).ToList();
+        var disbursedLoans = scopedLoans.Where(loan => loan.PrincipalAmountMinor > 0 && loan.Status != "NEW").ToList();
 
         var hasUnsupportedCashFlowFilter = !string.IsNullOrWhiteSpace(product) || !string.IsNullOrWhiteSpace(clientType);
         var cashFlowRows = hasUnsupportedCashFlowFilter
@@ -299,7 +303,8 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ["fundsInVsFundsOut"] = hasUnsupportedCashFlowFilter
                 ? UnavailableChart("bar", "Cash transactions are not linked to the selected product or client-type filter.")
                 : FundsInVsFundsOutChart(cashFlowRows, now),
-            ["totalSavingsSharesLoans"] = UnavailableChart("bar", "Savings balances and share capital are not recorded in the local schema."),
+            ["totalSavingsSharesLoans"] = ReadyChart("bar", ["Savings", "Shares", "Loans"],
+                [new DashboardSeries("Balance", [Digits(totalSavingsBalanceMinor), Digits(0L), Digits(outstandingLoanPrincipal)], "minor-units", Teal)]),
             ["riskSnapshotParBuckets"] = parChart,
             ["memberGrowth"] = MemberGrowthChart(clients, now),
             ["memberActivity"] = MemberActivityChart(clients),
@@ -451,14 +456,14 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
 
     private static DashboardChart FundsInVsFundsOutChart(IReadOnlyList<CashFlowRow> rows, DateTimeOffset now)
     {
-        var buckets = BuildBuckets(6, now, includeYear: false);
+        var buckets = BuildBuckets(12, now, includeYear: false);
         var fundsIn = buckets.Select(bucket => Digits(rows
             .Where(row => row.TransactionDate.Year == bucket.Year && row.TransactionDate.Month == bucket.Month)
             .Aggregate(0L, (total, row) => checked(total + row.DebitMinorUnits)))).ToArray();
         var fundsOut = buckets.Select(bucket => Digits(rows
             .Where(row => row.TransactionDate.Year == bucket.Year && row.TransactionDate.Month == bucket.Month)
             .Aggregate(0L, (total, row) => checked(total + row.CreditMinorUnits)))).ToArray();
-        return ReadyChart("bar", buckets.Select(bucket => bucket.Label).ToArray(),
+        return ReadyChart("line", buckets.Select(bucket => bucket.Label).ToArray(),
         [
             new DashboardSeries("Funds In", fundsIn, "minor-units", Teal),
             new DashboardSeries("Funds Out", fundsOut, "minor-units", Terracotta),

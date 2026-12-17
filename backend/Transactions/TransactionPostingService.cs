@@ -667,7 +667,15 @@ public sealed class TransactionPostingService(
             .Skip(Math.Max(skip, 0))
             .Take(Math.Clamp(take, 1, 500))
             .ToListAsync(cancellationToken);
-        return rows.Select(TransactionView.From).ToList();
+        var makerIds = rows.Select(r => r.MakerUserId).Distinct().ToList();
+        var checkerIds = rows.Where(r => r.CheckerUserId.HasValue).Select(r => r.CheckerUserId!.Value).Distinct().ToList();
+        var allIds = makerIds.Union(checkerIds).ToList();
+        var userNames = await db.Users.AsNoTracking()
+            .Where(u => allIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName ?? u.Email ?? u.UserName ?? u.Id.ToString(), cancellationToken);
+        return rows.Select(r => TransactionView.From(r,
+            userNames.TryGetValue(r.MakerUserId, out var mName) ? mName : null,
+            r.CheckerUserId.HasValue && userNames.TryGetValue(r.CheckerUserId.Value, out var cName) ? cName : null)).ToList();
     }
 
     public async Task<IReadOnlyList<JournalLineView>> GetJournalLinesAsync(

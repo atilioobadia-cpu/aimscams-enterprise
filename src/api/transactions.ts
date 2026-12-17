@@ -19,6 +19,9 @@ export type TransactionView = {
   valueDate: string;
   sourceReference: string;
   makerUserId: string;
+  makerName?: string | null;
+  checkerUserId: string | null;
+  checkerName?: string | null;
   checkerUserId: string | null;
   postedAt: string | null;
   reversalOfId: string | null;

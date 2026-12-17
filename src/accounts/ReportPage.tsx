@@ -15,6 +15,7 @@ interface ReportPageProps {
   title: string;
   filters?: string[];
   columns?: string[];
+  showTotals?: boolean;
   dataEndpoint?: string;
   columnFields?: Record<string, string>;
   filterFields?: Record<string, string>;
@@ -36,7 +37,7 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate }: ReportPageProps) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
@@ -256,6 +257,25 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
                           })}
                         </tr>)}
             </tbody>
+            {showTotals && visibleRows.length > 0 && !loading && !forbidden && !loadError && (
+              <tfoot>
+                <tr className="report-totals-row">
+                  <td className="ui-serial-number">Total</td>
+                  {cols.map((column) => {
+                    if (!visibleColumns.has(column)) return null;
+                    const isNumeric = column.toLowerCase().includes('minor units') || column.toLowerCase().includes('amount') || column.toLowerCase().includes('debit') || column.toLowerCase().includes('credit') || column.toLowerCase().includes('net') || column.toLowerCase().includes('variance');
+                    if (isNumeric) {
+                      const total = visibleRows.reduce((sum, record) => {
+                        const val = Number(cellText(record, column).replace(/,/g, '')) || 0;
+                        return sum + val;
+                      }, 0);
+                      return <td key={column}>{total.toLocaleString()}</td>;
+                    }
+                    return <td key={column}></td>;
+                  })}
+                </tr>
+              </tfoot>
+            )}
           </table>
           {pagination}
         </div>

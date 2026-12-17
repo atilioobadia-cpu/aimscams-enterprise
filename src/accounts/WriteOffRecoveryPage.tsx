@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
-type Loan = { id: string; accountNumber: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
+type Loan = { id: string; accountNumber: string; memberName: string; balance: number; status: string };
 
 export default function WriteOffRecoveryPage() {
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -31,7 +32,7 @@ export default function WriteOffRecoveryPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/access/loans', { credentials: 'include', signal: c.signal });
+      const res = await fetch('/api/access/loan-accounts', { credentials: 'include', signal: c.signal });
       if (res.status === 403) { setForbidden(true); setLoading(false); return; }
       if (!res.ok) { setError('Could not load loans.'); setLoading(false); return; }
       const data = await res.json();
@@ -45,6 +46,26 @@ export default function WriteOffRecoveryPage() {
 
   const submit = async () => {
     if (!selectedLoan || !amount || !reason.trim()) { show('Select loan, amount and reason.', 'error'); return; }
+    const amountMinor = Math.round(parseFloat(amount) * 100);
+    let recoveryNoticeId: string | undefined;
+    if (operation === 'RECOVERY') {
+      const noticeRes = await fetch(`/api/access/loan-accounts/${selectedLoan}/recovery-notices`, { credentials: 'include' });
+      if (noticeRes.ok) {
+        const notices = await noticeRes.json();
+        const eligible = Array.isArray(notices) ? notices.find((n: any) => n.status === 'ISSUED') : null;
+        if (eligible) recoveryNoticeId = eligible.id;
+      }
+      if (!recoveryNoticeId) { show('No eligible recovery notice found. Record one first.', 'error'); return; }
+    }
+    const lines = operation === 'RECOVERY'
+      ? [
+          { ledgerId: 'c17e219e-9360-4477-a232-952f96d62472', debitMinorUnits: amountMinor, creditMinorUnits: 0, component: 'Cash' },
+          { ledgerId: 'ebd702e4-ca66-4fed-90ee-7bfef8799dc4', debitMinorUnits: 0, creditMinorUnits: amountMinor, component: 'RecoveryIncome' },
+        ]
+      : [
+          { ledgerId: 'cd556b1c-ed90-40e3-b838-e0255bb40021', debitMinorUnits: amountMinor, creditMinorUnits: 0, component: 'ProvisionLiability' },
+          { ledgerId: 'd7339961-4095-4ebc-b456-6e5c2233b605', debitMinorUnits: 0, creditMinorUnits: amountMinor, component: 'WriteOffPrincipal' },
+        ];
     const ok = await notify.confirm({ title: `${operation} this loan?`, message: `${operation} of TZS ${Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}. This cannot be undone.`, destructive: true });
     if (!ok) return;
     setSubmitting(true);
@@ -52,7 +73,7 @@ export default function WriteOffRecoveryPage() {
       const op = operation === 'WRITE_OFF' ? 'Loan Write Off' : 'Loan Recovery';
       const res = await fetch('/api/transactions', {
         method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
         body: JSON.stringify({
           type: op, category: 'Client Transaction',
           amountMinorUnits: Math.round(parseFloat(amount) * 100),
@@ -60,10 +81,15 @@ export default function WriteOffRecoveryPage() {
           reference: `${operation}-${Date.now()}`, narration: reason,
           valueDate: new Date().toISOString().slice(0, 10),
           sourceReference: `${operation}-${Date.now()}`, idempotencyKey: `idem-${operation}-${Date.now()}`,
-          lines: [], loanPosting: { loanAccountId: selectedLoan, operation, principalMinorUnits: Math.round(parseFloat(amount) * 100), interestMinorUnits: 0, chargesMinorUnits: 0, penaltiesMinorUnits: 0, managementFeeMinorUnits: 0 },
+          lines: lines, loanPosting: { loanAccountId: selectedLoan, operation, principalMinorUnits: Math.round(parseFloat(amount) * 100), interestMinorUnits: 0, chargesMinorUnits: 0, penaltiesMinorUnits: 0, managementFeeMinorUnits: 0, recoveryNoticeId: recoveryNoticeId },
         }),
       });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Operation failed.', 'error'); return; }
+      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.message ?? b?.error ?? 'Operation failed.', 'error'); return; }
+      const created = await res.json();
+      if (created?.id) {
+        const submitRes = await fetch(`/api/transactions/${created.id}/submit`, { method: 'POST', credentials: 'include', headers: { ...(await csrfHeaders()) } });
+        if (!submitRes.ok) { const b = await submitRes.json().catch(() => ({})); show(b?.message ?? b?.error ?? 'Transaction created but submit failed.', 'error'); return; }
+      }
       show(`${operation} submitted for approval.`, 'success');
       setAmount(''); setReason(''); setSelectedLoan('');
     } finally { setSubmitting(false); }

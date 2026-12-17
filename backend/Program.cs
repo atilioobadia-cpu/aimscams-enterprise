@@ -572,7 +572,7 @@ app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, Ca
 {
     await sessions.LogoutAsync(cancellationToken);
     return Results.Ok();
-}).RequireAuthorization();
+}).RequireAuthorization().DisableAntiforgery();
 app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     context.Response.Headers.CacheControl = "no-store";
@@ -2480,11 +2480,26 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/recovery-notices", async (
     return Results.Created($"/api/access/loan-accounts/{id}/recovery-notices/{notice.Id}", notice);
 }).RequireAuthorization();
 
-app.MapGet("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext context, Guid id, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext context, Guid id, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
     if (user is null) return Results.Forbid();
-    return Results.Ok(await service.ListForLoanAsync(user.InstitutionId, id, cancellationToken));
+    var guarantors = await service.ListForLoanAsync(user.InstitutionId, id, cancellationToken);
+    var clientIds = guarantors.Select(g => g.GuarantorClientId).Distinct().ToList();
+    var clients = await db.Clients.AsNoTracking()
+        .Where(c => c.InstitutionId == user.InstitutionId && clientIds.Contains(c.Id))
+        .ToDictionaryAsync(c => c.Id, c => c.FullName, cancellationToken);
+    var enriched = guarantors.Select(g => new
+    {
+        g.Id,
+        g.InstitutionId,
+        g.LoanAccountId,
+        g.GuarantorClientId,
+        guarantorName = clients.TryGetValue(g.GuarantorClientId, out var name) ? name : g.GuarantorClientId.ToString(),
+        g.GuaranteedAmountMinorUnits,
+        g.CreatedAt
+    });
+    return Results.Ok(enriched);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-accounts/{id:guid}/guarantors", async (HttpContext context, Guid id, Guid guarantorClientId, long amountMinorUnits, GuarantorExposureService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -2678,7 +2693,18 @@ app.MapGet("/api/access/loan-accounts/{id:guid}/audit-events", async (HttpContex
         .OrderByDescending(a => a.OccurredAt)
         .Take(100)
         .ToListAsync(cancellationToken);
-    return Results.Ok(events);
+    var userIds = events.Select(e => e.TargetUserId).Distinct().ToList();
+    var userNames = await db.Users.AsNoTracking()
+        .Where(u => userIds.Contains(u.Id))
+        .ToDictionaryAsync(u => u.Id, u => u.FullName ?? u.Email ?? u.UserName ?? u.Id.ToString(), cancellationToken);
+    var result = events.Select(e => new
+    {
+        e.Id, e.InstitutionId, e.TargetUserId,
+        ActorName = userNames.TryGetValue(e.TargetUserId, out var name) ? name : e.TargetUserId.ToString(),
+        e.DatabaseOperator, e.Action, e.Outcome, e.OccurredAt,
+        e.EntityType, e.EntityId, e.CorrelationId
+    });
+    return Results.Ok(result);
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-accounts/{id:guid}/charges", async (HttpContext context, Guid id, [FromBody] LoanAccountCharge input, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>

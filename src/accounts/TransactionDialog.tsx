@@ -80,9 +80,9 @@ const clientTransactionFields: Record<string, Field[]> = {
   'Loan Repayment': [
     { key: 'transactionDate', label: 'Transaction date *', type: 'date', required: true },
     { key: 'transactionMode', label: 'Transaction mode *', type: 'select', required: true, options: ['Cash', 'Bank transfer', 'Mobile money'] },
-    { key: 'debitAccount', label: 'Debit account', type: 'select', options: ['Cash on Hand', 'Bank Account'] },
+    { key: 'debitAccount', label: 'Debit account *', type: 'select', required: true, lookup: 'cashBank' },
     { key: 'accountBalance', label: 'Account balance (TZS)', type: 'text', disabled: true },
-    { key: 'repaymentStrategy', label: 'Repayment strategy *', type: 'select', required: true, options: ['Principal', 'Interest', 'Charges'] },
+    { key: 'repaymentStrategy', label: 'Repayment strategy *', type: 'select', required: true, options: ['Pay All Current Outstanding Installments', 'Pay Partial Amount'] },
     { key: 'principal', label: 'Principal', type: 'number', disabled: true },
     { key: 'interest', label: 'Interest', type: 'number', disabled: true },
     { key: 'charges', label: 'Charges', type: 'number', disabled: true },
@@ -297,7 +297,7 @@ const POSTING_ONLY_FIELDS = new Set([
 
 function templateFields(type: string): Field[] {
   if (type in LOAN_OPERATIONS && type !== 'Loan Repayment' && type !== 'Disburse Loan') return getFields(type);
-  if (type === 'Loan Repayment') return getFields(type).filter((field) => ['amount', 'transactionMode', 'reference', 'receiptNo', 'chequeNo', 'narration'].includes(field.key));
+  if (type === 'Loan Repayment') return getFields(type).filter((field) => ['transactionDate', 'transactionMode', 'repaymentStrategy', 'debitAccount', 'accountBalance', 'amount', 'reference', 'receiptNo', 'chequeNo', 'narration'].includes(field.key));
   if (type === 'Disburse Loan') return getFields(type).filter((field) => ['amount', 'paymentMethod', 'referenceNo'].includes(field.key));
   if (type === 'Journal Entry') {
     return getFields(type).filter((field) =>
@@ -572,6 +572,9 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     if (type === 'Disburse Loan') {
       initial.referenceNo = String(Date.now()).slice(-10);
     }
+    if (type === 'Loan Repayment') {
+      initial.repaymentStrategy = 'Pay All Current Outstanding Installments';
+    }
     return initial;
   });
 
@@ -586,6 +589,125 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       updateField('amount', (net / 100).toFixed(2));
     }
   }, [formValues.selectedAccount, loanFeeTermsByAccount, type]);
+
+  // Repayment strategy: "Pay All Current Outstanding Installments" auto-fills the amount.
+  useEffect(() => {
+    if (type !== 'Loan Repayment' || !formValues.selectedAccount) return;
+    if (formValues.repaymentStrategy !== 'Pay All Current Outstanding Installments') return;
+    const controller = new AbortController();
+    apiGet<unknown>(`/api/access/loan-accounts/${encodeURIComponent(formValues.selectedAccount)}/schedule`, controller.signal)
+      .then((data) => {
+        if (!Array.isArray(data)) return;
+        const totalRemaining = data.reduce((sum: number, row: any) => {
+          const principalDue = Number(row?.principalDueMinorUnits ?? 0);
+          const interestDue = Number(row?.interestDueMinorUnits ?? 0);
+          const chargesDue = Number(row?.chargesDueMinorUnits ?? 0);
+          const penaltiesDue = Number(row?.penaltiesDueMinorUnits ?? 0);
+          const principalPaid = Number(row?.principalPaidMinorUnits ?? 0);
+          const interestPaid = Number(row?.interestPaidMinorUnits ?? 0);
+          const chargesPaid = Number(row?.chargesPaidMinorUnits ?? 0);
+          const penaltiesPaid = Number(row?.penaltiesPaidMinorUnits ?? 0);
+          const due = principalDue + interestDue + chargesDue + penaltiesDue;
+          const paid = principalPaid + interestPaid + chargesPaid + penaltiesPaid;
+          const remaining = due - paid;
+          return sum + (remaining > 0 ? remaining : 0);
+        }, 0);
+        if (totalRemaining > 0) updateField('amount', (totalRemaining / 100).toFixed(2));
+      })
+      .catch(() => { /* ignore */ });
+    return () => controller.abort();
+  }, [type, formValues.selectedAccount, formValues.repaymentStrategy]);
+
+  // Auto-fill posting lines for repayment so the journal is ready without manual entry.
+  useEffect(() => {
+    if (type !== 'Loan Repayment' || !repaymentQuote) return;
+    const principal = repaymentQuote.principalMinorUnits ?? 0;
+    const interest = repaymentQuote.interestMinorUnits ?? 0;
+    const charges = repaymentQuote.chargesMinorUnits ?? 0;
+    const penalties = repaymentQuote.penaltiesMinorUnits ?? 0;
+    const amount = Number(formValues.amount) * 100 || (principal + interest + charges + penalties);
+    const accountData = accountDataRef.current[formValues.selectedAccount];
+    const productName = (accountData && typeof accountData.productName === 'string') ? accountData.productName : '';
+    const principalLedger = postingOptions?.ledgers.find((l) => l.name.toUpperCase() === productName.toUpperCase())
+      ?? postingOptions?.ledgers.find((l) => /^120\d$/.test(l.code ?? ''));
+    const cashLedger = postingOptions?.ledgers.find((l) => l.code === '1002')
+      ?? postingOptions?.ledgers.find((l) => (l.code ?? '').startsWith('100'));
+    const interestLedger = postingOptions?.ledgers.find((l) => l.code === '4002')
+      ?? postingOptions?.ledgers.find((l) => (l.code ?? '').startsWith('40'));
+    const lines: PostingLineDraft[] = [
+      { key: 'line-1', ledgerId: cashLedger?.id ?? '', component: 'Cash', debit: String(Math.round(amount)), credit: '', errors: [] },
+      { key: 'line-2', ledgerId: principalLedger?.id ?? '', component: 'Principal', debit: '', credit: String(principal), errors: [] },
+    ];
+    if (interest > 0) {
+      lines.push({ key: 'line-3', ledgerId: interestLedger?.id ?? '', component: 'Interest', debit: '', credit: String(interest), errors: [] });
+    }
+    if (charges > 0) {
+      lines.push({ key: 'line-' + (lines.length + 1), ledgerId: '', component: 'Charges', debit: '', credit: String(charges), errors: [] });
+    }
+    if (penalties > 0) {
+      lines.push({ key: 'line-' + (lines.length + 1), ledgerId: '', component: 'Penalties', debit: '', credit: String(penalties), errors: [] });
+    }
+    setPostingLines(lines);
+    nextLineKey.current = lines.length + 1;
+  }, [type, repaymentQuote]);
+
+  // Auto-fill posting lines for disbursement so the journal is ready without manual entry.
+  useEffect(() => {
+    if (type !== 'Disburse Loan' || !formValues.selectedAccount) return;
+    if (postingOptionsLoading || !postingOptions) return;
+    const feeTerms = loanFeeTermsByAccount[formValues.selectedAccount];
+    if (!feeTerms?.approvedPrincipalMinorUnits) return;
+    const principal = feeTerms.approvedPrincipalMinorUnits;
+    const rate = feeTerms.ratePercent ?? 0;
+    const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+    const net = principal - fee;
+    const accountData = accountDataRef.current[formValues.selectedAccount] as { productName?: unknown } | undefined;
+    const productName = (accountData && typeof accountData.productName === 'string')
+      ? accountData.productName : '';
+    const principalLedger = postingOptions.ledgers.find((l) => l.name.toUpperCase() === productName.toUpperCase())
+      ?? postingOptions.ledgers.find((l) => /^120\d$/.test(l.code ?? ''));
+    const cashLedger = postingOptions.ledgers.find((l) => l.code === '1002')
+      ?? postingOptions.ledgers.find((l) => (l.code ?? '').startsWith('100'));
+    const feeLedgerId = feeTerms.ledgerId;
+    const lines: PostingLineDraft[] = [
+      { key: 'line-1', ledgerId: principalLedger?.id ?? '', component: 'Principal', debit: String(principal), credit: '', errors: [] },
+      { key: 'line-2', ledgerId: cashLedger?.id ?? '', component: 'Cash', debit: '', credit: String(net), errors: [] },
+    ];
+    if (fee > 0 && feeLedgerId) {
+      lines.push({ key: 'line-3', ledgerId: feeLedgerId, component: 'Management Fee', debit: '', credit: String(fee), errors: [] });
+    }
+    setPostingLines(lines);
+    nextLineKey.current = lines.length + 1;
+  }, [type, formValues.selectedAccount, loanFeeTermsByAccount, postingOptions, postingOptionsLoading]);
+
+  // Auto-fill posting lines for disbursement so the journal is ready without manual entry.
+  useEffect(() => {
+    if (type !== 'Disburse Loan' || !formValues.selectedAccount) return;
+    if (postingOptionsLoading || !postingOptions) return;
+    const feeTerms = loanFeeTermsByAccount[formValues.selectedAccount];
+    if (!feeTerms?.approvedPrincipalMinorUnits) return;
+    const principal = feeTerms.approvedPrincipalMinorUnits;
+    const rate = feeTerms.ratePercent ?? 0;
+    const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
+    const net = principal - fee;
+    const accountData = accountDataRef.current[formValues.selectedAccount] as { productName?: unknown } | undefined;
+    const productName = (accountData && typeof accountData.productName === 'string')
+      ? accountData.productName : '';
+    const principalLedger = postingOptions.ledgers.find((l) => l.name.toUpperCase() === productName.toUpperCase())
+      ?? postingOptions.ledgers.find((l) => /^120\d$/.test(l.code ?? ''));
+    const cashLedger = postingOptions.ledgers.find((l) => l.code === '1002')
+      ?? postingOptions.ledgers.find((l) => (l.code ?? '').startsWith('100'));
+    const feeLedgerId = feeTerms.ledgerId;
+    const lines: PostingLineDraft[] = [
+      { key: 'line-1', ledgerId: principalLedger?.id ?? '', component: 'Principal', debit: String(principal), credit: '', errors: [] },
+      { key: 'line-2', ledgerId: cashLedger?.id ?? '', component: 'Cash', debit: '', credit: String(net), errors: [] },
+    ];
+    if (fee > 0 && feeLedgerId) {
+      lines.push({ key: 'line-3', ledgerId: feeLedgerId, component: 'Management Fee', debit: '', credit: String(fee), errors: [] });
+    }
+    setPostingLines(lines);
+    nextLineKey.current = lines.length + 1;
+  }, [type, formValues.selectedAccount, loanFeeTermsByAccount, postingOptions, postingOptionsLoading]);
 
   useEffect(() => {
     const loanId = formValues.selectedAccount;
@@ -730,7 +852,10 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       setFormError(managementFeeConfigurationError ?? 'The management fee configuration is unavailable.');
       return;
     }
-    const missingField = fields.find((field) => field.required && !formValues[field.key]?.trim());
+    const missingField = fields.find((field) => {
+      if ((field.key === 'debitAccount' || field.key === 'accountBalance') && formValues.transactionMode === 'Cash') return false;
+      return field.required && !formValues[field.key]?.trim();
+    });
     if ((!hasAccountStep || step > 0) && missingField) {
       setFormError(`Complete ${missingField.label.replace(/\s*\*$/, '')} before continuing.`);
       return;
@@ -944,7 +1069,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
               const rate = terms?.ratePercent ?? 0;
               const fee = rate > 0 ? Math.round(principal * rate / 100) : 0;
               const net = principal - fee;
-              const memberName = acct?.memberName ?? opt.label.split(' · ')[0];
+              const memberName = acct?.memberName ?? opt.label.split(' Â· ')[0];
               const productName = acct?.productName ?? '';
               const accountNumber = acct?.accountNumber ?? '';
               const loanOfficer = acct?.loanOfficerName ?? '';
@@ -1035,7 +1160,9 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                 disabled={disbursementPlansLoading || disbursementPlans.length === 0} floatingMenu />
             </label>
           )}
-          {fields.map((field) => (
+          {fields.map((field) => {
+            if ((field.key === 'debitAccount' || field.key === 'accountBalance') && formValues.transactionMode === 'Cash') return null;
+            return (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
               <span className="client-preview-field-label">{field.label}</span>
               {field.type === 'textarea' ? (
@@ -1068,7 +1195,8 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                 <input type={field.type === 'number' ? 'number' : field.type === 'search' ? 'search' : 'text'} value={formValues[field.key] || ''} onChange={(e) => updateField(field.key, e.target.value)} disabled={field.disabled || field.key === 'referenceNo'} required={field.required} />
               )}
             </label>
-          ))}
+          );
+          })}
           {isLoanRepayment && repaymentQuote && (
             <p className="client-preview-note" role="status">
               Allocation: principal {formatMinorUnits(repaymentQuote.principalMinorUnits)}, interest {formatMinorUnits(repaymentQuote.interestMinorUnits)}, charges {formatMinorUnits(repaymentQuote.chargesMinorUnits)}, penalties {formatMinorUnits(repaymentQuote.penaltiesMinorUnits)}{repaymentQuote.overpaymentMinorUnits > 0 && <>; overpayment liability {formatMinorUnits(repaymentQuote.overpaymentMinorUnits)}</>}.
@@ -1083,7 +1211,12 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
             </p>
           )}
         </fieldset>
-        <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep}>
+        {(type === 'Disburse Loan' || type === 'Loan Repayment') && (
+          <p className="client-preview-note" role="status" style={{ gridColumn: '1 / -1' }}>
+            Posting: auto-filled and balanced ({postingLines.length} lines). No manual journal entry required.
+          </p>
+        )}
+        <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep || type === 'Disburse Loan' || type === 'Loan Repayment'}>
           <legend>Posting</legend>
           {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">

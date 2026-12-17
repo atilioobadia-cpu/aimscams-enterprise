@@ -15,7 +15,7 @@ function toSentenceCase(str: string): string {
 }
 
 type CoaGroupRecord = { id: string; name: string; code: string; groupType: string; parentGroupId: string | null; sortOrder: number; isActive: boolean };
-type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean; openingBalanceMinorUnits?: number | null; openingBalanceDc?: string };
+type CoaLedgerRecord = { id: string; name: string; code: string; groupId: string; description: string | null; isActive: boolean; openingBalanceMinorUnits?: number | null; openingBalanceDc?: string; debitMinorUnits?: number | null; creditMinorUnits?: number | null };
 
 type CoaNode = {
   id: string;
@@ -25,6 +25,8 @@ type CoaNode = {
   category: string;
   openingBalance: string;
   closingBalance: string;
+  openingBalanceMinor: number | null;
+  closingBalanceMinor: number | null;
   children: CoaNode[];
 };
 
@@ -41,14 +43,21 @@ function normalizeGroupType(type: string): string {
 function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNode[] {
   const nodes = new Map<string, CoaNode>();
   for (const group of groups) {
-    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: normalizeGroupType(group.groupType), openingBalance: '—', closingBalance: '—', children: [] });
+    nodes.set(group.id, { id: group.id, name: group.name, code: group.code, type: 'Group', category: normalizeGroupType(group.groupType), openingBalance: '—', closingBalance: '—', openingBalanceMinor: null, closingBalanceMinor: null, children: [] });
   }
 
   for (const ledger of ledgers) {
     const parent = nodes.get(ledger.groupId);
     if (!parent) continue;
     const opening = ledger.openingBalanceMinorUnits == null ? '—' : 'TZS ' + (ledger.openingBalanceMinorUnits / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (ledger.openingBalanceDc === 'Credit' ? 'Cr' : 'Dr');
-    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: '—', children: [] });
+    const debit = ledger.debitMinorUnits ?? 0;
+    const credit = ledger.creditMinorUnits ?? 0;
+    const openingMinor = ledger.openingBalanceMinorUnits ?? 0;
+    const openingSign = ledger.openingBalanceDc === 'Credit' ? -1 : 1;
+    const openingSigned = openingSign * openingMinor;
+    const closingMinor = openingSigned + debit - credit;
+    const closing = (debit === 0 && credit === 0 && openingMinor === 0) ? '—' : 'TZS ' + (Math.abs(closingMinor) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (closingMinor >= 0 ? 'Dr' : 'Cr');
+    parent.children.push({ id: ledger.id, name: ledger.name, code: ledger.code, type: 'Ledger', category: parent.category, openingBalance: opening, closingBalance: closing, openingBalanceMinor: openingSigned, closingBalanceMinor: closingMinor, children: [] });
   }
 
   const topLevelByType = new Map<string, CoaNode[]>();
@@ -70,7 +79,29 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
   }
 
   const order = ['Assets', 'Liabilities and Owners Equity', 'Capital Account', 'Incomes', 'Expenses'];
-  return [...topLevelByType.entries()]
+
+  function aggregateBalances(node: CoaNode): void {
+    if (node.children.length === 0) return;
+    let opening = 0;
+    let closing = 0;
+    let hasOpening = false;
+    let hasClosing = false;
+    for (const child of node.children) {
+      aggregateBalances(child);
+      if (child.openingBalanceMinor != null) { opening += child.openingBalanceMinor; hasOpening = true; }
+      if (child.closingBalanceMinor != null) { closing += child.closingBalanceMinor; hasClosing = true; }
+    }
+    if (hasOpening) {
+      node.openingBalanceMinor = opening;
+      node.openingBalance = 'TZS ' + (Math.abs(opening) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (opening >= 0 ? 'Dr' : 'Cr');
+    }
+    if (hasClosing) {
+      node.closingBalanceMinor = closing;
+      node.closingBalance = 'TZS ' + (Math.abs(closing) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (closing >= 0 ? 'Dr' : 'Cr');
+    }
+  }
+
+  const tree = [...topLevelByType.entries()]
     .sort(([a], [b]) => {
       const ai = order.indexOf(a);
       const bi = order.indexOf(b);
@@ -92,9 +123,14 @@ function buildTree(groups: CoaGroupRecord[], ledgers: CoaLedgerRecord[]): CoaNod
         category,
         openingBalance: '—',
         closingBalance: '—',
+        openingBalanceMinor: null,
+        closingBalanceMinor: null,
         children: categoryRoots,
       }];
     });
+
+  tree.forEach(aggregateBalances);
+  return tree;
 }
 
 function TreeNode({ node, depth = 0, onSelect, onEditLedger }: { node: CoaNode; depth?: number; onSelect: (node: CoaNode) => void; onEditLedger: (node: CoaNode) => void }) {

@@ -144,8 +144,19 @@ public sealed class AuthenticationSessionService(
     public async Task LogoutAsync(CancellationToken cancellationToken)
     {
         await RevokeCurrentAsync(cancellationToken);
-        await httpContextAccessor.HttpContext!.SignOutAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme);
+        var context = httpContextAccessor.HttpContext;
+        if (context is not null)
+        {
+            try
+            {
+                await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+            catch
+            {
+                // SignOut may fail if the auth scheme is not registered or the
+                // response has already started; revocation above is the important part.
+            }
+        }
     }
 
     public async Task RevokeAllForUserAsync(

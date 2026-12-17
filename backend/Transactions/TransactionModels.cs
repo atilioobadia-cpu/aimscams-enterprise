@@ -257,9 +257,11 @@ public sealed record TransactionView(
     Guid? ReversalOfId,
     Guid? ReversedById,
     DateTimeOffset CreatedAt,
-    long? LoanSuspendedInterestMinorUnits = null)
+    long? LoanSuspendedInterestMinorUnits = null,
+    string? MakerName = null,
+    string? CheckerName = null)
 {
-    public static TransactionView From(FinancialTransaction transaction) => new(
+    public static TransactionView From(FinancialTransaction transaction, string? makerName = null, string? checkerName = null) => new(
         transaction.Id, transaction.InstitutionId, transaction.BranchId, transaction.Number,
         transaction.Type, transaction.Category, transaction.Status, transaction.AmountMinorUnits,
         transaction.LoanAccountId, transaction.LoanOperation, transaction.LoanPrincipalMinorUnits,
@@ -268,7 +270,7 @@ public sealed record TransactionView(
         transaction.Currency, transaction.FeeMinorUnits, transaction.TaxMinorUnits, transaction.Reference,
         transaction.Narration, transaction.ValueDate.ToString("yyyy-MM-dd"), transaction.SourceReference,
         transaction.MakerUserId, transaction.CheckerUserId, transaction.PostedAt, transaction.ReversalOfId,
-        transaction.ReversedById, transaction.CreatedAt, transaction.LoanSuspendedInterestMinorUnits);
+        transaction.ReversedById, transaction.CreatedAt, transaction.LoanSuspendedInterestMinorUnits, makerName, checkerName);
 }
 
 public sealed record JournalLineView(
