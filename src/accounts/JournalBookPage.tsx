@@ -1,4 +1,4 @@
-import ReportPage from './ReportPage';
+﻿import ReportPage from './ReportPage';
 
 export default function JournalBookPage() {
   return <ReportPage
@@ -12,8 +12,8 @@ export default function JournalBookPage() {
       'Posting date',
       'Ledger code',
       'Ledger name',
-      'Debit (TZS minor units)',
-      'Credit (TZS minor units)',
+      'Debit (TZS)',
+      'Credit (TZS)',
       'Memo',
     ]}
     columnFields={{
@@ -23,8 +23,8 @@ export default function JournalBookPage() {
       'Posting date': 'postingDate',
       'Ledger code': 'ledgerCode',
       'Ledger name': 'ledgerName',
-      'Debit (TZS minor units)': 'debitMinorUnits',
-      'Credit (TZS minor units)': 'creditMinorUnits',
+      'Debit (TZS)': 'debitMinorUnits',
+      'Credit (TZS)': 'creditMinorUnits',
       Memo: 'memo',
     }}
     dateField="postingDate"

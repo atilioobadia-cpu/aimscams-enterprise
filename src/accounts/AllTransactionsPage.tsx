@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+﻿import { useMemo, useState, type ReactNode } from 'react';
 import { RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
 import { listTransactions, type TransactionView } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
@@ -31,7 +31,7 @@ const ALL_COLUMNS = [
   'Transaction Number',
   'Account Number',
   'Type',
-  'Amount (TZS minor units)',
+  'Amount (TZS)',
   'Transaction Status',
   'Transaction Reference ID',
   'Product Name',
@@ -107,7 +107,7 @@ export default function AllTransactionsPage() {
       case 'Transaction Number': return row.number;
       case 'Account Number': return '—';
       case 'Type': return row.type;
-      case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
+      case 'Amount (TZS)': return formatMinorUnits(row.amountMinorUnits);
       case 'Transaction Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
       case 'Transaction Reference ID': return row.reference || '—';
       case 'Product Name': return '—';

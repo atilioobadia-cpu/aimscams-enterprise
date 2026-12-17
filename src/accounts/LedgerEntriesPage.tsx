@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Search, TableColumnsSplit, RotateCcw, Download } from 'lucide-react';
 import { DatePicker } from '../ui/DatePicker';
 import { ActionButton } from '../ui/ActionButton';
@@ -18,8 +18,8 @@ const ALL_COLUMNS = [
   'Posting date',
   'Ledger code',
   'Ledger name',
-  'Debit (TZS minor units)',
-  'Credit (TZS minor units)',
+  'Debit (TZS)',
+  'Credit (TZS)',
   'Memo',
 ] as const;
 
@@ -32,8 +32,8 @@ const FIELD_BY_COLUMN: Record<LedgerColumn, keyof JournalLineView> = {
   'Posting date': 'postingDate',
   'Ledger code': 'ledgerCode',
   'Ledger name': 'ledgerName',
-  'Debit (TZS minor units)': 'debitMinorUnits',
-  'Credit (TZS minor units)': 'creditMinorUnits',
+  'Debit (TZS)': 'debitMinorUnits',
+  'Credit (TZS)': 'creditMinorUnits',
   Memo: 'memo',
 };
 

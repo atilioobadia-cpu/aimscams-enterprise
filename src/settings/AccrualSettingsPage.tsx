@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -147,7 +147,7 @@ export default function AccrualSettingsPage() {
       const body = await res.json();
       if (!res.ok) { show(body?.error ?? 'Accrual run failed.', 'error'); return; }
       setRunResult(body as RunResult);
-      show(`Accrual run ${body.status}: ${body.loansAccrued} loans, ${body.accruedMinorUnits} minor units.`, body.status === 'Completed' ? 'success' : 'error');
+      show(`Accrual run ${body.status}: ${body.loansAccrued} loans, ${body.accruedMinorUnits} .`, body.status === 'Completed' ? 'success' : 'error');
       await load();
     } finally {
       setRunning(false);
@@ -206,7 +206,7 @@ export default function AccrualSettingsPage() {
         <h3>Run history</h3>
         {history.length === 0 ? <EmptyState title="No runs yet." /> : (
           <table>
-            <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th>Minor units</th><th>Source</th></tr></thead>
+            <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th></th><th>Source</th></tr></thead>
             <tbody>
               {history.map(h => (
                 <tr key={h.id}>

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+﻿import { useMemo, useState, type ReactNode } from 'react';
 import { RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
 import { listPendingApprovalTransactions, listTransactions, type TransactionView } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
@@ -24,7 +24,7 @@ import './requests-page.css';
 import './transaction-workflow.css';
 
 const ALL_COLUMNS = [
-  'Created', 'Transaction number', 'Type', 'Amount (TZS minor units)',
+  'Created', 'Transaction number', 'Type', 'Amount (TZS)',
   'Status', 'Requester', 'Approved by', 'Reference', 'Actions',
 ] as const;
 
@@ -70,7 +70,7 @@ export default function RequestsPage() {
       case 'Created': return formatDateTime(row.createdAt);
       case 'Transaction number': return row.number;
       case 'Type': return row.type;
-      case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
+      case 'Amount (TZS)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
       case 'Requester': return row.makerName || row.makerUserId || '—';
       case 'Approved by': return row.checkerName || row.checkerUserId || '—';

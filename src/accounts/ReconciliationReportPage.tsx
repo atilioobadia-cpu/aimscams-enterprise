@@ -1,4 +1,4 @@
-import ReportPage from './ReportPage';
+﻿import ReportPage from './ReportPage';
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
@@ -124,20 +124,20 @@ export default function ReconciliationReportPage() {
       columns={[
         'Ledger code',
         'Ledger name',
-        'Debit (TZS minor units)',
-        'Credit (TZS minor units)',
-        'Net (TZS minor units)',
-        'Journal net (TZS minor units)',
-        'Variance (TZS minor units)',
+        'Debit (TZS)',
+        'Credit (TZS)',
+        'Net (TZS)',
+        'Journal net (TZS)',
+        'Variance (TZS)',
       ]}
       columnFields={{
         'Ledger code': 'ledgerCode',
         'Ledger name': 'ledgerName',
-        'Debit (TZS minor units)': 'debitMinorUnits',
-        'Credit (TZS minor units)': 'creditMinorUnits',
-        'Net (TZS minor units)': 'netMinorUnits',
-        'Journal net (TZS minor units)': 'journalNetMinorUnits',
-        'Variance (TZS minor units)': 'varianceMinorUnits',
+        'Debit (TZS)': 'debitMinorUnits',
+        'Credit (TZS)': 'creditMinorUnits',
+        'Net (TZS)': 'netMinorUnits',
+        'Journal net (TZS)': 'journalNetMinorUnits',
+        'Variance (TZS)': 'varianceMinorUnits',
       }}
     />
     <section className="shell-panel reconciliation-section" aria-label="Loan subledger reconciliation">
@@ -179,9 +179,9 @@ export default function ReconciliationReportPage() {
           : !savingsReconciliation?.hasSourceData
             ? <EmptyState title="No savings/share balances to reconcile" description="A result will appear when account balances or control-ledger activity exist." />
             : <dl className="loan-reconciliation-summary">
-                <div><dt>Total GL net (minor units)</dt><dd>{Number(savingsReconciliation.totalGlNetMinorUnits ?? 0).toLocaleString()}</dd></div>
-                <div><dt>Total subsidiary balance (minor units)</dt><dd>{Number(savingsReconciliation.totalSubsidiaryBalanceMinorUnits ?? 0).toLocaleString()}</dd></div>
-                <div><dt>Total variance (minor units)</dt><dd>{Number(savingsReconciliation.totalVarianceMinorUnits ?? 0).toLocaleString()}</dd></div>
+                <div><dt>Total GL net ()</dt><dd>{Number(savingsReconciliation.totalGlNetMinorUnits ?? 0).toLocaleString()}</dd></div>
+                <div><dt>Total subsidiary balance ()</dt><dd>{Number(savingsReconciliation.totalSubsidiaryBalanceMinorUnits ?? 0).toLocaleString()}</dd></div>
+                <div><dt>Total variance ()</dt><dd>{Number(savingsReconciliation.totalVarianceMinorUnits ?? 0).toLocaleString()}</dd></div>
                 <div><dt>Result</dt><dd>{savingsReconciliation.isReconciled ? 'Reconciled' : 'Variance or mapping issue'}</dd></div>
                 <div><dt>Ledger mappings</dt><dd>{(Array.isArray(savingsReconciliation.items) ? savingsReconciliation.items as Array<Record<string, unknown>> : []).map(item => String(item.productName ?? '') + ': ' + String(item.ledgerMappingStatus ?? 'Unknown')).join('; ')}</dd></div>
               </dl>}
@@ -197,9 +197,9 @@ export default function ReconciliationReportPage() {
             : branchConsolidation ? (
         <dl className="loan-reconciliation-summary">
           <div><dt>Consolidated transactions</dt><dd>{String(branchConsolidation.consolidatedTransactionCount ?? '')}</dd></div>
-          <div><dt>Consolidated debit (minor units)</dt><dd>{Number(branchConsolidation.consolidatedDebitMinorUnits ?? 0).toLocaleString()}</dd></div>
-          <div><dt>Consolidated credit (minor units)</dt><dd>{Number(branchConsolidation.consolidatedCreditMinorUnits ?? 0).toLocaleString()}</dd></div>
-          <div><dt>Net (minor units)</dt><dd>{Number(branchConsolidation.consolidatedNetMinorUnits ?? 0).toLocaleString()}</dd></div>
+          <div><dt>Consolidated debit ()</dt><dd>{Number(branchConsolidation.consolidatedDebitMinorUnits ?? 0).toLocaleString()}</dd></div>
+          <div><dt>Consolidated credit ()</dt><dd>{Number(branchConsolidation.consolidatedCreditMinorUnits ?? 0).toLocaleString()}</dd></div>
+          <div><dt>Net ()</dt><dd>{Number(branchConsolidation.consolidatedNetMinorUnits ?? 0).toLocaleString()}</dd></div>
         </dl>
       ) : <ErrorState message="Branch consolidation returned no result." onRetry={() => setRetryToken(value => value + 1)} />}
       </div>

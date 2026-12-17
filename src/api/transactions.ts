@@ -22,7 +22,6 @@ export type TransactionView = {
   makerName?: string | null;
   checkerUserId: string | null;
   checkerName?: string | null;
-  checkerUserId: string | null;
   postedAt: string | null;
   reversalOfId: string | null;
   reversedById: string | null;
@@ -108,6 +107,7 @@ export type PostingOptions = {
 
 export type JournalLineView = {
   id: string;
+  transactionId: string;
   entryNumber: string;
   transactionNumber: string;
   transactionType: string;
@@ -118,6 +118,8 @@ export type JournalLineView = {
   creditMinorUnits: number;
   component: string | null;
   memo: string;
+  transactionNarration: string;
+  transactionCategory: string;
 };
 
 export type LedgerBalanceView = {

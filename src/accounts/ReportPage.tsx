@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, Play, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { maskEmail, maskPhone } from '../ui/mask';
 import { ActionButton } from '../ui/ActionButton';
@@ -89,8 +89,15 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     setForbidden(false);
     apiGet<unknown>(requestEndpoint, controller.signal)
       .then(async (payload) => {
-        if (!Array.isArray(payload)) throw new Error('The report data response was not a list.');
-        const rows = payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
+        let rows: unknown[] = [];
+        if (Array.isArray(payload)) {
+          rows = payload;
+        } else if (typeof payload === 'object' && payload !== null && Array.isArray((payload as Record<string, unknown>).lines)) {
+          rows = (payload as Record<string, unknown>).lines as unknown[];
+        } else {
+          throw new Error('The report data response was not a list.');
+        }
+        const filtered = rows.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
         const lookups = await Promise.allSettled(relatedLookups.map((lookup) => apiGet<unknown>(lookup.endpoint, controller.signal)));
         const filterPayload = filterOptionsEndpoint
           ? await apiGet<unknown>(filterOptionsEndpoint, controller.signal)
@@ -113,7 +120,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
           }
           setFilterOptions(parsed);
         }
-        setRecords(rows.map((row) => {
+        setRecords(filtered.map((row) => {
           const enriched = { ...row };
           lookups.forEach((result, index) => {
             if (result.status !== 'fulfilled' || !Array.isArray(result.value)) return;
@@ -173,7 +180,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     return value === null || value === undefined ? '' : String(value);
   }
 
-  // Money crosses the API boundary as integer minor units. Group the digits for
+  // Money crosses the API boundary as integer amounts. Group the digits for
   // display; the CSV export keeps the raw value so downstream sums stay exact.
   function cellText(record: ReportRecord, column: string) {
     const field = columnFields[column] ?? '';
@@ -263,7 +270,8 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
                   <td className="ui-serial-number">Total</td>
                   {cols.map((column) => {
                     if (!visibleColumns.has(column)) return null;
-                    const isNumeric = column.toLowerCase().includes('minor units') || column.toLowerCase().includes('amount') || column.toLowerCase().includes('debit') || column.toLowerCase().includes('credit') || column.toLowerCase().includes('net') || column.toLowerCase().includes('variance');
+                    const field = columnFields[column] ?? '';
+                    const isNumeric = field.toLowerCase().includes('minorunits') || field.toLowerCase().includes('amount') || field.toLowerCase().includes('debit') || field.toLowerCase().includes('credit') || field.toLowerCase().includes('balance') || field.toLowerCase().includes('net') || field.toLowerCase().includes('variance');
                     if (isNumeric) {
                       const total = visibleRows.reduce((sum, record) => {
                         const val = Number(cellText(record, column).replace(/,/g, '')) || 0;
@@ -277,8 +285,8 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
               </tfoot>
             )}
           </table>
-          {pagination}
         </div>
+        {pagination}
       </section>
     </>
   );

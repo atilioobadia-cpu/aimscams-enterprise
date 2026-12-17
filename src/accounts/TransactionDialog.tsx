@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Plus, Send, Save, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
@@ -802,7 +802,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     : null;
   const managementFeeAmountDescription = expectedManagementFeeMinorUnits === null
     ? 'calculated from approved principal'
-    : `${formatMinorUnits(expectedManagementFeeMinorUnits)} minor units`;
+    : `${formatMinorUnits(expectedManagementFeeMinorUnits)} `;
 
   useEffect(() => {
     if (!isLoanRepayment || !formValues.selectedAccount) {
@@ -915,7 +915,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       const debit = parseMinorUnits(line.debit) ?? 0;
       const credit = parseMinorUnits(line.credit) ?? 0;
       if ((line.debit.trim() && debit === 0) || (line.credit.trim() && credit === 0)) {
-        return 'Posting amounts must be positive whole minor units.';
+        return 'Posting amounts must be positive whole .';
       }
       if (debit > 0 && credit > 0) return 'A posting line cannot be both a debit and a credit.';
       if (debit === 0 && credit === 0) return 'Every posting line must carry an amount.';
@@ -1276,12 +1276,12 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                       />
                     </div>
                     <label>
-                      Debit (minor units)
-                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Debit minor units for posting line ${index + 1}`} value={line.debit} onChange={(event) => updatePostingLine(line.key, { debit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
+                      Debit ()
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Debit  for posting line ${index + 1}`} value={line.debit} onChange={(event) => updatePostingLine(line.key, { debit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
                     </label>
                     <label>
-                      Credit (minor units)
-                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Credit minor units for posting line ${index + 1}`} value={line.credit} onChange={(event) => updatePostingLine(line.key, { credit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
+                      Credit ()
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Credit  for posting line ${index + 1}`} value={line.credit} onChange={(event) => updatePostingLine(line.key, { credit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
                     </label>
                     <button type="button" className="transaction-posting-remove" aria-label={`Remove posting line ${index + 1}`} title="Remove line" disabled={saving || postingLines.length <= 2} onClick={() => removePostingLine(line.key)}><X size={15} aria-hidden="true" /></button>
                   </div>

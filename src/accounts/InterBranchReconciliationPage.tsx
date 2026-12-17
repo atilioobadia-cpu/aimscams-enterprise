@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
@@ -32,7 +32,7 @@ const columns = [
   'Transaction ID',
   'Source branch',
   'Target branch',
-  'Amount (TZS minor units)',
+  'Amount (TZS)',
   'Status',
   'Recorded at',
 ] as const;
@@ -113,8 +113,8 @@ export default function InterBranchReconciliationPage() {
                   <dl className="loan-reconciliation-summary">
                     <div><dt>Branch-posted transactions</dt><dd>{Number(view?.totalCount ?? 0).toLocaleString()}</dd></div>
                     <div><dt>Branches represented</dt><dd>{sourceBranchCount.toLocaleString()}</dd></div>
-                    <div><dt>Total amount (TZS minor units)</dt><dd>{minorUnits(view?.totalAmountMinorUnits)}</dd></div>
-                    <div><dt>Listed amount (TZS minor units)</dt><dd>{minorUnits(netAmount)}</dd></div>
+                    <div><dt>Total amount (TZS)</dt><dd>{minorUnits(view?.totalAmountMinorUnits)}</dd></div>
+                    <div><dt>Listed amount (TZS)</dt><dd>{minorUnits(netAmount)}</dd></div>
                   </dl>
                 )}
           {view?.basisNote && !loading && !forbidden && !error && (

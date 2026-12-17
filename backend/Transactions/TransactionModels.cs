@@ -275,6 +275,7 @@ public sealed record TransactionView(
 
 public sealed record JournalLineView(
     Guid Id,
+    Guid TransactionId,
     string EntryNumber,
     string TransactionNumber,
     string TransactionType,
@@ -284,7 +285,9 @@ public sealed record JournalLineView(
     long DebitMinorUnits,
     long CreditMinorUnits,
     string? Component,
-    string Memo);
+    string Memo,
+    string TransactionNarration,
+    string TransactionCategory);
 
 public sealed record LedgerBalanceView(
     Guid LedgerId,

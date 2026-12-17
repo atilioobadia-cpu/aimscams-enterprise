@@ -699,9 +699,10 @@ public sealed class TransactionPostingService(
             .Take(Math.Clamp(take, 1, 1000))
             .ToListAsync(cancellationToken);
         return rows.Select(row => new JournalLineView(
-            row.line.Id, row.entry.Number, row.transaction.Number, row.transaction.Type,
+            row.line.Id, row.transaction.Id, row.entry.Number, row.transaction.Number, row.transaction.Type,
             row.entry.PostingDate, row.line.LedgerCode, row.line.LedgerName,
-            row.line.DebitMinorUnits, row.line.CreditMinorUnits, row.line.Component, row.line.Memo)).ToList();
+            row.line.DebitMinorUnits, row.line.CreditMinorUnits, row.line.Component, row.line.Memo,
+            row.transaction.Narration, row.transaction.Category)).ToList();
     }
 
     public async Task<IReadOnlyList<LedgerBalanceView>> GetReconciliationAsync(
