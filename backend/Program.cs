@@ -25,9 +25,17 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 
-if (args.Contains("--provision-first-administrator") && args.Length != 1)
+if (args.Contains("--provision-first-administrator") &&
+    (args.Length != 2 || args[0] != "--provision-first-administrator"))
 {
-    throw new ArgumentException("The provisioning command does not accept additional arguments.");
+    throw new ArgumentException(
+        "The provisioning command requires the configured institution GUID.");
+}
+
+if (args.Contains("--confirm-bootstrap-administrator-email") &&
+    (args.Length != 1 || args[0] != "--confirm-bootstrap-administrator-email"))
+{
+    throw new ArgumentException("The bootstrap email confirmation command accepts no arguments.");
 }
 
 if (args.Contains("--seed-configuration") &&
@@ -35,6 +43,13 @@ if (args.Contains("--seed-configuration") &&
 {
     throw new ArgumentException(
         "The configuration seed command requires exactly one institution ID argument.");
+}
+
+if (args.Contains("--seed-policy-reference-drafts") &&
+    (args.Length != 2 || args[0] != "--seed-policy-reference-drafts"))
+{
+    throw new ArgumentException(
+        "The policy reference draft command requires exactly one institution ID argument.");
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,6 +61,22 @@ if (!builder.Environment.IsDevelopment() &&
 }
 var skipSignInOtp = builder.Environment.IsDevelopment() &&
     builder.Configuration.GetValue("Authentication:SkipSignInOtp", false);
+
+var keyRingPath = builder.Configuration["DataProtection:KeyRingPath"];
+if (!string.IsNullOrWhiteSpace(keyRingPath))
+{
+    if (!OperatingSystem.IsWindows())
+    {
+        throw new InvalidOperationException(
+            "DataProtection:KeyRingPath is configured for the Windows local environment only.");
+    }
+
+    Directory.CreateDirectory(keyRingPath);
+    builder.Services.AddDataProtection()
+        .SetApplicationName("AIMSCAMS Enterprise")
+        .PersistKeysToFileSystem(new DirectoryInfo(keyRingPath))
+        .ProtectKeysWithDpapi();
+}
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -253,31 +284,70 @@ if (args.Length == 2 && args[0] == "--seed-configuration")
     }
     return;
 }
-if (args.Length == 1 && args[0] == "--provision-first-administrator")
+if (args.Length == 2 && args[0] == "--seed-policy-reference-drafts")
+{
+    if (!Guid.TryParse(args[1], out var policyInstitutionId) || policyInstitutionId == Guid.Empty)
+    {
+        throw new ArgumentException("A valid institution ID is required.");
+    }
+
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+    if (!app.Environment.IsDevelopment() ||
+        !string.Equals(db.Database.GetDbConnection().Database,
+            "aimscams_enterprise_dev", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Policy reference drafts can only be imported into the local Development database.");
+    }
+    var result = await PolicyReferenceDraftSeeder.PrepareAsync(
+        db, policyInstitutionId, CancellationToken.None);
+    await db.SaveChangesAsync();
+    Console.WriteLine(
+        $"Policy reference drafts ready. Created {result.Created.Count}; enriched {result.Enriched.Count}; unchanged {result.AlreadyConfigured.Count}.");
+    return;
+}
+if (args.Length == 1 && args[0] == "--confirm-bootstrap-administrator-email")
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+    if (!app.Environment.IsDevelopment() ||
+        !string.Equals(db.Database.GetDbConnection().Database,
+            "aimscams_enterprise_dev", StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Bootstrap administrator email confirmation is limited to the local Development database.");
+    }
+    await scope.ServiceProvider.GetRequiredService<FirstAdministrator>()
+        .ConfirmExistingBootstrapAdministratorEmailAsync();
+    Console.WriteLine("The single local bootstrap administrator is confirmed and may sign in.");
+    return;
+}
+if (args.Length == 2 && args[0] == "--provision-first-administrator")
 {
     if (!app.Environment.IsDevelopment())
     {
         throw new InvalidOperationException("Provisioning is restricted to development pending security verification.");
     }
-    string? institutionText = null;
     string? email = null;
     string? password = null;
     string? confirmation = null;
+    if (!Guid.TryParse(args[1], out var institutionId) || institutionId == Guid.Empty)
+    {
+        throw new ArgumentException("The configured institution ID must be a valid GUID.");
+    }
 
     if (Console.IsInputRedirected || Console.IsOutputRedirected)
     {
         // Development-only non-interactive provisioning for local rehearsal.
         // Credentials are supplied through the process environment and are never
         // stored in source control or command history.
-        institutionText = Environment.GetEnvironmentVariable("AIMSCAMS_PROVISION_INSTITUTION");
         email = Environment.GetEnvironmentVariable("AIMSCAMS_PROVISION_EMAIL");
         password = Environment.GetEnvironmentVariable("AIMSCAMS_PROVISION_PASSWORD");
         confirmation = password;
     }
     else
     {
-        Console.Write("Institution ID: ");
-        institutionText = Console.ReadLine();
         Console.Write("Administrator email: ");
         email = Console.ReadLine() ?? "";
         Console.Write("Password: ");
@@ -287,10 +357,6 @@ if (args.Length == 1 && args[0] == "--provision-first-administrator")
         Console.WriteLine();
     }
 
-    if (!Guid.TryParse(institutionText, out var institutionId) || institutionId == Guid.Empty)
-    {
-        throw new ArgumentException("A valid institution ID is required.");
-    }
     if (string.IsNullOrWhiteSpace(email))
     {
         throw new ArgumentException("Administrator email is required.");

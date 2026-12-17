@@ -131,11 +131,11 @@ public static class PolicyReferenceDraftSeeder
                 existing.MinNextOfKin, existing.MaxNextOfKin, existing.DormantDays, existing.AllowWithdraw,
                 existing.AutoActiveUponDeposit, existing.EnableMemberVerification, existing.VerificationType);
 
-            var configuration = ParseObject(existing.ConfigurationJson);
+            var originalConfiguration = ParseObject(existing.ConfigurationJson);
+            var configuration = originalConfiguration.DeepClone() as JsonObject ?? new JsonObject();
             MergeReferenceConfiguration(configuration, reference.Configuration);
-            var serialized = configuration.ToJsonString();
-            var configurationChanged = !string.Equals(serialized, existing.ConfigurationJson, StringComparison.Ordinal);
-            if (configurationChanged) existing.ConfigurationJson = serialized;
+            var configurationChanged = !JsonNode.DeepEquals(configuration, originalConfiguration);
+            if (configurationChanged) existing.ConfigurationJson = configuration.ToJsonString();
             if (scalarChanged || configurationChanged)
             {
                 existing.UpdatedAt = DateTimeOffset.UtcNow;
@@ -383,8 +383,8 @@ public static class PolicyReferenceDraftSeeder
     private static string NormalizeType(string value) => Normalize(value) switch
     {
         "ASSET" or "ASSETS" => "ASSET",
-        "LIABILITY" or "LIABILITIES" or "LIABLITIES" => "LIABILITY",
-        "INCOME" => "INCOME",
+        "LIABILITY" or "LIABILITIES" or "LIABLITIES" or "LIABILITIESANDOWNERSEQUITY" => "LIABILITY",
+        "INCOME" or "INCOMES" => "INCOME",
         "EXPENSE" or "EXPENSES" => "EXPENSE",
         var other => other
     };

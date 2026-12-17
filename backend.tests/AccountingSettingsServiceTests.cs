@@ -7,6 +7,48 @@ namespace Aimscams.Enterprise.Api.Tests;
 public sealed class AccountingSettingsServiceTests
 {
     [Fact]
+    public async Task Initial_general_settings_require_explicit_approved_values()
+    {
+        var institutionId = Guid.NewGuid();
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var service = new AccountingSettingsService(db);
+
+        var (settings, error) = await service.UpdateGeneralSettingsAsync(
+            institutionId,
+            new UpdateAccountingSettingsRequest(null, null, null, null, null, null, null, null, null, null, null),
+            CancellationToken.None);
+
+        Assert.Null(settings);
+        Assert.Contains("institution-approved", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await db.AccountingSettings.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Initial_general_settings_create_when_every_required_value_is_explicit()
+    {
+        var institutionId = Guid.NewGuid();
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var service = new AccountingSettingsService(db);
+
+        var (settings, error) = await service.UpdateGeneralSettingsAsync(
+            institutionId,
+            new UpdateAccountingSettingsRequest("Institution", null, null, "TZS", "#,##0.00", 2, "yyyy-MM-dd", "Africa/Dar_es_Salaam", 0, 0, 834),
+            CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.NotNull(settings);
+        Assert.Equal(834, settings.CountryId);
+        Assert.Equal(0, settings.TaxPercentage);
+        Assert.Equal(settings, await db.AccountingSettings.SingleAsync());
+    }
+
+    [Fact]
     public async Task Inter_branch_ledger_persists_an_active_institution_owned_ledger()
     {
         var institutionId = Guid.NewGuid();

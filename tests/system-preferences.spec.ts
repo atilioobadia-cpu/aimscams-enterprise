@@ -75,4 +75,23 @@ test.describe('Local preference coverage', () => {
     await expect.poll(() => savedLedgerIds).toEqual(['ledger-1', null]);
     await expect(page.getByRole('combobox', { name: 'Inter-branch ledger code' })).toHaveValue('');
   });
+
+  test('missing accounting settings lead to an explicit setup form without guessed defaults', async ({ page }) => {
+    await mockSignedIn(page);
+    await page.route((url) => url.pathname === '/api/accounting/settings', (route) => route.fulfill({ status: 404, json: { error: 'Not configured' } }));
+
+    await page.goto('/settings/accounting-settings');
+    await expect(page.getByText('Accounting settings are not saved for this institution. Configure the general settings with approved values to enable ledger selection.')).toBeVisible();
+    await page.getByRole('button', { name: 'Configure general settings' }).click();
+    await expect(page.getByRole('tab', { name: 'General settings' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('No accounting settings are saved for this institution. Enter values from the approved configuration to create the record.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Configure settings', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Configure general accounting settings' })).toBeVisible();
+    await expect(page.getByLabel('Name')).toHaveValue('');
+    await expect(page.getByLabel('Currency symbol')).toHaveValue('');
+    await expect(page.getByLabel('Decimal places')).toHaveValue('');
+    await expect(page.getByLabel('Tax percentage')).toHaveValue('');
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  });
 });

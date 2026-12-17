@@ -243,7 +243,7 @@ export default function AccountingSettingsPage() {
         ) : loading ? (
           <LoadingState label="Loading accounting settings…" />
         ) : tab === 'interBranch' ? (
-          <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} />
+          <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} onConfigure={() => setTab('general')} />
         ) : tab === 'general' ? (
           <GeneralSettingsTab settings={accountingSettings} onSaved={() => void load()} />
         ) : tab === 'financialYear' ? (
@@ -411,12 +411,12 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
     email: settings?.email ?? '',
     currencySymbol: settings?.currencySymbol ?? '',
     currencyFormat: settings?.currencyFormat ?? '',
-    decimalPlaces: settings?.decimalPlaces ?? 2,
+    decimalPlaces: settings?.decimalPlaces ?? '',
     dateFormat: settings?.dateFormat ?? '',
     timezone: settings?.timezone ?? '',
-    taxPercentage: settings?.taxPercentage ?? 0,
-    taxAmount: settings?.taxAmount ?? 0,
-    countryId: settings?.countryId ?? null,
+    taxPercentage: settings?.taxPercentage ?? '',
+    taxAmount: settings?.taxAmount ?? '',
+    countryId: settings?.countryId ?? '',
   });
 
   useEffect(() => {
@@ -426,16 +426,29 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
       email: settings?.email ?? '',
       currencySymbol: settings?.currencySymbol ?? '',
       currencyFormat: settings?.currencyFormat ?? '',
-      decimalPlaces: settings?.decimalPlaces ?? 2,
+      decimalPlaces: settings?.decimalPlaces ?? '',
       dateFormat: settings?.dateFormat ?? '',
       timezone: settings?.timezone ?? '',
-      taxPercentage: settings?.taxPercentage ?? 0,
-      taxAmount: settings?.taxAmount ?? 0,
-      countryId: settings?.countryId ?? null,
+      taxPercentage: settings?.taxPercentage ?? '',
+      taxAmount: settings?.taxAmount ?? '',
+      countryId: settings?.countryId ?? '',
     });
   }, [settings]);
 
   async function save() {
+    const decimalPlaces = Number(form.decimalPlaces);
+    const taxPercentage = Number(form.taxPercentage);
+    const taxAmount = Number(form.taxAmount);
+    const countryId = Number(form.countryId);
+    if (!form.name.trim() || !form.currencySymbol.trim() || !form.currencyFormat.trim() ||
+        form.decimalPlaces === '' || !Number.isInteger(decimalPlaces) || decimalPlaces < 0 ||
+        !form.dateFormat.trim() || !form.timezone.trim() ||
+        form.taxPercentage === '' || !Number.isFinite(taxPercentage) || taxPercentage < 0 || taxPercentage > 100 ||
+        form.taxAmount === '' || !Number.isFinite(taxAmount) || taxAmount < 0 ||
+        form.countryId === '' || !Number.isInteger(countryId) || countryId <= 0) {
+      show('Complete each required field with the institution-approved value before saving.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await updateGeneralSettings({
@@ -444,12 +457,12 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
         email: form.email || null,
         currencySymbol: form.currencySymbol || null,
         currencyFormat: form.currencyFormat || null,
-        decimalPlaces: form.decimalPlaces,
+        decimalPlaces,
         dateFormat: form.dateFormat || null,
         timezone: form.timezone || null,
-        taxPercentage: form.taxPercentage,
-        taxAmount: form.taxAmount,
-        countryId: form.countryId,
+        taxPercentage,
+        taxAmount,
+        countryId,
       });
       show('Accounting settings saved.', 'success');
       setEditing(false);
@@ -461,11 +474,15 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
     }
   }
 
+  const canSave = Boolean(form.name.trim() && form.currencySymbol.trim() && form.currencyFormat.trim() &&
+    form.decimalPlaces !== '' && form.dateFormat.trim() && form.timezone.trim() &&
+    form.taxPercentage !== '' && form.taxAmount !== '' && form.countryId !== '');
+
   return (
     <div className="branch-section-body">
-      {!settings && <p role="status">Accounting settings are unavailable. These fields are read-only and cannot be configured here yet.</p>}
+      {!settings && <p role="status">No accounting settings are saved for this institution. Enter values from the approved configuration to create the record.</p>}
       <div style={{ marginBottom: 'var(--space-3)' }}>
-        <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => setEditing(true)}>Edit settings</ActionButton>
+        <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => setEditing(true)}>{settings ? 'Edit settings' : 'Configure settings'}</ActionButton>
       </div>
       <div className="branch-table-wrap">
         <table className="branch-table">
@@ -498,31 +515,31 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
         <p className="branch-section-note"><strong>Email:</strong> {settings?.email || 'Not available'}</p>
       </div>
 
-      <Modal title="Edit general accounting settings" open={editing} onClose={() => setEditing(false)} footer={
+      <Modal title={settings ? 'Edit general accounting settings' : 'Configure general accounting settings'} open={editing} onClose={() => setEditing(false)} footer={
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setEditing(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !canSave} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
         </>
       }>
         <div className="branch-section-body" style={{ display: 'grid', gap: 'var(--space-2)' }}>
-          <label className="branch-field"><span>Name</span><input className="input" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></label>
+          <label className="branch-field"><span>Name *</span><input className="input" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} /></label>
           <label className="branch-field"><span>Address</span><textarea className="input" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} /></label>
           <label className="branch-field"><span>Email</span><input className="input" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} /></label>
-          <label className="branch-field"><span>Currency symbol</span><input className="input" value={form.currencySymbol} onChange={(e) => setForm((f) => ({ ...f, currencySymbol: e.target.value }))} /></label>
-          <label className="branch-field"><span>Currency format</span><input className="input" value={form.currencyFormat} onChange={(e) => setForm((f) => ({ ...f, currencyFormat: e.target.value }))} /></label>
-          <label className="branch-field"><span>Decimal places</span><input className="input" type="number" value={form.decimalPlaces} onChange={(e) => setForm((f) => ({ ...f, decimalPlaces: Number(e.target.value) }))} /></label>
-          <label className="branch-field"><span>Date format</span><input className="input" value={form.dateFormat} onChange={(e) => setForm((f) => ({ ...f, dateFormat: e.target.value }))} /></label>
-          <label className="branch-field"><span>Timezone</span><input className="input" value={form.timezone} onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))} /></label>
-          <label className="branch-field"><span>Tax percentage</span><input className="input" type="number" value={form.taxPercentage} onChange={(e) => setForm((f) => ({ ...f, taxPercentage: Number(e.target.value) }))} /></label>
-          <label className="branch-field"><span>Tax amount threshold</span><input className="input" type="number" value={form.taxAmount} onChange={(e) => setForm((f) => ({ ...f, taxAmount: Number(e.target.value) }))} /></label>
-          <label className="branch-field"><span>Country ID</span><input className="input" type="number" value={form.countryId ?? ''} onChange={(e) => setForm((f) => ({ ...f, countryId: e.target.value === '' ? null : Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Currency symbol *</span><input className="input" required value={form.currencySymbol} onChange={(e) => setForm((f) => ({ ...f, currencySymbol: e.target.value }))} /></label>
+          <label className="branch-field"><span>Currency format *</span><input className="input" required value={form.currencyFormat} onChange={(e) => setForm((f) => ({ ...f, currencyFormat: e.target.value }))} /></label>
+          <label className="branch-field"><span>Decimal places</span><input className="input" type="number" required value={form.decimalPlaces} onChange={(e) => setForm((f) => ({ ...f, decimalPlaces: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Date format *</span><input className="input" required value={form.dateFormat} onChange={(e) => setForm((f) => ({ ...f, dateFormat: e.target.value }))} /></label>
+          <label className="branch-field"><span>Timezone *</span><input className="input" required value={form.timezone} onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))} /></label>
+          <label className="branch-field"><span>Tax percentage</span><input className="input" type="number" min="0" max="100" step="any" required value={form.taxPercentage} onChange={(e) => setForm((f) => ({ ...f, taxPercentage: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Tax amount threshold</span><input className="input" type="number" min="0" step="any" required value={form.taxAmount} onChange={(e) => setForm((f) => ({ ...f, taxAmount: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
+          <label className="branch-field"><span>Country ID</span><input className="input" type="number" min="1" required value={form.countryId} onChange={(e) => setForm((f) => ({ ...f, countryId: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
         </div>
       </Modal>
     </div>
   );
 }
 
-function InterBranchTab({ ledgers, savedLedgerId, configured, saving, onSave }: { ledgers: CoaLedger[]; savedLedgerId: string | null; configured: boolean; saving: boolean; onSave: (ledgerId: string | null) => void }) {
+function InterBranchTab({ ledgers, savedLedgerId, configured, saving, onSave, onConfigure }: { ledgers: CoaLedger[]; savedLedgerId: string | null; configured: boolean; saving: boolean; onSave: (ledgerId: string | null) => void; onConfigure: () => void }) {
   const [selected, setSelected] = useState(savedLedgerId ?? '');
   useEffect(() => setSelected(savedLedgerId ?? ''), [savedLedgerId]);
   const options: SearchableOption[] = ledgers.map((ledger) => ({
@@ -534,7 +551,10 @@ function InterBranchTab({ ledgers, savedLedgerId, configured, saving, onSave }: 
   return (
     <div className="branch-section-body">
       <p className="ui-data-source">Institution accounting setting</p>
-      {!configured && <p className="branch-section-note" role="status">Accounting settings are not available for this institution. The ledger cannot be saved until they are configured.</p>}
+      {!configured && <>
+        <p className="branch-section-note" role="status">Accounting settings are not saved for this institution. Configure the general settings with approved values to enable ledger selection.</p>
+        <ActionButton type="button" icon={<Save />} className="button-primary" onClick={onConfigure}>Configure general settings</ActionButton>
+      </>}
       <p className="branch-section-note">
         Select the ledger code used to post inter-branch transactions.
       </p>

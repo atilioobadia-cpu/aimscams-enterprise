@@ -107,6 +107,32 @@ public sealed class PolicyReferenceDraftSeederTests
     }
 
     [Fact]
+    public async Task TreatsEquivalentJsonbPropertyOrderingAsUnchanged()
+    {
+        await using var db = CreateContext();
+        var institutionId = Guid.NewGuid();
+        var group = new MembershipPolicy
+        {
+            Id = Guid.NewGuid(), InstitutionId = institutionId, Code = "GROUP-POLICY",
+            Name = "GROUP POLICY", Status = "Draft", MemberType = "Group",
+            IsSavings = false, IsShares = false, IsFees = false, IsMemberActivation = true,
+            SelfOnboardingPolicy = false, MinNextOfKin = 1, MaxNextOfKin = 4, DormantDays = 365,
+            AllowWithdraw = true, AutoActiveUponDeposit = true,
+            EnableMemberVerification = true, VerificationType = "Manual",
+            ConfigurationJson = "{\"groupSettings\":{\"allowMemberInMultipleGroups\":false,\"minimumShareRequired\":0,\"minimumNumberOfSignatories\":1,\"maximumNumberOfMembers\":15,\"minimumNumberOfMembers\":1,\"groupType\":\"Others\"},\"fees\":[],\"enableCreditProductMapping\":false,\"allowDeactivateOrExit\":true,\"enableMandatoryShares\":false,\"enableMandatorySavings\":false,\"allowMinors\":false}"
+        };
+        db.MembershipPolicies.Add(group);
+        await db.SaveChangesAsync();
+
+        var result = await PolicyReferenceDraftSeeder.PrepareAsync(db, institutionId, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.DoesNotContain("GROUP POLICY", result.Enriched);
+        Assert.Contains("GROUP POLICY", result.AlreadyConfigured);
+        Assert.Equal(2, await db.MembershipPolicies.CountAsync(policy => policy.InstitutionId == institutionId));
+    }
+
+    [Fact]
     public async Task CopiesSavedProductAndChargeValuesWithoutInventingStagesOrMappings()
     {
         await using var db = CreateContext();
@@ -160,6 +186,8 @@ public sealed class PolicyReferenceDraftSeederTests
         var foreignInstitutionId = Guid.NewGuid();
         var loanOfficer = new IdentityRole<Guid> { Id = Guid.NewGuid(), Name = "LoanOfficer", NormalizedName = "LOANOFFICER" };
         var localGroupId = Guid.NewGuid();
+        var localIncomeGroupId = Guid.NewGuid();
+        var localLiabilityGroupId = Guid.NewGuid();
         db.Roles.Add(loanOfficer);
         db.RoleAccessGrants.Add(new RoleAccessGrant
         {
@@ -176,6 +204,26 @@ public sealed class PolicyReferenceDraftSeederTests
             Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = localGroupId,
             Name = "Loan Portfolio", Code = "1201", IsActive = true
         });
+        db.CoaGroups.Add(new CoaGroup
+        {
+            Id = localIncomeGroupId, InstitutionId = institutionId, Name = "Income",
+            Code = "4", GroupType = "Incomes", IsActive = true
+        });
+        db.CoaLedgers.Add(new CoaLedger
+        {
+            Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = localIncomeGroupId,
+            Name = "Asset loan interest income", Code = "4001", IsActive = true
+        });
+        db.CoaGroups.Add(new CoaGroup
+        {
+            Id = localLiabilityGroupId, InstitutionId = institutionId, Name = "Current Liabilities",
+            Code = "2", GroupType = "Liabilities and Owners Equity", IsActive = true
+        });
+        db.CoaLedgers.Add(new CoaLedger
+        {
+            Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = localLiabilityGroupId,
+            Name = "Overpayments", Code = "2004", IsActive = true
+        });
         await db.SaveChangesAsync();
 
         await PolicyReferenceDraftSeeder.PrepareAsync(db, institutionId, CancellationToken.None);
@@ -186,6 +234,8 @@ public sealed class PolicyReferenceDraftSeederTests
         var stages = content["loanStages"]!["rows"]!.AsArray();
         Assert.Null((string?)stages[1]!["defaultRole"]);
         Assert.Equal("1201", (string?)content["accountingSetting"]!["rows"]![0]!["accounts"]);
+        Assert.Equal("4001", (string?)content["accountingSetting"]!["rows"]![2]!["accounts"]);
+        Assert.Equal("2004", (string?)content["accountingSetting"]!["rows"]![4]!["accounts"]);
     }
 
     [Fact]
