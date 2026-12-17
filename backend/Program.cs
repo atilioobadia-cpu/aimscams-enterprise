@@ -4476,11 +4476,13 @@ app.MapGet("/api/clients/{id:guid}/audit-events", async (HttpContext context, Gu
     return Results.Ok(events);
 }).RequireAuthorization();
 
-app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly? asOfDate, TrialBalanceService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, DateOnly? asOfDate, TrialBalanceService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "accounting.view", cancellationToken);
-    if (user is null) return Results.Forbid();
-    return Results.Ok(await service.GetAsync(user.InstitutionId, asOfDate, cancellationToken));
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null || !scope.InstitutionWide) return Results.Forbid();
+    if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
+        return Results.BadRequest(new { message = "Start date must be on or before end date." });
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, fromDate, toDate, asOfDate, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/reconciliation", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
