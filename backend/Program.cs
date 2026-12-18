@@ -4499,6 +4499,13 @@ app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly
     return Results.Ok(await service.GetAsync(scope.InstitutionId, fromDate, toDate, asOfDate, cancellationToken));
 }).RequireAuthorization();
 
+app.MapGet("/api/accounting/cash-flow-statement", async (HttpContext context, DateOnly? asOfDate, CashFlowStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null || !scope.InstitutionWide) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken));
+}).RequireAuthorization();
+
 app.MapGet("/api/accounting/income-statement", async (HttpContext context, DateOnly? asOfDate, IncomeStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
