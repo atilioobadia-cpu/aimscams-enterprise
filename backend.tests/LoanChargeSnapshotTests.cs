@@ -56,7 +56,7 @@ public class LoanChargeSnapshotTests
         });
         await db.SaveChangesAsync();
 
-        var (account, error) = await new LoanAccountService(db, TimeProvider.System).CreateFromApprovedApplicationAsync(
+        var (account, error) = await new LoanAccountService(db, TimeProvider.System, new NumberSequenceService(db)).CreateFromApprovedApplicationAsync(
             institution, applicationId, Guid.NewGuid(), CancellationToken.None);
         Assert.Null(error);
         Assert.NotNull(account);
