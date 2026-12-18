@@ -27,17 +27,16 @@ public sealed class CashBookService(EnterpriseDbContext db)
                           join ledger in db.CoaLedgers.AsNoTracking() on line.LedgerId equals ledger.Id
                           join group_ in db.CoaGroups.AsNoTracking() on ledger.GroupId equals group_.Id
                           where line.InstitutionId == institutionId &&
-                                entry.PostingDate >= fromDate && entry.PostingDate <= toDate &&
-                                (transaction.BranchId == null || true)
+                                entry.PostingDate >= fromDate && entry.PostingDate <= toDate
                           orderby entry.PostingDate, entry.CreatedAt, line.LineNo
-                          select new { entry.PostingDate, line.LedgerCode, line.LedgerName, group_.Name, line.DebitMinorUnits, line.CreditMinorUnits })
+                          select new { entry.PostingDate, line.LedgerCode, line.LedgerName, group_.GroupType, line.DebitMinorUnits, line.CreditMinorUnits })
             .ToListAsync(cancellationToken);
 
         var lines = rows.Select(r => new CashBookLine(
             r.PostingDate,
             r.LedgerCode,
             r.LedgerName,
-            r.Name,
+            r.GroupType,
             r.DebitMinorUnits,
             r.CreditMinorUnits,
             r.DebitMinorUnits - r.CreditMinorUnits)).ToList();

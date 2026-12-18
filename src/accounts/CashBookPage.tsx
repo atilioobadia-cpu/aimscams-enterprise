@@ -45,7 +45,7 @@ export default function CashBookPage() {
   function downloadReport() {
     if (!statement) return;
     downloadCsv('cash-book.csv', ['Date', 'Ledger Code', 'Ledger Name', 'Group', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'],
-      lines.map((l) => [formatDate(l.date), l.ledgerCode, l.ledgerName, l.groupName, money(l.debitMinorUnits), money(l.creditMinorUnits), fmt(l.balanceMinorUnits)]));
+      lines.map((l) => [formatDate(l.date), `[${l.ledgerCode}]`, l.ledgerName, l.groupName, money(l.debitMinorUnits), money(l.creditMinorUnits), fmt(l.balanceMinorUnits)]));
   }
 
   return (
@@ -70,7 +70,7 @@ export default function CashBookPage() {
                 <thead><tr><th scope="col">Date</th><th scope="col">Ledger Code</th><th scope="col">Ledger Name</th><th scope="col">Group</th><th scope="col" className="report-number-column">Debit (TSh)</th><th scope="col" className="report-number-column">Credit (TSh)</th><th scope="col" className="report-number-column">Balance (TSh)</th></tr></thead>
                 <tbody>
                   {visibleRows.length === 0 ? <tr><td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No cash book data available for the selected criteria.</td></tr> :
-                    visibleRows.map((l, i) => <tr key={i}><td>{formatDate(l.date)}</td><td>{l.ledgerCode}</td><td>{l.ledgerName}</td><td>{l.groupName}</td><td className="report-number-column">{money(l.debitMinorUnits)}</td><td className="report-number-column">{money(l.creditMinorUnits)}</td><td className="report-number-column">{fmt(l.balanceMinorUnits)}</td></tr>)}
+                    visibleRows.map((l, i) => <tr key={i}><td>{formatDate(l.date)}</td><td>[{l.ledgerCode}]</td><td>{l.ledgerName}</td><td>{l.groupName}</td><td className="report-number-column">{money(l.debitMinorUnits)}</td><td className="report-number-column">{money(l.creditMinorUnits)}</td><td className="report-number-column">{fmt(l.balanceMinorUnits)}</td></tr>)}
                 </tbody>
               </table>
             </div>
