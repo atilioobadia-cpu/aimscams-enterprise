@@ -81,8 +81,8 @@
 .report-ledger-narration {
   font-style: italic;
   color: var(--color-text-muted, #64748b);
-  font-weight: 400;
-  font-size: 0.95em;
+  font-weight: normal;
+  font-size: inherit;
 }
 
 .report-hierarchy-group td {
