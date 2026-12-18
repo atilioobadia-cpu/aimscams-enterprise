@@ -207,7 +207,8 @@ public sealed record CreateTransactionRequest(
     string IdempotencyKey,
     IReadOnlyList<PostingLineInput> Lines,
     LoanPostingInput? LoanPosting = null,
-    Guid? SavingsAccountId = null);
+    Guid? SavingsAccountId = null,
+    string Channel = "");
 
 public sealed record TransactionResult(
     FinancialTransaction? Transaction,
