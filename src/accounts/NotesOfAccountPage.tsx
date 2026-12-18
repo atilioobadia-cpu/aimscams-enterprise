@@ -204,7 +204,7 @@ export default function NotesOfAccountPage() {
               : !statement ? null
                 : statement.notes.map((note) => (
                   <div key={`${note.noteNumber}-${note.groupCode}`} className="loan-applications-table-wrap" style={{ marginBottom: 'var(--space-4)' }}>
-                    <h3 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-base)', cursor: 'pointer', color: 'var(--color-blue)' }} onClick={() => navigate(`/accounting/reports/GroupLedgerStatement?groupCode=${encodeURIComponent(note.groupCode)}`)}>NOTES NO. {note.noteNumber} - [{note.groupCode}] {note.groupName}</h3>
+                    <h3 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-base)', cursor: 'pointer' }} onClick={() => navigate(`/accounting/reports/GroupLedgerStatement?groupCode=${encodeURIComponent(note.groupCode)}`)}>NOTES NO. {note.noteNumber} - [{note.groupCode}] {note.groupName}</h3>
                     <table className="loan-applications-table report-hierarchy-table income-statement-table">
                       <thead><tr>
                         <th scope="col">DETAILS</th>

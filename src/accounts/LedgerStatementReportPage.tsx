@@ -76,6 +76,7 @@ export default function LedgerStatementReportPage() {
   const [asOfDate, setAsOfDate] = useState('');
   const [ledgerId, setLedgerId] = useState('');
   const [entryType, setEntryType] = useState('');
+  const groupCode = new URLSearchParams(location.search).get('groupCode') ?? '';
   const [applied, setApplied] = useState<AppliedFilters>({ from: '', to: '', postingDate: '', ledgerId: '', entryType: '', asOf: '' });
   const [statement, setStatement] = useState<LedgerStatementView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -124,6 +125,7 @@ export default function LedgerStatementReportPage() {
     getLedgerStatement({
       ledgerId: applied.ledgerId || undefined,
       transactionId: undefined,
+      groupCode: groupCode || undefined,
       from: applied.asOf ? undefined : (applied.from || undefined),
       to: applied.asOf ? undefined : (applied.to || undefined),
       postingDate: applied.postingDate || undefined,
@@ -142,7 +144,7 @@ export default function LedgerStatementReportPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [applied]);
+  }, [applied, groupCode]);
 
   const openingMinorUnits = statement?.openingBalanceMinorUnits ?? 0;
   const entries = useMemo(() => {
@@ -244,7 +246,7 @@ export default function LedgerStatementReportPage() {
   return (
     <>
       <div className="shell-heading">
-        <div><h1>Ledger Statement</h1></div>
+        <div><h1>{groupCode ? `Group Ledger Statement for [${groupCode}]` : 'Ledger Statement'}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || entries.length === 0}>Download</ActionButton>
         </div>
@@ -275,9 +277,9 @@ export default function LedgerStatementReportPage() {
               <th scope="col">Number</th>
               <th scope="col">Ledger</th>
               <th scope="col">Type</th>
-              <th scope="col" className="report-number-column">Debit (TZS)</th>
-              <th scope="col" className="report-number-column">Credit (TZS)</th>
-              <th scope="col" className="report-number-column">Balance (TZS)</th>
+              <th scope="col" className="report-number-column">Debit Amount (TSh)</th>
+              <th scope="col" className="report-number-column">Credit Amount (TSh)</th>
+              <th scope="col" className="report-number-column">Balance Amount (TSh)</th>
               <th scope="col">Actions</th>
             </tr></thead>
             <tbody>
@@ -318,8 +320,8 @@ export default function LedgerStatementReportPage() {
                   <th scope="col">Dr/Cr</th>
                   <th scope="col">Code</th>
                   <th scope="col">Ledger</th>
-                  <th scope="col" className="report-number-column">Debit (TZS)</th>
-                  <th scope="col" className="report-number-column">Credit (TZS)</th>
+                  <th scope="col" className="report-number-column">Debit Amount (TSh)</th>
+                  <th scope="col" className="report-number-column">Credit Amount (TSh)</th>
                 </tr></thead>
                 <tbody>{selectedEntry.lines.map((line) => <tr key={line.id}>
                   <td>{line.debitMinorUnits > 0 ? 'Dr' : 'Cr'}</td>
