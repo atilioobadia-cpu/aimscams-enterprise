@@ -7,6 +7,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useRouter } from '../routing/router';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
@@ -73,6 +74,7 @@ function hyphenDate(value: string): string {
 }
 
 export default function NotesOfAccountPage() {
+  const { navigate } = useRouter();
   const [period, setPeriod] = useState('year');
   const [applied, setApplied] = useState<AppliedFilters>(() => ({ asAt: TODAY, condition: 'on' }));
   const [statement, setStatement] = useState<NotesOfAccountView | null>(null);
@@ -210,7 +212,11 @@ export default function NotesOfAccountPage() {
                         <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
                       </tr></thead>
                       <tbody>
-                        {note.lines.map((line) => <tr key={`${note.groupCode}-${line.ledgerCode}`}>
+                        {note.lines.map((line) => <tr key={`${note.groupCode}-${line.ledgerCode}`} className="is-clickable" onClick={() => {
+                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
+                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
+                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
+                        }}>
                           <td>{line.ledgerName}</td>
                           <td className="report-number-column">{noteAmount(note.groupType, line.currentMinorUnits)}</td>
                           <td className="report-number-column">{noteAmount(note.groupType, line.priorMinorUnits)}</td>

@@ -7,6 +7,7 @@ import { downloadCsv } from '../ui/download';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useRouter } from '../routing/router';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
@@ -84,6 +85,7 @@ function hyphenDate(value: string): string {
 }
 
 export default function IncomeStatementPage() {
+  const { navigate } = useRouter();
   const [period, setPeriod] = useState('year');
   const [applied, setApplied] = useState<AppliedFilters>(() => ({ asAt: TODAY, condition: 'on' }));
   const [statement, setStatement] = useState<IncomeStatementView | null>(null);
@@ -257,7 +259,11 @@ export default function IncomeStatementPage() {
                         <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
                       </tr></thead>
                       <tbody>
-                        {statement.incomeLines.map((line) => <tr key={`income-${line.ledgerCode}`}>
+                        {statement.incomeLines.map((line) => <tr key={`income-${line.ledgerCode}`} className="is-clickable" onClick={() => {
+                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
+                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
+                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
+                        }}>
                           <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
                           <td>{line.noteNumber || '-'}</td>
                           <td className="report-number-column">{incomeAmount(line.currentMinorUnits)}</td>
@@ -276,7 +282,11 @@ export default function IncomeStatementPage() {
                         <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
                       </tr></thead>
                       <tbody>
-                        {statement.expenseLines.map((line) => <tr key={`expense-${line.ledgerCode}`}>
+                        {statement.expenseLines.map((line) => <tr key={`expense-${line.ledgerCode}`} className="is-clickable" onClick={() => {
+                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
+                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
+                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
+                        }}>
                           <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
                           <td>{line.noteNumber || '-'}</td>
                           <td className="report-number-column">{expenseAmount(line.currentMinorUnits)}</td>
