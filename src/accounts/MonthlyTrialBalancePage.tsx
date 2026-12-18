@@ -79,7 +79,11 @@ export default function MonthlyTrialBalancePage() {
     setError(null);
     setForbidden(false);
     apiGet<MonthlyTrialBalanceView>(`/api/accounting/monthly-trial-balance?${params.toString()}`, controller.signal)
-      .then((payload) => { if (!controller.signal.aborted) setStatement(payload); })
+      .then((payload) => {
+        if (controller.signal.aborted) return;
+        setStatement(payload);
+        setCollapsed(new Set(payload.lines.flatMap((line) => [`group:${line.groupType}`, `subgroup:${line.groupType}:${line.groupName}`])));
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setForbidden(isApiError(cause) && cause.status === 403);
