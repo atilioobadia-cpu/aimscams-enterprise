@@ -70,6 +70,12 @@
   padding-block: var(--space-2);
 }
 
+.loan-applications-table thead th {
+  background: #c4c4c4;
+  color: #1f2937;
+  font-weight: 600;
+}
+
 .report-entry-number-column {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
