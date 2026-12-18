@@ -53,7 +53,7 @@ function money(minorUnits: number): string {
 }
 
 function balanceText(minorUnits: number): string {
-  if (minorUnits === 0) return '-';
+  if (minorUnits === 0) return 'Dr 0.00';
   return `${minorUnits > 0 ? 'Dr' : 'Cr'} ${money(minorUnits)}`;
 }
 

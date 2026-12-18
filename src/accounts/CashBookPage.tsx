@@ -48,7 +48,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
     const rows: string[][] = [];
     for (const g of statement.groups) {
       for (const l of g.legs) {
-        rows.push([formatDate(g.date.toString()), `[${l.ledgerCode}]`, l.ledgerName, l.groupName, l.debitMinorUnits === 0 ? '-' : `Dr ${money(l.debitMinorUnits)}`, l.creditMinorUnits === 0 ? '-' : `Cr ${money(l.creditMinorUnits)}`, l.balanceMinorUnits === 0 ? '-' : (l.balanceMinorUnits > 0 ? `Dr ${money(l.balanceMinorUnits)}` : `Cr ${money(l.balanceMinorUnits)}`)]);
+        rows.push([formatDate(g.date.toString()), `[${l.ledgerCode}]`, l.ledgerName, l.groupName, l.debitMinorUnits === 0 ? '-' : `Dr ${money(l.debitMinorUnits)}`, l.creditMinorUnits === 0 ? '-' : `Cr ${money(l.creditMinorUnits)}`, l.balanceMinorUnits === 0 ? 'Dr 0.00' : (l.balanceMinorUnits > 0 ? `Dr ${money(l.balanceMinorUnits)}` : `Cr ${money(Math.abs(l.balanceMinorUnits))}`)]);
       }
     }
     downloadCsv('cash-book.csv', ['Date', 'Ledger Code', 'Ledger Name', 'Group', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'], rows);

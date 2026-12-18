@@ -44,7 +44,7 @@ export default function GeneralLedgerBookPage() {
     for (const acct of statement.accounts) {
       rows.push([`Name of Account: ${acct.ledgerName}`, '', '', '', '']);
       for (const e of acct.entries) {
-        rows.push([formatDate(e.date), e.particulars, e.debitMinorUnits === 0 ? '-' : money(e.debitMinorUnits), e.creditMinorUnits === 0 ? '-' : money(e.creditMinorUnits), e.balanceMinorUnits === 0 ? '-' : (e.balanceMinorUnits > 0 ? `Dr ${money(e.balanceMinorUnits)}` : `Cr ${money(Math.abs(e.balanceMinorUnits))}`)]);
+        rows.push([formatDate(e.date), e.particulars, e.debitMinorUnits === 0 ? '-' : money(e.debitMinorUnits), e.creditMinorUnits === 0 ? '-' : money(e.creditMinorUnits), e.balanceMinorUnits === 0 ? 'Dr 0.00' : (e.balanceMinorUnits > 0 ? `Dr ${money(e.balanceMinorUnits)}` : `Cr ${money(Math.abs(e.balanceMinorUnits))}`)]);
       }
     }
     downloadCsv('general-ledger-book.csv', ['Date', 'Particulars', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'], rows);
@@ -75,7 +75,7 @@ export default function GeneralLedgerBookPage() {
                     <table className="loan-applications-table report-hierarchy-table">
                       <thead><tr><th scope="col">Date</th><th scope="col">Particulars</th><th scope="col" className="report-number-column">Debit (TSh)</th><th scope="col" className="report-number-column">Credit (TSh)</th><th scope="col" className="report-number-column">Balance (TSh)</th></tr></thead>
                       <tbody>
-                        {acct.entries.map((e, i) => <tr key={i}><td>{e.particulars === 'Opening Balance' || e.particulars === 'Closing Balance' ? formatDate(e.date) : formatDate(e.date)}</td><td>{e.particulars}</td><td className="report-number-column">{e.debitMinorUnits === 0 ? '-' : money(e.debitMinorUnits)}</td><td className="report-number-column">{e.creditMinorUnits === 0 ? '-' : money(e.creditMinorUnits)}</td><td className="report-number-column" style={{ fontWeight: 700 }}>{e.balanceMinorUnits === 0 ? '-' : (e.balanceMinorUnits > 0 ? `Dr ${money(e.balanceMinorUnits)}` : `Cr ${money(Math.abs(e.balanceMinorUnits))}`)}</td></tr>)}
+                        {acct.entries.map((e, i) => <tr key={i}><td>{e.particulars === 'Opening Balance' || e.particulars === 'Closing Balance' ? formatDate(e.date) : formatDate(e.date)}</td><td>{e.particulars}</td><td className="report-number-column">{e.debitMinorUnits === 0 ? '-' : money(e.debitMinorUnits)}</td><td className="report-number-column">{e.creditMinorUnits === 0 ? '-' : money(e.creditMinorUnits)}</td><td className="report-number-column" style={{ fontWeight: 700 }}>{e.balanceMinorUnits === 0 ? 'Dr 0.00' : (e.balanceMinorUnits > 0 ? `Dr ${money(e.balanceMinorUnits)}` : `Cr ${money(Math.abs(e.balanceMinorUnits))}`)}</td></tr>)}
                       </tbody>
                     </table>
                   </div>
