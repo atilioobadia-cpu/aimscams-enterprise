@@ -4,7 +4,7 @@
 
 | Endpoint / Service | Channel resolution | Status |
 |---|---|---|
-| `POST /api/transactions` (CreateAsync) | Validated input channel only (no role-based assumption); workflow must supply | Workflow-supplied |
+| `POST /api/transactions` (CreateAsync) | Validated input channel first; then cash/bank account mapping; then empty | Automatic (account mapping) / workflow-supplied |
 | Reversal creation (ApproveAsync) | Inherits original transaction's channel | Automatic |
 | Interest accrual automation | `Automated` (TransactionChannelResolver.Automated) | Automatic |
 | Standing instruction execution | `Standing Order` (TransactionChannelResolver.StandingOrder) | Automatic |
