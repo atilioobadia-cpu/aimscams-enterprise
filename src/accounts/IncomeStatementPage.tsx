@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarRange, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { CalendarRange, ChevronDown, ChevronRight, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -75,6 +75,7 @@ export default function IncomeStatementPage() {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const downloadRef = useRef<HTMLDivElement>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [draftCondition, setDraftCondition] = useState<Condition>('on');
   const [draftDate, setDraftDate] = useState(TODAY);
   const [draftEnd, setDraftEnd] = useState('');
@@ -140,6 +141,14 @@ export default function IncomeStatementPage() {
     setApplied({ asAt, condition: draftCondition });
     setPeriod('custom');
     setFilterOpen(false);
+  }
+
+  function toggleSection(key: string) {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
   }
 
   function clearFilters() {
@@ -235,16 +244,30 @@ export default function IncomeStatementPage() {
                       <th scope="col" className="report-number-column">As at {longDate(statement.priorAsAtDate)}</th>
                     </tr></thead>
                     <tbody>
-                      <tr className="report-hierarchy-group"><td colSpan={4}>INCOME</td></tr>
-                      {statement.incomeLines.map((line) => <tr key={`income-${line.ledgerCode}`}>
+                      <tr className="report-hierarchy-group">
+                        <td colSpan={4}>
+                          <button type="button" className="report-expand-button" aria-label={`${collapsed.has('income') ? 'Expand' : 'Collapse'} income`} aria-expanded={!collapsed.has('income')} onClick={() => toggleSection('income')}>
+                            {collapsed.has('income') ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                          </button>
+                          INCOME
+                        </td>
+                      </tr>
+                      {!collapsed.has('income') && statement.incomeLines.map((line) => <tr key={`income-${line.ledgerCode}`}>
                         <td>{line.ledgerName}</td>
                         <td>{line.noteNumber || '-'}</td>
                         <td className="report-number-column">{amount(line.currentMinorUnits)}</td>
                         <td className="report-number-column">{amount(line.priorMinorUnits)}</td>
                       </tr>)}
                       <tr className="report-totals-row"><td>Total Income</td><td></td><td className="report-number-column">{amount(statement.totalIncomeCurrentMinorUnits)}</td><td className="report-number-column">{amount(statement.totalIncomePriorMinorUnits)}</td></tr>
-                      <tr className="report-hierarchy-group"><td colSpan={4}>EXPENSES</td></tr>
-                      {statement.expenseLines.map((line) => <tr key={`expense-${line.ledgerCode}`}>
+                      <tr className="report-hierarchy-group">
+                        <td colSpan={4}>
+                          <button type="button" className="report-expand-button" aria-label={`${collapsed.has('expenses') ? 'Expand' : 'Collapse'} expenses`} aria-expanded={!collapsed.has('expenses')} onClick={() => toggleSection('expenses')}>
+                            {collapsed.has('expenses') ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                          </button>
+                          EXPENSES
+                        </td>
+                      </tr>
+                      {!collapsed.has('expenses') && statement.expenseLines.map((line) => <tr key={`expense-${line.ledgerCode}`}>
                         <td>{line.ledgerName}</td>
                         <td>{line.noteNumber || '-'}</td>
                         <td className="report-number-column">{amount(line.currentMinorUnits)}</td>
