@@ -23,7 +23,7 @@
 }
 
 .loan-applications-table.report-hierarchy-table {
-  width: auto;
+  width: 100%;
   min-width: 0;
   table-layout: auto;
 }
