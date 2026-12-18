@@ -52,14 +52,13 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
-        // Resolve channel server-side (never trust client input). A teller with an
-        // active context is "Teller"; otherwise fall back to the validated
-        // (workflow-supplied) channel, then empty for unknown origins.
-        var isTeller = await db.TellerInfos.AsNoTracking()
-            .AnyAsync(t => t.UserId == scope.UserId && t.InstitutionId == institutionId, cancellationToken);
-        var resolvedChannel = isTeller
-            ? TransactionChannelResolver.Teller
-            : TransactionChannelResolver.Validate(request.Channel);
+        // Resolve channel server-side. Never trust a client-supplied value and
+        // never assume "Teller" from the user role alone (a teller may initiate
+        // bank, mobile-money or cash-office transactions). The authoritative
+        // channel comes from the calling workflow; here we only validate and
+        // accept a trusted value already resolved upstream. Unknown origins stay
+        // empty.
+        var resolvedChannel = TransactionChannelResolver.Validate(request.Channel);
 
 
         var fingerprint = Fingerprint(request);
