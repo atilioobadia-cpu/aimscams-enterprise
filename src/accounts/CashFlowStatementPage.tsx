@@ -112,13 +112,13 @@ export default function CashFlowStatementPage() {
                   {(() => {
                     const rows: React.ReactElement[] = [];
                     for (const s of statement.sections) {
-                      rows.push(<tr key={s.title} className="report-totals-row"><td colSpan={5}>{s.title}</td></tr>);
+                      rows.push(<tr key={s.title} className="report-totals-row report-section-header"><td colSpan={5}>{s.title}</td></tr>);
                       s.lines.forEach((l, i) => rows.push(<tr key={`${s.title}-${i}`}><td>{l.label}</td><td>-</td><td>-</td><td className="report-number-column">{fmt(l.amountMinorUnits)}</td><td className="report-number-column">{fmt(l.priorAmountMinorUnits)}</td></tr>));
                     }
                     rows.push(<tr key="net" className="report-totals-row"><td>Net Increase /( Decrease ) in Cash And Cash Equivalents</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.netIncreaseCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.netIncreaseCashPriorMinorUnits)}</td></tr>);
                     rows.push(<tr key="open"><td>Cash and Cash Equivalents at the beginning of the year</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.openingCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.openingCashPriorMinorUnits)}</td></tr>);
                     rows.push(<tr key="close" className="report-totals-row"><td>Cash and Cash Equivalents at the end of the year</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.closingCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.closingCashPriorMinorUnits)}</td></tr>);
-                    rows.push(<tr key="summary" className="report-totals-row"><td colSpan={5}>Summary</td></tr>);
+                    rows.push(<tr key="summary" className="report-totals-row report-section-header"><td colSpan={5}>Summary</td></tr>);
                     rows.push(<tr key="cashinhand"><td>Cash in Hand</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.cashInHandCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.cashInHandPriorMinorUnits)}</td></tr>);
                     rows.push(<tr key="cashatbank"><td>Cash at Bank</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.cashAtBankCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.cashAtBankPriorMinorUnits)}</td></tr>);
                     rows.push(<tr key="total" className="report-totals-row"><td>TOTAL</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.totalCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.totalCashPriorMinorUnits)}</td></tr>);
