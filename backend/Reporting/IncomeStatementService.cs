@@ -71,6 +71,8 @@ public sealed class IncomeStatementService(EnterpriseDbContext db)
                 prior = openingPrior + (journalPrior.Debit - journalPrior.Credit);
             }
 
+            if (current == 0 && prior == 0) continue;
+
             var line = new IncomeStatementLine(item.ledger.Code, item.ledger.Name, item.ledger.Notes ?? "", current, prior);
             if (isIncome)
             {
