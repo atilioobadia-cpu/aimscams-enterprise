@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Play } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -9,11 +9,11 @@ import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
-type CashBookLine = { date: string; ledgerCode: string; ledgerName: string; groupName: string; debitMinorUnits: number; creditMinorUnits: number; balanceMinorUnits: number };
-type CashBookView = { fromDate: string; toDate: string; lines: CashBookLine[] };
+type CashBookLeg = { ledgerCode: string; ledgerName: string; groupName: string; debitMinorUnits: number; creditMinorUnits: number; balanceMinorUnits: number };
+type CashBookGroup = { date: string; entryNumber: string; legs: CashBookLeg[] };
+type CashBookView = { fromDate: string; toDate: string; groups: CashBookGroup[] };
 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function fmt(v: number) { return v < 0 ? `(${money(v)})` : money(v); }
 function formatDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z`); if (Number.isNaN(d.getTime())) return v; return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d); }
 
 export default function CashBookPage() {
@@ -39,20 +39,26 @@ export default function CashBookPage() {
   }, [applied]);
 
   function run() { setApplied({ from: fromDate, to: toDate }); }
-  const lines = statement?.lines ?? [];
-  const { pagination, visibleRows } = usePagedRows(lines, 'Cash Book', 'rows');
+
+  const groups = statement?.groups ?? [];
+  const { pagination, visibleRows: visibleGroups } = usePagedRows(groups, 'Cash Book', 'groups');
 
   function downloadReport() {
     if (!statement) return;
-    downloadCsv('cash-book.csv', ['Date', 'Ledger Code', 'Ledger Name', 'Group', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'],
-      lines.map((l) => [formatDate(l.date), `[${l.ledgerCode}]`, l.ledgerName, l.groupName, money(l.debitMinorUnits), money(l.creditMinorUnits), fmt(l.balanceMinorUnits)]));
+    const rows: string[][] = [];
+    for (const g of statement.groups) {
+      for (const l of g.legs) {
+        rows.push([formatDate(g.date.toString()), `[${l.ledgerCode}]`, l.ledgerName, l.groupName, l.debitMinorUnits === 0 ? '-' : `Dr ${money(l.debitMinorUnits)}`, l.creditMinorUnits === 0 ? '-' : `Cr ${money(l.creditMinorUnits)}`, l.balanceMinorUnits === 0 ? '-' : (l.balanceMinorUnits > 0 ? `Dr ${money(l.balanceMinorUnits)}` : `Cr ${money(l.balanceMinorUnits)}`)]);
+      }
+    }
+    downloadCsv('cash-book.csv', ['Date', 'Ledger Code', 'Ledger Name', 'Group', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'], rows);
   }
 
   return (
     <>
       <div className="shell-heading"><div><h1>Cash Book</h1></div>
         <div className="panel-actions report-panel-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || lines.length === 0}>Download</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || groups.length === 0}>Download</ActionButton>
         </div>
       </div>
       <section className="shell-panel" aria-label="Cash Book">
@@ -69,8 +75,26 @@ export default function CashBookPage() {
               <table className="loan-applications-table report-hierarchy-table">
                 <thead><tr><th scope="col">Date</th><th scope="col">Ledger Code</th><th scope="col">Ledger Name</th><th scope="col">Group</th><th scope="col" className="report-number-column">Debit (TSh)</th><th scope="col" className="report-number-column">Credit (TSh)</th><th scope="col" className="report-number-column">Balance (TSh)</th></tr></thead>
                 <tbody>
-                  {visibleRows.length === 0 ? <tr><td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No cash book data available for the selected criteria.</td></tr> :
-                    visibleRows.map((l, i) => <tr key={i}><td>{formatDate(l.date)}</td><td>[{l.ledgerCode}]</td><td>{l.ledgerName}</td><td>{l.groupName}</td><td className="report-number-column">{money(l.debitMinorUnits)}</td><td className="report-number-column">{money(l.creditMinorUnits)}</td><td className="report-number-column">{fmt(l.balanceMinorUnits)}</td></tr>)}
+                  {visibleGroups.length === 0 ? <tr><td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No cash book data available for the selected criteria.</td></tr> :
+                    (() => {
+                      const rows: React.ReactElement[] = [];
+                      for (const g of visibleGroups) {
+                        g.legs.forEach((l, i) => {
+                          rows.push(
+                            <tr key={`${g.entryNumber}-${i}`} style={i > 0 ? { borderTop: '1px solid var(--color-border)' } : {}}>
+                              <td style={{ fontWeight: i === 0 ? 700 : 400, verticalAlign: 'top' }}>{i === 0 ? formatDate(g.date) : ''}</td>
+                              <td>[{l.ledgerCode}]</td>
+                              <td>{l.ledgerName}</td>
+                              <td>{l.groupName}</td>
+                              <td className="report-number-column">{l.debitMinorUnits === 0 ? '-' : `Dr ${money(l.debitMinorUnits)}`}</td>
+                              <td className="report-number-column">{l.creditMinorUnits === 0 ? '-' : `Cr ${money(l.creditMinorUnits)}`}</td>
+                              <td className="report-number-column" style={{ fontWeight: 700 }}>{l.balanceMinorUnits === 0 ? '-' : (l.balanceMinorUnits > 0 ? `Dr ${money(l.balanceMinorUnits)}` : `Cr ${money(Math.abs(l.balanceMinorUnits))}`)}</td>
+                            </tr>
+                          );
+                        });
+                      }
+                      return rows;
+                    })()}
                 </tbody>
               </table>
             </div>

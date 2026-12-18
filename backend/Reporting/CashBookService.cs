@@ -3,8 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Reporting;
 
-public sealed record CashBookLine(
-    DateOnly Date,
+public sealed record CashBookLeg(
     string LedgerCode,
     string LedgerName,
     string GroupName,
@@ -12,10 +11,15 @@ public sealed record CashBookLine(
     long CreditMinorUnits,
     long BalanceMinorUnits);
 
+public sealed record CashBookGroup(
+    DateOnly Date,
+    string EntryNumber,
+    IReadOnlyList<CashBookLeg> Legs);
+
 public sealed record CashBookView(
     string FromDate,
     string ToDate,
-    IReadOnlyList<CashBookLine> Lines);
+    IReadOnlyList<CashBookGroup> Groups);
 
 public sealed class CashBookService(EnterpriseDbContext db)
 {
@@ -29,18 +33,42 @@ public sealed class CashBookService(EnterpriseDbContext db)
                           where line.InstitutionId == institutionId &&
                                 entry.PostingDate >= fromDate && entry.PostingDate <= toDate
                           orderby entry.PostingDate, entry.CreatedAt, line.LineNo
-                          select new { entry.PostingDate, line.LedgerCode, line.LedgerName, group_.GroupType, line.DebitMinorUnits, line.CreditMinorUnits })
+                          select new { entry.PostingDate, EntryNumber = entry.Number, TransactionNumber = transaction.Number, line.LedgerCode, line.LedgerName, group_.GroupType, line.DebitMinorUnits, line.CreditMinorUnits, line.LedgerId })
             .ToListAsync(cancellationToken);
 
-        var lines = rows.Select(r => new CashBookLine(
-            r.PostingDate,
-            r.LedgerCode,
-            r.LedgerName,
-            r.GroupType,
-            r.DebitMinorUnits,
-            r.CreditMinorUnits,
-            r.DebitMinorUnits - r.CreditMinorUnits)).ToList();
+        // Group by transaction (entry number)
+        var grouped = new Dictionary<string, (DateOnly Date, string EntryNumber, List<CashBookLeg> Legs)>();
+        foreach (var row in rows)
+        {
+            var key = row.EntryNumber;
+            if (!grouped.TryGetValue(key, out var group))
+            {
+                group = (row.PostingDate, row.EntryNumber, new List<CashBookLeg>());
+            }
+            group.Legs.Add(new CashBookLeg(
+                row.LedgerCode,
+                row.LedgerName,
+                row.GroupType,
+                row.DebitMinorUnits,
+                row.CreditMinorUnits,
+                row.DebitMinorUnits - row.CreditMinorUnits));
+            grouped[key] = group;
+        }
 
-        return new CashBookView(fromDate.ToString("yyyy-MM-dd"), toDate.ToString("yyyy-MM-dd"), lines);
+        // Order legs within each group: cash/bank (group type Assets with code starting 10) first, then others
+        var groups = grouped.Values
+            .OrderBy(g => g.Date)
+            .ThenBy(g => g.EntryNumber)
+            .Select(g =>
+            {
+                var orderedLegs = g.Legs
+                    .OrderBy(l => l.LedgerCode.StartsWith("10") ? 0 : 1)
+                    .ThenBy(l => l.LedgerCode)
+                    .ToList();
+                return new CashBookGroup(g.Date, g.EntryNumber, orderedLegs);
+            })
+            .ToList();
+
+        return new CashBookView(fromDate.ToString("yyyy-MM-dd"), toDate.ToString("yyyy-MM-dd"), groups);
     }
 }
