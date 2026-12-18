@@ -1981,7 +1981,7 @@ public sealed class TransactionPostingService(
     private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         var count = await db.JournalEntries.CountAsync(entry => entry.InstitutionId == institutionId, cancellationToken);
-        return $"JE-{(count + 1):D6}";
+        return $"{(count + 1):D6}";
     }
 
     private static string Fingerprint(CreateTransactionRequest request)
