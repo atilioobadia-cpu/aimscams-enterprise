@@ -155,7 +155,7 @@ export default function LedgerStatementReportPage() {
       transactionId: entry.transactionId,
       transactionType: entry.transactionType,
       postingDate: entry.postingDate,
-      lines: [],
+      lines: entry.lines as unknown as JournalLineView[],
       debitMinorUnits: entry.debitMinorUnits,
       creditMinorUnits: entry.creditMinorUnits,
       netMinorUnits: entry.netMinorUnits,
@@ -283,6 +283,16 @@ export default function LedgerStatementReportPage() {
               <th scope="col">Actions</th>
             </tr></thead>
             <tbody>
+              {!loading && !forbidden && !error && statement && (
+                <tr>
+                  <td colSpan={3}>Opening Balance:</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td className="report-number-column">{balanceText(openingMinorUnits)}</td>
+                  <td></td>
+                </tr>
+              )}
               {loading ? <tr><td colSpan={8}><LoadingState label="Loading ledger statement" /></td></tr>
                 : forbidden ? <tr><td colSpan={8}><ForbiddenState /></td></tr>
                   : error ? <tr><td colSpan={8}><ErrorState message={error} onRetry={retry} /></td></tr>
@@ -290,7 +300,14 @@ export default function LedgerStatementReportPage() {
                       : visibleRows.map((entry) => <tr key={entry.key}>
                         <td>{formatPostingDate(entry.postingDate)}</td>
                         <td><button type="button" className="report-entry-link" onClick={() => void openEntry(entry)}>{entry.entryNumber}</button></td>
-                        <td>{entry.ledgerLabel || '-'}</td>
+                        <td>
+                          {entry.lines.map((line, index) => (
+                            <div key={`${entry.key}-${index}`}>
+                              {line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} [{line.ledgerCode}] {line.ledgerName} ({line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} {amountText(line.debitMinorUnits > 0 ? line.debitMinorUnits : line.creditMinorUnits)})
+                            </div>
+                          ))}
+                          {entry.narration && <div>{entry.narration}</div>}
+                        </td>
                         <td>{entry.transactionType.replaceAll('_', ' ')}</td>
                         <td className="report-number-column">{amountText(entry.debitMinorUnits)}</td>
                         <td className="report-number-column">{amountText(entry.creditMinorUnits)}</td>
@@ -323,7 +340,7 @@ export default function LedgerStatementReportPage() {
                   <th scope="col" className="report-number-column">Debit Amount (TSh)</th>
                   <th scope="col" className="report-number-column">Credit Amount (TSh)</th>
                 </tr></thead>
-                <tbody>{selectedEntry.lines.map((line) => <tr key={line.id}>
+                <tbody>{selectedEntry.lines.map((line, index) => <tr key={index}>
                   <td>{line.debitMinorUnits > 0 ? 'Dr' : 'Cr'}</td>
                   <td>{line.ledgerCode}</td>
                   <td>{line.ledgerName}</td>

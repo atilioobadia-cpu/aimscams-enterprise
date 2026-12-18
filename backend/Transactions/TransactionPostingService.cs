@@ -774,19 +774,20 @@ public sealed class TransactionPostingService(
             .Take(Math.Clamp(take, 1, 10000))
             .ToListAsync(cancellationToken);
 
-        var grouped = new Dictionary<string, (DateOnly PostingDate, string EntryNumber, Guid TransactionId, string TransactionNumber, string TransactionType, Dictionary<string, string> Ledgers, long Debit, long Credit, string Narration, string Category)>();
+        var grouped = new Dictionary<string, (DateOnly PostingDate, string EntryNumber, Guid TransactionId, string TransactionNumber, string TransactionType, Dictionary<string, string> Ledgers, List<LedgerStatementEntryLineView> Lines, long Debit, long Credit, string Narration, string Category)>();
         foreach (var row in rows)
         {
             var key = $"{row.transaction.Id}:{row.entry.Number}";
             if (!grouped.TryGetValue(key, out var entry))
             {
                 entry = (row.entry.PostingDate, row.entry.Number, row.transaction.Id, row.transaction.Number,
-                    row.transaction.Type, new Dictionary<string, string>(), 0, 0,
+                    row.transaction.Type, new Dictionary<string, string>(), new List<LedgerStatementEntryLineView>(), 0, 0,
                     row.transaction.Narration, row.transaction.Category);
             }
             entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
             entry.Debit += row.line.DebitMinorUnits;
             entry.Credit += row.line.CreditMinorUnits;
+            entry.Lines.Add(new LedgerStatementEntryLineView(row.line.LedgerCode, row.line.LedgerName, row.line.DebitMinorUnits, row.line.CreditMinorUnits));
             grouped[key] = entry;
         }
 
@@ -809,6 +810,7 @@ public sealed class TransactionPostingService(
                 entry.TransactionType,
                 entry.PostingDate,
                 ledgerLabel,
+                entry.Lines,
                 entry.Debit,
                 entry.Credit,
                 net,

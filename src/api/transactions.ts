@@ -253,6 +253,13 @@ export function getJournalLines(options: {
   return apiGet<JournalLineView[]>(`/api/accounting/journal-lines?${params.toString()}`);
 }
 
+export type LedgerStatementEntryLineView = {
+  ledgerCode: string;
+  ledgerName: string;
+  debitMinorUnits: number;
+  creditMinorUnits: number;
+};
+
 export type LedgerStatementEntryView = {
   entryNumber: string;
   transactionId: string;
@@ -260,6 +267,7 @@ export type LedgerStatementEntryView = {
   transactionType: string;
   postingDate: string;
   ledgerLabel: string;
+  lines: LedgerStatementEntryLineView[];
   debitMinorUnits: number;
   creditMinorUnits: number;
   netMinorUnits: number;
