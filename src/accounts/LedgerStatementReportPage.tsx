@@ -48,7 +48,7 @@ type AppliedFilters = {
 
 function money(minorUnits: number): string {
   const value = Math.abs(minorUnits) / 100;
-  return `TZS ${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function balanceText(minorUnits: number): string {
@@ -246,7 +246,7 @@ export default function LedgerStatementReportPage() {
   return (
     <>
       <div className="shell-heading">
-        <div><h1>{groupCode ? `Group Ledger Statement for [${groupCode}]` : 'Ledger Statement'}</h1></div>
+        <div><h1>{groupCode ? 'Group Ledger Statement' : 'Ledger Statement'}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || entries.length === 0}>Download</ActionButton>
         </div>
