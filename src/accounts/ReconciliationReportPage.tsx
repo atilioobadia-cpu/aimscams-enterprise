@@ -118,7 +118,7 @@ export default function ReconciliationReportPage() {
 
   return <div className="reconciliation-page">
     <ReportPage
-      title="Reconciliation"
+      title="Ledger Reconciliation"
       showTotals
       dataEndpoint="/api/accounting/reconciliation"
       columns={[
