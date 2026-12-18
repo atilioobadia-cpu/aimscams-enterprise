@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Play } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -100,7 +100,7 @@ export default function CashFlowStatementPage() {
           <label className="accounts-filter-date" htmlFor="cf-from"><span>From</span><DatePicker id="cf-from" value={fromDate} onChange={setFromDate} /></label>
           <label className="accounts-filter-date" htmlFor="cf-to"><span>To</span><DatePicker id="cf-to" value={toDate} onChange={setToDate} /></label>
           <div className="accounts-filter-actions">
-            <ActionButton type="button" icon={<Download />} className="button-primary" onClick={run} disabled={loading}>Run report</ActionButton>
+            <ActionButton type="button" icon={<Play />} className="button-primary" onClick={run} disabled={loading}>Run report</ActionButton>
           </div>
         </div>
         {loading ? <LoadingState label="Loading cash flow statement" /> : forbidden ? <ForbiddenState /> : error ? <ErrorState message={error} onRetry={run} /> :
