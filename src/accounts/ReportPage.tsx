@@ -253,7 +253,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
               {loading ? <tr><td colSpan={cellCount}><LoadingState label="Loading report rows" /></td></tr>
                 : forbidden ? <tr><td colSpan={cellCount}><ForbiddenState /></td></tr>
                   : loadError ? <tr><td colSpan={cellCount}><ErrorState message={loadError} onRetry={() => setReloadToken((token) => token + 1)} /></td></tr>
-                    : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No report data is configured for this view.</td></tr>
+                    : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{resultMessage || 'No report data is configured for this view.'}</td></tr>
                       : visibleRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No rows match this report.</td></tr>
                         : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
                           <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
