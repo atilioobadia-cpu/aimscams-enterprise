@@ -35,6 +35,7 @@ type EntryView = {
   ledgerLabel: string;
   narration: string;
   comment: string;
+  channel: string;
 };
 
 type AppliedFilters = {
@@ -163,6 +164,7 @@ export default function LedgerStatementReportPage() {
       ledgerLabel: entry.ledgerLabel,
       narration: entry.transactionNarration,
       comment: entry.transactionCategory,
+      channel: entry.channel,
     }));
   }, [statement]);
 
@@ -336,6 +338,7 @@ export default function LedgerStatementReportPage() {
                 <div><span>Entry number</span><strong>{selectedEntry.entryNumber}</strong></div>
                 <div><span>Date</span><strong>{formatPostingDate(selectedEntry.postingDate)}</strong></div>
                 <div><span>Entry type</span><strong>{selectedEntry.transactionType.replaceAll('_', ' ')}</strong></div>
+                <div><span>Channel</span><strong>{selectedEntry.channel || 'Unknown'}</strong></div>
                 <div><span>Tag</span><strong>N/A</strong></div>
               </div>
               <h3>Ledger entries</h3>

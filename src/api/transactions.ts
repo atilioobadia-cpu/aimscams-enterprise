@@ -274,6 +274,7 @@ export type LedgerStatementEntryView = {
   balanceMinorUnits: number;
   transactionNarration: string;
   transactionCategory: string;
+  channel: string;
 };
 
 export type LedgerStatementView = {

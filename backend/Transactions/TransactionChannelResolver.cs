@@ -72,8 +72,25 @@ public sealed class TransactionChannelResolver
     /// Resolves the channel for a teller transaction given the authenticated
     /// user context. Returns "Teller" only when a valid teller context exists.
     /// </summary>
-    public string ResolveTeller(bool isAuthenticatedTeller, bool hasActiveTillSession)
+    public static string ResolveTeller(bool isAuthenticatedTeller, bool hasActiveTillSession)
     {
         return isAuthenticatedTeller && hasActiveTillSession ? Teller : "";
+    }
+
+    /// <summary>
+    /// Resolves a channel from a configured cash/bank account mapping.
+    /// Uses the account's explicitly configured Channel first; falls back to
+    /// Type-based mapping (Cash -> Cash Office, Bank -> Bank) only as a
+    /// supporting hint, never as the sole authority.
+    /// </summary>
+    public static string ResolveFromAccount(string? configuredChannel, string? accountType)
+    {
+        if (!string.IsNullOrWhiteSpace(configuredChannel))
+            return Validate(configuredChannel);
+        if (string.Equals(accountType, "Cash", StringComparison.OrdinalIgnoreCase))
+            return CashOffice;
+        if (string.Equals(accountType, "Bank", StringComparison.OrdinalIgnoreCase))
+            return Bank;
+        return "";
     }
 }

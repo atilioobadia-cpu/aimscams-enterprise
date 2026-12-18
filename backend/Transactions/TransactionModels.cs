@@ -314,7 +314,8 @@ public sealed record LedgerStatementEntryView(
     long NetMinorUnits,
     long BalanceMinorUnits,
     string TransactionNarration,
-    string TransactionCategory);
+    string TransactionCategory,
+    string Channel);
 
 public sealed record LedgerStatementView(
     long OpeningBalanceMinorUnits,

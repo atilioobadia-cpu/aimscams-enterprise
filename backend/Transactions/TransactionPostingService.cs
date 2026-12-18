@@ -784,7 +784,7 @@ public sealed class TransactionPostingService(
             .Take(Math.Clamp(take, 1, 10000))
             .ToListAsync(cancellationToken);
 
-        var grouped = new Dictionary<string, (DateOnly PostingDate, string EntryNumber, Guid TransactionId, string TransactionNumber, string TransactionType, Dictionary<string, string> Ledgers, List<LedgerStatementEntryLineView> Lines, long Debit, long Credit, string Narration, string Category)>();
+        var grouped = new Dictionary<string, (DateOnly PostingDate, string EntryNumber, Guid TransactionId, string TransactionNumber, string TransactionType, Dictionary<string, string> Ledgers, List<LedgerStatementEntryLineView> Lines, long Debit, long Credit, string Narration, string Category, string Channel)>();
         foreach (var row in rows)
         {
             var key = $"{row.transaction.Id}:{row.entry.Number}";
@@ -792,7 +792,7 @@ public sealed class TransactionPostingService(
             {
                 entry = (row.entry.PostingDate, row.entry.Number, row.transaction.Id, row.transaction.Number,
                     row.transaction.Type, new Dictionary<string, string>(), new List<LedgerStatementEntryLineView>(), 0, 0,
-                    row.transaction.Narration, row.transaction.Category);
+                    row.transaction.Narration, row.transaction.Category, row.transaction.Channel ?? "");
             }
             entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
             entry.Debit += row.line.DebitMinorUnits;
@@ -873,7 +873,7 @@ public sealed class TransactionPostingService(
                 narration = typeLabel;
             }
             grouped[key] = (entry.PostingDate, entry.EntryNumber, entry.TransactionId, entry.TransactionNumber,
-                entry.TransactionType, entry.Ledgers, entry.Lines, entry.Debit, entry.Credit, narration, entry.Category);
+                entry.TransactionType, entry.Ledgers, entry.Lines, entry.Debit, entry.Credit, narration, entry.Category, entry.Channel);
         }
 
         var ordered = grouped.Values
@@ -901,7 +901,8 @@ public sealed class TransactionPostingService(
                 net,
                 running,
                 entry.Narration,
-                entry.Category));
+                entry.Category,
+                entry.Channel));
         }
 
         var closing = ordered.Count == 0 ? opening : running;
@@ -2067,7 +2068,8 @@ public sealed class TransactionPostingService(
     {
         // Serialize concurrent requests and derive the next sequence from the
         // highest existing 14-digit number so we never reuse or skip a value.
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(424242)", cancellationToken);
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(424242)", cancellationToken);
         var numbers = await db.JournalEntries.AsNoTracking()
             .Where(entry => entry.InstitutionId == institutionId && entry.Number.StartsWith("309532"))
             .Select(entry => entry.Number)
