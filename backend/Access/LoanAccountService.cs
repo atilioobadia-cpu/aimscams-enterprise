@@ -5,7 +5,7 @@ using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Access;
 
-public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider clock)
+public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider clock, NumberSequenceService sequences)
 {
     public async Task<(LoanAccount? Account, string? Error)> CreateFromApprovedApplicationAsync(
         Guid institutionId, Guid applicationId, Guid actorUserId, CancellationToken cancellationToken)
@@ -59,13 +59,14 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             return (null, "The application grace terms must match the saved loan product.");
 
         var now = DateTimeOffset.UtcNow;
+        var accountNumber = await sequences.NextLoanAccountNumberAsync(institutionId, null, cancellationToken);
         var account = new LoanAccount
         {
             Id = Guid.NewGuid(),
             InstitutionId = institutionId,
             LoanApplicationId = application.Id,
             BranchId = client.BranchId,
-            AccountNumber = $"LN-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            AccountNumber = accountNumber,
             ClientId = client.Id,
             MemberName = client.FullName,
             ProductId = product.Id,
