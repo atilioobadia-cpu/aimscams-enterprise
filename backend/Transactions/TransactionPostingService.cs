@@ -52,13 +52,29 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
-        // Resolve channel server-side. Never trust a client-supplied value and
-        // never assume "Teller" from the user role alone (a teller may initiate
-        // bank, mobile-money or cash-office transactions). The authoritative
-        // channel comes from the calling workflow; here we only validate and
-        // accept a trusted value already resolved upstream. Unknown origins stay
-        // empty.
+        // Resolve channel server-side. Never trust a client-supplied value.
+        // Priority: validated input channel (workflow-supplied) > cash/bank
+        // account mapping > empty (unknown origin).
         var resolvedChannel = TransactionChannelResolver.Validate(request.Channel);
+        if (string.IsNullOrWhiteSpace(resolvedChannel))
+        {
+            // Derive from cash/bank account mappings in the journal lines.
+            var requestLedgerIds = request.Lines.Select(line => line.LedgerId).Distinct().ToList();
+            var accountChannels = await db.CoaLedgers.AsNoTracking()
+                .Where(ledger => ledger.InstitutionId == institutionId && requestLedgerIds.Contains(ledger.Id))
+                .Join(db.CashBankAccounts.AsNoTracking().Where(a => a.InstitutionId == institutionId),
+                    ledger => ledger.BankCashAccountId, account => account.Id,
+                    (ledger, account) => account.Channel != "" ? account.Channel : account.Type)
+                .ToListAsync(cancellationToken);
+            var firstChannel = accountChannels.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c));
+            if (!string.IsNullOrWhiteSpace(firstChannel))
+            {
+                var validated = TransactionChannelResolver.Validate(firstChannel);
+                resolvedChannel = !string.IsNullOrWhiteSpace(validated)
+                    ? validated
+                    : TransactionChannelResolver.ResolveFromAccount(firstChannel, firstChannel);
+            }
+        }
 
 
         var fingerprint = Fingerprint(request);
