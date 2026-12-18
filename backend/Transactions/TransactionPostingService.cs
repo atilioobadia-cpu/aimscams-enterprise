@@ -833,16 +833,30 @@ public sealed class TransactionPostingService(
         {
             var entry = grouped[key];
             var loanId = loanIdByTransaction.TryGetValue(entry.TransactionId, out var lid) ? lid : null;
-            string narration = entry.Narration;
+            string typeLabel = entry.TransactionType switch
+            {
+                "Disburse Loan" => "Disbursement",
+                "Loan Repayment" => "Repayment",
+                "Reversal" => "Reversal",
+                "Loan Recovery" => "Recovery",
+                "Loan Write Off" => "Write Off",
+                "Loan Provision" => "Provision",
+                "Invoice Issue" => "Invoice",
+                _ => entry.TransactionType.Replace("_", " "),
+            };
+            string narration;
             if (loanId.HasValue && loanAccounts.TryGetValue(loanId.Value, out var loanAccount))
             {
-                var prefix = $"[{loanAccount.MemberName}] [{loanAccount.AccountNumber}]";
-                narration = string.IsNullOrWhiteSpace(narration)
-                    ? prefix
-                    : $"{prefix} - {narration}";
+                narration = $"[{loanAccount.MemberName}] [{loanAccount.AccountNumber}] - Teller - Bank - {typeLabel}";
             }
-            if (string.IsNullOrWhiteSpace(narration))
-                narration = entry.TransactionType.Replace("_", " ");
+            else if (!string.IsNullOrWhiteSpace(entry.Narration))
+            {
+                narration = entry.Narration;
+            }
+            else
+            {
+                narration = typeLabel;
+            }
             grouped[key] = (entry.PostingDate, entry.EntryNumber, entry.TransactionId, entry.TransactionNumber,
                 entry.TransactionType, entry.Ledgers, entry.Lines, entry.Debit, entry.Credit, narration, entry.Category);
         }
