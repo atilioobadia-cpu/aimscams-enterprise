@@ -289,6 +289,26 @@ public sealed record JournalLineView(
     string TransactionNarration,
     string TransactionCategory);
 
+public sealed record LedgerStatementEntryView(
+    string EntryNumber,
+    Guid TransactionId,
+    string TransactionNumber,
+    string TransactionType,
+    DateOnly PostingDate,
+    string LedgerLabel,
+    long DebitMinorUnits,
+    long CreditMinorUnits,
+    long NetMinorUnits,
+    long BalanceMinorUnits,
+    string TransactionNarration,
+    string TransactionCategory);
+
+public sealed record LedgerStatementView(
+    long OpeningBalanceMinorUnits,
+    long ClosingBalanceMinorUnits,
+    IReadOnlyList<string> EntryTypes,
+    IReadOnlyList<LedgerStatementEntryView> Entries);
+
 public sealed record LedgerBalanceView(
     Guid LedgerId,
     string LedgerCode,

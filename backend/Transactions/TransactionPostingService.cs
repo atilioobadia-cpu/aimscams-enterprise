@@ -705,6 +705,116 @@ public sealed class TransactionPostingService(
             row.transaction.Narration, row.transaction.Category)).ToList();
     }
 
+    public async Task<LedgerStatementView> GetLedgerStatementAsync(
+        BranchScope scope, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to,
+        DateOnly? postingDate, string? entryType, DateOnly? asOf, int take, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var effectiveFrom = asOf.HasValue ? null : from;
+        var effectiveTo = asOf.HasValue ? asOf : to;
+
+        long configuredOpening = 0;
+        if (ledgerId.HasValue)
+        {
+            var ledger = await db.CoaLedgers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == ledgerId.Value && item.InstitutionId == institutionId, cancellationToken);
+            var amount = ledger?.OpeningBalanceMinorUnits ?? 0;
+            configuredOpening = string.Equals(ledger?.OpeningBalanceDc, "Credit", StringComparison.OrdinalIgnoreCase)
+                ? -amount : amount;
+        }
+
+        long opening = configuredOpening;
+        if (ledgerId.HasValue && effectiveFrom.HasValue && !asOf.HasValue)
+        {
+            var priorNet = await (from line in db.JournalLines.AsNoTracking()
+                                  join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                  join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                                  where line.InstitutionId == institutionId &&
+                                        line.LedgerId == ledgerId.Value &&
+                                        (scope.InstitutionWide ||
+                                         (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value))) &&
+                                        entry.PostingDate < effectiveFrom.Value
+                                  select (long?)(line.DebitMinorUnits - line.CreditMinorUnits))
+                .SumAsync(cancellationToken) ?? 0;
+            opening += priorNet;
+        }
+
+        var baseQuery = from line in db.JournalLines.AsNoTracking()
+                        join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                        join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                        where line.InstitutionId == institutionId &&
+                              (scope.InstitutionWide ||
+                               (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
+                        select new { line, entry, transaction };
+        if (ledgerId.HasValue) baseQuery = baseQuery.Where(row => row.line.LedgerId == ledgerId.Value);
+        if (transactionId.HasValue) baseQuery = baseQuery.Where(row => row.entry.TransactionId == transactionId.Value);
+        if (effectiveFrom.HasValue) baseQuery = baseQuery.Where(row => row.entry.PostingDate >= effectiveFrom.Value);
+        if (effectiveTo.HasValue) baseQuery = baseQuery.Where(row => row.entry.PostingDate <= effectiveTo.Value);
+        if (postingDate.HasValue) baseQuery = baseQuery.Where(row => row.entry.PostingDate == postingDate.Value);
+
+        var entryTypes = await baseQuery
+            .Select(row => row.transaction.Type)
+            .Distinct()
+            .OrderBy(type => type)
+            .ToListAsync(cancellationToken);
+
+        var filteredQuery = string.IsNullOrWhiteSpace(entryType)
+            ? baseQuery
+            : baseQuery.Where(row => row.transaction.Type == entryType);
+
+        var rows = await filteredQuery
+            .OrderByDescending(row => row.entry.CreatedAt)
+            .ThenBy(row => row.line.LineNo)
+            .Take(Math.Clamp(take, 1, 10000))
+            .ToListAsync(cancellationToken);
+
+        var grouped = new Dictionary<string, (DateOnly PostingDate, string EntryNumber, Guid TransactionId, string TransactionNumber, string TransactionType, Dictionary<string, string> Ledgers, long Debit, long Credit, string Narration, string Category)>();
+        foreach (var row in rows)
+        {
+            var key = $"{row.transaction.Id}:{row.entry.Number}";
+            if (!grouped.TryGetValue(key, out var entry))
+            {
+                entry = (row.entry.PostingDate, row.entry.Number, row.transaction.Id, row.transaction.Number,
+                    row.transaction.Type, new Dictionary<string, string>(), 0, 0,
+                    row.transaction.Narration, row.transaction.Category);
+            }
+            entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
+            entry.Debit += row.line.DebitMinorUnits;
+            entry.Credit += row.line.CreditMinorUnits;
+            grouped[key] = entry;
+        }
+
+        var ordered = grouped.Values
+            .OrderBy(entry => entry.PostingDate)
+            .ThenBy(entry => entry.EntryNumber)
+            .ToList();
+
+        long running = opening;
+        var entries = new List<LedgerStatementEntryView>(ordered.Count);
+        foreach (var entry in ordered)
+        {
+            var net = entry.Debit - entry.Credit;
+            running += net;
+            var ledgerLabel = string.Join(", ", entry.Ledgers.Select(item => $"{item.Key} {item.Value}"));
+            entries.Add(new LedgerStatementEntryView(
+                entry.EntryNumber,
+                entry.TransactionId,
+                entry.TransactionNumber,
+                entry.TransactionType,
+                entry.PostingDate,
+                ledgerLabel,
+                entry.Debit,
+                entry.Credit,
+                net,
+                running,
+                entry.Narration,
+                entry.Category));
+        }
+
+        var closing = ordered.Count == 0 ? opening : running;
+        return new LedgerStatementView(opening, closing, entryTypes, entries);
+    }
+
     public async Task<IReadOnlyList<LedgerBalanceView>> GetReconciliationAsync(
         Guid institutionId, CancellationToken cancellationToken)
     {

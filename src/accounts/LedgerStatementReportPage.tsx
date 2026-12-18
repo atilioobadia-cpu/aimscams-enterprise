@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
-import { getJournalLines, type JournalLineView } from '../api/transactions';
+import { getJournalLines, getLedgerStatement, type JournalLineView, type LedgerStatementView } from '../api/transactions';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
@@ -66,18 +66,6 @@ function formatPostingDate(value: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
-function dayBefore(value: string): string {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return '';
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-}
-
-function signedOpening(ledger: LedgerOption | undefined): number {
-  const amount = ledger?.openingBalanceMinorUnits ?? 0;
-  return ledger?.openingBalanceDc === 'Credit' ? -amount : amount;
-}
-
 export default function LedgerStatementReportPage() {
   const location = useLocation();
   const [ledgers, setLedgers] = useState<LedgerOption[]>([]);
@@ -89,9 +77,7 @@ export default function LedgerStatementReportPage() {
   const [ledgerId, setLedgerId] = useState('');
   const [entryType, setEntryType] = useState('');
   const [applied, setApplied] = useState<AppliedFilters>({ from: '', to: '', postingDate: '', ledgerId: '', entryType: '', asOf: '' });
-  const [rawLines, setRawLines] = useState<JournalLineView[]>([]);
-  const [lines, setLines] = useState<JournalLineView[]>([]);
-  const [openingMinorUnits, setOpeningMinorUnits] = useState(0);
+  const [statement, setStatement] = useState<LedgerStatementView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -132,30 +118,22 @@ export default function LedgerStatementReportPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ take: '1000' });
-    if (applied.ledgerId) params.set('ledgerId', applied.ledgerId);
-    if (applied.asOf) params.set('to', applied.asOf);
-    else {
-      if (applied.from) params.set('from', applied.from);
-      if (applied.to) params.set('to', applied.to);
-    }
     setLoading(true);
     setError(null);
     setForbidden(false);
-    const rowsRequest = apiGet<JournalLineView[]>(`/api/accounting/journal-lines?${params.toString()}`, controller.signal);
-    const selectedLedger = ledgers.find((ledger) => ledger.id === applied.ledgerId);
-    const openingRequest = applied.ledgerId && applied.from && !applied.asOf
-      ? apiGet<JournalLineView[]>(`/api/accounting/journal-lines?ledgerId=${encodeURIComponent(applied.ledgerId)}&to=${encodeURIComponent(dayBefore(applied.from))}&take=1000`, controller.signal)
-      : Promise.resolve([] as JournalLineView[]);
-    Promise.all([rowsRequest, openingRequest])
-      .then(([rows, priorRows]) => {
+    getLedgerStatement({
+      ledgerId: applied.ledgerId || undefined,
+      transactionId: undefined,
+      from: applied.asOf ? undefined : (applied.from || undefined),
+      to: applied.asOf ? undefined : (applied.to || undefined),
+      postingDate: applied.postingDate || undefined,
+      entryType: applied.entryType || undefined,
+      asOf: applied.asOf || undefined,
+      take: 5000,
+    })
+      .then((payload) => {
         if (controller.signal.aborted) return;
-        setRawLines(rows);
-        setLines(rows.filter((row) =>
-          (!applied.postingDate || row.postingDate.slice(0, 10) === applied.postingDate) &&
-          (!applied.entryType || row.transactionType === applied.entryType)));
-        const priorNet = priorRows.reduce((sum, row) => sum + row.debitMinorUnits - row.creditMinorUnits, 0);
-        setOpeningMinorUnits(signedOpening(selectedLedger) + priorNet);
+        setStatement(payload);
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -164,53 +142,34 @@ export default function LedgerStatementReportPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [applied, ledgers]);
+  }, [applied]);
 
+  const openingMinorUnits = statement?.openingBalanceMinorUnits ?? 0;
   const entries = useMemo(() => {
-    const grouped = new Map<string, EntryView>();
-    for (const line of lines) {
-      const key = `${line.transactionId}:${line.entryNumber}`;
-      const entry = grouped.get(key) ?? {
-        key,
-        entryNumber: line.entryNumber,
-        transactionId: line.transactionId,
-        transactionType: line.transactionType,
-        postingDate: line.postingDate,
-        lines: [],
-        debitMinorUnits: 0,
-        creditMinorUnits: 0,
-        netMinorUnits: 0,
-        balanceMinorUnits: 0,
-        ledgerLabel: '',
-        narration: line.transactionNarration,
-        comment: line.transactionCategory,
-      };
-      entry.lines.push(line);
-      entry.debitMinorUnits += line.debitMinorUnits;
-      entry.creditMinorUnits += line.creditMinorUnits;
-      entry.netMinorUnits += line.debitMinorUnits - line.creditMinorUnits;
-      grouped.set(key, entry);
-    }
-    const sorted = [...grouped.values()].sort((a, b) =>
-      a.postingDate.localeCompare(b.postingDate) || a.entryNumber.localeCompare(b.entryNumber));
-    let running = openingMinorUnits;
-    for (const entry of sorted) {
-      running += entry.netMinorUnits;
-      entry.balanceMinorUnits = running;
-      entry.ledgerLabel = entry.lines
-        .map((line) => `${line.ledgerCode} ${line.ledgerName}`)
-        .filter((value, index, values) => values.indexOf(value) === index)
-        .join(', ');
-    }
-    return sorted;
-  }, [lines, openingMinorUnits]);
+    if (!statement) return [];
+    return statement.entries.map((entry) => ({
+      key: `${entry.transactionId}:${entry.entryNumber}`,
+      entryNumber: entry.entryNumber,
+      transactionId: entry.transactionId,
+      transactionType: entry.transactionType,
+      postingDate: entry.postingDate,
+      lines: [],
+      debitMinorUnits: entry.debitMinorUnits,
+      creditMinorUnits: entry.creditMinorUnits,
+      netMinorUnits: entry.netMinorUnits,
+      balanceMinorUnits: entry.balanceMinorUnits,
+      ledgerLabel: entry.ledgerLabel,
+      narration: entry.transactionNarration,
+      comment: entry.transactionCategory,
+    }));
+  }, [statement]);
 
   const { pagination, visibleRows } = usePagedRows(entries, 'Ledger Statement', 'entries');
-  const closingMinorUnits = entries.length > 0 ? entries[entries.length - 1].balanceMinorUnits : openingMinorUnits;
+  const closingMinorUnits = statement?.closingBalanceMinorUnits ?? (entries.length > 0 ? entries[entries.length - 1].balanceMinorUnits : openingMinorUnits);
   const ledgerOptions = [{ value: '', label: 'All ledgers' }, ...ledgers.map((ledger) => ({ value: ledger.id, label: `${ledger.code} ${ledger.name}` }))];
   const entryTypeOptions = [
     { value: '', label: 'All entry types' },
-    ...[...new Set(rawLines.map((line) => line.transactionType))].sort().map((value) => ({ value, label: value.replaceAll('_', ' ') })),
+    ...(statement?.entryTypes ?? []).map((value) => ({ value, label: value.replaceAll('_', ' ') })),
   ];
   const detailTotals = selectedEntry?.lines.reduce((total, line) => ({
     debit: total.debit + line.debitMinorUnits,
@@ -299,7 +258,7 @@ export default function LedgerStatementReportPage() {
           <label className="report-books-toggle"><input type="checkbox" checked={booksAsOf} onChange={(event) => setBooksAsOf(event.target.checked)} />Books (As of)</label>
           <label className="accounts-filter-date" htmlFor="ls-as-of"><span>As of</span><DatePicker id="ls-as-of" value={asOfDate} onChange={setAsOfDate} disabled={!booksAsOf} /></label>
           <PopupSelect ariaLabel="Ledger account filter" label="Ledger account" value={ledgerId} options={ledgerOptions} onChange={setLedgerId} floatingMenu />
-          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={rawLines.length === 0} />
+          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={(statement?.entries.length ?? 0) === 0} />
           <div className="accounts-filter-actions">
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
             <ActionButton type="button" icon={<Play />} className="button-primary" onClick={runReport} disabled={loading}>Run report</ActionButton>
