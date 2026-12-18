@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -8,24 +8,37 @@ import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
-type CashFlowLine = { ledgerCode: string; ledgerName: string; amountMinorUnits: number };
-type CashFlowSection = { title: string; lines: CashFlowLine[]; totalMinorUnits: number };
+type CashFlowLine = { label: string; amountMinorUnits: number; priorAmountMinorUnits: number };
+type CashFlowSection = { title: string; lines: CashFlowLine[] };
 type CashFlowView = {
-  asAtDate: string;
-  priorAsAtDate: string;
-  operating: CashFlowSection;
-  investing: CashFlowSection;
-  financing: CashFlowSection;
-  netChangeMinorUnits: number;
-  openingCashMinorUnits: number;
-  closingCashMinorUnits: number;
+  fromDate: string;
+  toDate: string;
+  priorFromDate: string;
+  priorToDate: string;
+  sections: CashFlowSection[];
+  netIncreaseCashCurrentMinorUnits: number;
+  netIncreaseCashPriorMinorUnits: number;
+  openingCashCurrentMinorUnits: number;
+  openingCashPriorMinorUnits: number;
+  closingCashCurrentMinorUnits: number;
+  closingCashPriorMinorUnits: number;
+  cashInHandCurrentMinorUnits: number;
+  cashInHandPriorMinorUnits: number;
+  cashAtBankCurrentMinorUnits: number;
+  cashAtBankPriorMinorUnits: number;
+  totalCashCurrentMinorUnits: number;
+  totalCashPriorMinorUnits: number;
 };
 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function fmt(v: number) { return v < 0 ? `(${money(v)})` : money(v); }
 
 export default function CashFlowStatementPage() {
-  const [asAt, setAsAt] = useState(new Date().toISOString().slice(0, 10));
-  const [applied, setApplied] = useState(asAt);
+  const today = new Date().toISOString().slice(0, 10);
+  const yearStart = `${new Date().getFullYear()}-01-01`;
+  const [fromDate, setFromDate] = useState(yearStart);
+  const [toDate, setToDate] = useState(today);
+  const [applied, setApplied] = useState({ from: yearStart, to: today });
   const [statement, setStatement] = useState<CashFlowView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,23 +47,30 @@ export default function CashFlowStatementPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(null); setForbidden(false);
-    apiGet<CashFlowView>(`/api/accounting/cash-flow-statement?asOfDate=${applied}`, controller.signal)
+    const params = new URLSearchParams({ fromDate: applied.from, toDate: applied.to });
+    apiGet<CashFlowView>(`/api/accounting/cash-flow-statement?${params.toString()}`, controller.signal)
       .then((p) => { if (!controller.signal.aborted) setStatement(p); })
       .catch((c: unknown) => { if (controller.signal.aborted) return; setForbidden(isApiError(c) && c.status === 403); setError(isApiError(c) ? c.message : 'Could not load cash flow statement.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [applied]);
 
-  function run() { setApplied(asAt); }
+  function run() { setApplied({ from: fromDate, to: toDate }); }
   function downloadReport() {
     if (!statement) return;
     const rows: string[][] = [];
-    const addSection = (s: CashFlowSection) => { rows.push([s.title, '', '']); for (const l of s.lines) rows.push([`[${l.ledgerCode}] ${l.ledgerName}`, '', money(l.amountMinorUnits)]); rows.push(['Total ' + s.title, '', money(s.totalMinorUnits)]); };
-    addSection(statement.operating); addSection(statement.investing); addSection(statement.financing);
-    rows.push(['Net change in cash', '', money(statement.netChangeMinorUnits)]);
-    rows.push(['Opening cash', '', money(statement.openingCashMinorUnits)]);
-    rows.push(['Closing cash', '', money(statement.closingCashMinorUnits)]);
-    downloadCsv('cash-flow-statement.csv', ['Description', 'Notes', 'Amount (TSh)'], rows);
+    for (const s of statement.sections) {
+      rows.push([s.title, '', '', '', '']);
+      for (const l of s.lines) rows.push([l.label, 'Ledger Category', 'Notes', fmt(l.amountMinorUnits), fmt(l.priorAmountMinorUnits)]);
+    }
+    rows.push(['Net Increase /( Decrease ) in Cash And Cash Equivalents', '', '', fmt(statement.netIncreaseCashCurrentMinorUnits), fmt(statement.netIncreaseCashPriorMinorUnits)]);
+    rows.push(['Cash and Cash Equivalents at the beginning of the year', '', '', fmt(statement.openingCashCurrentMinorUnits), fmt(statement.openingCashPriorMinorUnits)]);
+    rows.push(['Cash and Cash Equivalents at the end of the year', '', '', fmt(statement.closingCashCurrentMinorUnits), fmt(statement.closingCashPriorMinorUnits)]);
+    rows.push(['Summary', '', '', '', '']);
+    rows.push(['Cash in Hand', '', '', fmt(statement.cashInHandCurrentMinorUnits), fmt(statement.cashInHandPriorMinorUnits)]);
+    rows.push(['Cash at Bank', '', '', fmt(statement.cashAtBankCurrentMinorUnits), fmt(statement.cashAtBankPriorMinorUnits)]);
+    rows.push(['TOTAL', '', '', fmt(statement.totalCashCurrentMinorUnits), fmt(statement.totalCashPriorMinorUnits)]);
+    downloadCsv('cash-flow-statement.csv', ['Cash Flow', 'Ledger Category', 'Notes', 'Amount (TSh)', 'Previous Year Amount (TSh)'], rows);
   }
 
   return (
@@ -62,7 +82,8 @@ export default function CashFlowStatementPage() {
       </div>
       <section className="shell-panel" aria-label="Cash Flow Statement">
         <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
-          <label className="accounts-filter-date" htmlFor="cf-asof"><span>As of</span><DatePicker id="cf-asof" value={asAt} onChange={setAsAt} /></label>
+          <label className="accounts-filter-date" htmlFor="cf-from"><span>From</span><DatePicker id="cf-from" value={fromDate} onChange={setFromDate} /></label>
+          <label className="accounts-filter-date" htmlFor="cf-to"><span>To</span><DatePicker id="cf-to" value={toDate} onChange={setToDate} /></label>
           <div className="accounts-filter-actions">
             <ActionButton type="button" icon={<Download />} className="button-primary" onClick={run} disabled={loading}>Run report</ActionButton>
           </div>
@@ -71,17 +92,21 @@ export default function CashFlowStatementPage() {
           statement && (
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table report-hierarchy-table">
-                <thead><tr><th scope="col">Description</th><th scope="col" className="report-number-column">Amount (TSh)</th></tr></thead>
+                <thead><tr><th scope="col">Cash Flow</th><th scope="col">Ledger Category</th><th scope="col">Notes</th><th scope="col" className="report-number-column">Amount (TSh)</th><th scope="col" className="report-number-column">Previous Year Amount (TSh)</th></tr></thead>
                 <tbody>
                   {(() => {
                     const rows: React.ReactElement[] = [];
-                    for (const s of [statement.operating, statement.investing, statement.financing]) {
-                      rows.push(<tr key={s.title + '-header'} className="report-totals-row"><td>{s.title}</td><td className="report-number-column">{money(s.totalMinorUnits)}</td></tr>);
-                      s.lines.forEach((l, i) => rows.push(<tr key={`${s.title}-${i}`}><td style={{ paddingLeft: 16 }}>[{l.ledgerCode}] {l.ledgerName}</td><td className="report-number-column">{money(l.amountMinorUnits)}</td></tr>));
+                    for (const s of statement.sections) {
+                      rows.push(<tr key={s.title} className="report-totals-row"><td colSpan={5}>{s.title}</td></tr>);
+                      s.lines.forEach((l, i) => rows.push(<tr key={`${s.title}-${i}`}><td>{l.label}</td><td>-</td><td>-</td><td className="report-number-column">{fmt(l.amountMinorUnits)}</td><td className="report-number-column">{fmt(l.priorAmountMinorUnits)}</td></tr>));
                     }
-                    rows.push(<tr key="net" className="report-totals-row"><td>Net change in cash</td><td className="report-number-column">{money(statement.netChangeMinorUnits)}</td></tr>);
-                    rows.push(<tr key="open"><td>Opening cash</td><td className="report-number-column">{money(statement.openingCashMinorUnits)}</td></tr>);
-                    rows.push(<tr key="close" className="report-totals-row"><td>Closing cash</td><td className="report-number-column">{money(statement.closingCashMinorUnits)}</td></tr>);
+                    rows.push(<tr key="net" className="report-totals-row"><td>Net Increase /( Decrease ) in Cash And Cash Equivalents</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.netIncreaseCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.netIncreaseCashPriorMinorUnits)}</td></tr>);
+                    rows.push(<tr key="open"><td>Cash and Cash Equivalents at the beginning of the year</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.openingCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.openingCashPriorMinorUnits)}</td></tr>);
+                    rows.push(<tr key="close" className="report-totals-row"><td>Cash and Cash Equivalents at the end of the year</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.closingCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.closingCashPriorMinorUnits)}</td></tr>);
+                    rows.push(<tr key="summary" className="report-totals-row"><td colSpan={5}>Summary</td></tr>);
+                    rows.push(<tr key="cashinhand"><td>Cash in Hand</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.cashInHandCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.cashInHandPriorMinorUnits)}</td></tr>);
+                    rows.push(<tr key="cashatbank"><td>Cash at Bank</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.cashAtBankCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.cashAtBankPriorMinorUnits)}</td></tr>);
+                    rows.push(<tr key="total" className="report-totals-row"><td>TOTAL</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.totalCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.totalCashPriorMinorUnits)}</td></tr>);
                     return rows;
                   })()}
                 </tbody>
