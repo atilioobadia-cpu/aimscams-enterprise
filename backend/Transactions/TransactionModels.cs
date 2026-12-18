@@ -33,6 +33,11 @@ public sealed class FinancialTransaction
     public long TaxMinorUnits { get; set; }
     public string Reference { get; set; } = "";
     public string Narration { get; set; } = "";
+    /// <summary>
+    /// Origin channel for the transaction (e.g. "Teller", "Cash", "Bank Transfer", "Mobile Money").
+    /// Empty when not specified; the Ledger Statement narration omits it in that case.
+    /// </summary>
+    public string Channel { get; set; } = "";
     public DateOnly ValueDate { get; set; }
     public string SourceReference { get; set; } = "";
     public string IdempotencyKey { get; set; } = "";

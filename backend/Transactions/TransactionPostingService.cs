@@ -818,11 +818,11 @@ public sealed class TransactionPostingService(
         }
 
         // Enrich narration with client name/account number where available (loan transactions).
-        var loanIdByTransaction = await db.FinancialTransactions.AsNoTracking()
+        var transactionInfoById = await db.FinancialTransactions.AsNoTracking()
             .Where(item => transactionIds.Contains(item.Id))
-            .Select(item => new { item.Id, item.LoanAccountId })
-            .ToDictionaryAsync(item => item.Id, item => item.LoanAccountId, cancellationToken);
-        var loanAccountIds = loanIdByTransaction.Values.Where(item => item.HasValue).Select(item => item!.Value).Distinct().ToList();
+            .Select(item => new { item.Id, item.LoanAccountId, item.Channel })
+            .ToDictionaryAsync(item => item.Id, item => (item.LoanAccountId, item.Channel), cancellationToken);
+        var loanAccountIds = transactionInfoById.Values.Where(item => item.LoanAccountId.HasValue).Select(item => item.LoanAccountId!.Value).Distinct().ToList();
         var loanAccounts = loanAccountIds.Count == 0
             ? new Dictionary<Guid, LoanAccount>()
             : await db.LoanAccounts.AsNoTracking()
@@ -832,7 +832,8 @@ public sealed class TransactionPostingService(
         foreach (var key in grouped.Keys.ToList())
         {
             var entry = grouped[key];
-            var loanId = loanIdByTransaction.TryGetValue(entry.TransactionId, out var lid) ? lid : null;
+            var loanId = transactionInfoById.TryGetValue(entry.TransactionId, out var info) ? info.LoanAccountId : null;
+            var channel = transactionInfoById.TryGetValue(entry.TransactionId, out var info2) ? info2.Channel : null;
             string typeLabel = entry.TransactionType switch
             {
                 "Disburse Loan" => "Disbursement",
@@ -847,7 +848,11 @@ public sealed class TransactionPostingService(
             string narration;
             if (loanId.HasValue && loanAccounts.TryGetValue(loanId.Value, out var loanAccount))
             {
-                narration = $"[{loanAccount.MemberName}] [{loanAccount.AccountNumber}] - Teller - Bank - {typeLabel}";
+                var parts = new List<string> { $"[{loanAccount.MemberName}] [{loanAccount.AccountNumber}]" };
+                if (!string.IsNullOrWhiteSpace(channel))
+                    parts.Add(channel);
+                parts.Add(typeLabel);
+                narration = string.Join(" - ", parts);
             }
             else if (!string.IsNullOrWhiteSpace(entry.Narration))
             {
