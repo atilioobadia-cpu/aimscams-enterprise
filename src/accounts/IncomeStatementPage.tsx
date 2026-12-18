@@ -53,9 +53,19 @@ function money(minorUnits: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function amount(minorUnits: number): string {
+function incomeAmount(minorUnits: number): string {
   if (minorUnits === 0) return '-';
-  return minorUnits < 0 ? `(${money(minorUnits)})` : money(minorUnits);
+  return `${minorUnits >= 0 ? 'Cr' : 'Dr'} ${money(minorUnits)}`;
+}
+
+function expenseAmount(minorUnits: number): string {
+  if (minorUnits === 0) return '-';
+  return `${minorUnits >= 0 ? 'Dr' : 'Cr'} ${money(minorUnits)}`;
+}
+
+function summaryAmount(minorUnits: number): string {
+  if (minorUnits === 0) return '-';
+  return `${minorUnits >= 0 ? 'Cr' : 'Dr'} ${money(minorUnits)}`;
 }
 
 function longDate(value: string): string {
@@ -64,8 +74,16 @@ function longDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export default function IncomeStatementPage() {
+function hyphenDate(value: string): string {
+  if (!value) return '';
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = date.toLocaleDateString('en-US', { month: 'short' });
+  return `${day}-${month}-${date.getFullYear()}`;
+}
 
+export default function IncomeStatementPage() {
   const [period, setPeriod] = useState('year');
   const [applied, setApplied] = useState<AppliedFilters>(() => ({ asAt: TODAY, condition: 'on' }));
   const [statement, setStatement] = useState<IncomeStatementView | null>(null);
@@ -150,18 +168,18 @@ export default function IncomeStatementPage() {
 
   function downloadReport(as: 'csv' | 'excel' | 'pdf') {
     if (!statement) return;
-    const headers = ['Description', 'Notes No.', `As at ${statement.asAtDate}`, `As at ${statement.priorAsAtDate}`];
+    const headers = ['Description', 'Notes No.', `Amount (TSh) ${longDate(statement.asAtDate)}`, `Amount (TSh) ${hyphenDate(statement.priorAsAtDate)}`];
     const rows: string[][] = [];
-    rows.push(['INCOME', '', '', '']);
-    for (const line of statement.incomeLines) rows.push([line.ledgerName, line.noteNumber || '-', amount(line.currentMinorUnits), amount(line.priorMinorUnits)]);
-    rows.push(['Total Income', '', amount(statement.totalIncomeCurrentMinorUnits), amount(statement.totalIncomePriorMinorUnits)]);
-    rows.push(['EXPENSES', '', '', '']);
-    for (const line of statement.expenseLines) rows.push([line.ledgerName, line.noteNumber || '-', amount(line.currentMinorUnits), amount(line.priorMinorUnits)]);
-    rows.push(['Total Expenses', '', amount(statement.totalExpenseCurrentMinorUnits), amount(statement.totalExpensePriorMinorUnits)]);
-    rows.push(['SUMMARY', '', '', '']);
-    rows.push(['Surplus/Loss before Tax', '', amount(statement.surplusBeforeTaxCurrentMinorUnits), amount(statement.surplusBeforeTaxPriorMinorUnits)]);
-    rows.push(['Tax (30%)', '', amount(statement.taxCurrentMinorUnits), amount(statement.taxPriorMinorUnits)]);
-    rows.push(['Net Surplus/Loss for the year', '', amount(statement.netSurplusCurrentMinorUnits), amount(statement.netSurplusPriorMinorUnits)]);
+    rows.push(['INCOME', 'Notes No.', `Amount (TSh) ${longDate(statement.asAtDate)}`, `Amount (TSh) ${hyphenDate(statement.priorAsAtDate)}`]);
+    for (const line of statement.incomeLines) rows.push([`[${line.ledgerCode}] ${line.ledgerName}`, line.noteNumber || '-', incomeAmount(line.currentMinorUnits), incomeAmount(line.priorMinorUnits)]);
+    rows.push(['Total Income', '-', incomeAmount(statement.totalIncomeCurrentMinorUnits), incomeAmount(statement.totalIncomePriorMinorUnits)]);
+    rows.push(['EXPENSES', 'Notes No.', `Amount (TSh) ${longDate(statement.asAtDate)}`, `Amount (TSh) ${hyphenDate(statement.priorAsAtDate)}`]);
+    for (const line of statement.expenseLines) rows.push([`[${line.ledgerCode}] ${line.ledgerName}`, line.noteNumber || '-', expenseAmount(line.currentMinorUnits), expenseAmount(line.priorMinorUnits)]);
+    rows.push(['Total Expenses', '-', expenseAmount(statement.totalExpenseCurrentMinorUnits), expenseAmount(statement.totalExpensePriorMinorUnits)]);
+    rows.push(['SUMMARY', 'Notes No.', `Amount (TSh) ${longDate(statement.asAtDate)}`, `Amount (TSh) ${hyphenDate(statement.priorAsAtDate)}`]);
+    rows.push(['Surplus/Loss before Tax', '-', summaryAmount(statement.surplusBeforeTaxCurrentMinorUnits), summaryAmount(statement.surplusBeforeTaxPriorMinorUnits)]);
+    rows.push(['Tax (30%)', '-', money(statement.taxCurrentMinorUnits), money(statement.taxPriorMinorUnits)]);
+    rows.push(['Net Surplus/Loss for the year', '-', summaryAmount(statement.netSurplusCurrentMinorUnits), summaryAmount(statement.netSurplusPriorMinorUnits)]);
     if (as !== 'pdf') {
       downloadCsv('income-statement.csv', headers, rows);
       setDownloadOpen(false);
@@ -176,13 +194,16 @@ export default function IncomeStatementPage() {
       th{text-align:center;background:#f6f8fb} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       .section td{font-weight:700;background:#f6f8fb} .total td{font-weight:700;border-top:2px solid #333}
     </style></head><body><h1>Income Statement</h1><p>THE STATEMENT OF COMPREHENSIVE INCOME AS AT ${esc(longDate(statement.asAtDate))}</p><table><thead><tr>${headers.map((h, i) => `<th class="${i > 1 ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
-      ${rows.map((row) => `<tr class="${row[0] === 'INCOME' || row[0] === 'EXPENSES' || row[0] === 'SUMMARY' ? 'section' : row[0].startsWith('Total') || row[0].startsWith('Net') || row[0].startsWith('Surplus') || row[0].startsWith('Tax') ? 'total' : ''}"><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td class="num">${esc(row[2])}</td><td class="num">${esc(row[3])}</td></tr>`).join('')}
+      ${rows.map((row) => `<tr class="${row[0] === 'INCOME' || row[0] === 'EXPENSES' || row[0] === 'SUMMARY' ? 'section' : row[0].startsWith('Total') || row[0].startsWith('Net') || row[0].startsWith('Surplus') ? 'total' : ''}"><td>${esc(row[0])}</td><td>${esc(row[1])}</td><td class="num">${esc(row[2])}</td><td class="num">${esc(row[3])}</td></tr>`).join('')}
     </tbody></table></body></html>`);
     popup.document.close();
     popup.focus();
     popup.print();
     setDownloadOpen(false);
   }
+
+  const headerDate = statement ? longDate(statement.asAtDate) : '';
+  const priorHeaderDate = statement ? hyphenDate(statement.priorAsAtDate) : '';
 
   return (
     <>
@@ -226,38 +247,61 @@ export default function IncomeStatementPage() {
           : forbidden ? <ForbiddenState />
             : error ? <ErrorState message={error} onRetry={() => setApplied({ ...applied })} />
               : !statement ? null
-                : <div className="loan-applications-table-wrap">
-                  <table className="loan-applications-table report-hierarchy-table">
-                    <thead><tr>
-                      <th scope="col">Description</th>
-                      <th scope="col">Notes No.</th>
-                      <th scope="col" className="report-number-column">As at {longDate(statement.asAtDate)}</th>
-                      <th scope="col" className="report-number-column">As at {longDate(statement.priorAsAtDate)}</th>
-                    </tr></thead>
-                    <tbody>
-                      <tr className="report-hierarchy-group"><td colSpan={4}>INCOME</td></tr>
-                      {statement.incomeLines.map((line) => <tr key={`income-${line.ledgerCode}`}>
-                        <td>{line.ledgerName}</td>
-                        <td>{line.noteNumber || '-'}</td>
-                        <td className="report-number-column">{amount(line.currentMinorUnits)}</td>
-                        <td className="report-number-column">{amount(line.priorMinorUnits)}</td>
-                      </tr>)}
-                      <tr className="report-totals-row"><td>Total Income</td><td></td><td className="report-number-column">{amount(statement.totalIncomeCurrentMinorUnits)}</td><td className="report-number-column">{amount(statement.totalIncomePriorMinorUnits)}</td></tr>
-                      <tr className="report-hierarchy-group"><td colSpan={4}>EXPENSES</td></tr>
-                      {statement.expenseLines.map((line) => <tr key={`expense-${line.ledgerCode}`}>
-                        <td>{line.ledgerName}</td>
-                        <td>{line.noteNumber || '-'}</td>
-                        <td className="report-number-column">{amount(line.currentMinorUnits)}</td>
-                        <td className="report-number-column">{amount(line.priorMinorUnits)}</td>
-                      </tr>)}
-                      <tr className="report-totals-row"><td>Total Expenses</td><td></td><td className="report-number-column">{amount(statement.totalExpenseCurrentMinorUnits)}</td><td className="report-number-column">{amount(statement.totalExpensePriorMinorUnits)}</td></tr>
-                      <tr className="report-hierarchy-group"><td colSpan={4}>SUMMARY</td></tr>
-                      <tr><td>Surplus/Loss before Tax</td><td></td><td className="report-number-column">{amount(statement.surplusBeforeTaxCurrentMinorUnits)}</td><td className="report-number-column">{amount(statement.surplusBeforeTaxPriorMinorUnits)}</td></tr>
-                      <tr><td>Tax (30%)</td><td></td><td className="report-number-column">{amount(statement.taxCurrentMinorUnits)}</td><td className="report-number-column">{amount(statement.taxPriorMinorUnits)}</td></tr>
-                      <tr className="report-totals-row"><td>Net Surplus/Loss for the year</td><td></td><td className="report-number-column">{amount(statement.netSurplusCurrentMinorUnits)}</td><td className="report-number-column">{amount(statement.netSurplusPriorMinorUnits)}</td></tr>
-                    </tbody>
-                  </table>
-                </div>}
+                : <>
+                  <div className="loan-applications-table-wrap">
+                    <table className="loan-applications-table report-hierarchy-table">
+                      <thead><tr>
+                        <th scope="col">INCOME</th>
+                        <th scope="col">Notes No.</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                      </tr></thead>
+                      <tbody>
+                        {statement.incomeLines.map((line) => <tr key={`income-${line.ledgerCode}`}>
+                          <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
+                          <td>{line.noteNumber || '-'}</td>
+                          <td className="report-number-column">{incomeAmount(line.currentMinorUnits)}</td>
+                          <td className="report-number-column">{incomeAmount(line.priorMinorUnits)}</td>
+                        </tr>)}
+                        <tr className="report-totals-row"><td>Total Income</td><td>-</td><td className="report-number-column">{incomeAmount(statement.totalIncomeCurrentMinorUnits)}</td><td className="report-number-column">{incomeAmount(statement.totalIncomePriorMinorUnits)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="loan-applications-table-wrap">
+                    <table className="loan-applications-table report-hierarchy-table">
+                      <thead><tr>
+                        <th scope="col">EXPENSES</th>
+                        <th scope="col">Notes No.</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                      </tr></thead>
+                      <tbody>
+                        {statement.expenseLines.map((line) => <tr key={`expense-${line.ledgerCode}`}>
+                          <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
+                          <td>{line.noteNumber || '-'}</td>
+                          <td className="report-number-column">{expenseAmount(line.currentMinorUnits)}</td>
+                          <td className="report-number-column">{expenseAmount(line.priorMinorUnits)}</td>
+                        </tr>)}
+                        <tr className="report-totals-row"><td>Total Expenses</td><td>-</td><td className="report-number-column">{expenseAmount(statement.totalExpenseCurrentMinorUnits)}</td><td className="report-number-column">{expenseAmount(statement.totalExpensePriorMinorUnits)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="loan-applications-table-wrap">
+                    <table className="loan-applications-table report-hierarchy-table">
+                      <thead><tr>
+                        <th scope="col">SUMMARY</th>
+                        <th scope="col">Notes No.</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                      </tr></thead>
+                      <tbody>
+                        <tr><td>Surplus/Loss before Tax</td><td>-</td><td className="report-number-column">{summaryAmount(statement.surplusBeforeTaxCurrentMinorUnits)}</td><td className="report-number-column">{summaryAmount(statement.surplusBeforeTaxPriorMinorUnits)}</td></tr>
+                        <tr><td>Tax (30%)</td><td>-</td><td className="report-number-column">{money(statement.taxCurrentMinorUnits)}</td><td className="report-number-column">{money(statement.taxPriorMinorUnits)}</td></tr>
+                        <tr className="report-totals-row"><td>Net Surplus/Loss for the year</td><td>-</td><td className="report-number-column">{summaryAmount(statement.netSurplusCurrentMinorUnits)}</td><td className="report-number-column">{summaryAmount(statement.netSurplusPriorMinorUnits)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </>}
       </section>
     </>
   );
