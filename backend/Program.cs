@@ -4501,13 +4501,13 @@ app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly
     return Results.Ok(await service.GetAsync(scope.InstitutionId, fromDate, toDate, asOfDate, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/accounting/cash-book", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, CashBookService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/accounting/cash-book", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, bool? cashOnly, CashBookService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null || !scope.InstitutionWide) return Results.Forbid();
     var to = toDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
     var from = fromDate ?? new DateOnly(to.Year, 1, 1);
-    return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cancellationToken));
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cashOnly ?? false, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/cash-flow-statement", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, CashFlowStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>

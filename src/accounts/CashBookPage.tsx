@@ -16,7 +16,7 @@ type CashBookView = { fromDate: string; toDate: string; groups: CashBookGroup[] 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function formatDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z`); if (Number.isNaN(d.getTime())) return v; return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d); }
 
-export default function CashBookPage({ title = 'Cash Book' }: { title?: string }) {
+export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: { title?: string; cashOnly?: boolean }) {
   const today = new Date().toISOString().slice(0, 10);
   const yearStart = `${new Date().getFullYear()}-01-01`;
   const [fromDate, setFromDate] = useState(yearStart);
@@ -30,7 +30,7 @@ export default function CashBookPage({ title = 'Cash Book' }: { title?: string }
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(null); setForbidden(false);
-    const params = new URLSearchParams({ fromDate: applied.from, toDate: applied.to });
+    const params = new URLSearchParams({ fromDate: applied.from, toDate: applied.to, cashOnly: String(cashOnly) });
     apiGet<CashBookView>(`/api/accounting/cash-book?${params.toString()}`, controller.signal)
       .then((p) => { if (!controller.signal.aborted) setStatement(p); })
       .catch((c: unknown) => { if (controller.signal.aborted) return; setForbidden(isApiError(c) && c.status === 403); setError(isApiError(c) ? c.message : 'Could not load cash book.'); })
