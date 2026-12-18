@@ -59,6 +59,17 @@
   background: var(--color-surface-2);
 }
 
+.loan-applications-table tbody tr.report-totals-row {
+  font-weight: 700;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.loan-applications-table tbody tr.report-totals-row td {
+  font-weight: 700;
+  padding-block: var(--space-2);
+}
+
 .report-entry-number-column {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
