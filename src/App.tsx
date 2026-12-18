@@ -129,6 +129,7 @@ const LedgerStatementReportPage = lazy(() => import('./accounts/LedgerStatementR
 const FinancialPositionPage = lazy(() => import('./accounts/FinancialPositionPage'));
 const MonthlyTrialBalancePage = lazy(() => import('./accounts/MonthlyTrialBalancePage'));
 const NotesOfAccountPage = lazy(() => import('./accounts/NotesOfAccountPage'));
+const GroupLedgerStatementPage = lazy(() => import('./accounts/GroupLedgerStatementPage'));
 const CashFlowStatementPage = lazy(() => import('./accounts/CashFlowStatementPage'));
 const AssetsReportPage = lazy(() => import('./accounts/AssetsReportPage'));
 const CashBookPage = lazy(() => import('./accounts/CashBookPage'));
@@ -191,6 +192,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/accounting/reports/FinancialPosition': () => <FinancialPositionPage />,
   '/accounting/reports/MonthlyTrialBalance': () => <MonthlyTrialBalancePage />,
   '/accounting/reports/NotesOfAccount': () => <NotesOfAccountPage />,
+  '/accounting/reports/GroupLedgerStatement': () => <GroupLedgerStatementPage />,
   '/accounting/reports/CashFlowStatement': () => <CashFlowStatementPage />,
   '/accounting/reports/Assets': () => <AssetsReportPage />,
   '/accounting/reports/CashBook': () => <CashBookPage />,

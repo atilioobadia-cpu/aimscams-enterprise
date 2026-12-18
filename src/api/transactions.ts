@@ -278,6 +278,7 @@ export type LedgerStatementView = {
 export function getLedgerStatement(options: {
   ledgerId?: string;
   transactionId?: string;
+  groupCode?: string;
   from?: string;
   to?: string;
   postingDate?: string;
@@ -288,6 +289,7 @@ export function getLedgerStatement(options: {
   const params = new URLSearchParams();
   if (options.ledgerId) params.set('ledgerId', options.ledgerId);
   if (options.transactionId) params.set('transactionId', options.transactionId);
+  if (options.groupCode) params.set('groupCode', options.groupCode);
   if (options.from) params.set('from', options.from);
   if (options.to) params.set('to', options.to);
   if (options.postingDate) params.set('postingDate', options.postingDate);

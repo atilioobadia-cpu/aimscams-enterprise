@@ -706,7 +706,7 @@ public sealed class TransactionPostingService(
     }
 
     public async Task<LedgerStatementView> GetLedgerStatementAsync(
-        BranchScope scope, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to,
+         BranchScope scope, Guid? ledgerId, Guid? transactionId, string? groupCode, DateOnly? from, DateOnly? to,
         DateOnly? postingDate, string? entryType, DateOnly? asOf, int take, CancellationToken cancellationToken)
     {
         var institutionId = scope.InstitutionId;
@@ -746,7 +746,7 @@ public sealed class TransactionPostingService(
                               (scope.InstitutionWide ||
                                (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
                         select new { line, entry, transaction };
-        if (ledgerId.HasValue) baseQuery = baseQuery.Where(row => row.line.LedgerId == ledgerId.Value);
+        if (ledgerId.HasValue) baseQuery = baseQuery.Where(row => row.line.LedgerId == ledgerId.Value);`n         if (!string.IsNullOrWhiteSpace(groupCode))`n         {`n             var groupLedgerIds = await db.CoaLedgers.AsNoTracking().Where(ledger => ledger.InstitutionId == institutionId).Join(db.CoaGroups.AsNoTracking(), ledger => ledger.GroupId, group => group.Id, (ledger, group) => new { ledger.Id, group.Code }).Where(item => item.Code == groupCode).Select(item => item.Id).ToListAsync(cancellationToken);`n             baseQuery = baseQuery.Where(row => groupLedgerIds.Contains(row.line.LedgerId));`n         }
         if (transactionId.HasValue) baseQuery = baseQuery.Where(row => row.entry.TransactionId == transactionId.Value);
         if (effectiveFrom.HasValue) baseQuery = baseQuery.Where(row => row.entry.PostingDate >= effectiveFrom.Value);
         if (effectiveTo.HasValue) baseQuery = baseQuery.Where(row => row.entry.PostingDate <= effectiveTo.Value);

@@ -4468,13 +4468,13 @@ app.MapGet("/api/accounting/journal-lines", async (HttpContext context, Guid? le
     return Results.Ok(await posting.GetJournalLinesAsync(scope, ledgerId, transactionId, from, to, take ?? 500, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/accounting/ledger-statement", async (HttpContext context, Guid? ledgerId, Guid? transactionId, DateOnly? from, DateOnly? to, DateOnly? postingDate, string? entryType, DateOnly? asOf, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/accounting/ledger-statement", async (HttpContext context, Guid? ledgerId, Guid? transactionId, string? groupCode, DateOnly? from, DateOnly? to, DateOnly? postingDate, string? entryType, DateOnly? asOf, int? take, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();
     if (from.HasValue && to.HasValue && from.Value > to.Value)
         return Results.BadRequest(new { message = "Start date must be on or before end date." });
-    return Results.Ok(await posting.GetLedgerStatementAsync(scope, ledgerId, transactionId, from, to, postingDate, entryType, asOf, take ?? 5000, cancellationToken));
+    return Results.Ok(await posting.GetLedgerStatementAsync(scope, ledgerId, transactionId, groupCode, from, to, postingDate, entryType, asOf, take ?? 5000, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/clients/{id:guid}/audit-events", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
