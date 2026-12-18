@@ -326,7 +326,7 @@ public sealed class TransactionImportService(
                 {
                     new PostingLineInput(debitLedger.Id, row.AmountMinorUnits, 0),
                     new PostingLineInput(creditLedger.Id, 0, row.AmountMinorUnits)
-                }, null, null, "Bulk Import");
+                }, null, null, TransactionChannelResolver.BulkImport);
 
             var created = await posting.CreateAsync(scope, batch.BranchId, request, cancellationToken);
             if (created.Transaction is null)

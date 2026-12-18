@@ -204,6 +204,7 @@ builder.Services.AddScoped<LoanProvisioningRuleService>();
 builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddScoped<DashboardReports>();
 builder.Services.AddScoped<TransactionPostingService>();
+builder.Services.AddScoped<TransactionChannelResolver>();
 builder.Services.AddScoped<LoanInterestRecalculationService>();
 builder.Services.AddScoped<StandingInstructionExecutionService>();
 builder.Services.AddScoped<TransactionImportService>();
