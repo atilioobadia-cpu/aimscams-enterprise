@@ -250,6 +250,7 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
             Currency = settings.Currency,
             Reference = $"Automated interest accrual {asOfDate:yyyy-MM-dd}",
             Narration = "Automated interest accrual posted from scheduled interest.",
+            Channel = "Automated",
             ValueDate = asOfDate,
             SourceReference = sourceReference,
             IdempotencyKey = sourceReference,

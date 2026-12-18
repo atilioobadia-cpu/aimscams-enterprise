@@ -140,7 +140,8 @@ public sealed class StandingInstructionExecutionService(
             instruction.NextExecutionDate.ToString("yyyy-MM-dd"), idempotencyKey, idempotencyKey, lines,
             new LoanPostingInput(loan.Id, "REPAYMENT", allocation.PrincipalMinorUnits,
                 allocation.InterestMinorUnits, allocation.ChargesMinorUnits, allocation.PenaltiesMinorUnits, 0),
-            instruction.SourceSavingsAccountId);
+            instruction.SourceSavingsAccountId,
+            "Standing Order");
         var created = await transactions.CreateAsync(scope, instruction.BranchId, request, cancellationToken);
         if (created.Transaction is not { } transaction) return false;
         if (transaction.Status == TransactionStatus.Draft)
