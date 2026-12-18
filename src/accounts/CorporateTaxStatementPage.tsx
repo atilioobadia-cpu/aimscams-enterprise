@@ -28,8 +28,10 @@ function hyphenDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z
 
 export default function CorporateTaxStatementPage() {
   const today = new Date().toISOString().slice(0, 10);
-  const [asAt, setAsAt] = useState(today);
-  const [applied, setApplied] = useState(today);
+  const yearStart = `${new Date().getFullYear()}-01-01`;
+  const [fromDate, setFromDate] = useState(yearStart);
+  const [toDate, setToDate] = useState(today);
+  const [applied, setApplied] = useState({ from: yearStart, to: today });
   const [statement, setStatement] = useState<CorporateTaxView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,14 +40,15 @@ export default function CorporateTaxStatementPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(null); setForbidden(false);
-    apiGet<CorporateTaxView>(`/api/accounting/corporate-tax-statement?asOfDate=${applied}`, controller.signal)
+    const params = new URLSearchParams({ fromDate: applied.from, toDate: applied.to });
+    apiGet<CorporateTaxView>(`/api/accounting/corporate-tax-statement?${params.toString()}`, controller.signal)
       .then((p) => { if (!controller.signal.aborted) setStatement(p); })
       .catch((c: unknown) => { if (controller.signal.aborted) return; setForbidden(isApiError(c) && c.status === 403); setError(isApiError(c) ? c.message : 'Could not load corporate tax statement.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [applied]);
 
-  function run() { setApplied(asAt); }
+  function run() { setApplied({ from: fromDate, to: toDate }); }
   function downloadReport() {
     if (!statement) return;
     const rows = [
@@ -67,7 +70,8 @@ export default function CorporateTaxStatementPage() {
       </div>
       <section className="shell-panel" aria-label="Corporate Tax Statement">
         <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
-          <label className="accounts-filter-date" htmlFor="ct-asof"><span>As of</span><DatePicker id="ct-asof" value={asAt} onChange={setAsAt} /></label>
+          <label className="accounts-filter-date" htmlFor="ct-from"><span>From</span><DatePicker id="ct-from" value={fromDate} onChange={setFromDate} /></label>
+          <label className="accounts-filter-date" htmlFor="ct-to"><span>To</span><DatePicker id="ct-to" value={toDate} onChange={setToDate} /></label>
           <div className="accounts-filter-actions">
             <ActionButton type="button" icon={<Download />} className="button-primary" onClick={run} disabled={loading}>Run report</ActionButton>
           </div>

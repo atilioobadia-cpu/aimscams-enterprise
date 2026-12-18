@@ -4531,11 +4531,12 @@ app.MapGet("/api/accounting/cash-flow-statement", async (HttpContext context, Da
     return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/accounting/corporate-tax-statement", async (HttpContext context, DateOnly? asOfDate, CorporateTaxStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/accounting/corporate-tax-statement", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, CorporateTaxStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null || !scope.InstitutionWide) return Results.Forbid();
-    return Results.Ok(await service.GetAsync(scope.InstitutionId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken));
+    var to = toDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, to, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/owner-equity", async (HttpContext context, DateOnly? asOfDate, OwnerEquityService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
