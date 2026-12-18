@@ -186,6 +186,7 @@ builder.Services.AddScoped<TrialBalanceService>();
 builder.Services.AddScoped<IncomeStatementService>();
 builder.Services.AddScoped<FinancialPositionService>();
 builder.Services.AddScoped<MonthlyTrialBalanceService>();
+builder.Services.AddScoped<NotesOfAccountService>();
 builder.Services.AddScoped<AccountingSettingsService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
@@ -4517,6 +4518,13 @@ app.MapGet("/api/accounting/monthly-trial-balance", async (HttpContext context, 
     if (scope is null || !scope.InstitutionWide) return Results.Forbid();
     var now = DateTime.UtcNow;
     return Results.Ok(await service.GetAsync(scope.InstitutionId, year ?? now.Year, month ?? now.Month, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/notes-of-account", async (HttpContext context, DateOnly? asOfDate, NotesOfAccountService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null || !scope.InstitutionWide) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/reconciliation", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
