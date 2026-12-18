@@ -184,6 +184,7 @@ builder.Services.AddHostedService<StandingInstructionSchedulerHostedService>();
 builder.Services.AddScoped<TaxRateService>();
 builder.Services.AddScoped<TrialBalanceService>();
 builder.Services.AddScoped<IncomeStatementService>();
+builder.Services.AddScoped<CashFlowStatementService>();
 builder.Services.AddScoped<FinancialPositionService>();
 builder.Services.AddScoped<MonthlyTrialBalanceService>();
 builder.Services.AddScoped<NotesOfAccountService>();
@@ -4499,11 +4500,13 @@ app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly
     return Results.Ok(await service.GetAsync(scope.InstitutionId, fromDate, toDate, asOfDate, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/accounting/cash-flow-statement", async (HttpContext context, DateOnly? asOfDate, CashFlowStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/accounting/cash-flow-statement", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, CashFlowStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null || !scope.InstitutionWide) return Results.Forbid();
-    return Results.Ok(await service.GetAsync(scope.InstitutionId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken));
+    var to = toDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    var from = fromDate ?? new DateOnly(to.Year, 1, 1);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/income-statement", async (HttpContext context, DateOnly? asOfDate, IncomeStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
