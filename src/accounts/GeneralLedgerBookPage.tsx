@@ -68,8 +68,8 @@ export default function GeneralLedgerBookPage() {
         {loading ? <LoadingState label="Loading general ledger book" /> : forbidden ? <ForbiddenState /> : error ? <ErrorState message={error} onRetry={run} /> :
           statement && (
             <div>
-              {statement.accounts.map((acct) => (
-                <div key={acct.ledgerCode} className="shell-panel" style={{ marginBottom: 16 }}>
+              {statement.accounts.map((acct, idx) => (
+                <div key={idx} className="shell-panel" style={{ marginBottom: 16 }}>
                   <h3 style={{ margin: '0 0 8px' }}>Name of Account: {acct.ledgerName}</h3>
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table report-hierarchy-table">
