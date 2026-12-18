@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -73,15 +73,17 @@ export default function CashFlowStatementPage() {
               <table className="loan-applications-table report-hierarchy-table">
                 <thead><tr><th scope="col">Description</th><th scope="col" className="report-number-column">Amount (TSh)</th></tr></thead>
                 <tbody>
-                  {[statement.operating, statement.investing, statement.financing].map((s) => (
-                    <>{/* section */}
-                      <tr key={s.title} className="report-totals-row"><td>{s.title}</td><td className="report-number-column">{money(s.totalMinorUnits)}</td></tr>
-                      {s.lines.map((l, i) => <tr key={`${s.title}-${i}`}><td style={{ paddingLeft: 16 }}>[{l.ledgerCode}] {l.ledgerName}</td><td className="report-number-column">{money(l.amountMinorUnits)}</td></tr>)}
-                    </>
-                  ))}
-                  <tr className="report-totals-row"><td>Net change in cash</td><td className="report-number-column">{money(statement.netChangeMinorUnits)}</td></tr>
-                  <tr><td>Opening cash</td><td className="report-number-column">{money(statement.openingCashMinorUnits)}</td></tr>
-                  <tr className="report-totals-row"><td>Closing cash</td><td className="report-number-column">{money(statement.closingCashMinorUnits)}</td></tr>
+                  {(() => {
+                    const rows: React.ReactElement[] = [];
+                    for (const s of [statement.operating, statement.investing, statement.financing]) {
+                      rows.push(<tr key={s.title + '-header'} className="report-totals-row"><td>{s.title}</td><td className="report-number-column">{money(s.totalMinorUnits)}</td></tr>);
+                      s.lines.forEach((l, i) => rows.push(<tr key={`${s.title}-${i}`}><td style={{ paddingLeft: 16 }}>[{l.ledgerCode}] {l.ledgerName}</td><td className="report-number-column">{money(l.amountMinorUnits)}</td></tr>));
+                    }
+                    rows.push(<tr key="net" className="report-totals-row"><td>Net change in cash</td><td className="report-number-column">{money(statement.netChangeMinorUnits)}</td></tr>);
+                    rows.push(<tr key="open"><td>Opening cash</td><td className="report-number-column">{money(statement.openingCashMinorUnits)}</td></tr>);
+                    rows.push(<tr key="close" className="report-totals-row"><td>Closing cash</td><td className="report-number-column">{money(statement.closingCashMinorUnits)}</td></tr>);
+                    return rows;
+                  })()}
                 </tbody>
               </table>
             </div>
