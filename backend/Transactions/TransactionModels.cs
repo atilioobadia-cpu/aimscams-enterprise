@@ -289,6 +289,12 @@ public sealed record JournalLineView(
     string TransactionNarration,
     string TransactionCategory);
 
+public sealed record LedgerStatementEntryLineView(
+    string LedgerCode,
+    string LedgerName,
+    long DebitMinorUnits,
+    long CreditMinorUnits);
+
 public sealed record LedgerStatementEntryView(
     string EntryNumber,
     Guid TransactionId,
@@ -296,6 +302,7 @@ public sealed record LedgerStatementEntryView(
     string TransactionType,
     DateOnly PostingDate,
     string LedgerLabel,
+    IReadOnlyList<LedgerStatementEntryLineView> Lines,
     long DebitMinorUnits,
     long CreditMinorUnits,
     long NetMinorUnits,

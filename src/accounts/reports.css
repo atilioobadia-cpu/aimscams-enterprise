@@ -59,6 +59,32 @@
   background: var(--color-surface-2);
 }
 
+.report-entry-number-column {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-ledger-lines {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.report-ledger-line {
+  white-space: nowrap;
+}
+
+.report-ledger-divider {
+  border-top: 1px solid var(--color-border);
+  margin: 4px 0;
+}
+
+.report-ledger-narration {
+  font-style: italic;
+  color: var(--color-text-muted, #64748b);
+  font-weight: 400;
+  font-size: 0.95em;
+}
+
 .report-hierarchy-group td {
   background: var(--color-surface-3);
   font-weight: 700;

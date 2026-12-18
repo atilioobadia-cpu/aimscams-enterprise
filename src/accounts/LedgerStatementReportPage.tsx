@@ -274,7 +274,7 @@ export default function LedgerStatementReportPage() {
           <table className="loan-applications-table">
             <thead><tr>
               <th scope="col">Date</th>
-              <th scope="col">Number</th>
+              <th scope="col" className="report-entry-number-column">Number</th>
               <th scope="col">Ledger</th>
               <th scope="col">Type</th>
               <th scope="col" className="report-number-column">Debit Amount (TSh)</th>
@@ -299,14 +299,21 @@ export default function LedgerStatementReportPage() {
                     : visibleRows.length === 0 ? <tr><td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No entries for this period.</td></tr>
                       : visibleRows.map((entry) => <tr key={entry.key}>
                         <td>{formatPostingDate(entry.postingDate)}</td>
-                        <td><button type="button" className="report-entry-link" onClick={() => void openEntry(entry)}>{entry.entryNumber}</button></td>
+                        <td className="report-entry-number-column"><button type="button" className="report-entry-link" onClick={() => void openEntry(entry)}>{entry.entryNumber}</button></td>
                         <td>
-                          {entry.lines.map((line, index) => (
-                            <div key={`${entry.key}-${index}`}>
-                              {line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} [{line.ledgerCode}] {line.ledgerName} ({line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} {amountText(line.debitMinorUnits > 0 ? line.debitMinorUnits : line.creditMinorUnits)})
-                            </div>
-                          ))}
-                          {entry.narration && <div>{entry.narration}</div>}
+                          <div className="report-ledger-lines">
+                            {entry.lines.map((line, index) => (
+                              <div key={`${entry.key}-${index}`} className="report-ledger-line">
+                                {line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} [{line.ledgerCode}] {line.ledgerName} ({line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} {amountText(line.debitMinorUnits > 0 ? line.debitMinorUnits : line.creditMinorUnits)})
+                              </div>
+                            ))}
+                          </div>
+                          {entry.narration && (
+                            <>
+                              <div className="report-ledger-divider" />
+                              <div className="report-ledger-narration">{entry.narration}</div>
+                            </>
+                          )}
                         </td>
                         <td>{entry.transactionType.replaceAll('_', ' ')}</td>
                         <td className="report-number-column">{amountText(entry.debitMinorUnits)}</td>

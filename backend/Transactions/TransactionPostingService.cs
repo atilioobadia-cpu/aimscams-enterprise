@@ -787,8 +787,64 @@ public sealed class TransactionPostingService(
             entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
             entry.Debit += row.line.DebitMinorUnits;
             entry.Credit += row.line.CreditMinorUnits;
-            entry.Lines.Add(new LedgerStatementEntryLineView(row.line.LedgerCode, row.line.LedgerName, row.line.DebitMinorUnits, row.line.CreditMinorUnits));
             grouped[key] = entry;
+        }
+
+        // Fetch ALL journal lines for the included transactions so the Ledger column
+        // shows the full double-entry breakdown (Wakandi-style), not just the filtered leg.
+        var transactionIds = grouped.Values.Select(item => item.TransactionId).Distinct().ToList();
+        var allLines = await (from line in db.JournalLines.AsNoTracking()
+                              join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                              join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                              where line.InstitutionId == institutionId &&
+                                    transactionIds.Contains(transaction.Id) &&
+                                    (scope.InstitutionWide ||
+                                     (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
+                              select new { line, entry, transaction })
+            .OrderBy(item => item.entry.CreatedAt)
+            .ThenBy(item => item.line.LineNo)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in allLines)
+        {
+            var key = $"{row.transaction.Id}:{row.entry.Number}";
+            if (grouped.TryGetValue(key, out var entry))
+            {
+                if (!entry.Ledgers.ContainsKey(row.line.LedgerCode))
+                    entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
+                entry.Lines.Add(new LedgerStatementEntryLineView(row.line.LedgerCode, row.line.LedgerName, row.line.DebitMinorUnits, row.line.CreditMinorUnits));
+                grouped[key] = entry;
+            }
+        }
+
+        // Enrich narration with client name/account number where available (loan transactions).
+        var loanIdByTransaction = await db.FinancialTransactions.AsNoTracking()
+            .Where(item => transactionIds.Contains(item.Id))
+            .Select(item => new { item.Id, item.LoanAccountId })
+            .ToDictionaryAsync(item => item.Id, item => item.LoanAccountId, cancellationToken);
+        var loanAccountIds = loanIdByTransaction.Values.Where(item => item.HasValue).Select(item => item!.Value).Distinct().ToList();
+        var loanAccounts = loanAccountIds.Count == 0
+            ? new Dictionary<Guid, LoanAccount>()
+            : await db.LoanAccounts.AsNoTracking()
+                .Where(item => loanAccountIds.Contains(item.Id))
+                .ToDictionaryAsync(item => item.Id, cancellationToken);
+
+        foreach (var key in grouped.Keys.ToList())
+        {
+            var entry = grouped[key];
+            var loanId = loanIdByTransaction.TryGetValue(entry.TransactionId, out var lid) ? lid : null;
+            string narration = entry.Narration;
+            if (loanId.HasValue && loanAccounts.TryGetValue(loanId.Value, out var loanAccount))
+            {
+                var prefix = $"[{loanAccount.MemberName}] [{loanAccount.AccountNumber}]";
+                narration = string.IsNullOrWhiteSpace(narration)
+                    ? prefix
+                    : $"{prefix} - {narration}";
+            }
+            if (string.IsNullOrWhiteSpace(narration))
+                narration = entry.TransactionType.Replace("_", " ");
+            grouped[key] = (entry.PostingDate, entry.EntryNumber, entry.TransactionId, entry.TransactionNumber,
+                entry.TransactionType, entry.Ledgers, entry.Lines, entry.Debit, entry.Credit, narration, entry.Category);
         }
 
         var ordered = grouped.Values
@@ -1980,8 +2036,20 @@ public sealed class TransactionPostingService(
 
     private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
     {
-        var count = await db.JournalEntries.CountAsync(entry => entry.InstitutionId == institutionId, cancellationToken);
-        return $"{(count + 1):D6}";
+        // Serialize concurrent requests and derive the next sequence from the
+        // highest existing 14-digit number so we never reuse or skip a value.
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(424242)", cancellationToken);
+        var numbers = await db.JournalEntries.AsNoTracking()
+            .Where(entry => entry.InstitutionId == institutionId && entry.Number.StartsWith("309532"))
+            .Select(entry => entry.Number)
+            .ToListAsync(cancellationToken);
+        var maxSeq = 0;
+        foreach (var number in numbers)
+        {
+            if (number.Length == 14 && int.TryParse(number.Substring(6), out var seq) && seq > maxSeq)
+                maxSeq = seq;
+        }
+        return $"309532{(maxSeq + 1):D8}";
     }
 
     private static string Fingerprint(CreateTransactionRequest request)
