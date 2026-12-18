@@ -39,7 +39,7 @@
 
 .loan-applications-table.income-statement-table th:nth-child(1),
 .loan-applications-table.income-statement-table td:nth-child(1) {
-  width: 58%;
+  width: 48%;
 }
 
 .loan-applications-table.income-statement-table th:nth-child(2),
