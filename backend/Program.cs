@@ -183,6 +183,7 @@ builder.Services.AddHostedService<ArrearsClassificationSchedulerHostedService>()
 builder.Services.AddHostedService<StandingInstructionSchedulerHostedService>();
 builder.Services.AddScoped<TaxRateService>();
 builder.Services.AddScoped<TrialBalanceService>();
+builder.Services.AddScoped<IncomeStatementService>();
 builder.Services.AddScoped<AccountingSettingsService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
@@ -4492,6 +4493,13 @@ app.MapGet("/api/accounting/trial-balance", async (HttpContext context, DateOnly
     if (fromDate.HasValue && toDate.HasValue && fromDate.Value > toDate.Value)
         return Results.BadRequest(new { message = "Start date must be on or before end date." });
     return Results.Ok(await service.GetAsync(scope.InstitutionId, fromDate, toDate, asOfDate, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/income-statement", async (HttpContext context, DateOnly? asOfDate, IncomeStatementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null || !scope.InstitutionWide) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, asOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/accounting/reconciliation", async (HttpContext context, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
