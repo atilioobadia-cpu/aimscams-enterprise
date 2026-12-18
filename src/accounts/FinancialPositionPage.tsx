@@ -206,6 +206,11 @@ export default function FinancialPositionPage() {
             : error ? <ErrorState message={error} onRetry={() => setApplied({ ...applied })} />
               : !statement ? null
                 : <>
+                  {!loading && !forbidden && !error && (statement.totalAssetsCurrentMinorUnits !== statement.totalLiabilitiesAndEquityCurrentMinorUnits) && (
+                    <div className="report-alert" role="status">
+                      There is a difference in Total Equity &amp; Liabilities and Total Assets of {assetAmount(statement.totalAssetsCurrentMinorUnits - statement.totalLiabilitiesAndEquityCurrentMinorUnits)}.
+                    </div>
+                  )}
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table report-hierarchy-table income-statement-table">
                       <thead><tr>
@@ -264,11 +269,6 @@ export default function FinancialPositionPage() {
                       </tbody>
                     </table>
                   </div>
-                  {!loading && !forbidden && !error && (statement.totalAssetsCurrentMinorUnits !== statement.totalLiabilitiesAndEquityCurrentMinorUnits) && (
-                    <div className="report-alert" role="status">
-                      There is a difference of {assetAmount(statement.totalAssetsCurrentMinorUnits - statement.totalLiabilitiesAndEquityCurrentMinorUnits)}.
-                    </div>
-                  )}
                 </>}
       </section>
     </>
