@@ -52,6 +52,15 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        // Resolve channel server-side (never trust client input). A teller with an
+        // active context is "Teller"; otherwise fall back to the validated
+        // (workflow-supplied) channel, then empty for unknown origins.
+        var isTeller = await db.TellerInfos.AsNoTracking()
+            .AnyAsync(t => t.UserId == scope.UserId && t.InstitutionId == institutionId, cancellationToken);
+        var resolvedChannel = isTeller
+            ? TransactionChannelResolver.Teller
+            : TransactionChannelResolver.Validate(request.Channel);
+
 
         var fingerprint = Fingerprint(request);
         var existing = await db.FinancialTransactions.AsNoTracking()
@@ -125,7 +134,7 @@ public sealed class TransactionPostingService(
             TaxMinorUnits = request.TaxMinorUnits,
             Reference = request.Reference.Trim(),
             Narration = request.Narration.Trim(),
-            Channel = request.Channel?.Trim() ?? "",
+            Channel = resolvedChannel,
             ValueDate = valueDate,
             SourceReference = request.SourceReference.Trim(),
             IdempotencyKey = request.IdempotencyKey.Trim(),

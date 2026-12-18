@@ -33,7 +33,7 @@ public sealed class TransactionChannelResolver
     /// Resolves the channel from an explicit, trusted workflow identifier.
     /// Returns an empty string when the origin cannot be established.
     /// </summary>
-    public string ResolveFromWorkflow(string? workflow)
+    public static string ResolveFromWorkflow(string? workflow)
     {
         return workflow?.Trim() switch
         {
@@ -56,7 +56,7 @@ public sealed class TransactionChannelResolver
     /// Validates that a (client-submitted) channel value is one of the
     /// canonical channels. Untrusted/unknown values are rejected (empty).
     /// </summary>
-    public string Validate(string? candidate)
+    public static string Validate(string? candidate)
     {
         if (string.IsNullOrWhiteSpace(candidate)) return "";
         var trimmed = candidate.Trim();
