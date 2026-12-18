@@ -10,6 +10,7 @@ public sealed record TrialBalanceLine(
     string LedgerName,
     string GroupType,
     string GroupName,
+    string GroupCode,
     int GroupSortOrder,
     long OpeningBalanceMinorUnits,
     string OpeningBalanceDc,
@@ -49,6 +50,7 @@ public sealed class TrialBalanceService(EnterpriseDbContext db)
                                       ledger.Name,
                                       GroupType = group_.GroupType,
                                       GroupName = group_.Name,
+                                      GroupCode = group_.Code,
                                       GroupSortOrder = group_.SortOrder,
                                       ledger.OpeningBalanceDc,
                                       ledger.OpeningBalanceMinorUnits
@@ -91,7 +93,7 @@ public sealed class TrialBalanceService(EnterpriseDbContext db)
             var opening = openingSigned + openingTotals.GetValueOrDefault(lg.Id);
             var net = opening + debit - credit;
             return new TrialBalanceLine(
-                lg.Id, lg.Code, lg.Name, lg.GroupType, lg.GroupName, lg.GroupSortOrder,
+                lg.Id, lg.Code, lg.Name, lg.GroupType, lg.GroupName, lg.GroupCode, lg.GroupSortOrder,
                 opening, opening >= 0 ? "Debit" : "Credit", debit, credit, net);
         })
         .Where(l => l.OpeningBalanceMinorUnits != 0 || l.DebitMinorUnits != 0 || l.CreditMinorUnits != 0 || l.NetMinorUnits != 0)

@@ -153,3 +153,115 @@
     gap: 4px;
   }
 }
+
+.report-panel-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.report-download-menu {
+  position: relative;
+}
+
+.report-download-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 140px;
+  padding: 4px 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+}
+
+.report-download-option {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-download-option:hover,
+.report-download-option:focus-visible {
+  background: var(--color-surface-2);
+  color: var(--color-blue);
+  outline: none;
+}
+
+.report-period-label {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.report-period-select {
+  width: 230px;
+  font-size: var(--font-size-small);
+}
+
+.report-period-select .ui-popup-select-control {
+  height: var(--control-height);
+  border-radius: 0;
+}
+
+.clients-filters.accounts-list-filters.report-filters.accounts-compact-filters {
+  grid-template-columns: repeat(auto-fit, minmax(190px, max-content));
+  justify-content: start;
+}
+
+.report-filters > .ui-action-button {
+  justify-content: flex-start;
+  min-width: 190px;
+  height: var(--control-height);
+}
+
+.report-filter-dialog .ui-modal {
+  width: min(460px, 100%);
+}
+
+.report-filter-fields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.report-filter-field {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.report-filter-fields .ui-popup-select-control,
+.report-filter-fields .ui-date-picker-trigger {
+  height: var(--control-height);
+  border-radius: 0;
+}
+
+.report-filter-fields .ui-date-picker {
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .report-panel-actions {
+    width: 100%;
+  }
+
+  .report-period-select {
+    width: 100%;
+  }
+
+  .report-filter-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
