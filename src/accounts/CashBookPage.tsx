@@ -16,7 +16,7 @@ type CashBookView = { fromDate: string; toDate: string; groups: CashBookGroup[] 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function formatDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z`); if (Number.isNaN(d.getTime())) return v; return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d); }
 
-export default function CashBookPage() {
+export default function CashBookPage({ title = 'Cash Book' }: { title?: string }) {
   const today = new Date().toISOString().slice(0, 10);
   const yearStart = `${new Date().getFullYear()}-01-01`;
   const [fromDate, setFromDate] = useState(yearStart);
@@ -56,7 +56,7 @@ export default function CashBookPage() {
 
   return (
     <>
-      <div className="shell-heading"><div><h1>Cash Book</h1></div>
+      <div className="shell-heading"><div><h1>{title}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || groups.length === 0}>Download</ActionButton>
         </div>
