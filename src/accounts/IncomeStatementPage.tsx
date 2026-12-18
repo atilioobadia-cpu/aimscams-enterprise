@@ -249,7 +249,7 @@ export default function IncomeStatementPage() {
               : !statement ? null
                 : <>
                   <div className="loan-applications-table-wrap">
-                    <table className="loan-applications-table report-hierarchy-table">
+                    <table className="loan-applications-table report-hierarchy-table income-statement-table">
                       <thead><tr>
                         <th scope="col">INCOME</th>
                         <th scope="col">Notes No.</th>
@@ -268,7 +268,7 @@ export default function IncomeStatementPage() {
                     </table>
                   </div>
                   <div className="loan-applications-table-wrap">
-                    <table className="loan-applications-table report-hierarchy-table">
+                    <table className="loan-applications-table report-hierarchy-table income-statement-table">
                       <thead><tr>
                         <th scope="col">EXPENSES</th>
                         <th scope="col">Notes No.</th>
@@ -287,7 +287,7 @@ export default function IncomeStatementPage() {
                     </table>
                   </div>
                   <div className="loan-applications-table-wrap">
-                    <table className="loan-applications-table report-hierarchy-table">
+                    <table className="loan-applications-table report-hierarchy-table income-statement-table">
                       <thead><tr>
                         <th scope="col">SUMMARY</th>
                         <th scope="col">Notes No.</th>
