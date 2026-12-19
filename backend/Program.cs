@@ -227,6 +227,18 @@ builder.Services.AddScoped<Msp01ReportService>();
 builder.Services.AddScoped<Msp02ReportService>();
 builder.Services.AddScoped<Msp03MfiReportService>();
 builder.Services.AddScoped<Msp03Type1ReportService>();
+builder.Services.AddScoped<Msp03Type2ReportService>();
+builder.Services.AddScoped<Msp04MfiReportService>();
+builder.Services.AddScoped<Msp04ReportService>();
+builder.Services.AddScoped<Msp05ReportService>();
+builder.Services.AddScoped<Msp06ReportService>();
+builder.Services.AddScoped<Msp07ReportService>();
+builder.Services.AddScoped<Msp08ReportService>();
+builder.Services.AddScoped<Msp09MfiReportService>();
+builder.Services.AddScoped<Msp10MfiReportService>();
+builder.Services.AddScoped<Msp09ReportService>();
+builder.Services.AddScoped<Msp10ReportService>();
+builder.Services.AddScoped<Msp05MfiReportService>();
 builder.Services.AddScoped<LoanAccountService>();
 builder.Services.AddScoped<LoanProvisioningRuleService>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -4765,7 +4777,106 @@ app.MapGet("/api/reports/msp03-mfi", async (HttpContext context, int? year, int?
     return Results.Ok(await service.GetAsync(scope.InstitutionId, y, q, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/reports/msp03-type1", async (HttpContext context, int? year, int? quarter, Msp03Type1ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/reports/msp03-type1", async (HttpContext context, DateOnly? asOfDate, Msp03Type1ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp03-type2", async (HttpContext context, DateOnly? asOfDate, Msp03Type2ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp04-mfi", async (HttpContext context, int? year, int? quarter, Msp04MfiReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var y = year ?? DateTime.Today.Year;
+    var q = quarter ?? 4;
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, y, q, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp04", async (HttpContext context, DateOnly? asOfDate, Msp04ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp05", async (HttpContext context, DateOnly? asOfDate, Msp05ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp06", async (HttpContext context, DateOnly? asOfDate, Msp06ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp07", async (HttpContext context, DateOnly? asOfDate, Msp07ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp08", async (HttpContext context, DateOnly? asOfDate, Msp08ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp09-mfi", async (HttpContext context, int? year, int? quarter, Msp09MfiReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var y = year ?? DateTime.Today.Year;
+    var q = quarter ?? 4;
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, y, q, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp10-mfi", async (HttpContext context, int? year, int? quarter, Msp10MfiReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var y = year ?? DateTime.Today.Year;
+    var q = quarter ?? 4;
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, y, q, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp09", async (HttpContext context, DateOnly? asOfDate, Msp09ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp10", async (HttpContext context, DateOnly? asOfDate, Msp10ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp05-mfi", async (HttpContext context, int? year, int? quarter, Msp05MfiReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();

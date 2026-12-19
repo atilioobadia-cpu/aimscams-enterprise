@@ -137,13 +137,13 @@ export default function Msp03MFIReportPage() {
                   <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 400 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.sector}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBorrowers}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.totalOutstandingMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.currentMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.esmMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.substandardMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.doubtfulMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.lossMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.writtenOffMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.totalOutstandingMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.currentMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.esmMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.substandardMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.doubtfulMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.lossMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.writtenOffMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 );
               })
@@ -161,11 +161,11 @@ export default function Msp03MFIReportPage() {
             {/* Provision Amount row */}
             <tr>
               <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Amount</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionEsm.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionSubstandard.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionDoubtful.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionLoss.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionWrittenOff.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionEsm / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionSubstandard / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionDoubtful / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionLoss / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionWrittenOff / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td colSpan={3}></td>
             </tr>
             {/* Less Cash Collateral row */}
@@ -181,20 +181,20 @@ export default function Msp03MFIReportPage() {
             {/* Net Provision Amount row */}
             <tr>
               <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Net Provision Amount</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionEsm.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionSubstandard.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionDoubtful.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionLoss.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionWrittenOff.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionEsm / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionSubstandard / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionDoubtful / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionLoss / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(provisionWrittenOff / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td colSpan={3}></td>
             </tr>
             {/* TOTAL (Net Amount) row */}
             <tr>
               <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>TOTAL (Net Amount)</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(totalNet / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
-              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(totalNet / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td colSpan={3}></td>
             </tr>

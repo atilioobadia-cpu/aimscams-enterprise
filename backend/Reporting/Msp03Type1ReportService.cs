@@ -21,15 +21,12 @@ public sealed record Msp03Type1ReportView(IReadOnlyList<Msp03Type1Line> Lines);
 
 public sealed class Msp03Type1ReportService(EnterpriseDbContext db)
 {
-    public async Task<Msp03Type1ReportView> GetAsync(Guid institutionId, int year, int quarter, CancellationToken ct)
+    public async Task<Msp03Type1ReportView> GetAsync(Guid institutionId, DateOnly asOfDate, CancellationToken ct)
     {
-        var quarterEndMonth = quarter * 3;
-        var quarterEndDate = new DateOnly(year, quarterEndMonth, DateTime.DaysInMonth(year, quarterEndMonth));
-
         var loans = await (from la in db.LoanAccounts.AsNoTracking()
                            join app in db.LoanApplications.AsNoTracking() on la.LoanApplicationId equals app.Id into appJoin
                            from app in appJoin.DefaultIfEmpty()
-                           where la.InstitutionId == institutionId && la.CreatedAt.Date <= quarterEndDate.ToDateTime(TimeOnly.MinValue)
+                           where la.InstitutionId == institutionId && la.CreatedAt.Date <= asOfDate.ToDateTime(TimeOnly.MinValue)
                            select new { la, app }).ToListAsync(ct);
 
         var sectors = loans
