@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ReversedTransactionReportPage() {
-  return <ReportPage title="Reversed Transaction Report" dataEndpoint="/api/transactions" resultMessage="No reversed transaction data available for the selected criteria." filters={[
+  return <ReportPage title="Reversed Transaction Report" dataEndpoint="/api/transactions?status=REVERSED" resultMessage="No reversed transaction data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
