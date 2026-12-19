@@ -39,12 +39,14 @@ export default function AccruedInterestReportPage() {
     'Account Number': 'accountNumber',
     'Client Name': 'memberName',
     'Loan Product': 'productName',
-    Status: 'status',
-    'Loan Amount': 'loanAmount',
-    'Outstanding balance': 'balance',
-    'Overdue days': 'overdueDays',
-    'Created date': 'createdAt',
+    'Principal Amount': 'disbursedPrincipalMinorUnits',
+    'Accrued Interest Amount': 'accruedInterestMinorUnits',
+    'Total Repaid Principal Amount': 'repaidPrincipalMinorUnits',
+    'Outstanding Accrued Interest Amount': 'suspendedInterestMinorUnits',
+    'Outstanding Principal Amount': 'balance',
   }}
+  filterFields={{ Branch: 'branchId', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
+  filterOptionsEndpoint="/api/reports/loan-filter-options"
   />;
 }
 
