@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function FeeStatusReportPage() {
-  return <ReportPage title="Fee Status Report" filters={[
+  return <ReportPage title="Fee Status Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No fee status data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

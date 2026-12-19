@@ -1,6 +1,8 @@
 import ReportPage from './ReportPage';
+const isWrittenOff = (r: Record<string, unknown>) => String(r.status ?? '').toUpperCase() === 'WRITTEN_OFF';
+
 export default function WrittenOffLoanReportPage() {
-  return <ReportPage title="Written Off Loan Report" filters={[
+  return <ReportPage title="Written Off Loan Report" dataEndpoint="/api/access/loan-accounts" recordPredicate={isWrittenOff} resultMessage="No written off loans found for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
