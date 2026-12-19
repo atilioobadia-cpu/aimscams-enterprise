@@ -19,6 +19,14 @@ export default function SavingBeyondPolicyLimitsReportPage() {
     "Transaction Date",
     "Transaction Time",
     "Transaction Type"
-  ]} />;
+  ]} 
+  columnFields={{
+    'Member Name': 'clientName',
+    'Product Name': 'productName',
+    'Branch': 'branch',
+    'Amount': 'balanceMinorUnits',
+  }}
+  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  />;
 }
 

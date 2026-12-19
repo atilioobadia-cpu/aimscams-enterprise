@@ -30,6 +30,16 @@ export default function SavingSnapshotReportPage() {
     "AvailableBalance",
     "ReservedBalance",
     "TotalBalance"
-  ]} />;
+  ]} 
+  columnFields={{
+    AccountNumber: 'accountNumber',
+    AccountName: 'accountName',
+    ClientName: 'clientName',
+    ProductName: 'productName',
+    AvailableBalance: 'balanceMinorUnits',
+    ReservedBalance: 'blockedAmountMinorUnits',
+  }}
+  filterFields={{ 'Product Name': 'productName' }}
+  />;
 }
 
