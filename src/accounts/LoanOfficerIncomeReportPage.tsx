@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanOfficerIncomeReportPage() {
-  return <ReportPage title="Loan Officer Income Report" filters={[
+  return <ReportPage title="Loan Officer Income Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No loan officer income data available for the selected criteria." filters={[
     "Loan Officer",
     "Product Name",
     "Branch",

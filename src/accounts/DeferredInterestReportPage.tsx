@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function DeferredInterestReportPage() {
-  return <ReportPage title="Deferred Interest Report" dataEndpoint="/api/reports/deferred-interest" resultMessage="No Deferred Interest Report data found." filters={[
+  return <ReportPage title="Deferred Interest Report" dataEndpoint="/api/reports/deferred-interest" filterOptionsEndpoint="/api/reports/deferred-interest/options" resultMessage="No Deferred Interest Report data found." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -56,7 +56,7 @@ export default function DeferredInterestReportPage() {
       'Total Outstanding Interest Amount': 'totalOutstandingInterestMinorUnits',
       'Total Outstanding Charges': 'totalOutstandingChargesMinorUnits',
     }}
-    filterFields={{ 'Loan Officer': 'loanOfficerId', 'Product Name': 'productName', Branch: 'branchId' }}
+    filterFields={{ 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId', Branch: 'branchId', Group: 'groupId', Region: 'region' }}
   />;
 }
 

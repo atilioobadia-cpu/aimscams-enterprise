@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function TransactionReportPage() {
-  return <ReportPage title="Transaction Report" filters={[
+  return <ReportPage title="Transaction Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No transaction data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

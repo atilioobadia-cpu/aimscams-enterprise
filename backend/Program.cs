@@ -4565,6 +4565,28 @@ app.MapGet("/api/reports/accrued-installments/options", async (HttpContext conte
     return Results.Ok(new { loanOfficerId = officerOptions, productId = productOptions, branchId = branchOptions, groupId = groupOptions, region = regionOptions });
 }).RequireAuthorization();
 
+app.MapGet("/api/reports/deferred-interest/options", async (HttpContext context, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var branchesQuery = db.Branches.AsNoTracking().Where(x => x.InstitutionId == scope.InstitutionId && x.IsActive);
+    if (!scope.InstitutionWide) branchesQuery = branchesQuery.Where(x => scope.BranchIds.Contains(x.Id));
+    var branchOptions = await branchesQuery.OrderBy(x => x.Name)
+        .Select(x => new { value = x.Id.ToString(), label = x.Name }).ToListAsync(cancellationToken);
+    var productOptions = await db.LoanProducts.AsNoTracking().Where(x => x.InstitutionId == scope.InstitutionId)
+        .OrderBy(x => x.Name).Select(x => new { value = x.Id.ToString(), label = x.Name }).ToListAsync(cancellationToken);
+    var loans = await db.LoanAccounts.AsNoTracking().Where(x => x.InstitutionId == scope.InstitutionId).ToListAsync(cancellationToken);
+    var officerOptions = loans.Where(x => x.LoanOfficerId != Guid.Empty).GroupBy(x => x.LoanOfficerId)
+        .Select(g => new { value = g.Key.ToString(), label = g.Select(x => x.LoanOfficerName).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? "Unnamed officer" })
+        .OrderBy(x => x.label).ToArray();
+    var groupOptions = await db.MemberGroups.AsNoTracking().Where(x => x.InstitutionId == scope.InstitutionId &&
+            (scope.InstitutionWide || (x.BranchId.HasValue && scope.BranchIds.Contains(x.BranchId.Value))))
+        .OrderBy(x => x.Name).Select(x => new { value = x.Id.ToString(), label = x.Name }).ToListAsync(cancellationToken);
+    var regionOptions = await branchesQuery.Where(x => x.Region != "").Select(x => x.Region).Distinct()
+        .OrderBy(x => x).Select(x => new { value = x, label = x }).ToListAsync(cancellationToken);
+    return Results.Ok(new { loanOfficerId = officerOptions, productId = productOptions, branchId = branchOptions, groupId = groupOptions, region = regionOptions });
+}).RequireAuthorization();
+
 app.MapGet("/api/reports/deferred-interest", async (HttpContext context, DeferredInterestReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);

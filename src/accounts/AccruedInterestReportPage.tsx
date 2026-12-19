@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function AccruedInterestReportPage() {
-  return <ReportPage title="Accrued Interest Report" filters={[
+  return <ReportPage title="Accrued Interest Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No accrued interest data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
