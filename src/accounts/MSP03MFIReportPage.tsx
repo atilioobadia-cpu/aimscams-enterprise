@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, Play, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
+import { Download, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -24,7 +24,6 @@ export default function Msp03MFIReportPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [showNotes, setShowNotes] = useState(false);
 
   const fetchData = async (y: string, q: string) => {
     setLoading(true);
@@ -63,12 +62,6 @@ export default function Msp03MFIReportPage() {
     <div className="loan-applications-page">
       <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
         <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP03 MFI Report</h1>
-        <div style={{ fontSize: '13px', lineHeight: '1.6', margin: '8px 0' }}>
-          <div>NAME OF INSTITUTION : MFSL MFI</div>
-          <div>MSP CODE: BOT-MSP03-MFI</div>
-          <div>SECTORAL CLASSIFICATION OF LOANS AS AT : {year} Q{quarter}</div>
-          <div>BOT Form MSP2-03 To be submitted Quarterly (Amount in TZS 0.00)</div>
-        </div>
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
@@ -94,7 +87,11 @@ export default function Msp03MFIReportPage() {
       </div>
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
-          <thead>
+          <tbody>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={9}>NAME OF INSTITUTION : MFSL MFI</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={9}>MSP CODE: BOT-MSP03-MFI</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={9}>SECTORAL CLASSIFICATION OF LOANS AS AT : {year} Q{quarter}</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={9}>BOT Form MSP2-03 To be submitted Quarterly (Amount in TZS 0.00)</td></tr>
             <tr>
               <th scope="col" style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)' }}>Sector</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)' }}>Number of Borrowers</th>
@@ -106,8 +103,6 @@ export default function Msp03MFIReportPage() {
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)' }}>Loss</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)' }}>Amount Written-off</th>
             </tr>
-          </thead>
-          <tbody>
             {loading ? (
               <tr><td colSpan={9}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
@@ -132,22 +127,6 @@ export default function Msp03MFIReportPage() {
             )}
           </tbody>
         </table>
-      </div>
-      <div style={{ marginTop: '16px', fontSize: '12px', lineHeight: '1.6' }}>
-        <button
-          type="button"
-          onClick={() => setShowNotes(!showNotes)}
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: '12px', padding: '4px 0', color: 'inherit' }}
-        >
-          {showNotes ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          Notes
-        </button>
-        {showNotes && (
-          <div style={{ marginTop: '8px' }}>
-            <div>Provision Rate: 1% (0-5 days), 5% (6-30 days), 25% (31-60 days), 50% (61-90 days), 100% (&gt;90 days)</div>
-            <div>Housing Microfinance: 25% (91-180 days), 50% (181-360 days), 100% (&gt;360 days)</div>
-          </div>
-        )}
       </div>
     </div>
   );
