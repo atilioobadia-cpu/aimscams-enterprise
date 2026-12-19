@@ -31,6 +31,25 @@ export default function FeeStatusReportPage() {
     "Due Date",
     "Payment Date",
     "Overdue Days"
-  ]} />;
+  ]} 
+  columnFields={{
+    'Member Name': 'clientName',
+    'Reference ID': 'accountNumber',
+    'Membership Policy': 'membershipPolicy',
+    Branch: 'branch',
+    'Number Of Dependents': 'numberOfDependents',
+    'Person With Disability': 'personWithDisability',
+    'Impairment Type': 'impairmentType',
+    'Loan Officer': 'loanOfficer',
+    'Client Manager': 'clientManager',
+    'Loan Product': 'loanProduct',
+    'Fee Type': 'feeType',
+    'Fee Amount': 'feeAmountMinorUnits',
+    'Outstanding Fee': 'outstandingAmountMinorUnits',
+    Status: 'status',
+    'Due Date': 'dueDate',
+    'Payment Date': 'paymentDate',
+    'Overdue Days': 'overdueDays',
+  }} />;
 }
 

@@ -32,14 +32,12 @@ export default function TransactionReportPage() {
     "PhoneNumber"
   ]}
   columnFields={{
-    'Account Number': 'accountNumber',
-    'Client Name': 'memberName',
-    'Loan Product': 'productName',
-    Status: 'status',
-    'Loan Amount': 'loanAmount',
-    'Outstanding balance': 'balance',
-    'Overdue days': 'overdueDays',
-    'Created date': 'createdAt',
+    ClientName: 'clientName',
+    AccountNumber: 'accountNumber',
+    TransactionNumber: 'transactionNumber',
+    Type: 'transactionType',
+    TransactionAmount: 'amountMinorUnits',
+    TransactionDate: 'transactionDate',
   }}
   />;
 }
