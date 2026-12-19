@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function AccruedInstallmentsReportPage() {
-  return <ReportPage title="Accrued Installments Report" dataEndpoint="/api/reports/accrued-installments" dateField="dueOn" resultMessage="No Accrued Installments Report data found." filters={[
+  return <ReportPage title="Accrued Installments Report" dataEndpoint="/api/reports/accrued-installments" filterOptionsEndpoint="/api/reports/accrued-installments/options" dateField="dueOn" resultMessage="No Accrued Installments Report data found." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -30,6 +30,7 @@ export default function AccruedInstallmentsReportPage() {
     "Paid Accrued Interest Amount",
     "Outstanding Accrued Interest Amount"
   ]}
+  filterFields={{ Branch: 'branchId', Group: 'groupId', Region: 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
   columnFields={{
       'Loan Number': 'loanNumber',
       'Account Number': 'accountNumber',
