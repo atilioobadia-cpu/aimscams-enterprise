@@ -2077,7 +2077,7 @@ public sealed class TransactionPostingService(
     {
         var count = await db.FinancialTransactions.CountAsync(
             transaction => transaction.InstitutionId == institutionId, cancellationToken);
-        return $"TXN-{(count + 1):D6}";
+        return $"{(count + 1):D6}";
     }
 
     private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
