@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function MemberStatementReportPage() {
-  return <ReportPage title="Member Statement Report" filters={[
+  return <ReportPage title="Member Statement Report" dataEndpoint="/api/clients" resultMessage="No member statement data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
