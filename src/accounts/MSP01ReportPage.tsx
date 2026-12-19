@@ -56,8 +56,15 @@ export default function Msp01ReportPage() {
 
   return (
     <div className="loan-applications-page">
-      <div className="loan-applications-header">
-        <h1>MSP01 Report</h1>
+      <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
+        <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP01 Report</h1>
+        <div style={{ fontSize: '13px', lineHeight: '1.6', margin: '8px 0' }}>
+          <div>NAME OF SACCOS : MFSL MFI</div>
+          <div>MSP CODE: TCDC-MSP01</div>
+          <div>STATEMENT OF FINANCIAL POSITION FOR THE MONTH ENDED : {asOfDate || new Date().toISOString().slice(0, 10)}</div>
+          <div>TCDC FORM 16-20: To be submitted Monthly for Category B and QUATERLY or Category A</div>
+          <div>(Amount reported in TZS 0.00)</div>
+        </div>
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
