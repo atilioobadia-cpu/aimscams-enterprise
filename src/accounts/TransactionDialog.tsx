@@ -502,6 +502,11 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
           if (isLoanRepayment) {
             const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
             if (status !== 'ACTIVE' && status !== 'DISBURSED' && status !== 'DELINQUENT') return [];
+            const disbursed = 'disbursedPrincipalMinorUnits' in item && typeof item.disbursedPrincipalMinorUnits === 'number'
+              ? item.disbursedPrincipalMinorUnits : 0;
+            const repaid = 'repaidPrincipalMinorUnits' in item && typeof item.repaidPrincipalMinorUnits === 'number'
+              ? item.repaidPrincipalMinorUnits : 0;
+            if (disbursed > 0 && repaid >= disbursed) return [];
           }
           if (isLoanTransaction && type !== 'Loan Repayment') {
             const status = 'status' in item && typeof item.status === 'string' ? item.status.toLocaleUpperCase() : '';
@@ -626,8 +631,8 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     const charges = repaymentQuote.chargesMinorUnits ?? 0;
     const penalties = repaymentQuote.penaltiesMinorUnits ?? 0;
     const amount = Number(formValues.amount) * 100 || (principal + interest + charges + penalties);
-    const accountData = accountDataRef.current[formValues.selectedAccount];
-    const productName = (accountData && typeof accountData.productName === 'string') ? accountData.productName : '';
+    const accountData = accountDataRef.current[formValues.selectedAccount] as any;
+    const productName = (accountData && typeof accountData?.productName === 'string') ? accountData.productName : '';
     const principalLedger = postingOptions?.ledgers.find((l) => l.name.toUpperCase() === productName.toUpperCase())
       ?? postingOptions?.ledgers.find((l) => /^120\d$/.test(l.code ?? ''));
     const cashLedger = postingOptions?.ledgers.find((l) => l.code === '1002')
