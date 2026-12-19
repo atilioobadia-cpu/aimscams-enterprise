@@ -91,17 +91,13 @@ export default function Msp11ReportPage() {
                 </td>
               </tr>
             )}
-            {rows.length === 0 ? (
-              <tr><td colSpan={3} style={{ textAlign: 'center', padding: '16px' }}>No data available</td></tr>
-            ) : (
-              rows.map((row, idx) => (
-                <tr key={idx}>
-                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{row.bankName || row.category}</td>
-                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(row.depositAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(row.loanAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                </tr>
-              ))
-            )}
+            {rows.map((row, idx) => (
+              <tr key={idx}>
+                <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{row.bankName || row.category}</td>
+                <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(row.depositAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(row.loanAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              </tr>
+            ))}
             <tr style={{ fontWeight: 700, backgroundColor: '#e8e8e8' }}>
               <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>TOTAL BALANCES WITH BANKS AND OTHER FINANCIAL INSTITUTIONS</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(totalDeposits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
