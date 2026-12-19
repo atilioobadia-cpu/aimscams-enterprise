@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function IssuedLoansAndArrearsReportPage() {
-  return <ReportPage title="Issued Loans And Arrears Report" filters={[
+  return <ReportPage title="Issued Loans And Arrears Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No issued loans or arrears data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
