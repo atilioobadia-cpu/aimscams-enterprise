@@ -30,6 +30,17 @@ export default function TransactionReportPage() {
     "ReceiptNumber",
     "TransactionReferenceCode",
     "PhoneNumber"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  />;
 }
 

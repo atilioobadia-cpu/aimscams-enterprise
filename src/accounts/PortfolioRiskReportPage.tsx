@@ -29,6 +29,17 @@ export default function PortfolioRiskReportPage() {
     "Arrears Rate(%)",
     "Risk(%)",
     "Last Repayment Amount"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  />;
 }
 

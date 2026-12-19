@@ -31,6 +31,17 @@ export default function ExpectedLoanRepaymentsReportPage() {
     "Total Expected Principal Amount",
     "Total Expected Accrued Interest Amount",
     "Total Repayment Amount"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  />;
 }
 
