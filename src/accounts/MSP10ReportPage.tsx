@@ -1,59 +1,45 @@
-import { useEffect, useState } from 'react';
-import { Download, Play, RotateCcw } from 'lucide-react';
-import { apiGet, isApiError } from '../api/client';
+import { useState } from 'react';
+import { Download, Play, RotateCcw, Pencil } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
-import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
-
-type Msp10Line = {
-  serialNumber: number;
-  particulars: string;
-  number: number;
-};
 
 export default function Msp10ReportPage() {
   const [asOfDate, setAsOfDate] = useState('');
-  const [lines, setLines] = useState<Msp10Line[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [forbidden, setForbidden] = useState(false);
 
-  const fetchData = async (date: string) => {
-    setLoading(true);
-    setError(null);
-    setForbidden(false);
-    try {
-      const url = date ? `/api/reports/msp10?asOfDate=${date}` : '/api/reports/msp10';
-      const data = await apiGet<{ lines: Msp10Line[] }>(url);
-      setLines(data.lines ?? []);
-    } catch (e) {
-      if (isApiError(e) && e.status === 403) setForbidden(true);
-      else setError(e instanceof Error ? e : new Error('Could not load report'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchData('');
-  }, []);
+  const [editing, setEditing] = useState(false);
+  const [complaints, setComplaints] = useState({
+    beginning: 0,
+    newReceived: 0,
+    resolvedByInstitution: 0,
+    resolvedByOthers: 0,
+    referredToTcdc: 0,
+    referredToCourts: 0,
+  });
 
   const handleSubmit = () => {
-    fetchData(asOfDate);
+    // Form-based report - no backend fetch needed
   };
 
   const handleClear = () => {
     setAsOfDate('');
-    fetchData('');
+    setComplaints({
+      beginning: 0,
+      newReceived: 0,
+      resolvedByInstitution: 0,
+      resolvedByOthers: 0,
+      referredToTcdc: 0,
+      referredToCourts: 0,
+    });
   };
+
+  const unresolved = complaints.beginning + complaints.newReceived - complaints.resolvedByInstitution - complaints.resolvedByOthers;
 
   const displayDate = asOfDate ? new Date(asOfDate) : new Date();
   const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const dateStr = `${months[displayDate.getMonth()]} ${displayDate.getDate()} ${displayDate.getFullYear()}`;
 
-  if (forbidden) return <ForbiddenState />;
-  if (error) return <ErrorState message={error.message} />;
+  // No loading/error/forbidden states needed for form-based report
 
   return (
     <div className="loan-applications-page">
@@ -68,6 +54,7 @@ export default function Msp10ReportPage() {
         </label>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
+        <ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={() => setEditing(!editing)}>Edit</ActionButton>
       </div>
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
@@ -81,19 +68,55 @@ export default function Msp10ReportPage() {
               <th scope="col" style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '1px solid var(--color-border)', width: '70%' }}>Particulars</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '1px solid var(--color-border)' }}>Number</th>
             </tr>
-            {loading ? (
-              <tr><td colSpan={3}><LoadingState label="Loading report rows" /></td></tr>
-            ) : lines.length === 0 ? (
-              <tr><td colSpan={3} style={{ textAlign: 'center', padding: '16px' }}>No MSP10 Report data found.</td></tr>
-            ) : (
-              lines.map((line, idx) => (
-                <tr key={idx}>
-                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.serialNumber}</td>
-                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.particulars}</td>
-                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.number}</td>
+            <>
+              <tr>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>1</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Number of complaints at the beginning of the Month</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    {editing ? <input type="number" value={complaints.beginning} onChange={(e) => setComplaints(c => ({ ...c, beginning: Number(e.target.value) }))} style={{ width: '80px', textAlign: 'right', padding: '2px 4px' }} /> : complaints.beginning}
+                  </td>
                 </tr>
-              ))
-            )}
+                <tr>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>2</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>New complaints received during the month</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    {editing ? <input type="number" value={complaints.newReceived} onChange={(e) => setComplaints(c => ({ ...c, newReceived: Number(e.target.value) }))} style={{ width: '80px', textAlign: 'right', padding: '2px 4px' }} /> : complaints.newReceived}
+                  </td>
+                </tr>
+                <tr>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>3</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Complaints resolved during the month by the institution</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    {editing ? <input type="number" value={complaints.resolvedByInstitution} onChange={(e) => setComplaints(c => ({ ...c, resolvedByInstitution: Number(e.target.value) }))} style={{ width: '80px', textAlign: 'right', padding: '2px 4px' }} /> : complaints.resolvedByInstitution}
+                  </td>
+                </tr>
+                <tr>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>4</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Complaints resolved during the month by other parties (eg Courts, TCDC)</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    {editing ? <input type="number" value={complaints.resolvedByOthers} onChange={(e) => setComplaints(c => ({ ...c, resolvedByOthers: Number(e.target.value) }))} style={{ width: '80px', textAlign: 'right', padding: '2px 4px' }} /> : complaints.resolvedByOthers}
+                  </td>
+                </tr>
+                <tr style={{ fontWeight: 700, backgroundColor: '#e8e8e8' }}>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>5</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Unresolved complaints at the end of the month (1+2-3-4)</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{unresolved}</td>
+                </tr>
+                <tr>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>6</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Unresolved complaints referred to TCDC</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    {editing ? <input type="number" value={complaints.referredToTcdc} onChange={(e) => setComplaints(c => ({ ...c, referredToTcdc: Number(e.target.value) }))} style={{ width: '80px', textAlign: 'right', padding: '2px 4px' }} /> : complaints.referredToTcdc}
+                  </td>
+                </tr>
+                <tr>
+                  <td style={{ textAlign: 'center', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>7</td>
+                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Unresolved complaints referred to Courts</td>
+                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>
+                    {editing ? <input type="number" value={complaints.referredToCourts} onChange={(e) => setComplaints(c => ({ ...c, referredToCourts: Number(e.target.value) }))} style={{ width: '80px', textAlign: 'right', padding: '2px 4px' }} /> : complaints.referredToCourts}
+                  </td>
+                </tr>
+              </>
           </tbody>
         </table>
       </div>
