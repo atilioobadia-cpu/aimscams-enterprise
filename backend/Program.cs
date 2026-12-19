@@ -186,6 +186,7 @@ builder.Services.AddScoped<TrialBalanceService>();
 builder.Services.AddScoped<IncomeStatementService>();
 builder.Services.AddScoped<OwnerEquityService>();
 builder.Services.AddScoped<AccruedInstallmentsReportService>();
+builder.Services.AddScoped<DeferredInterestReportService>();
 builder.Services.AddScoped<CorporateTaxStatementService>();
 builder.Services.AddScoped<GeneralLedgerBookService>();
 builder.Services.AddScoped<CashFlowStatementService>();
@@ -4562,6 +4563,13 @@ app.MapGet("/api/reports/accrued-installments/options", async (HttpContext conte
     var regionOptions = await branchesQuery.Where(x => x.Region != "").Select(x => x.Region).Distinct()
         .OrderBy(x => x).Select(x => new { value = x, label = x }).ToListAsync(cancellationToken);
     return Results.Ok(new { loanOfficerId = officerOptions, productId = productOptions, branchId = branchOptions, groupId = groupOptions, region = regionOptions });
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/deferred-interest", async (HttpContext context, DeferredInterestReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/reports/accrued-installments", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, AccruedInstallmentsReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
