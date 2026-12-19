@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
 
@@ -21,19 +22,18 @@ type Msp03Type1Line = {
 };
 
 export default function Msp03Type1ReportPage() {
-  const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [quarter, setQuarter] = useState('4');
+  const [asOfDate, setAsOfDate] = useState('');
   const [lines, setLines] = useState<Msp03Type1Line[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
-  const fetchData = async (y: string, q: string) => {
+  const fetchData = async (date: string) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
     try {
-      const url = `/api/reports/msp03-type1?year=${y}&quarter=${q}`;
+      const url = date ? `/api/reports/msp03-type1?asOfDate=${date}` : '/api/reports/msp03-type1';
       const data = await apiGet<{ lines: Msp03Type1Line[] }>(url);
       setLines(data.lines ?? []);
     } catch (e) {
@@ -45,18 +45,21 @@ export default function Msp03Type1ReportPage() {
   };
 
   useEffect(() => {
-    fetchData(year, quarter);
+    fetchData('');
   }, []);
 
   const handleSubmit = () => {
-    fetchData(year, quarter);
+    fetchData(asOfDate);
   };
 
   const handleClear = () => {
-    setYear(String(new Date().getFullYear()));
-    setQuarter('4');
-    fetchData(String(new Date().getFullYear()), '4');
+    setAsOfDate('');
+    fetchData('');
   };
+
+  const displayDate = asOfDate ? new Date(asOfDate) : new Date();
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const dateStr = `${months[displayDate.getMonth()]} ${displayDate.getDate()} ${displayDate.getFullYear()}`;
 
   if (forbidden) return <ForbiddenState />;
   if (error) return <ErrorState message={error.message} />;
@@ -69,21 +72,8 @@ export default function Msp03Type1ReportPage() {
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
         <label className="accounts-filter-date">
-          <span>Year</span>
-          <select value={year} onChange={(e) => setYear(e.target.value)} style={{ padding: '4px 8px', height: '32px', border: '1px solid var(--color-border)' }}>
-            <option value="2024">2024</option>
-            <option value="2025">2025</option>
-            <option value="2026">2026</option>
-          </select>
-        </label>
-        <label className="accounts-filter-date">
-          <span>Quarter</span>
-          <select value={quarter} onChange={(e) => setQuarter(e.target.value)} style={{ padding: '4px 8px', height: '32px', border: '1px solid var(--color-border)' }}>
-            <option value="1">Q1</option>
-            <option value="2">Q2</option>
-            <option value="3">Q3</option>
-            <option value="4">Q4</option>
-          </select>
+          <span>End Date</span>
+          <DatePicker value={asOfDate} onChange={setAsOfDate} />
         </label>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
@@ -93,8 +83,8 @@ export default function Msp03Type1ReportPage() {
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={10}>NAME OF INSTITUTION : MFSL MFI</td></tr>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={10}>MSP CODE: TCDC-MSP03-1</td></tr>
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={10}>SECTORAL CLASSIFICATION OF LOANS AS AT : {year} Q{quarter}</td></tr>
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={10}>BOT Form MSP2-03 To be submitted Quarterly (Amount in TZS 0.00)</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={10}>SECTORAL CLASSIFICATION OF LOANS AS AT : {dateStr}</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={10}>(BOT Form MSP2-03 To be submitted Quarterly Amount in TZS 0.00)</td></tr>
             <tr>
               <th scope="col" rowSpan={2} style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Sector</th>
               <th scope="col" rowSpan={2} style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Sub Sector</th>
@@ -135,7 +125,7 @@ export default function Msp03Type1ReportPage() {
                 );
               })
             )}
-            {/* Grand Total row */}
+            {/* Gross Loans (a) */}
             {lines.length > 0 && (
               <>
                 <tr><td colSpan={10} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Gross Loans (a)</td></tr>
@@ -151,6 +141,7 @@ export default function Msp03Type1ReportPage() {
                   <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{lines.filter(l => l.isGrandTotal).reduce((s, l) => s + l.lossMinorUnits, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{lines.filter(l => l.isGrandTotal).reduce((s, l) => s + l.writtenOffMinorUnits, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                 </tr>
+                {/* Provision Rate */}
                 <tr><td colSpan={10} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td></tr>
                 <tr>
                   <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>0-30 Days</td>
@@ -172,6 +163,7 @@ export default function Msp03Type1ReportPage() {
                   <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>&gt; 365 Days</td>
                   <td colSpan={9} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Loss: 100%</td>
                 </tr>
+                {/* Loans classification on days past due */}
                 <tr><td colSpan={10} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>1. Loans classification on days past due</td></tr>
                 <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>0-30 Days</td><td colSpan={9} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Current: 0%</td></tr>
                 <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>31-90 Days</td><td colSpan={9} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>ESM: 10%, Substandard: 30%</td></tr>

@@ -4765,13 +4765,12 @@ app.MapGet("/api/reports/msp03-mfi", async (HttpContext context, int? year, int?
     return Results.Ok(await service.GetAsync(scope.InstitutionId, y, q, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/reports/msp03-type1", async (HttpContext context, int? year, int? quarter, Msp03Type1ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/reports/msp03-type1", async (HttpContext context, DateOnly? asOfDate, Msp03Type1ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();
-    var y = year ?? DateTime.Today.Year;
-    var q = quarter ?? 4;
-    return Results.Ok(await service.GetAsync(scope.InstitutionId, y, q, cancellationToken));
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/reports/loan-filter-options", async (HttpContext context, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
