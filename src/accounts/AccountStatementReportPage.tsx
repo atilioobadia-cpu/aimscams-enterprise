@@ -22,7 +22,7 @@ export default function AccountStatementReportPage() {
     "Transaction Reference Code"
   ]}
   columnFields={{
-    'Transaction Number': 'number',
+    'Transaction Number': 'transactionNumber',
     Type: 'type',
     'Transaction Amount': 'amountMinorUnits',
     'DR/CR': 'drCr',
