@@ -1,7 +1,7 @@
 /**
  * Formatting helpers for values that cross the API boundary.
  *
- * Money always travels as an integer string in minor units. The currency scale
+ * Money always travels as an integer minor-unit string. The currency scale
  * is not assumed: the caller supplies it from the configured currency, because
  * guessing the number of decimals would misstate balances.
  */
@@ -16,7 +16,7 @@ export type MoneyFormatOptions = {
 
 export function formatMoney(minorUnits: string, options: MoneyFormatOptions): string {
   if (!INTEGER.test(minorUnits)) {
-    throw new Error('Money must be an integer string in minor units.');
+    throw new Error('Money must be an integer minor-unit string.');
   }
   if (!Number.isInteger(options.scale) || options.scale < 0 || options.scale > 4) {
     throw new Error('Money scale must be an integer between 0 and 4.');

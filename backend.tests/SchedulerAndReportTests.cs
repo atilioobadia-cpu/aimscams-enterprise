@@ -99,6 +99,15 @@ public class SchedulerAndReportTests
         var report = await service.GetAsync(instId, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), default);
         Assert.True(report.Balanced);
         Assert.Equal(500, report.TotalDebitMinorUnits);
+        var asset = Assert.Single(report.Lines, line => line.LedgerId == assetLedgerId);
+        Assert.Equal(0, asset.OpeningBalanceMinorUnits);
+        Assert.Equal(500, asset.NetMinorUnits);
+
+        var period = await service.GetAsync(instId, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), null, null, default);
+        var periodAsset = Assert.Single(period.Lines, line => line.LedgerId == assetLedgerId);
+        Assert.Equal(500, periodAsset.OpeningBalanceMinorUnits);
+        Assert.Equal(0, periodAsset.DebitMinorUnits);
+        Assert.Equal(500, periodAsset.NetMinorUnits);
 
         var report2 = await service.GetAsync(instId, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10)), default);
         Assert.True(report2.Balanced);

@@ -165,6 +165,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [bankName, setBankName] = useState('');
   const [bankAccountName, setBankAccountName] = useState('');
   const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [savedBankDestination, setSavedBankDestination] = useState<{ bankName: string; accountName: string; accountNumber: string } | null>(null);
   const [mnoProvider, setMnoProvider] = useState('');
   const [mnoWalletNumber, setMnoWalletNumber] = useState('');
 
@@ -679,7 +680,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     if (editId) {
       void uploadWizardDocument(documentFile, documentType);
     } else {
-      setLoanDocuments((prev) => [...prev, { documentType, fileName: documentFile.name, file: documentFile }]);
+      setLoanDocuments((prev) => [...prev, { documentType, fileName: documentFile.name, file: documentFile, uploadedAt: new Date().toISOString() }]);
     }
     setDocumentFile(null);
     setLoanDocType('');
@@ -860,7 +861,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setSubEconomicSector(''); setSubSubEconomicSector(''); setDescription(''); setPurpose('');
     setNomineeName(''); setNomineeGender(''); setNomineePhone(''); setNomineeEmail(''); setNomineeDateOfBirth(''); setNomineeRelation(''); setNomineeIdNumber(''); setNomineePercentage('');
-    setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber('');
+    setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber(''); setSavedBankDestination(null);
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue(''); setGuarantors([]); setAddingGuarantorType(null); setGuarantors([]); setAddingGuarantorType(null);
     setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralId(''); setCollateralDocumentFileName(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey(0); setCollaterals([]);
@@ -1422,6 +1423,27 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     </div>
                     <label><span>Account Name</span><input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} /></label>
                     <label><span>Account Number</span><input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} /></label>
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <ActionButton type="button" icon={<Save />} className="button-secondary" onClick={() => { if (bankName && bankAccountName && bankAccountNumber) setSavedBankDestination({ bankName, accountName: bankAccountName, accountNumber: bankAccountNumber }); else show('Enter bank, account name and account number first.', 'error'); }} disabled={!bankName || !bankAccountName || !bankAccountNumber}>
+                        Save
+                      </ActionButton>
+                    </div>
+                    {savedBankDestination && (
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                          <thead><tr>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Bank</th>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Account Name</th>
+                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Account Number</th>
+                          </tr></thead>
+                          <tbody><tr>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{savedBankDestination.bankName}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{savedBankDestination.accountName}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{savedBankDestination.accountNumber}</td>
+                          </tr></tbody>
+                        </table>
+                      </div>
+                    )}
                   </>
                 )}
                 {paymentDestination === 'MNO' && (
@@ -1441,8 +1463,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 </div>
                 <label><span>Document file</span><input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} /></label>
                 <div style={{ gridColumn: '1 / -1' }}>
-                  <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>
-                    {documentBusy ? 'Uploading…' : 'Add document'}
+                  <ActionButton type="button" icon={<Save />} className="button-secondary" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>
+                    {documentBusy ? 'Uploading…' : 'Save'}
                   </ActionButton>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>

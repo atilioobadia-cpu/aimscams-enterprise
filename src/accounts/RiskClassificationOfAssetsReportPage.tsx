@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function RiskClassificationOfAssetsReportPage() {
-  return <ReportPage title="Risk Classification of Assets" filters={[
+  return <ReportPage title="Risk Classification of Assets" dataEndpoint="/api/reports/risk-classification-of-assets" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No risk classification data available for the selected criteria." filters={[
     "Branch",
     "End Date",
     "Product Name",
@@ -31,6 +31,17 @@ export default function RiskClassificationOfAssetsReportPage() {
     "Interest Rate Calculation Method",
     "Performance",
     "Rescheduled Loan"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  />;
 }
 

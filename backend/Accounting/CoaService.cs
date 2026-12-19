@@ -27,10 +27,25 @@ public sealed class CoaService(EnterpriseDbContext db)
                 ledger.Name.Contains(term) || ledger.Code.Contains(term));
         }
 
-        return await query
+        var ledgers = await query
             .OrderBy(ledger => ledger.Code)
             .ThenBy(ledger => ledger.Name)
             .ToListAsync(cancellationToken);
+
+        var ledgerIds = ledgers.Select(ledger => ledger.Id).ToList();
+        var balances = await db.LedgerBalances.AsNoTracking()
+            .Where(balance => balance.InstitutionId == institutionId && ledgerIds.Contains(balance.LedgerId))
+            .ToListAsync(cancellationToken);
+        var balanceByLedger = balances.ToDictionary(balance => balance.LedgerId);
+        foreach (var ledger in ledgers)
+        {
+            if (balanceByLedger.TryGetValue(ledger.Id, out var balance))
+            {
+                ledger.DebitMinorUnits = balance.DebitMinorUnits;
+                ledger.CreditMinorUnits = balance.CreditMinorUnits;
+            }
+        }
+        return ledgers;
     }
 
     public async Task<CoaGroup?> GetGroupAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)

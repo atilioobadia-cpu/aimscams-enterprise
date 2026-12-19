@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanRepaymentReportPage() {
-  return <ReportPage title="Loan Repayment Report" filters={[
+  return <ReportPage title="Loan Repayment Report" dataEndpoint="/api/reports/loan-repayment" filterOptionsEndpoint="/api/reports/loan-filter-options" dateField="createdAt" resultMessage="No loan repayment data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -32,6 +32,18 @@ export default function LoanRepaymentReportPage() {
     "Interest Amount Repaid",
     "Charges",
     "Total Amount Repaid"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
+  />;
 }
 

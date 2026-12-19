@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, Play, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { maskEmail, maskPhone } from '../ui/mask';
 import { ActionButton } from '../ui/ActionButton';
@@ -15,6 +15,7 @@ interface ReportPageProps {
   title: string;
   filters?: string[];
   columns?: string[];
+  showTotals?: boolean;
   dataEndpoint?: string;
   columnFields?: Record<string, string>;
   filterFields?: Record<string, string>;
@@ -36,7 +37,7 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
@@ -88,8 +89,15 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     setForbidden(false);
     apiGet<unknown>(requestEndpoint, controller.signal)
       .then(async (payload) => {
-        if (!Array.isArray(payload)) throw new Error('The report data response was not a list.');
-        const rows = payload.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
+        let rows: unknown[] = [];
+        if (Array.isArray(payload)) {
+          rows = payload;
+        } else if (typeof payload === 'object' && payload !== null && Array.isArray((payload as Record<string, unknown>).lines)) {
+          rows = (payload as Record<string, unknown>).lines as unknown[];
+        } else {
+          throw new Error('The report data response was not a list.');
+        }
+        const filtered = rows.filter((item): item is ReportRecord => typeof item === 'object' && item !== null);
         const lookups = await Promise.allSettled(relatedLookups.map((lookup) => apiGet<unknown>(lookup.endpoint, controller.signal)));
         const filterPayload = filterOptionsEndpoint
           ? await apiGet<unknown>(filterOptionsEndpoint, controller.signal)
@@ -112,7 +120,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
           }
           setFilterOptions(parsed);
         }
-        setRecords(rows.map((row) => {
+        setRecords(filtered.map((row) => {
           const enriched = { ...row };
           lookups.forEach((result, index) => {
             if (result.status !== 'fulfilled' || !Array.isArray(result.value)) return;
@@ -172,7 +180,7 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
     return value === null || value === undefined ? '' : String(value);
   }
 
-  // Money crosses the API boundary as integer minor units. Group the digits for
+  // Money crosses the API boundary as integer amounts. Group the digits for
   // display; the CSV export keeps the raw value so downstream sums stay exact.
   function cellText(record: ReportRecord, column: string) {
     const field = columnFields[column] ?? '';
@@ -239,14 +247,14 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
         </ColumnVisibilityMenu>}
         <div className="loan-applications-table-wrap">
-          <table className="loan-applications-table">
+          <table className="loan-applications-table report-data-table">
             <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{cols.map((column) => visibleColumns.has(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
             <tbody>
               {loading ? <tr><td colSpan={cellCount}><LoadingState label="Loading report rows" /></td></tr>
                 : forbidden ? <tr><td colSpan={cellCount}><ForbiddenState /></td></tr>
                   : loadError ? <tr><td colSpan={cellCount}><ErrorState message={loadError} onRetry={() => setReloadToken((token) => token + 1)} /></td></tr>
-                    : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No report data is configured for this view.</td></tr>
-                      : visibleRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No rows match this report.</td></tr>
+                    : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{resultMessage || 'No report data is configured for this view.'}</td></tr>
+                      : visibleRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{resultMessage || 'No rows match this report.'}</td></tr>
                         : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
                           <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                           {cols.map((column) => {
@@ -256,9 +264,29 @@ export default function ReportPage({ title, filters = [], columns = [], dataEndp
                           })}
                         </tr>)}
             </tbody>
+            {showTotals && visibleRows.length > 0 && !loading && !forbidden && !loadError && (
+              <tfoot>
+                <tr className="report-totals-row">
+                  <td className="ui-serial-number">Total</td>
+                  {cols.map((column) => {
+                    if (!visibleColumns.has(column)) return null;
+                    const field = columnFields[column] ?? '';
+                    const isNumeric = field.toLowerCase().includes('minorunits') || field.toLowerCase().includes('amount') || field.toLowerCase().includes('debit') || field.toLowerCase().includes('credit') || field.toLowerCase().includes('balance') || field.toLowerCase().includes('net') || field.toLowerCase().includes('variance');
+                    if (isNumeric) {
+                      const total = visibleRows.reduce((sum, record) => {
+                        const val = Number(cellText(record, column).replace(/,/g, '')) || 0;
+                        return sum + val;
+                      }, 0);
+                      return <td key={column}>{total.toLocaleString()}</td>;
+                    }
+                    return <td key={column}></td>;
+                  })}
+                </tr>
+              </tfoot>
+            )}
           </table>
-          {pagination}
         </div>
+        {!hidePagination && pagination}
       </section>
     </>
   );

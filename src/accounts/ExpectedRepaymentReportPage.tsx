@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ExpectedRepaymentReportPage() {
-  return <ReportPage title="Expected Repayment Report" filters={[
+  return <ReportPage title="Expected Repayment Report" dataEndpoint="/api/reports/expected-repayment" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No expected repayment data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -25,6 +25,18 @@ export default function ExpectedRepaymentReportPage() {
     "Interest Due",
     "Penalty Due",
     "Total Due"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
+  />;
 }
 

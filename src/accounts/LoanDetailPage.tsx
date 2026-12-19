@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -183,6 +183,7 @@ type AuditEventRow = {
   occurredAt?: string;
   actorUserId?: string;
   targetUserId?: string;
+  actorName?: string;
   description?: string;
   details?: string;
   changes?: string;
@@ -230,7 +231,7 @@ function localDate(): string {
 }
 
 function formatDate(value: string | null | undefined): string {
-  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB') : 'â€”';
+  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB') : '—';
 }
 
 function formatAmount(value: number | null | undefined): string {
@@ -297,6 +298,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [noticeError, setNoticeError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
   const [loanTransactionType, setLoanTransactionType] = useState<string | null>(null);
+  const [disbursementPending, setDisbursementPending] = useState(false);
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
   const [client, setClient] = useState<ClientRow | null>(null);
   const [application, setApplication] = useState<LoanApplicationRow | null>(null);
@@ -775,7 +777,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
               <div style={{ display: 'flex', gap: 'var(--space-2)', flexShrink: 0, flexWrap: 'wrap' }}>
                 {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('APPROVED'); }}>Approve</button>}
                 {can('loans.edit') && loan.status === 'NEW' && <button type='button' className='button-secondary' onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</button>}
-                {can('transactions.create') && ['NEW', 'APPROVED'].includes(loan.status) && loan.disbursedPrincipalMinorUnits === 0 && <button type='button' className='button-secondary' onClick={() => setLoanTransactionType('Disburse Loan')}>Disburse loan</button>}
+                {can('transactions.create') && ['NEW', 'APPROVED'].includes(loan.status) && loan.disbursedPrincipalMinorUnits === 0 && !disbursementPending && <button type='button' className='button-secondary' onClick={() => setLoanTransactionType('Disburse Loan')}>Disburse loan</button>}
                 {can('transactions.create') && ['ACTIVE', 'DISBURSED', 'DELINQUENT'].includes(loan.status) && <button type='button' className='button-secondary' onClick={() => setLoanTransactionType('Loan Repayment')}>Record repayment</button>}
                   {can('loans.edit') && loan.status === 'ACTIVE' && <button type='button' className='button-secondary' onClick={() => { close(); navigate('/account/write-off'); }}>Write off</button>}
                 {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
@@ -1067,7 +1069,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                             <td>{item.sequence}</td>
                             <td>{isPaid ? 'Paid' : 'Pending'}</td>
                             <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
-                            <td>{isPaid ? formatDate(`${item.dueDate}T00:00:00`) : 'â€”'}</td>
+                            <td>{isPaid ? formatDate(`${item.dueDate}T00:00:00`) : '—'}</td>
                             <td>{money(item.principalDueMinorUnits)}</td>
                             <td>{money(item.interestDueMinorUnits)}</td>
                             <td>{money(item.principalDueMinorUnits + item.interestDueMinorUnits)}</td>
@@ -1174,17 +1176,13 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
               {guarantors.length === 0 ? <p className="loan-detail-empty">No data available.</p> : (
                 <div className="loan-applications-table-wrap">
                   <table className="loan-applications-table">
-                    <thead><tr><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">Guarantor type</th><th scope="col">Account number</th><th scope="col">Account type</th><th scope="col">Account name</th><th scope="col">Percentage</th><th scope="col">Blocked funds</th><th scope="col">Action</th></tr></thead>
+                    <thead><tr><th scope="col">Member name</th><th scope="col">Member ID</th><th scope="col">Guarantor type</th><th scope="col">Blocked funds</th><th scope="col">Action</th></tr></thead>
                     <tbody>
                       {guarantors.map((g) => (
                         <tr key={g.id}>
                           <td>{g.guarantorName || g.guarantorClientId}</td>
                           <td>{g.guarantorClientId}</td>
                           <td>Guarantor</td>
-                          <td>N/A</td>
-                          <td>N/A</td>
-                          <td>N/A</td>
-                          <td>N/A</td>
                           <td>{money(g.guaranteedAmountMinorUnits)}</td>
                            <td><button type='button' onClick={() => { setGuarantorAmendTarget(g.id); setGuarantorAmendAmount(String(g.guaranteedAmountMinorUnits)); setGuarantorAmendError(null); setGuarantorAmendOpen(true); }}>Amend</button> <button type='button' onClick={() => { void apiSend('DELETE', `/api/access/loan-accounts/${loan.id}/guarantors/${g.id}`, null).then(() => { fetch(`/api/access/loan-accounts/${loan.id}/guarantors`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).then((d) => { if (Array.isArray(d)) setGuarantors(d); }); }); }}>Release</button></td>
                         </tr>
@@ -1287,7 +1285,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                             <tr key={e.id}>
                               <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
                                <td>{e.action || 'N/A'}</td>
-                               <td>{e.targetUserId || 'N/A'}</td>
+                               <td>{e.actorName || e.targetUserId || 'N/A'}</td>
                                <td>{e.outcome || e.entityType || 'N/A'}{e.entityId ? ` (${e.entityId})` : ''}</td>
                             </tr>
                           ))}
@@ -1331,6 +1329,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           onClose={() => setLoanTransactionType(null)}
           onPosted={() => {
             setLoanTransactionType(null);
+            if (loanTransactionType === 'Disburse Loan') setDisbursementPending(true);
             void load();
           }}
         />

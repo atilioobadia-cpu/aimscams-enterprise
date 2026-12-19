@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function DeferredInterestReportPage() {
-  return <ReportPage title="Deferred Interest Report" filters={[
+  return <ReportPage title="Deferred Interest Report" dataEndpoint="/api/reports/deferred-interest" filterOptionsEndpoint="/api/reports/deferred-interest/options" resultMessage="No Deferred Interest Report data found." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -37,6 +37,26 @@ export default function DeferredInterestReportPage() {
     "Total Outstanding Principal Amount",
     "Total Outstanding Interest Amount",
     "Total Outstanding Charges"
-  ]} />;
+  ]}
+  columnFields={{
+      'Loan Number': 'loanNumber',
+      'Account Number': 'accountNumber',
+      'Client Name': 'clientName',
+      'Branch': 'branch',
+      'Loan Product': 'loanProduct',
+      'Principal Amount': 'principalAmountMinorUnits',
+      'Interest Amount': 'interestAmountMinorUnits',
+      'Charges': 'chargesMinorUnits',
+      'Total Repaid Principal Amount': 'totalRepaidPrincipalMinorUnits',
+      'Total Repaid Interest Amount': 'totalRepaidInterestMinorUnits',
+      'Accrued Interest Amount': 'accruedInterestMinorUnits',
+      'OutStanding Accrued Interest Amount': 'outstandingAccruedInterestMinorUnits',
+      'Deferred Interest Amount': 'deferredInterestMinorUnits',
+      'Total Outstanding Principal Amount': 'totalOutstandingPrincipalMinorUnits',
+      'Total Outstanding Interest Amount': 'totalOutstandingInterestMinorUnits',
+      'Total Outstanding Charges': 'totalOutstandingChargesMinorUnits',
+    }}
+    filterFields={{ 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId', Branch: 'branchId', Group: 'groupId', Region: 'region' }}
+  />;
 }
 

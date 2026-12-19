@@ -33,6 +33,11 @@ public sealed class FinancialTransaction
     public long TaxMinorUnits { get; set; }
     public string Reference { get; set; } = "";
     public string Narration { get; set; } = "";
+    /// <summary>
+    /// Origin channel for the transaction (e.g. "Teller", "Cash", "Bank Transfer", "Mobile Money").
+    /// Empty when not specified; the Ledger Statement narration omits it in that case.
+    /// </summary>
+    public string Channel { get; set; } = "";
     public DateOnly ValueDate { get; set; }
     public string SourceReference { get; set; } = "";
     public string IdempotencyKey { get; set; } = "";
@@ -202,7 +207,8 @@ public sealed record CreateTransactionRequest(
     string IdempotencyKey,
     IReadOnlyList<PostingLineInput> Lines,
     LoanPostingInput? LoanPosting = null,
-    Guid? SavingsAccountId = null);
+    Guid? SavingsAccountId = null,
+    string Channel = "");
 
 public sealed record TransactionResult(
     FinancialTransaction? Transaction,
@@ -257,9 +263,11 @@ public sealed record TransactionView(
     Guid? ReversalOfId,
     Guid? ReversedById,
     DateTimeOffset CreatedAt,
-    long? LoanSuspendedInterestMinorUnits = null)
+    long? LoanSuspendedInterestMinorUnits = null,
+    string? MakerName = null,
+    string? CheckerName = null)
 {
-    public static TransactionView From(FinancialTransaction transaction) => new(
+    public static TransactionView From(FinancialTransaction transaction, string? makerName = null, string? checkerName = null) => new(
         transaction.Id, transaction.InstitutionId, transaction.BranchId, transaction.Number,
         transaction.Type, transaction.Category, transaction.Status, transaction.AmountMinorUnits,
         transaction.LoanAccountId, transaction.LoanOperation, transaction.LoanPrincipalMinorUnits,
@@ -268,11 +276,12 @@ public sealed record TransactionView(
         transaction.Currency, transaction.FeeMinorUnits, transaction.TaxMinorUnits, transaction.Reference,
         transaction.Narration, transaction.ValueDate.ToString("yyyy-MM-dd"), transaction.SourceReference,
         transaction.MakerUserId, transaction.CheckerUserId, transaction.PostedAt, transaction.ReversalOfId,
-        transaction.ReversedById, transaction.CreatedAt, transaction.LoanSuspendedInterestMinorUnits);
+        transaction.ReversedById, transaction.CreatedAt, transaction.LoanSuspendedInterestMinorUnits, makerName, checkerName);
 }
 
 public sealed record JournalLineView(
     Guid Id,
+    Guid TransactionId,
     string EntryNumber,
     string TransactionNumber,
     string TransactionType,
@@ -282,7 +291,37 @@ public sealed record JournalLineView(
     long DebitMinorUnits,
     long CreditMinorUnits,
     string? Component,
-    string Memo);
+    string Memo,
+    string TransactionNarration,
+    string TransactionCategory);
+
+public sealed record LedgerStatementEntryLineView(
+    string LedgerCode,
+    string LedgerName,
+    long DebitMinorUnits,
+    long CreditMinorUnits);
+
+public sealed record LedgerStatementEntryView(
+    string EntryNumber,
+    Guid TransactionId,
+    string TransactionNumber,
+    string TransactionType,
+    DateOnly PostingDate,
+    string LedgerLabel,
+    IReadOnlyList<LedgerStatementEntryLineView> Lines,
+    long DebitMinorUnits,
+    long CreditMinorUnits,
+    long NetMinorUnits,
+    long BalanceMinorUnits,
+    string TransactionNarration,
+    string TransactionCategory,
+    string Channel);
+
+public sealed record LedgerStatementView(
+    long OpeningBalanceMinorUnits,
+    long ClosingBalanceMinorUnits,
+    IReadOnlyList<string> EntryTypes,
+    IReadOnlyList<LedgerStatementEntryView> Entries);
 
 public sealed record LedgerBalanceView(
     Guid LedgerId,

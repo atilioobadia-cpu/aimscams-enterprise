@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanDisbursementReportPage() {
-  return <ReportPage title="Loan Disbursement Report" filters={[
+  return <ReportPage title="Loan Disbursement Report" dataEndpoint="/api/reports/loan-disbursement" filterOptionsEndpoint="/api/reports/loan-filter-options" dateField="createdAt" resultMessage="No loan disbursement data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

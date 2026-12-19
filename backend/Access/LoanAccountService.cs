@@ -5,7 +5,7 @@ using Aimscams.Enterprise.Api.Auditing;
 
 namespace Aimscams.Enterprise.Api.Access;
 
-public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider clock)
+public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider clock, NumberSequenceService sequences)
 {
     public async Task<(LoanAccount? Account, string? Error)> CreateFromApprovedApplicationAsync(
         Guid institutionId, Guid applicationId, Guid actorUserId, CancellationToken cancellationToken)
@@ -59,13 +59,14 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             return (null, "The application grace terms must match the saved loan product.");
 
         var now = DateTimeOffset.UtcNow;
+        var accountNumber = await sequences.NextLoanAccountNumberAsync(institutionId, null, cancellationToken);
         var account = new LoanAccount
         {
             Id = Guid.NewGuid(),
             InstitutionId = institutionId,
             LoanApplicationId = application.Id,
             BranchId = client.BranchId,
-            AccountNumber = $"LN-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}",
+            AccountNumber = accountNumber,
             ClientId = client.Id,
             MemberName = client.FullName,
             ProductId = product.Id,
@@ -141,6 +142,34 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
         }
 
         db.LoanAccounts.Add(account);
+
+        // Copy guarantors from the approved application so they appear on the loan account.
+        var applicationGuarantors = await db.LoanApplicationGuarantors
+            .AsNoTracking()
+            .Where(g => g.ApplicationId == application.Id && g.InstitutionId == institutionId)
+            .ToListAsync(cancellationToken);
+        foreach (var ag in applicationGuarantors)
+        {
+            if (!Guid.TryParse(ag.MemberId, out var guarantorClientId)) continue;
+            long amountMinorUnits;
+            if (ag.BlockedFundAmount > 0)
+                amountMinorUnits = (long)(ag.BlockedFundAmount * 100m);
+            else if (ag.Percentage > 0)
+                amountMinorUnits = (long)(application.PrincipalAmount * ag.Percentage / 100m * 100m);
+            else
+                amountMinorUnits = 0;
+            if (amountMinorUnits <= 0) amountMinorUnits = 1;
+            db.LoanGuarantors.Add(new LoanGuarantor
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = institutionId,
+                LoanAccountId = account.Id,
+                GuarantorClientId = guarantorClientId,
+                GuaranteedAmountMinorUnits = amountMinorUnits,
+                CreatedAt = now
+            });
+        }
+
         db.AuditEvents.Add(AuditEvent.Record(
             institutionId, actorUserId, "loan-account-created-from-approved-application", "success", "loan-account-service",
             now, "LoanAccount", account.Id.ToString(), application.Id.ToString()));

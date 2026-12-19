@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function FeesIncomeReportPage() {
-  return <ReportPage title="Fees Income Report" filters={[
+  return <ReportPage title="Fees Income Report" dataEndpoint="/api/reports/transaction?feeOnly=true" resultMessage="No fees income data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -27,6 +27,19 @@ export default function FeesIncomeReportPage() {
     "Cheque Number",
     "Receipt Number",
     "Transaction Reference Code"
-  ]} />;
+  ]} 
+  columnFields={{
+    'Client Name': 'clientName',
+    Branch: 'branch',
+    'Loan Officer': 'loanOfficer',
+    'Fee Name': 'origin',
+    'Fee Amount': 'amountMinorUnits',
+    Type: 'type',
+    'Payment Date': 'transactionDate',
+    'Region Name': 'region',
+    'Transaction Reference Code': 'transactionReferenceCode',
+  }}
+  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  />;
 }
 

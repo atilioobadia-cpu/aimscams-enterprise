@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function SummarizedPortfolioAtRiskReportPage() {
-  return <ReportPage title="Summarized Portfolio At Risk Report" filters={[
+  return <ReportPage title="Summarized Portfolio At Risk Report" dataEndpoint="/api/reports/summarized-portfolio-at-risk" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No portfolio at risk data available for the selected criteria." filters={[
     "End Date",
     "Branch",
     "Region",
@@ -29,6 +29,17 @@ export default function SummarizedPortfolioAtRiskReportPage() {
     "Total Outstanding",
     "Total Overdue",
     "Portfolio at Risk %"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  />;
 }
 

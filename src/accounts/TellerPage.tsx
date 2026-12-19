@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+﻿import { useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowDownToLine,
   ArrowLeftRight,
@@ -48,11 +48,11 @@ import '../accounts/teller.css';
 import './transaction-workflow.css';
 
 const historyColumns = [
-  'Transaction number', 'Value date', 'Type', 'Amount (TZS minor units)',
+  'Transaction number', 'Value date', 'Type', 'Amount (TZS)',
   'Status', 'Reference', 'Source reference', 'Narration', 'Actions',
 ] as const;
 const requestColumns = [
-  'Created', 'Transaction number', 'Type', 'Amount (TZS minor units)',
+  'Created', 'Transaction number', 'Type', 'Amount (TZS)',
   'Status', 'Requester', 'Actions',
 ] as const;
 
@@ -179,7 +179,7 @@ export default function TellerPage() {
       case 'Transaction number': return row.number;
       case 'Value date': return row.valueDate || '—';
       case 'Type': return row.type;
-      case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
+      case 'Amount (TZS)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
       case 'Reference': return row.reference || '—';
       case 'Source reference': return row.sourceReference || '—';
@@ -194,7 +194,7 @@ export default function TellerPage() {
       case 'Created': return formatDateTime(row.createdAt);
       case 'Transaction number': return row.number;
       case 'Type': return row.type;
-      case 'Amount (TZS minor units)': return formatMinorUnits(row.amountMinorUnits);
+      case 'Amount (TZS)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
       case 'Requester': return row.makerUserId || '—';
       case 'Actions': return <RowActionsMenu ariaLabel={`Request actions for ${row.number}`} items={actionItems(row)} />;

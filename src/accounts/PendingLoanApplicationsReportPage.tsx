@@ -6,7 +6,7 @@ const isPendingApplication = (record: Record<string, unknown>) =>
 export default function PendingLoanApplicationsReportPage() {
   return <ReportPage
     title="Pending Loan Applications"
-    dataEndpoint="/api/access/loan-applications"
+    dataEndpoint="/api/access/loan-applications" filterOptionsEndpoint="/api/reports/loan-filter-options"
     recordPredicate={isPendingApplication}
     filters={["Application status", "Application stage", "Product name", "Submit", "Clear"]}
     columns={[

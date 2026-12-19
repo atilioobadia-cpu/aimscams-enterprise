@@ -170,6 +170,11 @@ const childRoutes: readonly { pattern: string; route: AppRoute; navPath?: string
     route: { path: '/accounting/reports/NotesOfAccount', label: 'Notes of Account', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
   },
   {
+    pattern: '/accounting/reports/GroupLedgerStatement',
+    navPath: '/accounting/reports',
+    route: { path: '/accounting/reports/GroupLedgerStatement', label: 'Group Ledger Statement', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
+  },
+  {
     pattern: '/accounting/reports/CashFlowStatement',
     navPath: '/accounting/reports',
     route: { path: '/accounting/reports/CashFlowStatement', label: 'Cash Flow Statement', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },

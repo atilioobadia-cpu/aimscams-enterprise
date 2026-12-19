@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function AccruedInterestReportPage() {
-  return <ReportPage title="Accrued Interest Report" filters={[
+  return <ReportPage title="Accrued Interest Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No accrued interest data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -34,6 +34,19 @@ export default function AccruedInterestReportPage() {
     "Outstanding Accrued Interest Amount",
     "Outstanding Principal Amount",
     "Outstanding Interest Amount"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    'Principal Amount': 'disbursedPrincipalMinorUnits',
+    'Accrued Interest Amount': 'accruedInterestMinorUnits',
+    'Total Repaid Principal Amount': 'repaidPrincipalMinorUnits',
+    'Outstanding Accrued Interest Amount': 'suspendedInterestMinorUnits',
+    'Outstanding Principal Amount': 'balance',
+  }}
+  filterFields={{ Branch: 'branchId', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
+  filterOptionsEndpoint="/api/reports/loan-filter-options"
+  />;
 }
 

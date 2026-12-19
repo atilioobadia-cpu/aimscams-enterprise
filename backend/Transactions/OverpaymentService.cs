@@ -108,7 +108,7 @@ public sealed class OverpaymentRefundWorkflowService(
             [
                 new PostingLineInput(overpaymentLedgers[0].Id, record.AmountMinorUnits, 0, "Overpayment"),
                 new PostingLineInput(selectedCashLedgerId, 0, record.AmountMinorUnits, "Cash")
-            ]);
+            ], null, null, TransactionChannelResolver.Refund);
         var created = await transactions.CreateAsync(scope, branchId, request, cancellationToken);
         if (created.Transaction is null)
             return (false, created.Error ?? "Refund transaction could not be created.", null);

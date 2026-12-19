@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function PortfolioRiskReportPage() {
-  return <ReportPage title="Portfolio Risk Report" filters={[
+  return <ReportPage title="Portfolio Risk Report" dataEndpoint="/api/reports/portfolio-risk" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No portfolio risk data available for the selected criteria." filters={[
     "End Date",
     "Branch",
     "Group",
@@ -29,6 +29,17 @@ export default function PortfolioRiskReportPage() {
     "Arrears Rate(%)",
     "Risk(%)",
     "Last Repayment Amount"
-  ]} />;
+  ]}
+  columnFields={{
+    'Account Number': 'accountNumber',
+    'Client Name': 'memberName',
+    'Loan Product': 'productName',
+    Status: 'status',
+    'Loan Amount': 'loanAmount',
+    'Outstanding balance': 'balance',
+    'Overdue days': 'overdueDays',
+    'Created date': 'createdAt',
+  }}
+  />;
 }
 

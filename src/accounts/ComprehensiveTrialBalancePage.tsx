@@ -1,4 +1,4 @@
-import ReportPage from './ReportPage';
+import TrialBalanceReportPage from './TrialBalanceReportPage';
 export default function ComprehensiveTrialBalancePage() {
-  return <ReportPage title="Comprehensive Trial Balance" />;
+  return <TrialBalanceReportPage variant="comprehensive" />;
 }

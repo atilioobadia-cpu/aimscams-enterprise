@@ -52,6 +52,30 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        // Resolve channel server-side. Never trust a client-supplied value.
+        // Priority: validated input channel (workflow-supplied) > cash/bank
+        // account mapping > empty (unknown origin).
+        var resolvedChannel = TransactionChannelResolver.Validate(request.Channel);
+        if (string.IsNullOrWhiteSpace(resolvedChannel))
+        {
+            // Derive from cash/bank account mappings in the journal lines.
+            var requestLedgerIds = request.Lines.Select(line => line.LedgerId).Distinct().ToList();
+            var accountChannels = await db.CoaLedgers.AsNoTracking()
+                .Where(ledger => ledger.InstitutionId == institutionId && requestLedgerIds.Contains(ledger.Id))
+                .Join(db.CashBankAccounts.AsNoTracking().Where(a => a.InstitutionId == institutionId),
+                    ledger => ledger.BankCashAccountId, account => account.Id,
+                    (ledger, account) => account.Channel != "" ? account.Channel : account.Type)
+                .ToListAsync(cancellationToken);
+            var firstChannel = accountChannels.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c));
+            if (!string.IsNullOrWhiteSpace(firstChannel))
+            {
+                var validated = TransactionChannelResolver.Validate(firstChannel);
+                resolvedChannel = !string.IsNullOrWhiteSpace(validated)
+                    ? validated
+                    : TransactionChannelResolver.ResolveFromAccount(firstChannel, firstChannel);
+            }
+        }
+
 
         var fingerprint = Fingerprint(request);
         var existing = await db.FinancialTransactions.AsNoTracking()
@@ -125,6 +149,7 @@ public sealed class TransactionPostingService(
             TaxMinorUnits = request.TaxMinorUnits,
             Reference = request.Reference.Trim(),
             Narration = request.Narration.Trim(),
+            Channel = resolvedChannel,
             ValueDate = valueDate,
             SourceReference = request.SourceReference.Trim(),
             IdempotencyKey = request.IdempotencyKey.Trim(),
@@ -586,6 +611,7 @@ public sealed class TransactionPostingService(
             TaxMinorUnits = original.TaxMinorUnits,
             Reference = $"Reversal of {original.Number}",
             Narration = reason.Trim(),
+             Channel = original.Channel,
             ValueDate = DateOnly.FromDateTime(now.UtcDateTime),
             SourceReference = $"reversal:{original.Id}:{idempotencyKey.Trim()}",
             IdempotencyKey = idempotencyKey.Trim(),
@@ -667,7 +693,15 @@ public sealed class TransactionPostingService(
             .Skip(Math.Max(skip, 0))
             .Take(Math.Clamp(take, 1, 500))
             .ToListAsync(cancellationToken);
-        return rows.Select(TransactionView.From).ToList();
+        var makerIds = rows.Select(r => r.MakerUserId).Distinct().ToList();
+        var checkerIds = rows.Where(r => r.CheckerUserId.HasValue).Select(r => r.CheckerUserId!.Value).Distinct().ToList();
+        var allIds = makerIds.Union(checkerIds).ToList();
+        var userNames = await db.Users.AsNoTracking()
+            .Where(u => allIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName ?? u.Email ?? u.UserName ?? u.Id.ToString(), cancellationToken);
+        return rows.Select(r => TransactionView.From(r,
+            userNames.TryGetValue(r.MakerUserId, out var mName) ? mName : null,
+            r.CheckerUserId.HasValue && userNames.TryGetValue(r.CheckerUserId.Value, out var cName) ? cName : null)).ToList();
     }
 
     public async Task<IReadOnlyList<JournalLineView>> GetJournalLinesAsync(
@@ -691,9 +725,204 @@ public sealed class TransactionPostingService(
             .Take(Math.Clamp(take, 1, 1000))
             .ToListAsync(cancellationToken);
         return rows.Select(row => new JournalLineView(
-            row.line.Id, row.entry.Number, row.transaction.Number, row.transaction.Type,
+            row.line.Id, row.transaction.Id, row.entry.Number, row.transaction.Number, row.transaction.Type,
             row.entry.PostingDate, row.line.LedgerCode, row.line.LedgerName,
-            row.line.DebitMinorUnits, row.line.CreditMinorUnits, row.line.Component, row.line.Memo)).ToList();
+            row.line.DebitMinorUnits, row.line.CreditMinorUnits, row.line.Component, row.line.Memo,
+            row.transaction.Narration, row.transaction.Category)).ToList();
+    }
+
+    public async Task<LedgerStatementView> GetLedgerStatementAsync(
+        BranchScope scope, Guid? ledgerId, Guid? transactionId, string? groupCode, DateOnly? from, DateOnly? to,
+        DateOnly? postingDate, string? entryType, DateOnly? asOf, int take, CancellationToken cancellationToken)
+    {
+        var institutionId = scope.InstitutionId;
+        var effectiveFrom = asOf.HasValue ? null : from;
+        var effectiveTo = asOf.HasValue ? asOf : to;
+
+        long configuredOpening = 0;
+        if (ledgerId.HasValue)
+        {
+            var ledger = await db.CoaLedgers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == ledgerId.Value && item.InstitutionId == institutionId, cancellationToken);
+            var amount = ledger?.OpeningBalanceMinorUnits ?? 0;
+            configuredOpening = string.Equals(ledger?.OpeningBalanceDc, "Credit", StringComparison.OrdinalIgnoreCase)
+                ? -amount : amount;
+        }
+
+        long opening = configuredOpening;
+        if (ledgerId.HasValue && effectiveFrom.HasValue && !asOf.HasValue)
+        {
+            var priorNet = await (from line in db.JournalLines.AsNoTracking()
+                                  join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                  join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                                  where line.InstitutionId == institutionId &&
+                                        line.LedgerId == ledgerId.Value &&
+                                        (scope.InstitutionWide ||
+                                         (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value))) &&
+                                        entry.PostingDate < effectiveFrom.Value
+                                  select (long?)(line.DebitMinorUnits - line.CreditMinorUnits))
+                .SumAsync(cancellationToken) ?? 0;
+            opening += priorNet;
+        }
+
+        var baseQuery = from line in db.JournalLines.AsNoTracking()
+                        join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                        join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                        where line.InstitutionId == institutionId &&
+                              (scope.InstitutionWide ||
+                               (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
+                        select new { line, entry, transaction };
+         if (ledgerId.HasValue) baseQuery = baseQuery.Where(row => row.line.LedgerId == ledgerId.Value);
+         if (!string.IsNullOrWhiteSpace(groupCode))
+         {
+             var groupLedgerIds = await db.CoaLedgers.AsNoTracking()
+                 .Where(ledger => ledger.InstitutionId == institutionId)
+                 .Join(db.CoaGroups.AsNoTracking(), ledger => ledger.GroupId, group => group.Id, (ledger, group) => new { ledger.Id, group.Code })
+                 .Where(item => item.Code == groupCode)
+                 .Select(item => item.Id)
+                 .ToListAsync(cancellationToken);
+             baseQuery = baseQuery.Where(row => groupLedgerIds.Contains(row.line.LedgerId));
+         }
+
+        var entryTypes = await baseQuery
+            .Select(row => row.transaction.Type)
+            .Distinct()
+            .OrderBy(type => type)
+            .ToListAsync(cancellationToken);
+
+        var filteredQuery = string.IsNullOrWhiteSpace(entryType)
+            ? baseQuery
+            : baseQuery.Where(row => row.transaction.Type == entryType);
+
+        var rows = await filteredQuery
+            .OrderByDescending(row => row.entry.CreatedAt)
+            .ThenBy(row => row.line.LineNo)
+            .Take(Math.Clamp(take, 1, 10000))
+            .ToListAsync(cancellationToken);
+
+        var grouped = new Dictionary<string, (DateOnly PostingDate, string EntryNumber, Guid TransactionId, string TransactionNumber, string TransactionType, Dictionary<string, string> Ledgers, List<LedgerStatementEntryLineView> Lines, long Debit, long Credit, string Narration, string Category, string Channel)>();
+        foreach (var row in rows)
+        {
+            var key = $"{row.transaction.Id}:{row.entry.Number}";
+            if (!grouped.TryGetValue(key, out var entry))
+            {
+                entry = (row.entry.PostingDate, row.entry.Number, row.transaction.Id, row.transaction.Number,
+                    row.transaction.Type, new Dictionary<string, string>(), new List<LedgerStatementEntryLineView>(), 0, 0,
+                    row.transaction.Narration, row.transaction.Category, row.transaction.Channel ?? "");
+            }
+            entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
+            entry.Debit += row.line.DebitMinorUnits;
+            entry.Credit += row.line.CreditMinorUnits;
+            grouped[key] = entry;
+        }
+
+        // Fetch ALL journal lines for the included transactions so the Ledger column
+        // shows the full double-entry breakdown (Wakandi-style), not just the filtered leg.
+        var transactionIds = grouped.Values.Select(item => item.TransactionId).Distinct().ToList();
+        var allLines = await (from line in db.JournalLines.AsNoTracking()
+                              join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                              join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                              where line.InstitutionId == institutionId &&
+                                    transactionIds.Contains(transaction.Id) &&
+                                    (scope.InstitutionWide ||
+                                     (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
+                              select new { line, entry, transaction })
+            .OrderBy(item => item.entry.CreatedAt)
+            .ThenBy(item => item.line.LineNo)
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in allLines)
+        {
+            var key = $"{row.transaction.Id}:{row.entry.Number}";
+            if (grouped.TryGetValue(key, out var entry))
+            {
+                if (!entry.Ledgers.ContainsKey(row.line.LedgerCode))
+                    entry.Ledgers[row.line.LedgerCode] = row.line.LedgerName;
+                entry.Lines.Add(new LedgerStatementEntryLineView(row.line.LedgerCode, row.line.LedgerName, row.line.DebitMinorUnits, row.line.CreditMinorUnits));
+                grouped[key] = entry;
+            }
+        }
+
+        // Enrich narration with client name/account number where available (loan transactions).
+        var transactionInfoById = await db.FinancialTransactions.AsNoTracking()
+            .Where(item => transactionIds.Contains(item.Id))
+            .Select(item => new { item.Id, item.LoanAccountId, item.Channel })
+            .ToDictionaryAsync(item => item.Id, item => (item.LoanAccountId, item.Channel), cancellationToken);
+        var loanAccountIds = transactionInfoById.Values.Where(item => item.LoanAccountId.HasValue).Select(item => item.LoanAccountId!.Value).Distinct().ToList();
+        var loanAccounts = loanAccountIds.Count == 0
+            ? new Dictionary<Guid, LoanAccount>()
+            : await db.LoanAccounts.AsNoTracking()
+                .Where(item => loanAccountIds.Contains(item.Id))
+                .ToDictionaryAsync(item => item.Id, cancellationToken);
+
+        foreach (var key in grouped.Keys.ToList())
+        {
+            var entry = grouped[key];
+            var loanId = transactionInfoById.TryGetValue(entry.TransactionId, out var info) ? info.LoanAccountId : null;
+            var channel = transactionInfoById.TryGetValue(entry.TransactionId, out var info2) ? info2.Channel : null;
+            string typeLabel = entry.TransactionType switch
+            {
+                "Disburse Loan" => "Disbursement",
+                "Loan Repayment" => "Repayment",
+                "Reversal" => "Reversal",
+                "Loan Recovery" => "Recovery",
+                "Loan Write Off" => "Write Off",
+                "Loan Provision" => "Provision",
+                "Invoice Issue" => "Invoice",
+                _ => entry.TransactionType.Replace("_", " "),
+            };
+            string narration;
+            if (loanId.HasValue && loanAccounts.TryGetValue(loanId.Value, out var loanAccount))
+            {
+                var parts = new List<string> { $"[{loanAccount.MemberName}] [{loanAccount.AccountNumber}]" };
+                if (!string.IsNullOrWhiteSpace(channel))
+                    parts.Add(channel);
+                parts.Add(typeLabel);
+                narration = string.Join(" - ", parts);
+            }
+            else if (!string.IsNullOrWhiteSpace(entry.Narration))
+            {
+                narration = entry.Narration;
+            }
+            else
+            {
+                narration = typeLabel;
+            }
+            grouped[key] = (entry.PostingDate, entry.EntryNumber, entry.TransactionId, entry.TransactionNumber,
+                entry.TransactionType, entry.Ledgers, entry.Lines, entry.Debit, entry.Credit, narration, entry.Category, entry.Channel);
+        }
+
+        var ordered = grouped.Values
+            .OrderBy(entry => entry.PostingDate)
+            .ThenBy(entry => entry.EntryNumber)
+            .ToList();
+
+        long running = opening;
+        var entries = new List<LedgerStatementEntryView>(ordered.Count);
+        foreach (var entry in ordered)
+        {
+            var net = entry.Debit - entry.Credit;
+            running += net;
+            var ledgerLabel = string.Join(", ", entry.Ledgers.Select(item => $"{item.Key} {item.Value}"));
+            entries.Add(new LedgerStatementEntryView(
+                entry.EntryNumber,
+                entry.TransactionId,
+                entry.TransactionNumber,
+                entry.TransactionType,
+                entry.PostingDate,
+                ledgerLabel,
+                entry.Lines,
+                entry.Debit,
+                entry.Credit,
+                net,
+                running,
+                entry.Narration,
+                entry.Category,
+                entry.Channel));
+        }
+
+        var closing = ordered.Count == 0 ? opening : running;
+        return new LedgerStatementView(opening, closing, entryTypes, entries);
     }
 
     public async Task<IReadOnlyList<LedgerBalanceView>> GetReconciliationAsync(
@@ -1848,13 +2077,26 @@ public sealed class TransactionPostingService(
     {
         var count = await db.FinancialTransactions.CountAsync(
             transaction => transaction.InstitutionId == institutionId, cancellationToken);
-        return $"TXN-{(count + 1):D6}";
+        return $"{(count + 1):D6}";
     }
 
     private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
     {
-        var count = await db.JournalEntries.CountAsync(entry => entry.InstitutionId == institutionId, cancellationToken);
-        return $"JE-{(count + 1):D6}";
+        // Serialize concurrent requests and derive the next sequence from the
+        // highest existing 14-digit number so we never reuse or skip a value.
+        if (db.Database.IsRelational())
+            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(424242)", cancellationToken);
+        var numbers = await db.JournalEntries.AsNoTracking()
+            .Where(entry => entry.InstitutionId == institutionId && entry.Number.StartsWith("309532"))
+            .Select(entry => entry.Number)
+            .ToListAsync(cancellationToken);
+        var maxSeq = 0;
+        foreach (var number in numbers)
+        {
+            if (number.Length == 14 && int.TryParse(number.Substring(6), out var seq) && seq > maxSeq)
+                maxSeq = seq;
+        }
+        return $"309532{(maxSeq + 1):D8}";
     }
 
     private static string Fingerprint(CreateTransactionRequest request)

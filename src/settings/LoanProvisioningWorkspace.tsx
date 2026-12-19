@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { Edit, Plus, Save, X } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
@@ -43,8 +43,8 @@ const columns = [
   'Account number', 'Member name', 'Product', 'Schedule', 'Regulatory applicability',
   'Regulatory days past due', 'Classification', 'Minimum provision rate (%)',
   'Non-accrual threshold reached', 'Interest suspense status',
-  'Scheduled principal outstanding (minor units)', 'Provision amount status',
-  'Posted provision balance (minor units)',
+  'Scheduled principal outstanding ()', 'Provision amount status',
+  'Posted provision balance ()',
   'More than one year delinquent', 'Write-off action status', 'Recovery action status',
 ];
 const columnFields = {
@@ -54,9 +54,9 @@ const columnFields = {
   'Minimum provision rate (%)': 'minimumProvisionPercent',
   'Non-accrual threshold reached': 'nonAccrualThresholdReached',
   'Interest suspense status': 'interestSuspenseActionStatus',
-  'Scheduled principal outstanding (minor units)': 'scheduledPrincipalOutstandingMinorUnits',
+  'Scheduled principal outstanding ()': 'scheduledPrincipalOutstandingMinorUnits',
   'Provision amount status': 'provisionAmountStatus', 'More than one year delinquent': 'writeOffAgeConditionReached',
-  'Posted provision balance (minor units)': 'provisionAmountMinorUnits',
+  'Posted provision balance ()': 'provisionAmountMinorUnits',
   'Write-off action status': 'writeOffActionStatus', 'Recovery action status': 'recoveryActionStatus',
 };
 

@@ -12,6 +12,8 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
     public const string ReferencePrefix = "13";
     public const string SavingsAccountPrefix = "90000";
     public const string SavingsProductPrefix = "9200";
+    public const string LoanAccountPrefix = "509532";
+    public const int LoanAccountDigits = 8;
 
     private const int MemberDigits = 6;
     private const int ReferenceDigits = 4;
@@ -89,6 +91,22 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
         return await db.SavingsProducts.AnyAsync(product => product.InstitutionId == institutionId &&
             product.AccountNumber == value, cancellationToken);
     }
+
+    public async Task<string> NextLoanAccountNumberAsync(Guid institutionId, string? excluded, CancellationToken cancellationToken)
+    {
+        var values = await db.LoanAccounts
+            .AsNoTracking()
+            .Where(account => account.InstitutionId == institutionId)
+            .Select(account => account.AccountNumber)
+            .ToListAsync(cancellationToken);
+
+        var next = NextValue(values, LoanAccountPrefix, LoanAccountDigits, AsExclusions(excluded));
+        return Format(LoanAccountPrefix, LoanAccountDigits, next);
+    }
+
+    public Task<bool> LoanAccountNumberExistsAsync(Guid institutionId, string value, CancellationToken cancellationToken) =>
+        db.LoanAccounts.AnyAsync(account => account.InstitutionId == institutionId &&
+            account.AccountNumber == value, cancellationToken);
 
     private static long NextValue(IEnumerable<string?> values, string prefix, int digits, IReadOnlyCollection<string>? excluded)
     {

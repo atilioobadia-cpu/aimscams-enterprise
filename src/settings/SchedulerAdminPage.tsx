@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './branches.css';
@@ -106,7 +106,7 @@ export default function SchedulerAdminPage() {
           <p><strong>Started:</strong> {status.lastRun.startedAt}</p>
           <p><strong>Completed:</strong> {status.lastRun.completedAt ?? '—'}</p>
           <p><strong>Processed/Accrued/Skipped/Failed:</strong> {status.lastRun.loansProcessed}/{status.lastRun.loansAccrued}/{status.lastRun.loansSkipped}/{status.lastRun.loansFailed}</p>
-          <p><strong>Accrued minor units:</strong> {status.lastRun.accruedMinorUnits}</p>
+          <p><strong>Accrued :</strong> {status.lastRun.accruedMinorUnits}</p>
           {status.lastRun.error && <p style={{ color: 'red' }}><strong>Error:</strong> {status.lastRun.error}</p>}
         </div>
       )}
@@ -115,7 +115,7 @@ export default function SchedulerAdminPage() {
         <h3>Execution history</h3>
         {history.length === 0 ? <EmptyState title="No runs yet." /> : (
           <table>
-            <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th>Minor units</th><th>Source</th><th>Error</th></tr></thead>
+            <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th></th><th>Source</th><th>Error</th></tr></thead>
             <tbody>
               {history.map(h => (
                 <tr key={h.id}>

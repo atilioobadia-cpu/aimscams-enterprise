@@ -19,7 +19,9 @@ export type TransactionView = {
   valueDate: string;
   sourceReference: string;
   makerUserId: string;
+  makerName?: string | null;
   checkerUserId: string | null;
+  checkerName?: string | null;
   postedAt: string | null;
   reversalOfId: string | null;
   reversedById: string | null;
@@ -105,6 +107,7 @@ export type PostingOptions = {
 
 export type JournalLineView = {
   id: string;
+  transactionId: string;
   entryNumber: string;
   transactionNumber: string;
   transactionType: string;
@@ -115,6 +118,8 @@ export type JournalLineView = {
   creditMinorUnits: number;
   component: string | null;
   memo: string;
+  transactionNarration: string;
+  transactionCategory: string;
 };
 
 export type LedgerBalanceView = {
@@ -246,6 +251,61 @@ export function getJournalLines(options: {
   if (options.to) params.set('to', options.to);
   params.set('take', String(options.take ?? 500));
   return apiGet<JournalLineView[]>(`/api/accounting/journal-lines?${params.toString()}`);
+}
+
+export type LedgerStatementEntryLineView = {
+  ledgerCode: string;
+  ledgerName: string;
+  debitMinorUnits: number;
+  creditMinorUnits: number;
+};
+
+export type LedgerStatementEntryView = {
+  entryNumber: string;
+  transactionId: string;
+  transactionNumber: string;
+  transactionType: string;
+  postingDate: string;
+  ledgerLabel: string;
+  lines: LedgerStatementEntryLineView[];
+  debitMinorUnits: number;
+  creditMinorUnits: number;
+  netMinorUnits: number;
+  balanceMinorUnits: number;
+  transactionNarration: string;
+  transactionCategory: string;
+  channel: string;
+};
+
+export type LedgerStatementView = {
+  openingBalanceMinorUnits: number;
+  closingBalanceMinorUnits: number;
+  entryTypes: string[];
+  entries: LedgerStatementEntryView[];
+};
+
+export function getLedgerStatement(options: {
+  ledgerId?: string;
+  transactionId?: string;
+  groupCode?: string;
+  from?: string;
+  to?: string;
+  postingDate?: string;
+  entryType?: string;
+  asOf?: string;
+  take?: number;
+} = {}): Promise<LedgerStatementView> {
+  const params = new URLSearchParams();
+  if (options.ledgerId) params.set('ledgerId', options.ledgerId);
+  if (options.transactionId) params.set('transactionId', options.transactionId);
+  if (options.groupCode) params.set('groupCode', options.groupCode);
+  if (options.from) params.set('from', options.from);
+  if (options.to) params.set('to', options.to);
+  if (options.postingDate) params.set('postingDate', options.postingDate);
+  if (options.entryType) params.set('entryType', options.entryType);
+  if (options.asOf) params.set('asOf', options.asOf);
+  params.set('take', String(options.take ?? 5000));
+  return apiGet<LedgerStatementView>(`/api/accounting/ledger-statement?${params.toString()}`);
 }
 
 export function getReconciliation(): Promise<LedgerBalanceView[]> {

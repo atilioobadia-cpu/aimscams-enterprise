@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
   AlertCircle,
   Download,
@@ -58,15 +58,15 @@ const ROW_FIELDS = [
   { key: 'sourceReference', label: 'Source reference' },
   { key: 'type', label: 'Type' },
   { key: 'category', label: 'Category' },
-  { key: 'amountMinorUnits', label: 'Amount (minor units)' },
+  { key: 'amountMinorUnits', label: 'Amount ()' },
   { key: 'currency', label: 'Currency' },
   { key: 'debitLedgerCode', label: 'Debit ledger code' },
   { key: 'creditLedgerCode', label: 'Credit ledger code' },
   { key: 'valueDate', label: 'Value date' },
   { key: 'reference', label: 'Reference' },
   { key: 'narration', label: 'Narration' },
-  { key: 'feeMinorUnits', label: 'Fee (minor units)' },
-  { key: 'taxMinorUnits', label: 'Tax (minor units)' },
+  { key: 'feeMinorUnits', label: 'Fee ()' },
+  { key: 'taxMinorUnits', label: 'Tax ()' },
 ] as const;
 
 type RowDraft = Record<(typeof ROW_FIELDS)[number]['key'], string>;

@@ -78,8 +78,8 @@ const viewsContent: Record<View, ViewContent> = {
     ],
     charts: [
       { key: 'fundsInVsFundsOut', title: 'Funds In vs Funds Out', full: true },
-      { key: 'totalSavingsSharesLoans', title: 'Total Savings, Shares & Loans' },
       { key: 'riskSnapshotParBuckets', title: 'Risk Snapshot: PAR Buckets' },
+      { key: 'totalSavingsSharesLoans', title: 'Total Savings, Shares & Loans' },
     ],
   },
   Members: {
@@ -232,6 +232,80 @@ function scaledValue(value: string, max: bigint) {
   return max === 0n ? 0 : Number((BigInt(value) * 10000n) / max) / 100;
 }
 
+function LineChart({ title, chart, max }: { title: string; chart: DashboardChart; max: bigint }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(460);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      if (w > 0) setWidth(w);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const height = 220;
+  const plotLeft = 52;
+  const plotRight = width - 14;
+  const plotTop = 16;
+  const plotBottom = height - 34;
+  const axisFormat = chart.series.find((series) => series.format === 'minor-units')?.format ?? chart.series[0].format;
+  const pointsFor = (values: string[]) => values.map((value, index) => {
+    const x = chart.labels.length === 1 ? width / 2 : plotLeft + index * (plotRight - plotLeft) / (chart.labels.length - 1);
+    const y = plotBottom - scaledValue(value, max) / 100 * (plotBottom - plotTop);
+    return { x, y, value };
+  });
+  return (
+    <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card">
+      <h3 className="dashboard-panel-title">{title}</h3>
+      <div className="dashboard-panel-body">
+        <div className="dashboard-line-scroll" ref={containerRef}>
+          <svg className="dashboard-line-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title} chart`}>
+            {[0, 1, 2, 3].map((line) => {
+              const y = plotTop + line * (plotBottom - plotTop) / 3;
+              const tick = max * BigInt(3 - line) / 3n;
+              return (
+                <g key={line}>
+                  <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className="dashboard-chart-gridline" />
+                  <text x={plotLeft - 6} y={y + 3} textAnchor="end" className="dashboard-chart-axis-label">
+                    {formatCompactValue(tick.toString(), axisFormat)}
+                  </text>
+                </g>
+              );
+            })}
+            <line x1={plotLeft} x2={plotRight} y1={plotBottom} y2={plotBottom} className="dashboard-chart-axis" />
+            <line x1={plotLeft} x2={plotLeft} y1={plotTop} y2={plotBottom} className="dashboard-chart-axis" />
+            {chart.series.map((series, seriesIndex) => {
+              const points = pointsFor(series.values);
+              return (
+                <g key={series.label}>
+                  <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')}
+                    fill="none" stroke={chartPalette[seriesIndex % chartPalette.length]} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  {points.map((point, index) => (
+                    <circle key={chart.labels[index]} cx={point.x} cy={point.y} r="4" tabIndex={0}
+                      aria-label={`${series.label}, ${chart.labels[index]}: ${formatSeriesValue(point.value, series.format)}`}
+                      fill={chartPalette[seriesIndex % chartPalette.length]}>
+                      <title>{chart.labels[index]}: {formatSeriesValue(point.value, series.format)}</title>
+                    </circle>
+                  ))}
+                </g>
+              );
+            })}
+            {chart.labels.map((label, index) => {
+              const x = chart.labels.length === 1 ? width / 2 : plotLeft + index * (plotRight - plotLeft) / (chart.labels.length - 1);
+              return <text key={label} x={x} y={height - 8} textAnchor="middle" className="dashboard-chart-label">{label}</text>;
+            })}
+          </svg>
+        </div>
+        <ChartLegend series={chart.series} />
+      </div>
+    </article>
+  );
+}
+
 function DashboardChartCard({ title, chart }: { title: string; chart: DashboardChart }) {
   if (chart.state !== 'ready') {
     // An empty response from a report-backed count/bar chart is a valid zero
@@ -315,64 +389,7 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
 
   const max = chart.series.flatMap((series) => series.values).reduce((current, value) => maxBigInt(current, BigInt(value)), 0n);
   if (chart.kind === 'line') {
-    const width = Math.max(460, chart.labels.length * 48);
-    const height = 220;
-    const plotLeft = 52;
-    const plotRight = width - 14;
-    const plotTop = 16;
-    const plotBottom = height - 34;
-    const axisFormat = chart.series.find((series) => series.format === 'minor-units')?.format ?? chart.series[0].format;
-    const pointsFor = (values: string[]) => values.map((value, index) => {
-      const x = chart.labels.length === 1 ? width / 2 : plotLeft + index * (plotRight - plotLeft) / (chart.labels.length - 1);
-      const y = plotBottom - scaledValue(value, max) / 100 * (plotBottom - plotTop);
-      return { x, y, value };
-    });
-    return (
-      <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card">
-        <h3 className="dashboard-panel-title">{title}</h3>
-        <div className="dashboard-panel-body">
-          <div className="dashboard-line-scroll">
-            <svg className="dashboard-line-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title} chart`}>
-              {[0, 1, 2, 3].map((line) => {
-                const y = plotTop + line * (plotBottom - plotTop) / 3;
-                const tick = max * BigInt(3 - line) / 3n;
-                return (
-                  <g key={line}>
-                    <line x1={plotLeft} x2={plotRight} y1={y} y2={y} className="dashboard-chart-gridline" />
-                    <text x={plotLeft - 6} y={y + 3} textAnchor="end" className="dashboard-chart-axis-label">
-                      {formatCompactValue(tick.toString(), axisFormat)}
-                    </text>
-                  </g>
-                );
-              })}
-              <line x1={plotLeft} x2={plotRight} y1={plotBottom} y2={plotBottom} className="dashboard-chart-axis" />
-              <line x1={plotLeft} x2={plotLeft} y1={plotTop} y2={plotBottom} className="dashboard-chart-axis" />
-              {chart.series.map((series, seriesIndex) => {
-                const points = pointsFor(series.values);
-                return (
-                  <g key={series.label}>
-                    <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')}
-                      fill="none" stroke={chartPalette[seriesIndex % chartPalette.length]} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                    {points.map((point, index) => (
-                      <circle key={chart.labels[index]} cx={point.x} cy={point.y} r="4" tabIndex={0}
-                        aria-label={`${series.label}, ${chart.labels[index]}: ${formatSeriesValue(point.value, series.format)}`}
-                        fill={chartPalette[seriesIndex % chartPalette.length]}>
-                        <title>{chart.labels[index]}: {formatSeriesValue(point.value, series.format)}</title>
-                      </circle>
-                    ))}
-                  </g>
-                );
-              })}
-              {chart.labels.map((label, index) => {
-                const x = chart.labels.length === 1 ? width / 2 : plotLeft + index * (plotRight - plotLeft) / (chart.labels.length - 1);
-                return <text key={label} x={x} y={height - 8} textAnchor="middle" className="dashboard-chart-label">{label}</text>;
-              })}
-            </svg>
-          </div>
-          <ChartLegend series={chart.series} />
-        </div>
-      </article>
-    );
+    return <LineChart title={title} chart={chart} max={max} />;
   }
 
   const amountSeries = chart.series.find((series) => series.format === 'minor-units') ?? chart.series[0];

@@ -1,4 +1,232 @@
-import ReportPage from './ReportPage';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarRange, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { apiGet, isApiError } from '../api/client';
+import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
+
+import { Modal } from '../ui/Modal';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useRouter } from '../routing/router';
+import '../accounts/loan-applications.css';
+import './reports.css';
+
+type NotesOfAccountLine = {
+  ledgerCode: string;
+  ledgerName: string;
+  currentMinorUnits: number;
+  priorMinorUnits: number;
+};
+
+type NotesOfAccountNote = {
+  noteNumber: string;
+  groupCode: string;
+  groupName: string;
+  groupType: string;
+  lines: NotesOfAccountLine[];
+  totalCurrentMinorUnits: number;
+  totalPriorMinorUnits: number;
+};
+
+type NotesOfAccountView = {
+  asAtDate: string;
+  priorAsAtDate: string;
+  notes: NotesOfAccountNote[];
+};
+
+type Condition = 'between' | 'on' | 'before' | 'after';
+type AppliedFilters = { asAt: string; condition: Condition };
+
+const CURRENT_YEAR = new Date().getFullYear();
+const TODAY = `${CURRENT_YEAR}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+
+const CONDITION_OPTIONS = [
+  { value: 'between', label: 'Between' },
+  { value: 'on', label: 'On' },
+  { value: 'before', label: 'Before' },
+  { value: 'after', label: 'After' },
+];
+
+function money(minorUnits: number): string {
+  const value = Math.abs(minorUnits) / 100;
+  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function noteAmount(groupType: string, minorUnits: number): string {
+  if (minorUnits === 0) return '-';
+  const isAssetOrExpense = groupType === 'Asset' || groupType === 'Assets' || groupType === 'Expense' || groupType === 'Expenses';
+  return `${minorUnits >= 0 ? (isAssetOrExpense ? 'Dr' : 'Cr') : (isAssetOrExpense ? 'Cr' : 'Dr')} ${money(minorUnits)}`;
+}
+
+function longDate(value: string): string {
+  if (!value) return '';
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function hyphenDate(value: string): string {
+  if (!value) return '';
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = date.toLocaleDateString('en-US', { month: 'short' });
+  return `${day}-${month}-${date.getFullYear()}`;
+}
+
 export default function NotesOfAccountPage() {
-  return <ReportPage title="Notes of Account" />;
+  const { navigate } = useRouter();
+  const [period, setPeriod] = useState('year');
+  const [applied, setApplied] = useState<AppliedFilters>(() => ({ asAt: TODAY, condition: 'on' }));
+  const [statement, setStatement] = useState<NotesOfAccountView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadRef = useRef<HTMLDivElement>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftCondition, setDraftCondition] = useState<Condition>('on');
+  const [draftDate, setDraftDate] = useState(TODAY);
+  const [draftEnd, setDraftEnd] = useState('');
+
+  const periodOptions = useMemo(() => [
+    { value: 'year', label: `${CURRENT_YEAR}-01-01 to ${CURRENT_YEAR}-12-31` },
+    { value: 'last-year', label: `${CURRENT_YEAR - 1}-01-01 to ${CURRENT_YEAR - 1}-12-31` },
+    { value: 'ytd', label: `${CURRENT_YEAR}-01-01 to ${TODAY}` },
+    { value: 'all', label: 'All posted entries' },
+  ], []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ asOfDate: applied.asAt });
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    apiGet<NotesOfAccountView>(`/api/accounting/notes-of-account?${params.toString()}`, controller.signal)
+      .then((payload) => { if (!controller.signal.aborted) setStatement(payload); })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setForbidden(isApiError(cause) && cause.status === 403);
+        setError(isApiError(cause) ? cause.message : 'The notes of account could not be loaded.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [applied]);
+
+  useEffect(() => {
+    if (!downloadOpen) return;
+    function onPointer(event: MouseEvent) {
+      if (!downloadRef.current?.contains(event.target as Node)) setDownloadOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setDownloadOpen(false);
+    }
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [downloadOpen]);
+
+  function changePeriod(value: string) {
+    const asAt = value === 'last-year' ? `${CURRENT_YEAR - 1}-12-31` : TODAY;
+    setPeriod(value);
+    setApplied({ asAt, condition: 'on' });
+  }
+
+  function openFilter() {
+    setDraftCondition(applied.condition);
+    setDraftDate(applied.asAt);
+    setDraftEnd('');
+    setFilterOpen(true);
+  }
+
+  function applyFilter() {
+    const asAt = draftCondition === 'before' ? draftDate
+      : draftCondition === 'after' ? TODAY
+      : draftCondition === 'between' ? (draftEnd || draftDate)
+      : draftDate;
+    setApplied({ asAt, condition: draftCondition });
+    setPeriod('custom');
+    setFilterOpen(false);
+  }
+
+  function clearFilters() {
+    setApplied({ asAt: TODAY, condition: 'on' });
+    setPeriod('year');
+    setFilterOpen(false);
+  }
+
+  const headerDate = statement ? longDate(statement.asAtDate) : '';
+  const priorHeaderDate = statement ? hyphenDate(statement.priorAsAtDate) : '';
+
+  return (
+    <>
+      <div className="shell-heading">
+        <div>
+          <h1>Notes of Account</h1>
+          <p className="report-period-label">{statement ? `NOTES OF ACCOUNT AS AT ${longDate(statement.asAtDate)}` : 'Notes of Account'}</p>
+        </div>
+        <div className="panel-actions report-panel-actions">
+          <PopupSelect ariaLabel="Period" value={period} options={periodOptions} onChange={changePeriod} className="report-period-select" />
+          <div className="report-download-menu" ref={downloadRef}>
+            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => setDownloadOpen((v) => !v)} disabled={loading || forbidden || !statement} aria-haspopup="menu" aria-expanded={downloadOpen}>Download</ActionButton>
+            {downloadOpen && <div className="report-download-popover" role="menu" aria-label="Download options">
+              <button type="button" role="menuitem" className="report-download-option" onClick={() => setDownloadOpen(false)}>PDF</button>
+              <button type="button" role="menuitem" className="report-download-option" onClick={() => setDownloadOpen(false)}>Excel</button>
+              <button type="button" role="menuitem" className="report-download-option" onClick={() => setDownloadOpen(false)}>CSV</button>
+            </div>}
+          </div>
+        </div>
+      </div>
+      <section className="shell-panel" aria-label="Notes of Account">
+        <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
+          <ActionButton type="button" icon={<CalendarRange />} className="button-secondary" onClick={openFilter}>Filter by Date Range</ActionButton>
+          <div className="accounts-filter-actions">
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
+          </div>
+        </div>
+        <Modal title="Date Range" open={filterOpen} onClose={() => setFilterOpen(false)} className="report-filter-dialog" footer={
+          <>
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setDraftCondition('on'); setDraftDate(TODAY); setDraftEnd(''); }} disabled={false}>Clear</ActionButton>
+            <ActionButton type="button" icon={<SlidersHorizontal />} className="button-primary" onClick={applyFilter}>Apply</ActionButton>
+          </>
+        }>
+          <div className="report-filter-fields">
+            <div className="report-filter-field"><span>Condition</span><PopupSelect ariaLabel="Condition" value={draftCondition} options={CONDITION_OPTIONS} onChange={(value) => setDraftCondition(value as Condition)} /></div>
+            <div className="report-filter-field"><span>Value</span><DatePicker ariaLabel="Filter date" value={draftDate} onChange={setDraftDate} placeholder="Select date" /></div>
+            {draftCondition === 'between' && <div className="report-filter-field"><span>To</span><DatePicker ariaLabel="Filter end date" value={draftEnd} onChange={setDraftEnd} placeholder="Select end date" /></div>}
+          </div>
+        </Modal>
+        {loading ? <LoadingState label="Loading notes of account" />
+          : forbidden ? <ForbiddenState />
+            : error ? <ErrorState message={error} onRetry={() => setApplied({ ...applied })} />
+              : !statement ? null
+                : statement.notes.map((note) => (
+                  <div key={`${note.noteNumber}-${note.groupCode}`} className="loan-applications-table-wrap" style={{ marginBottom: 'var(--space-4)' }}>
+                    <h3 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--font-size-base)', cursor: 'pointer' }} onClick={() => navigate(`/accounting/reports/GroupLedgerStatement?groupCode=${encodeURIComponent(note.groupCode)}`)}>NOTES NO. {note.noteNumber} - [{note.groupCode}] {note.groupName}</h3>
+                    <table className="loan-applications-table report-hierarchy-table income-statement-table">
+                      <thead><tr>
+                        <th scope="col">DETAILS</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                      </tr></thead>
+                      <tbody>
+                        {note.lines.map((line) => <tr key={`${note.groupCode}-${line.ledgerCode}`} className="is-clickable" onClick={() => {
+                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
+                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
+                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
+                        }}>
+                          <td>{line.ledgerName}</td>
+                          <td className="report-number-column">{noteAmount(note.groupType, line.currentMinorUnits)}</td>
+                          <td className="report-number-column">{noteAmount(note.groupType, line.priorMinorUnits)}</td>
+                        </tr>)}
+                        <tr className="report-totals-row"><td>Jumla (Total) (TSh)</td><td className="report-number-column">{noteAmount(note.groupType, note.totalCurrentMinorUnits)}</td><td className="report-number-column">{noteAmount(note.groupType, note.totalPriorMinorUnits)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+      </section>
+    </>
+  );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
@@ -29,9 +29,9 @@ type TellerReconciliationView = {
 const columns = [
   'Teller',
   'Branch ID',
-  'Cash in (TZS minor units)',
-  'Cash out (TZS minor units)',
-  'Net (TZS minor units)',
+  'Cash in (TZS)',
+  'Cash out (TZS)',
+  'Net (TZS)',
   'Transactions',
 ] as const;
 
@@ -108,7 +108,7 @@ export default function TellerReconciliationPage() {
                 : (
                   <dl className="loan-reconciliation-summary">
                     <div><dt>Configured tellers</dt><dd>{Number(view?.totalTellerCount ?? 0).toLocaleString()}</dd></div>
-                    <div><dt>Consolidated net cash (TZS minor units)</dt><dd>{minorUnits(view?.consolidatedNetCashMinorUnits)}</dd></div>
+                    <div><dt>Consolidated net cash (TZS)</dt><dd>{minorUnits(view?.consolidatedNetCashMinorUnits)}</dd></div>
                   </dl>
                 )}
           {view?.basisNote && !loading && !forbidden && !error && (
