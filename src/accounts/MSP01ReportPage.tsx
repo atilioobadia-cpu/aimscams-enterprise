@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Download, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -19,6 +20,7 @@ export default function Msp01ReportPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
 
   const fetchData = async (date: string) => {
     setLoading(true);
@@ -58,6 +60,13 @@ export default function Msp01ReportPage() {
     <div className="loan-applications-page">
       <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
         <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP01 Report</h1>
+        <div style={{ fontSize: '13px', lineHeight: '1.6', margin: '8px 0' }}>
+          <div>NAME OF SACCOS : MFSL MFI</div>
+          <div>MSP CODE: TCDC-MSP01</div>
+          <div>STATEMENT OF FINANCIAL POSITION FOR THE MONTH ENDED : {(() => { const d = asOfDate ? new Date(asOfDate) : new Date(); const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${months[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`; })()}</div>
+          <div>TCDC FORM 16-20: To be submitted Monthly for Category B and QUATERLY or Category A</div>
+          <div>(Amount reported in TZS 0.00)</div>
+        </div>
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
@@ -101,6 +110,16 @@ export default function Msp01ReportPage() {
         </table>
       </div>
       <div style={{ marginTop: '16px', fontSize: '12px', lineHeight: '1.6' }}>
+        <button
+          type="button"
+          onClick={() => setShowNotes(!showNotes)}
+          style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: '12px', padding: '4px 0', color: 'inherit' }}
+        >
+          {showNotes ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          Notes
+        </button>
+        {showNotes && (
+          <>
         <div style={{ fontWeight: 700, marginBottom: '4px' }}>NB *Loan Participations (Loans provided to other SACCOS or Guarantees to Other SACCOS)</div>
         <div style={{ fontWeight: 700, marginBottom: '4px' }}>*Non-Earning Deposit (Compulsory savings/cash collateral against borrowings in financial insitutions)</div>
         <div style={{ marginTop: '8px' }}>
@@ -163,6 +182,8 @@ export default function Msp01ReportPage() {
           <div>Retained Earnings (Profit/Loss for Past Years) → Retained Earnings Profit Loss Past Years</div>
           <div>Off Balance Sheet Other SACCOS Commitments and Obligations such as unfunded member lines of credit. → Off Balance Sheet Other SACCOS Commitments</div>
         </div>
+          </>
+        )}
       </div>
     </div>
   );
