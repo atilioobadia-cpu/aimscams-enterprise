@@ -14,6 +14,7 @@ export default function Msp01ReportPage() {
     'Month To Date': 'monthToDateMinorUnits',
     'Previous Month': 'previousMonthMinorUnits',
   }}
+  hidePagination
   />;
 }
 

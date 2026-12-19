@@ -16,11 +16,11 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
     public async Task<Msp01ReportView> GetAsync(Guid institutionId, DateOnly asOfDate, CancellationToken ct)
     {
         var loans = await db.LoanAccounts.AsNoTracking()
-            .Where(l => l.InstitutionId == institutionId)
+            .Where(l => l.InstitutionId == institutionId && l.CreatedAt.Date <= asOfDate.ToDateTime(TimeOnly.MinValue))
             .ToListAsync(ct);
 
         var savings = await db.SavingsAccounts.AsNoTracking()
-            .Where(s => s.InstitutionId == institutionId)
+            .Where(s => s.InstitutionId == institutionId && s.CreatedAt.Date <= asOfDate.ToDateTime(TimeOnly.MinValue))
             .ToListAsync(ct);
 
         var shortTerm = loans.Where(l => l.Tenure <= 12).Sum(l => l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits);

@@ -37,7 +37,7 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, resultMessage }: ReportPageProps) {
+export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
@@ -286,7 +286,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
             )}
           </table>
         </div>
-        {pagination}
+        {!hidePagination && pagination}
       </section>
     </>
   );
