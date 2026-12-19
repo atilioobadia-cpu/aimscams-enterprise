@@ -29,7 +29,7 @@ public sealed record TransactionReportView(IReadOnlyList<TransactionReportLine> 
 
 public sealed class TransactionReportService(EnterpriseDbContext db)
 {
-    public async Task<TransactionReportView> GetAsync(Guid institutionId, CancellationToken ct)
+    public async Task<TransactionReportView> GetAsync(Guid institutionId, string? typeFilter, CancellationToken ct)
     {
         var transactions = await db.FinancialTransactions.AsNoTracking()
             .Where(t => t.InstitutionId == institutionId)
@@ -114,6 +114,11 @@ public sealed class TransactionReportService(EnterpriseDbContext db)
                 t.SourceReference ?? ""
             );
         }).ToList();
+
+        if (!string.IsNullOrEmpty(typeFilter))
+        {
+            lines = lines.Where(l => l.Type.Contains(typeFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
 
         return new TransactionReportView(lines);
     }

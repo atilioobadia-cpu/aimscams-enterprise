@@ -4715,11 +4715,11 @@ app.MapGet("/api/reports/summarized-portfolio-at-risk", async (HttpContext conte
     return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
 }).RequireAuthorization();
 
-app.MapGet("/api/reports/transaction", async (HttpContext context, TransactionReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/reports/transaction", async (HttpContext context, string? type, TransactionReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();
-    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, type, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/reports/paid-off-loans", async (HttpContext context, PaidOffLoansReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
