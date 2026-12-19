@@ -2069,7 +2069,7 @@ app.MapGet("/api/access/loan-arrears", async (
                 loan.ProductName,
                 Status = status,
                 loan.LoanAmount,
-                loan.Balance,
+                Balance = (loan.DisbursedPrincipalMinorUnits - loan.RepaidPrincipalMinorUnits) / 100m,
                 ScheduleStatus = loanSchedules.Count > 0 ? "Available" :
                     loan.DisbursedPrincipalMinorUnits == 0 ? "Not disbursed" : "Missing",
                 OverdueDays = delinquency?.DaysPastDue,

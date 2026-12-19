@@ -36,5 +36,7 @@ export default function PendingLoanApplicationsReportPage() {
       "Application stage": "stage",
       "Product name": "productName",
     }}
+    majorMoneyFields={['principalAmount', 'debtCapacity']}
+    resultMessage="No pending loan applications found."
   />;
 }

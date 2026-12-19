@@ -1,4 +1,5 @@
 import ReportPage from './ReportPage';
+import { derivedOutstandingBalance, isActiveLoanStatus } from './loanReportFields';
 
 export default function ActiveLoanReportPage() {
   return <ReportPage
@@ -19,8 +20,9 @@ export default function ActiveLoanReportPage() {
       'Created date': 'createdAt',
     }}
     filterFields={{ Status: 'status', 'Product name': 'productName' }}
-    recordPredicate={(record) => ['disbursed', 'active', 'delinquent', 'non-performing', 'rescheduled', 'Disbursed', 'Active', 'Delinquent', 'Non-Performing', 'Rescheduled'].includes(String(record.status ?? ''))}
-    resultMessage="This report includes saved loans in the active lifecycle statuses: disbursed, active, delinquent, non-performing, or rescheduled. Schedule-derived fields are not included."
+    recordPredicate={isActiveLoanStatus}
+    derivedFields={{ balance: derivedOutstandingBalance }}
+    majorMoneyFields={['loanAmount', 'balance']}
+    resultMessage="No active loans found."
   />;
 }
-

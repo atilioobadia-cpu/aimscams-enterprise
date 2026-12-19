@@ -1,49 +1,57 @@
 import ReportPage from './ReportPage';
+
 export default function LoanRepaymentReportPage() {
-  return <ReportPage title="Loan Repayment Report" dataEndpoint="/api/reports/loan-repayment" filterOptionsEndpoint="/api/reports/loan-filter-options" dateField="createdAt" resultMessage="No loan repayment data available for the selected criteria." filters={[
-    "Date range",
-    "Start date",
-    "End date",
-    "Branch",
-    "Group",
-    "Loan Officer",
-    "Product Name",
-    "Region",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "Transaction Number",
-    "Repayment Date",
-    "Account Number",
-    "Client Name",
-    "Group",
-    "Branch",
-    "No Of Dependent",
-    "Person With Disability",
-    "Impairment Type",
-    "Loan Product",
-    "Loan Officer",
-    "Payment Method",
-    "Member Type",
-    "Membership Policy",
-    "Tenure Type",
-    "Tenure",
-    "Principal Amount Repaid",
-    "Interest Amount Repaid",
-    "Charges",
-    "Total Amount Repaid"
-  ]}
-  columnFields={{
-    'Account Number': 'accountNumber',
-    'Client Name': 'memberName',
-    'Loan Product': 'productName',
-    Status: 'status',
-    'Loan Amount': 'loanAmount',
-    'Outstanding balance': 'balance',
-    'Overdue days': 'overdueDays',
-    'Created date': 'createdAt',
-  }}
-  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
+  return <ReportPage
+    title="Loan Repayment Report"
+    dataEndpoint="/api/reports/loan-repayment"
+    filterOptionsEndpoint="/api/reports/loan-filter-options"
+    dateField="repaymentDate"
+    resultMessage="No loan repayment data available."
+    filters={["Date range", "Start date", "End date", "Branch", "Loan officer", "Product name", "Submit", "Clear"]}
+    columns={[
+      "Transaction number",
+      "Repayment date",
+      "Account number",
+      "Client name",
+      "Group",
+      "Branch",
+      "Number of dependents",
+      "Person with disability",
+      "Impairment type",
+      "Loan product",
+      "Loan officer",
+      "Payment method",
+      "Member type",
+      "Membership policy",
+      "Tenure type",
+      "Tenure",
+      "Principal repaid",
+      "Interest repaid",
+      "Charges",
+      "Total repaid",
+    ]}
+    columnFields={{
+      "Transaction number": "transactionNumber",
+      "Repayment date": "repaymentDate",
+      "Account number": "accountNumber",
+      "Client name": "clientName",
+      Group: "group",
+      Branch: "branch",
+      "Number of dependents": "numberOfDependents",
+      "Person with disability": "personWithDisability",
+      "Impairment type": "impairmentType",
+      "Loan product": "loanProduct",
+      "Loan officer": "loanOfficer",
+      "Payment method": "paymentMethod",
+      "Member type": "memberType",
+      "Membership policy": "membershipPolicy",
+      "Tenure type": "tenureType",
+      Tenure: "tenure",
+      "Principal repaid": "principalAmountRepaidMinorUnits",
+      "Interest repaid": "interestAmountRepaidMinorUnits",
+      Charges: "chargesMinorUnits",
+      "Total repaid": "totalAmountRepaidMinorUnits",
+    }}
+    filterFields={{ Branch: "branchId", "Loan officer": "loanOfficerId", "Product name": "productId" }}
   />;
 }
-

@@ -1,4 +1,5 @@
 import ReportPage from './ReportPage';
+import { derivedOutstandingBalance } from './loanReportFields';
 
 export default function AllLoanReportPage() {
   return <ReportPage
@@ -30,5 +31,7 @@ export default function AllLoanReportPage() {
       "Created date": "createdAt",
     }}
     filterFields={{ Status: "status", "Product name": "productName" }}
+    derivedFields={{ balance: derivedOutstandingBalance }}
+    majorMoneyFields={['loanAmount', 'balance']}
   />;
 }

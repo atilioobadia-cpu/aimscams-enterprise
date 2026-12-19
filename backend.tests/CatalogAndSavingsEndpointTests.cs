@@ -900,7 +900,9 @@ public class CatalogAndSavingsEndpointTests
                     DaysBeforeNPA = 2,
                     ExcludeHolidaysOnArrears = true,
                     LoanAmount = 100m,
-                    Balance = 80m
+                    Balance = 0m,
+                    DisbursedPrincipalMinorUnits = 10_000,
+                    RepaidPrincipalMinorUnits = 2_000
                 },
                 new LoanAccount
                 {
@@ -956,6 +958,7 @@ public class CatalogAndSavingsEndpointTests
         var row = Assert.Single(rows);
         Assert.Equal(loanId, row.GetProperty("id").GetGuid());
         Assert.Equal("DELINQUENT", row.GetProperty("status").GetString());
+        Assert.Equal(80m, row.GetProperty("balance").GetDecimal());
         Assert.Equal(2, row.GetProperty("overdueDays").GetInt32());
         Assert.Equal("1-30", row.GetProperty("agingBucket").GetString());
         Assert.Equal(8_000, row.GetProperty("overduePrincipalMinorUnits").GetInt64());

@@ -1053,6 +1053,12 @@ public sealed class TransactionPostingService(
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
             .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+        if (schedules.Count == 0 && loan.DisbursedPrincipalMinorUnits > loan.RepaidPrincipalMinorUnits)
+        {
+            var repaired = await RepairMissingScheduleAsync(scope.InstitutionId, loan, persist: true, cancellationToken);
+            if (repaired.Error is not null) return (null, repaired.Error);
+            schedules = repaired.Schedule.ToList();
+        }
         if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
             return (null, "This loan has no outstanding repayment schedule to allocate against.");
         try
@@ -1103,6 +1109,10 @@ public sealed class TransactionPostingService(
     private async Task<string?> ValidateSavingsPostingAsync(
         BranchScope scope, CreateTransactionRequest request, CancellationToken cancellationToken)
     {
+        var isSavingsDeposit = string.Equals(request.Type, "Savings Deposit", StringComparison.OrdinalIgnoreCase);
+        var isSavingsWithdrawal = string.Equals(request.Type, "Savings Withdrawal", StringComparison.OrdinalIgnoreCase);
+        if ((isSavingsDeposit || isSavingsWithdrawal) && request.SavingsAccountId is null)
+            return "Select a savings account for this transaction.";
         if (request.SavingsAccountId is not { } savingsId) return null;
         var account = await db.SavingsAccounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == savingsId && a.InstitutionId == scope.InstitutionId, cancellationToken);
@@ -1117,6 +1127,25 @@ public sealed class TransactionPostingService(
         if (client.BranchId is { } clientBranchId && !scope.Allows(clientBranchId))
             return "Savings account is outside your branch scope.";
         if (request.AmountMinorUnits <= 0) return "Savings transaction amount must be positive.";
+        if (isSavingsDeposit || isSavingsWithdrawal)
+        {
+            var product = await db.SavingsProducts.AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+            var control = product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode) ? null :
+                await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
+                    item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode && item.IsActive, cancellationToken);
+            if (control is not null)
+            {
+                var savingsDebit = isSavingsWithdrawal;
+                var cashDebit = isSavingsDeposit;
+                var savingsLines = request.Lines.Where(line =>
+                    string.Equals(line.Component, "Savings", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (!HasComponent(request.Lines, "Savings", request.AmountMinorUnits, savingsDebit) ||
+                    !HasComponent(request.Lines, "Cash", request.AmountMinorUnits, cashDebit) ||
+                    savingsLines.Any(line => line.LedgerId != control.Id))
+                    return "Savings journal components must match the transaction amount and the product control ledger.";
+            }
+        }
         if (request.LoanPosting?.Operation == "REPAYMENT")
         {
             var product = await db.SavingsProducts.AsNoTracking()
@@ -1298,6 +1327,12 @@ public sealed class TransactionPostingService(
         var schedules = await db.LoanScheduleInstallments.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
             .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+        if (schedules.Count == 0 && loan.DisbursedPrincipalMinorUnits > loan.RepaidPrincipalMinorUnits)
+        {
+            var repaired = await RepairMissingScheduleAsync(scope.InstitutionId, loan, persist: false, cancellationToken);
+            if (repaired.Error is not null) return repaired.Error;
+            schedules = repaired.Schedule.ToList();
+        }
         if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
             return "This loan has no outstanding repayment schedule to allocate against.";
         (long Principal, long Interest, long Charges, long Penalties, long Excess) expectedAllocation;
@@ -2215,5 +2250,46 @@ public sealed class TransactionPostingService(
         var credit = lines.Sum(line => line.CreditMinorUnits);
         if (debit == 0 || credit == 0) return "A journal needs both a debit and a credit.";
         return debit == credit ? null : "Debit and credit totals must balance.";
+    }
+
+    private async Task<(IReadOnlyList<LoanScheduleInstallment> Schedule, string? Error)> RepairMissingScheduleAsync(
+        Guid institutionId, LoanAccount loan, bool persist, CancellationToken cancellationToken)
+    {
+        if (loan.DisbursedPrincipalMinorUnits <= 0)
+            return (Array.Empty<LoanScheduleInstallment>(), "This loan has no outstanding repayment schedule to allocate against.");
+        var hasAny = await db.LoanScheduleInstallments.AsNoTracking()
+            .AnyAsync(item => item.InstitutionId == institutionId && item.LoanAccountId == loan.Id, cancellationToken);
+        if (hasAny)
+        {
+            var existing = await db.LoanScheduleInstallments.AsNoTracking()
+                .Where(item => item.InstitutionId == institutionId && item.LoanAccountId == loan.Id)
+                .OrderBy(item => item.DueDate).ThenBy(item => item.Sequence).ToListAsync(cancellationToken);
+            return (existing, null);
+        }
+
+        var disbursementDate = await db.LoanDisbursementDetails.AsNoTracking()
+            .Where(item => item.InstitutionId == institutionId && item.LoanAccountId == loan.Id && item.ActualDisbursementDate.HasValue)
+            .OrderBy(item => item.ActualDisbursementDate)
+            .Select(item => item.ActualDisbursementDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        var startDate = disbursementDate ?? DateOnly.FromDateTime(loan.CreatedAt.UtcDateTime);
+        try
+        {
+            var schedule = LoanScheduleCalculator.BuildSchedule(loan, startDate, loan.DisbursedPrincipalMinorUnits).ToList();
+            foreach (var installment in schedule)
+            {
+                installment.Id = installment.Id == Guid.Empty ? Guid.NewGuid() : installment.Id;
+                installment.InstitutionId = institutionId;
+                installment.LoanAccountId = loan.Id;
+            }
+            db.LoanScheduleInstallments.AddRange(schedule);
+            if (persist)
+                await db.SaveChangesAsync(cancellationToken);
+            return (schedule, null);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            return (Array.Empty<LoanScheduleInstallment>(), exception.Message);
+        }
     }
 }

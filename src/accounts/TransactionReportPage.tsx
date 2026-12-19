@@ -1,57 +1,53 @@
 import ReportPage from './ReportPage';
+
 export default function TransactionReportPage() {
-  return <ReportPage title="Transaction Report" dataEndpoint="/api/reports/transaction" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No transaction data available for the selected criteria." filters={[
-    "Date range",
-    "Start date",
-    "End date",
-    "Branch",
-    "Group",
-    "Region",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "MemberId",
-    "MembershipPolicy",
-    "ClientName",
-    "Group",
-    "AccountNumber",
-    "ProductType",
-    "Branch",
-    "No Of Dependent",
-    "Person With Disability",
-    "Impairment Type",
-    "TransactionNumber",
-    "Type",
-    "TransactionAmount",
-    "DR/CR",
-    "TransactionDate",
-    "TransactionTime",
-    "ChequeNumber",
-    "ReceiptNumber",
-    "TransactionReferenceCode",
-    "PhoneNumber"
-  ]}
-  columnFields={{
-    MemberId: 'memberId',
-    ClientName: 'clientName',
-    Group: 'group',
-    AccountNumber: 'accountNumber',
-    ProductType: 'productName',
-    Branch: 'branch',
-    TransactionNumber: 'transactionNumber',
-    Type: 'type',
-    TransactionAmount: 'amountMinorUnits',
-    'DR/CR': 'drCr',
-    TransactionDate: 'transactionDate',
-    TransactionTime: 'transactionTime',
-    TransactionReferenceCode: 'transactionReferenceCode',
-    PhoneNumber: 'phoneNumber',
-    Region: 'region',
-    Origin: 'origin',
-    Comment: 'comment',
-    ExternalId: 'externalId',
-  }}
-  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region' }}
+  return <ReportPage
+    title="Transaction Report"
+    dataEndpoint="/api/reports/transaction"
+    filterOptionsEndpoint="/api/reports/loan-filter-options"
+    dateField="transactionDate"
+    resultMessage="No transaction data available."
+    filters={["Date range", "Start date", "End date", "Branch", "Submit", "Clear"]}
+    columns={[
+      "Transaction number",
+      "Transaction date",
+      "Transaction time",
+      "Type",
+      "Amount",
+      "Dr/cr",
+      "Branch",
+      "Region",
+      "Account number",
+      "Account type",
+      "Product name",
+      "Client name",
+      "Member ID",
+      "Group",
+      "Origin",
+      "Comment",
+      "Reference code",
+      "Phone number",
+    ]}
+    columnFields={{
+      "Transaction number": "transactionNumber",
+      "Transaction date": "transactionDate",
+      "Transaction time": "transactionTime",
+      Type: "type",
+      Amount: "amountMinorUnits",
+      "Dr/cr": "drCr",
+      Branch: "branch",
+      Region: "region",
+      "Account number": "accountNumber",
+      "Account type": "accountType",
+      "Product name": "productName",
+      "Client name": "clientName",
+      "Member ID": "memberId",
+      Group: "group",
+      Origin: "origin",
+      Comment: "comment",
+      "Reference code": "transactionReferenceCode",
+      "Phone number": "phoneNumber",
+    }}
+    filterFields={{ Branch: "branchId" }}
   />;
 }
-

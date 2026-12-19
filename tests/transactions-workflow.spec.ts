@@ -64,6 +64,51 @@ test('loan disbursement exposes saved fee terms and blocks an unconfigured accou
   await expect(dialog.getByRole('status')).toContainText('4100 · Service income');
 });
 
+test('savings deposit submits its account and COA components', async ({ page }) => {
+  await mockSignedIn(page);
+  const state = await mockTransactionApi(page);
+  await page.route((url) => url.pathname === '/api/access/savings-accounts', (route) => route.fulfill({
+    json: [{
+      id: 'savings-1',
+      accountNumber: 'SA-001',
+      memberName: 'Synthetic savings member',
+      productName: 'Ordinary savings',
+    }],
+  }));
+
+  await page.goto('/transaction/teller-transaction');
+  await page.getByRole('button', { name: 'Client Transaction', exact: true }).click();
+  await page.getByRole('button', { name: 'Savings Deposit', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Savings Deposit' });
+  await chooseSearchableValue(dialog, 'Search account', 'Synthetic savings member · SA-001 · Ordinary savings');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await choosePopupOption(page, 'Payment method *', 'Cash');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.locator('#transaction-source-reference').fill('SRC-SAVINGS-DEPOSIT-001');
+  await choosePopupOption(page, 'Component for posting line 1', 'Cash');
+  await choosePopupOption(page, 'Ledger for posting line 1', '1002 · Cash on hand');
+  await choosePopupOption(page, 'Component for posting line 2', 'Savings');
+  await choosePopupOption(page, 'Ledger for posting line 2', '2201 · Member savings');
+  await dialog.getByRole('textbox', { name: 'Debit for posting line 1' }).fill('25000');
+  await dialog.getByRole('textbox', { name: 'Credit for posting line 2' }).fill('25000');
+  await dialog.getByRole('button', { name: 'Save Draft' }).click();
+
+  await expect.poll(() => state.calls.some((call) =>
+    call.method === 'POST' && call.path === '/api/transactions')).toBe(true);
+  const created = state.calls.find((call) => call.method === 'POST' && call.path === '/api/transactions');
+  const body = created?.body as {
+    savingsAccountId?: unknown;
+    amountMinorUnits?: unknown;
+    lines?: unknown;
+  };
+  expect(body.savingsAccountId).toBe('savings-1');
+  expect(body.amountMinorUnits).toBe(25000);
+  expect(body.lines).toEqual([
+    { ledgerId: 'ledger-cash', debitMinorUnits: 25000, creditMinorUnits: 0, component: 'Cash' },
+    { ledgerId: 'ledger-savings', debitMinorUnits: 0, creditMinorUnits: 25000, component: 'Savings' },
+  ]);
+});
+
 test('all transactions renders persisted rows and opens their journal detail', async ({ page }) => {
   await mockSignedIn(page);
   await mockTransactionApi(page, {

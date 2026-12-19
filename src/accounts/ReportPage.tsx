@@ -25,10 +25,75 @@ interface ReportPageProps {
   dateField?: string;
   asOfDateParam?: string;
   recordPredicate?: (record: ReportRecord) => boolean;
+  derivedFields?: Record<string, (record: ReportRecord) => unknown>;
+  majorMoneyFields?: string[];
 }
 
 type ReportRecord = Record<string, unknown>;
 type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
+
+const FIELD_ALIASES: Record<string, string[]> = {
+  'client name': ['memberName', 'clientName'],
+  'member name': ['clientName', 'memberName'],
+  'account number': ['accountNumber', 'loanNumber'],
+  'loan number': ['loanNumber', 'accountNumber'],
+  'reference id': ['referenceId', 'accountNumber', 'loanNumber'],
+  'reference number': ['referenceNumber', 'accountNumber', 'loanNumber'],
+  'loan product': ['loanProduct', 'productName'],
+  'product name': ['productName', 'loanProduct'],
+  'loan amount': ['loanAmount', 'disbursedPrincipal', 'disbursedPrincipalMinorUnits', 'principalAmountMinorUnits'],
+  'outstanding balance': ['balance', 'outstandingBalanceMinorUnits', 'outstandingPrincipal', 'totalOutstandingPrincipalMinorUnits'],
+  'current balance': ['balance', 'outstandingBalanceMinorUnits', 'outstandingPrincipal'],
+  'created date': ['createdAt', 'creationDate'],
+  'no of dependent': ['numberOfDependents', 'noOfDependent'],
+  'number of dependents': ['numberOfDependents', 'noOfDependent'],
+  'person with disability': ['personWithDisability', 'isPersonWithDisability'],
+  'loan officer': ['loanOfficer', 'loanOfficerName'],
+  'loan officer name': ['loanOfficerName', 'loanOfficer'],
+  'tenure type': ['tenureType', 'tenurePeriod'],
+  'disbursement date': ['disbursementDate', 'createdAt'],
+  'fee amount': ['feeAmountMinorUnits'],
+  'total fees': ['totalFeesMinorUnits'],
+  'total income': ['totalIncomeMinorUnits'],
+  'total loan amount': ['totalLoanAmountMinorUnits'],
+  'loan count': ['loanCount'],
+};
+
+function normalizedHeader(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function camelHeader(value: string): string {
+  const parts = value.replace(/[^a-zA-Z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return parts.map((part, index) => index === 0
+    ? part.charAt(0).toLowerCase() + part.slice(1)
+    : part.charAt(0).toUpperCase() + part.slice(1)).join('');
+}
+
+function hasValue(record: ReportRecord, field: string): boolean {
+  const value = record[field];
+  return value !== null && value !== undefined && value !== '';
+}
+
+function resolveField(record: ReportRecord, column: string, explicit: string): string {
+  const candidates = [explicit, column, camelHeader(column), ...(FIELD_ALIASES[column.toLowerCase()] ?? [])];
+  for (const candidate of candidates) {
+    if (candidate && hasValue(record, candidate)) return candidate;
+  }
+  const target = normalizedHeader(column);
+  const keys = Object.keys(record);
+  const exact = keys.find((key) => normalizedHeader(key) === target);
+  if (exact) return exact;
+  const suffixed = keys.find((key) => {
+    const normalized = normalizedHeader(key);
+    return ['minorunits', 'amountminorunits', 'date', 'at', 'on'].some((suffix) => normalized === target + suffix);
+  });
+  if (suffixed) return suffixed;
+  for (const candidate of candidates) {
+    if (candidate && Object.hasOwn(record, candidate)) return candidate;
+  }
+  return explicit || camelHeader(column);
+}
 type ReportFilterOption = { value: string; label: string };
 const EMPTY_LOOKUPS: ReportLookup[] = [];
 
@@ -37,7 +102,7 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
+export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, derivedFields = {}, majorMoneyFields = [], resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
@@ -174,26 +239,39 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     setPage(1);
   }
 
+  function readValue(record: ReportRecord, field: string) {
+    const derive = derivedFields[field];
+    if (derive) {
+      const derived = derive(record);
+      if (derived !== null && derived !== undefined && derived !== '') return derived;
+    }
+    return record[field];
+  }
+
+  function formatMoney(value: unknown) {
+    const amount = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(amount)
+      ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : String(value);
+  }
+
   function rawCellText(record: ReportRecord, column: string) {
-    const field = columnFields[column] ?? '';
-    const value = record[field];
+    const field = resolveField(record, column, columnFields[column] ?? '');
+    const value = readValue(record, field);
     return value === null || value === undefined ? '' : String(value);
   }
 
-  // Money crosses the API boundary as integer amounts. Group the digits for
-  // display; the CSV export keeps the raw value so downstream sums stay exact.
+  // Minor-unit amounts are converted; major-unit money fields are grouped only.
+  // The CSV export keeps raw values so downstream sums stay exact.
   function cellText(record: ReportRecord, column: string) {
-    const field = columnFields[column] ?? '';
-    const value = record[field];
+    const field = resolveField(record, column, columnFields[column] ?? '');
+    const value = readValue(record, field);
     if (value === null || value === undefined || value === '') return '';
     if (field.endsWith('At') && typeof value === 'string') {
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
     }
-    if (/minorunits$/i.test(field)) {
-      if (typeof value === 'number' && Number.isFinite(value)) return (value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if (typeof value === 'string' && /^-?\\d+$/.test(value)) return (Number(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
+    if (/minorunits$/i.test(field) || majorMoneyFields.includes(field)) return formatMoney(value);
     const text = String(value);
     const normalizedField = field.toLowerCase();
     const normalizedColumn = column.toLowerCase();
@@ -260,7 +338,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
                           {cols.map((column) => {
                             if (!visibleColumns.has(column)) return null;
                             const text = cellText(record, column);
-                            return <td key={column}>{text || '—'}</td>;
+                            return <td key={column}>{text}</td>;
                           })}
                         </tr>)}
             </tbody>
@@ -270,7 +348,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
                   <td className="ui-serial-number">Total</td>
                   {cols.map((column) => {
                     if (!visibleColumns.has(column)) return null;
-                    const field = columnFields[column] ?? '';
+                    const field = resolveField(visibleRows[0] ?? {}, column, columnFields[column] ?? '');
                     const isNumeric = field.toLowerCase().includes('minorunits') || field.toLowerCase().includes('amount') || field.toLowerCase().includes('debit') || field.toLowerCase().includes('credit') || field.toLowerCase().includes('balance') || field.toLowerCase().includes('net') || field.toLowerCase().includes('variance');
                     if (isNumeric) {
                       const total = visibleRows.reduce((sum, record) => {

@@ -8,25 +8,22 @@ export default function LoanOfficerIncomeReportPage() {
     "Submit",
     "Clear"
   ]} columns={[
-    "Branch",
-    "No Of Dependent",
-    "Person With Disability",
-    "Impairment Type",
     "Loan Officer",
-    "Ledger Name",
-    "Account Code",
-    "Membership Policy",
-    "Income"
+    "Branch",
+    "Total Loan Amount",
+    "Total Interest",
+    "Total Fees",
+    "Total Income",
+    "Loan Count"
   ]}
   columnFields={{
-    'Account Number': 'accountNumber',
-    'Client Name': 'memberName',
-    'Loan Product': 'productName',
-    Status: 'status',
-    'Loan Amount': 'loanAmount',
-    'Outstanding balance': 'balance',
-    'Overdue days': 'overdueDays',
-    'Created date': 'createdAt',
+    'Loan Officer': 'loanOfficer',
+    'Branch': 'branch',
+    'Total Loan Amount': 'totalLoanAmountMinorUnits',
+    'Total Interest': 'totalInterestMinorUnits',
+    'Total Fees': 'totalFeesMinorUnits',
+    'Total Income': 'totalIncomeMinorUnits',
+    'Loan Count': 'loanCount',
   }}
   filterFields={{ 'Region': 'region', 'Branch': 'branchId' }}
   />;

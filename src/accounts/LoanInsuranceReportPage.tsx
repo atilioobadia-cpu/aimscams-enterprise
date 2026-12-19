@@ -12,32 +12,21 @@ export default function LoanInsuranceReportPage() {
     "Clear"
   ]} columns={[
     "Member Name",
-    "Disbursement Date",
-    "Membership Policy",
-    "Group",
-    "Reference Id",
     "Loan Product",
     "Branch",
-    "No Of Dependent",
-    "Person With Disability",
-    "Impairment Type",
     "Loan Amount",
     "Status",
-    "Tenure Type",
-    "Tenure",
     "Insurance Premium",
-    "Reference Number",
-    "Service Provider"
+    "Reference Number"
   ]}
   columnFields={{
-    'Account Number': 'accountNumber',
-    'Client Name': 'memberName',
-    'Loan Product': 'productName',
-    Status: 'status',
-    'Loan Amount': 'loanAmount',
-    'Outstanding balance': 'balance',
-    'Overdue days': 'overdueDays',
-    'Created date': 'createdAt',
+    'Member Name': 'clientName',
+    'Loan Product': 'loanProduct',
+    'Branch': 'branch',
+    'Loan Amount': 'loanAmountMinorUnits',
+    'Status': 'status',
+    'Insurance Premium': 'insuranceAmountMinorUnits',
+    'Reference Number': 'accountNumber',
   }}
   filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
   />;

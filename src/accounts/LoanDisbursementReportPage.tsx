@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanDisbursementReportPage() {
-  return <ReportPage title="Loan Disbursement Report" dataEndpoint="/api/reports/loan-disbursement" filterOptionsEndpoint="/api/reports/loan-filter-options" dateField="createdAt" resultMessage="No loan disbursement data available for the selected criteria." filters={[
+  return <ReportPage title="Loan Disbursement Report" dataEndpoint="/api/reports/loan-disbursement" filterOptionsEndpoint="/api/reports/loan-filter-options" dateField="disbursementDate" resultMessage="No loan disbursement data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -35,9 +35,34 @@ export default function LoanDisbursementReportPage() {
     "Total Disbursement Amount",
     "Total Interest",
     "Group",
-    "Region",
-    "Debt Capacity",
-    "Description"
-  ]} />;
+    "Region"
+  ]}
+  columnFields={{
+    'Disbursement Date': 'disbursementDate',
+    'Transaction Number': 'transactionNumber',
+    'Account Number': 'accountNumber',
+    'Client Name': 'clientName',
+    'Reference ID': 'referenceId',
+    'National ID Number': 'nationalId',
+    'Date of Birth': 'dateOfBirth',
+    'Gender': 'gender',
+    'Branch': 'branch',
+    'No Of Dependent': 'numberOfDependents',
+    'Person With Disability': 'personWithDisability',
+    'Impairment Type': 'impairmentType',
+    'Loan Product': 'loanProduct',
+    'Loan Officer': 'loanOfficer',
+    'Member Type': 'memberType',
+    'Membership Policy': 'membershipPolicy',
+    'Tenure Type': 'tenureType',
+    'Tenure': 'tenure',
+    'Total Loan Amount': 'totalLoanAmountMinorUnits',
+    'Charges': 'chargesMinorUnits',
+    'Total Disbursement Amount': 'totalDisbursementAmountMinorUnits',
+    'Total Interest': 'totalInterestMinorUnits',
+    'Group': 'group',
+    'Region': 'region',
+  }}
+  />;
 }
 
