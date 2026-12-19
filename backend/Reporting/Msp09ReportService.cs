@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Access;
+using Aimscams.Enterprise.Api.Accounting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Reporting;
@@ -18,9 +19,36 @@ public sealed class Msp09ReportService(EnterpriseDbContext db)
             .ToListAsync(ct);
 
         var totalAssets = loans.Sum(l => l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits);
-        var profitLossCurrentYear = (long)(1148201.23m * 100); // From owner's equity
 
-        var coreCapital = profitLossCurrentYear; // Simplified: only profit/loss for current year
+        // Calculate profit/loss from journal entries (income - expenses)
+        var incomeIds = await db.CoaGroups.AsNoTracking()
+            .Where(g => g.InstitutionId == institutionId && g.GroupType == "Incomes")
+            .Select(g => g.Id).ToListAsync(ct);
+        var expenseIds = await db.CoaGroups.AsNoTracking()
+            .Where(g => g.InstitutionId == institutionId && g.GroupType == "Expenses")
+            .Select(g => g.Id).ToListAsync(ct);
+        var incomeLedgers = await db.CoaLedgers.AsNoTracking()
+            .Where(l => l.InstitutionId == institutionId && incomeIds.Contains(l.GroupId) && l.IsActive)
+            .Select(l => l.Id).ToListAsync(ct);
+        var expenseLedgers = await db.CoaLedgers.AsNoTracking()
+            .Where(l => l.InstitutionId == institutionId && expenseIds.Contains(l.GroupId) && l.IsActive)
+            .Select(l => l.Id).ToListAsync(ct);
+
+        var incomeRows = await (from line in db.JournalLines.AsNoTracking()
+                               join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                               where line.InstitutionId == institutionId && incomeLedgers.Contains(line.LedgerId) &&
+                                     entry.PostingDate <= asOfDate
+                               select line).ToListAsync(ct);
+        var expenseRows = await (from line in db.JournalLines.AsNoTracking()
+                                join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                where line.InstitutionId == institutionId && expenseLedgers.Contains(line.LedgerId) &&
+                                      entry.PostingDate <= asOfDate
+                                select line).ToListAsync(ct);
+        var totalIncome = incomeRows.Sum(l => l.CreditMinorUnits - l.DebitMinorUnits);
+        var totalExpense = expenseRows.Sum(l => l.DebitMinorUnits - l.CreditMinorUnits);
+        var profitLossCurrentYear = totalIncome - totalExpense;
+
+        var coreCapital = profitLossCurrentYear;
 
         var lines = new List<Msp09Line>
         {
