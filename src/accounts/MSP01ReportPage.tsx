@@ -91,10 +91,11 @@ export default function Msp01ReportPage() {
               <tr><td colSpan={3} style={{ textAlign: 'center', padding: '16px' }}>No MSP01 Report data found.</td></tr>
             ) : (
               lines.map((line, idx) => {
-                const isSection = line.itemName.startsWith('Total') || line.itemName.startsWith('Earning') || line.itemName.startsWith('Non-Earning') || line.itemName.startsWith('Liabilities') || line.itemName.startsWith('Equity');
+                const isSection = line.itemName.startsWith('Total') || line.itemName.startsWith('Earning') || line.itemName.startsWith('Non-Earning') || line.itemName.startsWith('Liabilities') || line.itemName.startsWith('Equity') || line.itemName.startsWith('Interest Bearing') || line.itemName.startsWith('Non-Interest') || line.itemName.startsWith('Off Balance');
+                const isEmpty = line.itemName === '';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isSection ? '#f0f0f0' : 'transparent', fontWeight: isSection ? 700 : 400 }}>
-                    <td style={{ padding: '4px 12px', borderBottom: '1px solid #ddd' }}>{line.itemName}</td>
+                  <tr key={idx} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 400 }}>
+                    <td style={{ padding: '4px 12px', borderBottom: '1px solid #ddd', fontStyle: isEmpty ? 'italic' : 'normal', color: isEmpty ? '#999' : 'inherit' }}>{line.itemName || ' '}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid #ddd', fontVariantNumeric: 'tabular-nums' }}>{line.monthToDateMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid #ddd', fontVariantNumeric: 'tabular-nums' }}>{line.previousMonthMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>
