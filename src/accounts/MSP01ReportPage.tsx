@@ -154,8 +154,8 @@ export default function Msp01ReportPage() {
                 return (
                   <tr key={idx} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 400 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.monthToDateMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.previousMonthMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.monthToDateMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.previousMonthMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 );
               })

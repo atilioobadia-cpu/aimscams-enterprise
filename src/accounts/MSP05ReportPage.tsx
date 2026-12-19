@@ -112,11 +112,11 @@ export default function Msp05ReportPage() {
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{isSubTotal ? line.sector + ' Sub Total' : line.sector}</td>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.subSector}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.femaleCount}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.femaleAmountMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.femaleAmountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.maleCount}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.maleAmountMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.maleAmountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.totalCount}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.totalAmountMinorUnits.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.totalAmountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 );
               })

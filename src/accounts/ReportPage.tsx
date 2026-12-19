@@ -191,8 +191,8 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
       return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
     }
     if (/minorunits$/i.test(field)) {
-      if (typeof value === 'number' && Number.isFinite(value)) return Math.trunc(value).toLocaleString('en-US');
-      if (typeof value === 'string' && /^-?\\d+$/.test(value)) return Number(value).toLocaleString('en-US');
+      if (typeof value === 'number' && Number.isFinite(value)) return (value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (typeof value === 'string' && /^-?\\d+$/.test(value)) return (Number(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     const text = String(value);
     const normalizedField = field.toLowerCase();
