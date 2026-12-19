@@ -149,9 +149,8 @@ export default function Msp03MFIReportPage() {
               })
             )}
             {/* Provision Rate row */}
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td><td colSpan={8}></td></tr>
             <tr>
-              <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
+              <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>1%</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>5%</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>25%</td>
@@ -160,9 +159,8 @@ export default function Msp03MFIReportPage() {
               <td colSpan={3}></td>
             </tr>
             {/* Provision Amount row */}
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Amount</td><td colSpan={8}></td></tr>
             <tr>
-              <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
+              <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Amount</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionEsm.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionSubstandard.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionDoubtful.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
@@ -171,9 +169,8 @@ export default function Msp03MFIReportPage() {
               <td colSpan={3}></td>
             </tr>
             {/* Less Cash Collateral row */}
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Less Cash Collateral/Insurance Guarantee/Compulsory Saving</td><td colSpan={8}></td></tr>
             <tr>
-              <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
+              <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Less Cash Collateral/Insurance Guarantee/Compulsory Saving</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
@@ -182,9 +179,8 @@ export default function Msp03MFIReportPage() {
               <td colSpan={3}></td>
             </tr>
             {/* Net Provision Amount row */}
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Net Provision Amount</td><td colSpan={8}></td></tr>
             <tr>
-              <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
+              <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Net Provision Amount</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionEsm.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionSubstandard.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionDoubtful.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
@@ -193,9 +189,8 @@ export default function Msp03MFIReportPage() {
               <td colSpan={3}></td>
             </tr>
             {/* TOTAL (Net Amount) row */}
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>TOTAL (Net Amount)</td><td colSpan={8}></td></tr>
             <tr>
-              <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
+              <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>TOTAL (Net Amount)</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{totalNet.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
@@ -204,7 +199,8 @@ export default function Msp03MFIReportPage() {
               <td colSpan={3}></td>
             </tr>
             {/* Ratio of NPL */}
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Ratio of Non-Performing Loans to Gross Loans</td>
+            <tr>
+              <td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Ratio of Non-Performing Loans to Gross Loans</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{nplRatio.toFixed(2)}</td>
               <td colSpan={7}></td>
             </tr>
