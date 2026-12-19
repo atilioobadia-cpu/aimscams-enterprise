@@ -223,6 +223,7 @@ builder.Services.AddScoped<SummarizedPortfolioAtRiskReportService>();
 builder.Services.AddScoped<TransactionReportService>();
 builder.Services.AddScoped<PaidOffLoansReportService>();
 builder.Services.AddScoped<WrittenOffLoanReportService>();
+builder.Services.AddScoped<Msp01ReportService>();
 builder.Services.AddScoped<LoanAccountService>();
 builder.Services.AddScoped<LoanProvisioningRuleService>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -4734,6 +4735,14 @@ app.MapGet("/api/reports/written-off-loan", async (HttpContext context, WrittenO
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();
     return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/msp01", async (HttpContext context, DateOnly? asOfDate, Msp01ReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var date = asOfDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, date, cancellationToken));
 }).RequireAuthorization();
 
 app.MapGet("/api/reports/loan-filter-options", async (HttpContext context, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
