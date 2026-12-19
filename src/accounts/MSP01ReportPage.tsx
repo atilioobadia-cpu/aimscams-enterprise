@@ -61,7 +61,7 @@ export default function Msp01ReportPage() {
         <div style={{ fontSize: '13px', lineHeight: '1.6', margin: '8px 0' }}>
           <div>NAME OF SACCOS : MFSL MFI</div>
           <div>MSP CODE: TCDC-MSP01</div>
-          <div>STATEMENT OF FINANCIAL POSITION FOR THE MONTH ENDED : {asOfDate ? new Date(asOfDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '') : new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '')}</div>
+          <div>STATEMENT OF FINANCIAL POSITION FOR THE MONTH ENDED : {(() => { const d = asOfDate ? new Date(asOfDate) : new Date(); const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${months[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`; })()}</div>
           <div>TCDC FORM 16-20: To be submitted Monthly for Category B and QUATERLY or Category A</div>
           <div>(Amount reported in TZS 0.00)</div>
         </div>
