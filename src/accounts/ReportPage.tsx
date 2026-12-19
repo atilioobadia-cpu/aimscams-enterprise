@@ -247,7 +247,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
         </ColumnVisibilityMenu>}
         <div className="loan-applications-table-wrap">
-          <table className="loan-applications-table">
+          <table className="loan-applications-table report-data-table">
             <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{cols.map((column) => visibleColumns.has(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
             <tbody>
               {loading ? <tr><td colSpan={cellCount}><LoadingState label="Loading report rows" /></td></tr>

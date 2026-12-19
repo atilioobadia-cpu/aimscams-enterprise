@@ -80,6 +80,11 @@
   text-align: left;
 }
 
+.loan-applications-table.report-data-table {
+  min-width: 0;
+  table-layout: auto;
+}
+
 .loan-applications-table th {
   height: var(--grid-header-height);
   padding: 0 var(--space-3);
