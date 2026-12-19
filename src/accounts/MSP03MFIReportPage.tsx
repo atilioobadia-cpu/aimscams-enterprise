@@ -105,11 +105,11 @@ export default function Msp03MFIReportPage() {
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
           <tbody>
-            {/* Header rows */}
-            <tr><td colSpan={9} style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }}>NAME OF INSTITUTION : MFSL MFI</td></tr>
-            <tr><td colSpan={9} style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }}>MSP CODE: BOT-MSP03-MFI</td></tr>
-            <tr><td colSpan={9} style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }}>SECTORAL CLASSIFICATION OF LOANS AS AT : {year} Q{quarter}</td></tr>
-            <tr><td colSpan={9} style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }}>BOT Form MSP2-03 To be submitted Quarterly (Amount in TZS 0.00)</td></tr>
+            {/* Header text rows */}
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={9}>NAME OF INSTITUTION : MFSL MFI</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={9}>MSP CODE: BOT-MSP03-MFI</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={9}>SECTORAL CLASSIFICATION OF LOANS AS AT : {year} Q{quarter}</td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={9}>BOT Form MSP2-03 To be submitted Quarterly (Amount in TZS 0.00)</td></tr>
             {/* Column headers */}
             <tr>
               <th scope="col" rowSpan={2} style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '12px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Sector</th>
@@ -148,8 +148,8 @@ export default function Msp03MFIReportPage() {
                 );
               })
             )}
-            {/* Provision Rate & Amount Section */}
-            <tr><td colSpan={9} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td></tr>
+            {/* Provision Rate row */}
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td><td colSpan={8}></td></tr>
             <tr>
               <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>1%</td>
@@ -159,9 +159,8 @@ export default function Msp03MFIReportPage() {
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>100%</td>
               <td colSpan={3}></td>
             </tr>
-            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Amount</td>
-              <td colSpan={8}></td>
-            </tr>
+            {/* Provision Amount row */}
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Provision Amount</td><td colSpan={8}></td></tr>
             <tr>
               <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionEsm.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
@@ -171,6 +170,7 @@ export default function Msp03MFIReportPage() {
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionWrittenOff.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td colSpan={3}></td>
             </tr>
+            {/* Less Cash Collateral row */}
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Less Cash Collateral/Insurance Guarantee/Compulsory Saving</td><td colSpan={8}></td></tr>
             <tr>
               <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
@@ -181,6 +181,7 @@ export default function Msp03MFIReportPage() {
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td colSpan={3}></td>
             </tr>
+            {/* Net Provision Amount row */}
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Net Provision Amount</td><td colSpan={8}></td></tr>
             <tr>
               <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
@@ -191,6 +192,7 @@ export default function Msp03MFIReportPage() {
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{provisionWrittenOff.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               <td colSpan={3}></td>
             </tr>
+            {/* TOTAL (Net Amount) row */}
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>TOTAL (Net Amount)</td><td colSpan={8}></td></tr>
             <tr>
               <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
@@ -201,10 +203,12 @@ export default function Msp03MFIReportPage() {
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>0.00</td>
               <td colSpan={3}></td>
             </tr>
+            {/* Ratio of NPL */}
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Ratio of Non-Performing Loans to Gross Loans</td>
               <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{nplRatio.toFixed(2)}</td>
               <td colSpan={7}></td>
             </tr>
+            {/* Loans classification on days past due */}
             <tr><td colSpan={9} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>1. Loans classification on days past due</td></tr>
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Days Past Due</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td></tr>
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>0-5 Days</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>1 %</td></tr>
@@ -212,6 +216,7 @@ export default function Msp03MFIReportPage() {
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>31-60 Days</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>25 %</td></tr>
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>61-90 Days</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>50 %</td></tr>
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>&gt; 90 Days</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>100 %</td></tr>
+            {/* Housing Microfinance Loans Classification */}
             <tr><td colSpan={9} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>2. Housing Microfinance Loans Classification</td></tr>
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Days Past Due</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Provision Rate</td></tr>
             <tr><td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>91-180 Days</td><td colSpan={8} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>25 %</td></tr>
