@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function AccruedInstallmentsReportPage() {
-  return <ReportPage title="Accrued Installments Report" filters={[
+  return <ReportPage title="Accrued Installments Report" resultMessage="No Accrued Installments Report data found." filters={[
     "Date range",
     "Start date",
     "End date",
