@@ -166,6 +166,12 @@ export default function Msp10MFIReportPage() {
           </tbody>
         </table>
       </div>
+      <div style={{ marginTop: '16px', fontSize: '12px', lineHeight: '1.6' }}>
+        <div>CC-City Council</div>
+        <div>MC-Municipal Council</div>
+        <div>DC-District Council</div>
+        <div>TC-Town Council</div>
+      </div>
     </div>
   );
 }
