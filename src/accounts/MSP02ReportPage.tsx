@@ -90,12 +90,6 @@ export default function Msp02ReportPage() {
     <div className="loan-applications-page">
       <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
         <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP02 Report</h1>
-        <div style={{ fontSize: '13px', lineHeight: '1.6', margin: '8px 0' }}>
-          <div>NAME OF SACCOS : MFSL MFI</div>
-          <div>MSP CODE: TCDC-MSP02</div>
-          <div>STATEMENT OF COMPREHENSIVE INCOME FOR THE MONTH ENDED : {dateStr}</div>
-          <div>(Amount reported in TZS 0.00)</div>
-        </div>
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
@@ -108,14 +102,16 @@ export default function Msp02ReportPage() {
       </div>
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
-          <thead>
+          <tbody>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={1}>NAME OF SACCOS : MFSL MFI</td><td style={{ borderBottom: 'none' }}></td><td style={{ borderBottom: 'none' }}></td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={1}>MSP CODE: TCDC-MSP02</td><td style={{ borderBottom: 'none' }}></td><td style={{ borderBottom: 'none' }}></td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={1}>STATEMENT OF COMPREHENSIVE INCOME FOR THE MONTH ENDED : {dateStr}</td><td style={{ borderBottom: 'none' }}></td><td style={{ borderBottom: 'none' }}></td></tr>
+            <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={1}>(Amount reported in TZS 0.00)</td><td style={{ borderBottom: '2px solid var(--color-border)' }}></td><td style={{ borderBottom: '2px solid var(--color-border)' }}></td></tr>
             <tr>
               <th scope="col" style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '1px solid var(--color-border)', width: '60%' }}>Particular</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '1px solid var(--color-border)' }}>Amount in TZS (month to date)</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '1px solid var(--color-border)' }}>Amount in TZS (Previous Month)</th>
             </tr>
-          </thead>
-          <tbody>
             {loading ? (
               <tr><td colSpan={3}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
