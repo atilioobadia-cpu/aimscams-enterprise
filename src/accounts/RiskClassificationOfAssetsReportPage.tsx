@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function RiskClassificationOfAssetsReportPage() {
-  return <ReportPage title="Risk Classification of Assets" dataEndpoint="/api/reports/risk-classification-of-assets" resultMessage="No risk classification data available for the selected criteria." filters={[
+  return <ReportPage title="Risk Classification of Assets" dataEndpoint="/api/reports/risk-classification-of-assets" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No risk classification data available for the selected criteria." filters={[
     "Branch",
     "End Date",
     "Product Name",

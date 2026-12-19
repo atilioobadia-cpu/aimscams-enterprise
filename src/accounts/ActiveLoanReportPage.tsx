@@ -3,7 +3,7 @@ import ReportPage from './ReportPage';
 export default function ActiveLoanReportPage() {
   return <ReportPage
     title="Active Loan Report"
-    dataEndpoint="/api/access/loan-accounts"
+    dataEndpoint="/api/access/loan-accounts" filterOptionsEndpoint="/api/reports/loan-filter-options"
     filters={["Status", "Product name"]}
     columns={["Account number", "Client name", "Product name", "Status", "Tenure", "Tenure unit", "Loan amount", "Current balance", "Overdue days", "Created date"]}
     columnFields={{

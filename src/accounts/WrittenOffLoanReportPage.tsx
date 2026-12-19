@@ -2,7 +2,7 @@ import ReportPage from './ReportPage';
 const isWrittenOff = (r: Record<string, unknown>) => String(r.status ?? '').toUpperCase() === 'WRITTEN_OFF';
 
 export default function WrittenOffLoanReportPage() {
-  return <ReportPage title="Written Off Loan Report" dataEndpoint="/api/reports/written-off-loan" recordPredicate={isWrittenOff} resultMessage="No written off loans found for the selected criteria." filters={[
+  return <ReportPage title="Written Off Loan Report" dataEndpoint="/api/reports/written-off-loan" filterOptionsEndpoint="/api/reports/loan-filter-options" recordPredicate={isWrittenOff} resultMessage="No written off loans found for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -44,6 +44,7 @@ export default function WrittenOffLoanReportPage() {
     'Overdue days': 'overdueDays',
     'Created date': 'createdAt',
   }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
   />;
 }
 

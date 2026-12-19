@@ -17,6 +17,7 @@ export default function GuarantorsReportPage() {
       'Total guaranteed (TZS)': 'totalGuaranteedMinorUnits',
       'Outstanding principal (TZS)': 'totalOutstandingPrincipalMinorUnits',
     }}
-    dataEndpoint="/api/reports/guarantors"
+    dataEndpoint="/api/reports/guarantors" filterOptionsEndpoint="/api/reports/loan-filter-options"
+  filterFields={{ 'Branch': 'branchId' }}
   />;
 }

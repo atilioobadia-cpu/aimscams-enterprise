@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ExpectedPaymentByDateReportPage() {
-  return <ReportPage title="Expected Payment By Date Report" dataEndpoint="/api/reports/expected-payment-by-date" resultMessage="No expected payment data available for the selected criteria." filters={[
+  return <ReportPage title="Expected Payment By Date Report" dataEndpoint="/api/reports/expected-payment-by-date" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No expected payment data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -45,6 +45,7 @@ export default function ExpectedPaymentByDateReportPage() {
     'Overdue days': 'overdueDays',
     'Created date': 'createdAt',
   }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
   />;
 }
 

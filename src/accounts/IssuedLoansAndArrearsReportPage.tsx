@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function IssuedLoansAndArrearsReportPage() {
-  return <ReportPage title="Issued Loans And Arrears Report" dataEndpoint="/api/reports/issued-loans-and-arrears" resultMessage="No issued loans or arrears data available for the selected criteria." filters={[
+  return <ReportPage title="Issued Loans And Arrears Report" dataEndpoint="/api/reports/issued-loans-and-arrears" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No issued loans or arrears data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -47,6 +47,7 @@ export default function IssuedLoansAndArrearsReportPage() {
     'Overdue days': 'overdueDays',
     'Created date': 'createdAt',
   }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
   />;
 }
 

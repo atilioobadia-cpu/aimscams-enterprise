@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanOfficerIncomeReportPage() {
-  return <ReportPage title="Loan Officer Income Report" dataEndpoint="/api/reports/loan-officer-income" resultMessage="No loan officer income data available for the selected criteria." filters={[
+  return <ReportPage title="Loan Officer Income Report" dataEndpoint="/api/reports/loan-officer-income" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No loan officer income data available for the selected criteria." filters={[
     "Loan Officer",
     "Product Name",
     "Branch",
@@ -28,6 +28,7 @@ export default function LoanOfficerIncomeReportPage() {
     'Overdue days': 'overdueDays',
     'Created date': 'createdAt',
   }}
+  filterFields={{ 'Region': 'region', 'Branch': 'branchId' }}
   />;
 }
 

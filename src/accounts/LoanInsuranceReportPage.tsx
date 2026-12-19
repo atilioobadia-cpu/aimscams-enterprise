@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanInsuranceReportPage() {
-  return <ReportPage title="Loan Insurance Report" dataEndpoint="/api/reports/loan-insurance" resultMessage="No loan insurance data available for the selected criteria." filters={[
+  return <ReportPage title="Loan Insurance Report" dataEndpoint="/api/reports/loan-insurance" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No loan insurance data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -39,6 +39,7 @@ export default function LoanInsuranceReportPage() {
     'Overdue days': 'overdueDays',
     'Created date': 'createdAt',
   }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
   />;
 }
 

@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function SummarizedPortfolioAtRiskReportPage() {
-  return <ReportPage title="Summarized Portfolio At Risk Report" dataEndpoint="/api/reports/summarized-portfolio-at-risk" resultMessage="No portfolio at risk data available for the selected criteria." filters={[
+  return <ReportPage title="Summarized Portfolio At Risk Report" dataEndpoint="/api/reports/summarized-portfolio-at-risk" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No portfolio at risk data available for the selected criteria." filters={[
     "End Date",
     "Branch",
     "Region",

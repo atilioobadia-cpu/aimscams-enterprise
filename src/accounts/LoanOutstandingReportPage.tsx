@@ -4,7 +4,7 @@ const hasOutstandingBalance = (record: Record<string, unknown>) => Number(record
 export default function LoanOutstandingReportPage() {
   return <ReportPage
     title="Loan Outstanding Report"
-    dataEndpoint="/api/access/loan-accounts"
+    dataEndpoint="/api/access/loan-accounts" filterOptionsEndpoint="/api/reports/loan-filter-options"
     filters={["Status", "Product name"]}
     columns={["Account number", "Client name", "Product name", "Status", "Loan amount", "Outstanding balance", "Overdue days", "Created date"]}
     columnFields={{

@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function TransactionReportPage() {
-  return <ReportPage title="Transaction Report" dataEndpoint="/api/reports/transaction" resultMessage="No transaction data available for the selected criteria." filters={[
+  return <ReportPage title="Transaction Report" dataEndpoint="/api/reports/transaction" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No transaction data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -39,6 +39,7 @@ export default function TransactionReportPage() {
     TransactionAmount: 'amountMinorUnits',
     TransactionDate: 'transactionDate',
   }}
+  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region' }}
   />;
 }
 
