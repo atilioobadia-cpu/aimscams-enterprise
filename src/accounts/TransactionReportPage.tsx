@@ -32,12 +32,24 @@ export default function TransactionReportPage() {
     "PhoneNumber"
   ]}
   columnFields={{
+    MemberId: 'memberId',
     ClientName: 'clientName',
+    Group: 'group',
     AccountNumber: 'accountNumber',
+    ProductType: 'productName',
+    Branch: 'branch',
     TransactionNumber: 'transactionNumber',
-    Type: 'transactionType',
+    Type: 'type',
     TransactionAmount: 'amountMinorUnits',
+    'DR/CR': 'drCr',
     TransactionDate: 'transactionDate',
+    TransactionTime: 'transactionTime',
+    TransactionReferenceCode: 'transactionReferenceCode',
+    PhoneNumber: 'phoneNumber',
+    Region: 'region',
+    Origin: 'origin',
+    Comment: 'comment',
+    ExternalId: 'externalId',
   }}
   filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region' }}
   />;

@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function DailyTransactionReportPage() {
-  return <ReportPage title="Daily Transaction Report" dataEndpoint="/api/transactions" resultMessage="No daily transaction data available for the selected criteria." filters={[
+  return <ReportPage title="Daily Transaction Report" dataEndpoint="/api/reports/transaction" resultMessage="No daily transaction data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -34,10 +34,25 @@ export default function DailyTransactionReportPage() {
     "External ID"
   ]} 
   columnFields={{
-    'Transaction Number': 'number',
-    'Type': 'type',
+    Region: 'region',
+    Branch: 'branch',
+    'Member Id': 'memberId',
+    'Client Name': 'clientName',
+    Group: 'group',
+    'Account Number': 'accountNumber',
+    'Account Type': 'accountType',
+    'Product Name': 'productName',
+    Origin: 'origin',
+    Comment: 'comment',
+    'Transaction Number': 'transactionNumber',
+    Type: 'type',
     'Transaction Amount': 'amountMinorUnits',
-    'Transaction Date': 'valueDate',
+    'DR/CR': 'drCr',
+    'Transaction Date': 'transactionDate',
+    'Transaction Time': 'transactionTime',
+    'Transaction Reference Code': 'transactionReferenceCode',
+    'Phone Number': 'phoneNumber',
+    'External ID': 'externalId',
   }}
   filterFields={{ Branch: 'branchId', Group: 'groupId', Region: 'region' }}
   />;
