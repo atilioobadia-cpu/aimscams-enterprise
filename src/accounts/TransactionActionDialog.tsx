@@ -92,7 +92,7 @@ export function transactionActionLabel(kind: TransactionActionKind): string {
 
 export function formatMinorUnits(value: number): string {
   if (!Number.isFinite(value)) return '—';
-  return new Intl.NumberFormat('en-TZ', { maximumFractionDigits: 0 }).format(value);
+  return (value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function formatDateTime(value: string | null): string {
