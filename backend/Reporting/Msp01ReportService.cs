@@ -33,6 +33,7 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
         var lines = new List<Msp01Line>
         {
             // Earning Assets Loans
+            new("Earning Assets Loans", 0, 0),
             new("Short-term Loans (<= 1 year)", shortTerm, shortTerm),
             new("Medium-term Loans (>1<=3 years)", mediumTerm, mediumTerm),
             new("Long-term Loans (>3 years)", longTerm, longTerm),
@@ -40,6 +41,7 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
             new("(Less the Allowance for Loan Losses)", 0, 0),
             new("Total Net Loans", totalNetLoans, totalNetLoans),
             // Earning Assets Investments
+            new("Earning Assets Investments", 0, 0),
             new("Government Securities <= 30 days to maturity", 0, 0),
             new("Government Securities > 30 days to maturity", 0, 0),
             new("Investments in Banks and other Financial Institutions <= 30 days to maturity(FDR)", 0, 0),
@@ -50,6 +52,7 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
             new("Non-Financial Investments", 0, 0),
             new("Total Net Earning Assets Investments", 0, 0),
             // Non-Earning Assets (Cash and Cash Equivalent)
+            new("Non-Earning Assets (Cash and Cash Equivalent)", 0, 0),
             new("Cash on Hand", 0, 0),
             new("Current Accounts with banks and other financial institutions", 0, 0),
             new("Other Non-earning Deposits with banks and other financial institutions*", 0, 0),
@@ -57,6 +60,7 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
             new("Agent Banking Account Balances ( NMB OR CRDB Wakala)", 0, 0),
             new("Total Non-Earning Assets ( Cash and Cash Equivalent )", 0, 0),
             // Non-Earning Assets (Fixed Assets)
+            new("Non-Earning Assets ( Fixed Assets)", 0, 0),
             new("Land (cost)", 0, 0),
             new("Buildings (cost)", 0, 0),
             new("Furniture, Fixtures and Equipment (cost)", 0, 0),
@@ -66,6 +70,7 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
             new("(Less Accumulated Depreciation)", 0, 0),
             new("Total Net Non-Earning Assets (Fixed Assets)", 0, 0),
             // Non-Earning Assets (Other Assets)
+            new("Non-Earning Assets (Other Assets)", 0, 0),
             new("Accounts Receivable due in <=30 days", 0, 0),
             new("Accounts Receivable due in > 30 days", 0, 0),
             new("Accrued Income on Loans", 0, 0),
@@ -80,18 +85,21 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
             new("Total Net Non-Earning Assets (Other Assets)", 0, 0),
             new("Total Assets", totalNetLoans, totalNetLoans),
             // Liabilities and Equity
+            new("Liabilities and Equity", 0, 0),
             new("Short-Term Borrowings from other SACCOs and 2nd Tier Organizations(< =30 days to maturity)", 0, 0),
             new("Short-Term Borrowings from Banks and Financial Insititutions(< =30 days to maturity)", 0, 0),
             new("Long-Term Borrowings from other SACCOs and 2nd Tier Organizations (> 30 days to maturity)", 0, 0),
             new("Long-Term Borrowings from Banks and Financial Institutions(> 30 days to maturity)", 0, 0),
             new("Total Borrowed Funds", 0, 0),
             // Interest Bearing Savings Deposits
+            new("Interest Bearing Savings Deposits", 0, 0),
             new("Savings Accounts", totalSavings, totalSavings),
             new("Term Deposits", 0, 0),
             new("Special Savings", 0, 0),
             new("Other Savings", 0, 0),
             new("Total Savings and Deposits", totalSavings, totalSavings),
             // Non-Interest Bearing Liabilities
+            new("Non-Interest Bearing Liabilities", 0, 0),
             new("Accounts Payable due in < 30 days", 0, 0),
             new("Other Payables", 0, 0),
             new("Accrued Interest Payable on Savings", 0, 0),
@@ -103,6 +111,7 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
             new("Total Non-Interest Bearing Liabilities", 0, 0),
             new("Total Liabilities", totalSavings, totalSavings),
             // Equity/Core Capital
+            new("Equity/Core Capital", 0, 0),
             new("Member Shares", 0, 0),
             new("Voluntary Shares", 0, 0),
             new("Other Shares", 0, 0),

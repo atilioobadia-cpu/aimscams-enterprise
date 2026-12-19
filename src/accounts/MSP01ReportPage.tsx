@@ -61,7 +61,7 @@ export default function Msp01ReportPage() {
         <div style={{ fontSize: '13px', lineHeight: '1.6', margin: '8px 0' }}>
           <div>NAME OF SACCOS : MFSL MFI</div>
           <div>MSP CODE: TCDC-MSP01</div>
-          <div>STATEMENT OF FINANCIAL POSITION FOR THE MONTH ENDED : {asOfDate ? new Date(asOfDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+          <div>STATEMENT OF FINANCIAL POSITION FOR THE MONTH ENDED : {asOfDate ? new Date(asOfDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '') : new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '')}</div>
           <div>TCDC FORM 16-20: To be submitted Monthly for Category B and QUATERLY or Category A</div>
           <div>(Amount reported in TZS 0.00)</div>
         </div>
@@ -79,7 +79,7 @@ export default function Msp01ReportPage() {
         <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th scope="col" style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333' }}>Item Name</th>
+              <th scope="col" style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333', width: '60%' }}>Item Name</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333' }}>Amount in TZS (month to date)</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333' }}>Amount in TZS (Previous Month)</th>
             </tr>
