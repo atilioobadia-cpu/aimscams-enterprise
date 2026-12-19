@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function SavingBeyondPolicyLimitsReportPage() {
-  return <ReportPage title="Saving Beyond Policy Limits Report" filters={[
+  return <ReportPage title="Saving Beyond Policy Limits Report" dataEndpoint="/api/access/savings-accounts" resultMessage="No savings beyond policy limits data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

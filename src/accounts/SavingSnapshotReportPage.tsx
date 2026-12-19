@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function SavingSnapshotReportPage() {
-  return <ReportPage title="Saving Snapshot Report" filters={[
+  return <ReportPage title="Saving Snapshot Report" dataEndpoint="/api/access/savings-accounts" resultMessage="No savings snapshot data available for the selected criteria." filters={[
     "Product Name",
     "Manager",
     "Branch",

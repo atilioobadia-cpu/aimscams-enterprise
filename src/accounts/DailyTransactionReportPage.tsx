@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function DailyTransactionReportPage() {
-  return <ReportPage title="Daily Transaction Report" filters={[
+  return <ReportPage title="Daily Transaction Report" dataEndpoint="/api/transactions" resultMessage="No daily transaction data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
