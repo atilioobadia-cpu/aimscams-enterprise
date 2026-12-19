@@ -33,7 +33,6 @@ public sealed class Msp01ReportService(EnterpriseDbContext db)
         var lines = new List<Msp01Line>
         {
             // Earning Assets Loans
-            new("Earning Assets Loans", 0, 0),
             new("Short-term Loans (<= 1 year)", shortTerm, shortTerm),
             new("Medium-term Loans (>1<=3 years)", mediumTerm, mediumTerm),
             new("Long-term Loans (>3 years)", longTerm, longTerm),

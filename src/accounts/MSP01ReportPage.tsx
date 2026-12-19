@@ -70,14 +70,12 @@ export default function Msp01ReportPage() {
       </div>
       <div className="loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
-          <thead>
+          <tbody>
             <tr>
               <th scope="col" style={{ textAlign: 'left', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333', width: '60%' }}>Earning Assets Loans</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333' }}>Amount in TZS (month to date)</th>
               <th scope="col" style={{ textAlign: 'right', padding: '8px 12px', fontWeight: 700, fontSize: '14px', borderBottom: '2px solid #333' }}>Amount in TZS (Previous Month)</th>
             </tr>
-          </thead>
-          <tbody>
             {loading ? (
               <tr><td colSpan={3}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
