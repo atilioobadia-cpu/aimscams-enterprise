@@ -22,7 +22,7 @@ export default function SavingReportPage() {
       Opened: 'createdAt',
     }}
     relatedLookups={savingsReportLookups}
-    resultMessage="Savings account records are loaded from the connected account service. Balances and historical snapshots are not stored on the current account model."
+    resultMessage="No savings account records found for the selected criteria."
   />;
 }
 
