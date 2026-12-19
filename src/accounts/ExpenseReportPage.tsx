@@ -26,6 +26,13 @@ export default function ExpenseReportPage() {
     "Cheque Number",
     "Receipt Number",
     "Transaction Reference Code"
-  ]} />;
+  ]} 
+  columnFields={{
+    'TransactionNumber': 'number',
+    'Type': 'type',
+    'Amount': 'amountMinorUnits',
+  }}
+  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  />;
 }
 

@@ -27,6 +27,14 @@ export default function ReversedTransactionReportPage() {
     "Member Id",
     "Client Name",
     "Group"
-  ]} />;
+  ]} 
+  columnFields={{
+    'Transaction Number': 'number',
+    'Type': 'type',
+    'Transaction Date': 'valueDate',
+    'Amount': 'amountMinorUnits',
+  }}
+  filterFields={{ Branch: 'branchId', Group: 'groupId', Region: 'region' }}
+  />;
 }
 

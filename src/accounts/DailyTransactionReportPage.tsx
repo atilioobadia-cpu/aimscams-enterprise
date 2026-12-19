@@ -32,6 +32,14 @@ export default function DailyTransactionReportPage() {
     "Transaction Reference Code",
     "Phone Number",
     "External ID"
-  ]} />;
+  ]} 
+  columnFields={{
+    'Transaction Number': 'number',
+    'Type': 'type',
+    'Transaction Amount': 'amountMinorUnits',
+    'Transaction Date': 'valueDate',
+  }}
+  filterFields={{ Branch: 'branchId', Group: 'groupId', Region: 'region' }}
+  />;
 }
 

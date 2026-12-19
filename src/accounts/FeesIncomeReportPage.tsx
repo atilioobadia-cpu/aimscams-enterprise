@@ -27,6 +27,12 @@ export default function FeesIncomeReportPage() {
     "Cheque Number",
     "Receipt Number",
     "Transaction Reference Code"
-  ]} />;
+  ]} 
+  columnFields={{
+    'Type': 'type',
+    'Fee Amount': 'feeMinorUnits',
+  }}
+  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  />;
 }
 
