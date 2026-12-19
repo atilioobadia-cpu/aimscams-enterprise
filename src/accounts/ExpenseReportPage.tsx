@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ExpenseReportPage() {
-  return <ReportPage title="Expense Report" dataEndpoint="/api/reports/transaction" resultMessage="No expense data available for the selected criteria." filters={[
+  return <ReportPage title="Expense Report" dataEndpoint="/api/reports/transaction?category=Business Account Invoice" resultMessage="No expense data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function FeesIncomeReportPage() {
-  return <ReportPage title="Fees Income Report" dataEndpoint="/api/reports/transaction" resultMessage="No fees income data available for the selected criteria." filters={[
+  return <ReportPage title="Fees Income Report" dataEndpoint="/api/reports/transaction?feeOnly=true" resultMessage="No fees income data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

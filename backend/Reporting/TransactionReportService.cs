@@ -29,10 +29,22 @@ public sealed record TransactionReportView(IReadOnlyList<TransactionReportLine> 
 
 public sealed class TransactionReportService(EnterpriseDbContext db)
 {
-    public async Task<TransactionReportView> GetAsync(Guid institutionId, string? typeFilter, CancellationToken ct)
+    public async Task<TransactionReportView> GetAsync(Guid institutionId, string? typeFilter, string? categoryFilter, bool feeOnly, CancellationToken ct)
     {
-        var transactions = await db.FinancialTransactions.AsNoTracking()
-            .Where(t => t.InstitutionId == institutionId)
+        var query = db.FinancialTransactions.AsNoTracking()
+            .Where(t => t.InstitutionId == institutionId);
+
+        if (!string.IsNullOrEmpty(categoryFilter))
+        {
+            query = query.Where(t => t.Category == categoryFilter);
+        }
+
+        if (feeOnly)
+        {
+            query = query.Where(t => t.FeeMinorUnits > 0 || t.LoanManagementFeeMinorUnits > 0);
+        }
+
+        var transactions = await query
             .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(ct);
 
