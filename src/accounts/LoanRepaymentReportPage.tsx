@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanRepaymentReportPage() {
-  return <ReportPage title="Loan Repayment Report" dataEndpoint="/api/access/loan-accounts" dateField="createdAt" resultMessage="No loan repayment data available for the selected criteria." filters={[
+  return <ReportPage title="Loan Repayment Report" dataEndpoint="/api/reports/loan-repayment" dateField="createdAt" resultMessage="No loan repayment data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

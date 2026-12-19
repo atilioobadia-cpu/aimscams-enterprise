@@ -206,6 +206,23 @@ builder.Services.AddScoped<InterestRateService>();
 builder.Services.AddScoped<SavingsAccountService>();
 builder.Services.AddScoped<GuarantorExposureService>();
 builder.Services.AddScoped<MemberChurnService>();
+builder.Services.AddScoped<ExpectedLoanRepaymentsReportService>();
+builder.Services.AddScoped<ExpectedPaymentByDateReportService>();
+builder.Services.AddScoped<ExpectedRepaymentReportService>();
+builder.Services.AddScoped<LoanRepaymentScheduleReportService>();
+builder.Services.AddScoped<LoanOfficerIncomeReportService>();
+builder.Services.AddScoped<LoanInsuranceReportService>();
+builder.Services.AddScoped<FeeStatusReportService>();
+builder.Services.AddScoped<GuarantorsReportService>();
+builder.Services.AddScoped<IssuedLoansAndArrearsReportService>();
+builder.Services.AddScoped<LoanDisbursementReportService>();
+builder.Services.AddScoped<LoanRepaymentReportService>();
+builder.Services.AddScoped<PortfolioRiskReportService>();
+builder.Services.AddScoped<RiskClassificationOfAssetsReportService>();
+builder.Services.AddScoped<SummarizedPortfolioAtRiskReportService>();
+builder.Services.AddScoped<TransactionReportService>();
+builder.Services.AddScoped<PaidOffLoansReportService>();
+builder.Services.AddScoped<WrittenOffLoanReportService>();
 builder.Services.AddScoped<LoanAccountService>();
 builder.Services.AddScoped<LoanProvisioningRuleService>();
 builder.Services.AddScoped<DashboardMembers>();
@@ -4588,6 +4605,131 @@ app.MapGet("/api/reports/deferred-interest/options", async (HttpContext context,
 }).RequireAuthorization();
 
 app.MapGet("/api/reports/deferred-interest", async (HttpContext context, DeferredInterestReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/expected-loan-repayments", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, ExpectedLoanRepaymentsReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var from = fromDate ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(-1));
+    var to = toDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/expected-payment-by-date", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, ExpectedPaymentByDateReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var from = fromDate ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(-1));
+    var to = toDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/expected-repayment", async (HttpContext context, DateOnly? fromDate, DateOnly? toDate, ExpectedRepaymentReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var from = fromDate ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(-1));
+    var to = toDate ?? DateOnly.FromDateTime(DateTime.Today);
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, from, to, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/loan-repayment-schedule", async (HttpContext context, LoanRepaymentScheduleReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/loan-officer-income", async (HttpContext context, LoanOfficerIncomeReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/loan-insurance", async (HttpContext context, LoanInsuranceReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/fee-status", async (HttpContext context, FeeStatusReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/guarantors", async (HttpContext context, GuarantorsReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/issued-loans-and-arrears", async (HttpContext context, IssuedLoansAndArrearsReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/loan-disbursement", async (HttpContext context, LoanDisbursementReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/loan-repayment", async (HttpContext context, LoanRepaymentReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/portfolio-risk", async (HttpContext context, PortfolioRiskReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/risk-classification-of-assets", async (HttpContext context, RiskClassificationOfAssetsReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/summarized-portfolio-at-risk", async (HttpContext context, SummarizedPortfolioAtRiskReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/transaction", async (HttpContext context, TransactionReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/paid-off-loans", async (HttpContext context, PaidOffLoansReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetAsync(scope.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapGet("/api/reports/written-off-loan", async (HttpContext context, WrittenOffLoanReportService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "accounting.view", cancellationToken);
     if (scope is null) return Results.Forbid();

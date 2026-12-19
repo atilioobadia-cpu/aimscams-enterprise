@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function LoanRepaymentScheduleReportPage() {
-  return <ReportPage title="Loan Repayment Schedule Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No loan repayment schedule data available for the selected criteria." filters={[
+  return <ReportPage title="Loan Repayment Schedule Report" dataEndpoint="/api/reports/loan-repayment-schedule" resultMessage="No loan repayment schedule data available for the selected criteria." filters={[
     "`Account No.` textbox (required, empty in observed state)",
     "Submit",
     "Clear"

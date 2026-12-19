@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function PortfolioRiskReportPage() {
-  return <ReportPage title="Portfolio Risk Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No portfolio risk data available for the selected criteria." filters={[
+  return <ReportPage title="Portfolio Risk Report" dataEndpoint="/api/reports/portfolio-risk" resultMessage="No portfolio risk data available for the selected criteria." filters={[
     "End Date",
     "Branch",
     "Group",

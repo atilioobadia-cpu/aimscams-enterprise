@@ -2,7 +2,7 @@ import ReportPage from './ReportPage';
 const isPaidOff = (r: Record<string, unknown>) => String(r.status ?? '').toUpperCase() === 'PAID_OFF' || String(r.status ?? '').toUpperCase() === 'CLOSED';
 
 export default function PaidOffLoansReportPage() {
-  return <ReportPage title="Paid Off Loans Report" dataEndpoint="/api/access/loan-accounts" recordPredicate={isPaidOff} resultMessage="No paid off loans found for the selected criteria." filters={[
+  return <ReportPage title="Paid Off Loans Report" dataEndpoint="/api/reports/paid-off-loans" recordPredicate={isPaidOff} resultMessage="No paid off loans found for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",

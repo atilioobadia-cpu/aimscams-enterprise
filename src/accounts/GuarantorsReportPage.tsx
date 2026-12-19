@@ -1,4 +1,4 @@
-﻿import ReportPage from './ReportPage';
+import ReportPage from './ReportPage';
 
 export default function GuarantorsReportPage() {
   return <ReportPage
@@ -17,6 +17,6 @@ export default function GuarantorsReportPage() {
       'Total guaranteed (TZS)': 'totalGuaranteedMinorUnits',
       'Outstanding principal (TZS)': 'totalOutstandingPrincipalMinorUnits',
     }}
-    dataEndpoint="/api/reports/guarantor-exposure"
+    dataEndpoint="/api/reports/guarantors"
   />;
 }

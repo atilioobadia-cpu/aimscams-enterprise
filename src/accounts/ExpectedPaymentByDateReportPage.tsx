@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ExpectedPaymentByDateReportPage() {
-  return <ReportPage title="Expected Payment By Date Report" dataEndpoint="/api/access/loan-accounts" resultMessage="No expected payment data available for the selected criteria." filters={[
+  return <ReportPage title="Expected Payment By Date Report" dataEndpoint="/api/reports/expected-payment-by-date" resultMessage="No expected payment data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
