@@ -163,14 +163,12 @@ export default function Msp10MFIReportPage() {
                 );
               })
             )}
+            <tr><td colSpan={16} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>CC-City Council</td></tr>
+            <tr><td colSpan={16} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>MC-Municipal Council</td></tr>
+            <tr><td colSpan={16} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>DC-District Council</td></tr>
+            <tr><td colSpan={16} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>TC-Town Council</td></tr>
           </tbody>
         </table>
-      </div>
-      <div style={{ marginTop: '16px', fontSize: '12px', lineHeight: '1.6' }}>
-        <div>CC-City Council</div>
-        <div>MC-Municipal Council</div>
-        <div>DC-District Council</div>
-        <div>TC-Town Council</div>
       </div>
     </div>
   );
