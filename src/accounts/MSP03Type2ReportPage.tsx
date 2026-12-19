@@ -130,9 +130,7 @@ export default function Msp03Type2ReportPage() {
               <>
                 <tr><td colSpan={10} style={{ padding: '8px 12px', fontWeight: 700, borderBottom: '1px solid var(--color-border)' }}>Gross Loans (a)</td></tr>
                 <tr>
-                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
-                  <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}></td>
-                  <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{lines.filter(l => l.isGrandTotal).reduce((s, l) => s + l.numberOfBorrowers, 0)}</td>
+                  <td colSpan={3} style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>Gross Loans (a)</td>
                   <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{lines.filter(l => l.isGrandTotal).reduce((s, l) => s + l.totalOutstandingMinorUnits, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{lines.filter(l => l.isGrandTotal).reduce((s, l) => s + l.currentMinorUnits, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{lines.filter(l => l.isGrandTotal).reduce((s, l) => s + l.esmMinorUnits, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
