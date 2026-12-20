@@ -45,7 +45,7 @@
   transition: background-color 160ms ease;
 }
 .client-preview-header { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 4px 9px; background: var(--color-blue); color: var(--color-ink-on-blue); }
-.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: #000; color: #fff; font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: var(--color-blue); color: var(--color-ink-on-blue); font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
 .client-preview-header::after { order: 1; flex: 0 0 84px; width: 84px; height: 20px; margin-left: auto; content: ''; background: url('./assets/mfsl_logo_systm.png') center / contain no-repeat; }
 .client-preview-close { box-sizing: border-box; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .client-preview-close { order: 2; }
@@ -82,7 +82,7 @@
 .client-preview-fields .ui-date-picker { align-self: center; width: calc(100% - 10px); margin: 0 5px; }
 .client-form-dialog .client-preview-fields .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
 .client-form-dialog :is(input, button):focus-visible { outline-color: var(--color-focus); }
-.client-preview-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid #000; background: #000; }
+.client-preview-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid var(--color-blue-strong); background: var(--color-blue); }
 .client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: #fff; font-size: 10px; font-weight: 400; }
 .client-preview-dialog button { box-sizing: border-box; min-height: 32px; }
 .client-preview-actions .ui-action-button { min-height: 32px; padding: 4px 9px; gap: 6px; font-size: 12px; }
@@ -371,7 +371,10 @@
 .ui-modal-close:hover { background: rgba(255,255,255,.18) !important; color:#fff !important; }
 .client-preview-body,
 .ui-modal-body { padding: 16px 18px 18px !important; background:#fff !important; }
-.client-wizard-stepper { display:flex; align-items:flex-start; gap:4px; padding:18px 18px 8px; background:#fff; }
+.client-wizard-stepper { display:flex; align-items:flex-start; gap:0; width:min(100%, 480px); margin:14px auto 4px; padding:4px 8px 6px; background:#fff; }
+.client-registration-wizard .client-wizard-stepper { width:min(100%, 900px); }
+.group-registration-wizard .client-wizard-stepper { width:min(100%, 700px); }
+.group-registration-wizard .client-wizard-stepper { margin-bottom:18px; }
 .client-wizard-step { position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; gap:4px; min-width:0; min-height:40px !important; padding:0 2px !important; border:0 !important; border-radius:0 !important; background:#fff !important; color:#087bb5 !important; font-size:10px; line-height:1.2; text-align:center; cursor:pointer; box-shadow:none !important; }
 .client-wizard-step::after { position:absolute; top:13px; left:calc(50% + 18px); width:calc(100% - 36px); height:2px; background:#b9d7ea; content:''; }
 .client-wizard-step:last-child::after { display:none; }
@@ -382,7 +385,31 @@
 .client-wizard-step.is-current { color:var(--color-blue-strong) !important; font-weight:600; }
 .client-wizard-step.is-current .client-wizard-step-marker { border-color:var(--color-blue) !important; background:var(--color-blue) !important; color:#fff !important; box-shadow:0 0 0 3px color-mix(in srgb, var(--color-blue) 18%, #fff) !important; }
 .client-preview-fields > legend { display:none !important; }
-.client-preview-fields { gap: 10px 18px !important; }
+.step-validation-backdrop { position:absolute; inset:0; z-index:20; display:grid; place-items:center; padding:18px; border-radius:14px; background:rgb(15 23 42 / 38%); }
+.step-validation-dialog { width:min(340px,100%); padding:20px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; box-shadow:0 16px 36px rgb(15 23 42 / 18%); text-align:center; animation:step-validation-in 140ms ease-out both; }
+.step-validation-icon { display:grid; width:34px; height:34px; margin:0 auto 10px; place-items:center; border:2px solid var(--color-blue); border-radius:50%; color:var(--color-blue); font-size:20px; font-weight:700; }
+.step-validation-dialog p { margin:0 0 16px; color:var(--color-text); font-size:13px; }
+.step-validation-dialog button { min-height:32px; padding:0 14px; border-radius:8px; font-size:12px; }
+@keyframes step-validation-in { from { opacity:0; transform:translateY(6px) scale(.98); } to { opacity:1; transform:none; } }
+
+/* Shared validation presentation for every modal form. Modules keep their
+   own field rules; this gives all surfaced errors one consistent treatment. */
+.ui-modal .form-error,
+.client-preview-dialog > .form-error,
+.client-preview-dialog .form-error {
+  margin: 12px 18px !important;
+  padding: 10px 12px !important;
+  border: 1px solid #f0b8b8 !important;
+  border-radius: 8px !important;
+  background: #fff1f2 !important;
+  color: #991b1b !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+.ui-modal .form-error[role="alert"],
+.client-preview-dialog .form-error[role="alert"] { animation: validation-message-in 140ms ease-out both; }
+@keyframes validation-message-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+.client-preview-fields { grid-template-columns: repeat(2, minmax(0, 520px)) !important; justify-content: center !important; gap: 6px 18px !important; }
 .client-preview-fields > label,
 .client-preview-fields > .ui-form-select-row,
 .client-preview-phone-field {
@@ -401,6 +428,8 @@
 }
 .client-preview-fields .ui-popup-select-control { display:flex !important; align-items:center !important; }
 .client-preview-fields .ui-popup-select-trigger { display:flex !important; align-items:center !important; height:100% !important; line-height:20px !important; }
+.client-form-dialog .ui-popup-select-menu { max-height:180px !important; padding:3px !important; gap:1px !important; border-radius:8px !important; }
+.client-form-dialog .ui-popup-select-option { min-height:30px !important; padding:0 9px !important; font-size:12px !important; }
 .client-preview-fields .ui-date-picker { width:100% !important; margin:0 !important; }
 .client-preview-phone-controls { padding:0 !important; gap:8px !important; }
 .client-preview-actions,
@@ -408,6 +437,7 @@
   min-height: 52px !important; height: 52px !important; padding: 8px 18px !important; background:#f8fafc !important; border-top:1px solid #e5e7eb !important; gap:8px !important;
 }
 .client-preview-dialog.client-form-dialog.client-registration-wizard { min-height: 0 !important; height: auto !important; }
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-body { flex: 0 0 auto !important; }
 .client-preview-dialog.client-form-dialog { display: grid !important; grid-template-rows: auto auto auto; align-content: start; min-height: 0 !important; height: auto !important; }
 .client-preview-dialog.client-form-dialog .client-preview-body { flex: 0 0 auto !important; height: auto !important; }
 .client-form-dialog .client-preview-actions::before,

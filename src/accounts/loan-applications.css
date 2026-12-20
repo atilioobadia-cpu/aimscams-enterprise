@@ -19,6 +19,22 @@
   margin-bottom: var(--space-3);
 }
 
+/* Bring the loan application wizard onto the shared dialog standard. */
+.loan-application-dialog {
+  position: fixed !important; top: 50% !important; left: 50% !important; right: auto !important; bottom: auto !important;
+  transform: translate(-50%, -50%) !important; width: min(1040px, calc(100vw - 24px)) !important; max-height: calc(100dvh - 24px) !important;
+  margin: 0 !important; padding: 0 !important; border: 1px solid #d9dee3 !important; border-radius: 14px !important; background: #fff !important; overflow: hidden !important;
+  box-shadow: 0 20px 48px rgb(15 23 42 / 18%) !important;
+}
+.loan-application-dialog::backdrop { background: rgb(15 23 42 / 38%) !important; backdrop-filter: none !important; }
+.loan-application-header { min-height:50px !important; height:50px !important; margin:10px 10px 0 !important; padding:0 14px !important; border-radius:14px !important; background:#087bb5 !important; border:0 !important; color:#fff !important; }
+.loan-application-header h2 { font-size:17px !important; font-weight:600 !important; color:#fff !important; }
+.loan-application-header h2 { background:transparent !important; padding:0 !important; margin:0 !important; }
+.loan-application-close { width:32px !important; height:32px !important; border-radius:8px !important; background:rgb(255 255 255 / 10%) !important; color:#fff !important; }
+.loan-application-body { padding:16px 18px 0 !important; background:#fff !important; }
+.loan-application-body > div:first-child { gap:4px !important; padding:18px 0 8px !important; margin:0 !important; }
+.loan-application-dialog .loan-wizard-footer { min-height:52px !important; padding:8px 18px !important; border-top:1px solid #e5e7eb !important; background:#f8fafc !important; }
+
 .loan-applications-tabs button {
   min-height: 32px;
   padding: 0 var(--space-3);
@@ -185,7 +201,7 @@
   color: var(--color-ink-on-blue);
 }
 
-.loan-application-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; max-width: min(70%, 560px); margin: -4px 0 -4px -10px; padding: 0 14px; background: #000; color: #fff; font-size: 15px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loan-application-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; max-width: min(70%, 560px); margin: -4px 0 -4px -10px; padding: 0 14px; background: var(--color-blue); color: var(--color-ink-on-blue); font-size: 15px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loan-application-header::after { order: 1; flex: 0 0 96px; width: 96px; height: 24px; margin-left: auto; content: ''; background: url('../assets/mfsl_logo_systm.png') center / contain no-repeat; filter: brightness(0) invert(1); }
 
 .loan-application-close {
@@ -326,6 +342,13 @@
 .loan-wizard-footer .button-primary:hover:not(:disabled) { background: var(--color-blue-strong); }
 .loan-wizard-footer .button-secondary { border: 1px solid var(--color-border-strong); background: #f2f2f3; color: var(--color-text); }
 .loan-wizard-footer .button-secondary:hover:not(:disabled) { border-color: var(--color-blue); background: #fff; }
+
+.loan-step-validation-backdrop { position:absolute; inset:0; z-index:30; display:grid; place-items:center; padding:18px; background:rgb(15 23 42 / 38%); }
+.loan-step-validation-dialog { width:min(340px,100%); padding:20px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; box-shadow:0 16px 36px rgb(15 23 42 / 18%); text-align:center; animation:loan-step-validation-in 140ms ease-out both; }
+.loan-step-validation-dialog strong { display:block; color:var(--color-text); font-size:14px; }
+.loan-step-validation-dialog p { margin:8px 0 14px; color:var(--color-text-muted); font-size:12px; line-height:1.45; }
+.loan-step-validation-icon { display:grid; width:34px; height:34px; margin:0 auto 10px; place-items:center; border:2px solid var(--color-blue); border-radius:50%; color:var(--color-blue); }
+@keyframes loan-step-validation-in { from { opacity:0; transform:translateY(6px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
 
 .loan-application-dialog button {
   box-sizing: border-box;

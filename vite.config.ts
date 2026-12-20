@@ -33,13 +33,14 @@ export default defineConfig({
     // Ephemeral Cloudflare quick tunnels use *.trycloudflare.com hostnames.
     allowedHosts: [".trycloudflare.com"],
     proxy: {
-      "/api": "http://localhost:5042",
+      "/api": "http://127.0.0.1:5042",
     },
   },
   preview: {
     allowedHosts: [".trycloudflare.com"],
     proxy: {
-      "/api": "http://localhost:5042",
+      "/api": "http://127.0.0.1:5042",
     },
   },
 })
+

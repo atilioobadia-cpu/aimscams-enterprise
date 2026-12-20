@@ -1,8 +1,7 @@
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
     <div className="ui-state" role="status" aria-live="polite">
-      <span className="ui-loading-bar" aria-hidden="true" />
-      <p>{label}</p>
+      <span className="ui-spinner ui-spinner--large" aria-label={label.replace('…', '')} />
     </div>
   );
 }

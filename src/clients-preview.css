@@ -1,7 +1,7 @@
 /* Client register and detail selection, using the shared shell tokens. */
 
 .shell-brand-logo,
-.shell-sidebar-logo { filter: brightness(0) saturate(100%); }
+.shell-sidebar-logo { filter: brightness(0) saturate(100%) invert(37%) sepia(94%) saturate(1061%) hue-rotate(163deg) brightness(88%) contrast(94%); }
 
 .clients-page-heading {
   align-items: center;

@@ -205,7 +205,7 @@ export default function SavingsPage() {
 
   async function save() {
     if (!draft.clientId.trim() || !draft.productId.trim()) {
-      setActionError('Select a client and savings product before saving.');
+      setActionError(!draft.clientId.trim() ? 'Select a client.' : 'Select a savings product.');
       return;
     }
     setSaving(true);
@@ -513,7 +513,7 @@ export default function SavingsPage() {
         </form>
         {optionsLoading && <LoadingState label="Loading clients and savings products…" />}
         {optionsError && <ErrorState message={optionsError} onRetry={() => void loadFormOptions()} />}
-        {actionError && <p className="form-error" role="alert">{actionError}</p>}
+        {actionError && <div className="step-validation-backdrop savings-validation-backdrop" role="presentation"><div className="step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Required field"><span className="step-validation-icon" aria-hidden="true">!</span><strong>Required field</strong><p>{actionError}</p><button type="button" className="button-primary" onClick={() => setActionError(null)}>Close</button></div></div>}
       </Modal>
 
       <Modal

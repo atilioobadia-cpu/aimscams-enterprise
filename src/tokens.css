@@ -28,7 +28,7 @@
   --color-success: #2e7d32;
   --color-warning: #a85c00;
   --color-danger: #b42318;
-  --modal-title-bg: #000000;
+  --modal-title-bg: var(--color-blue);
   --color-primary-dark: #006da3;
   --color-neutral: #536170;
   /* Typography */
@@ -66,7 +66,7 @@
   --space-10: 40px;
 
   /* Radius and elevation */
-  --radius: 2px;
+  --radius: 10px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -86,6 +86,18 @@
   --focus-ring-offset: 2px;
   --control-radius: 6px;
   --panel-radius: 10px;
+
+  /* Phase 0 shared Applications-reference surfaces */
+  --dialog-radius: 14px;
+  --dialog-header-radius: 14px;
+  --filter-radius: 10px;
+  --stepper-radius: 999px;
+  --table-header-size: 12px;
+  --table-header-weight: 700;
+  --table-row-compact-height: 36px;
+  --wizard-field-height: 38px;
+  --wizard-gap: 10px;
+  --motion-standard: 180ms cubic-bezier(.2,.8,.2,1);
 }
 *,
 *::before,

@@ -12,6 +12,7 @@ export default function SharesDepositDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
   const [keyboardFocus, setKeyboardFocus] = useState(true);
+  const [stepError, setStepError] = useState('');
 
   // Step 1 fields
   const [searchAccount, setSearchAccount] = useState('');
@@ -32,6 +33,11 @@ export default function SharesDepositDialog({ onClose }: Props) {
   function closePreview() {
     dialogRef.current?.close();
     onClose();
+  }
+  function advanceStep() {
+    const missing = step === 0 ? (!searchAccount.trim() ? 'Search account' : '') : (!amount ? 'Amount' : !paymentMethod ? 'Payment method' : '');
+    if (missing) { setStepError(`${missing} is required before continuing.`); return; }
+    setStepError(''); setStep((current) => Math.min(current + 1, sections.length - 1));
   }
 
   return (
@@ -64,10 +70,11 @@ export default function SharesDepositDialog({ onClose }: Props) {
         </fieldset>
         <div className="client-preview-actions">
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-          <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
+          <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={advanceStep}>Next</ActionButton>
           <ActionButton type="button" icon={<Plus />} className="button-primary" disabled>Create unavailable</ActionButton>
         </div>
       </div>
+      {stepError && <div className="step-validation-backdrop" role="alertdialog" aria-modal="true" aria-label="Required field"><div className="step-validation-dialog"><span className="step-validation-icon" aria-hidden="true">!</span><p>{stepError}</p><button type="button" className="button-primary" onClick={() => setStepError('')}>Close</button></div></div>}
     </dialog>
   );
 }

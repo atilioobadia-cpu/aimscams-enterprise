@@ -10,7 +10,7 @@
   padding: var(--space-1) var(--space-4);
   background: var(--color-appbar);
   color: var(--color-text);
-  border-bottom: 1px solid rgb(0 0 0 / 35%);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .shell-header a {
@@ -1243,7 +1243,7 @@ input[type="checkbox"] {
 .shell-main .loan-applications-tabs button:hover:not(:disabled) { background: #eef6fb !important; color: #0f172a !important; }
 .shell-main .loan-applications-tabs button.is-active {
   border: 0 !important;
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
   box-shadow: 0 2px 6px rgb(15 23 42 / 14%) !important;
 }
@@ -1273,7 +1273,7 @@ input[type="checkbox"] {
 }
 .shell-main .dashboard-tabs[role="tablist"] > [role="tab"]:hover:not([aria-selected="true"]) { background: #eef6fb !important; color: #0f172a !important; }
 .shell-main .dashboard-tabs[role="tablist"] > [role="tab"][aria-selected="true"] {
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
   box-shadow: 0 2px 6px rgb(15 23 42 / 14%) !important;
 }
@@ -1461,6 +1461,12 @@ input[type="checkbox"] {
   width: 128px !important;
   min-width: 128px !important;
 }
+/* Modern field layout for savings account modal. */
+.ui-modal .savings-account-form { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px 18px !important; }
+.ui-modal .savings-account-form .resource-field { display:grid !important; grid-template-columns:110px minmax(0,1fr) !important; align-items:center !important; gap:6px !important; min-height:34px !important; }
+.ui-modal .savings-account-form .resource-field > span { color:var(--color-text) !important; font-size:12px !important; font-weight:500 !important; }
+.ui-modal .savings-account-form .resource-field :is(input,select,.ui-popup-select-control) { min-height:34px !important; height:34px !important; border-radius:8px !important; padding:6px 10px !important; font-size:12px !important; }
+@media (max-width:720px) { .ui-modal .savings-account-form { grid-template-columns:1fr !important; } }
 .shell-main :is(.clients-filters, .accounts-compact-filters, .all-transaction-filters, .report-filters, .branch-list-filters) .clients-search-field input {
   width: 100% !important;
   min-height: 30px !important;
@@ -1591,6 +1597,63 @@ input[type="checkbox"] {
 @media (prefers-reduced-motion: reduce) {
   .dashboard-refresh-icon.is-spinning {
     animation-duration: 2400ms;
+  }
+}
+
+/* Phase 1 final shell contract: this is the single authoritative override for
+   the legacy shell rules above. Keep the shell on shared AIMSCAMS tokens. */
+.shell-header {
+  background: var(--color-appbar) !important;
+  color: var(--color-text) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  box-shadow: var(--shadow-surface) !important;
+}
+
+.shell-sidebar {
+  background: var(--color-sidebar) !important;
+  border-right: 1px solid var(--color-border) !important;
+  box-shadow: none !important;
+}
+
+.shell-nav-item,
+.shell-nav-button,
+.shell-subitem {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--color-text-dim) !important;
+  transition: background var(--motion-standard), color var(--motion-standard), border-color var(--motion-standard), transform var(--motion-standard) !important;
+}
+
+.shell-nav-item:hover,
+.shell-nav-button:hover,
+.shell-subitem:hover,
+.shell-nav-item:focus-visible,
+.shell-nav-button:focus-visible,
+.shell-subitem:focus-visible {
+  background: var(--color-hover) !important;
+  border-color: var(--color-blue) !important;
+  color: var(--color-blue) !important;
+}
+
+.shell-nav-item.is-active,
+.shell-nav-item.is-active:link,
+.shell-nav-item.is-active:visited,
+.shell-nav-item.is-active:hover,
+.shell-subitem.is-active,
+.shell-subitem.is-active:hover,
+.shell-nav-button.is-active {
+  background: var(--color-blue) !important;
+  border-color: var(--color-blue) !important;
+  color: #fff !important;
+  box-shadow: var(--shadow-raised) !important;
+  font-weight: 700 !important;
+}
+
+.shell-nav-overlay { background: rgb(32 42 53 / 28%) !important; }
+
+@media (max-width: 768px) {
+  .shell-sidebar {
+    box-shadow: var(--shadow-raised) !important;
   }
 }
 .dashboard-tabs .dashboard-tab {
@@ -1955,21 +2018,62 @@ input[type=text], input[type=search], input[type=number], input[type=date], sele
   color: #0f172a !important;
 }
 .shell-nav-item.is-active, .shell-subitem.is-active, .shell-nav-button.is-active {
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
-  border-color: #111827 !important;
+  border-color: var(--color-blue) !important;
   box-shadow: 0 3px 8px rgb(15 23 42 / 16%) !important;
 }
 
 /* Final shell override after legacy responsive rules. */
 .shell-nav-item.is-active, .shell-nav-item.is-active:link, .shell-nav-item.is-active:visited,
 .shell-nav-item.is-active:hover, .shell-subitem.is-active, .shell-nav-button.is-active {
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
-  border-color: #111827 !important;
+  border-color: var(--color-blue) !important;
   border-radius: 999px !important;
   box-shadow: 0 3px 8px rgb(15 23 42 / 16%) !important;
 }
+
+/* Phase 1 shell standard: one final, shared navigation treatment. */
+.shell-header {
+  background: var(--color-surface) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  box-shadow: var(--shadow-subtle) !important;
+}
+.shell-sidebar {
+  background: var(--color-surface) !important;
+  border-right: 1px solid var(--color-border) !important;
+}
+.shell-nav-item, .shell-nav-button, .shell-subitem {
+  border: 1px solid transparent !important;
+  border-radius: var(--radius-md) !important;
+  transition: background-color var(--motion-standard), color var(--motion-standard), border-color var(--motion-standard), transform var(--motion-standard), box-shadow var(--motion-standard) !important;
+}
+.shell-nav-item:hover, .shell-nav-button:hover, .shell-subitem:hover {
+  background: var(--color-hover) !important;
+  color: var(--color-blue-strong) !important;
+  border-color: var(--color-blue-panel) !important;
+}
+.shell-nav-item.is-active, .shell-nav-item.is-active:link, .shell-nav-item.is-active:visited,
+.shell-nav-item.is-active:hover, .shell-subitem.is-active, .shell-nav-button.is-active {
+  background: var(--color-blue) !important;
+  color: var(--color-ink-on-blue) !important;
+  border-color: var(--color-blue) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-subtle) !important;
+  font-weight: 600 !important;
+}
+.shell-nav-overlay { background: rgb(32 42 53 / 28%) !important; }
+
+/* Dashboard filters follow the compact Applications toolbar. */
+.dashboard-filter-bar { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:8px !important; align-items:center; padding:10px 12px !important; border:0 !important; border-radius:0 !important; background:var(--color-surface) !important; }
+.dashboard-filter-field { display:block !important; min-width:0; border:0 !important; }
+.dashboard-filter-field > span { display:none !important; }
+.dashboard-filter-field > div { padding:0 !important; }
+.dashboard-filter-field .ui-popup-select, .dashboard-filter-field .ui-date-picker { width:100%; }
+.dashboard-filter-field .ui-popup-select-control, .dashboard-filter-field .ui-date-picker-trigger, .dashboard-filter-unavailable { min-height:36px; height:36px; border:1px solid var(--color-border) !important; border-radius:10px !important; background:var(--color-surface) !important; }
+.dashboard-filter-unavailable { padding:0 12px; }
+.dashboard-clear-filters { min-height:36px !important; height:36px !important; border:1px solid var(--color-blue) !important; border-radius:10px !important; background:transparent !important; color:var(--color-blue) !important; }
 
 /* Smooth reference-style sidebar motion and page transitions. */
 .shell-sidebar {
@@ -2224,7 +2328,7 @@ html, body, #root { overflow-x:hidden; }
 }
 .shell-sidebar .shell-subitem.is-active,
 .shell-sidebar .shell-subitem.is-active:hover {
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
   box-shadow: 0 3px 8px rgb(15 23 42 / 14%) !important;
   transform: none !important;
@@ -2342,9 +2446,9 @@ html, body, #root { overflow-x:hidden; }
 /* End-of-file shell treatment takes precedence over legacy responsive rules. */
 .shell-nav-item.is-active, .shell-nav-item.is-active:link, .shell-nav-item.is-active:visited,
 .shell-nav-item.is-active:hover, .shell-subitem.is-active, .shell-nav-button.is-active {
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
-  border-color: #111827 !important;
+  border-color: var(--color-blue) !important;
   border-radius: 999px !important;
   box-shadow: 0 3px 8px rgb(15 23 42 / 16%) !important;
 }

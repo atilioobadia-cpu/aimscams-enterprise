@@ -53,7 +53,7 @@
   background: transparent;
 }
 .page-tabs[role="tablist"] > [role="tab"].is-active {
-  background: #111827;
+  background: var(--color-blue);
   color: #fff;
   box-shadow: 0 2px 6px rgb(15 23 42 / 14%);
 }
@@ -100,7 +100,7 @@
 }
 :is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button.is-active,
 :is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button[aria-selected="true"] {
-  background: #111827 !important;
+  background: var(--color-blue) !important;
   color: #fff !important;
   box-shadow: 0 2px 6px rgb(15 23 42 / 14%) !important;
 }
