@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+﻿import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
 import ShellLayout from './ShellLayout';
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
@@ -7,6 +7,35 @@ import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
 import { OperationProgressFallback } from './ui/OperationProgressLayer';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
+import { NotifyProvider } from './ui/notify';
+
+function sentenceCaseVisibleText(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || !/[A-Za-z]/.test(trimmed)) return value;
+  const protectedTerms = new Map([
+    ['tzs', 'TZS'], ['kyc', 'KYC'], ['api', 'API'], ['otp', 'OTP'],
+    ['coa', 'COA'], ['mfi', 'MFI'], ['id', 'ID'], ['s/n', 'S/N'], ['e2e', 'E2E'],
+  ]);
+  const normalized = trimmed.toLowerCase();
+  return normalized.split(/(\s+)/).map((part) => protectedTerms.get(part) ?? part).join('').replace(/^([a-z])/, (character) => character.toUpperCase());
+}
+
+function normalizeVisibleText(root: Node): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  let current: Node | null;
+  while ((current = walker.nextNode())) nodes.push(current as Text);
+  for (const node of nodes) {
+    const parent = node.parentElement;
+    if (!parent || parent.closest('script,style,pre,code,textarea,input,[contenteditable="true"],[data-preserve-case]')) continue;
+    const next = node.nodeValue?.replace(/[^\S\r\n]+/g, ' ') ?? '';
+    const leading = next.match(/^\s*/)?.[0] ?? '';
+    const trailing = next.match(/\s*$/)?.[0] ?? '';
+    const content = next.slice(leading.length, next.length - trailing.length || undefined);
+    const formatted = `${leading}${sentenceCaseVisibleText(content)}${trailing}`;
+    if (formatted !== node.nodeValue) node.nodeValue = formatted;
+  }
+}
 
 const ClientsPreview = lazy(() => import('./ClientsPreview'));
 const DashboardPreview = lazy(() => import('./DashboardPreview'));
@@ -139,6 +168,9 @@ const GeneralLedgerBookPage = lazy(() => import('./accounts/GeneralLedgerBookPag
 const ReconciliationReportPage = lazy(() => import('./accounts/ReconciliationReportPage'));
 const CorporateTaxStatementPage = lazy(() => import('./accounts/CorporateTaxStatementPage'));
 const StaffAccess = lazy(() => import('./StaffAccess'));
+const UiV2DashboardPage = lazy(() => import('./ui-v2/UiV2DashboardPage'));
+const UiV2ComponentsPage = lazy(() => import('./ui-v2/UiV2ComponentsPage'));
+const UiV2DiagnosticsPage = lazy(() => import('./ui-v2/UiV2DiagnosticsPage'));
 
 
 /**
@@ -421,6 +453,20 @@ function ShellRoute({ pathname }: { pathname: string }) {
 
 function AppRoutes() {
   const { pathname } = useLocation();
+  if (import.meta.env.DEV && pathname.startsWith('/dev/ui-v2/')) {
+    return (
+      <Suspense fallback={<OperationProgressFallback />}>
+        <AuthProvider>
+          <NotifyProvider>
+            {pathname === '/dev/ui-v2/dashboard' ? <UiV2DashboardPage /> :
+           pathname === '/dev/ui-v2/components' ? <UiV2ComponentsPage /> :
+             pathname === '/dev/ui-v2/diagnostics' ? <UiV2DiagnosticsPage /> :
+             <Redirect to="/dev/ui-v2/dashboard" />}
+          </NotifyProvider>
+        </AuthProvider>
+      </Suspense>
+    );
+  }
 
   if (pathname === '/' || pathname === '/access') {
     return (
@@ -441,6 +487,14 @@ function AppRoutes() {
 
 export default function App() {
   useEffect(() => { clearSyntheticWorkspaceCache(); }, []);
+  useEffect(() => {
+    const root = document.getElementById('root');
+    if (!root) return undefined;
+    normalizeVisibleText(root);
+    const observer = new MutationObserver(() => normalizeVisibleText(root));
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
   return (
     <RouterProvider>
       <AuthProvider>
@@ -449,6 +503,12 @@ export default function App() {
     </RouterProvider>
   );
 }
+
+
+
+
+
+
 
 
 

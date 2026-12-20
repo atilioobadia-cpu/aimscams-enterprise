@@ -66,6 +66,9 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
       const top = openAbove ? rect.top - Math.min(height, availableSpace) - 5 : rect.bottom + 5;
       const maxHeight = Math.max(48, Math.min(height, availableSpace));
       setMenuStyle({
+        // A floating menu portaled into a native dialog is positioned within
+        // that dialog's top layer, so convert viewport coordinates to dialog
+        // coordinates before applying the inline position.
         top: Math.max(topLimit, top) - (dialogRect?.top ?? 0),
         left: rect.left - (dialogRect?.left ?? 0),
         width: Math.max(rect.width, 150),

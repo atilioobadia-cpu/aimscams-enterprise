@@ -3,6 +3,7 @@ import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
+import { formatEnum } from './ui/enumLabels';
 import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
 import { ActionButton } from './ui/ActionButton';
 import ClientPreviewDialog from './ClientPreviewDialog';
@@ -47,6 +48,7 @@ export default function ClientsPreview() {
   const [showGroupPreview, setShowGroupPreview] = useState(false);
   const [detailClientId, setDetailClientId] = useState<string | null>(null);
   const [columnMenuState, setColumnMenuState] = useState<'closed' | 'open' | 'closing'>('closed');
+  const [selectedClients, setSelectedClients] = useState<Set<string>>(new Set());
   const showColumnMenu = columnMenuState === 'open';
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const query = search.trim().toLocaleLowerCase();
@@ -55,7 +57,7 @@ export default function ClientsPreview() {
       .some((value) => value?.toLocaleLowerCase().includes(query));
     return matchesSearch && (!type || client.clientType === type) && (!status || client.status === status);
   });
-  const { visibleRows, pagination, setPage, page, pageSize } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
+  const { visibleRows, pagination, setPage } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
   const types = [...new Set(clients.map((client) => client.clientType))].sort();
   const statuses = [...new Set(clients.map((client) => client.status))].sort();
 
@@ -119,7 +121,7 @@ export default function ClientsPreview() {
               floatingMenu
               menuMaxHeight={360}
               menuClassName="clients-filter-menu"
-              options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: value }))]}
+              options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: formatEnum(value) }))]}
               onChange={(value) => { setType(value); setPage(1); }}
             />
             <PopupSelect
@@ -130,7 +132,7 @@ export default function ClientsPreview() {
               floatingMenu
               menuMaxHeight={360}
               menuClassName="clients-filter-menu"
-              options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: value }))]}
+              options={[{ value: '', label: 'All statuses' }, ...statuses.map((value) => ({ value, label: formatEnum(value) }))]}
               onChange={(value) => { setStatus(value); setPage(1); }}
             />
             <div className="clients-filter-actions">
@@ -164,7 +166,7 @@ export default function ClientsPreview() {
           <table className="data-grid">
               <thead>
                 <tr>
-                  <th scope="col" className="clients-serial-heading">S/N</th>
+                  <th scope="col" className="clients-select-heading"><input type="checkbox" aria-label="Select all visible clients" checked={visibleRows.length > 0 && visibleRows.every((row) => selectedClients.has(row.id))} onChange={(event) => setSelectedClients((current) => { const next = new Set(current); visibleRows.forEach((row) => event.target.checked ? next.add(row.id) : next.delete(row.id)); return next; })} /></th>
                   {colVisible('Member ID') && <th scope="col">Member ID</th>}
                   {colVisible('Full name') && <th scope="col">Full name</th>}
                   {colVisible('Reference number') && <th scope="col">Reference number</th>}
@@ -187,23 +189,23 @@ export default function ClientsPreview() {
                     </td>
                   </tr>
                 )}
-                {visibleRows.map((c, index) => {
+                {visibleRows.map((c) => {
                   const actions: RowAction[] = [
                     { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
                     { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
                   ];
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
-                      <td className="clients-serial">{(page - 1) * pageSize + index + 1}</td>
+                      <td className="clients-select-cell"><input type="checkbox" aria-label={`Select ${c.fullName}`} checked={selectedClients.has(c.id)} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelectedClients((current) => { const next = new Set(current); if (event.target.checked) next.add(c.id); else next.delete(c.id); return next; })} /></td>
                       {colVisible('Member ID') && <td>{c.memberNo || 'N/A'}</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
-                      {colVisible('Reference number') && <td>{c.referenceNo}</td>}
-                      {colVisible('National ID') && <td>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</td>}
-                      {colVisible('Type') && <td>{c.clientType}</td>}
-                      {colVisible('Phone number') && <td>{c.phone ? maskPhone(c.phone) : 'N/A'}</td>}
-                      {colVisible('Email address') && <td>{c.email ? maskEmail(c.email) : 'N/A'}</td>}
-                      {colVisible('Status') && <td>{c.status}</td>}
-                      {colVisible('KYC status') && <td>{c.kycStatus ?? 'N/A'}</td>}
+                      {colVisible('Reference number') && <td className="reference-cell"><span>{c.referenceNo}</span></td>}
+                      {colVisible('National ID') && <td className="privacy-cell privacy-national"><span>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</span></td>}
+                      {colVisible('Type') && <td>{formatEnum(c.clientType)}</td>}
+                      {colVisible('Phone number') && <td className="privacy-cell privacy-phone"><span>{c.phone ? maskPhone(c.phone) : 'N/A'}</span></td>}
+                      {colVisible('Email address') && <td className="privacy-cell privacy-email"><span data-preserve-case>{c.email ? maskEmail(c.email) : 'N/A'}</span></td>}
+                      {colVisible('Status') && <td className="status-cell"><span className={`status-pill is-${String(c.status).toLowerCase()}`}>{formatEnum(c.status)}</span></td>}
+                      {colVisible('KYC status') && <td className="status-cell"><span className={`status-pill is-${String(c.kycStatus ?? '').toLowerCase()}`}>{formatEnum(c.kycStatus)}</span></td>}
                       {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : 'N/A'}</td>}
                       {colVisible('Group name') && <td>{c.groupId ?? 'N/A'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>

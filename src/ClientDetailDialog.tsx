@@ -6,6 +6,7 @@ import { DatePicker } from './ui/DatePicker';
 import { RowActionsMenu } from './ui/RowActionsMenu';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { downloadCsv } from './ui/download';
+import { formatEnum } from './ui/enumLabels';
 
 type ClientDetail = {
   id: string;
@@ -926,7 +927,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                         <tbody><tr>
                           <td>{display(client.memberNo)}</td>
                           <td>{display(managerName ?? manager?.name ?? client.clientManagerUserId)}</td>
-                          <td>{display(client.clientType)}</td>
+                          <td>{formatEnum(client.clientType)}</td>
                           <td>{display(client.referenceNo)}</td>
                           <td>{display(branchName ?? (client.branchId ? lookupName(lookups.branches, client.branchId) : null))}</td>
                           <td>{client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A'}</td>
@@ -934,8 +935,8 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                           <td>{display(profile.restrictedFromQuickLoan)}</td>
                           <td>{formatDate(client.joinedAt)}</td>
                           <td>{client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName)}</td>
-                          <td>{display(client.status)}</td>
-                          <td>{client.kycStatus === 'VERIFIED' ? 'Approved' : display(client.kycStatus)}</td>
+                          <td>{formatEnum(client.status)}</td>
+                          <td>{client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus)}</td>
                         </tr></tbody>
                       </table>
                     </div>

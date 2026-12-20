@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Banknote, CircleAlert, RefreshCw, UserCheck, UserPlus, Users, WalletCards, TriangleAlert, UserRound } from 'lucide-react';
 import { apiGet, isApiError } from './api/client';
 import { ErrorState, ForbiddenState, LoadingState } from './ui/States';
-import { PageTabs } from './ui/PageTabs';
 import { PopupSelect } from './ui/PopupSelect';
 import { DatePicker } from './ui/DatePicker';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import './accounts/loan-applications.css';
 
 type View = 'Overview' | 'Members' | 'Loans';
@@ -308,20 +310,19 @@ function LineChart({ title, chart, max }: { title: string; chart: DashboardChart
 
 function DashboardChartCard({ title, chart }: { title: string; chart: DashboardChart }) {
   if (chart.state !== 'ready') {
-    // An empty response from a report-backed count/bar chart is a valid zero
-    // result. A line chart without points has no trend, whether the report is
-    // unavailable, empty, or all zero.
     const noTrend = chart.kind === 'line';
-    const message = chart.state === 'unavailable'
-      ? (noTrend ? 'No trend data' : 'No chart data')
-      : noTrend ? 'No trend data' : '0';
+    const unavailable = chart.state === 'unavailable';
+    const message = unavailable
+      ? (noTrend ? 'No trend data available' : 'No chart data available')
+      : noTrend ? 'No trend data for the selected period' : 'No records for the selected period';
     return (
       <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
-          <div className="dashboard-chart-empty" role="status" aria-label={chart.state === 'empty' && !noTrend ? '0 records' : undefined}>
-            {chart.state === 'unavailable' && <CircleAlert size={18} aria-hidden="true" />}
-            <strong>{message}</strong>
+          <div className="dashboard-chart-empty" role="status">
+            {unavailable ? <CircleAlert size={20} aria-hidden="true" /> : <Activity size={20} aria-hidden="true" />}
+            <strong>{unavailable ? 'Data unavailable' : 'No records yet'}</strong>
+            <span className="dashboard-chart-empty-note">{message}</span>
           </div>
         </div>
       </article>
@@ -335,8 +336,10 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
       <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card dashboard-chart-empty-panel">
         <h3 className="dashboard-panel-title">{title}</h3>
         <div className="dashboard-panel-body">
-          <div className="dashboard-chart-empty" role="status" aria-label={noTrend ? undefined : 'No data'}>
-            <strong>{noTrend ? 'No trend data' : '0'}</strong>
+          <div className="dashboard-chart-empty" role="status">
+            <Activity size={20} aria-hidden="true" />
+            <strong>{noTrend ? 'No trend data' : 'No activity recorded'}</strong>
+            <span className="dashboard-chart-empty-note">{noTrend ? 'There is no trend to display for the selected period.' : 'Values are currently zero for the selected period.'}</span>
           </div>
         </div>
       </article>
@@ -520,23 +523,28 @@ export default function DashboardPreview() {
     : null;
 
   return (
-    <>
+    <div className="dashboard-page-wrap">
       <div className="shell-heading dashboard-heading">
-        <div>
+        <div className="dashboard-heading-copy">
           <h1 id="dashboard-title">Dashboard</h1>
-          {formattedUpdated && <p className="dashboard-updated">Updated {formattedUpdated}</p>}
+          <p className="dashboard-subtitle">Monitor members, loans, and financial activity.</p>
         </div>
-        <button type="button" className="button-secondary dashboard-refresh" onClick={() => void loadReport()} disabled={loading}>
-          <RefreshCw size={15} aria-hidden="true" className={loading ? 'dashboard-refresh-icon is-spinning' : 'dashboard-refresh-icon'} />
-          Refresh
-        </button>
+        <div className="dashboard-heading-actions">
+          {formattedUpdated && <span className="dashboard-updated">Updated {formattedUpdated}</span>}
+          <Button type="button" variant="outline" size="sm" className="dashboard-refresh" onClick={() => void loadReport()} disabled={loading}>
+            <RefreshCw size={15} aria-hidden="true" className={loading ? 'dashboard-refresh-icon is-spinning' : 'dashboard-refresh-icon'} />
+            Refresh
+          </Button>
+        </div>
       </div>
       <section className="dashboard-home dashboard-page" aria-labelledby="dashboard-title">
-        <PageTabs ariaLabel="Dashboard views" options={[
-          { value: 'Overview', label: 'Overview', icon: Activity },
-          { value: 'Members', label: 'Members', icon: Users },
-          { value: 'Loans', label: 'Loans', icon: Banknote },
-        ]} value={view} onChange={setView} idPrefix="dashboard" className="dashboard-tabs" />
+        <Tabs value={view} onValueChange={(value) => setView(value as View)} className="dashboard-tabs-root">
+          <TabsList aria-label="Dashboard views" className="dashboard-tabs">
+            <TabsTrigger value="Overview" className="dashboard-tab-trigger"><Activity size={15} aria-hidden="true" />Overview</TabsTrigger>
+            <TabsTrigger value="Members" className="dashboard-tab-trigger"><Users size={15} aria-hidden="true" />Members</TabsTrigger>
+            <TabsTrigger value="Loans" className="dashboard-tab-trigger"><Banknote size={15} aria-hidden="true" />Loans</TabsTrigger>
+          </TabsList>
+        </Tabs>
         <div id="dashboard-panel" aria-labelledby={`dashboard-tab-${view}`} role="tabpanel">
           {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
             forbidden && !report ? <ForbiddenState message="Dashboard access is not available for this account." /> :
@@ -557,13 +565,13 @@ export default function DashboardPreview() {
                   {content.metrics.map(({ key, label, icon: Icon }) => {
                     const metric = key ? report?.metrics[key] : undefined;
                     return (
-                      <article className="dashboard-metric-card" key={label}>
+                      <Card className="dashboard-metric-card" key={label}>
                         <span className="dashboard-metric-icon"><Icon size={17} aria-hidden="true" /></span>
                         <div className="dashboard-metric-copy">
                           <p className="dashboard-metric-label">{label}</p>
                           <strong className={`dashboard-metric-value${metric?.state !== 'ready' ? ' is-unavailable' : ''}`}>{metric?.state === 'ready' && metric.value !== null ? (metric.format === 'minor-units' ? `TZS ${formatMinorUnits(metric.value)}` : formatInteger(metric.value)) : key ? 'Unavailable' : 'No data'}</strong>
                         </div>
-                      </article>
+                      </Card>
                     );
                   })}
                 </div>
@@ -592,6 +600,6 @@ export default function DashboardPreview() {
                 </div>}
         </div>
       </section>
-    </>
+    </div>
   );
 }

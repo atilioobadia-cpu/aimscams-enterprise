@@ -4,6 +4,7 @@ import { derivedOutstandingBalance } from './loanReportFields';
 export default function AllLoanReportPage() {
   return <ReportPage
     title="All Loan Report"
+    showTotals
     dataEndpoint="/api/access/loan-accounts" filterOptionsEndpoint="/api/reports/loan-filter-options"
     filters={["Status", "Product name", "Submit", "Clear"]}
     columns={[

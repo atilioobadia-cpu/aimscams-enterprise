@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export type Column<T> = {
   key: string;
@@ -19,6 +19,9 @@ type DataGridProps<T> = {
 };
 
 export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer, serialOffset = 0 }: DataGridProps<T>) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  void serialOffset;
+  const allSelected = rows.length > 0 && rows.every((row) => selected.has(rowKey(row)));
   return (
     <>
       <div className="grid-wrap">
@@ -26,7 +29,7 @@ export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer, ser
           <caption className="visually-hidden">{caption}</caption>
           <thead>
             <tr>
-              <th scope="col" className="ui-serial-number">S/N</th>
+              <th scope="col" className="ui-select-column"><input type="checkbox" aria-label={`Select all ${caption}`} checked={allSelected} onChange={(event) => setSelected((current) => { const next = new Set(current); rows.forEach((row) => event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row))); return next; })} /></th>
               {columns.map((column) => (
                 <th key={column.key} scope="col" style={{ textAlign: column.align ?? 'left', width: column.width }}>
                   {column.header}
@@ -35,9 +38,9 @@ export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer, ser
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => (
+            {rows.map((row) => (
               <tr key={rowKey(row)}>
-                <td className="ui-serial-number">{serialOffset + index + 1}</td>
+                <td className="ui-select-column"><input type="checkbox" aria-label={`Select ${rowKey(row)}`} checked={selected.has(rowKey(row))} onChange={(event) => setSelected((current) => { const next = new Set(current); if (event.target.checked) next.add(rowKey(row)); else next.delete(rowKey(row)); return next; })} /></td>
                 {columns.map((column) => (
                   <td key={column.key} style={{ textAlign: column.align ?? 'left' }}>
                     {column.render(row)}

@@ -18,9 +18,9 @@ export function formatEnum(value: string | null | undefined): string {
   const upper = trimmed.toUpperCase();
   if (ENUM_LABELS[upper]) return ENUM_LABELS[upper];
   if (ENUM_LABELS[trimmed]) return ENUM_LABELS[trimmed];
-  // Title-case fallback: replace underscores/hyphens with spaces
-  return trimmed
+  // Sentence-case fallback: replace separators and capitalize only the first character.
+  const sentence = trimmed
     .replace(/[_-]+/g, ' ')
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .toLowerCase();
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }

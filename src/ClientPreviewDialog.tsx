@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Contact, Home, IdCard, Save, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
@@ -14,6 +14,7 @@ import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 type Props = { onClose: () => void };
 
 const sections = ['Membership details', 'Personal details', 'Contact details', 'Identity number', 'Residence', 'Employment'];
+const sectionIcons = [UserRound, Contact, Contact, IdCard, Home, BriefcaseBusiness];
 const genderOptions = ['Male', 'Female', 'Custom'].map((label) => ({ value: label, label }));
 const maritalStatusOptions = ['Married', 'Single', 'Divorced', 'Other'].map((label) => ({ value: label, label }));
 const nationalityOptions = ['Tanzanian', 'Kenyan', 'Ugandan', 'Other'].map((label) => ({ value: label, label }));
@@ -207,6 +208,14 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         <h2 id="client-preview-title">Add Client</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
+      <nav className="client-wizard-stepper" aria-label="Client registration steps">
+        {sections.map((section, index) => (
+          <button key={section} type="button" className={`client-wizard-step${index < step ? ' is-complete' : ''}${index === step ? ' is-current' : ''}`} aria-current={index === step ? 'step' : undefined} onClick={() => setStep(index)}>
+            <span className="client-wizard-step-marker" aria-hidden="true">{(() => { const Icon = sectionIcons[index]; return <Icon size={14} strokeWidth={2} />; })()}</span>
+            <span>{section}</span>
+          </button>
+        ))}
+      </nav>
       <div className="client-preview-body">
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>

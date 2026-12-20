@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+﻿import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ShellHeader from './ShellHeader';
 import ShellSidebar from './ShellSidebar';
 import { useSessionState } from './useSessionState';
@@ -12,9 +12,25 @@ type ShellLayoutProps = {
 };
 
 export default function ShellLayout({ currentPath, children }: ShellLayoutProps) {
-  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches);
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const { signOut } = useAuth();
   const { navigate } = useRouter();
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 900px)');
+    const sync = () => {
+      setMobile(media.matches);
+      setCollapsed(media.matches ? true : false);
+    };
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (mobile) setCollapsed(true);
+  }, [currentPath, mobile]);
 
   const handleIdleTimeout = useCallback(() => {
     void signOut().then(() => navigate('/access', { replace: true }));
@@ -22,9 +38,10 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
   useSessionState(handleIdleTimeout);
 
   return (
-    <div className="shell-preview">
+    <div className={`shell-preview${mobile && !collapsed ? ' shell-mobile-nav-open' : ''}`}>
       <ShellHeader />
       <div className="shell-layout">
+        {mobile && !collapsed && <button type="button" className="shell-nav-overlay" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
         <ShellSidebar
           collapsed={collapsed}
           currentPath={currentPath}
@@ -35,3 +52,7 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
     </div>
   );
 }
+
+
+
+

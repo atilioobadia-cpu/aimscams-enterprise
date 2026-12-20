@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import footerLogo from './assets/mfsl_logo_systm.png';
 import { findRoute } from './routing/routes';
 import { Link } from './routing/router';
 import {
@@ -33,24 +32,6 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
   const [expanded, setExpanded] = useState<string[]>([]);
   const asideRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const [edge, setEdge] = useState(0);
-
-  // Track the sidebar's actual right edge so the floating collapse bubble stays
-  // centred on it when the sidebar animates, collapses or the viewport resizes.
-  useLayoutEffect(() => {
-    const element = asideRef.current;
-    if (!element) return;
-    const update = () => setEdge(element.getBoundingClientRect().right);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    window.addEventListener('resize', update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, []);
-
   // Keep the current route visible when the nav list is taller than the sidebar.
   useEffect(() => {
     if (collapsed) return;
@@ -151,22 +132,23 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
         </ul>
       </nav>
       <div className="shell-sidebar-footer">
-        <img className="shell-sidebar-logo" src={footerLogo} alt="MFSL logo" />
+        <button
+          type="button"
+          className="sidebar-collapse-inline"
+          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-expanded={!collapsed}
+          aria-controls="shell-navigation"
+          title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          onClick={onToggle}
+        >
+          {collapsed
+            ? <ChevronRight size={16} aria-hidden="true" />
+            : <ChevronLeft size={16} aria-hidden="true" />}
+          {!collapsed && <span>Collapse</span>}
+        </button>
       </div>
-      <button
-        type="button"
-        className="sidebar-collapse"
-        style={{ left: `${edge}px` }}
-        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        aria-expanded={!collapsed}
-        aria-controls="shell-navigation"
-        title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        onClick={onToggle}
-      >
-        {collapsed
-          ? <ChevronRight size={16} aria-hidden="true" />
-          : <ChevronLeft size={16} aria-hidden="true" />}
-      </button>
     </aside>
   );
 }
+
+

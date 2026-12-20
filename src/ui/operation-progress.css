@@ -15,7 +15,7 @@
 
 .operation-progress-dialog::backdrop {
   background: rgb(24 32 40 / 56%);
-  backdrop-filter: blur(2px);
+  backdrop-filter: none;
 }
 
 .operation-progress-window {
