@@ -66,3 +66,117 @@ Note: captured by browser emulation/viewport resize (not physical devices).
 
 ## 7. Phase 0 exit status
 Baseline inspected and captured. Ready for Phase 1 foundation hardening (without behavior changes).
+
+## 8. Systemwide restart status — 2026-12-21
+
+Phase 0 has been reopened under the mandatory systemwide verification contract.
+The route registry currently contains 52 top-level routes and 55 nested route
+patterns. These counts are an inventory starting point, not verification
+evidence. Every route and surface must be opened and interacted with visibly by
+Codex before Phase 0 or any later phase can pass.
+
+Current Phase 0 status: **UNVERIFIED**.
+
+Known standard conflict requiring resolution before approval:
+
+- `ui-direction.md` still contains older movable-dialog guidance, while the
+  current owner direction in `AGENTS.md` requires fixed, non-draggable dialogs.
+  The fixed-dialog rule is authoritative and this document must be reconciled
+  before Phase 0 approval.
+- Existing baseline screenshots are historical artifacts only; they cannot be
+  used as current systemwide evidence.
+
+## 9. Live evidence started
+
+Visible in-app browser checks performed by Codex:
+
+| Route | Live observation | Status |
+|---|---|---|
+| `/dashboard` | Loading state appeared first, then the Mafanikio header, blue navigation shell, active Dashboard navigation, dashboard tabs, metric panels, charts and empty-state panels rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/settings/branch` | Mafanikio header, sidebar, Branches title, search/filter controls, table headers/rows, column control and pagination rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/clients` | Shell rendered; route currently shows the Clients heading with an empty table surface and page-size control. | `UNVERIFIED` pending full systemwide sweep |
+| `/account/loan` | Shell rendered after loading; Loans tabs, filters, export/print actions, table rows, status cells and pagination rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/transaction/teller-transaction` | Shell rendered; Teller workspace tabs and transaction category actions rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/accounting/chart-of-accounts` | Shell rendered; chart actions, accounting period selector and account hierarchy rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/requests` | Shell rendered; request tabs, search/filter actions, table, pending row and pagination rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/messages` | Shell rendered; message service tabs, filters, empty log state, service status and pagination rendered. | `UNVERIFIED` pending full systemwide sweep |
+| `/reports/loan` | Shell rendered; Loan reports hub exposed 27 report links. | `UNVERIFIED` pending nested-report sweep |
+
+Nested loan reports visibly opened in this sweep segment (heading and route
+surface observed): `AccruedInstallments`, `AccruedInterest`, `ActiveLoan`,
+`AllLoan`, `DeferredInterest`, `ExpectedLoanRepayments`,
+`ExpectedPaymentByDate`, and `ExpectedRepayment`. Each remains `UNVERIFIED`
+until its required interactions, states, responsive viewports, and the full
+systemwide gate are complete.
+
+Additional nested loan reports opened and observed with live tables and/or
+filters: `FeeStatus`, `Guarantors`, `IssuedLoansAndArrears`, and `LoanAging`.
+These remain `UNVERIFIED` pending the same full evidence requirements.
+
+Also opened and observed: `LoanArrears`, `LoanDisbursement`, and `LoanInsurance`.
+
+Account routes opened in the current sweep: `/account/saving`,
+`/account/saving/transactions`, and `/account/member-exit` rendered their
+headings/surfaces. `/account/early-settlement` rendered the shared error state
+`Could not load loans.` with `Try again`; it is recorded as `ISSUE` pending
+diagnosis and re-verification.
+
+The Early Settlement issue was fixed by switching the page to the existing
+authorized `/api/access/loan-accounts` endpoint and normalizing its account
+fields. A current visible check now renders the Early settlement heading, loan
+selector with two loan options, settlement amount field, and Submit settlement
+action. The prior issue is resolved; the route remains `UNVERIFIED` only until
+the full systemwide interaction and responsive sweep is complete.
+
+Also opened: `/account/write-off`, `/account/guarantors`, `/account/groups`,
+and `/account/arrears`. Their headings and primary surfaces rendered; all
+remain `UNVERIFIED` pending interaction and responsive checks.
+
+Additional routes opened: `/account/overpayments`, `/account/restructuring`,
+`/transaction/online-transaction`, and `/transaction/all-transaction`.
+Their headings and primary surfaces rendered; all remain `UNVERIFIED` pending
+interaction and responsive checks.
+
+Accounting routes opened: `/accounting/entries`, `/accounting/ledger-entries`,
+`/accounting/assets`, and `/accounting/fixed-asset`. Their route headings were
+observed; Fixed assets was still in its loading transition at first capture and
+requires a follow-up state check before it can be accepted.
+
+The Fixed Assets follow-up rendered its table, empty connected-service state,
+search, column control, and pagination. Accounting report routes opened in this
+segment: `/accounting/reports/TrialBalanceReport`,
+`/accounting/reports/ComprehensiveTrialBalance`,
+`/accounting/reports/IncomeStatement`, and
+`/accounting/reports/LedgerStatement`. Each remains `UNVERIFIED` pending
+required interactions, states, and responsive checks.
+
+Campaign, Import, Business Account and Settings routes opened in the current
+segment: `/campaigns`, `/active-campaigns`, `/import/member`, `/import/account`,
+`/import/transaction`, `/core/wba/business-account`, `/settings/account`, and
+`/settings/regulatory-profile`. Each rendered its expected heading/surface
+after loading and remains `UNVERIFIED` pending full interactions and responsive
+evidence.
+
+Remaining Settings routes opened: `/settings/accounting-settings`,
+`/settings/branch`, `/settings/products`, `/settings/policies`,
+`/settings/auto-debit`, `/settings/administrator`, `/settings/role`, and
+`/settings/service-provider`. Their route headings and primary surfaces were
+observed; they remain `UNVERIFIED` pending full interactions, nested forms,
+states, and responsive evidence.
+
+These observations are current route evidence only. They do not approve Phase 0
+because the remaining registered routes, nested routes, modules, states,
+interactions and responsive viewports still require visible verification.
+
+Report and application hubs opened: `/account/loan-application`,
+`/accounting/reports`, `/reports/saving`, `/reports/transaction`,
+`/reports/client`, `/reports/msp`, and `/reports/statement`. Their nested links
+were enumerated from the live hubs; each nested route still requires its own
+visible route, interaction, state, and responsive evidence.
+
+Nested report routes opened in this segment: `/reports/transaction/DailyTransaction`,
+`/reports/transaction/Expense`, `/reports/transaction/FeesIncome`,
+`/reports/transaction/ReversedTransaction`, `/reports/client/ClientList`,
+`/reports/client/MemberVerification`, `/reports/statement/AccountStatement`,
+and `/reports/statement/MemberStatement`. All remain `UNVERIFIED` pending
+interaction and responsive checks.

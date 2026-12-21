@@ -302,7 +302,7 @@ export default function UserManagementPage() {
         ) : loading ? (
           <LoadingState label="Loading users…" />
         ) : (
-          <div className="branch-table-wrap">
+          <div className="branch-table-wrap table-scroll">
             <table className="branch-table">
               <caption className="visually-hidden">Staff users</caption>
               <thead>
@@ -334,10 +334,10 @@ export default function UserManagementPage() {
                     </td>}
                   </tr>
                 ))}
-                {visibleRows.length === 0 && <tr><td colSpan={USER_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="user-empty-cell">{search || statusFilter ? 'No users match these filters.' : 'No staff users are configured for this institution.'}</td></tr>}
+                {visibleRows.length === 0 && <tr><td colSpan={Math.max(1, USER_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1)} className="user-empty-cell table-empty-row">{search || statusFilter ? 'No users match these filters.' : 'No staff users are configured for this institution.'}</td></tr>}
               </tbody>
             </table>
-            {pagination}
+            {visibleRows.length > 0 && pagination}
           </div>
         )}
       </section>

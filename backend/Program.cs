@@ -631,7 +631,7 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
         ? null
         : await db.Users.AsNoTracking()
             .Where(user => user.Id == userId)
-            .Select(user => new { user.InstitutionId, user.HasAccessToAllBranches })
+            .Select(user => new { user.InstitutionId, user.HasAccessToAllBranches, user.PhoneNumberDisplay })
             .FirstOrDefaultAsync(cancellationToken);
     var branchNames = staff is null
         ? []
@@ -647,6 +647,7 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
         authenticated = identity?.IsAuthenticated ?? false,
         name = identity?.FindFirst(ClaimTypes.Name)?.Value,
         email = identity?.FindFirst(ClaimTypes.Email)?.Value,
+        phoneNumber = staff?.PhoneNumberDisplay,
         branchNames,
         hasAccessToAllBranches = staff?.HasAccessToAllBranches ?? false,
         permissions
@@ -968,14 +969,30 @@ app.MapGet("/api/settings/membership-policies", async (HttpContext context, User
         .OrderBy(policy => policy.Name).ToListAsync(cancellationToken);
     return Results.Ok(policies.Select(policy => new
     {
-        policy.Id, policy.InstitutionId, policy.Name, policy.Code, policy.Description, policy.Status, policy.MemberType,
-        policy.IsSavings, policy.IsShares, policy.IsFees, policy.IsMemberActivation, policy.SelfOnboardingPolicy,
-        policy.MinNextOfKin, policy.MaxNextOfKin, policy.DormantDays, policy.AllowWithdraw, policy.AutoActiveUponDeposit,
-        policy.EnableMemberVerification, policy.VerificationType,
+        policy.Id,
+        policy.InstitutionId,
+        policy.Name,
+        policy.Code,
+        policy.Description,
+        policy.Status,
+        policy.MemberType,
+        policy.IsSavings,
+        policy.IsShares,
+        policy.IsFees,
+        policy.IsMemberActivation,
+        policy.SelfOnboardingPolicy,
+        policy.MinNextOfKin,
+        policy.MaxNextOfKin,
+        policy.DormantDays,
+        policy.AllowWithdraw,
+        policy.AutoActiveUponDeposit,
+        policy.EnableMemberVerification,
+        policy.VerificationType,
         configuration = string.IsNullOrWhiteSpace(policy.ConfigurationJson)
             ? (JsonElement?)null
             : JsonSerializer.Deserialize<JsonElement>(policy.ConfigurationJson),
-        policy.CreatedAt, policy.UpdatedAt
+        policy.CreatedAt,
+        policy.UpdatedAt
     }));
 }).RequireAuthorization();
 
@@ -1193,9 +1210,14 @@ app.MapPost("/api/settings/holidays/batch", async (HttpContext context, HolidayB
     var now = DateTimeOffset.UtcNow;
     var holidays = normalized.Select(item => new Holiday
     {
-        Id = Guid.NewGuid(), InstitutionId = user.InstitutionId, BranchId = item.Input.BranchId,
-        Name = item.Name, HolidayDate = item.Input.HolidayDate!.Value, IsRecurring = item.Input.IsRecurring,
-        CreatedAt = now, UpdatedAt = now
+        Id = Guid.NewGuid(),
+        InstitutionId = user.InstitutionId,
+        BranchId = item.Input.BranchId,
+        Name = item.Name,
+        HolidayDate = item.Input.HolidayDate!.Value,
+        IsRecurring = item.Input.IsRecurring,
+        CreatedAt = now,
+        UpdatedAt = now
     }).ToArray();
     db.Holidays.AddRange(holidays);
     db.AuditEvents.Add(AuditEvent.Record(user.InstitutionId, user.Id, "holidays-created", "success",
@@ -2744,10 +2766,17 @@ app.MapGet("/api/access/loan-accounts/{id:guid}/audit-events", async (HttpContex
         .ToDictionaryAsync(u => u.Id, u => u.FullName ?? u.Email ?? u.UserName ?? u.Id.ToString(), cancellationToken);
     var result = events.Select(e => new
     {
-        e.Id, e.InstitutionId, e.TargetUserId,
+        e.Id,
+        e.InstitutionId,
+        e.TargetUserId,
         ActorName = userNames.TryGetValue(e.TargetUserId, out var name) ? name : e.TargetUserId.ToString(),
-        e.DatabaseOperator, e.Action, e.Outcome, e.OccurredAt,
-        e.EntityType, e.EntityId, e.CorrelationId
+        e.DatabaseOperator,
+        e.Action,
+        e.Outcome,
+        e.OccurredAt,
+        e.EntityType,
+        e.EntityId,
+        e.CorrelationId
     });
     return Results.Ok(result);
 }).RequireAuthorization();
@@ -3640,9 +3669,15 @@ app.MapPost("/api/access/loan-applications/{id:guid}/approve", async (HttpContex
 
     db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
     {
-        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
-        Stage = previousStage, Decision = "Approved", Note = null, Score = null,
-        ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+        Id = Guid.NewGuid(),
+        InstitutionId = scope.InstitutionId,
+        ApplicationId = id,
+        Stage = previousStage,
+        Decision = "Approved",
+        Note = null,
+        Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "",
+        OccurredAt = DateTimeOffset.UtcNow
     });
     db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
         scope.InstitutionId, user.Id, "loan-application-stage-approved", "success",
@@ -3692,9 +3727,15 @@ app.MapPost("/api/access/loan-applications/{id:guid}/reject", async (HttpContext
     existing.UpdatedAt = DateTimeOffset.UtcNow;
     db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
     {
-        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
-        Stage = previousStage, Decision = "Rejected", Note = null, Score = null,
-        ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+        Id = Guid.NewGuid(),
+        InstitutionId = scope.InstitutionId,
+        ApplicationId = id,
+        Stage = previousStage,
+        Decision = "Rejected",
+        Note = null,
+        Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "",
+        OccurredAt = DateTimeOffset.UtcNow
     });
     db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
         scope.InstitutionId, user.Id, "loan-application-rejected", "success",
@@ -3727,9 +3768,15 @@ app.MapPost("/api/access/loan-applications/{id:guid}/withdraw", async (HttpConte
     existing.UpdatedAt = DateTimeOffset.UtcNow;
     db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
     {
-        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
-        Stage = previousStage, Decision = "Withdrawn", Note = null, Score = null,
-        ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+        Id = Guid.NewGuid(),
+        InstitutionId = scope.InstitutionId,
+        ApplicationId = id,
+        Stage = previousStage,
+        Decision = "Withdrawn",
+        Note = null,
+        Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "",
+        OccurredAt = DateTimeOffset.UtcNow
     });
     db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
         scope.InstitutionId, user.Id, "loan-application-withdrawn", "success",
@@ -3775,9 +3822,15 @@ app.MapPut("/api/access/loan-applications/{id:guid}/assign", async (HttpContext 
     existing.UpdatedAt = DateTimeOffset.UtcNow;
     db.LoanApplicationStageHistories.Add(new LoanApplicationStageHistory
     {
-        Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, ApplicationId = id,
-        Stage = existing.Stage, Decision = input.UserId.HasValue ? "Assigned" : "Assignment cleared",
-        Note = null, Score = null, ActorName = user.FullName ?? user.UserName ?? "", OccurredAt = DateTimeOffset.UtcNow
+        Id = Guid.NewGuid(),
+        InstitutionId = scope.InstitutionId,
+        ApplicationId = id,
+        Stage = existing.Stage,
+        Decision = input.UserId.HasValue ? "Assigned" : "Assignment cleared",
+        Note = null,
+        Score = null,
+        ActorName = user.FullName ?? user.UserName ?? "",
+        OccurredAt = DateTimeOffset.UtcNow
     });
     db.AuditEvents.Add(Aimscams.Enterprise.Api.Auditing.AuditEvent.Record(
         scope.InstitutionId, user.Id, "loan-application-assigned", "success",
@@ -5226,10 +5279,10 @@ static async Task<StaffUser?> ResolveAuthorizedUserAsync(
         var scope = BranchScope.From(user.InstitutionId, user.Id, access);
         var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
         var applicationScope = await (from application in db.LoanApplications.AsNoTracking()
-                                       join client in db.Clients.AsNoTracking()
-                                           on new { application.ClientId, application.InstitutionId } equals new { ClientId = client.Id, client.InstitutionId }
-                                       where application.Id == applicationId && application.InstitutionId == user.InstitutionId
-                                       select new { BranchId = client.BranchId, application.Status }).SingleOrDefaultAsync(cancellationToken);
+                                      join client in db.Clients.AsNoTracking()
+                                          on new { application.ClientId, application.InstitutionId } equals new { ClientId = client.Id, client.InstitutionId }
+                                      where application.Id == applicationId && application.InstitutionId == user.InstitutionId
+                                      select new { BranchId = client.BranchId, application.Status }).SingleOrDefaultAsync(cancellationToken);
         if (applicationScope is null || !scope.Allows(applicationScope.BranchId)) return null;
 
         var isMutation = HttpMethods.IsPost(context.Request.Method) ||

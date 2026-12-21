@@ -30,12 +30,12 @@ public sealed class AccruedInstallmentsReportService(EnterpriseDbContext db)
     public async Task<AccruedInstallmentsReportView> GetAsync(Guid institutionId, DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken)
     {
         var installments = await (from inst in db.LoanScheduleInstallments.AsNoTracking()
-                                 join account in db.LoanAccounts.AsNoTracking() on inst.LoanAccountId equals account.Id
-                                 join client in db.Clients.AsNoTracking() on account.ClientId equals client.Id
-                                 where inst.InstitutionId == institutionId &&
-                                       inst.DueDate >= fromDate && inst.DueDate <= toDate
-                                 orderby inst.DueDate, account.AccountNumber
-                                 select new { inst, account, client })
+                                  join account in db.LoanAccounts.AsNoTracking() on inst.LoanAccountId equals account.Id
+                                  join client in db.Clients.AsNoTracking() on account.ClientId equals client.Id
+                                  where inst.InstitutionId == institutionId &&
+                                        inst.DueDate >= fromDate && inst.DueDate <= toDate
+                                  orderby inst.DueDate, account.AccountNumber
+                                  select new { inst, account, client })
             .ToListAsync(cancellationToken);
 
         var lines = installments.Select(x => new AccruedInstallmentLine(

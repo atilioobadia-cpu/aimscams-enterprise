@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { TableColumnsSplit } from 'lucide-react';
+import { Plus, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
+import { ActionButton } from '../ui/ActionButton';
+import { FilterBar, SearchInput, SelectFilter } from '../ui/FilterBar';
+import { usePagedRows } from '../ui/Pagination';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { EmptyState } from '../ui/States';
 
 const ALL_COLUMNS = ['Branch Name', 'Status', 'Branch Code', 'Address', 'Region', 'District', 'Ward', 'Actions'] as const;
 
@@ -24,6 +29,11 @@ export default function BranchesPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const filteredBranches = branches.filter((branch) => {
+    const term = search.trim().toLowerCase();
+    return !term || Object.values(branch).some((value) => value.toLowerCase().includes(term));
+  });
+  const { visibleRows, pagination } = usePagedRows(filteredBranches, 'Branches', 'branches');
 
   return (
     <>
@@ -36,32 +46,24 @@ export default function BranchesPage() {
         <div className="shell-panel-header">
           <h2 id="branches-title">Branches</h2>
           <div className="panel-actions">
-            <button type="button" className="button-primary">New Branch</button>
+            <ActionButton type="button" icon={<Plus size={16} />} className="button-primary">New Branch</ActionButton>
           </div>
         </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
-          </label>
-          <select defaultValue="Add Filters">
-            <option value="Add Filters">Add Filters</option>
-          </select>
-          <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
-        </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
+        <FilterBar>
+          <SearchInput label="Search branches" value={search} onChange={setSearch} placeholder="Search branches" />
+          <SelectFilter label="Branch filters" value="" onChange={() => undefined} options={[{ value: '', label: 'Add Filters' }]} />
+          <ActionButton type="button" icon={<RotateCcw size={16} />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
+          <ActionButton type="button" icon={<TableColumnsSplit size={16} />} className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">Columns</ActionButton>
+        </FilterBar>
+        <ColumnVisibilityMenu open={showColumnMenu} id="branches-columns">
             {ALL_COLUMNS.map((column) => (
               <label key={column} className="clients-column-option">
                 <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
                 {column}
               </label>
             ))}
-          </div>
-        )}
-        <div className="loan-applications-table-wrap">
+        </ColumnVisibilityMenu>
+        <div className="table-scroll">
           <table className="loan-applications-table">
             <thead>
               <tr>
@@ -71,7 +73,7 @@ export default function BranchesPage() {
               </tr>
             </thead>
             <tbody>
-              {branches.map((branch) => (
+              {visibleRows.map((branch) => (
                 <tr key={branch.name}>
                   {colVisible('Branch Name') && <td>{branch.name}</td>}
                   {colVisible('Status') && <td>{branch.status}</td>}
@@ -85,6 +87,8 @@ export default function BranchesPage() {
               ))}
             </tbody>
           </table>
+          {filteredBranches.length === 0 && <EmptyState title="No branches found." description="Try a different search term." />}
+          {filteredBranches.length > 0 && pagination}
         </div>
       </section>
     </>

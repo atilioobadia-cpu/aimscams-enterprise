@@ -264,7 +264,7 @@ function ResourceWorkspaceInner({
             </label>
           ))}
         </ColumnVisibilityMenu>
-        <div className="loan-applications-table-wrap">
+        <div className="table-scroll">
           <table className="loan-applications-table">
             <thead>
               <tr>
@@ -292,23 +292,10 @@ function ResourceWorkspaceInner({
           {filtered.length === 0 ? (
             <EmptyState title={search ? 'No matching records.' : emptyTitle} description={search ? 'Try a different search term.' : undefined} />
           ) : visibleRows.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: 'var(--space-4)' }}>
-              <p className="clients-state" role="status" style={{ textAlign: 'center' }}>No records match the filters.</p>
-            </div>
+            <EmptyState title="No records match the filters." description="Adjust or clear filters to see more results." />
           ) : null}
         </div>
-        {visibleRows.length === 0 ? (
-          <nav className="grid-footer ui-pagination" aria-label={`${title} pages`}>
-            <div className="ui-page-size">
-              <span role="status">0 of 0 records</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
-        ) : pagination}
+        {filtered.length > 0 && pagination}
       </section>
 
       <Modal

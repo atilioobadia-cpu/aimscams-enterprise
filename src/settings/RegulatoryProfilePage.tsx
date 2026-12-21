@@ -3,6 +3,7 @@ import { Check, Save } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -157,7 +158,7 @@ export default function RegulatoryProfilePage() {
                             <input maxLength={512} value={draft.evidenceReference} disabled={!can('settings.regulatory.edit') || busy} placeholder="Document number or controlled repository reference" onChange={event => setDrafts(current => ({ ...current, [attribute.code]: { ...draft, evidenceReference: event.target.value } }))} />
                           </label>
                           <label className="branch-field"><span>Effective from</span>
-                            <input type="date" value={draft.effectiveFrom} disabled={!can('settings.regulatory.edit') || busy} onChange={event => setDrafts(current => ({ ...current, [attribute.code]: { ...draft, effectiveFrom: event.target.value } }))} />
+                            <DatePicker ariaLabel={`${attribute.label} effective from`} value={draft.effectiveFrom} disabled={!can('settings.regulatory.edit') || busy} onChange={value => setDrafts(current => ({ ...current, [attribute.code]: { ...draft, effectiveFrom: value } }))} />
                           </label>
                         </div>
                         <footer>

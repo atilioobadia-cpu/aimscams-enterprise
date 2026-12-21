@@ -389,6 +389,46 @@
   background: transparent;
 }
 
+/* Phase 3: keep report filters and actions on the shared toolbar contract. */
+.report-page-panel .ui-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 16px;
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.report-page-panel .ui-filter-bar .grid-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-page-panel .ui-filter-bar .ui-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.report-page-panel .ui-filter-bar .accounts-columns-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
 .report-page-panel .loan-applications-table-wrap {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -678,6 +718,14 @@
     padding-left: 14px;
     padding-right: 14px;
   }
+  .report-page-panel .ui-filter-bar {
+    grid-template-columns: 1fr;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .report-page-panel .ui-filter-bar .ui-filter-actions {
+    justify-content: flex-start;
+  }
 }
 .report-number-cell {
   text-align: right;
@@ -701,6 +749,76 @@
 .report-status-badge.is-warning { background: #fef3c7; color: #92400e; }
 .report-status-badge.is-danger { background: #fee2e2; color: #b91c1c; }
 .report-status-badge.is-neutral { background: #dbeafe; color: #1d4ed8; }
+
+/* Phase 4 report-table contract. Report-specific tables inherit the same
+   scroll, numeric, status, empty-row, and header behavior as shared grids. */
+.report-table-wrap,
+.loan-applications-table-wrap,
+.report-page-panel .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.report-table-wrap > table,
+.loan-applications-table-wrap > table,
+.report-page-panel .table-scroll > table {
+  min-width: 720px;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.report-table-wrap th,
+.loan-applications-table-wrap th,
+.report-page-panel .table-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--grid-header-height);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--color-border-strong);
+  background: var(--color-surface-3);
+  color: var(--color-text);
+  font-size: var(--table-header-size);
+  font-weight: var(--table-header-weight);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.report-table-wrap td,
+.loan-applications-table-wrap td,
+.report-page-panel .table-scroll td {
+  height: var(--grid-row-height);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.report-number-cell,
+.report-number-column,
+.report-table-wrap .is-numeric,
+.loan-applications-table-wrap .is-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.report-table-wrap .ui-table-empty-row td,
+.loan-applications-table-wrap .data-grid-empty td {
+  height: auto;
+  padding: 16px;
+  color: var(--color-text-muted);
+  text-align: center;
+  white-space: normal;
+}
+
+@media (max-width: 700px) {
+  .report-table-wrap > table,
+  .loan-applications-table-wrap > table,
+  .report-page-panel .table-scroll > table { min-width: 680px; }
+}
 
 @media (min-width: 769px) {
   .report-filter-grid.clients-filters.accounts-list-filters.report-filters.accounts-compact-filters {

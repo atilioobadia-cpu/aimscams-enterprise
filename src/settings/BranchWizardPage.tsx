@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Building2, CalendarDays, CheckCircle2, Clock3, MapPin, Plus, Save, Trash2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, MapPin, Plus, Save, Trash2, AlertCircle } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
-import { Modal } from '../ui/Modal';
+import { WizardShell } from '../ui/WizardShell';
 import { DatePicker } from '../ui/DatePicker';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -24,7 +24,6 @@ import {
 import './branches.css';
 
 const STEPS = ['Details', 'Opening hours', 'Special dates'] as const;
-const STEP_ICONS = [Building2, Clock3, CalendarDays];
 
 const STEP_FIELDS: readonly (readonly string[])[] = [
   ['name', 'code', 'address', 'region', 'district', 'ward', 'employees'],
@@ -226,11 +225,14 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadBranch()} />
       ) : (
-        <Modal
+        <WizardShell
             title={title}
             open
             onClose={() => navigate('/settings/branch')}
             className="branch-wizard-modal"
+            steps={STEPS}
+            currentStep={step}
+            onStepChange={(nextStep) => { if (nextStep <= step) setStep(nextStep); }}
             footer={(
               <>
                 <Link className="button-secondary" to="/settings/branch">Cancel</Link>
@@ -243,19 +245,6 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </>
             )}
           >
-          <ol className="branch-stepper branch-icon-stepper" aria-label="Branch steps">
-            {STEPS.map((label, index) => (
-              <li
-                key={label}
-                className={index === step ? 'is-current' : index < step ? 'is-complete' : undefined}
-                aria-current={index === step ? 'step' : undefined}
-              >
-                <span className="branch-step-number" aria-hidden="true">{index < step ? <CheckCircle2 size={14} /> : (() => { const Icon = STEP_ICONS[index]; return <Icon size={14} />; })()}</span>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ol>
-
           {stepError && (
             <div className="branch-step-validation-backdrop" role="presentation">
               <div className="branch-step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Required field">
@@ -560,7 +549,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
             )}
 
           </form>
-          </Modal>
+          </WizardShell>
       )}
     </>
   );

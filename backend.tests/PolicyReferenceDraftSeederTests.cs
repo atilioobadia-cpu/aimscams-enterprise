@@ -68,8 +68,13 @@ public sealed class PolicyReferenceDraftSeederTests
         var institutionId = Guid.NewGuid();
         var custom = new MembershipPolicy
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Code = "CUSTOM-GROUP",
-            Name = "Custom Group", Status = "Draft", MemberType = "Group", MinNextOfKin = 3
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Code = "CUSTOM-GROUP",
+            Name = "Custom Group",
+            Status = "Draft",
+            MemberType = "Group",
+            MinNextOfKin = 3
         };
         db.MembershipPolicies.Add(custom);
         await db.SaveChangesAsync();
@@ -89,9 +94,15 @@ public sealed class PolicyReferenceDraftSeederTests
         var institutionId = Guid.NewGuid();
         var existing = new MembershipPolicy
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Code = "GROUP-POLICY",
-            Name = "GROUP POLICY", Status = "Draft", MemberType = "Group",
-            MinNextOfKin = 9, MaxNextOfKin = 9, DormantDays = 2,
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Code = "GROUP-POLICY",
+            Name = "GROUP POLICY",
+            Status = "Draft",
+            MemberType = "Group",
+            MinNextOfKin = 9,
+            MaxNextOfKin = 9,
+            DormantDays = 2,
             ConfigurationJson = "{\"allowMinors\":false,\"enableMandatorySavings\":false,\"enableMandatoryShares\":false,\"allowDeactivateOrExit\":true,\"enableCreditProductMapping\":false,\"fees\":[],\"groupSettings\":{\"groupType\":\"Others\",\"minimumNumberOfMembers\":1,\"maximumNumberOfMembers\":15,\"minimumNumberOfSignatories\":1,\"minimumShareRequired\":0,\"allowMemberInMultipleGroups\":false}}"
         };
         db.MembershipPolicies.Add(existing);
@@ -113,12 +124,24 @@ public sealed class PolicyReferenceDraftSeederTests
         var institutionId = Guid.NewGuid();
         var group = new MembershipPolicy
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Code = "GROUP-POLICY",
-            Name = "GROUP POLICY", Status = "Draft", MemberType = "Group",
-            IsSavings = false, IsShares = false, IsFees = false, IsMemberActivation = true,
-            SelfOnboardingPolicy = false, MinNextOfKin = 1, MaxNextOfKin = 4, DormantDays = 365,
-            AllowWithdraw = true, AutoActiveUponDeposit = true,
-            EnableMemberVerification = true, VerificationType = "Manual",
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Code = "GROUP-POLICY",
+            Name = "GROUP POLICY",
+            Status = "Draft",
+            MemberType = "Group",
+            IsSavings = false,
+            IsShares = false,
+            IsFees = false,
+            IsMemberActivation = true,
+            SelfOnboardingPolicy = false,
+            MinNextOfKin = 1,
+            MaxNextOfKin = 4,
+            DormantDays = 365,
+            AllowWithdraw = true,
+            AutoActiveUponDeposit = true,
+            EnableMemberVerification = true,
+            VerificationType = "Manual",
             ConfigurationJson = "{\"groupSettings\":{\"allowMemberInMultipleGroups\":false,\"minimumShareRequired\":0,\"minimumNumberOfSignatories\":1,\"maximumNumberOfMembers\":15,\"minimumNumberOfMembers\":1,\"groupType\":\"Others\"},\"fees\":[],\"enableCreditProductMapping\":false,\"allowDeactivateOrExit\":true,\"enableMandatoryShares\":false,\"enableMandatorySavings\":false,\"allowMinors\":false}"
         };
         db.MembershipPolicies.Add(group);
@@ -139,10 +162,18 @@ public sealed class PolicyReferenceDraftSeederTests
         var institutionId = Guid.NewGuid();
         var product = new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Name = "Local Product",
-            LoanType = "Business Loans", MinimumLoanAmount = 125000, MaximumLoanAmount = 2500000,
-            TenureUnit = "Weeks", TenureMin = 3, TenureMax = 16, InterestRate = 2.75m,
-            InterestRatePeriod = "Month", RepaymentStrategy = "Interest and Principal",
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Name = "Local Product",
+            LoanType = "Business Loans",
+            MinimumLoanAmount = 125000,
+            MaximumLoanAmount = 2500000,
+            TenureUnit = "Weeks",
+            TenureMin = 3,
+            TenureMax = 16,
+            InterestRate = 2.75m,
+            InterestRatePeriod = "Month",
+            RepaymentStrategy = "Interest and Principal",
             Charges =
             [
                 new LoanProductCharge
@@ -191,38 +222,65 @@ public sealed class PolicyReferenceDraftSeederTests
         db.Roles.Add(loanOfficer);
         db.RoleAccessGrants.Add(new RoleAccessGrant
         {
-            Id = Guid.NewGuid(), RoleId = loanOfficer.Id, InstitutionId = foreignInstitutionId,
-            Permission = "loans.view", InstitutionWide = true
+            Id = Guid.NewGuid(),
+            RoleId = loanOfficer.Id,
+            InstitutionId = foreignInstitutionId,
+            Permission = "loans.view",
+            InstitutionWide = true
         });
         db.CoaGroups.Add(new CoaGroup
         {
-            Id = localGroupId, InstitutionId = institutionId, Name = "Assets", Code = "1",
-            GroupType = "Assets", IsActive = true
+            Id = localGroupId,
+            InstitutionId = institutionId,
+            Name = "Assets",
+            Code = "1",
+            GroupType = "Assets",
+            IsActive = true
         });
         db.CoaLedgers.Add(new CoaLedger
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = localGroupId,
-            Name = "Loan Portfolio", Code = "1201", IsActive = true
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            GroupId = localGroupId,
+            Name = "Loan Portfolio",
+            Code = "1201",
+            IsActive = true
         });
         db.CoaGroups.Add(new CoaGroup
         {
-            Id = localIncomeGroupId, InstitutionId = institutionId, Name = "Income",
-            Code = "4", GroupType = "Incomes", IsActive = true
+            Id = localIncomeGroupId,
+            InstitutionId = institutionId,
+            Name = "Income",
+            Code = "4",
+            GroupType = "Incomes",
+            IsActive = true
         });
         db.CoaLedgers.Add(new CoaLedger
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = localIncomeGroupId,
-            Name = "Asset loan interest income", Code = "4001", IsActive = true
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            GroupId = localIncomeGroupId,
+            Name = "Asset loan interest income",
+            Code = "4001",
+            IsActive = true
         });
         db.CoaGroups.Add(new CoaGroup
         {
-            Id = localLiabilityGroupId, InstitutionId = institutionId, Name = "Current Liabilities",
-            Code = "2", GroupType = "Liabilities and Owners Equity", IsActive = true
+            Id = localLiabilityGroupId,
+            InstitutionId = institutionId,
+            Name = "Current Liabilities",
+            Code = "2",
+            GroupType = "Liabilities and Owners Equity",
+            IsActive = true
         });
         db.CoaLedgers.Add(new CoaLedger
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, GroupId = localLiabilityGroupId,
-            Name = "Overpayments", Code = "2004", IsActive = true
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            GroupId = localLiabilityGroupId,
+            Name = "Overpayments",
+            Code = "2004",
+            IsActive = true
         });
         await db.SaveChangesAsync();
 
@@ -246,12 +304,19 @@ public sealed class PolicyReferenceDraftSeederTests
         const string approvedJson = "{\"terms\":{\"minimumLoanAmount\":99}}";
         db.CreditProductPolicies.Add(new CreditProductPolicy
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Code = "SAVED",
-            Name = "Existing Product", Status = "Approved", ContentJson = approvedJson
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Code = "SAVED",
+            Name = "Existing Product",
+            Status = "Approved",
+            ContentJson = approvedJson
         });
         db.LoanProducts.Add(new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Name = "Existing Product", MinimumLoanAmount = 200
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Name = "Existing Product",
+            MinimumLoanAmount = 200
         });
         await db.SaveChangesAsync();
 
@@ -268,13 +333,20 @@ public sealed class PolicyReferenceDraftSeederTests
         var institutionId = Guid.NewGuid();
         db.CreditProductPolicies.Add(new CreditProductPolicy
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Code = "PRODUCT",
-            Name = "Product", Status = "Draft", ContentJson = "{\"terms\":{\"minimumLoanAmount\":777}}"
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Code = "PRODUCT",
+            Name = "Product",
+            Status = "Draft",
+            ContentJson = "{\"terms\":{\"minimumLoanAmount\":777}}"
         });
         db.LoanProducts.Add(new LoanProduct
         {
-            Id = Guid.NewGuid(), InstitutionId = institutionId, Name = "Product",
-            MinimumLoanAmount = 100, MaximumLoanAmount = 200
+            Id = Guid.NewGuid(),
+            InstitutionId = institutionId,
+            Name = "Product",
+            MinimumLoanAmount = 100,
+            MaximumLoanAmount = 200
         });
         await db.SaveChangesAsync();
 

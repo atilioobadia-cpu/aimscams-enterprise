@@ -144,7 +144,7 @@ export default function ReconciliationReportPage() {
       <header className="shell-panel-header"><h2>Loan subledger to journal</h2></header>
       <div className="reconciliation-section-content">
       {loanReconciliationLoading ? <LoadingState label="Loading loan reconciliation…" />
-        : loanReconciliationError ? <ErrorState message={loanReconciliationError} />
+        : loanReconciliationError ? <ErrorState message={loanReconciliationError} onRetry={() => setRetryToken(value => value + 1)} />
           : !loanReconciliation?.hasSourceData ? <EmptyState title="No loan posting data to reconcile" description="Loan and journal totals appear after loan transactions have posted." />
            : (<DetailSections sections={[{
                title: 'Loan reconciliation',

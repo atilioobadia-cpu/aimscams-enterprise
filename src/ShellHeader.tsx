@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { Building2, ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { Building2, ChevronDown, LogOut, Mail, Phone, UserRound, Users } from 'lucide-react';
 import logo from './assets/mfsl_logo_systm.png';
 import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
@@ -40,7 +40,11 @@ export default function ShellHeader() {
 
   const displayName = user?.name?.trim() || 'Account';
   const displayEmail = user?.email?.trim() || '';
-  const showEmail = displayEmail && displayEmail.toLowerCase() !== displayName.toLowerCase();
+  const displayPhone = user?.phoneNumber?.trim() || '';
+  const nameParts = displayName.split(/\s+/).filter(Boolean);
+  const initials = nameParts.length > 1
+    ? nameParts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
+    : (nameParts[0]?.slice(0, 2).toUpperCase() || 'MF');
 
   return (
     <header className="shell-header">
@@ -62,22 +66,21 @@ export default function ShellHeader() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="shell-profile-trigger h-9 px-2 gap-2 rounded-md hover:bg-slate-100">
-                <Avatar className="h-7 w-7 border border-[#cfe3ef]">
-                  <AvatarFallback className="bg-[#e8f2f8] text-[#087bb5] text-[11px]"><UserRound size={15} aria-hidden="true" /></AvatarFallback>
+                <Avatar className="h-8 w-8 border-0">
+                  <AvatarFallback className="shell-profile-initials text-[12px]">{initials}</AvatarFallback>
                 </Avatar>
-                <span className="max-w-[180px] truncate text-[13px] font-medium text-slate-700">{displayName}</span>
-                <ChevronDown size={14} aria-hidden="true" className="text-slate-500" />
+                <span className="max-w-[180px] truncate text-[13px] font-medium text-[var(--color-text)]">{displayName}</span>
+                <ChevronDown size={14} aria-hidden="true" className="text-[var(--color-text-muted)]" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-lg border border-slate-200 bg-white p-1 text-slate-800 shadow-lg">
-              <DropdownMenuLabel className="px-3 py-2 font-normal">
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-medium text-slate-800">{displayName}</span>
-                  {showEmail && <span className="text-xs text-slate-500 break-all">{displayEmail}</span>}
-                </div>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-lg border border-slate-200 bg-white p-1 text-[var(--color-text)] shadow-lg">
+              <DropdownMenuLabel className="shell-profile-menu-contact px-3 py-2 font-normal">
+                {displayEmail && <span><Mail size={16} aria-hidden="true" />{displayEmail}</span>}
+                {displayPhone && <span><Phone size={16} aria-hidden="true" />{displayPhone}</span>}
               </DropdownMenuLabel>
               <DropdownMenuSeparator className="bg-slate-200" />
-              <DropdownMenuItem disabled className="px-3 py-2 text-sm text-slate-500">My groups</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate('/settings/account')} className="px-3 py-2 text-sm cursor-pointer"><UserRound size={16} aria-hidden="true" />Profile</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate('/account/groups')} className="px-3 py-2 text-sm cursor-pointer"><Users size={16} aria-hidden="true" />My Groups</DropdownMenuItem>
               {signOutError && <div className="px-3 py-2 text-xs text-red-600" role="alert">{signOutError}</div>}
               <DropdownMenuSeparator className="bg-slate-200" />
               <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void handleSignOut(); }} disabled={signingOut} className="px-3 py-2 text-sm cursor-pointer">
@@ -95,3 +98,4 @@ export default function ShellHeader() {
     </header>
   );
 }
+

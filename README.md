@@ -26,6 +26,11 @@ are in [regulatory-profile-design.md](regulatory-profile-design.md).
 The approved UI visual reference and layout direction are recorded in
 [ui-direction.md](ui-direction.md).
 
+The system documentation index and completeness register are in
+[docs/system-documentation.md](docs/system-documentation.md). The full system
+specification is a planning baseline and is being reconciled against
+implementation and approved business rules.
+
 ## Run the frontend
 
 From the project directory, install the pinned dependencies with `npm ci` and

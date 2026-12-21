@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { UiV2AppShell } from './UiV2AppShell';
+import { LoadingState } from '../ui/States';
 
 type View = 'Overview' | 'Members' | 'Loans';
 type MetricKey = 'totalMembers' | 'activeMembers' | 'newMembersThisMonth' | 'membersWithActiveLoans' | 'clientsWithOverdueLoanAccounts' | 'outstandingLoanPrincipal' | 'principalInArrears' | 'loansDisbursed' | 'amountDisbursedMinor' | 'loanApplicationsRecorded';
@@ -35,7 +36,7 @@ export default function UiV2DashboardPage() {
     controllerRef.current = controller;
     setLoading(true); setError('');
     try {
-      const raw = await apiGet<DashboardReport>('/api/dashboard/report', controller.signal);
+      const raw = await apiGet<DashboardReport>('/api/dashboard/reports', controller.signal);
       if (!controller.signal.aborted) setReport(raw as DashboardReport);
     } catch (cause) {
       if (!controller.signal.aborted) setError(isApiError(cause) ? cause.message : 'Could not load dashboard data.');
@@ -44,7 +45,7 @@ export default function UiV2DashboardPage() {
 
   useEffect(() => { if (status !== 'authenticated') return; void load(); return () => controllerRef.current?.abort(); }, [load, status]);
 
-  if (status === 'loading') return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-500" style={{ fontFamily: 'Roboto, sans-serif' }}>Loading...</div>;
+  if (status === 'loading') return <div className="ui-app-state"><LoadingState label="Loading dashboard…" /></div>;
   if (status !== 'authenticated') return <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6" style={{ fontFamily: 'Roboto, sans-serif' }}><Card className="max-w-md w-full"><CardHeader><CardTitle>Sign in required</CardTitle></CardHeader><CardContent className="text-sm text-slate-600">Open the normal sign-in page, then return to this V2 preview. <div className="mt-4"><Link to="/access" className="text-[#087bb5] underline">Go to sign in</Link></div></CardContent></Card></div>;
 
   const metric = (key: MetricKey) => report?.metrics?.[key];
@@ -150,3 +151,4 @@ export default function UiV2DashboardPage() {
     </UiV2AppShell>
   );
 }
+

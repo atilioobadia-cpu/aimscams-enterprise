@@ -97,11 +97,10 @@ require switching to its underlying technology.
   and wizard navigation. Keep action buttons at 32px with a relevant icon and
   visible label; reserve icon-only buttons for familiar controls with an
   accessible name.
-- Open applicable create and edit forms in a clearly titled popup, with cancel
-  and save actions. Make popups movable by dragging their headers, with
-  keyboard-accessible and single-pointer movement and recenter controls. Keep
-  them within the visible viewport and usable on narrow screens; support focus
-  management and Escape dismissal when safe.
+- Open applicable create and edit forms in a clearly titled fixed popup, with
+  cancel and save actions. Dialogs are non-draggable and remain within the
+  visible viewport and usable on narrow screens; support focus management and
+  Escape dismissal when safe.
 - Open and close entry detail and create/edit dialogs with a brief, subtle flip
   and fade transition; honor reduced-motion preferences.
 - Apply these standards throughout Enterprise as pages are implemented or

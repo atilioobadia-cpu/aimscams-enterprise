@@ -2,8 +2,11 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom';
 import { DIALOG_MOTION_MS } from './dialogMotion';
 
-type ModalProps = {
-  title: string;
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
+export type DialogVariant = 'standard' | 'form' | 'confirmation' | 'wizard' | 'blocking';
+
+export type ModalProps = {
+  title: ReactNode;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -11,6 +14,14 @@ type ModalProps = {
   className?: string;
   /** Compatibility only: dialogs remain fixed in accordance with project UI rules. */
   movable?: boolean;
+  description?: string;
+  size?: DialogSize;
+  variant?: DialogVariant;
+  headerActions?: ReactNode;
+  closeOnEscape?: boolean;
+  closeOnBackdrop?: boolean;
+  busy?: boolean;
+  returnFocus?: boolean;
 };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -19,8 +30,13 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Accessible modal dialog: labelled, modal, Escape closes, focus moves in on
  * open and returns to the trigger on close, and Tab stays inside the dialog.
  */
-export function Modal({ title, open, onClose, children, footer, className }: ModalProps) {
+export function Modal({
+  title, open, onClose, children, footer, className, description, size = 'md',
+  variant = 'standard', headerActions, closeOnEscape = true, closeOnBackdrop = false,
+  busy = false, returnFocus = true,
+}: ModalProps) {
   const titleId = useId();
+  const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<Element | null>(null);
   const onCloseRef = useRef(onClose);
@@ -53,7 +69,7 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
     panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && closeOnEscape && !busy) {
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -78,9 +94,9 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = overflow;
-      if (returnFocusRef.current instanceof HTMLElement) returnFocusRef.current.focus();
+      if (returnFocus && returnFocusRef.current instanceof HTMLElement) returnFocusRef.current.focus();
     };
-  }, [rendered]);
+  }, [rendered, closeOnEscape, busy, returnFocus]);
 
   if (!rendered) return null;
 
@@ -91,22 +107,38 @@ export function Modal({ title, open, onClose, children, footer, className }: Mod
   const portalTarget = document.querySelector<HTMLElement>('dialog[open]:modal:not(.operation-progress-dialog)') ?? document.body;
 
   return createPortal(
-    <div className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}>
+    <div
+      className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}
+      onMouseDown={(event) => {
+        if (closeOnBackdrop && !busy && event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         ref={panelRef}
-        className={`ui-modal${className ? ` ${className}` : ''}${closing ? ' is-closing' : ''}`}
+        className={`ui-modal ui-modal-size-${size} ui-modal-variant-${variant}${busy ? ' is-busy' : ''}${className ? ` ${className}` : ''}${closing ? ' is-closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
+        aria-busy={busy || undefined}
       >
         <header className="ui-modal-header">
-          <h2 id={titleId}>{title}</h2>
+          <div className="ui-modal-heading">
+            <h2 id={titleId}>{title}</h2>
+            {description && <p id={descriptionId} className="ui-modal-description">{description}</p>}
+          </div>
           <div className="ui-modal-header-actions">
-            <button type="button" className="ui-modal-close" aria-label="Close dialog" onClick={onClose}>×</button>
+            {headerActions}
+            <button type="button" className="ui-modal-close" aria-label="Close dialog" title="Close" onClick={onClose} disabled={busy}>&times;</button>
           </div>
         </header>
         <div className="ui-modal-body">{children}</div>
-        {footer && <footer className="ui-modal-footer">{footer}</footer>}
+        {footer && (
+          <footer className="ui-modal-footer">
+            <span className="ui-modal-copyright">&copy; Alpha Integrated Management System</span>
+            <div className="ui-modal-footer-actions">{footer}</div>
+          </footer>
+        )}
       </div>
     </div>,
     portalTarget,

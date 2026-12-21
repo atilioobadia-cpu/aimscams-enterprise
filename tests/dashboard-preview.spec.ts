@@ -271,8 +271,18 @@ test('successful profile logout returns to sign in', async ({ page }) => {
 test('shows the original navigation groups and their reachable destinations', async ({ page }, testInfo) => {
   await mockSignedIn(page);
   await page.goto('/dashboard');
-  const expand = page.getByRole('button', { name: 'Expand navigation' });
-  if (await expand.isVisible()) await expand.click();
+  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
+  if (await mobileToggle.count()) {
+    await mobileToggle.evaluate((element) => (element as HTMLButtonElement).click());
+    await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible();
+  } else {
+    const expand = page.getByRole('button', { name: 'Expand navigation' });
+    if (await expand.isVisible()) {
+      await expand.scrollIntoViewIfNeeded();
+      await expand.click({ force: true });
+    }
+    await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible();
+  }
   const groups = [
     ['Accounts', 'Applications'],
     ['Transactions', 'Teller'],
@@ -284,6 +294,7 @@ test('shows the original navigation groups and their reachable destinations', as
   ];
   for (const [group, child] of groups) {
     const button = page.getByRole('button', { name: group, exact: true });
+    await button.scrollIntoViewIfNeeded();
     await button.click();
     await expect(page.getByText(child, { exact: true })).toBeVisible();
     await button.click();

@@ -90,8 +90,8 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
 
   return (
     <SidebarProvider className="ui-v2-root" style={{ fontFamily: 'Roboto, sans-serif' }}>
-      <Sidebar collapsible="icon" className="border-r border-slate-200 bg-white">
-        <SidebarHeader className="h-12 border-b border-slate-200 px-3 py-2">
+      <Sidebar collapsible="icon" className="border-r border-[var(--color-border)] bg-[var(--color-surface)]">
+        <SidebarHeader className="h-12 border-b border-[var(--color-border)] px-3 py-2">
           <div className="flex h-full items-center gap-2 px-1">
             <img src={logo} alt="Mafanikio" className="h-7 w-auto max-w-[140px] object-contain" />
           </div>
@@ -104,19 +104,19 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
                   <Collapsible key={item.label} defaultOpen={item.children.some(c => pathname === c.to || pathname.startsWith(c.to + '/'))} className="group/collapsible">
                     <SidebarMenuItem>
                       <CollapsibleTrigger asChild>
-                        <SidebarMenuButton tooltip={item.label} className="h-[34px] rounded-md px-2 text-[13px] text-slate-700 hover:bg-slate-50 hover:text-slate-900">
-                          <item.icon className="size-4 text-slate-500" />
+                        <SidebarMenuButton tooltip={item.label} className="h-[34px] rounded-md px-2 text-[13px] text-[var(--color-text)] hover:bg-[var(--color-app-bg)] hover:text-[var(--color-text)]">
+                          <item.icon className="size-4 text-[var(--color-text-muted)]" />
                           <span>{item.label}</span>
                           <ChevronRight className="ml-auto size-4 text-slate-400 transition-transform duration-150 group-data-[state=open]/collapsible:rotate-90" />
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
                       <CollapsibleContent>
-                        <SidebarMenuSub className="mx-0 ml-4 mr-0 mt-1 gap-0.5 border-l border-slate-200 pl-2 pr-0">
+                        <SidebarMenuSub className="mx-0 ml-4 mr-0 mt-1 gap-0.5 border-l border-[var(--color-border)] pl-2 pr-0">
                           {item.children.map((child) => {
                             const active = pathname === child.to || pathname.startsWith(child.to + '/');
                             return (
                               <SidebarMenuSubItem key={child.to}>
-                                <SidebarMenuSubButton asChild isActive={active} className="h-[30px] rounded-md px-2 text-[12px] text-slate-600 hover:bg-slate-50 hover:text-slate-900 data-[active=true]:bg-sky-50 data-[active=true]:text-[#087bb5]">
+                                <SidebarMenuSubButton asChild isActive={active} className="h-[30px] rounded-md px-2 text-[12px] text-[var(--color-text-muted)] hover:bg-[var(--color-app-bg)] hover:text-[var(--color-text)] data-[active=true]:bg-[var(--color-hover)] data-[active=true]:text-[var(--color-blue)]">
                                   <Link to={child.to}><span>{child.label}</span></Link>
                                 </SidebarMenuSubButton>
                               </SidebarMenuSubItem>
@@ -128,8 +128,8 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
                   </Collapsible>
                 ) : (
                   <SidebarMenuItem key={item.label}>
-                    <SidebarMenuButton asChild isActive={item.to ? pathname === item.to || pathname.startsWith(item.to + '/') : false} tooltip={item.label} className="h-[34px] rounded-md px-2 text-[13px] text-slate-700 hover:bg-slate-50 hover:text-slate-900 data-[active=true]:bg-sky-50 data-[active=true]:text-[#087bb5]">
-                      <Link to={item.to!}><item.icon className="size-4 text-slate-500" /><span>{item.label}</span></Link>
+                    <SidebarMenuButton asChild isActive={item.to ? pathname === item.to || pathname.startsWith(item.to + '/') : false} tooltip={item.label} className="h-[34px] rounded-md px-2 text-[13px] text-[var(--color-text)] hover:bg-[var(--color-app-bg)] hover:text-[var(--color-text)] data-[active=true]:bg-[var(--color-hover)] data-[active=true]:text-[var(--color-blue)]">
+                      <Link to={item.to!}><item.icon className="size-4 text-[var(--color-text-muted)]" /><span>{item.label}</span></Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
@@ -137,38 +137,38 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="border-t border-slate-200 p-2 text-xs text-slate-500">
+        <SidebarFooter className="border-t border-[var(--color-border)] p-2 text-xs text-[var(--color-text-muted)]">
           <div className="px-2 py-1 truncate">AIMSCAMS Enterprise</div>
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset className="bg-slate-50 min-w-0">
-        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-slate-200 bg-white px-4">
-          <SidebarTrigger className="-ml-1 h-8 w-8 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900" />
+      <SidebarInset className="bg-[var(--color-app-bg)] min-w-0">
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4">
+          <SidebarTrigger className="-ml-1 h-8 w-8 rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <div className="text-sm font-medium text-slate-800">{title}</div>
           <div className="ml-auto flex items-center gap-2">
-            <div className="hidden md:flex h-8 items-center rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-600">English</div>
-            <div className="hidden sm:flex h-8 items-center rounded-md border border-slate-200 bg-white px-3 text-xs text-slate-600">{branch}</div>
+            <div className="hidden md:flex h-8 items-center rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-xs text-[var(--color-text-muted)]">English</div>
+            <div className="hidden sm:flex h-8 items-center rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs text-[var(--color-text-muted)]">{branch}</div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 gap-2 rounded-md px-2 hover:bg-slate-100">
+                <Button variant="ghost" className="h-8 gap-2 rounded-md px-2 hover:bg-[var(--color-surface-3)]">
                   <Avatar className="h-6 w-6 border border-sky-100">
-                    <AvatarFallback className="bg-sky-50 text-[#087bb5] text-[10px]"><UserRound size={13} /></AvatarFallback>
+                    <AvatarFallback className="bg-[var(--color-hover)] text-[var(--color-blue)] text-[10px]"><UserRound size={13} /></AvatarFallback>
                   </Avatar>
-                  <span className="hidden sm:inline max-w-[160px] truncate text-[13px] font-medium text-slate-700">{displayName}</span>
+                  <span className="hidden sm:inline max-w-[160px] truncate text-[13px] font-medium text-[var(--color-text)]">{displayName}</span>
                   <ChevronDown size={14} className="text-slate-400" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="w-60 bg-white border-slate-200 shadow-lg">
+              <DropdownMenuContent align="end" sideOffset={8} className="w-60 bg-[var(--color-surface)] border-[var(--color-border)] shadow-lg">
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col gap-0.5">
                     <span className="text-sm font-medium text-slate-800">{displayName}</span>
-                    {user?.email && <span className="text-xs text-slate-500 break-all">{user.email}</span>}
+                    {user?.email && <span className="text-xs text-[var(--color-text-muted)] break-all">{user.email}</span>}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem disabled className="text-slate-500">My groups</DropdownMenuItem>
+                <DropdownMenuItem disabled className="text-[var(--color-text-muted)]">My groups</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void signOut().then((ok) => { if (ok) navigate('/access', { replace: true }); }); }} className="cursor-pointer">
                   <LogOut size={14} />Log out
@@ -184,4 +184,5 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
     </SidebarProvider>
   );
 }
+
 

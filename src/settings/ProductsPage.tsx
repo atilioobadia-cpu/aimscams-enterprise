@@ -694,7 +694,7 @@ function ProductListPanel<T extends ProductRow>({
       {register.error ? (
         <ErrorState message={register.error} onRetry={() => void register.reload()} />
       ) : register.loading ? (
-        <LoadingState label={`Loading ${searchLabel}â€¦`} />
+        <LoadingState label={`Loading ${searchLabel}…`} />
       ) : (
         <DataGrid
           caption={searchLabel}

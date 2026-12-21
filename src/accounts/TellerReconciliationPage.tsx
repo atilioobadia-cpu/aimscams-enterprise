@@ -102,7 +102,7 @@ export default function TellerReconciliationPage() {
       <section className="shell-panel reconciliation-section" aria-label="Teller reconciliation totals">
         <header className="shell-panel-header"><h2>Teller totals</h2></header>
         <div className="reconciliation-section-content">
-          {loading ? <LoadingState label="Loading teller reconciliation?" />
+          {loading ? <LoadingState label="Loading teller reconciliation…" />
             : forbidden ? <ForbiddenState message="Reading teller reconciliation requires the reports view permission." />
               : error ? <ErrorState message={error} onRetry={() => setRetryToken((value) => value + 1)} />
                 : (
@@ -119,7 +119,7 @@ export default function TellerReconciliationPage() {
       <section className="shell-panel reconciliation-section" aria-label="Teller reconciliation rows">
         <header className="shell-panel-header"><h2>Cash movement by teller</h2></header>
         <div className="reconciliation-section-content">
-          {loading ? <LoadingState label="Loading teller rows?" />
+          {loading ? <LoadingState label="Loading teller rows…" />
             : forbidden || error ? null
               : tellers.length === 0
                 ? <EmptyState title="No tellers configured" description="A row appears once a teller is configured and posts a transaction." />

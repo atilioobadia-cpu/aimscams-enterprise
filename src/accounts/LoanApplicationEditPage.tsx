@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet } from '../api/client';
 import { Pencil, Download } from 'lucide-react';
@@ -375,7 +375,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   }
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loan applications." />;
-  if (error) return <ErrorState message={error} />;
+  if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
   if (loading) return <LoadingState label="Loading application..." />;
   if (!data) return <ErrorState message="Application not found." />;
 
@@ -586,7 +586,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <table>
                     <thead><tr><th>Member Name</th><th>Member ID</th><th>Guarantor Type</th><th>Account Number</th><th>Account Type</th><th>Account Name</th><th>Percentage</th><th>Blocked Fund (Amount)</th><th>Blocked Fund (Status)</th><th>Member Relationship</th></tr></thead>
                     <tbody>
-                      {guarantors.length === 0 ? <tr><td colSpan={10}>No data available</td></tr> : guarantors.map((g) => (
+                      {guarantors.length === 0 ? <tr><td colSpan={10}>No data available.</td></tr> : guarantors.map((g) => (
                         <tr key={g.id}>
                           <td>{g.memberName || 'N/A'}</td>
                           <td>{g.memberId || 'N/A'}</td>
@@ -608,7 +608,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <table>
                     <thead><tr><th>Asset Name</th><th>Type</th><th>Current Valuation (TSh)</th><th>Block Amount (TSh)</th><th>Comment</th><th>Documents</th><th>Actions</th></tr></thead>
                     <tbody>
-                      {collaterals.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : collaterals.map((c) => (
+                      {collaterals.length === 0 ? <tr><td colSpan={7}>No data available.</td></tr> : collaterals.map((c) => (
                         <tr key={c.id}>
                           <td>{c.assetName || 'N/A'}</td>
                           <td>{c.type || 'N/A'}</td>
@@ -888,3 +888,4 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     </>
   );
 }
+

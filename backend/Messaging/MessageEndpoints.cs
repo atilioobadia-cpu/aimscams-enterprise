@@ -55,9 +55,16 @@ public static class MessageEndpoints
                 var id = Guid.TryParse(item.EntityId, out var parsed) ? parsed : Guid.Empty;
                 clients.TryGetValue(id, out var client);
                 if (!scope.InstitutionWide && (client?.BranchId is not { } branchId || !scope.BranchIds.Contains(branchId))) return null;
-                return new { id = item.Id, date = item.OccurredAt, recipient = client?.FullName ?? "Member unavailable",
-                    email = client?.Email, sendingStatus = item.Outcome == "success" ? "SMTP accepted" : "Failed",
-                    messageType = "Email", template = "—" };
+                return new
+                {
+                    id = item.Id,
+                    date = item.OccurredAt,
+                    recipient = client?.FullName ?? "Member unavailable",
+                    email = client?.Email,
+                    sendingStatus = item.Outcome == "success" ? "SMTP accepted" : "Failed",
+                    messageType = "Email",
+                    template = "—"
+                };
             }).Where(item => item != null).ToArray();
             return Results.Ok(rows);
         }).RequireAuthorization();

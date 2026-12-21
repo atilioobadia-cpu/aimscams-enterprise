@@ -122,8 +122,12 @@ public class TrackAReconciliationTests
             var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             context.CoaLedgers.Add(new CoaLedger
             {
-                Id = Guid.NewGuid(), InstitutionId = institution,
-                GroupId = Guid.NewGuid(), Name = "Duplicate code ledger", Code = "1000", IsActive = true
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                GroupId = Guid.NewGuid(),
+                Name = "Duplicate code ledger",
+                Code = "1000",
+                IsActive = true
             });
             await context.SaveChangesAsync();
         }
@@ -159,8 +163,12 @@ public class TrackAReconciliationTests
             var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             context.CoaLedgers.Add(new CoaLedger
             {
-                Id = Guid.NewGuid(), InstitutionId = institution,
-                GroupId = Guid.NewGuid(), Name = "Duplicate code ledger", Code = "1000", IsActive = true
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                GroupId = Guid.NewGuid(),
+                Name = "Duplicate code ledger",
+                Code = "1000",
+                IsActive = true
             });
             await context.SaveChangesAsync();
         }
@@ -188,18 +196,29 @@ public class TrackAReconciliationTests
             var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
             context.CoaLedgers.Add(new CoaLedger
             {
-                Id = Guid.NewGuid(), InstitutionId = institution,
-                GroupId = Guid.NewGuid(), Name = "Duplicate code ledger", Code = "1000", IsActive = true
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                GroupId = Guid.NewGuid(),
+                Name = "Duplicate code ledger",
+                Code = "1000",
+                IsActive = true
             });
             context.SavingsProducts.Add(new Aimscams.Enterprise.Api.Settings.SavingsProduct
             {
-                Id = productId, InstitutionId = institution, Name = "Test savings", Type = "Savings",
+                Id = productId,
+                InstitutionId = institution,
+                Name = "Test savings",
+                Type = "Savings",
                 GeneralLedgerCode = "1000"
             });
             context.SavingsAccounts.Add(new SavingsAccount
             {
-                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = Guid.NewGuid(),
-                ProductId = productId, AccountNumber = "TEST-SAV-1", BalanceMinorUnits = 250
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                ClientId = Guid.NewGuid(),
+                ProductId = productId,
+                AccountNumber = "TEST-SAV-1",
+                BalanceMinorUnits = 250
             });
             await context.SaveChangesAsync();
         }

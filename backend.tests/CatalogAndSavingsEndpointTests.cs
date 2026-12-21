@@ -284,11 +284,21 @@ public class CatalogAndSavingsEndpointTests
                 new LoanProduct { Id = otherProductId, InstitutionId = Guid.NewGuid(), Name = "Other institution" });
             db.CoaGroups.Add(new Aimscams.Enterprise.Api.Accounting.CoaGroup
             {
-                Id = incomeGroupId, InstitutionId = institutionId, Name = "Income", Code = "4", GroupType = "Income", IsActive = true
+                Id = incomeGroupId,
+                InstitutionId = institutionId,
+                Name = "Income",
+                Code = "4",
+                GroupType = "Income",
+                IsActive = true
             });
             db.CoaLedgers.Add(new Aimscams.Enterprise.Api.Accounting.CoaLedger
             {
-                Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Name = "Fee income", Code = "4101", IsActive = true
+                Id = incomeLedgerId,
+                InstitutionId = institutionId,
+                GroupId = incomeGroupId,
+                Name = "Fee income",
+                Code = "4101",
+                IsActive = true
             });
             await db.SaveChangesAsync();
         }
@@ -1911,7 +1921,7 @@ public class CatalogAndSavingsEndpointTests
     }
 
 
-    
+
 
 
     [Fact]

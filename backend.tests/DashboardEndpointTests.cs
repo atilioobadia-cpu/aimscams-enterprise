@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 using System.Security.Claims;
 using Aimscams.Enterprise.Api.Access;
 using Microsoft.AspNetCore.Builder;
@@ -176,7 +177,11 @@ public class DashboardEndpointTests
         Dictionary<string, MetricResponse> Metrics,
         Dictionary<string, ChartResponse> Charts);
 
-    private sealed record MetricResponse(string State, string Value, string Format, string? Reason);
+    private sealed record MetricResponse(
+        [property: JsonPropertyName("state")] string State,
+        [property: JsonPropertyName("value")] string Value,
+        [property: JsonPropertyName("format")] string Format,
+        [property: JsonPropertyName("reason")] string? Reason);
 
     private sealed record ChartResponse(
         string Kind,

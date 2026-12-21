@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Save } from 'lucide-react';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
+import { ActionButton } from '../ui/ActionButton';
+import { DatePicker } from '../ui/DatePicker';
+import { PopupSelect } from '../ui/PopupSelect';
 import './branches.css';
 
 type Settings = { configured: boolean; debitLedgerId: string | null; creditLedgerId: string | null; systemActorUserId: string | null; currency: string; enabled: boolean; effectiveFrom: string | null; debitLedgerCode: string | null; creditLedgerCode: string | null };
@@ -74,22 +78,16 @@ export default function PenaltySettingsPage() {
       <PageHeader title="Penalty posting settings" />
       <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
         <label>Debit ledger (Penalty receivable, Asset)
-          <select value={debitLedgerId} onChange={e => setDebitLedgerId(e.target.value)}>
-            <option value="">Select...</option>
-            {ledgers.map(l => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
-          </select>
+          <PopupSelect ariaLabel="Debit ledger" value={debitLedgerId} onChange={setDebitLedgerId} options={[{ value: '', label: 'Select...' }, ...ledgers.map(l => ({ value: l.id, label: `${l.code} - ${l.name}` }))]} />
         </label>
         <label>Credit ledger (Penalty income, Income)
-          <select value={creditLedgerId} onChange={e => setCreditLedgerId(e.target.value)}>
-            <option value="">Select...</option>
-            {ledgers.map(l => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
-          </select>
+          <PopupSelect ariaLabel="Credit ledger" value={creditLedgerId} onChange={setCreditLedgerId} options={[{ value: '', label: 'Select...' }, ...ledgers.map(l => ({ value: l.id, label: `${l.code} - ${l.name}` }))]} />
         </label>
         <label>System actor user ID<input value={systemActorUserId} onChange={e => setSystemActorUserId(e.target.value)} /></label>
         <label>Currency<input value={currency} onChange={e => setCurrency(e.target.value)} /></label>
-        <label>Effective from<input type="date" value={effectiveFrom} onChange={e => setEffectiveFrom(e.target.value)} /></label>
+        <label>Effective from<DatePicker ariaLabel="Effective from" value={effectiveFrom} onChange={setEffectiveFrom} /></label>
         <label><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Enabled</label>
-        <button type="button" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save settings'}</button>
+        <ActionButton type="button" icon={<Save size={16} />} className="button-primary" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save settings'}</ActionButton>
         {settings?.configured && <p style={{ color: 'green', marginTop: '0.5rem' }}>Configured: {settings.debitLedgerCode} / {settings.creditLedgerCode}</p>}
       </div>
     </div>

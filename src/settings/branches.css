@@ -398,9 +398,143 @@
   color: var(--color-danger, #c62828);
 }
 
+/* Regulatory profile follows the approved register/form language rather than
+   the legacy rounded workspace-card treatment. */
+.regulatory-profile-panel {
+  border-radius: var(--radius) !important;
+  box-shadow: none !important;
+}
+
+.regulatory-profile-body {
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.regulatory-gate,
+.regulatory-owner-decision,
+.regulatory-fact-card {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+.regulatory-gate {
+  grid-template-columns: minmax(180px, 0.35fr) minmax(0, 1fr);
+  align-items: center;
+  border-left: 3px solid var(--color-warning, #c98900);
+  background: var(--color-surface-muted, #f7f9fb);
+}
+
+.regulatory-gate.is-enabled {
+  border-left-color: var(--color-success, #16834a);
+}
+
+.regulatory-gate p {
+  font-size: var(--font-size-small);
+}
+
+.regulatory-owner-decision {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  border-left: 3px solid var(--color-primary, #087ea4);
+  background: var(--color-surface-2, #fff);
+}
+
+.regulatory-owner-decision span:last-child {
+  grid-column: 2;
+}
+
+.regulatory-fact-list {
+  gap: var(--space-3);
+}
+
+.regulatory-fact-card {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.regulatory-fact-card > header {
+  min-height: 32px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.regulatory-fact-card h2 {
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.regulatory-status {
+  border-radius: var(--radius);
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.regulatory-evidence-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.regulatory-profile-panel .regulatory-evidence-grid .branch-field {
+  display: grid !important;
+  grid-template-columns: minmax(150px, 34%) minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 0 !important;
+  min-width: 0;
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-surface-2, #fff) !important;
+}
+
+.regulatory-profile-panel .regulatory-evidence-grid .branch-field > span {
+  display: flex !important;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-2) !important;
+  background: var(--color-surface-3, #f5f7f9) !important;
+  color: var(--color-text) !important;
+  font-size: var(--font-size-micro) !important;
+  font-weight: 600 !important;
+}
+
+.regulatory-profile-panel .regulatory-evidence-grid .branch-field input {
+  width: calc(100% - 8px) !important;
+  min-width: 0;
+  min-height: 32px !important;
+  height: 32px !important;
+  margin: 4px !important;
+  padding: 4px 8px !important;
+  border: 1px solid var(--color-border-strong, #b8c5ce) !important;
+  border-radius: var(--radius) !important;
+  background: var(--color-surface-2, #fff) !important;
+  box-shadow: none !important;
+  font-size: var(--font-size-small) !important;
+}
+
+.regulatory-profile-panel .regulatory-evidence-grid .branch-field input:focus-visible {
+  outline: 2px solid var(--color-primary, #087ea4) !important;
+  outline-offset: 1px;
+}
+
+.regulatory-fact-card > footer {
+  min-height: 32px;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
 @media (max-width: 720px) {
+  .regulatory-gate,
+  .regulatory-owner-decision {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .regulatory-owner-decision span:last-child {
+    grid-column: auto;
+  }
+
   .regulatory-evidence-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .regulatory-profile-panel .regulatory-evidence-grid .branch-field {
+    grid-template-columns: minmax(112px, 38%) minmax(0, 1fr) !important;
   }
 }
 

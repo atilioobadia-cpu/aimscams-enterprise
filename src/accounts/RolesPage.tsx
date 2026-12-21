@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
-import { TableColumnsSplit } from 'lucide-react';
+import { usePagedRows } from '../ui/Pagination';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { EmptyState } from '../ui/States';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Role Name', 'Display Name', 'Actions'] as const;
@@ -40,6 +42,11 @@ export default function RolesPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const filteredRoles = roles.filter((role) => {
+    const term = search.trim().toLowerCase();
+    return !term || role.name.toLowerCase().includes(term) || role.displayName.toLowerCase().includes(term);
+  });
+  const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredRoles, 'Roles', 'roles', { showBoundaryControls: true });
 
   return (
     <>
@@ -63,21 +70,17 @@ export default function RolesPage() {
             <option value="Add Filters">Add Filters</option>
           </select>
           <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
-          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
+          <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="roles-columns">Columns</button>
         </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
+        <ColumnVisibilityMenu open={showColumnMenu} id="roles-columns">
             {ALL_COLUMNS.map((column) => (
               <label key={column} className="clients-column-option">
                 <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
                 {column}
               </label>
             ))}
-          </div>
-        )}
-        <div className="loan-applications-table-wrap">
+        </ColumnVisibilityMenu>
+        <div className="table-scroll">
           <table className="loan-applications-table">
             <thead>
               <tr>
@@ -88,9 +91,9 @@ export default function RolesPage() {
               </tr>
             </thead>
             <tbody>
-              {roles.map((role, index) => (
+              {visibleRows.map((role, index) => (
                 <tr key={role.name}>
-                  <td className="ui-serial-number">{index + 1}</td>
+                  <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                   {colVisible('Role Name') && <td>{role.name}</td>}
                   {colVisible('Display Name') && <td>{role.displayName}</td>}
                   {colVisible('Actions') && <td><button type="button" className="button-secondary">Edit</button></td>}
@@ -98,16 +101,8 @@ export default function RolesPage() {
               ))}
             </tbody>
           </table>
-          <nav className="grid-footer ui-pagination" aria-label="Roles pages">
-            <div className="ui-page-size">
-              <span role="status">Showing 1 to 17 of 17 entries</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
+          {filteredRoles.length === 0 && <EmptyState title="No roles found." description="Try a different search term." />}
+          {filteredRoles.length > 0 && pagination}
         </div>
       </section>
     </>

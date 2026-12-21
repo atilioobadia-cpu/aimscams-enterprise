@@ -118,7 +118,23 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             .Select(loan => new LoanRow(loan.CreatedAt, loan.DisbursedPrincipalMinorUnits > 0 ? loan.DisbursedPrincipalMinorUnits : loan.LoanAmount > 0 ? (long)(loan.LoanAmount * 100) : 0L, loan.Status, loan.ClientId, loan.ProductName, loan.Tenure))
             .ToListAsync(cancellationToken);
         var scopedLoans = loans.Where(loan => loan.ClientId.HasValue && clientIdSet.Contains(loan.ClientId.Value)).ToList();
-        var disbursedLoans = scopedLoans.Where(loan => loan.PrincipalAmountMinor > 0 && loan.Status != "NEW").ToList();
+        // Keep the dashboard compatible with both the current LoanAccount ledger and
+        // the persisted Loan records used by older/imported disbursements.  A current
+        // account with the same client and principal is the authoritative copy.
+        var legacyLoans = await db.Loans.AsNoTracking()
+            .Where(loan => loan.InstitutionId == institutionId &&
+                (branchId.HasValue ? loan.BranchId == branchId : allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))) &&
+                clientIdSet.Contains(loan.ClientId) &&
+                (product == null || loan.Product == product) &&
+                (!startDate.HasValue || loan.DisbursedAt >= startDate.Value) &&
+                (!endDate.HasValue || loan.DisbursedAt < endDate.Value))
+            .Select(loan => new LoanRow(loan.DisbursedAt, loan.PrincipalAmountMinor, loan.Status, loan.ClientId, loan.Product, 0))
+            .ToListAsync(cancellationToken);
+        var accountDisbursedLoans = scopedLoans.Where(loan => loan.PrincipalAmountMinor > 0 && loan.Status != "NEW").ToList();
+        var disbursedLoans = accountDisbursedLoans
+            .Concat(legacyLoans.Where(legacy => legacy.DisbursedAt.HasValue && !accountDisbursedLoans.Any(account =>
+                account.ClientId == legacy.ClientId && account.PrincipalAmountMinor == legacy.PrincipalAmountMinor)))
+            .ToList();
 
         var hasUnsupportedCashFlowFilter = !string.IsNullOrWhiteSpace(product) || !string.IsNullOrWhiteSpace(clientType);
         var cashFlowRows = hasUnsupportedCashFlowFilter
@@ -261,7 +277,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ? UnavailableChart("bar", parUnavailableReason)
             : LoanParChart(parRows);
 
-        var activeLoanMembers = scopedLoans
+        var activeLoanMembers = scopedLoans.Concat(legacyLoans)
             .Where(loan => loan.Status == "ACTIVE" && loan.ClientId.HasValue && filteredClientIdSet.Contains(loan.ClientId.Value))
             .Select(loan => loan.ClientId!.Value)
             .Distinct()
@@ -303,8 +319,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ["fundsInVsFundsOut"] = hasUnsupportedCashFlowFilter
                 ? UnavailableChart("bar", "Cash transactions are not linked to the selected product or client-type filter.")
                 : FundsInVsFundsOutChart(cashFlowRows, now),
-            ["totalSavingsSharesLoans"] = ReadyChart("bar", ["Savings", "Shares", "Loans"],
-                [new DashboardSeries("Balance", [Digits(totalSavingsBalanceMinor), Digits(0L), Digits(outstandingLoanPrincipal)], "minor-units", Teal)]),
+            ["totalSavingsSharesLoans"] = UnavailableChart("bar", "Savings and shares balances are not available from a complete persisted portfolio snapshot."),
             ["riskSnapshotParBuckets"] = parChart,
             ["memberGrowth"] = MemberGrowthChart(clients, now),
             ["memberActivity"] = MemberActivityChart(clients),
@@ -456,7 +471,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
 
     private static DashboardChart FundsInVsFundsOutChart(IReadOnlyList<CashFlowRow> rows, DateTimeOffset now)
     {
-        var buckets = BuildBuckets(12, now, includeYear: false);
+        var buckets = BuildBuckets(6, now, includeYear: false);
         var fundsIn = buckets.Select(bucket => Digits(rows
             .Where(row => row.TransactionDate.Year == bucket.Year && row.TransactionDate.Month == bucket.Month)
             .Aggregate(0L, (total, row) => checked(total + row.DebitMinorUnits)))).ToArray();
@@ -523,8 +538,8 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
     {
         var buckets = BuildBuckets(6, now, includeYear: false);
         var labels = buckets.Select(b => b.Label).ToArray();
-        var amounts = buckets.Select(b => Digits(disbursedLoans.Where(l => InBucket(l.DisbursedAt!.Value.UtcDateTime, b)).Aggregate(0L, (total, loan) => checked(total + loan.PrincipalAmountMinor)))).ToArray();
-        var counts = buckets.Select(b => Digits(disbursedLoans.LongCount(l => InBucket(l.DisbursedAt!.Value.UtcDateTime, b)))).ToArray();
+        var amounts = buckets.Select(b => Digits(disbursedLoans.Where(l => l.DisbursedAt.HasValue && InBucket(l.DisbursedAt.Value.UtcDateTime, b)).Aggregate(0L, (total, loan) => checked(total + loan.PrincipalAmountMinor)))).ToArray();
+        var counts = buckets.Select(b => Digits(disbursedLoans.LongCount(l => l.DisbursedAt.HasValue && InBucket(l.DisbursedAt.Value.UtcDateTime, b)))).ToArray();
         return ReadyChart("line", labels,
         [
             new DashboardSeries("Disbursed amount", amounts, "minor-units", Teal),

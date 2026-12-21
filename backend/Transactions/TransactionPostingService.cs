@@ -611,7 +611,7 @@ public sealed class TransactionPostingService(
             TaxMinorUnits = original.TaxMinorUnits,
             Reference = $"Reversal of {original.Number}",
             Narration = reason.Trim(),
-             Channel = original.Channel,
+            Channel = original.Channel,
             ValueDate = DateOnly.FromDateTime(now.UtcDateTime),
             SourceReference = $"reversal:{original.Id}:{idempotencyKey.Trim()}",
             IdempotencyKey = idempotencyKey.Trim(),
@@ -772,17 +772,17 @@ public sealed class TransactionPostingService(
                               (scope.InstitutionWide ||
                                (transaction.BranchId != null && scope.BranchIds.Contains(transaction.BranchId.Value)))
                         select new { line, entry, transaction };
-         if (ledgerId.HasValue) baseQuery = baseQuery.Where(row => row.line.LedgerId == ledgerId.Value);
-         if (!string.IsNullOrWhiteSpace(groupCode))
-         {
-             var groupLedgerIds = await db.CoaLedgers.AsNoTracking()
-                 .Where(ledger => ledger.InstitutionId == institutionId)
-                 .Join(db.CoaGroups.AsNoTracking(), ledger => ledger.GroupId, group => group.Id, (ledger, group) => new { ledger.Id, group.Code })
-                 .Where(item => item.Code == groupCode)
-                 .Select(item => item.Id)
-                 .ToListAsync(cancellationToken);
-             baseQuery = baseQuery.Where(row => groupLedgerIds.Contains(row.line.LedgerId));
-         }
+        if (ledgerId.HasValue) baseQuery = baseQuery.Where(row => row.line.LedgerId == ledgerId.Value);
+        if (!string.IsNullOrWhiteSpace(groupCode))
+        {
+            var groupLedgerIds = await db.CoaLedgers.AsNoTracking()
+                .Where(ledger => ledger.InstitutionId == institutionId)
+                .Join(db.CoaGroups.AsNoTracking(), ledger => ledger.GroupId, group => group.Id, (ledger, group) => new { ledger.Id, group.Code })
+                .Where(item => item.Code == groupCode)
+                .Select(item => item.Id)
+                .ToListAsync(cancellationToken);
+            baseQuery = baseQuery.Where(row => groupLedgerIds.Contains(row.line.LedgerId));
+        }
 
         var entryTypes = await baseQuery
             .Select(row => row.transaction.Type)
@@ -1336,9 +1336,12 @@ public sealed class TransactionPostingService(
         if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
             return "This loan has no outstanding repayment schedule to allocate against.";
         (long Principal, long Interest, long Charges, long Penalties, long Excess) expectedAllocation;
-        try { expectedAllocation = LoanScheduleCalculator.AllocateRepayment(
+        try
+        {
+            expectedAllocation = LoanScheduleCalculator.AllocateRepayment(
             schedules, loan.RepaymentStrategy, request.AmountMinorUnits, valueDate,
-            loan.AdvancePaymentStrategy, loan.AdvancePaymentsAdjustment); }
+            loan.AdvancePaymentStrategy, loan.AdvancePaymentsAdjustment);
+        }
         catch (InvalidOperationException exception) { return exception.Message; }
         if (posting.PrincipalMinorUnits != expectedAllocation.Principal || posting.InterestMinorUnits != expectedAllocation.Interest
             || posting.ChargesMinorUnits != expectedAllocation.Charges || posting.PenaltiesMinorUnits != expectedAllocation.Penalties)
@@ -1683,10 +1686,14 @@ public sealed class TransactionPostingService(
             {
                 db.LoanScheduleRevisions.Add(new LoanScheduleRevision
                 {
-                    Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, LoanAccountId = loan.Id,
+                    Id = Guid.NewGuid(),
+                    InstitutionId = scope.InstitutionId,
+                    LoanAccountId = loan.Id,
                     RevisionNumber = await db.LoanScheduleRevisions.CountAsync(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id, cancellationToken) + 1,
-                    Reason = "Additional approved disbursement tranche", CreatedAt = clock.GetUtcNow(),
-                    CreatedByUserId = transaction.MakerUserId, ScheduleJson = JsonSerializer.Serialize(existingSchedule, JsonOptions)
+                    Reason = "Additional approved disbursement tranche",
+                    CreatedAt = clock.GetUtcNow(),
+                    CreatedByUserId = transaction.MakerUserId,
+                    ScheduleJson = JsonSerializer.Serialize(existingSchedule, JsonOptions)
                 });
             }
             loan.DisbursedPrincipalMinorUnits += principal;
@@ -1705,8 +1712,11 @@ public sealed class TransactionPostingService(
             {
                 tranche = new LoanDisbursementDetail
                 {
-                    Id = Guid.NewGuid(), InstitutionId = scope.InstitutionId, LoanAccountId = loan.Id,
-                    ExpectedDisbursementDate = valueDate, PrincipalMinorUnits = principal
+                    Id = Guid.NewGuid(),
+                    InstitutionId = scope.InstitutionId,
+                    LoanAccountId = loan.Id,
+                    ExpectedDisbursementDate = valueDate,
+                    PrincipalMinorUnits = principal
                 };
                 db.LoanDisbursementDetails.Add(tranche);
             }
@@ -1886,9 +1896,12 @@ public sealed class TransactionPostingService(
             if (!LoanScheduleCalculator.HasOutstandingScheduledBalance(schedules))
                 return "This loan has no outstanding repayment schedule to allocate against.";
             (long Principal, long Interest, long Charges, long Penalties, long Excess) allocation;
-            try { allocation = LoanScheduleCalculator.AllocateRepayment(
+            try
+            {
+                allocation = LoanScheduleCalculator.AllocateRepayment(
                 schedules, loan.RepaymentStrategy, transaction.AmountMinorUnits, valueDate,
-                loan.AdvancePaymentStrategy, loan.AdvancePaymentsAdjustment); }
+                loan.AdvancePaymentStrategy, loan.AdvancePaymentsAdjustment);
+            }
             catch (InvalidOperationException exception) { return exception.Message; }
             if (allocation.Principal != transaction.LoanPrincipalMinorUnits ||
                 allocation.Interest != transaction.LoanInterestMinorUnits ||

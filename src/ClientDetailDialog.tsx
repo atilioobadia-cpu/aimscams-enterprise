@@ -1044,7 +1044,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                           <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.phoneNumber)}</td>
                           <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.roleNames.join(', '))}</td>
                         </tr>
-                      ) : <tr><td colSpan={5}>No data available</td></tr>}
+                      ) : <tr><td colSpan={5}>No data available.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -1100,7 +1100,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Charges Type</th><th>Creation Date</th><th>Due Date</th><th>Outstanding Days</th><th>Amount (TZS)</th><th>Outstanding Amount (TZS)</th><th>Status</th></tr></thead>
                     <tbody>
-                      {profile.charges.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : profile.charges.map((charge) => (
+                      {profile.charges.length === 0 ? <tr><td colSpan={7}>No data available.</td></tr> : profile.charges.map((charge) => (
                         <tr key={charge.id}>
                           <td>{display(charge.chargesType)}</td>
                           <td>{formatDate(charge.creationDate)}</td>
@@ -1123,7 +1123,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>House Number</th><th>Address Line 1</th><th>Address Line 2</th><th>Address Line 3</th><th>Area / Ward</th><th>District / City</th><th>Region / State</th><th>Country</th><th>Pincode / Zip</th></tr></thead>
                     <tbody>
-                      {residenceRows.length === 0 ? <tr><td colSpan={9}>No data available</td></tr> : residenceRows.map((residence) => (
+                      {residenceRows.length === 0 ? <tr><td colSpan={9}>No data available.</td></tr> : residenceRows.map((residence) => (
                         <tr key={residence.id}>
                           <td>{display(residence.houseNumber)}</td>
                           <td>{display(residence.addressLine1)}</td>
@@ -1149,7 +1149,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Document</th><th>Uploaded Date</th><th>Comments</th><th>Attach Document</th><th>Actions</th></tr></thead>
                     <tbody>
-                      {profile.kycDocuments.length === 0 ? <tr><td colSpan={5}>No data available</td></tr> : profile.kycDocuments.map((document) => (
+                      {profile.kycDocuments.length === 0 ? <tr><td colSpan={5}>No data available.</td></tr> : profile.kycDocuments.map((document) => (
                         <tr key={document.id}>
                           <td>{display(document.documentType)}</td>
                           <td>{formatDate(document.uploadedDate)}</td>
@@ -1182,7 +1182,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Company Name</th><th>Company Address</th><th>Monthly Income</th><th>Contract Type</th><th>Business Address</th><th>Business Registration Number (Brela)</th><th>Business License Number</th><th>TIN Number</th><th>Business Turn Over (weekly, yearly)</th></tr></thead>
                     <tbody>
-                      {incomeRows.length === 0 ? <tr><td colSpan={9}>No data available</td></tr> : incomeRows.map((income) => (
+                      {incomeRows.length === 0 ? <tr><td colSpan={9}>No data available.</td></tr> : incomeRows.map((income) => (
                         <tr key={income.id}>
                           <td>{display(income.companyName)}</td>
                           <td>{display(income.companyAddress)}</td>
@@ -1207,7 +1207,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Type</th><th>Value</th><th>Location</th><th>Comments / Notes</th></tr></thead>
                     <tbody>
-                      {profile.assets.length === 0 ? <tr><td colSpan={4}>No data available</td></tr> : profile.assets.map((asset) => (
+                      {profile.assets.length === 0 ? <tr><td colSpan={4}>No data available.</td></tr> : profile.assets.map((asset) => (
                         <tr key={asset.id}>
                           <td>{display(asset.type)}</td>
                           <td>{display(asset.value)}</td>
@@ -1227,7 +1227,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <table>
                     <thead><tr><th>Bank Name</th><th>Account Number</th><th>BIC/Swift Code</th><th>Branch Address</th></tr></thead>
                     <tbody>
-                      {profile.bankAccounts.length === 0 ? <tr><td colSpan={4}>No data available</td></tr> : profile.bankAccounts.map((bank) => (
+                      {profile.bankAccounts.length === 0 ? <tr><td colSpan={4}>No data available.</td></tr> : profile.bankAccounts.map((bank) => (
                         <tr key={bank.id}>
                           <td>{display(bank.bankName)}</td>
                           <td>{display(bank.accountNumber)}</td>
@@ -1246,7 +1246,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
                     <tbody>
                       {auditLoading ? <tr><td colSpan={7}>Loading verification history…</td></tr>
-                        : auditEvents.length === 0 ? <tr><td colSpan={7}>No data available</td></tr> : auditEvents.map((event) => (
+                        : auditEvents.length === 0 ? <tr><td colSpan={7}>No data available.</td></tr> : auditEvents.map((event) => (
                           <tr key={event.id ?? `${event.action}-${event.occurredAt}`}>
                             <td>{formatDateTime(event.occurredAt)}</td>
                             <td>{display(event.action)}</td>

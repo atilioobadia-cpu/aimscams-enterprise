@@ -1,5 +1,89 @@
 # Project instructions
 
+## Agent responsibilities and completion gate
+
+## Mandatory operating model
+
+### Protect the source
+
+- Work only in `C:\Users\atili\aimscams-enterprise` for source changes.
+- Do not edit audit-artifact folders as if they were source.
+- Never use `git reset --hard`, broad deletes, or overwrites of unrelated work.
+- Run `git status --short` before every implementation batch.
+
+### Phase gates
+
+- Keep the canonical Phase 0–16 execution plan in
+  `docs/ui-modernization/phase-1-verification-plan.md`.
+- Do not begin Phase N+1 until Phase N is `PASS`.
+- `PASS` requires typecheck, build, tests, accessibility/security review, and
+  current visible-browser evidence.
+- Code inspection and old screenshots are `UNVERIFIED`, not `PASS`.
+- A phase or the system may be called `DONE`, `COMPLETE`, or `PASS` only after
+  systemwide verification has covered the full registered inventory: every
+  page, exact route, nested route, module, dialog, wizard, report, dashboard
+  view, loading/empty/error/permission state, required interaction, and
+  required responsive viewport. Representative samples or partial route
+  sweeps never satisfy this gate.
+- If the system is not verified systemwide, it cannot be said to be done.
+  Verification must be full: page by page, route by route, module by module,
+  interaction by interaction.
+- Any inventory item without current visible in-app-browser evidence is
+  `UNVERIFIED`; one `UNVERIFIED`, `ISSUE`, or `BLOCKED` item prevents the phase
+  and the overall system from being declared complete.
+
+### Responsibility separation
+
+- Orchestrator: defines scope and accepts or rejects handoffs.
+- Frontend: implements UI and shared components.
+- Backend/security: reviews APIs, validation, permissions, and financial rules.
+- QA: runs automated interaction tests.
+- Accessibility: reviews keyboard, focus, contrast, and reduced motion.
+- Performance/data/release: reviews loading, reports, exports, and production
+  behavior.
+- UI verifier: opens every exact route visibly and records evidence.
+- No helper or implementer may approve its own work.
+
+### Safe execution loop
+
+Inventory routes and legacy components; implement shared tokens and components;
+migrate one module at a time; run typecheck, build, and tests; verify the exact
+route in visible Chrome; record `PASS`, `ISSUE`, `BLOCKED`, or `UNVERIFIED`;
+fix and repeat until the phase gate is green.
+
+Every route, nested route, dialog, wizard, report, dashboard view, and state
+needs current evidence. If browser control is unavailable, stop at
+`UNVERIFIED`. Preserve existing functionality and backend/security behavior
+while modernizing visuals.
+
+### Systemwide verification is mandatory
+
+- Verification is page-by-page, route-by-route, module-by-module, and
+  interaction-by-interaction across the entire system.
+- Agents may implement, inspect, test, or prepare evidence, but only the
+  primary Codex agent performs the required visible browser acceptance review.
+- Never describe a partial sweep, representative sample, code inspection,
+  automated test, or historical screenshot as systemwide completion.
+- The master orchestrator must maintain a complete inventory and publish the
+  remaining `UNVERIFIED`, `ISSUE`, and `BLOCKED` items before advancing a gate.
+
+- The primary Codex agent owns Phase 1 verification and must use the visible
+  browser when browser evidence is requested.
+- Delegated agents and OpenCode may assist with implementation or diagnostics
+  only when explicitly requested; they do not replace Codex's visual review.
+- Record route-by-route UI evidence in the repository under
+  `docs/ui-modernization/` before declaring a phase complete.
+- Never mark Phase 1 complete without visible evidence for every route and
+  nested route in the Phase 1 checklist, including desktop and responsive
+  behavior where required.
+- If browser-control tools are unavailable, state that clearly and leave the
+  phase incomplete. Do not convert code inspection, automated tests, or prior
+  screenshots into a claim of current visual verification.
+
+The current phase handoff and checklist live in
+`docs/ui-modernization/phase-1-verification-plan.md` and
+`docs/ui-modernization/phase-1-route-checklist.md`.
+
 Read `CONSTRAINTS.md` before changing this project. Do not weaken its checks to
 make work pass. Keep enterprise work separate from the original system.
 

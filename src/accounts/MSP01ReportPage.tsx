@@ -115,7 +115,7 @@ export default function Msp01ReportPage() {
   const dateStr = `${months[displayDate.getMonth()]} ${displayDate.getDate()} ${displayDate.getFullYear()}`;
 
   if (forbidden) return <ForbiddenState />;
-  if (error) return <ErrorState message={error.message} />;
+  if (error) return <ErrorState message={error.message} onRetry={() => fetchData(asOfDate)} />;
 
   return (
     <div className="loan-applications-page">
@@ -131,8 +131,8 @@ export default function Msp01ReportPage() {
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
-      <div className="loan-applications-table-wrap">
-        <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
+      <div className="table-scroll loan-applications-table-wrap">
+        <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }}>NAME OF SACCOS : MFSL MFI</td><td style={{ borderBottom: 'none' }}></td><td style={{ borderBottom: 'none' }}></td></tr>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }}>MSP CODE: TCDC-MSP01</td><td style={{ borderBottom: 'none' }}></td><td style={{ borderBottom: 'none' }}></td></tr>

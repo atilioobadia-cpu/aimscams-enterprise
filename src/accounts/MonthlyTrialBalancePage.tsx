@@ -70,6 +70,7 @@ export default function MonthlyTrialBalancePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export default function MonthlyTrialBalancePage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [year, month]);
+  }, [year, month, retryToken]);
 
   const grouped = useMemo(() => {
     const byGroup = new Map<string, Map<string, MonthlyTrialBalanceLine[]>>();
@@ -251,7 +252,7 @@ export default function MonthlyTrialBalancePage() {
             <tbody>
               {loading ? <tr><td colSpan={8}><LoadingState label="Loading monthly trial balance" /></td></tr>
                 : forbidden ? <tr><td colSpan={8}><ForbiddenState /></td></tr>
-                  : error ? <tr><td colSpan={8}><ErrorState message={error} onRetry={() => setMonth((m) => m)} /></td></tr>
+                  : error ? <tr><td colSpan={8}><ErrorState message={error} onRetry={() => setRetryToken((value) => value + 1)} /></td></tr>
                     : visibleRows.length === 0 ? <tr><td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No entries for this period.</td></tr>
                       : visibleRows.map((row) => <tr
                         key={row.key}

@@ -56,8 +56,8 @@ export default function Msp10ReportPage() {
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
         <ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={() => setEditing(!editing)}>Edit</ActionButton>
       </div>
-      <div className="loan-applications-table-wrap">
-        <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
+      <div className="table-scroll loan-applications-table-wrap">
+        <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={3}>NAME OF SACCOS : MFSL MFI</td></tr>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={3}>MSP CODE: TCDC-MSP10</td></tr>

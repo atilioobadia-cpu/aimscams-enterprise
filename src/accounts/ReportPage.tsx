@@ -9,6 +9,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
 import { downloadCsv } from '../ui/download';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { FilterBar } from '../ui/FilterBar';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
@@ -317,7 +318,25 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
         </div>
       </div>
       <section className="shell-panel report-page-panel" aria-label={title}>
-        <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters report-filter-grid">
+        <FilterBar
+          onSubmit={() => {
+            setAppliedFilters(filterDraft);
+            setAppliedStartDate(startDate);
+            setAppliedEndDate(endDate);
+            setAppliedAsOfDate(asOfDate);
+            setPage(1);
+          }}
+          actions={(
+            <>
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
+              {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
+                <TableColumnsSplit size={16} aria-hidden="true" />
+                <span>Columns</span>
+              </button>}
+              <ActionButton type="submit" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'}>Run report</ActionButton>
+            </>
+          )}
+        >
           {filters.filter((filter) => !/^(submit|clear|download|date range)(?:\s+.*)?$/i.test(filter.trim())).map((filter) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
             const normalized = label.toLowerCase();
@@ -336,14 +355,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
             const field = filterFields[label];
             return <div key={filter} className="report-filter-field-block"><PopupSelect ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || (!filterOptionsEndpoint && records.length === 0)} /></div>;
           })}
-          <div className="accounts-filter-actions report-filter-actions">
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
-          {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>}
-          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); setAppliedAsOfDate(asOfDate); setPage(1); }}>Run report</ActionButton>
-          </div>
-        </div>
+        </FilterBar>
         {cols.length > 0 && <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
         </ColumnVisibilityMenu>}

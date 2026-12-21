@@ -40,6 +40,7 @@ export function SearchInput({ label, value, onChange, placeholder }: SearchInput
         <input
           className="input"
           type="search"
+          aria-label={label}
           value={value}
           placeholder={placeholder ?? label}
           onChange={(event) => onChange(event.target.value)}

@@ -16,6 +16,7 @@ export type SessionUser = {
   id: string;
   name: string;
   email: string | null;
+  phoneNumber: string | null;
   branchNames: string[];
   hasAccessToAllBranches: boolean;
 };
@@ -34,6 +35,7 @@ type SessionResponse = {
   userId?: unknown;
   name?: unknown;
   email?: unknown;
+  phoneNumber?: unknown;
   branchNames?: unknown;
   hasAccessToAllBranches?: unknown;
   permissions?: unknown;
@@ -59,6 +61,7 @@ function readSession(value: unknown): ReadResult {
     return { status: 'unavailable', user: null, permissions: new Set() };
   }
   const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim() : null;
+  const phoneNumber = typeof body.phoneNumber === 'string' && body.phoneNumber.trim() ? body.phoneNumber.trim() : null;
   const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : email ?? 'Staff account';
   const permissions = Array.isArray(body.permissions)
     ? new Set(body.permissions.filter((item): item is string => typeof item === 'string' && item.length > 0))
@@ -72,6 +75,7 @@ function readSession(value: unknown): ReadResult {
       id: body.userId,
       name,
       email,
+      phoneNumber,
       branchNames,
       hasAccessToAllBranches: body.hasAccessToAllBranches === true,
     },

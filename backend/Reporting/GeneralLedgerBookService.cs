@@ -48,12 +48,12 @@ public sealed class GeneralLedgerBookService(EnterpriseDbContext db)
 
             // Journal lines for this ledger within date range
             var lines = await (from line in db.JournalLines.AsNoTracking()
-                              join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
-                              join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
-                              where line.InstitutionId == institutionId && line.LedgerId == ledger.Id &&
-                                    entry.PostingDate >= fromDate && entry.PostingDate <= toDate
-                              orderby entry.PostingDate, entry.CreatedAt, line.LineNo
-                              select new { entry.PostingDate, transaction.Channel, line.DebitMinorUnits, line.CreditMinorUnits })
+                               join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                               join transaction in db.FinancialTransactions.AsNoTracking() on entry.TransactionId equals transaction.Id
+                               where line.InstitutionId == institutionId && line.LedgerId == ledger.Id &&
+                                     entry.PostingDate >= fromDate && entry.PostingDate <= toDate
+                               orderby entry.PostingDate, entry.CreatedAt, line.LineNo
+                               select new { entry.PostingDate, transaction.Channel, line.DebitMinorUnits, line.CreditMinorUnits })
                 .ToListAsync(cancellationToken);
 
             long running = openingBalance;
