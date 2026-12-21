@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Clock3, MapPin, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock3, MapPin, Plus, Save, Trash2, AlertCircle } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
-import { Modal } from '../ui/Modal';
+import { WizardShell } from '../ui/WizardShell';
 import { DatePicker } from '../ui/DatePicker';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -56,6 +56,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [stepError, setStepError] = useState<string | null>(null);
 
   const loadBranch = useCallback(async () => {
     if (!branchId) {
@@ -136,8 +137,11 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
     const nextErrors = validateBranch(draft);
     setErrors(nextErrors);
     if (stepHasError(nextErrors, step)) {
+      const firstField = STEP_FIELDS[step].find((field) => nextErrors[field]);
+      setStepError(firstField ? nextErrors[firstField] : 'Complete the required fields before continuing.');
       return;
     }
+    setStepError(null);
     setStep((current) => Math.min(current + 1, STEPS.length - 1));
   }
 
@@ -150,6 +154,8 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
     const firstInvalid = STEP_FIELDS.findIndex((_fields, index) => stepHasError(nextErrors, index));
     if (firstInvalid >= 0) {
       setStep(firstInvalid);
+      const firstField = STEP_FIELDS[firstInvalid].find((field) => nextErrors[field]);
+      setStepError(firstField ? nextErrors[firstField] : 'Complete the required fields before saving.');
       return;
     }
 
@@ -219,11 +225,14 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadBranch()} />
       ) : (
-        <Modal
+        <WizardShell
             title={title}
             open
             onClose={() => navigate('/settings/branch')}
             className="branch-wizard-modal"
+            steps={STEPS}
+            currentStep={step}
+            onStepChange={(nextStep) => { if (nextStep <= step) setStep(nextStep); }}
             footer={(
               <>
                 <Link className="button-secondary" to="/settings/branch">Cancel</Link>
@@ -236,31 +245,19 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
               </>
             )}
           >
-          <ol className="branch-stepper" aria-label="Branch steps">
-            {STEPS.map((label, index) => (
-              <li
-                key={label}
-                className={index === step ? 'is-current' : index < step ? 'is-complete' : undefined}
-                aria-current={index === step ? 'step' : undefined}
-              >
-                <span className="branch-step-number" aria-hidden="true">{index + 1}</span>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ol>
+          {stepError && (
+            <div className="branch-step-validation-backdrop" role="presentation">
+              <div className="branch-step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Required field">
+                <span className="branch-step-validation-icon"><AlertCircle size={18} aria-hidden="true" /></span>
+                <strong>Complete required fields</strong>
+                <p>{stepError}</p>
+                <button type="button" className="button-primary" onClick={() => setStepError(null)}>Close</button>
+              </div>
+            </div>
+          )}
 
           <form id="branch-wizard-form" className="branch-form" noValidate onSubmit={handleFormSubmit}>
-            {Object.keys(errors).length > 0 && (
-              <div className="branch-error-summary" role="alert">
-                <strong>Check the highlighted fields.</strong>
-                <ul>
-                  {Object.entries(errors).map(([field, message]) => (
-                    <li key={field}>{message}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {saveError && (
+            {saveError && !stepError && (
               <div className="branch-error-summary" role="alert">
                 <strong>Could not save this branch.</strong>
                 <p>{saveError}</p>
@@ -552,7 +549,7 @@ export default function BranchWizardPage({ branchId }: BranchWizardPageProps) {
             )}
 
           </form>
-          </Modal>
+          </WizardShell>
       )}
     </>
   );

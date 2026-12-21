@@ -9,8 +9,8 @@
   --color-surface-3: #ececee;
   --color-surface-4: #e4e5e7;
   --color-group: #e4e5e7;
-  --color-sidebar: #e9e9ea;
-  --color-subnav: #f2f2f3;
+  --color-sidebar: #ffffff;
+  --color-subnav: #f8fafc;
   --color-hover: #e8f4fb;
   --color-border: #c9cbd0;
   --color-border-strong: #aeb2b8;
@@ -21,14 +21,14 @@
   --color-blue: #087bb5;
   --color-blue-panel: #e4f4fc;
   --color-blue-strong: #006da3;
-  --color-appbar: #eeeeef;
+  --color-appbar: #ffffff;
   --color-ink-on-blue: #ffffff;
   --color-focus: #0786c7;
   --color-badge-bg: #eeeeee;
   --color-success: #2e7d32;
   --color-warning: #a85c00;
   --color-danger: #b42318;
-  --modal-title-bg: #000000;
+  --modal-title-bg: var(--color-blue);
   --color-primary-dark: #006da3;
   --color-neutral: #536170;
   /* Typography */
@@ -60,12 +60,44 @@
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
 
   /* Radius and elevation */
-  --radius: 2px;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --shadow-floating: 0 8px 24px rgb(15 23 42 / 16%);
   --shadow-menu: 0 8px 20px rgb(15 23 42 / 18%);
+  --shadow-subtle: 0 1px 2px rgb(15 23 42 / 8%);
+
+  /* Layout targets (additive; existing component tokens remain authoritative) */
+  --content-padding-desktop: 24px;
+  --content-padding-mobile: 16px;
+  --page-max-width: 1600px;
+
+  /* Interaction/state targets (additive) */
+  --transition-fast: 120ms;
+  --transition-base: 180ms;
+  --focus-ring: 2px solid var(--color-focus);
+  --focus-ring-offset: 2px;
+  --control-radius: 6px;
+  --panel-radius: 10px;
+
+  /* Phase 0 shared Applications-reference surfaces */
+  --dialog-radius: 14px;
+  --dialog-header-radius: 14px;
+  --filter-radius: 10px;
+  --stepper-radius: 999px;
+  --table-header-size: 12px;
+  --table-header-weight: 700;
+  --table-row-compact-height: 36px;
+  --wizard-field-height: 38px;
+  --wizard-gap: 10px;
+  --motion-standard: 180ms cubic-bezier(.2,.8,.2,1);
 }
 *,
 *::before,

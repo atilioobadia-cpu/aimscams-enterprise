@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { TableColumnsSplit } from 'lucide-react';
 import { PageTabs } from '../ui/PageTabs';
+import { ActionButton } from '../ui/ActionButton';
+import { FilterBar, SearchInput } from '../ui/FilterBar';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import '../accounts/loan-applications.css';
 
 const financialYearColumns = ['Label', 'Financial Year Start', 'Financial Year End', 'Status', 'Actions'] as const;
@@ -72,26 +75,23 @@ export default function AccountingSettingsPage() {
 
         {(tab === 'financialyear' || tab === 'categories' || tab === 'cashbank' || tab === 'taxrates') && (
           <>
-            <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-              <label>Search
-                <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
-              </label>
-              <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
-              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
+            <FilterBar actions={<>
+              <ActionButton type="button" icon={<span aria-hidden="true">↺</span>} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
+              <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="accounting-settings-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
-            </div>
-            {showColumnMenu && columnsMap[tab] && (
-              <div className="clients-column-menu">
+            </>}>
+              <SearchInput label="Search accounting settings" value={search} onChange={setSearch} />
+            </FilterBar>
+            <ColumnVisibilityMenu open={showColumnMenu} id="accounting-settings-columns">
                 {columnsMap[tab].map((column) => (
                   <label key={column} className="clients-column-option">
                     <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
                     {column}
                   </label>
                 ))}
-              </div>
-            )}
-            <div className="loan-applications-table-wrap">
+            </ColumnVisibilityMenu>
+            <div className="loan-applications-table-wrap table-scroll">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -102,7 +102,7 @@ export default function AccountingSettingsPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={(columnsMap[tab] || []).length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                    <td colSpan={Math.max(1, (columnsMap[tab] || []).filter(colVisible).length)} className="table-empty-row">No data available.</td>
                   </tr>
                 </tbody>
               </table>

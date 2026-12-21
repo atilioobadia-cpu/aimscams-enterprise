@@ -35,15 +35,15 @@ public sealed class OwnerEquityService(EnterpriseDbContext db)
             .Select(l => l.Id).ToListAsync(cancellationToken);
 
         var incomeRows = await (from line in db.JournalLines.AsNoTracking()
-                               join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
-                               where line.InstitutionId == institutionId && incomeLedgers.Contains(line.LedgerId) &&
-                                     entry.PostingDate <= asAtDate
-                               select line).ToListAsync(cancellationToken);
-        var expenseRows = await (from line in db.JournalLines.AsNoTracking()
                                 join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
-                                where line.InstitutionId == institutionId && expenseLedgers.Contains(line.LedgerId) &&
+                                where line.InstitutionId == institutionId && incomeLedgers.Contains(line.LedgerId) &&
                                       entry.PostingDate <= asAtDate
                                 select line).ToListAsync(cancellationToken);
+        var expenseRows = await (from line in db.JournalLines.AsNoTracking()
+                                 join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                 where line.InstitutionId == institutionId && expenseLedgers.Contains(line.LedgerId) &&
+                                       entry.PostingDate <= asAtDate
+                                 select line).ToListAsync(cancellationToken);
         var totalIncome = incomeRows.Sum(l => l.CreditMinorUnits - l.DebitMinorUnits);
         var totalExpense = expenseRows.Sum(l => l.DebitMinorUnits - l.CreditMinorUnits);
         var surplus = totalIncome - totalExpense;

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/roboto/wght.css';
 import './tokens.css';
+import './shadcn.css';
 import './ui/ui.css';
 import App from './App';
 import { trackPointerFieldFocus } from './input-modality';

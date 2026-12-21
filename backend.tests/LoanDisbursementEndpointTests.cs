@@ -36,7 +36,10 @@ public class LoanDisbursementEndpointTests
             db.RoleAccessGrants.Add(new RoleAccessGrant { Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution, InstitutionWide = true, Permission = "loans.edit" });
             db.LoanAccounts.Add(new LoanAccount
             {
-                Id = loanId, InstitutionId = institution, BranchId = branchId, Status = "ACTIVE"
+                Id = loanId,
+                InstitutionId = institution,
+                BranchId = branchId,
+                Status = "ACTIVE"
             });
             db.StandingInstructions.Add(new StandingInstruction
             {
@@ -82,12 +85,18 @@ public class LoanDisbursementEndpointTests
             db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
             db.RoleAccessGrants.Add(new RoleAccessGrant
             {
-                Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institutionId,
-                BranchId = allowedBranchId, Permission = "loans.edit"
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                InstitutionId = institutionId,
+                BranchId = allowedBranchId,
+                Permission = "loans.edit"
             });
             db.LoanAccounts.Add(new LoanAccount
             {
-                Id = loanId, InstitutionId = institutionId, BranchId = loanBranchId, Status = "ACTIVE"
+                Id = loanId,
+                InstitutionId = institutionId,
+                BranchId = loanBranchId,
+                Status = "ACTIVE"
             });
             await db.SaveChangesAsync();
         }
@@ -117,13 +126,20 @@ public class LoanDisbursementEndpointTests
             db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
             db.RoleAccessGrants.Add(new RoleAccessGrant
             {
-                Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institutionId,
-                InstitutionWide = true, Permission = "loans.edit"
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                InstitutionId = institutionId,
+                InstitutionWide = true,
+                Permission = "loans.edit"
             });
             db.LoanAccounts.Add(new LoanAccount
             {
-                Id = loanId, InstitutionId = institutionId, BranchId = branchId,
-                Status = "APPROVED", LoanAmount = 1000m, EnableMultipleDisbursements = true
+                Id = loanId,
+                InstitutionId = institutionId,
+                BranchId = branchId,
+                Status = "APPROVED",
+                LoanAmount = 1000m,
+                EnableMultipleDisbursements = true
             });
             await db.SaveChangesAsync();
         }

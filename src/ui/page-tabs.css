@@ -38,6 +38,26 @@
   font-weight: 600;
 }
 
+.page-tabs[role="tablist"] {
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #f8fafc;
+}
+.page-tabs[role="tablist"] > [role="tab"] {
+  min-height: 34px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+.page-tabs[role="tablist"] > [role="tab"].is-active {
+  background: var(--color-blue);
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 14%);
+}
+
 .page-tabs[role="tablist"] > [role="tab"]:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
@@ -45,6 +65,44 @@
 
 @media (max-width: 40rem) {
   .page-tabs[role="tablist"] > [role="tab"] { min-height: 38px; padding-inline: var(--space-2); }
+}
+
+/* Legacy tab containers use the same modern navigation treatment as PageTabs.
+   Their click/state logic remains local to each feature. */
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-width: 0;
+  overflow-x: auto !important;
+  padding: 5px !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 999px !important;
+  background: #f8fafc !important;
+  scrollbar-width: thin;
+}
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button {
+  flex: 0 0 auto !important;
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease !important;
+}
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button:hover:not(:disabled) {
+  background: #eef6fb !important;
+  color: #0f172a !important;
+}
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button.is-active,
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button[aria-selected="true"] {
+  background: var(--color-blue) !important;
+  color: #fff !important;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 14%) !important;
 }
 
 /* Dashboard tabs: pill style per Phase 5 spec */

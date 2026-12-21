@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Contact, Home, IdCard, Save, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
@@ -14,6 +14,7 @@ import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 type Props = { onClose: () => void };
 
 const sections = ['Membership details', 'Personal details', 'Contact details', 'Identity number', 'Residence', 'Employment'];
+const sectionIcons = [UserRound, Contact, Contact, IdCard, Home, BriefcaseBusiness];
 const genderOptions = ['Male', 'Female', 'Custom'].map((label) => ({ value: label, label }));
 const maritalStatusOptions = ['Married', 'Single', 'Divorced', 'Other'].map((label) => ({ value: label, label }));
 const nationalityOptions = ['Tanzanian', 'Kenyan', 'Ugandan', 'Other'].map((label) => ({ value: label, label }));
@@ -110,6 +111,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const [step, setStep] = useState(0);
+  const [stepError, setStepError] = useState('');
   const [branch, setBranch] = useState('');
   const [policyId, setPolicyId] = useState('');
   const [joiningDate, setJoiningDate] = useState('');
@@ -120,6 +122,18 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   const [profile, setProfile] = useState<ClientProfile>(emptyClientProfile);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+
+  function goToNextStep() {
+    const missing = step === 0
+      ? (!policyId ? 'Policy' : !joiningDate ? 'Date of joining' : !branch ? 'Branch name' : '')
+      : step === 1 && !fullName.trim() ? 'Full name' : '';
+    if (missing) {
+      setStepError(`${missing} is required before continuing.`);
+      return;
+    }
+    setStepError('');
+    setStep((current) => current + 1);
+  }
   const [keyboardFocus, setKeyboardFocus] = useState(true);
   const { user } = useAuth();
   const registrationOptions = useClientRegistrationOptions();
@@ -207,6 +221,14 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         <h2 id="client-preview-title">Add Client</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
+      <nav className="client-wizard-stepper" aria-label="Client registration steps">
+        {sections.map((section, index) => (
+          <button key={section} type="button" className={`client-wizard-step${index < step ? ' is-complete' : ''}${index === step ? ' is-current' : ''}`} aria-current={index === step ? 'step' : undefined} onClick={() => { if (index <= step) setStep(index); else if (index === step + 1) goToNextStep(); }}>
+            <span className="client-wizard-step-marker" aria-hidden="true">{(() => { const Icon = sectionIcons[index]; return <Icon size={14} strokeWidth={2} />; })()}</span>
+            <span>{section}</span>
+          </button>
+        ))}
+      </nav>
       <div className="client-preview-body">
         <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Membership details</legend>
@@ -269,9 +291,16 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         </fieldset>
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}
       </div>
+      {stepError && <div className="step-validation-backdrop" role="alertdialog" aria-modal="true" aria-label="Required field">
+        <div className="step-validation-dialog">
+          <span className="step-validation-icon" aria-hidden="true">!</span>
+          <p>{stepError}</p>
+          <button type="button" className="button-primary" onClick={() => setStepError('')}>Close</button>
+        </div>
+      </div>}
       <div className="client-preview-actions">
         <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-        <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={() => setStep(step + 1)}>Next</ActionButton>
+        <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={goToNextStep}>Next</ActionButton>
         <ActionButton type="button" icon={<Save />} className="button-primary" disabled={!canCreate} onClick={() => void createClient()}>Create</ActionButton>
       </div>
     </dialog>

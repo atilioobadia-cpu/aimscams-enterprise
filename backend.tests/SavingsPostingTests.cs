@@ -235,6 +235,48 @@ public class SavingsPostingTests
     }
 
     [Fact]
+    public async Task Savings_deposit_requires_a_savings_account()
+    {
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        var seed = await SeedAsync(app);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var request = Request(seed, "Savings Deposit", 25_000, "SAV-DEP-NO-ACCOUNT", deposit: true) with
+        {
+            SavingsAccountId = null
+        };
+
+        var response = await PostAsAsync(client, seed.MakerId, "/api/transactions", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Empty(await db.FinancialTransactions.ToListAsync());
+        Assert.Empty(await db.JournalEntries.ToListAsync());
+        Assert.Equal(0, (await db.SavingsAccounts.SingleAsync()).BalanceMinorUnits);
+    }
+
+    [Fact]
+    public async Task Savings_deposit_amount_matches_the_control_ledger_delta()
+    {
+        await using var app = CreateApp(Guid.NewGuid().ToString());
+        var seed = await SeedAsync(app);
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var request = Request(seed, "Savings Deposit", 25_000, "SAV-DEP-AMOUNT-MISMATCH", deposit: true) with
+        {
+            AmountMinorUnits = 30_000
+        };
+
+        var response = await PostAsAsync(client, seed.MakerId, "/api/transactions", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
+        Assert.Empty(await db.FinancialTransactions.ToListAsync());
+        Assert.Empty(await db.JournalEntries.ToListAsync());
+        Assert.Equal(0, (await db.SavingsAccounts.SingleAsync()).BalanceMinorUnits);
+    }
+
+    [Fact]
     public async Task Savings_withdrawal_reduces_subsidiary_balance()
     {
         await using var app = CreateApp(Guid.NewGuid().ToString());

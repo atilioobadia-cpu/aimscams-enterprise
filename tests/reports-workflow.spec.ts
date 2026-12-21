@@ -15,6 +15,7 @@ test('pending applications report excludes other statuses', async ({ page }) => 
       { id: 'approved-1', memberName: 'Approved member', status: 'APPROVED' },
     ],
   }));
+  await page.route('**/api/reports/loan-filter-options', (route) => route.fulfill({ json: {} }));
   await page.goto('/reports/loan/PendingLoanApplications');
   await expect(page.getByRole('row', { name: /Pending member/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Approved member/ })).toHaveCount(0);
@@ -32,6 +33,7 @@ test('changing report filters resets to the first page', async ({ page }) => {
       stage: index < 15 ? 'Review' : 'Other',
     })),
   }));
+  await page.route('**/api/reports/loan-filter-options', (route) => route.fulfill({ json: {} }));
   await page.goto('/reports/loan/PendingLoanApplications');
   await page.getByRole('button', { name: 'Next page' }).click();
   await page.getByRole('combobox', { name: /Application stage filter/ }).click();
@@ -105,6 +107,7 @@ test('arrears and outstanding reports use saved loan accounts', async ({ page })
       { ...loanAccounts[2], scheduleStatus: 'Available', scheduledPrincipalAndInterestMinorUnits: 0 },
     ],
   }));
+  await page.route('**/api/reports/loan-filter-options', (route) => route.fulfill({ json: {} }));
   await page.goto('/reports/loan/LoanArrears');
   await expect(page.getByRole('row', { name: /Arrears member/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Current member/ })).toHaveCount(0);
@@ -112,6 +115,39 @@ test('arrears and outstanding reports use saved loan accounts', async ({ page })
   await expect(page.getByRole('row', { name: /Arrears member/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Current member/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Settled member/ })).toHaveCount(0);
+});
+
+test('active and outstanding reports use the current principal balance', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/api/access/loan-accounts', (route) => route.fulfill({
+    json: [{
+      id: 'loan-1',
+      accountNumber: 'LA-001',
+      memberName: 'Synthetic active member',
+      productName: 'Product A',
+      status: 'ACTIVE',
+      tenure: 4,
+      tenureUnit: 'Months',
+      loanAmount: 1000,
+      balance: 0,
+      disbursedPrincipalMinorUnits: 100000,
+      repaidPrincipalMinorUnits: 70000,
+      overdueDays: 0,
+      createdAt: '2026-12-19T00:00:00Z',
+    }],
+  }));
+  await page.route('**/api/reports/loan-filter-options', (route) => route.fulfill({ json: {} }));
+
+  await page.goto('/reports/loan/ActiveLoan');
+  const activeRow = page.getByRole('row', { name: /Synthetic active member/ });
+  await expect(activeRow).toBeVisible();
+  await expect(activeRow).toContainText('1,000.00');
+  await expect(activeRow).toContainText('300.00');
+
+  await page.goto('/reports/loan/LoanOutstanding');
+  const outstandingRow = page.getByRole('row', { name: /Synthetic active member/ });
+  await expect(outstandingRow).toBeVisible();
+  await expect(outstandingRow).toContainText('300.00');
 });
 
 test('journal book shows persisted journal lines and exports the visible rows', async ({ page }) => {

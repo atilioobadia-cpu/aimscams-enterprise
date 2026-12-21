@@ -84,13 +84,24 @@ public static class PolicyReferenceDraftSeeder
             {
                 existing = new MembershipPolicy
                 {
-                    Id = Guid.NewGuid(), InstitutionId = institutionId,
-                    Code = reference.Code, Name = reference.Name, Status = "Draft",
-                    MemberType = reference.MemberType, IsSavings = false, IsShares = false, IsFees = false,
-                    IsMemberActivation = true, SelfOnboardingPolicy = false,
-                    MinNextOfKin = reference.MinKin, MaxNextOfKin = reference.MaxKin,
-                    DormantDays = 365, AllowWithdraw = true, AutoActiveUponDeposit = true,
-                    EnableMemberVerification = true, VerificationType = "Manual",
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institutionId,
+                    Code = reference.Code,
+                    Name = reference.Name,
+                    Status = "Draft",
+                    MemberType = reference.MemberType,
+                    IsSavings = false,
+                    IsShares = false,
+                    IsFees = false,
+                    IsMemberActivation = true,
+                    SelfOnboardingPolicy = false,
+                    MinNextOfKin = reference.MinKin,
+                    MaxNextOfKin = reference.MaxKin,
+                    DormantDays = 365,
+                    AllowWithdraw = true,
+                    AutoActiveUponDeposit = true,
+                    EnableMemberVerification = true,
+                    VerificationType = "Manual",
                     ConfigurationJson = reference.Configuration.ToJsonString()
                 };
                 db.MembershipPolicies.Add(existing);
@@ -159,8 +170,11 @@ public static class PolicyReferenceDraftSeeder
             {
                 existing = new CreditProductPolicy
                 {
-                    Id = Guid.NewGuid(), InstitutionId = institutionId, Code = CreateCode(product.Name),
-                    Name = product.Name, Status = "Draft",
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institutionId,
+                    Code = CreateCode(product.Name),
+                    Name = product.Name,
+                    Status = "Draft",
                     Description = "Draft copied from the institution's saved loan product. Reference role and ledger values are matched only to this institution's configured records."
                 };
                 existing.ContentJson = BuildCreditContent(product).ToJsonString();
@@ -186,14 +200,14 @@ public static class PolicyReferenceDraftSeeder
         }
 
         var configuredRoles = await (from role in db.Roles.AsNoTracking()
-            join grant in db.RoleAccessGrants.AsNoTracking() on role.Id equals grant.RoleId
-            where grant.InstitutionId == institutionId && role.Name != null
-            select role.Name!).Distinct().ToListAsync(cancellationToken);
+                                     join grant in db.RoleAccessGrants.AsNoTracking() on role.Id equals grant.RoleId
+                                     where grant.InstitutionId == institutionId && role.Name != null
+                                     select role.Name!).Distinct().ToListAsync(cancellationToken);
         var configuredLedgers = await (from ledger in db.CoaLedgers.AsNoTracking()
-            join coaGroup in db.CoaGroups.AsNoTracking()
-                on new { ledger.InstitutionId, ledger.GroupId } equals new { coaGroup.InstitutionId, GroupId = coaGroup.Id }
-            where ledger.InstitutionId == institutionId && ledger.IsActive && coaGroup.IsActive
-            select new LocalLedgerReference(ledger.Code, coaGroup.GroupType)).ToListAsync(cancellationToken);
+                                       join coaGroup in db.CoaGroups.AsNoTracking()
+                                           on new { ledger.InstitutionId, ledger.GroupId } equals new { coaGroup.InstitutionId, GroupId = coaGroup.Id }
+                                       where ledger.InstitutionId == institutionId && ledger.IsActive && coaGroup.IsActive
+                                       select new LocalLedgerReference(ledger.Code, coaGroup.GroupType)).ToListAsync(cancellationToken);
 
         foreach (var reference in CreditPolicyReferences)
         {
@@ -205,8 +219,11 @@ public static class PolicyReferenceDraftSeeder
             {
                 existing = new CreditProductPolicy
                 {
-                    Id = Guid.NewGuid(), InstitutionId = institutionId, Code = CreateCode(reference.Name),
-                    Name = reference.Name, Status = "Draft",
+                    Id = Guid.NewGuid(),
+                    InstitutionId = institutionId,
+                    Code = CreateCode(reference.Name),
+                    Name = reference.Name,
+                    Status = "Draft",
                     Description = "Incomplete Draft from the live reference. Any role or COA mapping not found in this institution remains unset."
                 };
                 existing.ContentJson = referenceContent.ToJsonString();
@@ -329,36 +346,49 @@ public static class PolicyReferenceDraftSeeder
             ["basicDetails"] = new JsonObject { ["name"] = policy.Name, ["loanType"] = policy.LoanType, ["active"] = null },
             ["terms"] = new JsonObject
             {
-                ["minimumLoanAmount"] = policy.MinimumAmount, ["maximumLoanAmount"] = policy.MaximumAmount,
-                ["tenurePeriod"] = policy.TenureUnit, ["minimumTenure"] = policy.MinimumTenure,
-                ["maximumTenure"] = policy.MaximumTenure, ["interestOnGracePeriod"] = false,
-                ["multiplierOnSavings"] = 1, ["multiplierOnShares"] = 1
+                ["minimumLoanAmount"] = policy.MinimumAmount,
+                ["maximumLoanAmount"] = policy.MaximumAmount,
+                ["tenurePeriod"] = policy.TenureUnit,
+                ["minimumTenure"] = policy.MinimumTenure,
+                ["maximumTenure"] = policy.MaximumTenure,
+                ["interestOnGracePeriod"] = false,
+                ["multiplierOnSavings"] = 1,
+                ["multiplierOnShares"] = 1
             },
             ["settings"] = new JsonObject
             {
-                ["beforeDueDateNotificationDays"] = 0, ["gracePeriodBeforeArrear"] = 0,
-                ["overDueDateNotificationDays"] = 0, ["daysBeforeBecomingNpa"] = 0,
-                ["afterDefaultNotificationDays"] = 0, ["enableMultipleDisbursements"] = false,
-                ["enableMultipleLoanApplications"] = false, ["quickLoan"] = false
+                ["beforeDueDateNotificationDays"] = 0,
+                ["gracePeriodBeforeArrear"] = 0,
+                ["overDueDateNotificationDays"] = 0,
+                ["daysBeforeBecomingNpa"] = 0,
+                ["afterDefaultNotificationDays"] = 0,
+                ["enableMultipleDisbursements"] = false,
+                ["enableMultipleLoanApplications"] = false,
+                ["quickLoan"] = false
             },
             ["repayments"] = new JsonObject
             {
                 ["repaymentStrategy"] = "Charges, Interest and Principal",
                 ["advancePaymentStrategy"] = policy.IsStaff ? "Principal" : "Charges, Interest and Principal",
                 ["advancePaymentsAdjustment"] = "Adjust Next Installment",
-                ["showRunningBalanceOnStatement"] = true, ["showScheduleOnStatement"] = false,
+                ["showRunningBalanceOnStatement"] = true,
+                ["showScheduleOnStatement"] = false,
                 ["recalculateInterestOnRepayment"] = policy.IsStaff,
-                ["recalculateInterestOnAccrual"] = false, ["balloonPayment"] = false
+                ["recalculateInterestOnAccrual"] = false,
+                ["balloonPayment"] = false
             },
             ["interest"] = new JsonObject
             {
-                ["interestRate"] = 3.5, ["interestRateType"] = "Fixed", ["periodType"] = "Month",
+                ["interestRate"] = 3.5,
+                ["interestRateType"] = "Fixed",
+                ["periodType"] = "Month",
                 ["interestRateCalculationMethod"] = "Reducing Balance With Equal Installment",
                 ["fixedYearlyInterest"] = false
             },
             ["income"] = new JsonObject
             {
-                ["configureType"] = "Accrual", ["accrualInterestCalculationTerm"] = "On Due Date",
+                ["configureType"] = "Accrual",
+                ["accrualInterestCalculationTerm"] = "On Due Date",
                 ["accrueInterestAfterMaturity"] = false
             },
             ["quickLoan"] = new JsonObject { ["quickLoan"] = false },
@@ -407,7 +437,8 @@ public static class PolicyReferenceDraftSeeder
         {
             ["basicDetails"] = new JsonObject
             {
-                ["name"] = product.Name, ["loanType"] = product.LoanType,
+                ["name"] = product.Name,
+                ["loanType"] = product.LoanType,
                 ["active"] = product.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)
             },
             ["terms"] = new JsonObject

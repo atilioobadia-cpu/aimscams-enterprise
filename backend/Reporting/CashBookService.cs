@@ -36,9 +36,9 @@ public sealed class CashBookService(EnterpriseDbContext db)
                 .Where(l => l.InstitutionId == institutionId && cashGroupIds.Contains(l.GroupId))
                 .Select(l => l.Id).ToListAsync(cancellationToken);
             var cashTxIds = await (from line in db.JournalLines.AsNoTracking()
-                                  join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
-                                  where line.InstitutionId == institutionId && cashLedgerIds.Contains(line.LedgerId)
-                                  select entry.TransactionId).Distinct().ToListAsync(cancellationToken);
+                                   join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                   where line.InstitutionId == institutionId && cashLedgerIds.Contains(line.LedgerId)
+                                   select entry.TransactionId).Distinct().ToListAsync(cancellationToken);
             cashTransactionIds = new HashSet<Guid>(cashTxIds);
         }
 

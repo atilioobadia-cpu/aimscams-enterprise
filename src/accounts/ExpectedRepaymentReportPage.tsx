@@ -1,42 +1,45 @@
 import ReportPage from './ReportPage';
+
 export default function ExpectedRepaymentReportPage() {
-  return <ReportPage title="Expected Repayment Report" dataEndpoint="/api/reports/expected-repayment" filterOptionsEndpoint="/api/reports/loan-filter-options" resultMessage="No expected repayment data available for the selected criteria." filters={[
-    "Date range",
-    "Start date",
-    "End date",
-    "Loan Officer",
-    "Product Name",
-    "Branch",
-    "Region",
-    "Submit",
-    "Clear"
-  ]} columns={[
-    "Account Number",
-    "Client Name",
-    "Membership Policy",
-    "Phone Number",
-    "Branch",
-    "Number Of Dependents",
-    "Person With Disability",
-    "Impairment Type",
-    "Due Date",
-    "Principal Balance",
-    "Principal Due",
-    "Interest Due",
-    "Penalty Due",
-    "Total Due"
-  ]}
-  columnFields={{
-    'Account Number': 'accountNumber',
-    'Client Name': 'memberName',
-    'Loan Product': 'productName',
-    Status: 'status',
-    'Loan Amount': 'loanAmount',
-    'Outstanding balance': 'balance',
-    'Overdue days': 'overdueDays',
-    'Created date': 'createdAt',
-  }}
-  filterFields={{ 'Branch': 'branchId', 'Group': 'groupId', 'Region': 'region', 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId' }}
+  return <ReportPage
+    title="Expected Repayment Report"
+    dataEndpoint="/api/reports/expected-repayment"
+    filterOptionsEndpoint="/api/reports/loan-filter-options"
+    dateField="dueDate"
+    resultMessage="No expected repayment data available."
+    filters={["Date range", "Start date", "End date", "Branch", "Product name", "Submit", "Clear"]}
+    columns={[
+      "Account number",
+      "Client name",
+      "Membership policy",
+      "Phone number",
+      "Branch",
+      "Number of dependents",
+      "Person with disability",
+      "Impairment type",
+      "Due date",
+      "Principal balance",
+      "Principal due",
+      "Interest due",
+      "Penalty due",
+      "Total due",
+    ]}
+    columnFields={{
+      "Account number": "accountNumber",
+      "Client name": "clientName",
+      "Membership policy": "membershipPolicy",
+      "Phone number": "phoneNumber",
+      Branch: "branch",
+      "Number of dependents": "numberOfDependents",
+      "Person with disability": "personWithDisability",
+      "Impairment type": "impairmentType",
+      "Due date": "dueDate",
+      "Principal balance": "principalBalanceMinorUnits",
+      "Principal due": "principalDueMinorUnits",
+      "Interest due": "interestDueMinorUnits",
+      "Penalty due": "penaltyDueMinorUnits",
+      "Total due": "totalDueMinorUnits",
+    }}
+    filterFields={{ Branch: "branchId", "Product name": "productId" }}
   />;
 }
-

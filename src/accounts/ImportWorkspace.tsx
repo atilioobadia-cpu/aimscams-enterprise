@@ -30,6 +30,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
+import { ErrorState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './import-workspace.css';
 
@@ -276,6 +277,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailBatch, setDetailBatch] = useState<ImportBatchView | null>(null);
+  const [detailBatchId, setDetailBatchId] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [rowDrafts, setRowDrafts] = useState<Record<string, RowDraft>>({});
@@ -446,6 +448,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
 
   async function openBatch(id: string) {
     setDetailOpen(true);
+    setDetailBatchId(id);
     setDetailLoading(true);
     setDetailError('');
     setDetailBatch(null);
@@ -469,6 +472,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
   function closeDetail() {
     setDetailOpen(false);
     setDetailBatch(null);
+    setDetailBatchId(null);
     setRowDrafts({});
     setRowMessages({});
     setDetailError('');
@@ -551,7 +555,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
   } else if (listLoading) {
     listState = 'Loading import batches…';
   } else if (listError) {
-    listState = <span role="alert">{listError}</span>;
+    listState = <ErrorState message={listError} onRetry={() => void loadBatches()} />;
   } else if (filteredBatches.length === 0) {
     listState = 'No import batches found.';
   }
@@ -672,7 +676,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
       </div>
     </>}>
       {detailLoading && <p className="import-state-message" role="status">Loading import batch…</p>}
-      {detailError && <p className="import-inline-error" role="alert">{detailError}</p>}
+      {detailError && <ErrorState message={detailError} onRetry={detailBatchId ? () => void openBatch(detailBatchId) : undefined} />}
       {executionResult && <p className="import-result import-result-success" role="status">{executionResult}</p>}
       {executionError && <p className="import-result import-result-error" role="alert">{executionError}</p>}
       {detailBatch && <>

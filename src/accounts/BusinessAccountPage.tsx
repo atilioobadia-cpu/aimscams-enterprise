@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ArrowDownToLine, Plus, Save, TableColumnsSplit, Search, RotateCcw, ArrowLeft, Wallet } from 'lucide-react';
+import { ArrowDownToLine, Plus, Save, TableColumnsSplit, RotateCcw, ArrowLeft, Wallet } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
+import { SearchInput } from '../ui/FilterBar';
 import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './business-account-page.css';
@@ -29,7 +30,9 @@ export default function BusinessAccountPage() {
   const [fundType, setFundType] = useState('TOP_UP');
   const [provider, setProvider] = useState('');
   const pageLabel = tab === 'collection' ? 'Collections and disbursements' : tab === 'quickloan' ? 'Quick loan transactions' : tab === 'expenditure' ? 'Expenditure' : tab === 'transactions' ? 'Transactions' : 'Invoices';
-  const { pagination } = usePagedRows([], pageLabel, pageLabel.toLowerCase());
+  const businessRows: readonly never[] = [];
+  const { pagination } = usePagedRows(businessRows, pageLabel, pageLabel.toLowerCase());
+  const hasBusinessRows = businessRows.length > 0;
 
   function toggleColumn(visible: Set<string>, setVisible: (s: Set<string>) => void, column: string) {
     const next = new Set(visible);
@@ -91,14 +94,14 @@ export default function BusinessAccountPage() {
         {tab === 'collection' && (
           <>
             <div className="clients-filters accounts-list-filters accounts-compact-filters">
-              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-collections" aria-label="Search collections and disbursements" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <SearchInput label="Search collections and disbursements" value={search} placeholder="Search transactions" onChange={setSearch} />
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-collection-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
             <ColumnVisibilityMenu open={showColumnMenu} id="business-collection-columns">{collectionColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleCollectionColumns.has(column)} onChange={() => toggleColumn(visibleCollectionColumns, setVisibleCollectionColumns, column)} />{column}</label>)}</ColumnVisibilityMenu>
-            <div className="loan-applications-table-wrap">
+            <div className="loan-applications-table-wrap table-scroll">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -110,11 +113,11 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={collectionColumns.filter((column) => colVisible(visibleCollectionColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Collections and disbursements will appear when the Business Account service is connected.</td>
+                    <td colSpan={Math.max(1, collectionColumns.filter((column) => colVisible(visibleCollectionColumns, column)).length + 1)} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Collections and disbursements will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
-              {pagination}
+              {hasBusinessRows && pagination}
             </div>
           </>
         )}
@@ -123,14 +126,14 @@ export default function BusinessAccountPage() {
         {tab === 'quickloan' && (
           <>
             <div className="clients-filters accounts-list-filters accounts-compact-filters">
-              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-quick-loans" aria-label="Search quick loan transactions" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <SearchInput label="Search quick loan transactions" value={search} placeholder="Search transactions" onChange={setSearch} />
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-quickloan-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
             <ColumnVisibilityMenu open={showColumnMenu} id="business-quickloan-columns">{quickLoanColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleQuickLoanColumns.has(column)} onChange={() => toggleColumn(visibleQuickLoanColumns, setVisibleQuickLoanColumns, column)} />{column}</label>)}</ColumnVisibilityMenu>
-            <div className="loan-applications-table-wrap">
+            <div className="loan-applications-table-wrap table-scroll">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -142,11 +145,11 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={quickLoanColumns.filter((column) => colVisible(visibleQuickLoanColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Quick loan transactions will appear when the Business Account service is connected.</td>
+                    <td colSpan={Math.max(1, quickLoanColumns.filter((column) => colVisible(visibleQuickLoanColumns, column)).length + 1)} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Quick loan transactions will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
-              {pagination}
+              {hasBusinessRows && pagination}
             </div>
           </>
         )}
@@ -159,14 +162,14 @@ export default function BusinessAccountPage() {
                 <input type="checkbox" checked={convenienceFee} onChange={() => setConvenienceFee(!convenienceFee)} />
                 Convenience Fee
               </label>
-              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-expenditure" aria-label="Search expenditure" value={search} placeholder="Search expenditure" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <SearchInput label="Search expenditure" value={search} placeholder="Search expenditure" onChange={setSearch} />
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-expenditure-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
             <ColumnVisibilityMenu open={showColumnMenu} id="business-expenditure-columns">{expenditureColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleExpenditureColumns.has(column)} onChange={() => toggleColumn(visibleExpenditureColumns, setVisibleExpenditureColumns, column)} />{column}</label>)}</ColumnVisibilityMenu>
-            <div className="loan-applications-table-wrap">
+            <div className="loan-applications-table-wrap table-scroll">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -178,11 +181,11 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={expenditureColumns.filter((column) => colVisible(visibleExpenditureColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Expenditure records will appear when the Business Account service is connected.</td>
+                    <td colSpan={Math.max(1, expenditureColumns.filter((column) => colVisible(visibleExpenditureColumns, column)).length + 1)} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Expenditure records will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
-              {pagination}
+              {hasBusinessRows && pagination}
             </div>
           </>
         )}
@@ -191,14 +194,14 @@ export default function BusinessAccountPage() {
         {tab === 'transactions' && (
           <>
             <div className="clients-filters accounts-list-filters accounts-compact-filters">
-              <label className="clients-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-business-transactions" aria-label="Search business transactions" value={search} placeholder="Search transactions" onChange={(event) => setSearch(event.target.value)} /></span></label>
+              <SearchInput label="Search business transactions" value={search} placeholder="Search transactions" onChange={setSearch} />
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="business-transaction-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
             <ColumnVisibilityMenu open={showColumnMenu} id="business-transaction-columns">{transactionColumns.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleTransactionColumns.has(column)} onChange={() => toggleColumn(visibleTransactionColumns, setVisibleTransactionColumns, column)} />{column}</label>)}</ColumnVisibilityMenu>
-            <div className="loan-applications-table-wrap">
+            <div className="loan-applications-table-wrap table-scroll">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -210,11 +213,11 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={transactionColumns.filter((column) => colVisible(visibleTransactionColumns, column)).length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Business account transactions will appear when the service is connected.</td>
+                    <td colSpan={Math.max(1, transactionColumns.filter((column) => colVisible(visibleTransactionColumns, column)).length + 1)} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Business account transactions will appear when the service is connected.</td>
                   </tr>
                 </tbody>
               </table>
-              {pagination}
+              {hasBusinessRows && pagination}
             </div>
           </>
         )}
@@ -253,7 +256,7 @@ export default function BusinessAccountPage() {
 
         {/* Invoices tab */}
         {tab === 'invoices' && (
-          <div className="loan-applications-table-wrap">
+            <div className="loan-applications-table-wrap table-scroll">
               <table className="loan-applications-table">
                 <thead>
                   <tr>
@@ -265,11 +268,11 @@ export default function BusinessAccountPage() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td colSpan={invoiceColumns.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Invoices will appear when the Business Account service is connected.</td>
+                    <td colSpan={Math.max(1, invoiceColumns.length + 1)} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>Invoices will appear when the Business Account service is connected.</td>
                   </tr>
                 </tbody>
               </table>
-              {pagination}
+              {hasBusinessRows && pagination}
             </div>
         )}
       </section>

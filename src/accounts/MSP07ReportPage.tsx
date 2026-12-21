@@ -70,7 +70,7 @@ export default function Msp07ReportPage() {
   const dateStr = `${months[displayDate.getMonth()]} ${displayDate.getDate()} ${displayDate.getFullYear()}`;
 
   if (forbidden) return <ForbiddenState />;
-  if (error) return <ErrorState message={error.message} />;
+  if (error) return <ErrorState message={error.message} onRetry={() => fetchData(asOfDate)} />;
 
   return (
     <div className="loan-applications-page">
@@ -86,8 +86,8 @@ export default function Msp07ReportPage() {
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
-      <div className="loan-applications-table-wrap">
-        <table className="loan-applications-table report-data-table" style={{ width: '100%', fontSize: '11px' }}>
+      <div className="table-scroll loan-applications-table-wrap">
+        <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%', fontSize: '11px' }}>
           <tbody>
             <tr><td style={{ padding: '4px 8px', fontWeight: 700, borderBottom: 'none' }} colSpan={15}>NAME OF SACCOS : MFSL MFI</td></tr>
             <tr><td style={{ padding: '4px 8px', fontWeight: 700, borderBottom: 'none' }} colSpan={15}>MSP CODE: TCDC-MSP07</td></tr>

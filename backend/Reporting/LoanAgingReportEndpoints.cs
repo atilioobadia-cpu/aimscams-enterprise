@@ -31,16 +31,26 @@ public static class LoanAgingReportEndpoints
             var productOptions = await db.LoanProducts.AsNoTracking().Where(x => x.InstitutionId == scope.InstitutionId)
                 .OrderBy(x => x.Name).Select(x => new { value = x.Id.ToString(), label = x.Name }).ToListAsync(cancellationToken);
             var officerOptions = loans.Where(x => x.LoanOfficerId != Guid.Empty).GroupBy(x => x.LoanOfficerId)
-                .Select(g => new { value = g.Key.ToString(), label = g.Select(x => x.LoanOfficerName)
-                    .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? "Unnamed officer" })
+                .Select(g => new
+                {
+                    value = g.Key.ToString(),
+                    label = g.Select(x => x.LoanOfficerName)
+                    .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? "Unnamed officer"
+                })
                 .OrderBy(x => x.label).ToArray();
             var groupOptions = await db.MemberGroups.AsNoTracking().Where(x => x.InstitutionId == scope.InstitutionId &&
                     groupIds.Contains(x.Id) && (scope.InstitutionWide || (x.BranchId.HasValue && scope.BranchIds.Contains(x.BranchId.Value))))
                 .OrderBy(x => x.Name).Select(x => new { value = x.Id.ToString(), label = x.Name }).ToListAsync(cancellationToken);
             var regionOptions = await branchesQuery.Where(x => x.Region != "").Select(x => x.Region).Distinct()
                 .OrderBy(x => x).Select(x => new { value = x, label = x }).ToListAsync(cancellationToken);
-            return Results.Ok(new { loanOfficerId = officerOptions, productId = productOptions,
-                branchId = branchOptions, groupId = groupOptions, region = regionOptions });
+            return Results.Ok(new
+            {
+                loanOfficerId = officerOptions,
+                productId = productOptions,
+                branchId = branchOptions,
+                groupId = groupOptions,
+                region = regionOptions
+            });
         }).RequireAuthorization();
 
         app.MapGet("/api/reports/loan-aging", async (HttpContext context, string? asOfDate,
@@ -156,23 +166,39 @@ public static class LoanAgingReportEndpoints
                         category == expected ? balanceTzs : 0m;
                     return new
                     {
-                        id = loan.Id, clientName = client?.FullName ?? loan.MemberName, accountNumber = loan.AccountNumber,
-                        memberType = client?.ClientType, group = groupName, membershipPolicy = policyName,
-                        creationDate = client?.JoinedAt, disbursementDate = disbursementDates.GetValueOrDefault(loan.Id),
+                        id = loan.Id,
+                        clientName = client?.FullName ?? loan.MemberName,
+                        accountNumber = loan.AccountNumber,
+                        memberType = client?.ClientType,
+                        group = groupName,
+                        membershipPolicy = policyName,
+                        creationDate = client?.JoinedAt,
+                        disbursementDate = disbursementDates.GetValueOrDefault(loan.Id),
                         expiryDate = hasSchedule && installments.Count > 0 ? installments.Max(x => x.DueDate) : (DateOnly?)null,
                         gender = client == null ? null : ProfileValue(client.ProfileJson, "gender"),
                         age = client == null ? null : Age(ProfileValue(client.ProfileJson, "dateOfBirth")),
-                        branch = branch?.Name, branchId = loan.BranchId,
+                        branch = branch?.Name,
+                        branchId = loan.BranchId,
                         noOfDependent = client == null ? null : ProfileValue(client.ProfileJson, "numberOfDependents"),
                         isPersonWithDisability = client == null ? null : ProfileValue(client.ProfileJson, "personWithDisability"),
                         impairmentType = client == null ? null : ProfileValue(client.ProfileJson, "impairmentType"),
-                        loanOfficer = loan.LoanOfficerName, loanOfficerId = loan.LoanOfficerId == Guid.Empty ? (Guid?)null : loan.LoanOfficerId,
-                        productId = loan.ProductId, region = branch?.Region, tenureType = loan.TenureUnit, tenure = loan.Tenure,
-                        overdueDays = delinquency?.DaysPastDue, disbursedPrincipal = loan.DisbursedPrincipalMinorUnits / 100m,
-                        outstandingPrincipal = balanceTzs, installmentAmountDue = dueMinor is { } due ? due / 100m : (decimal?)null,
-                        installmentsPaid = paidCount, performing = CategoryAmount("Current"),
-                        watch = CategoryAmount("Especially Mentioned"), substandard = CategoryAmount("Substandard"),
-                        doubtful = CategoryAmount("Doubtful"), loss = CategoryAmount("Loss"), total = balanceTzs,
+                        loanOfficer = loan.LoanOfficerName,
+                        loanOfficerId = loan.LoanOfficerId == Guid.Empty ? (Guid?)null : loan.LoanOfficerId,
+                        productId = loan.ProductId,
+                        region = branch?.Region,
+                        tenureType = loan.TenureUnit,
+                        tenure = loan.Tenure,
+                        overdueDays = delinquency?.DaysPastDue,
+                        disbursedPrincipal = loan.DisbursedPrincipalMinorUnits / 100m,
+                        outstandingPrincipal = balanceTzs,
+                        installmentAmountDue = dueMinor is { } due ? due / 100m : (decimal?)null,
+                        installmentsPaid = paidCount,
+                        performing = CategoryAmount("Current"),
+                        watch = CategoryAmount("Especially Mentioned"),
+                        substandard = CategoryAmount("Substandard"),
+                        doubtful = CategoryAmount("Doubtful"),
+                        loss = CategoryAmount("Loss"),
+                        total = balanceTzs,
                         classificationStatus = classification != null ? "Available: verified Mainland Tier 3 SACCOS rules"
                             : hasSchedule && !applicableTier ? "Unavailable: regulatory applicability is not confirmed"
                             : "Unavailable: loan schedule is missing"

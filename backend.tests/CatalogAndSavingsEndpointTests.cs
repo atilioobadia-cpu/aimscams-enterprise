@@ -284,11 +284,21 @@ public class CatalogAndSavingsEndpointTests
                 new LoanProduct { Id = otherProductId, InstitutionId = Guid.NewGuid(), Name = "Other institution" });
             db.CoaGroups.Add(new Aimscams.Enterprise.Api.Accounting.CoaGroup
             {
-                Id = incomeGroupId, InstitutionId = institutionId, Name = "Income", Code = "4", GroupType = "Income", IsActive = true
+                Id = incomeGroupId,
+                InstitutionId = institutionId,
+                Name = "Income",
+                Code = "4",
+                GroupType = "Income",
+                IsActive = true
             });
             db.CoaLedgers.Add(new Aimscams.Enterprise.Api.Accounting.CoaLedger
             {
-                Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Name = "Fee income", Code = "4101", IsActive = true
+                Id = incomeLedgerId,
+                InstitutionId = institutionId,
+                GroupId = incomeGroupId,
+                Name = "Fee income",
+                Code = "4101",
+                IsActive = true
             });
             await db.SaveChangesAsync();
         }
@@ -900,7 +910,9 @@ public class CatalogAndSavingsEndpointTests
                     DaysBeforeNPA = 2,
                     ExcludeHolidaysOnArrears = true,
                     LoanAmount = 100m,
-                    Balance = 80m
+                    Balance = 0m,
+                    DisbursedPrincipalMinorUnits = 10_000,
+                    RepaidPrincipalMinorUnits = 2_000
                 },
                 new LoanAccount
                 {
@@ -956,6 +968,7 @@ public class CatalogAndSavingsEndpointTests
         var row = Assert.Single(rows);
         Assert.Equal(loanId, row.GetProperty("id").GetGuid());
         Assert.Equal("DELINQUENT", row.GetProperty("status").GetString());
+        Assert.Equal(80m, row.GetProperty("balance").GetDecimal());
         Assert.Equal(2, row.GetProperty("overdueDays").GetInt32());
         Assert.Equal("1-30", row.GetProperty("agingBucket").GetString());
         Assert.Equal(8_000, row.GetProperty("overduePrincipalMinorUnits").GetInt64());
@@ -1908,7 +1921,7 @@ public class CatalogAndSavingsEndpointTests
     }
 
 
-    
+
 
 
     [Fact]

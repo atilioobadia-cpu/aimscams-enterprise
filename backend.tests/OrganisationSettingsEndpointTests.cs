@@ -111,8 +111,11 @@ public class OrganisationSettingsEndpointTests
             db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role });
             db.RoleAccessGrants.Add(new RoleAccessGrant
             {
-                Id = Guid.NewGuid(), RoleId = role, InstitutionId = institution,
-                InstitutionWide = true, Permission = "settings.organisation.view"
+                Id = Guid.NewGuid(),
+                RoleId = role,
+                InstitutionId = institution,
+                InstitutionWide = true,
+                Permission = "settings.organisation.view"
             });
             await db.SaveChangesAsync();
         }

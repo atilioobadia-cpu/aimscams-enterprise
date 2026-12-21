@@ -56,7 +56,7 @@ export default function Msp04MFIReportPage() {
   };
 
   if (forbidden) return <ForbiddenState />;
-  if (error) return <ErrorState message={error.message} />;
+  if (error) return <ErrorState message={error.message} onRetry={() => fetchData(year, quarter)} />;
 
   return (
     <div className="loan-applications-page">
@@ -85,8 +85,8 @@ export default function Msp04MFIReportPage() {
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
-      <div className="loan-applications-table-wrap">
-        <table className="loan-applications-table report-data-table" style={{ width: '100%' }}>
+      <div className="table-scroll loan-applications-table-wrap">
+        <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={8}>NAME OF INSTITUTION : MFSL MFI</td></tr>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={8}>MSP CODE: BOT-MSP04-MFI</td></tr>

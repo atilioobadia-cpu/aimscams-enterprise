@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { SearchInput } from '../ui/FilterBar';
+import { FilterBar } from '../ui/FilterBar';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { usePagedRows } from '../ui/Pagination';
 import { TableColumnsSplit } from 'lucide-react';
 import '../accounts/loan-applications.css';
 
@@ -20,6 +24,8 @@ export default function UsersPage() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
+  const rows: readonly never[] = [];
+  const { pagination } = usePagedRows(rows, 'Users', 'users');
 
   return (
     <>
@@ -35,29 +41,23 @@ export default function UsersPage() {
             <ActionButton type="button" icon={<Plus />} className="button-primary">New User</ActionButton>
           </div>
         </div>
-        <div className="clients-filters" style={{ marginBottom: 'var(--space-3)' }}>
-          <label>Search
-            <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
-          </label>
-          <select defaultValue="Add Filters">
-            <option value="Add Filters">Add Filters</option>
-          </select>
-          <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
+        <FilterBar actions={<>
+          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns">
             <TableColumnsSplit size={16} aria-hidden="true" />
           </button>
-        </div>
-        {showColumnMenu && (
-          <div className="clients-column-menu">
-            {ALL_COLUMNS.map((column) => (
-              <label key={column} className="clients-column-option">
-                <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
-                {column}
-              </label>
-            ))}
-          </div>
-        )}
-        <div className="loan-applications-table-wrap">
+        </>}>
+          <SearchInput label="Search users" value={search} onChange={setSearch} />
+        </FilterBar>
+        <ColumnVisibilityMenu open={showColumnMenu} id="users-columns">
+          {ALL_COLUMNS.map((column) => (
+            <label key={column} className="clients-column-option">
+              <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+              {column}
+            </label>
+          ))}
+        </ColumnVisibilityMenu>
+        <div className="loan-applications-table-wrap table-scroll">
           <table className="loan-applications-table">
             <thead>
               <tr>
@@ -69,20 +69,11 @@ export default function UsersPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={ALL_COLUMNS.length + 1} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                <td colSpan={Math.max(1, ALL_COLUMNS.filter(colVisible).length + 1)} className="table-empty-row">No data available.</td>
               </tr>
             </tbody>
           </table>
-          <nav className="grid-footer ui-pagination" aria-label="Users pages">
-            <div className="ui-page-size">
-              <span role="status">0 of 0 entries</span>
-            </div>
-            <div className="ui-pagination-controls">
-              <button type="button" aria-label="Previous page" disabled>Previous</button>
-              <span>Page 1 of 1</span>
-              <button type="button" aria-label="Next page" disabled>Next</button>
-            </div>
-          </nav>
+          {rows.length > 0 && pagination}
         </div>
       </section>
     </>

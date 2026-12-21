@@ -274,7 +274,7 @@ const LOAN_OPERATIONS = {
 
 type LoanOperationType = keyof typeof LOAN_OPERATIONS;
 
-function loanComponents(type: string): string[] {
+function postingComponents(type: string): string[] {
   switch (type) {
     case 'Disburse Loan': return ['Principal', 'Cash', 'ManagementFee'];
     case 'Loan Repayment': return ['Cash', 'Principal', 'InterestReceivable', 'Interest', 'Charges', 'Penalties', 'Overpayment'];
@@ -285,6 +285,8 @@ function loanComponents(type: string): string[] {
     case 'Loan Interest Restore': return ['InterestReceivable', 'Interest'];
     case 'Loan Write Off': return ['ProvisionLiability', 'ProvisionExpense', 'WriteOffPrincipal'];
     case 'Loan Recovery': return ['Cash', 'RecoveryIncome'];
+    case 'Savings Deposit': return ['Cash', 'Savings'];
+    case 'Savings Withdrawal': return ['Savings', 'Cash'];
     default: return [];
   }
 }
@@ -425,6 +427,8 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     : null;
   const isLoanTransaction = loanOperation !== null;
   const isLoanRepayment = type === 'Loan Repayment';
+  const isSavingsTransaction = type === 'Savings Deposit' || type === 'Savings Withdrawal';
+  const usesPostingComponents = isLoanTransaction || isSavingsTransaction;
   const hasAccountStep = sections.length > 1;
   const postingStep = sections.length;
   const totalSteps = postingStep + 1;
@@ -912,8 +916,8 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       if (!line.ledgerId) return 'Select a ledger for every posting line.';
       if (seen.has(line.ledgerId)) return 'A ledger cannot appear more than once in a journal.';
       seen.add(line.ledgerId);
-      if (isLoanTransaction) {
-        if (!line.component) return 'Choose a loan component for every posting line.';
+      if (usesPostingComponents) {
+        if (!line.component) return 'Choose a posting component for every line.';
         if (components.has(line.component) && line.component !== 'Charges') return 'Use one posting line per loan component.';
         components.add(line.component);
       }
@@ -955,7 +959,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       ledgerId: line.ledgerId,
       debitMinorUnits: parseMinorUnits(line.debit) ?? 0,
       creditMinorUnits: parseMinorUnits(line.credit) ?? 0,
-      ...(isLoanTransaction ? { component: line.component } : {}),
+      ...(usesPostingComponents ? { component: line.component } : {}),
     }));
     const amountMinorUnits = isLoanTransaction ? parseTshToMinorUnits(formValues.amount || '') : postingTotals.debit;
     if (amountMinorUnits === null) {
@@ -1003,13 +1007,14 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
         currency,
         feeMinorUnits: 0,
         taxMinorUnits: 0,
-        reference: formValues.reference || formValues.referenceNo || formValues.selectedAccount || '',
+        reference: formValues.reference || formValues.originalReference || formValues.referenceNo || formValues.selectedAccount || '',
         narration: formValues.description || formValues.narration || formValues.reason || '',
         valueDate,
         sourceReference: sourceReference.trim(),
         idempotencyKey,
         lines,
         loanPosting,
+        ...(isSavingsTransaction ? { savingsAccountId: formValues.selectedAccount } : {}),
       });
       if (submit) await submitTransaction(created.id);
       onPosted?.();
@@ -1253,7 +1258,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
               <div className="transaction-posting-lines">
                 {postingLines.map((line, index) => (
                   <div className="transaction-posting-line" key={line.key}>
-                    {isLoanTransaction && (
+                    {usesPostingComponents && (
                       <div className="transaction-posting-label">
                         <span>Component *</span>
                         <PopupSelect
@@ -1261,7 +1266,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                           value={line.component}
                           options={[
                             { value: '', label: 'Select component' },
-                            ...loanComponents(type).map((component) => ({ value: component, label: component.replace(/([a-z])([A-Z])/g, '$1 $2') })),
+                             ...postingComponents(type).map((component) => ({ value: component, label: component.replace(/([a-z])([A-Z])/g, '$1 $2') })),
                           ]}
                           onChange={(component) => updatePostingLine(line.key, { component })}
                           disabled={saving}

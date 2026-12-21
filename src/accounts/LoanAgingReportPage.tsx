@@ -1,4 +1,5 @@
 import ReportPage from './ReportPage';
+import { conciseClassification } from './loanReportFields';
 
 const columns = [
   "Client Name",
@@ -78,5 +79,7 @@ export default function LoanAgingReportPage() {
       Group: "groupId",
       Region: "region",
     }}
+    derivedFields={{ classificationStatus: conciseClassification }}
+    majorMoneyFields={['disbursedPrincipal', 'outstandingPrincipal', 'installmentAmountDue', 'total']}
   />;
 }

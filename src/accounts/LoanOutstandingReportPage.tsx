@@ -1,5 +1,8 @@
 import ReportPage from './ReportPage';
-const hasOutstandingBalance = (record: Record<string, unknown>) => Number(record.balance) > 0;
+import { derivedOutstandingBalance } from './loanReportFields';
+
+const hasOutstandingBalance = (record: Record<string, unknown>) =>
+  Number(derivedOutstandingBalance(record) ?? record.balance ?? 0) > 0;
 
 export default function LoanOutstandingReportPage() {
   return <ReportPage
@@ -19,7 +22,8 @@ export default function LoanOutstandingReportPage() {
     }}
     filterFields={{ Status: 'status', 'Product name': 'productName' }}
     recordPredicate={hasOutstandingBalance}
-    resultMessage="This report filters saved loan accounts to positive current balances. Repayment, interest, and charge breakdowns are not stored on the current loan-account model."
+    derivedFields={{ balance: derivedOutstandingBalance }}
+    majorMoneyFields={['loanAmount', 'balance']}
+    resultMessage="No outstanding loans found."
   />;
 }
-

@@ -35,15 +35,15 @@ public sealed class Msp09ReportService(EnterpriseDbContext db)
             .Select(l => l.Id).ToListAsync(ct);
 
         var incomeRows = await (from line in db.JournalLines.AsNoTracking()
-                               join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
-                               where line.InstitutionId == institutionId && incomeLedgers.Contains(line.LedgerId) &&
-                                     entry.PostingDate <= asOfDate
-                               select line).ToListAsync(ct);
-        var expenseRows = await (from line in db.JournalLines.AsNoTracking()
                                 join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
-                                where line.InstitutionId == institutionId && expenseLedgers.Contains(line.LedgerId) &&
+                                where line.InstitutionId == institutionId && incomeLedgers.Contains(line.LedgerId) &&
                                       entry.PostingDate <= asOfDate
                                 select line).ToListAsync(ct);
+        var expenseRows = await (from line in db.JournalLines.AsNoTracking()
+                                 join entry in db.JournalEntries.AsNoTracking() on line.JournalEntryId equals entry.Id
+                                 where line.InstitutionId == institutionId && expenseLedgers.Contains(line.LedgerId) &&
+                                       entry.PostingDate <= asOfDate
+                                 select line).ToListAsync(ct);
         var totalIncome = incomeRows.Sum(l => l.CreditMinorUnits - l.DebitMinorUnits);
         var totalExpense = expenseRows.Sum(l => l.DebitMinorUnits - l.CreditMinorUnits);
         var profitLossCurrentYear = totalIncome - totalExpense;

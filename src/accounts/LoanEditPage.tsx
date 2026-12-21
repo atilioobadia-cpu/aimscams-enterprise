@@ -54,7 +54,7 @@ export default function LoanEditPage({ loanId }: LoanEditPageProps) {
   }, [load]);
 
   if (forbidden) return <ForbiddenState message="Your role cannot view this loan." />;
-  if (error) return <ErrorState message={error} />;
+  if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
   if (loading) return <LoadingState label="Loading loan…" />;
 
   return (

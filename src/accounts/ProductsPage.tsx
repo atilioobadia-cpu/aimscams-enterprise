@@ -90,7 +90,7 @@ export default function ProductsPage() {
             </thead>
             <tbody>
               <tr>
-                <td colSpan={columnsMap[tab].length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available</td>
+                <td colSpan={columnsMap[tab].length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No data available.</td>
               </tr>
             </tbody>
           </table>

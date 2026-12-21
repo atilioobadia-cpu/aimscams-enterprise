@@ -29,11 +29,22 @@ export default function EarlySettlementPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/access/loans?status=ACTIVE', { credentials: 'include', signal: c.signal });
+      // Loan accounts are exposed by the shared access endpoint used by the
+      // Loans page. Keep the settlement workflow on the same authorized data
+      // contract instead of calling the non-existent `/api/access/loans` path.
+      const res = await fetch('/api/access/loan-accounts', { credentials: 'include', signal: c.signal });
       if (res.status === 403) { setForbidden(true); setLoading(false); return; }
       if (!res.ok) { setError('Could not load loans.'); setLoading(false); return; }
       const data = await res.json();
-      setLoans(Array.isArray(data) ? data : (data.items ?? []));
+      const items = Array.isArray(data) ? data : (data.items ?? []);
+      setLoans(items.map((item: Record<string, unknown>) => ({
+        id: String(item.id ?? ''),
+        accountNumber: String(item.accountNumber ?? ''),
+        memberName: String(item.memberName ?? ''),
+        balanceMinorUnits: Math.round(Number(item.balanceMinorUnits ?? item.balance ?? 0) * (item.balanceMinorUnits == null ? 100 : 1)),
+        status: String(item.status ?? ''),
+        currency: String(item.currency ?? 'TZS'),
+      })).filter((item: Loan) => item.id && item.status.toLowerCase() !== 'closed'));
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') setError('Could not load loans.');
     } finally { setLoading(false); }

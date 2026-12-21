@@ -9,7 +9,9 @@ import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
 import { downloadCsv } from '../ui/download';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { FilterBar } from '../ui/FilterBar';
 import '../accounts/loan-applications.css';
+import './reports.css';
 
 interface ReportPageProps {
   title: string;
@@ -25,10 +27,75 @@ interface ReportPageProps {
   dateField?: string;
   asOfDateParam?: string;
   recordPredicate?: (record: ReportRecord) => boolean;
+  derivedFields?: Record<string, (record: ReportRecord) => unknown>;
+  majorMoneyFields?: string[];
 }
 
 type ReportRecord = Record<string, unknown>;
 type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: string; valueField: string; outputField: string };
+
+const FIELD_ALIASES: Record<string, string[]> = {
+  'client name': ['memberName', 'clientName'],
+  'member name': ['clientName', 'memberName'],
+  'account number': ['accountNumber', 'loanNumber'],
+  'loan number': ['loanNumber', 'accountNumber'],
+  'reference id': ['referenceId', 'accountNumber', 'loanNumber'],
+  'reference number': ['referenceNumber', 'accountNumber', 'loanNumber'],
+  'loan product': ['loanProduct', 'productName'],
+  'product name': ['productName', 'loanProduct'],
+  'loan amount': ['loanAmount', 'disbursedPrincipal', 'disbursedPrincipalMinorUnits', 'principalAmountMinorUnits'],
+  'outstanding balance': ['balance', 'outstandingBalanceMinorUnits', 'outstandingPrincipal', 'totalOutstandingPrincipalMinorUnits'],
+  'current balance': ['balance', 'outstandingBalanceMinorUnits', 'outstandingPrincipal'],
+  'created date': ['createdAt', 'creationDate'],
+  'no of dependent': ['numberOfDependents', 'noOfDependent'],
+  'number of dependents': ['numberOfDependents', 'noOfDependent'],
+  'person with disability': ['personWithDisability', 'isPersonWithDisability'],
+  'loan officer': ['loanOfficer', 'loanOfficerName'],
+  'loan officer name': ['loanOfficerName', 'loanOfficer'],
+  'tenure type': ['tenureType', 'tenurePeriod'],
+  'disbursement date': ['disbursementDate', 'createdAt'],
+  'fee amount': ['feeAmountMinorUnits'],
+  'total fees': ['totalFeesMinorUnits'],
+  'total income': ['totalIncomeMinorUnits'],
+  'total loan amount': ['totalLoanAmountMinorUnits'],
+  'loan count': ['loanCount'],
+};
+
+function normalizedHeader(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function camelHeader(value: string): string {
+  const parts = value.replace(/[^a-zA-Z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return parts.map((part, index) => index === 0
+    ? part.charAt(0).toLowerCase() + part.slice(1)
+    : part.charAt(0).toUpperCase() + part.slice(1)).join('');
+}
+
+function hasValue(record: ReportRecord, field: string): boolean {
+  const value = record[field];
+  return value !== null && value !== undefined && value !== '';
+}
+
+function resolveField(record: ReportRecord, column: string, explicit: string): string {
+  const candidates = [explicit, column, camelHeader(column), ...(FIELD_ALIASES[column.toLowerCase()] ?? [])];
+  for (const candidate of candidates) {
+    if (candidate && hasValue(record, candidate)) return candidate;
+  }
+  const target = normalizedHeader(column);
+  const keys = Object.keys(record);
+  const exact = keys.find((key) => normalizedHeader(key) === target);
+  if (exact) return exact;
+  const suffixed = keys.find((key) => {
+    const normalized = normalizedHeader(key);
+    return ['minorunits', 'amountminorunits', 'date', 'at', 'on'].some((suffix) => normalized === target + suffix);
+  });
+  if (suffixed) return suffixed;
+  for (const candidate of candidates) {
+    if (candidate && Object.hasOwn(record, candidate)) return candidate;
+  }
+  return explicit || camelHeader(column);
+}
 type ReportFilterOption = { value: string; label: string };
 const EMPTY_LOOKUPS: ReportLookup[] = [];
 
@@ -37,7 +104,7 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
+export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, derivedFields = {}, majorMoneyFields = [], resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
@@ -174,32 +241,65 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     setPage(1);
   }
 
+  function readValue(record: ReportRecord, field: string) {
+    const derive = derivedFields[field];
+    if (derive) {
+      const derived = derive(record);
+      if (derived !== null && derived !== undefined && derived !== '') return derived;
+    }
+    return record[field];
+  }
+
+  function formatMoney(value: unknown) {
+    const amount = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(amount)
+      ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : String(value);
+  }
+
   function rawCellText(record: ReportRecord, column: string) {
-    const field = columnFields[column] ?? '';
-    const value = record[field];
+    const field = resolveField(record, column, columnFields[column] ?? '');
+    const value = readValue(record, field);
     return value === null || value === undefined ? '' : String(value);
   }
 
-  // Money crosses the API boundary as integer amounts. Group the digits for
-  // display; the CSV export keeps the raw value so downstream sums stay exact.
+  // Minor-unit amounts are converted; major-unit money fields are grouped only.
+  // The CSV export keeps raw values so downstream sums stay exact.
+  function isMoneyField(field: string) {
+    return /minorunits$/i.test(field) || majorMoneyFields.includes(field);
+  }
+
+  function isNumericField(field: string) {
+    const normalized = field.toLowerCase();
+    return isMoneyField(field) || ['amount', 'balance', 'debit', 'credit', 'total', 'net', 'variance', 'overduedays', 'tenure', 'count', 'days', 'principal', 'interest', 'charges', 'penalt'].some((token) => normalized.includes(token));
+  }
+
   function cellText(record: ReportRecord, column: string) {
-    const field = columnFields[column] ?? '';
-    const value = record[field];
+    const field = resolveField(record, column, columnFields[column] ?? '');
+    const value = readValue(record, field);
     if (value === null || value === undefined || value === '') return '';
     if (field.endsWith('At') && typeof value === 'string') {
       const date = new Date(value);
       return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
     }
-    if (/minorunits$/i.test(field)) {
-      if (typeof value === 'number' && Number.isFinite(value)) return (value / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if (typeof value === 'string' && /^-?\\d+$/.test(value)) return (Number(value) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
+    if (isMoneyField(field)) return formatMoney(value);
     const text = String(value);
     const normalizedField = field.toLowerCase();
     const normalizedColumn = column.toLowerCase();
     if (normalizedField.includes('email') || normalizedColumn.includes('email')) return maskEmail(text);
     if (normalizedField === 'phone' || normalizedField.endsWith('phonenumber') || normalizedColumn.includes('phone')) return maskPhone(text);
-    return text;
+    const preserveCase = /(^|_|)(id|code|number)$/.test(normalizedField) || normalizedColumn.includes('account number');
+    if (preserveCase) return text;
+    const sentence = text.replace(/[_-]+/g, ' ').toLowerCase();
+    return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  }
+
+  function statusTone(value: string) {
+    const normalized = value.trim().toLowerCase();
+    if (['active', 'approved', 'posted', 'completed', 'disbursed', 'paid', 'verified', 'success'].includes(normalized)) return 'success';
+    if (['pending', 'submitted', 'in review', 'new', 'draft'].includes(normalized)) return 'warning';
+    if (['rejected', 'failed', 'overdue', 'delinquent', 'non-performing', 'written off', 'reversed', 'inactive', 'closed'].includes(normalized)) return 'danger';
+    return 'neutral';
   }
 
   function downloadReport() {
@@ -208,45 +308,59 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
   }
 
   return (
-    <>
-      <div className="shell-heading">
-        <div><h1>{title}</h1></div>
+    <div className="report-page">
+      <div className="shell-heading report-page-header">
+        <div className="report-page-heading">
+          <h1>{title}</h1>
+        </div>
         <div className="panel-actions report-panel-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)}>Download</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="button-secondary report-download-action" onClick={downloadReport} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)}>Download</ActionButton>
         </div>
       </div>
-      <section className="shell-panel" aria-label={title}>
-        <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
+      <section className="shell-panel report-page-panel" aria-label={title}>
+        <FilterBar
+          onSubmit={() => {
+            setAppliedFilters(filterDraft);
+            setAppliedStartDate(startDate);
+            setAppliedEndDate(endDate);
+            setAppliedAsOfDate(asOfDate);
+            setPage(1);
+          }}
+          actions={(
+            <>
+              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
+              {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
+                <TableColumnsSplit size={16} aria-hidden="true" />
+                <span>Columns</span>
+              </button>}
+              <ActionButton type="submit" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'}>Run report</ActionButton>
+            </>
+          )}
+        >
           {filters.filter((filter) => !/^(submit|clear|download|date range)(?:\s+.*)?$/i.test(filter.trim())).map((filter) => {
             const label = filter.replace(/ combobox:.*/, '').replace(/ menu button.*/, '').replace(/`/g, '').trim();
             const normalized = label.toLowerCase();
             if (normalized.includes('start date') || normalized.includes('from date')) {
-              return <label key={filter} className="accounts-filter-date" htmlFor="report-start-date"><span>{label}</span><DatePicker id="report-start-date" value={startDate} onChange={setStartDate} /></label>;
+              return <label key={filter} className="accounts-filter-date report-filter-field-block" htmlFor="report-start-date"><span>{label}</span><DatePicker id="report-start-date" value={startDate} onChange={setStartDate} /></label>;
             }
             if (normalized.includes('end date') && asOfDateParam) {
-              return <label key={filter} className="accounts-filter-date" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
+              return <label key={filter} className="accounts-filter-date report-filter-field-block" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
             }
             if (normalized.includes('end date') || normalized.includes('to date')) {
-              return <label key={filter} className="accounts-filter-date" htmlFor="report-end-date"><span>{label}</span><DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
+              return <label key={filter} className="accounts-filter-date report-filter-field-block" htmlFor="report-end-date"><span>{label}</span><DatePicker id="report-end-date" value={endDate} onChange={setEndDate} /></label>;
             }
             if (normalized === 'as of date') {
-              return <label key={filter} className="accounts-filter-date" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
+              return <label key={filter} className="accounts-filter-date report-filter-field-block" htmlFor="report-as-of-date"><span>{label}</span><DatePicker id="report-as-of-date" value={asOfDate} onChange={setAsOfDate} /></label>;
             }
             const field = filterFields[label];
-            return <PopupSelect key={filter} ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || (!filterOptionsEndpoint && records.length === 0)} />;
+            return <div key={filter} className="report-filter-field-block"><PopupSelect ariaLabel={`${label} filter`} label={label} value={filterDraft[field] ?? ''} options={field ? getFilterOptions(field) : [{ value: '', label: `${label} options unavailable` }]} onChange={(value) => field && setFilterDraft((current) => ({ ...current, [field]: value }))} floatingMenu disabled={!field || loading || (!filterOptionsEndpoint && records.length === 0)} /></div>;
           })}
-          <div className="accounts-filter-actions">
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
-          {cols.length > 0 && <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="report-columns">
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>}
-          <ActionButton type="button" icon={<Play />} className="button-primary" disabled={!dataEndpoint || loading} title={dataEndpoint ? undefined : 'No report data is configured for this view'} onClick={() => { setAppliedFilters(filterDraft); setAppliedStartDate(startDate); setAppliedEndDate(endDate); setAppliedAsOfDate(asOfDate); setPage(1); }}>Run report</ActionButton>
-          </div>
-        </div>
+        </FilterBar>
         {cols.length > 0 && <ColumnVisibilityMenu open={showColumnMenu} id="report-columns">
           {cols.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
         </ColumnVisibilityMenu>}
-        <div className="loan-applications-table-wrap">
+        <div className="report-table-panel">
+        <div className="loan-applications-table-wrap report-table-wrap">
           <table className="loan-applications-table report-data-table">
             <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{cols.map((column) => visibleColumns.has(column) && <th key={column} scope="col">{column}</th>)}</tr></thead>
             <tbody>
@@ -259,8 +373,13 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
                           <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                           {cols.map((column) => {
                             if (!visibleColumns.has(column)) return null;
+                            const field = resolveField(record, column, columnFields[column] ?? '');
                             const text = cellText(record, column);
-                            return <td key={column}>{text || '—'}</td>;
+                            const isStatus = field.toLowerCase() === 'status' || column.toLowerCase().includes('status');
+                            const numeric = isNumericField(field) || (/^-?\d[\d,]*(\.\d+)?$/.test(text) && column.toLowerCase() !== 'account number');
+                            return <td key={column} className={numeric ? 'report-number-cell' : undefined}>
+                              {isStatus && text ? <span className={`report-status-badge is-${statusTone(text)}`}>{text}</span> : text}
+                            </td>;
                           })}
                         </tr>)}
             </tbody>
@@ -270,14 +389,15 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
                   <td className="ui-serial-number">Total</td>
                   {cols.map((column) => {
                     if (!visibleColumns.has(column)) return null;
-                    const field = columnFields[column] ?? '';
-                    const isNumeric = field.toLowerCase().includes('minorunits') || field.toLowerCase().includes('amount') || field.toLowerCase().includes('debit') || field.toLowerCase().includes('credit') || field.toLowerCase().includes('balance') || field.toLowerCase().includes('net') || field.toLowerCase().includes('variance');
-                    if (isNumeric) {
+                    const field = resolveField(visibleRows[0] ?? {}, column, columnFields[column] ?? '');
+                    const numeric = isMoneyField(field);
+                    if (numeric) {
                       const total = visibleRows.reduce((sum, record) => {
                         const val = Number(cellText(record, column).replace(/,/g, '')) || 0;
                         return sum + val;
                       }, 0);
-                      return <td key={column}>{total.toLocaleString()}</td>;
+                      const money = isMoneyField(field);
+                      return <td key={column} className="report-number-cell">{money ? total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : total.toLocaleString()}</td>;
                     }
                     return <td key={column}></td>;
                   })}
@@ -287,7 +407,8 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
           </table>
         </div>
         {!hidePagination && pagination}
+        </div>
       </section>
-    </>
+    </div>
   );
 }

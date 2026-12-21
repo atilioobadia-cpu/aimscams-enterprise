@@ -2,22 +2,30 @@ import ReportPage from './ReportPage';
 
 export default function GuarantorsReportPage() {
   return <ReportPage
-    title="Guarantor exposure"
+    title="Guarantors Report"
+    dataEndpoint="/api/reports/guarantors"
+    filterOptionsEndpoint="/api/reports/loan-filter-options"
+    resultMessage="No guarantor data available."
     columns={[
-      'Guarantor name',
-      'Guarantor client ID',
-      'Loans guaranteed',
-      'Total guaranteed (TZS)',
-      'Outstanding principal (TZS)',
+      "Loan number",
+      "Account number",
+      "Client name",
+      "Guarantor name",
+      "Guarantor phone",
+      "Guarantor national ID",
+      "Relationship",
+      "Status",
     ]}
     columnFields={{
-      'Guarantor name': 'guarantorName',
-      'Guarantor client ID': 'guarantorClientId',
-      'Loans guaranteed': 'loanCount',
-      'Total guaranteed (TZS)': 'totalGuaranteedMinorUnits',
-      'Outstanding principal (TZS)': 'totalOutstandingPrincipalMinorUnits',
+      "Loan number": "loanNumber",
+      "Account number": "accountNumber",
+      "Client name": "clientName",
+      "Guarantor name": "guarantorName",
+      "Guarantor phone": "guarantorPhone",
+      "Guarantor national ID": "guarantorNationalId",
+      Relationship: "relationship",
+      Status: "status",
     }}
-    dataEndpoint="/api/reports/guarantors" filterOptionsEndpoint="/api/reports/loan-filter-options"
-  filterFields={{ 'Branch': 'branchId' }}
+    filterFields={{ Status: "status" }}
   />;
 }

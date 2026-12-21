@@ -123,11 +123,21 @@ public sealed class LoanProductContractValidatorTests
         var ledgerId = Guid.NewGuid();
         db.CoaGroups.Add(new Aimscams.Enterprise.Api.Accounting.CoaGroup
         {
-            Id = groupId, InstitutionId = institutionId, Name = "Income", Code = "4", GroupType = "Income", IsActive = true
+            Id = groupId,
+            InstitutionId = institutionId,
+            Name = "Income",
+            Code = "4",
+            GroupType = "Income",
+            IsActive = true
         });
         db.CoaLedgers.Add(new Aimscams.Enterprise.Api.Accounting.CoaLedger
         {
-            Id = ledgerId, InstitutionId = institutionId, GroupId = groupId, Name = "Interest income", Code = "4001", IsActive = true
+            Id = ledgerId,
+            InstitutionId = institutionId,
+            GroupId = groupId,
+            Name = "Interest income",
+            Code = "4001",
+            IsActive = true
         });
         await db.SaveChangesAsync();
         var product = SupportedProduct();

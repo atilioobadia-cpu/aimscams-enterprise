@@ -2,7 +2,7 @@
 
 .ui-modal-backdrop:has(.transaction-workflow-detail),
 .ui-modal-backdrop:has(.transaction-workflow-action) {
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
 }
 
 .transaction-workflow-detail.ui-modal {

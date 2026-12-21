@@ -73,6 +73,7 @@ export type CreateTransactionRequest = {
   idempotencyKey: string;
   lines: PostingLineInput[];
   loanPosting?: LoanPostingInput;
+  savingsAccountId?: string;
 };
 
 export type PostingOption = {

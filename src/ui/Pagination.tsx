@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { PopupSelect } from './PopupSelect';
 
@@ -32,7 +32,7 @@ export function Pagination({
     <nav className="grid-footer ui-pagination" aria-label={`${label} pages`}>
       <div className="ui-page-size">
         <span role="status">
-          {total === 0 ? '0–0 of 0' : `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total}`}{unit ? ` ${unit}` : ''}
+          {total === 0 ? '0-0 of 0' : `${(page - 1) * pageSize + 1}-${Math.min(page * pageSize, total)} of ${total}`}{unit ? ` ${unit}` : ''}
         </span>
         {onPageSize && (
           <>

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Plus, RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { EmptyState } from '../ui/States';
 import { PopupSelect } from '../ui/PopupSelect';
-import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
 import '../accounts/loan-applications.css';
 import './settings-catalog.css';
@@ -18,7 +18,6 @@ export function SettingsCatalogWorkspace({ id, title, columns = [], tabs, create
   const [search, setSearch] = useState('');
   const [showColumns, setShowColumns] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(activeColumns.map((column) => column.key)));
-  const { pagination } = usePagedRows([], title, 'records');
 
   useEffect(() => setVisibleColumns(new Set(activeColumns.map((column) => column.key))), [activeColumns]);
   const clear = () => setSearch('');
@@ -44,12 +43,11 @@ export function SettingsCatalogWorkspace({ id, title, columns = [], tabs, create
         </div>
       </div>
       <ColumnVisibilityMenu open={showColumns} id={columnMenuId}>{activeColumns.map((column) => <label key={column.key} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column.key)} onChange={() => setVisibleColumns((current) => { const next = new Set(current); if (next.has(column.key)) next.delete(column.key); else next.add(column.key); return next; })} />{column.label}</label>)}</ColumnVisibilityMenu>
-      <div className="loan-applications-table-wrap">
+      <div className="table-scroll">
         <table className="loan-applications-table">
           <thead><tr><th scope="col" className="ui-serial-number">S/N</th>{activeColumns.filter((column) => visibleColumns.has(column.key)).map((column) => <th scope="col" key={column.key}>{column.label}</th>)}</tr></thead>
-          <tbody><tr><td colSpan={count + 1} className="settings-catalog-empty">{title} records will appear here when the backend service is connected.</td></tr></tbody>
+          <tbody><tr><td colSpan={count + 1} className="settings-catalog-empty"><EmptyState title={`${title} records unavailable.`} description="Records will appear here when the backend service is connected." /></td></tr></tbody>
         </table>
-        {pagination}
       </div>
       </div>
     </section>

@@ -45,7 +45,7 @@
   transition: background-color 160ms ease;
 }
 .client-preview-header { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 4px 9px; background: var(--color-blue); color: var(--color-ink-on-blue); }
-.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: #000; color: #fff; font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: var(--color-blue); color: var(--color-ink-on-blue); font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
 .client-preview-header::after { order: 1; flex: 0 0 84px; width: 84px; height: 20px; margin-left: auto; content: ''; background: url('./assets/mfsl_logo_systm.png') center / contain no-repeat; }
 .client-preview-close { box-sizing: border-box; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .client-preview-close { order: 2; }
@@ -82,7 +82,7 @@
 .client-preview-fields .ui-date-picker { align-self: center; width: calc(100% - 10px); margin: 0 5px; }
 .client-form-dialog .client-preview-fields .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
 .client-form-dialog :is(input, button):focus-visible { outline-color: var(--color-focus); }
-.client-preview-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid #000; background: #000; }
+.client-preview-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid var(--color-blue-strong); background: var(--color-blue); }
 .client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: #fff; font-size: 10px; font-weight: 400; }
 .client-preview-dialog button { box-sizing: border-box; min-height: 32px; }
 .client-preview-actions .ui-action-button { min-height: 32px; padding: 4px 9px; gap: 6px; font-size: 12px; }
@@ -317,3 +317,147 @@
 @media (prefers-reduced-motion: reduce) {
   .client-preview-dialog, .client-preview-dialog::backdrop { transition-duration: 1ms; }
 }
+/* Phase 5 modernization: dialogs/forms */
+.client-preview-dialog,
+.ui-modal {
+  border-radius: 14px !important;
+  border: 1px solid #d9dee3 !important;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18) !important;
+  overflow: hidden !important;
+}
+.client-preview-dialog::backdrop { background: rgba(15, 23, 42, 0.38) !important; }
+.ui-modal-backdrop { background: rgba(15, 23, 42, 0.38) !important; }
+
+/* Native dialogs are promoted to the top layer.  Inset/margin centering is
+   reliable there, whereas percentage positioning can inherit the app shell's
+   containing block and leave wide wizards hanging off the right edge. */
+.client-preview-dialog {
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  margin: auto !important;
+  transform: translate(-50%, -50%) !important;
+}
+.client-preview-header,
+.ui-modal-header {
+  min-height: 50px !important;
+  height: 50px !important;
+  margin: 10px 10px 0 !important;
+  padding: 0 14px !important;
+  border-radius: 14px !important;
+  background: #087bb5 !important;
+  border-bottom: 1px solid #076b9d !important;
+}
+.client-preview-header h2,
+.ui-modal-header h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #fff !important;
+  font-size: 17px !important;
+  font-weight: 600 !important;
+}
+.client-preview-header::after,
+.ui-modal-header::after { width: 96px !important; height: 24px !important; }
+.client-preview-close,
+.ui-modal-close {
+  width: 32px !important; height: 32px !important; min-height: 32px !important;
+  border-radius: 8px !important; color: #fff !important; background: rgba(255,255,255,.08) !important;
+  font-size: 22px !important;
+}
+.client-preview-close:hover,
+.ui-modal-close:hover { background: rgba(255,255,255,.18) !important; color:#fff !important; }
+.client-preview-body,
+.ui-modal-body { padding: 16px 18px 18px !important; background:#fff !important; }
+.client-wizard-stepper { display:flex; align-items:flex-start; gap:0; width:min(100%, 480px); margin:14px auto 4px; padding:4px 8px 6px; background:#fff; }
+.client-registration-wizard .client-wizard-stepper { width:min(100%, 900px); }
+.group-registration-wizard .client-wizard-stepper { width:min(100%, 700px); }
+.group-registration-wizard .client-wizard-stepper { margin-bottom:18px; }
+.client-wizard-step { position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; gap:4px; min-width:0; min-height:40px !important; padding:0 2px !important; border:0 !important; border-radius:0 !important; background:#fff !important; color:#087bb5 !important; font-size:10px; line-height:1.2; text-align:center; cursor:pointer; box-shadow:none !important; }
+.client-wizard-step::after { position:absolute; top:13px; left:calc(50% + 18px); width:calc(100% - 36px); height:2px; background:#b9d7ea; content:''; }
+.client-wizard-step:last-child::after { display:none; }
+.client-wizard-step-marker { z-index:1; display:grid; width:26px; height:26px; place-items:center; border:2px solid #087bb5; border-radius:50%; background:#e8f3fb; color:#087bb5; font-size:12px; font-weight:600; }
+.client-wizard-step.is-complete { color:var(--color-blue-strong) !important; }
+.client-wizard-step.is-complete::after { background:var(--color-blue) !important; }
+.client-wizard-step.is-complete .client-wizard-step-marker { border-color:var(--color-blue) !important; background:var(--color-blue) !important; color:#fff !important; }
+.client-wizard-step.is-current { color:var(--color-blue-strong) !important; font-weight:600; }
+.client-wizard-step.is-current .client-wizard-step-marker { border-color:var(--color-blue) !important; background:var(--color-blue) !important; color:#fff !important; box-shadow:0 0 0 3px color-mix(in srgb, var(--color-blue) 18%, #fff) !important; }
+.client-preview-fields > legend { display:none !important; }
+.step-validation-backdrop { position:absolute; inset:0; z-index:20; display:grid; place-items:center; padding:18px; border-radius:14px; background:rgb(15 23 42 / 38%); }
+.step-validation-dialog { width:min(340px,100%); padding:20px; border:1px solid #e5e7eb; border-radius:12px; background:#fff; box-shadow:0 16px 36px rgb(15 23 42 / 18%); text-align:center; animation:step-validation-in 140ms ease-out both; }
+.step-validation-icon { display:grid; width:34px; height:34px; margin:0 auto 10px; place-items:center; border:2px solid var(--color-blue); border-radius:50%; color:var(--color-blue); font-size:20px; font-weight:700; }
+.step-validation-dialog p { margin:0 0 16px; color:var(--color-text); font-size:13px; }
+.step-validation-dialog button { min-height:32px; padding:0 14px; border-radius:8px; font-size:12px; }
+@keyframes step-validation-in { from { opacity:0; transform:translateY(6px) scale(.98); } to { opacity:1; transform:none; } }
+
+/* Shared validation presentation for every modal form. Modules keep their
+   own field rules; this gives all surfaced errors one consistent treatment. */
+.ui-modal .form-error,
+.client-preview-dialog > .form-error,
+.client-preview-dialog .form-error {
+  margin: 12px 18px !important;
+  padding: 10px 12px !important;
+  border: 1px solid #f0b8b8 !important;
+  border-radius: 8px !important;
+  background: #fff1f2 !important;
+  color: #991b1b !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+.ui-modal .form-error[role="alert"],
+.client-preview-dialog .form-error[role="alert"] { animation: validation-message-in 140ms ease-out both; }
+@keyframes validation-message-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+.client-preview-fields { grid-template-columns: repeat(2, minmax(0, 520px)) !important; justify-content: center !important; gap: 6px 18px !important; }
+.client-preview-fields > label,
+.client-preview-fields > .ui-form-select-row,
+.client-preview-phone-field {
+  min-height: 34px !important; align-items: center !important; background:#fff !important; box-shadow:none !important; border:0 !important; gap:6px !important;
+  grid-template-columns: minmax(110px, 145px) minmax(0, 1fr) !important;
+}
+.client-preview-field-label,
+.client-preview-fields .ui-form-select-label {
+  display:flex !important; align-items:center !important; min-height:34px !important; padding:0 !important; border:0 !important; background:transparent !important; color:#374151 !important; font-size:13px !important; font-weight:500 !important; line-height:18px !important;
+}
+.client-preview-fields input, .client-preview-fields select,
+.client-preview-fields .ui-popup-select-control,
+.client-form-dialog .client-preview-fields .ui-date-picker-trigger {
+  width:100% !important; margin:0 !important; min-height:34px !important; height:34px !important;
+  border-radius:8px !important; border:1px solid #cfd7df !important; background:#fff !important; padding:6px 10px !important; line-height:20px !important;
+}
+.client-preview-fields .ui-popup-select-control { display:flex !important; align-items:center !important; }
+.client-preview-fields .ui-popup-select-trigger { display:flex !important; align-items:center !important; height:100% !important; line-height:20px !important; }
+.client-form-dialog .ui-popup-select-menu { max-height:180px !important; padding:3px !important; gap:1px !important; border-radius:8px !important; }
+.client-form-dialog .ui-popup-select-option { min-height:30px !important; padding:0 9px !important; font-size:12px !important; }
+.client-preview-fields .ui-date-picker { width:100% !important; margin:0 !important; }
+.client-preview-phone-controls { padding:0 !important; gap:8px !important; }
+.client-preview-actions,
+.ui-modal-footer {
+  min-height: 52px !important; height: 52px !important; padding: 8px 18px !important; background:#f8fafc !important; border-top:1px solid #e5e7eb !important; gap:8px !important;
+}
+.client-preview-dialog.client-form-dialog.client-registration-wizard { min-height: 0 !important; height: auto !important; }
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-body { flex: 0 0 auto !important; }
+.client-preview-dialog.client-form-dialog { display: grid !important; grid-template-rows: auto auto auto; align-content: start; min-height: 0 !important; height: auto !important; }
+.client-preview-dialog.client-form-dialog .client-preview-body { flex: 0 0 auto !important; height: auto !important; }
+.client-form-dialog .client-preview-actions::before,
+.ui-modal-footer::before { color:#6b7280 !important; font-size:12px !important; }
+@media (max-width: 768px) {
+  .client-preview-fields { grid-template-columns: 1fr !important; }
+  .client-preview-fields > label,
+  .client-preview-fields > .ui-form-select-row,
+  .client-preview-phone-field { grid-template-columns: 1fr !important; gap:6px !important; }
+  .client-preview-body, .ui-modal-body { padding: 16px !important; }
+}
+/* Forms/wizards consistency */
+.client-preview-steps { gap:8px !important; margin-bottom:16px !important; }
+.client-preview-steps button { min-height:36px !important; padding:0 14px !important; border-radius:999px !important; border:1px solid #d5dde5 !important; background:#f8fafc !important; color:#475569 !important; font-size:12px !important; font-weight:600 !important; }
+.client-preview-steps button[aria-current="step"] { background:#e8f3fb !important; border-color:#b9d7ea !important; color:#087bb5 !important; }
+.client-preview-steps button:disabled { opacity:.55 !important; }
+.client-preview-fields legend { padding-bottom:10px !important; margin-bottom:8px !important; color:#111827 !important; font-size:15px !important; font-weight:600 !important; border-bottom:1px solid #e5e7eb !important; }
+.ui-modal .resource-field { display:grid; gap:6px; }
+.ui-modal .resource-field label { font-size:13px; font-weight:500; color:#374151; }
+.ui-modal .resource-field input,
+.ui-modal .resource-field select,
+.ui-modal .resource-field textarea { min-height:40px; border:1px solid #cfd7df; border-radius:10px; padding:8px 12px; background:#fff; }
+.ui-modal .resource-field textarea { min-height:96px; }

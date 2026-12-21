@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet, isApiError } from '../api/client';
 import { DatePicker } from '../ui/DatePicker';
-import { ArrowLeft, ArrowRight, Plus, Save, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Plus, Save, Search, X, ClipboardList, FileText, Users, ShieldCheck, Landmark, WalletCards, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -100,6 +100,7 @@ const INTEREST_RATE_PERIODS = [
 ];
 
 const sections = ['Application details', 'Additional details', 'Next of kin', 'Guaranteed by members', 'Collaterals', 'Payment destination', 'Loan documents', 'Review and notes'];
+const sectionIcons = [ClipboardList, FileText, Users, ShieldCheck, Landmark, WalletCards, Upload, CheckCircle2];
 
 type LoanApplicationsPageProps = { editId?: string };
 
@@ -1124,7 +1125,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     color: i < step ? '#fff' : 'var(--color-text-muted)',
                     fontWeight: 700, fontSize: '11px', zIndex: 1, position: 'relative',
                   }}>
-                    {i < step ? '\u2713' : i + 1}
+                    {i < step ? <CheckCircle2 size={14} aria-hidden="true" /> : (() => { const Icon = sectionIcons[i]; return <Icon size={14} aria-hidden="true" />; })()}
                   </div>
                   <div style={{ marginTop: '4px', fontSize: '10px', textAlign: 'center', fontWeight: i === step ? 700 : 400, color: i === step ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
                     {s}
@@ -1522,7 +1523,16 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
 
               {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}
               {formOptionsError && <ErrorState message={formOptionsError} onRetry={() => void loadFormOptions()} />}
-              {formError && <p className="form-error" role="alert">{formError}</p>}
+              {formError && (
+                <div className="loan-step-validation-backdrop" role="presentation">
+                  <div className="loan-step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Complete required fields">
+                    <div className="loan-step-validation-icon"><AlertCircle size={18} aria-hidden="true" /></div>
+                    <strong>Complete required fields</strong>
+                    <p>{formError}</p>
+                    <button type="button" className="button-primary" onClick={() => setFormError(null)}>Close</button>
+                  </div>
+                </div>
+              )}
             </form>
           </div>
           <footer className="loan-wizard-footer">
