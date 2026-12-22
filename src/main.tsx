@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/roboto/wght.css';
+import '@fontsource-variable/inter/wght.css';
 import './tokens.css';
 import './shadcn.css';
 import './ui/ui.css';
@@ -10,6 +10,7 @@ import './style.css';
 import './buttons.css';
 import './ui/reference-ui.css';
 import './ui/description-panel.css';
+import './ui/erpnext-adoption.css';
 
 import { NotifyProvider } from './ui/notify';
 import { OperationProgressLayer } from './ui/OperationProgressLayer';

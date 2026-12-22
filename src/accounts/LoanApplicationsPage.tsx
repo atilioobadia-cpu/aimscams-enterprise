@@ -1127,7 +1127,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                   }}>
                     {i < step ? <CheckCircle2 size={14} aria-hidden="true" /> : (() => { const Icon = sectionIcons[i]; return <Icon size={14} aria-hidden="true" />; })()}
                   </div>
-                  <div style={{ marginTop: '4px', fontSize: '10px', textAlign: 'center', fontWeight: i === step ? 700 : 400, color: i === step ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
+                  <div style={{ marginTop: '4px', fontSize: '11px', textAlign: 'center', fontWeight: i === step ? 700 : 420, color: i === step ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
                     {s}
                   </div>
                 </div>

@@ -1,7 +1,7 @@
 .page-tabs {
   display: flex;
   align-items: stretch;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   overflow-x: auto;
   border-bottom: 1px solid var(--color-border);
@@ -9,11 +9,13 @@
 }
 
 .page-tabs[role="tablist"] > [role="tab"] {
+  position: relative;
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  gap: var(--space-2);
+  min-height: 36px;
   padding: 0 var(--space-3);
   border: 0;
   border-bottom: 2px solid transparent;
@@ -21,120 +23,131 @@
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: var(--font-size-small);
-  font-weight: 500;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease;
+  transition: color var(--transition-fast) ease, border-color var(--transition-fast) ease, background-color var(--transition-fast) ease;
 }
 
 .page-tabs[role="tablist"] > [role="tab"]:hover:not(:disabled):not(.is-active) {
+  background: var(--color-hover);
   color: var(--color-text);
 }
 
 .page-tabs[role="tablist"] > [role="tab"].is-active {
   border-bottom-color: var(--color-blue);
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.page-tabs[role="tablist"] {
-  gap: 6px;
-  padding: 5px;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  background: #f8fafc;
-}
-.page-tabs[role="tablist"] > [role="tab"] {
-  min-height: 34px;
-  padding-inline: 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-}
-.page-tabs[role="tablist"] > [role="tab"].is-active {
-  background: var(--color-blue);
-  color: #fff;
-  box-shadow: 0 2px 6px rgb(15 23 42 / 14%);
+  color: var(--color-blue-strong);
+  font-weight: var(--font-weight-semibold);
 }
 
 .page-tabs[role="tablist"] > [role="tab"]:focus-visible {
+  z-index: 1;
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
-@media (max-width: 40rem) {
-  .page-tabs[role="tablist"] > [role="tab"] { min-height: 38px; padding-inline: var(--space-2); }
-}
-
-/* Legacy tab containers use the same modern navigation treatment as PageTabs.
-   Their click/state logic remains local to each feature. */
+/* Detail and workflow tabs use the same navigation treatment as PageTabs. */
 :is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) {
   display: flex !important;
-  align-items: center !important;
-  gap: 5px !important;
+  align-items: stretch !important;
+  gap: var(--space-2) !important;
   min-width: 0;
   overflow-x: auto !important;
-  padding: 5px !important;
-  border: 1px solid #e5e7eb !important;
-  border-radius: 999px !important;
-  background: #f8fafc !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
   scrollbar-width: thin;
 }
+
 :is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button {
+  display: inline-flex !important;
   flex: 0 0 auto !important;
-  min-height: 34px !important;
-  padding: 0 14px !important;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px !important;
+  padding: 0 var(--space-3) !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
   background: transparent !important;
-  color: #64748b !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
+  color: var(--color-text-muted) !important;
+  font: inherit;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
   white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease !important;
-}
-:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button:hover:not(:disabled) {
-  background: #eef6fb !important;
-  color: #0f172a !important;
-}
-:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button.is-active,
-:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button[aria-selected="true"] {
-  background: var(--color-blue) !important;
-  color: #fff !important;
-  box-shadow: 0 2px 6px rgb(15 23 42 / 14%) !important;
+  box-shadow: none !important;
+  transition: color var(--transition-fast) ease, border-color var(--transition-fast) ease, background-color var(--transition-fast) ease !important;
 }
 
-/* Dashboard tabs: pill style per Phase 5 spec */
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button:hover:not(:disabled) {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button.is-active,
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button[aria-selected="true"] {
+  border-bottom-color: var(--color-blue) !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: var(--font-weight-semibold) !important;
+  box-shadow: none !important;
+}
+
+:is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: -2px;
+}
+
+/* Dashboard view switches are local segmented controls, not route tabs. */
 .page-tabs.dashboard-tabs {
-  gap: 8px;
-  border-bottom: none;
-  padding: 0;
+  width: fit-content;
+  max-width: 100%;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface-3);
 }
 
 .page-tabs.dashboard-tabs > [role="tab"] {
-  min-height: 36px;
-  padding: 10px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: 4px;
   background: transparent;
   color: var(--color-text-muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .page-tabs.dashboard-tabs > [role="tab"]:hover:not(:disabled):not(.is-active) {
-  background: var(--color-surface-3);
+  background: var(--color-surface);
   color: var(--color-text);
 }
 
 .page-tabs.dashboard-tabs > [role="tab"].is-active {
-  border-color: var(--color-blue);
-  background: var(--color-blue);
-  color: var(--color-ink-on-blue);
-  font-weight: 600;
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-blue-strong);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: none;
 }
 
-.page-tabs.dashboard-tabs > [role="tab"]:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+@media (max-width: 40rem) {
+  .page-tabs[role="tablist"] > [role="tab"] {
+    min-height: 36px;
+    padding-inline: var(--space-2);
+  }
+
+  .page-tabs.dashboard-tabs { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-tabs[role="tablist"] > [role="tab"],
+  :is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button {
+    transition: none !important;
+  }
 }

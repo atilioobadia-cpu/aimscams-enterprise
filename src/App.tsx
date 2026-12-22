@@ -14,10 +14,14 @@ function sentenceCaseVisibleText(value: string): string {
   if (!trimmed || !/[A-Za-z]/.test(trimmed)) return value;
   const protectedTerms = new Map([
     ['tzs', 'TZS'], ['kyc', 'KYC'], ['api', 'API'], ['otp', 'OTP'],
-    ['coa', 'COA'], ['mfi', 'MFI'], ['id', 'ID'], ['s/n', 'S/N'], ['e2e', 'E2E'],
+    ['coa', 'COA'], ['mfi', 'MFI'], ['msp', 'MSP'], ['id', 'ID'], ['s/n', 'S/N'], ['e2e', 'E2E'],
   ]);
-  const normalized = trimmed.toLowerCase();
-  return normalized.split(/(\s+)/).map((part) => protectedTerms.get(part) ?? part).join('').replace(/^([a-z])/, (character) => character.toUpperCase());
+
+  return trimmed.split(/(\s+)/).map((part) => {
+    if (/^[A-Z]{2,}[A-Z0-9_-]*\d[A-Z0-9_-]*$/.test(part)) return part;
+    const normalizedPart = part.toLowerCase();
+    return protectedTerms.get(normalizedPart) ?? normalizedPart;
+  }).join('').replace(/^([a-z])/, (character) => character.toUpperCase());
 }
 
 function normalizeVisibleText(root: Node): void {

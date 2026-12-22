@@ -1,6 +1,6 @@
 .user-editor-header h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -280,7 +280,7 @@
   margin-right: auto;
   content: '© Alpha Integrated Management System';
   color: var(--color-text-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 

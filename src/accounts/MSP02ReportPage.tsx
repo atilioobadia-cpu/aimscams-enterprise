@@ -120,7 +120,7 @@ export default function Msp02ReportPage() {
               lines.map((line, idx) => {
                 const isSection = line.itemName.startsWith('Total') || line.itemName.startsWith('Net') || line.itemName.startsWith('Gross') || line.itemName === 'Interest Income' || line.itemName === 'Interest Expense' || line.itemName === 'Non Interest Income' || line.itemName === 'Operating Expenses' || line.itemName === 'Loan Loss Provisions (Recoveries)' || line.itemName === 'Extraordinary Items';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.monthToDateMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.previousMonthMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>

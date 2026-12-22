@@ -134,7 +134,7 @@
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 .clients-filters .ui-popup-select-control:focus-within,
-.clients-filters .ui-popup-select-control.is-open { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent); }
+.clients-filters .ui-popup-select-control.is-open { border-color: #cbd0d5; box-shadow: none; }
 .clients-filters .ui-popup-select-trigger { min-height: 32px; padding: 0 8px; font-size: var(--font-size-small); }
 
 .clients-filter-actions {
@@ -352,15 +352,16 @@
 }
 .clients-filter-menu .ui-popup-select-option:hover,
 .clients-filter-menu .ui-popup-select-option[aria-selected='true'] {
-  background: var(--color-blue-panel);
-  color: var(--color-text);
+  background: #f0f1f2;
+  color: #303840;
+  box-shadow: none;
 }
 .clients-filter-menu .ui-popup-select-option:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-  background: var(--color-blue-panel);
-  color: var(--color-text);
+  outline: 2px solid #a6adb4;
+  outline-offset: -2px;
+  background: #f0f1f2;
+  color: #303840;
 }
-.clients-filter-menu .ui-popup-select-check { color: var(--color-blue); }
+.clients-filter-menu .ui-popup-select-check { color: #59636d; }
 .clients-filter-menu::-webkit-scrollbar { width: 8px; }
-.clients-filter-menu::-webkit-scrollbar-thumb { border: 2px solid #fff; border-radius: 6px; background: var(--color-blue); }
+.clients-filter-menu::-webkit-scrollbar-thumb { border: 2px solid #fff; border-radius: 6px; background: #c7ccd1; }

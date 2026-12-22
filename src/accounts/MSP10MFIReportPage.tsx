@@ -104,13 +104,13 @@ export default function Msp10MFIReportPage() {
             <tr><td style={{ padding: '4px 8px', fontWeight: 700, borderBottom: 'none' }} colSpan={16}>GEOGRAPHICAL DISTRIBUTION OF BRANCHES, EMPLOYEES AND LOANS BY AGE FOR QUARTER ENDED: {year} Q{quarter}</td></tr>
             <tr><td style={{ padding: '4px 8px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={16}>BOT Form MSP2-10 To be submitted Quarterly (Amount in TZS 0.00)</td></tr>
             <tr>
-              <th scope="col" rowSpan={3} style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Geographical Area</th>
-              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Number of Branches</th>
-              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Number Of Employees</th>
-              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Compulsory savings</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Number of Borrowers</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Number of Loans</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Outstanding Loans (Amount in TZS 0.00)</th>
+              <th scope="col" rowSpan={3} style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Geographical Area</th>
+              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Number of Branches</th>
+              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Number Of Employees</th>
+              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Compulsory savings</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Number of Borrowers</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Number of Loans</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Outstanding Loans (Amount in TZS 0.00)</th>
             </tr>
             <tr>
               <th scope="col" colSpan={2} style={{ textAlign: 'center', padding: '2px 8px', fontWeight: 700, fontSize: '9px', borderBottom: '1px solid var(--color-border)' }}>Up to 35 Years</th>
@@ -142,7 +142,7 @@ export default function Msp10MFIReportPage() {
               lines.map((line, idx) => {
                 const isGrandTotal = line.isGrandTotal;
                 return (
-                  <tr key={idx} style={{ backgroundColor: isGrandTotal ? '#e8e8e8' : 'transparent', fontWeight: isGrandTotal ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isGrandTotal ? '#e8e8e8' : 'transparent', fontWeight: isGrandTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{line.geographicalArea}</td>
                     <td style={{ textAlign: 'right', padding: '4px 8px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBranches}</td>
                     <td style={{ textAlign: 'right', padding: '4px 8px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.employeesUpTo35Female + line.employeesUpTo35Male + line.employeesAbove35Female + line.employeesAbove35Male}</td>

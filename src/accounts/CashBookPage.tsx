@@ -82,7 +82,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
                         g.legs.forEach((l, i) => {
                           rows.push(
                             <tr key={`${g.entryNumber}-${i}`} style={i > 0 ? { borderTop: '1px solid var(--color-border)' } : {}}>
-                              <td style={{ fontWeight: i === 0 ? 700 : 400, verticalAlign: 'top' }}>{i === 0 ? formatDate(g.date) : ''}</td>
+                              <td style={{ fontWeight: i === 0 ? 700 : 420, verticalAlign: 'top' }}>{i === 0 ? formatDate(g.date) : ''}</td>
                               <td>[{l.ledgerCode}]</td>
                               <td>{l.ledgerName}</td>
                               <td>{l.groupName}</td>

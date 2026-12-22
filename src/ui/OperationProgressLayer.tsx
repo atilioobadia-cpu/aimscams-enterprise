@@ -37,10 +37,11 @@ export function OperationProgressLayer() {
     >
       <section className="operation-progress-window">
         <header className="operation-progress-titlebar">
-          <span>Mafanikio</span>
+          <span id="operation-progress-title">Mafanikio</span>
         </header>
-        <div className="operation-progress-content" role="status" aria-live="polite">
-          <span className="ui-spinner ui-spinner--large" aria-label={label.replace('…', '')} />
+        <div id="operation-progress-status" className="operation-progress-content" role="status" aria-live="polite">
+          <span className="ui-spinner ui-spinner--large" aria-hidden="true" />
+          <span className="visually-hidden">{label.replace('…', '')}</span>
         </div>
       </section>
     </dialog>,

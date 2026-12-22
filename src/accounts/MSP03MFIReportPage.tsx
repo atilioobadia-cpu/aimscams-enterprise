@@ -134,7 +134,7 @@ export default function Msp03MFIReportPage() {
               lines.map((line, idx) => {
                 const isTotal = line.sector === 'Total';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.sector}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBorrowers}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.totalOutstandingMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>

@@ -94,12 +94,12 @@ export default function Msp07ReportPage() {
             <tr><td style={{ padding: '4px 8px', fontWeight: 700, borderBottom: 'none' }} colSpan={15}>GEOGRAPHICAL DISTRIBUTION OF BRANCHES, EMPLOYEES AND LOANS BY AGE FOR THE MONTH ENDED : {dateStr}</td></tr>
             <tr><td style={{ padding: '4px 8px', fontWeight: 700, borderBottom: '2px solid var(--color-border)' }} colSpan={15}>TCDC Form MSP3-10 To be submitted Monthly TZS 0.00</td></tr>
             <tr>
-              <th scope="col" rowSpan={3} style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Geographical Area</th>
-              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Number of Branches (Including HQ)</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Number Of Employees</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Number of Borrowers</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Number of Loans</th>
-              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '10px', borderBottom: '1px solid var(--color-border)' }}>Outstanding Loans (Amount in TZS 0.00)</th>
+              <th scope="col" rowSpan={3} style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Geographical Area</th>
+              <th scope="col" rowSpan={3} style={{ textAlign: 'right', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)', verticalAlign: 'bottom' }}>Number of Branches (Including HQ)</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Number Of Employees</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Number of Borrowers</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Number of Loans</th>
+              <th scope="col" colSpan={4} style={{ textAlign: 'center', padding: '4px 8px', fontWeight: 700, fontSize: '11px', borderBottom: '1px solid var(--color-border)' }}>Outstanding Loans (Amount in TZS 0.00)</th>
             </tr>
             <tr>
               <th scope="col" colSpan={2} style={{ textAlign: 'center', padding: '2px 8px', fontWeight: 700, fontSize: '9px', borderBottom: '1px solid var(--color-border)' }}>Up to 35 Years</th>
@@ -135,7 +135,7 @@ export default function Msp07ReportPage() {
               lines.map((line, idx) => {
                 const isGrandTotal = line.isGrandTotal;
                 return (
-                  <tr key={idx} style={{ backgroundColor: isGrandTotal ? '#e8e8e8' : 'transparent', fontWeight: isGrandTotal ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isGrandTotal ? '#e8e8e8' : 'transparent', fontWeight: isGrandTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{line.geographicalArea}</td>
                     <td style={{ textAlign: 'right', padding: '4px 8px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBranches}</td>
                     <td style={{ textAlign: 'right', padding: '4px 8px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.employeesUpTo35Female}</td>

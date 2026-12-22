@@ -96,6 +96,10 @@ function syntheticResponse(pathname: string): unknown {
   };
   if (pathname === '/api/dashboard/members') return { totalMembers: '0', activeMembers: '0' };
   if (pathname === '/api/dashboard/reports') return emptyDashboardReport();
+  if (pathname === '/api/messages/status') return {
+    email: { ready: false, provider: null, status: 'Unavailable' },
+    sms: { ready: false, provider: null, status: 'Unavailable' },
+  };
   if (pathname === '/api/settings/account') return organisationSettings;
   if (pathname === '/api/settings/account/online-collection') return { preferredSavingProductName: 'Synthetic savings product' };
   if (pathname === '/api/accounting/settings') return accountingSettings;

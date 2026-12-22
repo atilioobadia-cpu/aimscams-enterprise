@@ -61,3 +61,10 @@ pm run build: PASS
 - Manual review and remaining Codex-visible route evidence are still pending.
 - This is not a Phase 1 `PASS`; unresolved issues remain open for manual
   follow-up and final systemwide acceptance.
+
+## React Branch form return check — 2026-12-22
+
+- Visible route: `http://localhost:5173/settings/branch/add`.
+- Form fields observed: branch name, branch code, street address, region, district, ward, employees, default-branch toggle, opening-hours step, and special-dates step. No Institution, Company, or Ledger Code field is present in this React form.
+- Interaction: clicked Continue with required fields empty. The wizard stayed on Details and displayed the required-field alert for Branch name. No record was saved.
+- Status: `UNVERIFIED` for full route acceptance. This check covers only the initial empty-form validation. Responsive, keyboard, recovery, save, edit, console, and accessibility checks remain open.

@@ -110,7 +110,7 @@ export default function Msp05MFIReportPage() {
                 const isTotal = line.itemName.startsWith('A:') || line.itemName.startsWith('B.') || line.itemName.startsWith('C:') || line.itemName.startsWith('D:') || line.itemName.startsWith('E:');
                 const isBold = isTotal || line.itemName === 'A: TOTAL AVAILABLE LIQUID ASSETS';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isBold ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isBold ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.amountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>

@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
+import { standalonePrintTypography } from '../ui/printTypography';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -191,7 +192,7 @@ export default function IncomeStatementPage() {
     if (!popup) { setDownloadOpen(false); return; }
     const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     popup.document.write(`<!doctype html><html><head><title>Income Statement</title><style>
-      body{font-family:Arial,sans-serif;padding:24px;color:#111} h1{font-size:20px;margin:0 0 8px} p{margin:0 0 16px;color:#444}
+      ${standalonePrintTypography} body{padding:24px;color:#111} h1{font-size:20px;margin:0 0 8px} p{margin:0 0 16px;color:#444}
       table{width:100%;border-collapse:collapse;font-size:12px} th,td{border:1px solid #d7dce3;padding:8px;text-align:left;vertical-align:top}
       th{text-align:center;background:#f6f8fb} td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       .section td{font-weight:700;background:#f6f8fb} .total td{font-weight:700;border-top:2px solid #333}

@@ -154,7 +154,7 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 gap-2 rounded-md px-2 hover:bg-[var(--color-surface-3)]">
                   <Avatar className="h-6 w-6 border border-sky-100">
-                    <AvatarFallback className="bg-[var(--color-hover)] text-[var(--color-blue)] text-[10px]"><UserRound size={13} /></AvatarFallback>
+                    <AvatarFallback className="bg-[var(--color-hover)] text-[var(--color-blue)] text-[11px]"><UserRound size={13} /></AvatarFallback>
                   </Avatar>
                   <span className="hidden sm:inline max-w-[160px] truncate text-[13px] font-medium text-[var(--color-text)]">{displayName}</span>
                   <ChevronDown size={14} className="text-slate-400" />

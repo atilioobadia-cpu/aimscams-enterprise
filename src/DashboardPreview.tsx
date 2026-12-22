@@ -539,7 +539,7 @@ export default function DashboardPreview() {
       </div>
       <section className="dashboard-home dashboard-page" aria-labelledby="dashboard-title">
         <Tabs value={view} onValueChange={(value) => setView(value as View)} className="dashboard-tabs-root">
-          <TabsList aria-label="Dashboard views" className="dashboard-tabs">
+          <TabsList aria-label="Dashboard views" className="page-tabs">
             <TabsTrigger value="Overview" className="dashboard-tab-trigger"><Activity size={15} aria-hidden="true" />Overview</TabsTrigger>
             <TabsTrigger value="Members" className="dashboard-tab-trigger"><Users size={15} aria-hidden="true" />Members</TabsTrigger>
             <TabsTrigger value="Loans" className="dashboard-tab-trigger"><Banknote size={15} aria-hidden="true" />Loans</TabsTrigger>
