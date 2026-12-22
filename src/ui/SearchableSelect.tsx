@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 export type SearchableOption = {
@@ -202,7 +202,7 @@ export function SearchableSelect({
                 fontSize: 'var(--font-size-small)',
                 background: index === highlightedIndex ? 'var(--color-hover)' : 'transparent',
                 color: option.value === value ? 'var(--color-blue)' : 'var(--color-text)',
-                fontWeight: option.value === value ? 500 : 400,
+                fontWeight: option.value === value ? 500 : 420,
               }}
               onMouseEnter={() => setHighlightedIndex(index)}
               onMouseDown={(e) => {

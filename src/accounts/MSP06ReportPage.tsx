@@ -91,7 +91,7 @@ export default function Msp06ReportPage() {
               lines.map((line, idx) => {
                 const isTotal = line.relatedParty === 'Total';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.relatedParty}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfLoans}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.loanAmountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>

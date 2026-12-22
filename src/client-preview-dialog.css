@@ -45,9 +45,9 @@
   transition: background-color 160ms ease;
 }
 .client-preview-header { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 4px 9px; background: var(--color-blue); color: var(--color-ink-on-blue); }
-.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: var(--color-blue); color: var(--color-ink-on-blue); font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+.client-preview-header h2 { order: 0; display: flex; flex: 0 1 auto; align-self: stretch; align-items: center; min-width: 0; margin: -4px 0 -4px -9px; padding: 0 14px; background: var(--color-blue); color: var(--color-ink-on-blue); font-size: 16px; font-weight: 420; overflow-wrap: anywhere; }
 .client-preview-header::after { order: 1; flex: 0 0 84px; width: 84px; height: 20px; margin-left: auto; content: ''; background: url('./assets/mfsl_logo_systm.png') center / contain no-repeat; }
-.client-preview-close { box-sizing: border-box; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.client-preview-close { box-sizing: border-box; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .client-preview-close { order: 2; }
 .client-preview-close:hover { background: transparent; color: #fff; }
 .client-preview-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -73,7 +73,7 @@
 .client-form-dialog .client-preview-fields :is(input, select):hover:not(:disabled) { border-color: var(--color-border-strong); }
 .client-form-dialog .client-preview-fields :is(input, select):focus:not(:disabled) { border-color: var(--color-blue); box-shadow: none; outline: 0; }
 .client-form-dialog .client-preview-fields .ui-popup-select-control:focus-within,
-.client-form-dialog .client-preview-fields .ui-popup-select-control.is-open,
+.client-form-dialog .client-preview-fields .ui-popup-select-control.is-open { border-color: var(--color-border-strong); box-shadow: none; }
 .client-form-dialog .client-preview-fields .ui-date-picker-trigger:focus-within { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent); }
 .client-preview-fields select:disabled { color: var(--color-text-dim); border-color: var(--color-border); }
 .client-preview-fields .ui-form-select-row { grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); }
@@ -83,7 +83,7 @@
 .client-form-dialog .client-preview-fields .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
 .client-form-dialog :is(input, button):focus-visible { outline-color: var(--color-focus); }
 .client-preview-actions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; margin: 0; padding: 4px 10px; border-top: 1px solid var(--color-blue-strong); background: var(--color-blue); }
-.client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: #fff; font-size: 10px; font-weight: 400; }
+.client-preview-actions::before { margin-right: auto; content: '© Alpha Integrated Management System'; color: #fff; font-size: 11px; font-weight: 420; }
 .client-preview-dialog button { box-sizing: border-box; min-height: 32px; }
 .client-preview-actions .ui-action-button { min-height: 32px; padding: 4px 9px; gap: 6px; font-size: 12px; }
 .client-preview-actions .ui-action-button-icon { display: inline-flex; }
@@ -356,7 +356,7 @@
   padding: 0 !important;
   background: transparent !important;
   color: #fff !important;
-  font-size: 17px !important;
+  font-size: 16px !important;
   font-weight: 600 !important;
 }
 .client-preview-header::after,
@@ -365,7 +365,7 @@
 .ui-modal-close {
   width: 32px !important; height: 32px !important; min-height: 32px !important;
   border-radius: 8px !important; color: #fff !important; background: rgba(255,255,255,.08) !important;
-  font-size: 22px !important;
+  font-size: 20px !important;
 }
 .client-preview-close:hover,
 .ui-modal-close:hover { background: rgba(255,255,255,.18) !important; color:#fff !important; }
@@ -375,7 +375,7 @@
 .client-registration-wizard .client-wizard-stepper { width:min(100%, 900px); }
 .group-registration-wizard .client-wizard-stepper { width:min(100%, 700px); }
 .group-registration-wizard .client-wizard-stepper { margin-bottom:18px; }
-.client-wizard-step { position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; gap:4px; min-width:0; min-height:40px !important; padding:0 2px !important; border:0 !important; border-radius:0 !important; background:#fff !important; color:#087bb5 !important; font-size:10px; line-height:1.2; text-align:center; cursor:pointer; box-shadow:none !important; }
+.client-wizard-step { position:relative; display:flex; flex:1 1 0; flex-direction:column; align-items:center; gap:4px; min-width:0; min-height:40px !important; padding:0 2px !important; border:0 !important; border-radius:0 !important; background:#fff !important; color:#087bb5 !important; font-size:11px; line-height:1.2; text-align:center; cursor:pointer; box-shadow:none !important; }
 .client-wizard-step::after { position:absolute; top:13px; left:calc(50% + 18px); width:calc(100% - 36px); height:2px; background:#b9d7ea; content:''; }
 .client-wizard-step:last-child::after { display:none; }
 .client-wizard-step-marker { z-index:1; display:grid; width:26px; height:26px; place-items:center; border:2px solid #087bb5; border-radius:50%; background:#e8f3fb; color:#087bb5; font-size:12px; font-weight:600; }
@@ -454,7 +454,7 @@
 .client-preview-steps button { min-height:36px !important; padding:0 14px !important; border-radius:999px !important; border:1px solid #d5dde5 !important; background:#f8fafc !important; color:#475569 !important; font-size:12px !important; font-weight:600 !important; }
 .client-preview-steps button[aria-current="step"] { background:#e8f3fb !important; border-color:#b9d7ea !important; color:#087bb5 !important; }
 .client-preview-steps button:disabled { opacity:.55 !important; }
-.client-preview-fields legend { padding-bottom:10px !important; margin-bottom:8px !important; color:#111827 !important; font-size:15px !important; font-weight:600 !important; border-bottom:1px solid #e5e7eb !important; }
+.client-preview-fields legend { padding-bottom:10px !important; margin-bottom:8px !important; color:#111827 !important; font-size:16px !important; font-weight:600 !important; border-bottom:1px solid #e5e7eb !important; }
 .ui-modal .resource-field { display:grid; gap:6px; }
 .ui-modal .resource-field label { font-size:13px; font-weight:500; color:#374151; }
 .ui-modal .resource-field input,

@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { findRoute } from './routing/routes';
@@ -10,6 +10,7 @@ import {
   type NavTarget,
 } from './routing/navigation';
 import { useAuth } from './session/AuthProvider';
+import ShellSidebarAccount from './ShellSidebarAccount';
 
 // One icon wrapper for every navigation level. Keeps a single icon set, viewBox,
 // stroke width and rendered size; no per-level overrides.
@@ -87,6 +88,19 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
 
   return (
     <aside ref={asideRef} className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
+      <button
+        type="button"
+        className="sidebar-collapse-inline"
+        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        aria-expanded={!collapsed}
+        aria-controls="shell-navigation"
+        title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        onClick={onToggle}
+      >
+        {collapsed
+          ? <ChevronRight size={15} aria-hidden="true" />
+          : <ChevronLeft size={15} aria-hidden="true" />}
+      </button>
       <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
         <ul>
           {navigation.map((item) => {
@@ -132,23 +146,8 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
         </ul>
       </nav>
       <div className="shell-sidebar-footer">
-        <button
-          type="button"
-          className="sidebar-collapse-inline"
-          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-          aria-expanded={!collapsed}
-          aria-controls="shell-navigation"
-          title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-          onClick={onToggle}
-        >
-          {collapsed
-            ? <ChevronRight size={16} aria-hidden="true" />
-            : <ChevronLeft size={16} aria-hidden="true" />}
-          {!collapsed && <span>Collapse</span>}
-        </button>
+        <ShellSidebarAccount collapsed={collapsed} />
       </div>
     </aside>
   );
 }
-
-

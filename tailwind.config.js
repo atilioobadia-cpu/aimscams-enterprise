@@ -59,10 +59,38 @@ export default {
   		},
   		fontFamily: {
   			sans: [
-  				'Roboto',
+				'Inter Variable',
+				'InterVariable',
+				'Inter',
   				'sans-serif'
   			]
   		},
+		fontSize: {
+			'2xs': ['12px', { lineHeight: '1.25' }],
+			xs: ['12px', { lineHeight: '1.25' }],
+			sm: ['13px', { lineHeight: '1.4' }],
+			base: ['14px', { lineHeight: '1.5' }],
+			lg: ['16px', { lineHeight: '1.4' }],
+			xl: ['18px', { lineHeight: '1.35' }],
+			'2xl': ['20px', { lineHeight: '1.3' }],
+			'3xl': ['24px', { lineHeight: '1.25' }],
+			'4xl': ['26px', { lineHeight: '1.2' }],
+			'5xl': ['28px', { lineHeight: '1.2' }],
+			'6xl': ['32px', { lineHeight: '1.15' }],
+			'7xl': ['40px', { lineHeight: '1.4' }],
+			'8xl': ['44px', { lineHeight: '1.4' }],
+			'9xl': ['48px', { lineHeight: '1.3' }],
+			'10xl': ['52px', { lineHeight: '1.3' }],
+			'11xl': ['56px', { lineHeight: '1.3' }],
+			'12xl': ['64px', { lineHeight: '1.3' }]
+		},
+		fontWeight: {
+			normal: '420',
+			medium: '500',
+			semibold: '600',
+			bold: '700',
+			extrabold: '800'
+		},
   		keyframes: {
   			'accordion-down': {
   				from: {

@@ -102,7 +102,7 @@ export default function Msp09ReportPage() {
                 const isSection = line.itemName.startsWith('A:') || line.itemName.startsWith('B:') || line.itemName.startsWith('C:') || line.itemName.startsWith('D:') || line.itemName.startsWith('E:');
                 const isTotal = line.itemName.startsWith('Total');
                 return (
-                  <tr key={idx} style={{ backgroundColor: isSection || isTotal ? '#e8e8e8' : 'transparent', fontWeight: isSection || isTotal ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isSection || isTotal ? '#e8e8e8' : 'transparent', fontWeight: isSection || isTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.amountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>

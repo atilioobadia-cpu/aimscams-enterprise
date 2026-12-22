@@ -30,7 +30,7 @@
 
 .ui-state strong {
   color: var(--color-text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -267,8 +267,8 @@
   padding: 0 14px;
   background: var(--modal-title-bg);
   color: var(--color-ink-on-blue);
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 16px;
+  font-weight: 420;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -403,14 +403,6 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 .ui-modal .resource-field label { transition: color 140ms ease; }
 .ui-modal .resource-field:focus-within label { color: var(--color-blue); }
 
-.ui-modal-footer::before {
-  margin-right: auto;
-  content: '© Alpha Integrated Management System';
-  color: var(--color-text-muted);
-  font-size: 10px;
-  font-weight: 400;
-}
-
 .ui-modal-footer {
   display: flex;
   flex: 0 0 auto;
@@ -445,7 +437,7 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 .ui-modal.is-busy .ui-modal-body { opacity: .72; }
 .ui-modal-variant-blocking .ui-modal-close { visibility: hidden; }
 .ui-modal-footer-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
-.ui-modal-copyright { color: var(--color-text-muted); font-size: 10px; white-space: nowrap; }
+.ui-modal-copyright { color: var(--color-text-muted); font-size: 11px; white-space: nowrap; }
 @media (max-width: 640px) {
   .ui-modal-backdrop { padding: 12px; }
   .ui-modal, .ui-modal-size-sm, .ui-modal-size-md, .ui-modal-size-lg, .ui-modal-size-xl, .ui-modal-size-full { width: 100%; max-height: calc(100dvh - 24px); }
@@ -638,7 +630,7 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 .grid-toolbar h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -681,8 +673,8 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
   border-bottom: 1px solid var(--color-border-strong);
   background: var(--color-surface-3);
   color: var(--color-text);
-  font-size: var(--font-size-base);
-  font-weight: 500;
+  font-size: var(--table-header-size);
+  font-weight: var(--table-header-weight);
   white-space: nowrap;
 }
 
@@ -723,7 +715,7 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 
 .grid-empty strong {
   color: var(--color-text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -767,11 +759,11 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 .ui-popup-select-label { color: var(--color-text-muted); font-size: var(--font-size-small); }
 .required-marker { color: var(--color-danger); }
 .ui-popup-select-control { position: relative; display: flex; min-width: 0; height: var(--control-height); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-surface); transition: border-color 120ms ease, box-shadow 120ms ease; }
-.ui-popup-select-control:focus-within, .ui-popup-select-control.is-open { border-color: var(--color-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-blue) 22%, transparent); }
+.ui-popup-select-control:focus-within, .ui-popup-select-control.is-open { border-color: #cbd0d5; box-shadow: none; }
 .ui-popup-select-control.is-open { z-index: 20; }
 .ui-popup-select .ui-popup-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-width: 0; height: 100%; padding: 0 var(--space-2); border: 0; border-radius: 0; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; }
-.ui-popup-select .ui-popup-select-trigger:hover:not(:disabled) { background: var(--color-hover); }
-.ui-popup-select-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.ui-popup-select .ui-popup-select-trigger:hover:not(:disabled) { background: #f0f1f2; }
+.ui-popup-select-trigger:focus-visible { outline: 2px solid #8c959d; outline-offset: 1px; }
 .ui-popup-select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-popup-select-trigger > svg { flex: 0 0 auto; color: var(--color-text-muted); transition: transform 120ms ease; }
 .ui-popup-select-control.is-open .ui-popup-select-trigger > svg { transform: rotate(180deg); }
@@ -779,16 +771,15 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 .ui-popup-select-menu[data-placement="top"] { top: auto; bottom: calc(100% + 5px); }
 .ui-popup-select-menu.is-floating { position: fixed; z-index: 1000; bottom: auto; }
 .ui-popup-select-option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 34px; padding: 0 var(--space-2); border-radius: var(--radius); color: var(--color-text-muted); cursor: pointer; }
-.ui-popup-select-option:hover, .ui-popup-select-option[aria-selected="true"] { background: var(--color-blue-panel); color: var(--color-text); }
-.ui-popup-select-option:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; background: var(--color-blue-panel); color: var(--color-text); }
-.ui-popup-select-option[aria-selected="true"] { box-shadow: inset 2px 0 var(--color-blue); }
+.ui-popup-select-option:hover, .ui-popup-select-option[aria-selected="true"] { background: #f0f1f2; color: #303840; box-shadow: none; }
+.ui-popup-select-option:focus-visible { outline: 2px solid #a6adb4; outline-offset: -2px; background: #f0f1f2; color: #303840; }
 .ui-popup-select-check { color: var(--color-blue); }
 .ui-popup-select-trigger:disabled { cursor: not-allowed; opacity: 0.62; }
 .ui-form-select-row { display: grid; grid-template-columns: minmax(110px, 0.7fr) minmax(0, 1fr); align-items: center; gap: var(--space-2); min-width: 0; color: var(--color-text-muted); }
 .ui-form-select-row > .ui-popup-select { min-width: 0; }
 .ui-form-select-row .ui-popup-select-control { width: 100%; }
 .ui-page-size .ui-page-size-select { flex: 0 0 136px; width: 136px; }
-.ui-page-size-select .ui-popup-select-control { border: 1px solid #555; background: var(--color-surface-3); }
+.ui-page-size-select .ui-popup-select-control { border: 1px solid var(--color-border-strong); background: var(--color-surface); }
 .ui-page-size-select .ui-popup-select-menu { min-width: 150px; }
 
 /* Shared, accessible column visibility controls across every register. */
@@ -980,7 +971,7 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 @media (max-width: 640px) {
   .ui-modal-header h2 {
     padding: 0 12px;
-    font-size: 15px;
+    font-size: 16px;
   }
   .resource-form,
   .resource-details {
@@ -1238,10 +1229,10 @@ textarea.input { height: auto; min-height: 72px; }
   font-size: var(--font-size-small) !important;
   box-shadow: none !important;
 }
-.ui-popup-select-control:hover:not(:disabled), .ui-date-picker-trigger:hover:not(:disabled),
-.input:hover:not(:disabled) { border-color: var(--color-blue) !important; }
-.ui-popup-select-control:focus-visible, .ui-date-picker-trigger:focus-visible,
-.input:focus-visible { outline: 2px solid var(--color-focus) !important; outline-offset: 1px !important; border-color: var(--color-focus) !important; }
+.ui-popup-select-control:hover:not(:disabled), .ui-popup-select-control:focus-within,
+.ui-popup-select-control.is-open { border-color: #cbd0d5 !important; box-shadow: none !important; }
+.ui-date-picker-trigger:hover:not(:disabled), .input:hover:not(:disabled) { border-color: var(--color-blue) !important; }
+.ui-date-picker-trigger:focus-visible, .input:focus-visible { outline: 2px solid var(--color-focus) !important; outline-offset: 1px !important; border-color: var(--color-focus) !important; }
 
 .ui-filter-bar { gap: 8px 12px !important; align-items: end !important; }
 .ui-filter-bar .ui-field label, .ui-filter-bar label { font-size: var(--font-size-small); color: var(--color-text); }
@@ -1266,7 +1257,7 @@ textarea.input { height: auto; min-height: 72px; }
 .ui-page-size-select .ui-popup-select-control { min-height: 30px !important; height: 30px !important; }
 /* Phase 5: dialog shell alignment */
 .ui-modal-backdrop { background: rgb(15 23 42 / 45%) !important; backdrop-filter: blur(2px); }
-.ui-modal-close { color: #fff !important; background: transparent !important; border: 0 !important; font-size: 22px !important; line-height: 1 !important; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ui-modal-close { color: #fff !important; background: transparent !important; border: 0 !important; font-size: 20px !important; line-height: 1 !important; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .ui-modal-close:hover { opacity: 0.85; }
 
 /* Phase 4 shared table contract. Keep route tables visually consistent without

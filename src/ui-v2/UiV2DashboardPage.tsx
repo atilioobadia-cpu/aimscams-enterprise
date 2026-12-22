@@ -68,7 +68,7 @@ export default function UiV2DashboardPage() {
       <div className="mx-auto max-w-[1600px] space-y-4 p-4 sm:p-5" style={{ fontFamily: 'Roboto, sans-serif' }}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-slate-900">Dashboard</h1>
+            <h1 className="text-[20px] font-semibold tracking-tight text-slate-900">Dashboard</h1>
             <p className="mt-1 text-[13px] text-slate-500">Monitor members, loans, and financial activity.</p>
           </div>
           <div className="flex items-center gap-3">
@@ -97,7 +97,7 @@ export default function UiV2DashboardPage() {
                   <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-md border', card.tone)}><card.icon size={16} /></div>
                   <div className="min-w-0">
                     <p className="text-[12px] leading-4 text-slate-500">{card.label}</p>
-                    <p className="mt-1 text-[22px] font-semibold leading-7 tracking-tight text-slate-900 tabular-nums">{value}</p>
+                    <p className="mt-1 text-[20px] font-semibold leading-7 tracking-tight text-slate-900 tabular-nums">{value}</p>
                   </div>
                 </CardContent>
               </Card>

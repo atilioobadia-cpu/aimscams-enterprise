@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -198,7 +198,7 @@ export default function AccrualSettingsPage() {
           <button type="button" onClick={runAccrual} disabled={running}>{running ? 'Running...' : 'Run accrual'}</button>
         </div>
         {runResult && (
-          <pre style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}>{JSON.stringify(runResult, null, 2)}</pre>
+          <pre style={{ marginTop: '0.5rem', fontSize: '14px' }}>{JSON.stringify(runResult, null, 2)}</pre>
         )}
       </div>
 

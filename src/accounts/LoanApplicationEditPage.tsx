@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet } from '../api/client';
 import { Pencil, Download } from 'lucide-react';
@@ -448,7 +448,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   }}>
                     {done ? '\u2713' : i + 1}
                   </div>
-                  <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: viewed ? 700 : 400, color: viewed ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
+                  <div style={{ marginTop: '6px', fontSize: 'var(--font-size-small)', textAlign: 'center', fontWeight: viewed ? 700 : 420, color: viewed ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
                     {s}
                   </div>
                 </button>
@@ -521,7 +521,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   return (
                     <tr key={s}>
                       <td>{i + 1}. {s}</td>
-                      <td style={{ color: done ? '#16a34a' : current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)', fontWeight: done || current ? 700 : 400 }}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
+                      <td style={{ color: done ? '#16a34a' : current ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)', fontWeight: done || current ? 700 : 420 }}>{done ? 'Approved' : current ? 'Current step' : 'Pending'}</td>
                       <td>{current || done ? (data.stageAssigneeName || data.loanOfficerName || 'N/A') : 'N/A'}</td>
                       <td>
                         {current && data.status.trim().toUpperCase() === 'PENDING' ? (

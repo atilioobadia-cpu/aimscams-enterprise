@@ -108,7 +108,7 @@ export default function Msp05ReportPage() {
                 const isGrandTotal = line.isGrandTotal;
                 const isBold = isSubTotal || isGrandTotal;
                 return (
-                  <tr key={idx} style={{ backgroundColor: isBold ? '#e8e8e8' : 'transparent', fontWeight: isBold ? 700 : 400 }}>
+                  <tr key={idx} style={{ backgroundColor: isBold ? '#e8e8e8' : 'transparent', fontWeight: isBold ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{isSubTotal ? line.sector + ' Sub Total' : line.sector}</td>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.subSector}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.femaleCount}</td>

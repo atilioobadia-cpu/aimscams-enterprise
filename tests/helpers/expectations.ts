@@ -30,9 +30,9 @@ export const routeExpectations: readonly RouteExpectation[] = [
   { path: '/reports/client', title: 'Client reports', permission: 'reports.view' },
   { path: '/reports/msp', title: 'MSP reports', permission: 'reports.view' },
   { path: '/reports/statement', title: 'Statement reports', permission: 'reports.view' },
-  { path: '/import/member', title: 'Member import', permission: 'imports.view' },
-  { path: '/import/account', title: 'Account import', permission: 'imports.view' },
-  { path: '/import/transaction', title: 'Transaction import', permission: 'imports.view' },
+  { path: '/import/member', title: 'Member Import', permission: 'imports.view' },
+  { path: '/import/account', title: 'Account Import', permission: 'imports.view' },
+  { path: '/import/transaction', title: 'Transaction Import', permission: 'imports.view' },
   { path: '/core/wba/business-account', title: 'Business account', permission: null },
   { path: '/settings/account', title: 'General', permission: 'settings.organisation.view' },
   { path: '/settings/accounting-settings', title: 'Accounting', permission: 'settings.accounting.view' },
@@ -96,13 +96,13 @@ export type ChildRouteExpectation = {
   title: string;
   level?: number;
   section: string;
-  sectionRole?: 'dialog' | 'group' | 'list' | 'region';
+  sectionRole?: 'dialog' | 'group' | 'list' | 'navigation' | 'region';
 };
 
 /** The nine registered child screens that are intentionally absent from the sidebar. */
 export const childRouteExpectations: readonly ChildRouteExpectation[] = [
-  { path: '/settings/branch/add', title: 'Add branch', level: 2, sectionRole: 'list', section: 'Branch steps' },
-  { path: '/settings/branch/edit/branch-1', title: 'Synthetic branch', level: 2, sectionRole: 'list', section: 'Branch steps' },
+  { path: '/settings/branch/add', title: 'Add branch', level: 2, sectionRole: 'navigation', section: 'Wizard steps' },
+  { path: '/settings/branch/edit/branch-1', title: 'Synthetic branch', level: 2, sectionRole: 'navigation', section: 'Wizard steps' },
   { path: '/account/loan/loan-1', title: 'LN-001', level: 2, sectionRole: 'dialog', section: 'Loan details' },
   { path: '/account/loan/edit/loan-1', title: 'Loan state', sectionRole: 'region', section: 'Edit loan' },
   { path: '/account/loan-application/edit/application-1', title: 'Edit loan application', level: 2, sectionRole: 'dialog', section: 'Edit loan application' },
@@ -135,9 +135,9 @@ export const workspaceExpectations: readonly WorkspaceExpectation[] = [
   { path: '/reports/client', title: 'Client reports' },
   { path: '/reports/msp', title: 'MSP reports' },
   { path: '/reports/statement', title: 'Statement reports' },
-  { path: '/import/member', title: 'Member import' },
-  { path: '/import/account', title: 'Account import' },
-  { path: '/import/transaction', title: 'Transaction import' },
+  { path: '/import/member', title: 'Member Import' },
+  { path: '/import/account', title: 'Account Import' },
+  { path: '/import/transaction', title: 'Transaction Import' },
   { path: '/core/wba/business-account', title: 'Business account' },
   { path: '/transaction/teller-transaction', title: 'Teller transactions' },
   { path: '/transaction/online-transaction', title: 'Online transactions' },

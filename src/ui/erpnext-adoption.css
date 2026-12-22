@@ -1,0 +1,1296 @@
+/* Shared Frappe-inspired density and interaction styling for AIMSCAMS.
+   Product colors, 32px controls, and route semantics remain AIMSCAMS-owned. */
+
+:where(.ui-action-button, .button-primary, .button-secondary, .panel-action, .client-create-action) {
+  min-height: var(--button-height) !important;
+  height: var(--button-height) !important;
+  padding-inline: var(--space-3) !important;
+  border-radius: 4px !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+
+:where(.ui-action-button, .button-primary, .button-secondary, .panel-action, .client-create-action) svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  stroke-width: 1.8;
+}
+
+:where(.resource-field, .resource-form, .ui-form-select-row) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-input);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+  box-shadow: none;
+}
+
+:where(.resource-field, .resource-form, .ui-form-select-row) :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+  min-height: var(--control-height);
+  height: var(--control-height);
+}
+
+:where(.resource-field, .resource-form, .ui-form-select-row) textarea {
+  min-height: 72px;
+  padding-block: var(--space-2);
+}
+
+:where(.resource-field, .resource-form, .ui-form-select-row) :is(input, select, textarea):focus-visible {
+  border-color: var(--color-focus);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+:where(.resource-field, .resource-form, .ui-form-select-row) :is(input, select, textarea):disabled {
+  background: var(--color-surface-3);
+  color: var(--color-text-dim);
+  cursor: not-allowed;
+}
+
+.resource-form {
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+.resource-field { gap: var(--space-1); }
+
+.resource-field > label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
+}
+
+.resource-field input[type="checkbox"],
+.resource-field input[type="radio"] {
+  accent-color: var(--color-blue);
+}
+
+:where(.ui-search-input, .ui-popup-select-control, .ui-date-picker-trigger) {
+  border-radius: 4px !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+}
+
+.ui-popup-select-control {
+  border-color: var(--color-border-strong) !important;
+  background: var(--color-input) !important;
+  box-shadow: none !important;
+}
+
+.ui-popup-select-control:focus-within,
+.ui-popup-select-control.is-open {
+  border-color: #cbd0d5 !important;
+  box-shadow: none !important;
+}
+
+.ui-popup-select-menu {
+  gap: 2px !important;
+  padding: var(--space-1) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+  box-shadow: var(--shadow-menu) !important;
+}
+
+.ui-popup-select-option {
+  min-height: 32px !important;
+  padding-inline: var(--space-2) !important;
+  border-radius: 4px !important;
+  font-size: var(--font-size-sm);
+}
+
+.ui-popup-select-option:hover,
+.ui-popup-select-option[aria-selected="true"],
+.ui-popup-select-option:focus-visible {
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.ui-popup-select-option[aria-selected="true"] { box-shadow: inset 2px 0 var(--color-blue) !important; }
+
+:where(.ui-filter-bar, .accounts-list-filters, .clients-filters, .branch-list-filters,
+  .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) {
+  gap: var(--space-2) var(--space-3) !important;
+}
+
+.ui-filter-bar {
+  padding: var(--space-2) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+}
+
+.ui-filter-bar .grid-filters {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(150px, 1fr));
+  gap: var(--space-2) var(--space-3) !important;
+  align-items: end !important;
+}
+
+.ui-filter-bar .ui-field { display: grid; gap: var(--space-1); }
+.ui-filter-bar .ui-search-input { width: 100%; }
+
+:where(.ui-filter-bar, .accounts-list-filters, .clients-filters, .branch-list-filters,
+  .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) :is(label, .filter-label, .accounts-filter-label, .clients-filter-label) {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+:where(.data-grid, .branch-table, .loan-applications-table, .report-table, .msp-table,
+  .accounting-table, .accounts-table, .table-scroll table) {
+  border-collapse: collapse;
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
+}
+
+:where(.data-grid, .branch-table, .loan-applications-table, .report-table, .msp-table,
+  .accounting-table, .accounts-table, .table-scroll table) thead th {
+  height: var(--grid-header-height) !important;
+  padding-inline: var(--space-3) !important;
+  border-top: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--color-border-strong) !important;
+  border-left: 0 !important;
+  background: var(--color-surface-3) !important;
+  color: var(--color-text) !important;
+  font-size: var(--table-header-size) !important;
+  font-weight: var(--font-weight-semibold) !important;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+:where(.data-grid, .branch-table, .loan-applications-table, .report-table, .msp-table,
+  .accounting-table, .accounts-table, .table-scroll table) tbody td {
+  min-height: var(--grid-row-height);
+  height: var(--grid-row-height);
+  padding-inline: var(--space-3) !important;
+  border-top: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-left: 0 !important;
+  background: var(--color-surface);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+:where(.data-grid, .branch-table, .loan-applications-table, .report-table, .msp-table,
+  .accounting-table, .accounts-table, .table-scroll table) tbody tr:hover td {
+  background: var(--color-hover) !important;
+}
+
+:where(.data-grid, .branch-table, .loan-applications-table, .report-table, .msp-table,
+  .accounting-table, .accounts-table) :is(.ui-numeric, .ui-numeric-cell, .is-numeric) {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+:where(.grid-wrap, .table-scroll, .report-table-wrap, .loan-applications-table-wrap, .table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  background: var(--color-surface);
+}
+
+:where(.ui-modal, dialog[open]:not(.operation-progress-dialog)) {
+  color: var(--color-text);
+  font-family: var(--font-family);
+}
+
+.ui-modal-header,
+.ui-modal-footer {
+  gap: var(--space-2);
+}
+
+.ui-modal-body { padding: var(--space-4); }
+
+.ui-modal-footer {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-3);
+}
+
+.ui-modal-footer :where(.button-primary, .button-secondary, .ui-action-button) svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 900px) {
+  .ui-filter-bar .grid-filters { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .ui-filter-bar .grid-filters { grid-template-columns: minmax(0, 1fr); }
+  .ui-filter-bar .ui-filter-actions { width: 100%; margin-left: 0; }
+  .resource-form { grid-template-columns: minmax(0, 1fr); }
+  :where(.grid-wrap, .table-scroll, .report-table-wrap, .loan-applications-table-wrap, .table-wrap) > table {
+    min-width: 680px;
+  }
+}
+
+/* Legacy list rules give cells a full one-pixel box. Override them at the
+   application level so registers and report tables use Frappe-like row lines. */
+#root .shell-main :is(.data-grid, .branch-table, .loan-applications-table, .report-table,
+  .msp-table, .accounting-table, .accounts-table, .table-scroll table,
+  .dashboard-data-table, .provisioning-rules-table, .reconciliation-lines-table,
+  .transaction-detail-table) thead th {
+  border-top: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--color-border-strong) !important;
+  border-left: 0 !important;
+}
+
+#root .shell-main :is(.data-grid, .branch-table, .loan-applications-table, .report-table,
+  .msp-table, .accounting-table, .accounts-table, .table-scroll table,
+  .dashboard-data-table, .provisioning-rules-table, .reconciliation-lines-table,
+  .transaction-detail-table) tbody td {
+  border-top: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-left: 0 !important;
+}
+
+#root .shell-main :is(.data-grid, .branch-table, .loan-applications-table, .report-table,
+  .msp-table, .accounting-table, .accounts-table, .table-scroll table,
+  .dashboard-data-table, .provisioning-rules-table, .reconciliation-lines-table,
+  .transaction-detail-table) tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-popup-select-control,
+  .ui-popup-select-trigger,
+  .ui-popup-select-trigger > svg { transition: none !important; }
+}
+
+/* Radix tabs share Frappe's underline navigation unless explicitly marked as
+   a local dashboard segment. */
+#root .shell-main [role="tablist"]:not(.dashboard-tabs) {
+  display: flex !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: var(--space-2) !important;
+  height: auto !important;
+  min-height: 36px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+#root .shell-main [role="tablist"]:not(.dashboard-tabs) > [role="tab"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: var(--space-2);
+  min-height: 36px !important;
+  padding: 0 var(--space-3) !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main [role="tablist"]:not(.dashboard-tabs) > [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--color-blue) !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: var(--font-weight-semibold) !important;
+}
+
+#root .shell-main [role="tablist"].dashboard-tabs {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 2px !important;
+  height: auto !important;
+  min-height: 38px;
+  max-width: 100%;
+  padding: 3px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface-3) !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main [role="tablist"].dashboard-tabs > [role="tab"] {
+  min-height: 32px !important;
+  padding: 0 var(--space-3) !important;
+  border: 1px solid transparent !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main [role="tablist"].dashboard-tabs > [role="tab"][aria-selected="true"] {
+  border-color: var(--color-border) !important;
+  background: var(--color-surface) !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: var(--font-weight-semibold) !important;
+  box-shadow: none !important;
+}
+
+/* Filter fields stay in three columns on wide pages, then reflow predictably. */
+#root .shell-main :is(.accounts-compact-filters, .accounts-list-filters, .clients-filters,
+  .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters,
+  .active-campaign-filters) {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: var(--space-2) var(--space-3) !important;
+  align-items: end !important;
+  padding: var(--space-3) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+}
+
+/* Client filters keep their compact label/control pairs together and leave
+   the reset and column actions directly below the fields. */
+#root .shell-main .clients-panel > .clients-filters {
+  grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr) minmax(180px, 1fr) !important;
+  max-width: 960px;
+  gap: var(--space-2) var(--space-3) !important;
+}
+
+#root .shell-main .clients-panel > .clients-filters :is(.clients-filter-search, .ui-popup-select) {
+  min-width: 0;
+  width: 100%;
+}
+
+#root .shell-main .clients-panel > .clients-filters .ui-popup-select-control {
+  width: 100% !important;
+}
+
+#root .shell-main .clients-panel > .clients-filters .clients-filter-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-top: 0;
+}
+
+/* The client register has legacy cell borders. Keep the Frappe-like open grid
+   consistent with every other register by retaining only horizontal row lines. */
+#root .shell-main .clients-panel .data-grid :is(th, td) {
+  border-inline: 0 !important;
+}
+
+#root .shell-main .clients-panel .data-grid thead th {
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--color-border-strong) !important;
+}
+
+#root .shell-main .clients-panel .data-grid tbody td {
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+#root .shell-main .clients-panel .data-grid tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+#root .shell-main :is(.accounts-compact-filters, .accounts-list-filters, .clients-filters,
+  .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters,
+  .active-campaign-filters) :is(input, select, .ui-popup-select-control, .ui-date-picker-trigger) {
+  min-width: 0 !important;
+  width: 100%;
+  height: var(--control-height) !important;
+  min-height: var(--control-height) !important;
+  border-radius: 4px !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+}
+
+@media (max-width: 900px) {
+  #root .shell-main :is(.accounts-compact-filters, .accounts-list-filters, .clients-filters,
+    .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters,
+    .active-campaign-filters) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  #root .shell-main [role="tablist"].dashboard-tabs { display: flex !important; width: 100%; }
+  #root .shell-main [role="tablist"].dashboard-tabs > [role="tab"] { flex: 1 1 0; }
+  #root .shell-main :is(.accounts-compact-filters, .accounts-list-filters, .clients-filters,
+    .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters,
+    .active-campaign-filters) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #root .shell-main .clients-panel > .clients-filters { max-width: none; }
+}
+
+/* Persistent account control at the bottom of the navigation sidebar. */
+.shell-sidebar-account {
+  min-width: 0;
+  padding: 2px 0 8px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 8px;
+}
+
+.shell-sidebar-footer {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+
+.shell-sidebar-profile-trigger,
+.shell-sidebar-sign-in {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 9px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 42px !important;
+  height: 42px !important;
+  padding: 0 8px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  text-align: left !important;
+  text-decoration: none !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.shell-sidebar-profile-trigger:hover,
+.shell-sidebar-sign-in:hover {
+  border-color: var(--color-border) !important;
+  background: var(--color-hover) !important;
+  color: var(--color-text) !important;
+}
+
+.shell-sidebar-profile-trigger:focus-visible,
+.shell-sidebar-sign-in:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px !important;
+}
+
+.shell-sidebar-profile-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+
+.shell-sidebar-avatar-image {
+  width: 30px !important;
+  height: 30px !important;
+  border: 0 !important;
+}
+
+.shell-sidebar-profile-status {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--color-surface);
+  border-radius: 50%;
+  background: #2dbd79;
+}
+
+.shell-sidebar-profile-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-sidebar-profile-open {
+  flex: 0 0 auto;
+  color: var(--color-blue) !important;
+}
+
+.shell-sidebar-account.is-collapsed .shell-sidebar-profile-trigger,
+.shell-sidebar-account.is-collapsed .shell-sidebar-sign-in {
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+.shell-sidebar-account.is-collapsed .shell-sidebar-profile-avatar { flex-basis: 34px; }
+.shell-sidebar-session-status { display: block; padding: 8px 4px; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+
+.shell-sidebar-profile-menu {
+  z-index: 70 !important;
+  width: 256px !important;
+  padding: 4px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: var(--shadow-menu) !important;
+  font-family: var(--font-family) !important;
+}
+
+.shell-sidebar-profile-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 7px 9px;
+  border-radius: 4px;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.shell-sidebar-profile-menu [role="menuitem"]:focus,
+.shell-sidebar-profile-menu [role="menuitem"]:hover {
+  background: var(--color-hover) !important;
+  color: var(--color-blue-strong) !important;
+}
+
+.shell-sidebar-profile-menu [role="separator"] { height: 1px; margin: 4px 0; background: var(--color-border); }
+.shell-sidebar-profile-menu .shell-profile-menu-contact { display: grid; gap: 8px; padding: 9px; font-weight: var(--font-weight-normal); }
+.shell-sidebar-profile-menu .shell-profile-menu-contact > span { display: flex; align-items: center; gap: 9px; color: var(--color-text-muted); font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.shell-profile-signout-error { padding: 7px 9px; color: var(--color-danger); font-size: var(--font-size-xs); }
+
+@media (max-width: 900px) {
+  .shell-sidebar.is-collapsed .shell-sidebar-account { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-sidebar-profile-trigger,
+  .shell-sidebar-sign-in { transition: none !important; }
+}
+
+/* Shared CAMS form dialog treatment, using Frappe's plain white form surface. */
+body .ui-modal:has(form) {
+  overflow: hidden !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: var(--shadow-floating) !important;
+}
+
+body .ui-modal:has(form) > .ui-modal-header,
+dialog.client-preview-dialog.client-form-dialog > .client-preview-header,
+dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--space-3) !important;
+  min-height: 48px !important;
+  height: 48px !important;
+  margin: 0 !important;
+  padding: 0 var(--space-4) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
+}
+
+body .ui-modal:has(form) > .ui-modal-header h2,
+dialog.client-preview-dialog.client-form-dialog > .client-preview-header h2,
+dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-header h2 {
+  display: block !important;
+  flex: 0 1 auto !important;
+  align-self: center !important;
+  max-width: min(65%, 560px) !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-lg) !important;
+  font-weight: var(--font-weight-semibold) !important;
+  line-height: 1.25 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body .ui-modal:has(form) > .ui-modal-header::after,
+dialog.client-preview-dialog.client-form-dialog > .client-preview-header::after,
+dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-header::after {
+  flex-basis: 96px !important;
+  width: 96px !important;
+  height: 24px !important;
+  background-position: center !important;
+  background-size: contain !important;
+  filter: brightness(0) saturate(100%) invert(37%) sepia(94%) saturate(1061%) hue-rotate(163deg) brightness(88%) contrast(94%) !important;
+}
+
+body .ui-modal:has(form) .ui-modal-close,
+dialog.client-preview-dialog.client-form-dialog .client-preview-close,
+dialog.client-preview-dialog:has(.client-preview-fields) .client-preview-close {
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 22%, white) !important;
+  border-radius: 4px !important;
+  background: color-mix(in srgb, var(--color-danger) 7%, white) !important;
+  color: var(--color-danger) !important;
+  font-size: 20px !important;
+}
+
+body .ui-modal:has(form) .ui-modal-close:hover:not(:disabled),
+dialog.client-preview-dialog.client-form-dialog .client-preview-close:hover,
+dialog.client-preview-dialog:has(.client-preview-fields) .client-preview-close:hover {
+  border-color: var(--color-danger) !important;
+  background: color-mix(in srgb, var(--color-danger) 13%, white) !important;
+  color: var(--color-danger) !important;
+}
+
+body .ui-modal:has(form) > .ui-modal-body,
+dialog.client-preview-dialog.client-form-dialog > .client-preview-body,
+dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-body {
+  background: var(--color-surface) !important;
+}
+
+body .ui-modal:has(form) > .ui-modal-footer,
+dialog.client-preview-dialog.client-form-dialog > .client-preview-actions,
+dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-actions {
+  min-height: 52px !important;
+  height: auto !important;
+  border-top: 1px solid var(--color-border) !important;
+  background: var(--color-surface) !important;
+  box-shadow: none !important;
+}
+
+body .ui-modal:has(form) > .ui-modal-footer .ui-modal-copyright,
+dialog.client-preview-dialog.client-form-dialog > .client-preview-actions::before,
+dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-actions::before {
+  color: var(--color-text-muted) !important;
+}
+
+/* Field labels sit above controls. Remove the legacy shaded cells and row rules. */
+body .ui-modal:has(form) .resource-form {
+  align-items: start !important;
+  gap: var(--space-3) var(--space-4) !important;
+}
+
+body .ui-modal:has(form) .resource-form > .resource-field,
+body .ui-modal:has(form) .savings-account-form > .resource-field {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: var(--space-1) !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body .ui-modal:has(form) .resource-form > .resource-field > span {
+  display: block !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  line-height: 1.35 !important;
+}
+
+/* Keep labels consistent in every shared modal form, including settings and
+   product forms that do not use ResourceWorkspace's field wrapper. */
+body .ui-modal:has(form) form label:not(:has(input[type="checkbox"], input[type="radio"])),
+body .ui-modal:has(form) form :is(.branch-field, .product-form-field, .provisioning-form-field) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: var(--space-1) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+body .ui-modal:has(form) form label:not(:has(input[type="checkbox"], input[type="radio"])) > :is(span, strong),
+body .ui-modal:has(form) form :is(.branch-field, .product-form-field, .provisioning-form-field) > label {
+  color: var(--color-text) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  line-height: 1.35 !important;
+}
+
+body .ui-modal:has(form) form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: var(--control-height) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: 4px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
+  font-family: var(--font-family) !important;
+  font-size: var(--font-size-sm) !important;
+}
+
+body .ui-modal:has(form) .resource-form > .resource-field > :not(span),
+body .ui-modal:has(form) .resource-form > .resource-field .ui-popup-select,
+body .ui-modal:has(form) .resource-form > .resource-field .ui-popup-select-control {
+  align-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+body .ui-modal:has(form) .resource-form > .resource-field :is(input:not([type="checkbox"]):not([type="radio"]), select, .ui-popup-select-control, .ui-date-picker-trigger) {
+  min-height: var(--control-height) !important;
+  height: var(--control-height) !important;
+  padding: 0 var(--space-2) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: 4px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
+  font-size: var(--font-size-sm) !important;
+}
+
+body .ui-modal:has(form) .resource-form > .resource-field :is(input, select, textarea):focus-visible,
+body .ui-modal:has(form) .resource-form > .resource-field .ui-popup-select-control:focus-within {
+  border-color: var(--color-focus) !important;
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 1px !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  justify-content: stretch !important;
+  align-items: start !important;
+  gap: var(--space-3) var(--space-4) !important;
+  background: var(--color-surface) !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields > :is(label, .ui-form-select-row, .client-preview-phone-field),
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields > .client-preview-field {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: var(--space-1) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-text) !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields :is(.client-preview-field-label, .ui-form-select-label) {
+  display: block !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: var(--font-size-sm) !important;
+  font-weight: var(--font-weight-medium) !important;
+  line-height: 1.35 !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .ui-popup-select-control, .ui-date-picker-trigger) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: var(--control-height) !important;
+  height: var(--control-height) !important;
+  margin: 0 !important;
+  padding: 0 var(--space-2) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: 4px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
+  font-size: var(--font-size-sm) !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields .client-preview-phone-controls {
+  display: grid !important;
+  grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr) !important;
+  width: 100% !important;
+  padding: 0 !important;
+}
+
+@media (max-width: 680px) {
+  dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Frappe v16 list density and alignment, applied through shared CAMS tokens. */
+:root {
+  --control-height: 28px;
+  --button-height: 28px;
+  --grid-header-height: 32px;
+  --grid-row-height: 36px;
+  --table-header-size: 14px;
+  --table-header-weight: 500;
+}
+
+#root .shell-main :is(.ui-action-button, .button-primary, .button-secondary, .panel-action, .client-create-action) {
+  box-sizing: border-box !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  padding-inline: 10px !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  gap: 6px !important;
+}
+
+#root .shell-main :is(.ui-action-button, .button-primary, .button-secondary, .panel-action, .client-create-action) svg {
+  width: 16px !important;
+  height: 16px !important;
+  stroke-width: 1.8;
+}
+
+/* Frappe's filter row is flat, compact, and wraps only when the viewport needs it. */
+#root .shell-main :is(.clients-filters, .accounts-list-filters, .accounts-compact-filters,
+  .all-transaction-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters, .user-list-filters, .message-filters,
+  .teller-list-filters, .reconciliation-filters, .import-list-filters,
+  .settings-catalog-filters, .role-list-filters) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0 0 8px !important;
+  margin-bottom: 8px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.clients-filter-search, .clients-filter-select, .clients-search,
+  .ui-popup-select, .accounts-filter-date, .filter-field) {
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+#root .shell-main :is(.clients-filters, .accounts-list-filters, .accounts-compact-filters,
+  .all-transaction-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters, .user-list-filters, .message-filters,
+  .teller-list-filters, .reconciliation-filters, .import-list-filters,
+  .settings-catalog-filters, .role-list-filters) :is(.clients-search-field, .ui-popup-select-control,
+  .ui-date-picker-trigger, .clients-filter-search input, .filter-field input, .filter-field select) {
+  box-sizing: border-box !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: #f2f3f4 !important;
+  color: #252b31 !important;
+  box-shadow: none !important;
+  font-family: var(--font-family) !important;
+  font-size: 13px !important;
+}
+
+#root .shell-main :is(.clients-filters, .accounts-list-filters, .accounts-compact-filters,
+  .all-transaction-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters, .user-list-filters, .message-filters,
+  .teller-list-filters, .reconciliation-filters, .import-list-filters,
+  .settings-catalog-filters, .role-list-filters) :is(.clients-search-field, .ui-popup-select-control,
+  .ui-date-picker-trigger):hover:not(:disabled) {
+  border-color: #d3d6d9 !important;
+  background: #f0f1f2 !important;
+}
+
+#root .shell-main :is(.clients-filters, .accounts-list-filters, .accounts-compact-filters,
+  .all-transaction-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters, .user-list-filters, .message-filters,
+  .teller-list-filters, .reconciliation-filters, .import-list-filters,
+  .settings-catalog-filters, .role-list-filters) :is(.clients-search-field, .ui-popup-select-control,
+  .ui-date-picker-trigger):focus-within,
+#root .shell-main :is(.clients-filters, .accounts-list-filters, .accounts-compact-filters,
+  .all-transaction-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters, .user-list-filters, .message-filters,
+  .teller-list-filters, .reconciliation-filters, .import-list-filters,
+  .settings-catalog-filters, .role-list-filters) .ui-popup-select-control.is-open {
+  border-color: #cbd0d5 !important;
+  background: #f0f1f2 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.clients-filters, .accounts-list-filters, .accounts-compact-filters,
+  .all-transaction-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters, .user-list-filters, .message-filters,
+  .teller-list-filters, .reconciliation-filters, .import-list-filters,
+  .settings-catalog-filters, .role-list-filters) .clients-search-field input {
+  min-height: 26px !important;
+  height: 26px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.clients-filter-actions, .accounts-filter-actions) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-left: auto !important;
+}
+
+#root .shell-main :is(.clients-clear-filters, .clients-columns-toggle, .accounts-filter-actions button) {
+  box-sizing: border-box !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  padding-inline: 8px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.clients-clear-filters, .clients-columns-toggle) svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+#root .shell-main .ui-popup-select-menu {
+  gap: 2px !important;
+  padding: 4px !important;
+  border: 1px solid #d4d7da !important;
+  border-radius: 6px !important;
+  background: #fff !important;
+  box-shadow: 0 6px 18px rgb(20 27 35 / 14%) !important;
+}
+
+#root .shell-main .ui-popup-select-option {
+  min-height: 28px !important;
+  padding-inline: 8px !important;
+  border-radius: 4px !important;
+  font-size: 13px !important;
+}
+
+#root .shell-main .ui-date-picker-popover {
+  border-color: #d4d7da !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  box-shadow: 0 6px 18px rgb(20 27 35 / 14%) !important;
+}
+
+#root .shell-main .ui-date-picker-popover :is(.ui-date-picker-nav, .ui-date-picker-day) {
+  width: 28px !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  border-radius: 4px !important;
+}
+
+/* Table header band and row rhythm are shared by registers and reports. */
+#root .shell-main table thead th {
+  box-sizing: border-box !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #d6d9dc !important;
+  background: #eef0f2 !important;
+  color: #535b63 !important;
+  font-family: var(--font-family) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  white-space: nowrap;
+}
+
+#root .shell-main table tbody td {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e4e6e8 !important;
+  background: #fff;
+  vertical-align: middle;
+}
+
+#root .shell-main table tbody tr:hover td {
+  background: #f5f8fa !important;
+}
+
+@media (max-width: 700px) {
+  #root .shell-main :is(.clients-filter-actions, .accounts-filter-actions) {
+    margin-left: 0 !important;
+  }
+}
+
+/* Sidebar collapse control follows the compact edge-chevron treatment. */
+#root .shell-sidebar {
+  position: relative !important;
+  overflow: visible !important;
+}
+
+#root .shell-sidebar > #shell-navigation {
+  padding-top: 8px !important;
+}
+
+#root .shell-sidebar > .sidebar-collapse-inline {
+  position: fixed !important;
+  z-index: 62 !important;
+  top: calc(var(--appbar-height) + 10px) !important;
+  left: calc(var(--sidebar-width) - 21px) !important;
+  right: auto !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border: 1px solid #e1e4e7 !important;
+  border-radius: 50% !important;
+  background: #fff !important;
+  color: #65717c !important;
+  box-shadow: 0 1px 3px rgb(25 35 45 / 10%) !important;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+#root .shell-sidebar.is-collapsed > .sidebar-collapse-inline {
+  left: calc(var(--sidebar-width-collapsed) - 21px) !important;
+}
+
+#root .shell-sidebar > .sidebar-collapse-inline:hover {
+  border-color: #cbd2d8 !important;
+  background: #f5f6f7 !important;
+  color: #2d3944 !important;
+  transform: scale(1.04);
+}
+
+#root .shell-sidebar > .sidebar-collapse-inline:focus-visible {
+  outline: 2px solid #89939c !important;
+  outline-offset: 2px !important;
+}
+
+#root .shell-sidebar-profile-trigger:focus,
+#root .shell-sidebar-profile-trigger:focus:not(:focus-visible),
+#root .shell-sidebar-profile-trigger[data-state="open"] {
+  outline: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+#root .shell-sidebar-profile-trigger:focus-visible {
+  outline: 2px solid #89939c !important;
+  outline-offset: 2px !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 900px) {
+  #root .shell-sidebar > .sidebar-collapse-inline {
+    top: calc(var(--appbar-height) + 10px) !important;
+    left: calc(min(280px, 86vw) - 36px) !important;
+    right: auto !important;
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    border-radius: 50% !important;
+  }
+
+  #root .shell-sidebar > #shell-navigation {
+    padding-top: 8px !important;
+  }
+}
+
+/* Shared dropdowns use neutral active and focus states throughout CAMS. */
+body .ui-popup-select-control:hover:not(:disabled),
+body .ui-popup-select-control:focus-within,
+body .ui-popup-select-control.is-open {
+  border-color: #cbd0d5 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .ui-popup-select-control:focus-within,
+#root .shell-main .ui-popup-select-control.is-open,
+#root .ui-modal .ui-popup-select-control:focus-within,
+#root .ui-modal .ui-popup-select-control.is-open {
+  border-color: #cbd0d5 !important;
+  box-shadow: none !important;
+}
+
+body .ui-popup-select-trigger:hover:not(:disabled) {
+  background: #f0f1f2 !important;
+}
+
+#root .ui-popup-select-trigger:focus,
+#root .ui-popup-select-trigger:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+#root .ui-popup-select-trigger:focus-visible {
+  outline: 2px solid #8c959d !important;
+  outline-offset: 1px !important;
+  box-shadow: none !important;
+}
+
+.ui-popup-select-option,
+.ui-popup-select-option:hover,
+.ui-popup-select-option[aria-selected="true"],
+.ui-popup-select-option:focus,
+.ui-popup-select-option:focus-visible {
+  background: #f0f1f2 !important;
+  color: #303840 !important;
+  box-shadow: none !important;
+}
+
+.ui-popup-select-option:focus-visible {
+  outline: 2px solid #a6adb4 !important;
+  outline-offset: -2px !important;
+}
+
+.ui-popup-select-check {
+  color: #59636d !important;
+}
+
+.ui-popup-select-menu {
+  scrollbar-color: #c7ccd1 #f5f6f7 !important;
+}
+
+.ui-popup-select-menu::-webkit-scrollbar-thumb {
+  border-color: #fff !important;
+  background: #c7ccd1 !important;
+}
+
+/* Frappe-like blue treatment for labeled system actions and their icons. */
+#root .shell-main :is(.button-primary, .button-secondary, .ui-action-button,
+  .client-create-action, .clients-clear-filters, .clients-columns-toggle,
+  .accounts-columns-toggle, .panel-actions > button, .clients-filter-actions > button,
+  .accounts-filter-actions > button) {
+  border: 1px solid var(--color-blue-strong) !important;
+  background: var(--color-blue) !important;
+  color: #fff !important;
+}
+
+#root .shell-main :is(.button-primary, .button-secondary, .ui-action-button,
+  .client-create-action, .clients-clear-filters, .clients-columns-toggle,
+  .accounts-columns-toggle, .panel-actions > button, .clients-filter-actions > button,
+  .accounts-filter-actions > button) svg {
+  color: #fff !important;
+  stroke: currentColor;
+}
+
+#root .shell-main :is(.button-primary, .button-secondary, .ui-action-button,
+  .client-create-action, .clients-clear-filters, .clients-columns-toggle,
+  .accounts-columns-toggle, .panel-actions > button, .clients-filter-actions > button,
+  .accounts-filter-actions > button):hover:not(:disabled) {
+  border-color: var(--color-blue-strong) !important;
+  background: var(--color-blue-strong) !important;
+  color: #fff !important;
+}
+
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-secondary, .ui-action-button) {
+  border: 1px solid var(--color-blue-strong) !important;
+  background: var(--color-blue) !important;
+  color: #fff !important;
+}
+
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-secondary, .ui-action-button) svg {
+  color: #fff !important;
+  stroke: currentColor;
+}
+
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-secondary, .ui-action-button):hover:not(:disabled) {
+  border-color: var(--color-blue-strong) !important;
+  background: var(--color-blue-strong) !important;
+  color: #fff !important;
+}
+
+/* Keep the account entry visually separate from the navigation list. */
+#root .shell-sidebar-footer {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+#root .shell-sidebar-account {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  margin: 10px 0 0 !important;
+  padding: 5px !important;
+  border: 1px solid #dfe3e6 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+}
+
+#root .shell-sidebar-account .shell-sidebar-profile-trigger,
+#root .shell-sidebar-account .shell-sidebar-sign-in {
+  min-height: 40px !important;
+  height: 40px !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+}
+
+#root .shell-sidebar-account .shell-sidebar-profile-trigger:hover,
+#root .shell-sidebar-account .shell-sidebar-sign-in:hover {
+  border: 0 !important;
+  background: #f2f4f5 !important;
+}
+
+#root .shell-sidebar-account.is-collapsed {
+  padding: 3px !important;
+}
+
+#root .shell-sidebar.is-collapsed #shell-navigation > ul > li {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+#root .shell-sidebar.is-collapsed #shell-navigation :is(.shell-nav-item, .shell-nav-button) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  margin: 2px 0 !important;
+  padding: 0 !important;
+}
+
+@media (max-width: 900px) {
+  #root .shell-sidebar.is-collapsed #shell-navigation li {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #root .shell-sidebar.is-collapsed #shell-navigation :is(.shell-nav-item, .shell-nav-button) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+  }
+}

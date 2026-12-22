@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
+import { standalonePrintTypography } from '../ui/printTypography';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './reports.css';
@@ -76,7 +77,7 @@ export default function CashFlowStatementPage() {
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
     if (!popup) { setDownloadOpen(false); return; }
     const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    popup.document.write(`<!doctype html><html><head><title>Cash Flow Statement</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h1{font-size:20px;margin:0 0 8px}p{margin:0 0 16px;color:#444}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #d7dce3;padding:8px;text-align:left;vertical-align:top}th{text-align:center;background:#f6f8fb}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.total td{font-weight:700;border-top:2px solid #333}</style></head><body><h1>Cash Flow Statement</h1><p>From ${esc(statement.fromDate)} to ${esc(statement.toDate)}</p><table><thead><tr><th>Cash Flow</th><th>Ledger Category</th><th>Notes</th><th class="num">Amount (TSh)</th><th class="num">Previous Year Amount (TSh)</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r[0].startsWith('TOTAL') || r[0].startsWith('Net') ? 'total' : ''}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${esc(r[3])}</td><td class="num">${esc(r[4])}</td></tr>`).join('')}</tbody></table></body></html>`);
+    popup.document.write(`<!doctype html><html><head><title>Cash Flow Statement</title><style>${standalonePrintTypography}body{padding:24px;color:#111}h1{font-size:20px;margin:0 0 8px}p{margin:0 0 16px;color:#444}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #d7dce3;padding:8px;text-align:left;vertical-align:top}th{text-align:center;background:#f6f8fb}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.total td{font-weight:700;border-top:2px solid #333}</style></head><body><h1>Cash Flow Statement</h1><p>From ${esc(statement.fromDate)} to ${esc(statement.toDate)}</p><table><thead><tr><th>Cash Flow</th><th>Ledger Category</th><th>Notes</th><th class="num">Amount (TSh)</th><th class="num">Previous Year Amount (TSh)</th></tr></thead><tbody>${rows.map((r) => `<tr class="${r[0].startsWith('TOTAL') || r[0].startsWith('Net') ? 'total' : ''}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${esc(r[3])}</td><td class="num">${esc(r[4])}</td></tr>`).join('')}</tbody></table></body></html>`);
     popup.document.close();
     setDownloadOpen(false);
   }
