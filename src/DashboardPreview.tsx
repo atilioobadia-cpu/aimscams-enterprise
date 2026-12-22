@@ -7,6 +7,7 @@ import { DatePicker } from './ui/DatePicker';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { formatDateTime } from './ui/format';
 import './accounts/loan-applications.css';
 
 type View = 'Overview' | 'Members' | 'Loans';
@@ -519,7 +520,7 @@ export default function DashboardPreview() {
 
   const content = viewsContent[view];
   const formattedUpdated = updatedAt
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(updatedAt))
+    ? formatDateTime(updatedAt)
     : null;
 
   return (

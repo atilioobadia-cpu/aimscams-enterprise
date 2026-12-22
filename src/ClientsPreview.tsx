@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
+import { formatDate } from './ui/format';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
 import { formatEnum } from './ui/enumLabels';
 import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
@@ -206,7 +207,7 @@ export default function ClientsPreview() {
                       {colVisible('Email address') && <td className="privacy-cell privacy-email"><span data-preserve-case>{c.email ? maskEmail(c.email) : 'N/A'}</span></td>}
                       {colVisible('Status') && <td className="status-cell"><span className={`status-pill is-${String(c.status).toLowerCase()}`}>{formatEnum(c.status)}</span></td>}
                       {colVisible('KYC status') && <td className="status-cell"><span className={`status-pill is-${String(c.kycStatus ?? '').toLowerCase()}`}>{formatEnum(c.kycStatus)}</span></td>}
-                      {colVisible('Date of joining') && <td>{c.joinedAt ? new Date(c.joinedAt).toLocaleDateString() : 'N/A'}</td>}
+                      {colVisible('Date of joining') && <td>{c.joinedAt ? formatDate(c.joinedAt) : 'N/A'}</td>}
                       {colVisible('Group name') && <td>{c.groupId ?? 'N/A'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
                     </tr>

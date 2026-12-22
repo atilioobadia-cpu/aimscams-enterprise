@@ -2515,3 +2515,149 @@ html, body, #root { min-height: 100%; }
 @media (max-width: 900px) {
   .shell-sidebar.is-collapsed .shell-sidebar-footer { display: none !important; }
 }
+
+/* Sidebar-led shell. Branding, navigation, and the account each have their own
+   surface, while the former full-width header is removed. */
+.shell-preview {
+  flex-direction: row !important;
+}
+.shell-layout {
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+}
+.shell-sidebar {
+  box-sizing: border-box !important;
+  gap: 8px !important;
+  padding: 8px !important;
+  border-right: 0 !important;
+  background: transparent !important;
+}
+.shell-sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: none;
+  min-height: 56px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.shell-sidebar-brand img {
+  display: block;
+  width: min(100%, 145px);
+  height: 32px;
+  object-fit: contain;
+  object-position: left center;
+  filter: brightness(0) saturate(100%) invert(42%) sepia(79%) saturate(1122%) hue-rotate(153deg) brightness(91%) contrast(95%);
+}
+.shell-sidebar-profile-avatar .shell-profile-initials {
+  background: #c2184b !important;
+  text-transform: uppercase !important;
+}
+.shell-sidebar-navigation {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: visible;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.shell-sidebar-navigation nav {
+  padding: 8px !important;
+}
+.shell-sidebar-footer {
+  flex: none;
+  margin-top: 0 !important;
+  padding: 8px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.sidebar-collapse-inline {
+  position: absolute;
+  z-index: 8;
+  top: -14px;
+  right: -12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px !important;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 50% !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text-muted) !important;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 10%) !important;
+}
+.sidebar-collapse-inline:hover {
+  background: var(--color-hover) !important;
+  color: var(--color-blue) !important;
+  border-color: var(--color-border) !important;
+}
+.shell-sidebar.is-collapsed .sidebar-collapse-inline {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+}
+.shell-sidebar.is-collapsed .shell-sidebar-brand {
+  min-height: 40px;
+  justify-content: center;
+  padding: 6px;
+}
+.shell-sidebar.is-collapsed .shell-sidebar-brand img {
+  width: 26px;
+  height: 26px;
+  object-fit: cover;
+  object-position: left center;
+}
+.shell-sidebar.is-collapsed .shell-sidebar-navigation nav {
+  padding-right: 5px !important;
+  padding-left: 5px !important;
+}
+.shell-sidebar.is-collapsed .shell-sidebar-footer {
+  padding: 6px !important;
+}
+
+@media (max-width: 900px) {
+  .shell-layout {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+  }
+  .shell-sidebar,
+  .shell-sidebar.is-collapsed {
+    top: 0 !important;
+    bottom: 0 !important;
+    height: 100dvh !important;
+    max-height: none !important;
+    padding: 8px !important;
+  }
+  .shell-sidebar-navigation nav {
+    padding-right: 8px !important;
+    padding-left: 8px !important;
+  }
+  .shell-nav-overlay {
+    inset: 0 !important;
+  }
+}
+
+/* Keep the account as part of its footer section without a second inset frame. */
+#root .shell-sidebar-footer .shell-sidebar-account {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}

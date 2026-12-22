@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
+import { formatDate } from '../ui/format';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './branches.css';
 
@@ -87,8 +88,8 @@ export default function InterestRatePage() {
                     <th scope="row">{r.name}</th>
                     <td>{r.frequencyType}</td>
                     <td>{r.frequency}</td>
-                    <td>{new Date(r.startDate).toLocaleDateString()}</td>
-                    <td>{new Date(r.endDate).toLocaleDateString()}</td>
+                    <td>{formatDate(r.startDate)}</td>
+                    <td>{formatDate(r.endDate)}</td>
                     <td>{r.interestRateType}</td>
                   </tr>
                 ))}

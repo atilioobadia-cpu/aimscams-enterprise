@@ -39,7 +39,7 @@
 
 .client-detail-dialog { width: min(920px, calc(100vw - 24px)); }
 .client-preview-dialog.client-form-dialog { width: min(var(--wizard-width), calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - 24px); }
-.client-preview-dialog.client-form-dialog.client-registration-wizard { width: min(1040px, calc(100vw - 24px)); height: fit-content; min-height: min(420px, calc(100dvh - 24px)); max-height: min(720px, calc(100dvh - 24px)); }
+.client-preview-dialog.client-form-dialog.client-registration-wizard { width: min(1040px, calc(100vw - 24px)); height: min(720px, calc(100dvh - 24px)); min-height: min(420px, calc(100dvh - 24px)); max-height: min(720px, calc(100dvh - 24px)); }
 .client-preview-dialog::backdrop {
   background: rgb(10 14 18 / 42%);
   transition: background-color 160ms ease;
@@ -436,10 +436,10 @@
 .ui-modal-footer {
   min-height: 52px !important; height: 52px !important; padding: 8px 18px !important; background:#f8fafc !important; border-top:1px solid #e5e7eb !important; gap:8px !important;
 }
-.client-preview-dialog.client-form-dialog.client-registration-wizard { min-height: 0 !important; height: auto !important; }
-.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-body { flex: 0 0 auto !important; }
-.client-preview-dialog.client-form-dialog { display: grid !important; grid-template-rows: auto auto auto; align-content: start; min-height: 0 !important; height: auto !important; }
-.client-preview-dialog.client-form-dialog .client-preview-body { flex: 0 0 auto !important; height: auto !important; }
+.client-preview-dialog.client-form-dialog { display: flex !important; flex-direction: column !important; min-height: 0 !important; }
+.client-preview-dialog.client-form-dialog .client-preview-body { flex: 0 1 auto !important; min-height: 0 !important; height: auto !important; overflow-y: auto !important; }
+.client-preview-dialog.client-form-dialog.client-registration-wizard { min-height: min(420px, calc(100dvh - 24px)) !important; height: min(720px, calc(100dvh - 24px)) !important; max-height: min(720px, calc(100dvh - 24px)) !important; }
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-body { flex: 1 1 auto !important; }
 .client-form-dialog .client-preview-actions::before,
 .ui-modal-footer::before { color:#6b7280 !important; font-size:12px !important; }
 @media (max-width: 768px) {

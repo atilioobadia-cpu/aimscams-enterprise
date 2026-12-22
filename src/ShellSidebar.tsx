@@ -11,6 +11,7 @@ import {
 } from './routing/navigation';
 import { useAuth } from './session/AuthProvider';
 import ShellSidebarAccount from './ShellSidebarAccount';
+import logo from './assets/mfsl_logo_systm.png';
 
 // One icon wrapper for every navigation level. Keeps a single icon set, viewBox,
 // stroke width and rendered size; no per-level overrides.
@@ -26,9 +27,10 @@ type ShellSidebarProps = {
   collapsed: boolean;
   currentPath: string;
   onToggle: () => void;
+  onNavigate: () => void;
 };
 
-export default function ShellSidebar({ collapsed, currentPath, onToggle }: ShellSidebarProps) {
+export default function ShellSidebar({ collapsed, currentPath, onToggle, onNavigate }: ShellSidebarProps) {
   const { can } = useAuth();
   const [expanded, setExpanded] = useState<string[]>([]);
   const asideRef = useRef<HTMLElement>(null);
@@ -76,6 +78,7 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
         className={`${className}${nested ? '' : ' shell-nav-item--link'}${active ? ' is-active' : ''}`}
         title={target.label}
         aria-current={active ? 'page' : undefined}
+        onClick={onNavigate}
       >
         <NavIcon icon={target.icon} />
         {nested
@@ -88,63 +91,68 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle }: Shell
 
   return (
     <aside ref={asideRef} className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
-      <button
-        type="button"
-        className="sidebar-collapse-inline"
-        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        aria-expanded={!collapsed}
-        aria-controls="shell-navigation"
-        title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        onClick={onToggle}
-      >
-        {collapsed
-          ? <ChevronRight size={15} aria-hidden="true" />
-          : <ChevronLeft size={15} aria-hidden="true" />}
-      </button>
-      <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
-        <ul>
-          {navigation.map((item) => {
-            if (!isNavGroup(item)) {
-              if (!isNavTargetVisible(findRoute(item.path), can)) return null;
-              return <li key={item.label}>{renderTarget(item, false)}</li>;
-            }
+      <div className="shell-sidebar-brand" aria-label="Mafanikio">
+        <img src={logo} alt="Mafanikio" />
+      </div>
+      <div className="shell-sidebar-navigation">
+        <button
+          type="button"
+          className="sidebar-collapse-inline"
+          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-expanded={!collapsed}
+          aria-controls="shell-navigation"
+          title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          onClick={onToggle}
+        >
+          {collapsed
+            ? <ChevronRight size={15} aria-hidden="true" />
+            : <ChevronLeft size={15} aria-hidden="true" />}
+        </button>
+        <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
+          <ul>
+            {navigation.map((item) => {
+              if (!isNavGroup(item)) {
+                if (!isNavTargetVisible(findRoute(item.path), can)) return null;
+                return <li key={item.label}>{renderTarget(item, false)}</li>;
+              }
 
-            const children = visibleChildren(item.children);
-            if (children.length === 0) return null;
-            const open = isExpanded(item.label);
-            const groupActive = item.children.some((child) => child.path === currentPath);
+              const children = visibleChildren(item.children);
+              if (children.length === 0) return null;
+              const open = isExpanded(item.label);
+              const groupActive = item.children.some((child) => child.path === currentPath);
 
-            return (
-              <li key={item.label}>
-                <button
-                  type="button"
-                  className={`shell-nav-item shell-nav-button${groupActive ? ' is-active' : ''}`}
-                  aria-label={item.label}
-                  aria-expanded={open}
-                  title={item.label}
-                  onClick={() => toggleGroup(item.label)}
-                >
-                  <NavIcon icon={item.icon} />
-                  {!collapsed && <span className="shell-nav-label">{item.label}</span>}
-                  {!collapsed && (open
-                    ? <ChevronUp className="shell-chevron" size={14} aria-hidden="true" />
-                    : <ChevronDown className="shell-chevron" size={14} aria-hidden="true" />)}
-                  {collapsed && <span className="shell-sr-only">{item.label}</span>}
-                </button>
-                {!collapsed && open && (
-                  <ul className="shell-submenu">
-                    {children.map((child) => (
-                      <li key={child.path} className="shell-subitem-row">
-                        {renderTarget(child, true)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+              return (
+                <li key={item.label}>
+                  <button
+                    type="button"
+                    className={`shell-nav-item shell-nav-button${groupActive ? ' is-active' : ''}`}
+                    aria-label={item.label}
+                    aria-expanded={open}
+                    title={item.label}
+                    onClick={() => toggleGroup(item.label)}
+                  >
+                    <NavIcon icon={item.icon} />
+                    {!collapsed && <span className="shell-nav-label">{item.label}</span>}
+                    {!collapsed && (open
+                      ? <ChevronUp className="shell-chevron" size={14} aria-hidden="true" />
+                      : <ChevronDown className="shell-chevron" size={14} aria-hidden="true" />)}
+                    {collapsed && <span className="shell-sr-only">{item.label}</span>}
+                  </button>
+                  {!collapsed && open && (
+                    <ul className="shell-submenu">
+                      {children.map((child) => (
+                        <li key={child.path} className="shell-subitem-row">
+                          {renderTarget(child, true)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      </div>
       <div className="shell-sidebar-footer">
         <ShellSidebarAccount collapsed={collapsed} />
       </div>

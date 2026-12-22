@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './reports.css';
@@ -23,7 +24,7 @@ type OwnerEquityView = {
 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function fmt(v: number) { return v < 0 ? `(${money(v)})` : money(v); }
-function longDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z`); if (Number.isNaN(d.getTime())) return v; return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d).replace(/ /g, '-').toUpperCase(); }
+function longDate(v: string) { return formatDate(v.slice(0, 10)); }
 
 export default function OwnersEquityPage() {
   const today = new Date().toISOString().slice(0, 10);

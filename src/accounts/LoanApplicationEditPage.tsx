@@ -6,6 +6,7 @@ import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { notify } from '../ui/notify';
+import { formatDate, formatDateTime } from '../ui/format';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
@@ -562,7 +563,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             <td>{d.documentType || 'N/A'}</td>
                             <td>{d.fileName || 'N/A'}</td>
                             <td>{d.comments || 'N/A'}</td>
-                            <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                            <td>{d.uploadedAt ? formatDateTime(d.uploadedAt) : 'N/A'}</td>
                             <td>
                               {d.isStored
                                 ? <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
@@ -683,7 +684,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                     <td>{data.hasCollateral ? 'Yes' : 'No'}</td>
                     <td>{display(data.insiderRelationship)}</td>
                     <td>{display(data.remarks)}</td>
-                    <td>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : 'N/A'}</td>
+                    <td>{data.createdDate ? formatDate(data.createdDate) : 'N/A'}</td>
                   </tr></tbody>
                 </table>
               </div>
@@ -693,7 +694,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <tbody><tr>
                     <td>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</td>
                     <td>{data.tenure} {data.tenurePeriod}</td>
-                    <td>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'N/A'}</td>
+                    <td>{data.installmentStartDate ? formatDate(data.installmentStartDate) : 'N/A'}</td>
                     <td>{display(data.disbursementPreference)}</td>
                   </tr></tbody>
                 </table>
@@ -776,7 +777,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
                     <tr key={n.id}>
-                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : 'N/A'}</td>
+                      <td>{n.createdAt ? formatDateTime(n.createdAt) : 'N/A'}</td>
                       <td>{n.authorName || 'N/A'}</td>
                       <td>{n.note || 'N/A'}</td>
                     </tr>
@@ -796,7 +797,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {stageHistory.length === 0 ? <tr><td colSpan={6}>No approval history.</td></tr> : stageHistory.map((h) => (
                     <tr key={h.id}>
-                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : 'N/A'}</td>
+                      <td>{h.occurredAt ? formatDateTime(h.occurredAt) : 'N/A'}</td>
                       <td>{h.stage || 'N/A'}</td>
                       <td>{h.decision || 'N/A'}</td>
                       <td>{h.actorName || 'N/A'}</td>
@@ -831,7 +832,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {auditEvents.length === 0 ? <tr><td colSpan={4}>No audit history.</td></tr> : auditEvents.map((e) => (
                     <tr key={e.id}>
-                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
+                      <td>{e.occurredAt ? formatDateTime(e.occurredAt) : 'N/A'}</td>
                       <td>{e.action || 'N/A'}</td>
                       <td>{e.targetUserId || 'N/A'}</td>
                       <td>{e.outcome || 'N/A'}</td>
@@ -860,7 +861,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                       <td>{d.documentType || 'N/A'}</td>
                       <td>{d.fileName || 'N/A'}</td>
                       <td>{d.comments || 'N/A'}</td>
-                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                      <td>{d.uploadedAt ? formatDateTime(d.uploadedAt) : 'N/A'}</td>
                       <td>
                         {d.isStored
                           ? <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[

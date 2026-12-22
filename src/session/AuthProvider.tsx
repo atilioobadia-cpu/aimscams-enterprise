@@ -34,6 +34,7 @@ type SessionResponse = {
   authenticated?: unknown;
   userId?: unknown;
   name?: unknown;
+  fullName?: unknown;
   email?: unknown;
   phoneNumber?: unknown;
   branchNames?: unknown;
@@ -62,7 +63,11 @@ function readSession(value: unknown): ReadResult {
   }
   const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim() : null;
   const phoneNumber = typeof body.phoneNumber === 'string' && body.phoneNumber.trim() ? body.phoneNumber.trim() : null;
-  const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : email ?? 'Staff account';
+  const fullName = typeof body.fullName === 'string' && body.fullName.trim() ? body.fullName.trim() : null;
+  const claimName = typeof body.name === 'string' && body.name.trim() && !body.name.includes('@')
+    ? body.name.trim()
+    : null;
+  const name = fullName ?? claimName ?? 'Staff account';
   const permissions = Array.isArray(body.permissions)
     ? new Set(body.permissions.filter((item): item is string => typeof item === 'string' && item.length > 0))
     : new Set<string>();
@@ -122,7 +127,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      if (!response.ok) return false;
       clearCsrfToken();
       setState({ status: 'anonymous', user: null, permissions: new Set() });
       return true;

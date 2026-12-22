@@ -7,6 +7,7 @@ import { RowActionsMenu } from './ui/RowActionsMenu';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { downloadCsv } from './ui/download';
 import { formatEnum } from './ui/enumLabels';
+import { formatDate as formatSharedDate, formatDateTime as formatSharedDateTime } from './ui/format';
 
 type ClientDetail = {
   id: string;
@@ -390,13 +391,13 @@ function nextOfKinProfile(raw: unknown): Entry {
 function formatDate(value: string | null | undefined): string {
   if (!value) return 'N/A';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString();
+  return formatSharedDate(date);
 }
 
 function formatDateTime(value: string | null | undefined): string {
   if (!value) return 'N/A';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleString();
+  return formatSharedDateTime(date);
 }
 
 function ageFromDate(value: string): string {

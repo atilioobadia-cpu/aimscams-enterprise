@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { formatCurrency, formatInterestMethod } from './loanFormatters';
+import { formatDate, formatDateTime } from './format';
 
 // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
 export function downloadLoanApplicationPdf(data: any, documents: any[]) {
@@ -40,7 +41,7 @@ export function downloadLoanApplicationPdf(data: any, documents: any[]) {
 
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Date: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}`, 14, y); y += 5;
+  doc.text(`Date: ${formatDate(new Date())}`, 14, y); y += 5;
   doc.text(`Loan Application Id: ${data.id}`, 14, y); y += 8;
 
   section('Loan applicant');
@@ -102,7 +103,7 @@ export function downloadLoanApplicationPdf(data: any, documents: any[]) {
     y += 6;
     section('Uploaded Documents');
     documents.forEach((d) => {
-      line(`${d.documentType || 'N/A'}: ${d.fileName || 'N/A'} (${d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'})`);
+      line(`${d.documentType || 'N/A'}: ${d.fileName || 'N/A'} (${d.uploadedAt ? formatDateTime(d.uploadedAt) : 'N/A'})`);
     });
   }
 

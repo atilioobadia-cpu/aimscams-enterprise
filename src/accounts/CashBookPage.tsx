@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
+import { formatDate as formatSharedDate } from '../ui/format';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { usePagedRows } from '../ui/Pagination';
 import '../accounts/loan-applications.css';
@@ -14,7 +15,7 @@ type CashBookGroup = { date: string; entryNumber: string; legs: CashBookLeg[] };
 type CashBookView = { fromDate: string; toDate: string; groups: CashBookGroup[] };
 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-function formatDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z`); if (Number.isNaN(d.getTime())) return v; return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d); }
+function formatDate(v: string) { return formatSharedDate(v.slice(0, 10)); }
 
 export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: { title?: string; cashOnly?: boolean }) {
   const today = new Date().toISOString().slice(0, 10);

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewerRendererProps } from './types';
 import { useContentSearch } from './useContentSearch';
 import { useReportSearchInfo } from './useReportSearchInfo';
+import { formatDate } from '../format';
 
 type ExcelRendererProps = ViewerRendererProps & {
   buffer: ArrayBuffer;
@@ -58,7 +59,7 @@ function parseDelimitedText(text: string, delimiter: string): string[][] {
 }
 function cellText(value: unknown): string {
   if (value === null || value === undefined) return '';
-  if (value instanceof Date) return value.toLocaleDateString();
+  if (value instanceof Date) return formatDate(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return String(value);
 }

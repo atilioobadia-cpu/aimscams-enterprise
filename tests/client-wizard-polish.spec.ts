@@ -50,3 +50,29 @@ test('registration remains compact, fixed and disconnected', async ({ page }) =>
   await expect(dialog).toHaveCount(0);
   expect(mutations).toBe(0);
 });
+
+test('registration wizard keeps its fields scrollable and footer inside the viewport', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.goto('/clients');
+
+  for (const viewport of [{ width: 959, height: 541 }, { width: 320, height: 720 }]) {
+    await page.setViewportSize(viewport);
+    await page.getByRole('button', { name: 'Add Client' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add Client' });
+    const body = dialog.locator('.client-preview-body');
+    const footer = dialog.locator('.client-preview-actions');
+
+    const dialogBox = await dialog.boundingBox();
+    const footerBox = await footer.boundingBox();
+    if (!dialogBox || !footerBox) throw new Error('Registration dialog frame is not visible');
+    expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+    expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(dialogBox.y).toBeGreaterThanOrEqual(0);
+    expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(viewport.height);
+    expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(viewport.height);
+    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    await expect(footer.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  }
+});

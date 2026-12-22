@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { getJournalLines, getLedgerStatement, type JournalLineView, type LedgerStatementView } from '../api/transactions';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -62,9 +63,7 @@ function amountText(minorUnits: number): string {
 }
 
 function formatPostingDate(value: string): string {
-  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
+  return formatDate(value.slice(0, 10));
 }
 
 export default function LedgerStatementReportPage() {

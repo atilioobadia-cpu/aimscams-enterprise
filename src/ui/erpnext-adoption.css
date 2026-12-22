@@ -1294,3 +1294,8 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
     padding-inline: 0 !important;
   }
 }
+
+/* Preserve the initials string supplied by the account component in uppercase. */
+#root .shell-sidebar-account .shell-profile-initials {
+  text-transform: uppercase !important;
+}

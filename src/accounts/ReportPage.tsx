@@ -10,6 +10,7 @@ import { apiGet, isApiError } from '../api/client';
 import { downloadCsv } from '../ui/download';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { FilterBar } from '../ui/FilterBar';
+import { formatDate } from '../ui/format';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
@@ -279,8 +280,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     const value = readValue(record, field);
     if (value === null || value === undefined || value === '') return '';
     if (field.endsWith('At') && typeof value === 'string') {
-      const date = new Date(value);
-      return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+      return formatDate(value);
     }
     if (isMoneyField(field)) return formatMoney(value);
     const text = String(value);

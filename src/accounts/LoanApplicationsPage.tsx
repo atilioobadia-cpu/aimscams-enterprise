@@ -13,6 +13,7 @@ import { useRouter } from '../routing/router';
 import LoanApplicationEditPage from './LoanApplicationEditPage';
 
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
+import { formatDate } from '../ui/format';
 import { TableColumnsSplit } from 'lucide-react';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -260,7 +261,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       const interest = balance * r;
       const principal = monthly - interest;
       balance = Math.max(0, balance - principal);
-      rows.push({ idx: i, dueDate: due.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), principal, interest, amount: monthly, balance });
+      rows.push({ idx: i, dueDate: formatDate(due), principal, interest, amount: monthly, balance });
     }
     const totalPrincipal = rows.reduce((s, r) => s + r.principal, 0);
     const totalInterest = rows.reduce((s, r) => s + r.interest, 0);
@@ -1073,7 +1074,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       {colVisible('Status') && <td>{a.status.trim().toUpperCase() === 'PENDING' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: 'var(--color-blue, #006da3)', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status.trim().toUpperCase() === 'APPROVED' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: '#16a34a', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status}</td>}
                       {colVisible('Tenure') && <td>{a.tenure}</td>}
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
-                      {colVisible('Created date') && <td>{a.createdDate && !Number.isNaN(new Date(a.createdDate).getTime()) ? new Date(a.createdDate).toLocaleDateString() : '—'}</td>}
+                      {colVisible('Created date') && <td>{a.createdDate ? formatDate(a.createdDate) : '—'}</td>}
                       {colVisible('Loan amount') && <td>{`TZS ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       {colVisible('Actions') && (
                         <td>
@@ -1484,7 +1485,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                           <tr key={doc.id ?? `${doc.fileName}-${index}`}>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.documentType}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.fileName}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : 'Not uploaded yet'}</td>
+                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.uploadedAt ? formatDate(doc.uploadedAt) : 'Not uploaded yet'}</td>
                             <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
                               <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
                                 ...(doc.id ? [

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { formatDate } from './format';
 import './date-picker.css';
 
 type Props = {
@@ -76,7 +77,7 @@ export function DatePicker({
   const gridStart = new Date(month.getFullYear(), month.getMonth(), 1 - firstDay.getDay());
   const dates = Array.from({ length: rowCount * 7 }, (_, index) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index));
   const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(month);
-  const displayValue = selected ? new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(selected) : placeholder;
+  const displayValue = selected ? formatDate(selected) : placeholder;
 
   const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();

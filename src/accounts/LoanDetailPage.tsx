@@ -12,6 +12,7 @@ import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
 import { formatEnum } from '../ui/enumLabels';
+import { formatDate as formatSharedDate, formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
 import TransactionDialog from './TransactionDialog';
@@ -231,7 +232,7 @@ function localDate(): string {
 }
 
 function formatDate(value: string | null | undefined): string {
-  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB') : '—';
+  return value ? formatSharedDate(value) : '—';
 }
 
 function formatAmount(value: number | null | undefined): string {
@@ -1283,7 +1284,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                         <tbody>
                           {auditEvents.map((e) => (
                             <tr key={e.id}>
-                              <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
+                              <td>{e.occurredAt ? formatDateTime(e.occurredAt) : 'N/A'}</td>
                                <td>{e.action || 'N/A'}</td>
                                <td>{e.actorName || e.targetUserId || 'N/A'}</td>
                                <td>{e.outcome || e.entityType || 'N/A'}{e.entityId ? ` (${e.entityId})` : ''}</td>

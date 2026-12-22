@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { UiV2AppShell } from './UiV2AppShell';
 import { LoadingState } from '../ui/States';
+import { formatDateTime } from '../ui/format';
 
 type View = 'Overview' | 'Members' | 'Loans';
 type MetricKey = 'totalMembers' | 'activeMembers' | 'newMembersThisMonth' | 'membersWithActiveLoans' | 'clientsWithOverdueLoanAccounts' | 'outstandingLoanPrincipal' | 'principalInArrears' | 'loansDisbursed' | 'amountDisbursedMinor' | 'loanApplicationsRecorded';
@@ -72,7 +73,7 @@ export default function UiV2DashboardPage() {
             <p className="mt-1 text-[13px] text-slate-500">Monitor members, loans, and financial activity.</p>
           </div>
           <div className="flex items-center gap-3">
-            {report?.generatedAtUtc && <span className="text-xs text-slate-500">Updated {new Date(report.generatedAtUtc).toLocaleString()}</span>}
+            {report?.generatedAtUtc && <span className="text-xs text-slate-500">Updated {formatDateTime(report.generatedAtUtc)}</span>}
             <Button variant="outline" size="sm" className="h-8 bg-white px-3 text-[13px]" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={cn(loading && 'animate-spin')} />Refresh</Button>
           </div>
         </div>

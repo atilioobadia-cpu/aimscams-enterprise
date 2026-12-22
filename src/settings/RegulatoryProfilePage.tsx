@@ -7,6 +7,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
+import { formatDateTime } from '../ui/format';
 import './branches.css';
 
 type RequiredAttribute = { code: string; label: string };
@@ -143,8 +144,8 @@ export default function RegulatoryProfilePage() {
                           <span className={`regulatory-status ${fact?.status === 'Verified' ? 'is-verified' : fact ? 'is-pending' : ''}`}>{status}</span>
                         </header>
                         {fact && <p className="regulatory-fact-audit">
-                          Submitted {new Date(fact.submittedAt).toLocaleString()}
-                          {fact.verifiedAt ? ` · Verified ${new Date(fact.verifiedAt).toLocaleString()}` : ''}
+                          Submitted {formatDateTime(fact.submittedAt)}
+                          {fact.verifiedAt ? ` · Verified ${formatDateTime(fact.verifiedAt)}` : ''}
                           {fact.verificationNote ? ` · ${fact.verificationNote}` : ''}
                         </p>}
                         <div className="regulatory-evidence-grid">

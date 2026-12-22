@@ -631,7 +631,7 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
         ? null
         : await db.Users.AsNoTracking()
             .Where(user => user.Id == userId)
-            .Select(user => new { user.InstitutionId, user.HasAccessToAllBranches, user.PhoneNumberDisplay })
+            .Select(user => new { user.InstitutionId, user.HasAccessToAllBranches, user.PhoneNumberDisplay, user.FullName })
             .FirstOrDefaultAsync(cancellationToken);
     var branchNames = staff is null
         ? []
@@ -646,6 +646,7 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
         userId = userIdText,
         authenticated = identity?.IsAuthenticated ?? false,
         name = identity?.FindFirst(ClaimTypes.Name)?.Value,
+        fullName = staff?.FullName,
         email = identity?.FindFirst(ClaimTypes.Email)?.Value,
         phoneNumber = staff?.PhoneNumberDisplay,
         branchNames,

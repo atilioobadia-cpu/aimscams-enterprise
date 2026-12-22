@@ -1532,3 +1532,128 @@ textarea.input { height: auto; min-height: 72px; }
 .ui-wizard-footer { display: flex; align-items: center; gap: 8px; width: 100%; }
 .ui-wizard-footer-spacer { flex: 1; }
 .ui-wizard-modal { width: min(var(--wizard-width), calc(100vw - 24px)) !important; }
+
+/* Keep every report filter bar compact and aligned across report families. */
+.report-page .report-page-panel .ui-filter-bar {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-surface);
+}
+
+.report-page .report-page-panel .ui-filter-bar > .grid-filters {
+  display: contents !important;
+}
+
+.report-page .report-page-panel .ui-filter-bar .report-filter-field-block {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.report-page .report-page-panel .ui-filter-bar .ui-filter-actions {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.report-page .report-page-panel .ui-filter-bar .report-filter-field-block > span,
+.report-page .report-page-panel .ui-filter-bar .report-filter-field-block label > span {
+  margin: 0 0 3px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-popup-select-control,
+.report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-date-picker-trigger {
+  width: 100%;
+  min-height: 32px;
+  height: 32px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.report-page .report-page-panel .ui-filter-bar .ui-filter-actions .ui-action-button,
+.report-page .report-page-panel .ui-filter-bar .ui-filter-actions .accounts-columns-toggle {
+  min-height: 32px;
+  height: 32px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Dedicated accounting and MSP reports use the same three-column filter rhythm. */
+.report-filters {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px 12px !important;
+  margin-bottom: 12px !important;
+}
+
+.report-filters > .accounts-filter-actions,
+.report-filters > .ui-filter-actions {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+}
+
+.report-filters > label,
+.report-filters > .report-filter-field-block {
+  min-width: 0;
+  width: 100%;
+}
+
+.report-filters > label > span {
+  margin-bottom: 3px;
+  font-size: 11px;
+}
+
+.report-filters .ui-popup-select-control,
+.report-filters .ui-date-picker-trigger,
+.report-filters .ui-action-button {
+  min-height: 32px;
+  height: 32px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .report-page .report-page-panel .ui-filter-bar,
+  .report-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .report-page .report-page-panel .ui-filter-bar .ui-filter-actions,
+  .report-filters > .accounts-filter-actions,
+  .report-filters > .ui-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .report-page .report-page-panel .ui-filter-bar,
+  .report-filters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 12px;
+  }
+  .report-page .report-page-panel .ui-filter-bar .ui-filter-actions,
+  .report-filters > .accounts-filter-actions,
+  .report-filters > .ui-filter-actions {
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+}

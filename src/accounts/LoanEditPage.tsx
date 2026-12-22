@@ -68,7 +68,7 @@ export default function LoanEditPage({ loanId }: LoanEditPageProps) {
         <p role="status" style={{ borderLeft: '4px solid var(--color-primary)', padding: 'var(--space-3)', background: 'var(--surface-subtle)' }}>
           Loan balance and status are maintained by approved transactions and servicing workflows. Direct edits are disabled to preserve schedule, journal, and audit consistency.
         </p>
-        <fieldset>
+        <fieldset className="loan-state-fields">
           <legend>Loan details</legend>
           <label>Status<input value={status} readOnly /></label>
           <label>Balance<input type="number" value={balance} readOnly /></label>
