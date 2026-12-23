@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -109,11 +110,8 @@ export default function WriteOffRecoveryPage() {
             <option value="RECOVERY">Recovery</option>
           </select>
         </label>
-        <label>Loan
-          <select value={selectedLoan} onChange={e => setSelectedLoan(e.target.value)}>
-            <option value="">Select loan...</option>
-            {loans.map(l => <option key={l.id} value={l.id}>{l.accountNumber} - {l.memberName}</option>)}
-          </select>
+        <label htmlFor="write-off-loan">Loan
+          <SearchableSelect id="write-off-loan" aria-label="Loan" value={selectedLoan} placeholder="Select loan..." options={loans.map(l => ({ value: l.id, label: `${l.accountNumber} - ${l.memberName}` }))} onChange={setSelectedLoan} />
         </label>
         <label>Amount (major units)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
         <label>Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>

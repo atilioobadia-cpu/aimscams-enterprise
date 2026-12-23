@@ -11,6 +11,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { SearchableSelect } from '../ui/SearchableSelect';
+import { SearchableMultiSelect } from '../ui/SearchableMultiSelect';
 import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
@@ -378,7 +379,7 @@ export default function UserManagementPage() {
               <fieldset className="user-branch">
                 <legend>Branch Access</legend>
                 <label htmlFor="branch-access">Select branches</label>
-                <SearchableSelect id="branch-access" options={availableBranches} value={branchIds[0] || ''} onChange={(v) => setBranchIds(v ? [v] : [])} aria-label="Branch access" />
+                <SearchableMultiSelect id="branch-access" options={availableBranches} value={branchIds} onChange={setBranchIds} ariaLabel="Branch access" placeholder="Select branches" />
               </fieldset>
 
               <fieldset className="user-choices">

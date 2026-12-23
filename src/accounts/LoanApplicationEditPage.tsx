@@ -4,8 +4,12 @@ import { apiGet } from '../api/client';
 import { Pencil, Download } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { PageTabs } from '../ui/PageTabs';
+import { RecordDetailFields } from '../ui/RecordDetailFields';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { notify } from '../ui/notify';
+import { formatDate, formatDateTime } from '../ui/format';
 import { formatCurrency, formatInterestMethod } from '../ui/loanFormatters';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
@@ -476,8 +480,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Assigned To</div>
-              <select value={assignedTo} onChange={async (e) => {
-                const userId = e.target.value;
+              <SearchableSelect aria-label="Assigned reviewer" value={assignedTo} placeholder="Select user" options={users.map((user) => ({ value: user.id, label: user.fullName || user.email || user.id }))} onChange={async (userId) => {
                 setAssignedTo(userId);
                 if (!applicationId) return;
                 try {
@@ -496,12 +499,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 } catch (err) {
                   show(err instanceof Error ? err.message : 'Failed to assign reviewer.', 'error');
                 }
-              }} style={{ width: '100%' }}>
-                <option value="">Select user</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>{u.fullName || u.email || u.id}</option>
-                ))}
-              </select>
+              }} />
             </div>
           </div>
         </div>
@@ -562,7 +560,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                             <td>{d.documentType || 'N/A'}</td>
                             <td>{d.fileName || 'N/A'}</td>
                             <td>{d.comments || 'N/A'}</td>
-                            <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                            <td>{d.uploadedAt ? formatDateTime(d.uploadedAt) : 'N/A'}</td>
                             <td>
                               {d.isStored
                                 ? <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
@@ -658,59 +656,45 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
           </div>
         </div>
 
-        <nav className="client-detail-tabs" aria-label="Loan application sections" style={{ marginTop: 'var(--space-3)' }}>
-          {TABS.map((t, i) => (
-            <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-          ))}
-        </nav>
+        <PageTabs
+          className="client-detail-tabs"
+          ariaLabel="Loan application sections"
+          options={TABS.map((label, index) => ({ value: String(index), label }))}
+          value={String(activeTab)}
+          onChange={(next) => setActiveTab(Number(next))}
+        />
 
         {activeTab === 0 && (
           <div className="client-detail-summary">
             <div className="client-detail-section">
               <h3>Application details</h3>
-              <div className="client-detail-table-panel">
-                <table>
-                  <thead><tr><th>Purpose</th><th>Description</th><th>Economic sector</th><th>Debt capacity</th><th>Grace period</th><th>Interest method</th><th>Payment destination</th><th>Has guarantor</th><th>Has collateral</th><th>Insider relationship</th><th>Remarks</th><th>Created</th></tr></thead>
-                  <tbody><tr>
-                    <td>{display(data.purpose)}</td>
-                    <td>{display(data.description)}</td>
-                    <td>{display(data.economicSector)}</td>
-                    <td>{data.debtCapacity != null ? formatCurrency(data.debtCapacity) : 'N/A'}</td>
-                    <td>{data.gracePeriod ?? 0}</td>
-                    <td>{formatInterestMethod(data.interestCalculationMethod)}</td>
-                    <td>{display(data.paymentDestination)}</td>
-                    <td>{data.hasGuarantor ? 'Yes' : 'No'}</td>
-                    <td>{data.hasCollateral ? 'Yes' : 'No'}</td>
-                    <td>{display(data.insiderRelationship)}</td>
-                    <td>{display(data.remarks)}</td>
-                    <td>{data.createdDate ? new Date(data.createdDate).toLocaleDateString() : 'N/A'}</td>
-                  </tr></tbody>
-                </table>
-              </div>
-              <div className="client-detail-table-panel" style={{ marginTop: 'var(--space-2)' }}>
-                <table>
-                  <thead><tr><th>Interest rate</th><th>Tenure</th><th>Installment start</th><th>Disbursement preference</th></tr></thead>
-                  <tbody><tr>
-                    <td>{data.interestRate ?? 3.5}% per {(data.interestRatePeriod || 'Month').toLowerCase()}</td>
-                    <td>{data.tenure} {data.tenurePeriod}</td>
-                    <td>{data.installmentStartDate ? new Date(data.installmentStartDate).toLocaleDateString() : 'N/A'}</td>
-                    <td>{display(data.disbursementPreference)}</td>
-                  </tr></tbody>
-                </table>
-              </div>
-              <div className="client-detail-table-panel" style={{ marginTop: 'var(--space-2)' }}>
-                <table>
-                  <thead><tr><th>Payment destination</th><th>Bank name</th><th>Account name</th><th>Account number</th><th>MNO provider</th><th>Wallet number</th></tr></thead>
-                  <tbody><tr>
-                    <td>{display(data.paymentDestination)}</td>
-                    <td>{display(data.bankName)}</td>
-                    <td>{display(data.bankAccountName)}</td>
-                    <td>{display(data.bankAccountNumber)}</td>
-                    <td>{display(data.mnoProvider)}</td>
-                    <td>{display(data.mnoWalletNumber)}</td>
-                  </tr></tbody>
-                </table>
-              </div>
+              <RecordDetailFields fields={[
+                { label: 'Purpose', value: display(data.purpose) },
+                { label: 'Description', value: display(data.description) },
+                { label: 'Economic sector', value: display(data.economicSector) },
+                { label: 'Debt capacity', value: data.debtCapacity != null ? formatCurrency(data.debtCapacity) : 'N/A' },
+                { label: 'Grace period', value: data.gracePeriod ?? 0 },
+                { label: 'Interest method', value: formatInterestMethod(data.interestCalculationMethod) },
+                { label: 'Payment destination', value: display(data.paymentDestination) },
+                { label: 'Has guarantor', value: data.hasGuarantor ? 'Yes' : 'No' },
+                { label: 'Has collateral', value: data.hasCollateral ? 'Yes' : 'No' },
+                { label: 'Insider relationship', value: display(data.insiderRelationship) },
+                { label: 'Remarks', value: display(data.remarks) },
+                { label: 'Created', value: data.createdDate ? formatDate(data.createdDate) : 'N/A' },
+              ]} />
+              <RecordDetailFields fields={[
+                { label: 'Interest rate', value: `${data.interestRate ?? 3.5}% per ${(data.interestRatePeriod || 'Month').toLowerCase()}` },
+                { label: 'Tenure', value: `${data.tenure} ${data.tenurePeriod}` },
+                { label: 'Installment start', value: data.installmentStartDate ? formatDate(data.installmentStartDate) : 'N/A' },
+                { label: 'Disbursement preference', value: display(data.disbursementPreference) },
+              ]} />
+              <RecordDetailFields fields={[
+                { label: 'Bank name', value: display(data.bankName) },
+                { label: 'Account name', value: display(data.bankAccountName) },
+                { label: 'Account number', value: display(data.bankAccountNumber) },
+                { label: 'MNO provider', value: display(data.mnoProvider) },
+                { label: 'Wallet number', value: display(data.mnoWalletNumber) },
+              ]} />
               <form onSubmit={handleSubmit} style={{ marginTop: 'var(--space-2)' }}>
                 <div className="client-detail-form-fields">
                   <label className="client-detail-form-field">
@@ -733,32 +717,22 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
 
             <div className="client-detail-section">
               <h3>Nominee</h3>
-              <div className="client-detail-table-panel">
-                <table>
-                  <thead><tr><th>Name</th><th>Phone</th><th>Relation</th><th>ID number</th><th>Percentage</th></tr></thead>
-                  <tbody><tr>
-                    <td>{display(data.nomineeName)}</td>
-                    <td>{display(data.nomineePhone)}</td>
-                    <td>{display(data.nomineeRelation)}</td>
-                    <td>{display(data.nomineeIdNumber)}</td>
-                    <td>{data.nomineePercentage ?? 'N/A'}</td>
-                  </tr></tbody>
-                </table>
-              </div>
+              <RecordDetailFields fields={[
+                { label: 'Name', value: display(data.nomineeName) },
+                { label: 'Phone', value: display(data.nomineePhone) },
+                { label: 'Relation', value: display(data.nomineeRelation) },
+                { label: 'ID number', value: display(data.nomineeIdNumber) },
+                { label: 'Percentage', value: data.nomineePercentage ?? 'N/A' },
+              ]} />
             </div>
 
             <div className="client-detail-section">
               <h3>Bank details</h3>
-              <div className="client-detail-table-panel">
-                <table>
-                  <thead><tr><th>Bank name</th><th>Account name</th><th>Account number</th></tr></thead>
-                  <tbody><tr>
-                    <td>{display(data.bankName)}</td>
-                    <td>{display(data.bankAccountName)}</td>
-                    <td>{display(data.bankAccountNumber)}</td>
-                  </tr></tbody>
-                </table>
-              </div>
+              <RecordDetailFields fields={[
+                { label: 'Bank name', value: display(data.bankName) },
+                { label: 'Account name', value: display(data.bankAccountName) },
+                { label: 'Account number', value: display(data.bankAccountNumber) },
+              ]} />
             </div>
           </div>
         )}
@@ -776,7 +750,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
                     <tr key={n.id}>
-                      <td>{n.createdAt ? new Date(n.createdAt).toLocaleString() : 'N/A'}</td>
+                      <td>{n.createdAt ? formatDateTime(n.createdAt) : 'N/A'}</td>
                       <td>{n.authorName || 'N/A'}</td>
                       <td>{n.note || 'N/A'}</td>
                     </tr>
@@ -796,7 +770,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {stageHistory.length === 0 ? <tr><td colSpan={6}>No approval history.</td></tr> : stageHistory.map((h) => (
                     <tr key={h.id}>
-                      <td>{h.occurredAt ? new Date(h.occurredAt).toLocaleString() : 'N/A'}</td>
+                      <td>{h.occurredAt ? formatDateTime(h.occurredAt) : 'N/A'}</td>
                       <td>{h.stage || 'N/A'}</td>
                       <td>{h.decision || 'N/A'}</td>
                       <td>{h.actorName || 'N/A'}</td>
@@ -831,7 +805,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <tbody>
                   {auditEvents.length === 0 ? <tr><td colSpan={4}>No audit history.</td></tr> : auditEvents.map((e) => (
                     <tr key={e.id}>
-                      <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
+                      <td>{e.occurredAt ? formatDateTime(e.occurredAt) : 'N/A'}</td>
                       <td>{e.action || 'N/A'}</td>
                       <td>{e.targetUserId || 'N/A'}</td>
                       <td>{e.outcome || 'N/A'}</td>
@@ -860,7 +834,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                       <td>{d.documentType || 'N/A'}</td>
                       <td>{d.fileName || 'N/A'}</td>
                       <td>{d.comments || 'N/A'}</td>
-                      <td>{d.uploadedAt ? new Date(d.uploadedAt).toLocaleString() : 'N/A'}</td>
+                      <td>{d.uploadedAt ? formatDateTime(d.uploadedAt) : 'N/A'}</td>
                       <td>
                         {d.isStored
                           ? <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[

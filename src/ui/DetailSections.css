@@ -9,16 +9,16 @@
 }
 
 .detail-section-title {
-  height: 44px;
-  margin: 0 0 0 0;
-  padding: 0 16px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 0 8px;
   display: flex;
   align-items: center;
-  background: var(--color-surface-3);
-  border-left: 3px solid var(--color-blue);
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
   color: var(--color-text);
-  font-size: var(--font-size-micro);
-  font-weight: 700;
+  font-size: var(--font-size-small);
+  font-weight: 600;
   box-sizing: border-box;
 }
 
@@ -26,40 +26,35 @@
   display: grid;
   gap: 0;
   margin: 0;
-  border: 1px solid var(--color-border);
-  border-top: 0;
+  border: 0;
 }
 
 .detail-grid dt,
 .detail-grid dd {
+  min-width: 0;
+  min-height: 36px;
   margin: 0;
-  padding: 8px 10px;
-  font-size: var(--font-size-micro);
-  min-height: 44px;
+  padding: 6px 8px;
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  font-size: var(--font-size-small);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .detail-grid dt {
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  color: var(--color-text-muted);
+  font-weight: 500;
   text-align: left;
-  white-space: nowrap;
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .detail-grid dd {
-  background: var(--color-surface);
   color: var(--color-text);
-  font-weight: 420;
+  font-weight: 400;
   text-align: left;
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -76,18 +71,17 @@
 }
 
 .detail-cell--filler {
-  background: var(--color-surface);
-  border-right: 1px solid var(--color-border);
+  min-height: 36px;
   border-bottom: 1px solid var(--color-border);
-  min-height: 44px;
+  background: transparent;
 }
 
 .detail-grid--3 {
-  grid-template-columns: repeat(3, minmax(130px, 14%) minmax(0, 19.333%));
+  grid-template-columns: repeat(3, minmax(0, 14%) minmax(0, 19.333%));
 }
 
 .detail-grid--2 {
-  grid-template-columns: repeat(2, minmax(130px, 21%) minmax(0, 29%));
+  grid-template-columns: repeat(2, minmax(0, 21%) minmax(0, 29%));
 }
 
 .detail-grid--1 {
@@ -96,4 +90,15 @@
 
 .detail-grid .detail-value--wide {
   grid-column: span 5;
+}
+
+@media (max-width: 560px) {
+  .detail-grid--3,
+  .detail-grid--2 {
+    grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+  }
+
+  .detail-grid .detail-value--wide {
+    grid-column: span 1;
+  }
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import {
   childRouteExpectations,
   navTargetExpectations,
@@ -16,6 +17,80 @@ async function expandNavigationIfCollapsed(page: import('@playwright/test').Page
 }
 
 test.describe('System route coverage', () => {
+  test('all 139 registered routes stay inside the viewport without page-level horizontal clipping', async ({ page }) => {
+    test.setTimeout(600_000);
+    const registeredPaths = readFileSync(
+      new URL('../docs/ui-modernization/full-route-inventory.txt', import.meta.url),
+      'utf8',
+    ).split(/\r?\n/).map((path) => path.trim()).filter(Boolean);
+    expect(registeredPaths).toHaveLength(139);
+    await mockSignedIn(page);
+
+    for (const registeredPath of registeredPaths) {
+      const path = registeredPath.replace('/:id', registeredPath.includes('/products/loan/')
+        ? '/loan-product-1'
+        : registeredPath.includes('/products/savings/')
+          ? '/savings-product-1'
+          : registeredPath.includes('/branch/')
+            ? '/branch-1'
+            : registeredPath.includes('/loan-application/')
+              ? '/application-1'
+              : '/loan-1');
+      await page.goto(path);
+      await expect(page.locator('#root')).toBeVisible();
+      const widths = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        clippedFields: Array.from(document.querySelectorAll<HTMLElement>('main input:not([type="hidden"]), main select, main textarea'))
+          .filter((field) => !field.closest('table') && field.getClientRects().length > 0)
+          .filter((field) => {
+            const rect = field.getBoundingClientRect();
+            return rect.left < -1 || rect.right > window.innerWidth + 1;
+          })
+          .map((field) => ({ label: field.getAttribute('aria-label') ?? field.getAttribute('placeholder') ?? field.tagName, left: field.getBoundingClientRect().left, right: field.getBoundingClientRect().right })),
+      }));
+      expect(widths.document, `${registeredPath} document width exceeds viewport`).toBeLessThanOrEqual(widths.viewport);
+      expect(widths.body, `${registeredPath} body width exceeds viewport`).toBeLessThanOrEqual(widths.viewport);
+      expect(widths.clippedFields, `${registeredPath} has fields clipped horizontally`).toEqual([]);
+    }
+  });
+
+  test('loan state fields stay in separate columns across viewport sizes', async ({ page }) => {
+    await mockSignedIn(page);
+    await page.route(
+      (url) => url.pathname === '/api/access/loan-accounts/loan-layout-test',
+      (route) => route.fulfill({ json: { status: 'DELINQUENT', balance: 0, overdueDays: 673, provisioningStatus: 'N/a' } }),
+    );
+
+    for (const viewport of [{ width: 959, height: 541 }, { width: 320, height: 720 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/account/loan/edit/loan-layout-test');
+      await expect(heading(page, 'Loan state')).toBeVisible();
+
+      const fields = page.locator('.loan-state-fields > label');
+      await expect(fields).toHaveCount(4);
+      const boxes = await fields.evaluateAll((elements) => elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        const input = element.querySelector('input')?.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, inputLeft: input?.left, inputRight: input?.right };
+      }));
+      for (const box of boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(viewport.width);
+        expect(box.inputLeft).toBeGreaterThanOrEqual(box.left);
+        expect(box.inputRight).toBeLessThanOrEqual(box.right);
+      }
+      if (viewport.width > 640) {
+        expect(boxes[0].right).toBeLessThanOrEqual(boxes[1].left);
+        expect(boxes[2].right).toBeLessThanOrEqual(boxes[3].left);
+      } else {
+        expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+        expect(boxes[3].top).toBeGreaterThanOrEqual(boxes[2].bottom);
+      }
+    }
+  });
+
   test('all registered system routes render their own page', async ({ page }) => {
     test.setTimeout(120_000);
     expect(routeExpectations).toHaveLength(37);

@@ -730,10 +730,10 @@
 
 .record-viewer-meta dt,
 .record-viewer-fields dt {
-  border-right: 1px solid var(--color-border);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  border-right: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 
 .record-viewer-meta dd,
@@ -748,7 +748,8 @@
 .record-viewer-section h3 {
   margin: 0 0 6px;
   padding: 6px 9px;
-  background: var(--color-surface-3);
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
   color: var(--color-text);
   font-size: var(--font-size-small);
   font-weight: 700;
@@ -759,7 +760,7 @@
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 0;
   margin: 0;
-  border: 1px solid var(--color-border);
+  border: 0;
 }
 
 .record-viewer-fields > div.is-wide {

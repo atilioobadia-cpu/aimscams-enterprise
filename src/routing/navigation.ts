@@ -1,7 +1,7 @@
 import {
-  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, CircleCheck, CreditCard,
-  FileText, Grid2X2, Home, Landmark, Library, Mail, MessageCircle, Package, PiggyBank,
-  Receipt, RefreshCw, ScrollText, Settings, Shield, Upload, UserCog, UsersRound, Wrench,
+  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, Calculator, CircleCheck, CreditCard,
+  FileCheck, FileSpreadsheet, FileText, Grid2X2, Home, Landmark, Library, Mail, MessageCircle, Package, PiggyBank,
+  Receipt, RefreshCw, ScrollText, Settings, Shield, Upload, UserCog, UsersRound, WalletCards, Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { findRoute, type AppRoute } from './routes';
@@ -55,7 +55,7 @@ export const navigation: readonly NavItem[] = [
   },
   {
     label: 'Accounting',
-    icon: FileText,
+    icon: Calculator,
     children: [
       target('/accounting/chart-of-accounts', 'Chart of accounts', Library),
       target('/accounting/entries', 'Entries', FileText),
@@ -79,7 +79,7 @@ export const navigation: readonly NavItem[] = [
     label: 'Reports',
     icon: BarChart3,
     children: [
-      target('/reports/loan', 'Loan', BarChart3),
+      target('/reports/loan', 'Loan', FileSpreadsheet),
       target('/reports/saving', 'Savings', PiggyBank),
       target('/reports/transaction', 'Transactions', Banknote),
       target('/reports/client', 'Client', UsersRound),
@@ -96,7 +96,7 @@ export const navigation: readonly NavItem[] = [
       target('/import/transaction', 'Transaction', ScrollText),
     ],
   },
-  target('/core/wba/business-account', 'Business account', Briefcase),
+  target('/core/wba/business-account', 'Business account', WalletCards),
   {
     label: 'Settings',
     icon: Settings,
@@ -106,7 +106,7 @@ export const navigation: readonly NavItem[] = [
       target('/settings/accounting-settings', 'Accounting', BookOpen),
       target('/settings/branch', 'Branches', Building2),
       target('/settings/products', 'Products', Package),
-      target('/settings/policies', 'Policies', Shield),
+      target('/settings/policies', 'Policies', FileCheck),
       target('/settings/auto-debit', 'Auto debit', RefreshCw),
       target('/settings/administrator', 'Users', UserCog),
       target('/settings/role', 'Roles', ScrollText),

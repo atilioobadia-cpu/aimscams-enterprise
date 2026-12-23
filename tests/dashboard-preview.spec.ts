@@ -30,7 +30,14 @@ test('dashboard renders clean layout without banned text', async ({ page }, test
   await expect(page.getByRole('button', { name: /Refresh|Refreshing/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Members' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Loans' })).toBeVisible();
+await expect(page.getByRole('tab', { name: 'Loans' })).toBeVisible();
+
+  const overviewTab = page.getByRole('tab', { name: 'Overview' });
+  await overviewTab.click();
+const insetFocusCue = await overviewTab.evaluate((element) =>
+    getComputedStyle(element).boxShadow.includes('inset'),
+  );
+  expect(insetFocusCue).toBe(true);
 
   for (const text of bannedTexts) {
     await expect(page.locator(`text=${text}`)).toHaveCount(0);
@@ -124,6 +131,37 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(accessibility.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-data.png'), fullPage: true });
+});
+
+test('member dashboard gender and age filters send selected values to the report API', async ({ page }) => {
+  await mockSignedIn(page);
+  const report = reportFixture((draft) => {
+    draft.filterOptions = {
+      branches: [], products: [], clientTypes: [],
+      genders: [{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }],
+      ages: [{ value: '31', label: '31 years' }, { value: '42', label: '42 years' }],
+    };
+  });
+  const requests: URL[] = [];
+  await page.route('**/api/dashboard/reports**', async (route) => {
+    requests.push(new URL(route.request().url()));
+    await route.fulfill({ json: report });
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('tab', { name: 'Members' }).click();
+
+  const gender = page.getByRole('combobox', { name: /^Gender filter:/ });
+  await expect(gender).toBeEnabled();
+  await gender.click();
+  await page.getByRole('option', { name: 'Female' }).click();
+  await expect.poll(() => requests.some((url) => url.searchParams.get('gender') === 'Female')).toBe(true);
+
+  const age = page.getByRole('spinbutton', { name: 'Age filter' });
+  await expect(age).toBeEnabled();
+  await age.fill('31');
+  await expect.poll(() => requests.some((url) => url.searchParams.get('gender') === 'Female' && url.searchParams.get('age') === '31')).toBe(true);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect.poll(() => requests.some((url) => !url.searchParams.has('gender') && !url.searchParams.has('age'))).toBe(true);
 });
 
 test('distinguishes unavailable charts from an empty scoped report', async ({ page }) => {
@@ -237,26 +275,43 @@ test('dashboard has no banned strings and no removed chart identifiers in UI', a
   }
 });
 
-test('signed-in header shows profile and handles failed logout', async ({ page }, testInfo) => {
+test('sidebar profile opens and handles failed logout', async ({ page }, testInfo) => {
   await mockSignedIn(page, { name: 'Synthetic staff', email: 'staff@example.invalid' });
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 500 }));
   await page.goto('/dashboard');
   const profile = page.getByLabel('Account menu for Synthetic staff');
+  await profile.waitFor({ state: 'attached' });
+  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
+  if (await mobileToggle.isVisible()) await mobileToggle.click();
   await expect(profile).toBeVisible();
   await profile.click();
-  await expect(page.getByRole('link', { name: 'staff@example.invalid' })).toBeVisible();
-  await expect(page.getByText('My groups', { exact: true })).toBeVisible();
-  const accessibility = await new AxeBuilder({ page }).include('.shell-header')
+  await expect(page.getByText('staff@example.invalid', { exact: true })).toBeVisible();
+  await expect(page.getByText('My Groups', { exact: true })).toBeVisible();
+  const accessibility = await new AxeBuilder({ page }).include('.shell-sidebar')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(accessibility.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('profile-menu.png') });
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeHidden();
+  await expect(page.getByRole('menuitem', { name: 'Log out' })).toBeHidden();
   await expect(profile).toBeFocused();
   await profile.click();
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
   await expect(page.getByRole('alert')).toHaveText('Could not sign out. Try again.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('sidebar profile uses the full name and uppercase initials', async ({ page }) => {
+  await mockSignedIn(page, { name: 'staff@example.invalid', fullName: 'Atilio Obadia', email: 'staff@example.invalid' });
+  await page.goto('/dashboard');
+  const profile = page.getByLabel('Account menu for Atilio Obadia');
+  await profile.waitFor({ state: 'attached' });
+  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
+  if (await mobileToggle.isVisible()) await mobileToggle.click();
+  await expect(profile).toBeVisible();
+  await expect(profile.locator('.shell-sidebar-profile-name')).toHaveText(/Atilio obadia/i);
+  await expect(profile).not.toContainText('staff@example.invalid');
+  await expect(profile.locator('.shell-profile-initials')).toHaveCSS('background-color', 'rgb(8, 123, 181)');
+  await expect(profile.locator('.shell-profile-initials')).toHaveCSS('text-transform', 'uppercase');
 });
 
 test('successful profile logout returns to sign in', async ({ page }) => {

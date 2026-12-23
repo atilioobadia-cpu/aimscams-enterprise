@@ -10,6 +10,7 @@ import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
 import { downloadCsv } from '../ui/download';
 import { formatEnum } from '../ui/enumLabels';
+import { formatDate as formatSharedDate } from '../ui/format';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
 import LoanDetailPage from './LoanDetailPage';
@@ -38,7 +39,7 @@ type DataColumn = (typeof DATA_COLUMNS)[number];
 const ALL_COLUMNS = [...DATA_COLUMNS, 'Actions'] as const;
 
 function formatDate(value: string): string {
-  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString() : '—';
+  return value ? formatSharedDate(value) : '—';
 }
 
 function formatMoney(value: number | null | undefined): string {

@@ -18,6 +18,7 @@ import { ImageRenderer } from './ImageRenderer';
 import { PdfRenderer } from './PdfRenderer';
 import { RecordRenderer, ReportRenderer } from './RecordRenderer';
 import { TextRenderer, decodeViewerText } from './TextRenderer';
+import { formatDateTime } from '../format';
 import type { ViewerItem, ViewerSearchInfo } from './types';
 import { documentDownloadUrl, downloadBlob, sameOriginDocumentUrl, useViewerSource } from './useViewerSource';
 import { ViewerToolbar } from './ViewerToolbar';
@@ -479,7 +480,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
                 )}
                 <div><dt>Version</dt><dd>{activeItem.version ? `Version ${activeItem.version}` : 'Version history unavailable'}</dd></div>
                 {activeItem.uploadedAt && (
-                  <div><dt>Uploaded</dt><dd>{new Date(activeItem.uploadedAt).toLocaleString()}</dd></div>
+                  <div><dt>Uploaded</dt><dd>{formatDateTime(activeItem.uploadedAt)}</dd></div>
                 )}
                 {activeItem.type === 'file' && (
                   <div className="is-wide">

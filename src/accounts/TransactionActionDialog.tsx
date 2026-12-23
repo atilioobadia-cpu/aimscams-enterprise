@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { Modal } from '../ui/Modal';
+import { formatDateTime as formatSharedDateTime } from '../ui/format';
 import { DetailSections } from '../ui/DetailSections';
 import { ErrorState, LoadingState } from '../ui/States';
 import './transaction-workflow.css';
@@ -97,9 +98,8 @@ export function formatMinorUnits(value: number): string {
 
 export function formatDateTime(value: string | null): string {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  const formatted = formatSharedDateTime(value);
+  return formatted === 'N/A' ? '—' : formatted;
 }
 
 export function matchesTransactionSearch(transaction: TransactionView, search: string): boolean {

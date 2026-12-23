@@ -129,3 +129,55 @@ test('the user editor submits assigned roles when saving', async ({ page }) => {
   await expect.poll(() => saved).not.toBeNull();
   expect(saved?.roleNames).toEqual(['Admin']);
 });
+test('branch access multi-select supports search, select all, clear all, and submits the selected scope', async ({ page }) => {
+  let saved: { branchIds?: string[] } | null = null;
+  await mockSignedIn(page);
+  await page.route('**/api/settings/users', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/settings/roles', (route) => route.fulfill({ json: ['Admin'] }));
+  await page.route('**/api/settings/branches', (route) => route.fulfill({ json: [
+    { id: 'branch-1', name: 'Main Branch' }, { id: 'branch-2', name: 'North Branch' },
+  ] }));
+  await page.route('**/api/accounting/ledgers**', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/settings/users/invite', (route) => {
+    saved = JSON.parse(route.request().postData() ?? '{}');
+    return route.fulfill({ json: { userId: 'new-user', invitationId: 'invitation' } });
+  });
+
+  await page.goto('/settings/administrator');
+  await page.getByRole('button', { name: 'New user' }).click();
+  const editor = page.getByRole('dialog', { name: 'New user' });
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Branch');
+  await editor.getByRole('textbox', { name: 'Surname' }).fill('User');
+  await editor.getByRole('textbox', { name: 'Email Address', exact: true }).fill('branches@example.invalid');
+  await editor.getByRole('textbox', { name: 'Phone Number' }).fill('123456789');
+  await editor.getByLabel('Admin', { exact: true }).check();
+
+  const countryCode = editor.getByRole('combobox', { name: 'Country code' });
+  await countryCode.fill('Tanzania');
+  await expect(page.getByRole('option', { name: '+255 (Tanzania)' })).toBeVisible();
+  await countryCode.press('Enter');
+  await expect(countryCode).toHaveValue('+255 (Tanzania)');
+
+  const branchAccess = editor.getByRole('button', { name: /^Branch access:/ });
+  await branchAccess.click();
+  const branchSearch = page.getByRole('searchbox', { name: 'Branch access search' });
+  await expect(branchSearch).toBeFocused();
+  await branchSearch.fill('North');
+  await expect(page.getByRole('option', { name: 'North Branch' })).toBeVisible();
+  await page.getByRole('button', { name: 'Select All' }).click();
+  await expect(branchAccess).toContainText('1 selected');
+  await branchSearch.fill('');
+  await page.getByRole('button', { name: 'Select All' }).click();
+  await expect(branchAccess).toContainText('All values');
+  await page.getByRole('button', { name: 'Clear All' }).click();
+  await expect(branchAccess).toContainText('Select branches');
+  await branchSearch.press('Enter');
+  await branchSearch.press('ArrowDown');
+  await branchSearch.press('Enter');
+  await expect(branchAccess).toContainText('All values');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.locator('dialog.notify-dialog').waitFor({ state: 'visible' });
+  await page.evaluate(() => { const button = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; button?.click(); });
+  await expect.poll(() => saved).not.toBeNull();
+  expect(saved?.branchIds).toEqual(['branch-1', 'branch-2']);
+});

@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { getJournalLines, getLedgerStatement, type JournalLineView, type LedgerStatementView } from '../api/transactions';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -62,9 +63,7 @@ function amountText(minorUnits: number): string {
 }
 
 function formatPostingDate(value: string): string {
-  const date = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
+  return formatDate(value.slice(0, 10));
 }
 
 export default function LedgerStatementReportPage() {
@@ -262,7 +261,7 @@ export default function LedgerStatementReportPage() {
           <label className="report-books-toggle"><input type="checkbox" checked={booksAsOf} onChange={(event) => setBooksAsOf(event.target.checked)} />Books (As of)</label>
           <label className="accounts-filter-date" htmlFor="ls-as-of"><span>As of</span><DatePicker id="ls-as-of" value={asOfDate} onChange={setAsOfDate} disabled={!booksAsOf} /></label>
           <PopupSelect ariaLabel="Ledger account filter" label="Ledger account" value={ledgerId} options={ledgerOptions} onChange={setLedgerId} floatingMenu />
-          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={(statement?.entries.length ?? 0) === 0} />
+          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={loading} />
           <div className="accounts-filter-actions">
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
             <ActionButton type="button" icon={<Play />} className="button-primary" onClick={runReport} disabled={loading}>Run report</ActionButton>

@@ -7,6 +7,29 @@ import {
   transactionFixture,
 } from './helpers/transaction-fixtures';
 
+test('online transaction wizard keeps one compact active step and blocks unavailable required inputs', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.goto('/transaction/online-transaction');
+  await page.getByRole('button', { name: 'Initiate online transaction', exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Initiate Online Transaction' });
+  await expect(dialog).toBeVisible();
+  const fields = dialog.locator('fieldset.online-initiate-fields');
+  await expect(fields).toHaveCount(1);
+  await expect(fields.locator('legend')).toHaveText('Account confirmation');
+  const fieldPositions = await fields.evaluate((element) => {
+    const controls = [...element.querySelectorAll<HTMLElement>(':scope > label, :scope > .ui-popup-select')];
+    return controls.slice(0, 2).map((control) => control.getBoundingClientRect().x);
+  });
+  expect(fieldPositions).toHaveLength(2);
+  expect(fieldPositions[1] - fieldPositions[0]).toBeGreaterThan(200);
+
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Complete the account and transaction details before continuing.');
+  await expect(fields.locator('legend')).toHaveText('Account confirmation');
+  await expect(dialog.getByText('Provider confirmation')).toHaveCount(0);
+});
+
 test('loan repayment offers active, disbursed, and delinquent loan accounts', async ({ page }) => {
   await mockSignedIn(page);
   await page.route((url) => url.pathname === '/api/access/loan-accounts', (route) => route.fulfill({ json: [
@@ -80,10 +103,17 @@ test('savings deposit submits its account and COA components', async ({ page }) 
   await page.getByRole('button', { name: 'Client Transaction', exact: true }).click();
   await page.getByRole('button', { name: 'Savings Deposit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Savings Deposit' });
+  const visibleWizardFields = dialog.locator('.client-preview-fields:visible');
+  await expect(visibleWizardFields).toHaveCount(1);
+  await expect(visibleWizardFields.locator('legend')).toHaveText('Account & client information');
   await chooseSearchableValue(dialog, 'Search account', 'Synthetic savings member · SA-001 · Ordinary savings');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(visibleWizardFields).toHaveCount(1);
+  await expect(visibleWizardFields.locator('legend')).toHaveText('Transaction details');
   await choosePopupOption(page, 'Payment method *', 'Cash');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(visibleWizardFields).toHaveCount(1);
+  await expect(visibleWizardFields.locator('legend')).toHaveText('Posting');
   await dialog.locator('#transaction-source-reference').fill('SRC-SAVINGS-DEPOSIT-001');
   await choosePopupOption(page, 'Component for posting line 1', 'Cash');
   await choosePopupOption(page, 'Ledger for posting line 1', '1002 · Cash on hand');

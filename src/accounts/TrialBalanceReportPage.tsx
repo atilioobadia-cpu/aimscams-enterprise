@@ -3,6 +3,7 @@ import { CalendarDays, CalendarRange, ChevronDown, ChevronRight, Download, Rotat
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { Modal } from '../ui/Modal';
@@ -76,9 +77,7 @@ function compactDate(value: string): string {
 }
 
 function longDate(value: string): string {
-  if (!value) return '';
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return value ? formatDate(value) : '';
 }
 
 function yearRange(year: number): { from: string; to: string } {

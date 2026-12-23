@@ -231,10 +231,10 @@
   white-space: nowrap;
 }
 .clients-panel .data-grid td.grid-empty { display: table-cell; height: 48px; padding: var(--space-2); text-align: center; vertical-align: middle; white-space: normal; color: var(--color-text-muted); }
-.clients-table-scroll { scrollbar-color: var(--color-blue) var(--color-surface-3); scrollbar-width: thin; }
+.clients-table-scroll { scrollbar-color: #c7ccd1 #f5f6f7; scrollbar-width: thin; }
 .clients-table-scroll::-webkit-scrollbar { height: 8px; }
-.clients-table-scroll::-webkit-scrollbar-track { background: var(--color-surface-3); }
-.clients-table-scroll::-webkit-scrollbar-thumb { border: 2px solid var(--color-surface-3); background: var(--color-blue); }
+.clients-table-scroll::-webkit-scrollbar-track { background: #f5f6f7; }
+.clients-table-scroll::-webkit-scrollbar-thumb { border: 2px solid #f5f6f7; border-radius: 999px; background: #c7ccd1; }
 .clients-grid-area > .ui-pagination { border-top: 1px solid var(--color-border); background: var(--color-surface-2); }
 .clients-panel .ui-pagination-controls { gap: var(--space-1); }
 .clients-panel .ui-pagination-controls button { min-width: auto; border-radius: var(--radius); background: var(--color-surface-3); color: var(--color-text); }
@@ -339,7 +339,7 @@
   border-radius: 3px;
   background: #fff;
   box-shadow: 0 6px 16px rgb(15 23 42 / 18%);
-  scrollbar-color: var(--color-blue) #ececee;
+  scrollbar-color: #c7ccd1 #f5f6f7;
   scrollbar-width: thin;
 }
 .clients-filter-menu .ui-popup-select-option {
@@ -364,4 +364,4 @@
 }
 .clients-filter-menu .ui-popup-select-check { color: #59636d; }
 .clients-filter-menu::-webkit-scrollbar { width: 8px; }
-.clients-filter-menu::-webkit-scrollbar-thumb { border: 2px solid #fff; border-radius: 6px; background: #c7ccd1; }
+.clients-filter-menu::-webkit-scrollbar-thumb { border: 2px solid #f5f6f7; border-radius: 999px; background: #c7ccd1; }

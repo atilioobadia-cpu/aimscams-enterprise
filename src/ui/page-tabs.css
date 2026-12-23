@@ -145,6 +145,25 @@
   .page-tabs.dashboard-tabs { width: 100%; }
 }
 
+/* Keep every route tab label visible when the sidebar leaves a narrow content
+   column. Wrapping avoids a clipped final tab while preserving its full label. */
+@media (max-width: 68.75rem) {
+  .page-tabs:not(.dashboard-tabs) {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .page-tabs:not(.dashboard-tabs)[role="tablist"] > [role="tab"] {
+    flex: 0 1 145px;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 6px var(--space-2);
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-tabs[role="tablist"] > [role="tab"],
   :is(.client-detail-tabs, .loan-applications-tabs, .role-modal-tabs, .record-viewer-sheet-tabs) button {

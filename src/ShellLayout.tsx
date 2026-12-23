@@ -1,5 +1,4 @@
-﻿import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import ShellHeader from './ShellHeader';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ShellSidebar from './ShellSidebar';
 import { useSessionState } from './useSessionState';
 import { useRouter } from './routing/router';
@@ -23,14 +22,9 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
       setMobile(media.matches);
       setCollapsed(media.matches ? true : false);
     };
-    sync();
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
   }, []);
-
-  useEffect(() => {
-    if (mobile) setCollapsed(true);
-  }, [currentPath, mobile]);
 
   const handleIdleTimeout = useCallback(() => {
     void signOut().then(() => navigate('/access', { replace: true }));
@@ -39,7 +33,6 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
 
   return (
     <div className={`shell-preview${mobile && !collapsed ? ' shell-mobile-nav-open' : ''}`}>
-      <ShellHeader />
       <div className="shell-layout">
         {mobile && !collapsed && <button type="button" className="shell-nav-overlay" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
         {mobile && collapsed && (
@@ -58,6 +51,7 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
           collapsed={collapsed}
           currentPath={currentPath}
           onToggle={() => setCollapsed((current) => !current)}
+          onNavigate={() => { if (mobile) setCollapsed(true); }}
         />
         <main className="shell-main">{children}</main>
       </div>

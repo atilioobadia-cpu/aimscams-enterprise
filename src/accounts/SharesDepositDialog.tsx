@@ -51,12 +51,12 @@ export default function SharesDepositDialog({ onClose }: Props) {
       </div>
       <div className="client-preview-body">
         <p role="status" className="client-preview-progress">Section {step + 1} of {sections.length}: {sections[step]}</p>
-        <fieldset className="client-preview-fields" hidden={step < 0}>
+        <fieldset className="client-preview-fields" hidden={step !== 0}>
           <legend>Account & client information</legend>
           <label><span className="required-label-text">Search account <span className="required-marker" aria-hidden="true">*</span></span><input type="search" name="search-account" aria-label="Search account" value={searchAccount} onChange={(e) => setSearchAccount(e.target.value)} placeholder="Search for an account" /></label>
           <label>Selected account<input type="text" value={selectedAccount} onChange={(e) => setSelectedAccount(e.target.value)} placeholder="Use the search field above to find and select an account" disabled /></label>
         </fieldset>
-        <fieldset className="client-preview-fields" hidden={step < 1}>
+        <fieldset className="client-preview-fields" hidden={step !== 1}>
           <legend>Transaction details</legend>
           <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
           <label><span className="required-label-text">Payment method <span className="required-marker" aria-hidden="true">*</span></span><select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} required>

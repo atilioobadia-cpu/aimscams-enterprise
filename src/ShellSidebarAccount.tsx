@@ -20,13 +20,17 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
   const { navigate } = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
-  const displayName = user?.name?.trim() || 'Account';
+  const fullName = user?.name?.trim() || 'Account';
+  const fullNameParts = fullName.split(/\s+/).filter(Boolean);
+  const displayName = fullNameParts.length > 1
+    ? `${fullNameParts[0]} ${fullNameParts[fullNameParts.length - 1]}`
+    : fullName;
   const displayEmail = user?.email?.trim() || '';
   const displayPhone = user?.phoneNumber?.trim() || '';
   const nameParts = displayName.split(/\s+/).filter(Boolean);
-  const initials = nameParts.length > 1
-    ? nameParts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
-    : (nameParts[0]?.slice(0, 2).toUpperCase() || 'MF');
+  const initials = (nameParts.length > 1
+    ? nameParts.slice(0, 2).map((part) => part[0] ?? '').join('')
+    : (nameParts[0]?.slice(0, 2) || 'MF')).toLocaleUpperCase();
 
   async function handleSignOut() {
     if (signingOut) return;

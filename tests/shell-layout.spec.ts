@@ -11,8 +11,12 @@ async function openShell(page: Page, route: string) {
   await mockApi(page);
   await page.goto(route);
   await expect(page.locator('.shell-preview')).toBeVisible();
-  const expand = page.getByRole('button', { name: 'Expand navigation' });
-  if ((await expand.count()) > 0) await expand.click();
+  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
+  if (await mobileToggle.isVisible()) await mobileToggle.click();
+  else {
+    const expand = page.locator('.sidebar-collapse-inline');
+    if (await expand.getAttribute('aria-label') === 'Expand navigation') await expand.click();
+  }
 }
 
 test('navigation keeps the shell mounted and supports browser history', async ({ page }) => {
@@ -31,6 +35,13 @@ test('navigation keeps the shell mounted and supports browser history', async ({
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   expect(documentRequests).toBe(0);
+});
+
+test('sidebar profile shows the user name and surname', async ({ page }) => {
+  await mockSignedIn(page, { fullName: 'Atilio Middle Obadia' });
+  await page.goto('/dashboard');
+
+  await expect(page.locator('.shell-sidebar-profile-trigger')).toHaveAttribute('aria-label', /^Account menu for Atilio obadia$/i);
 });
 
 async function expandGroups(page: Page) {
@@ -58,14 +69,16 @@ function readLayout(page: Page) {
     };
     const shell = document.querySelector('.shell-preview');
     const sidebar = document.querySelector('.shell-sidebar');
+    const brand = document.querySelector('.shell-sidebar-brand');
+    const navigation = document.querySelector('.shell-sidebar-navigation');
     const nav = document.querySelector('.shell-sidebar nav');
     const main = document.querySelector('.shell-main');
     const footer = document.querySelector('.shell-sidebar-footer');
-    const bubble = document.querySelector('.sidebar-collapse');
-    if (!shell || !sidebar || !nav || !main || !footer || !bubble) {
+    const bubble = document.querySelector('.sidebar-collapse-inline');
+    if (!shell || !sidebar || !brand || !navigation || !nav || !main || !footer || !bubble) {
       throw new Error('Shell markup is incomplete.');
     }
-    const footerLogo = footer.querySelector('img');
+    const brandLogo = brand.querySelector('img');
     const doc = document.scrollingElement ?? document.documentElement;
     const mainStyle = getComputedStyle(main);
     const sidebarBox = sidebar.getBoundingClientRect();
@@ -124,17 +137,18 @@ function readLayout(page: Page) {
       viewport: { width: window.innerWidth, height: window.innerHeight },
       documentScrollHeight: doc.scrollHeight,
       documentScrollTop: doc.scrollTop,
-      header: box(document.querySelector('.shell-header') ?? shell),
+      header: box(shell),
       sidebar: { ...box(sidebar), collapsed: sidebar.classList.contains('is-collapsed') },
+      brand: {
+        ...box(brand),
+        logo: brandLogo ? { alt: brandLogo.getAttribute('alt') ?? '', ...box(brandLogo) } : null,
+      },
       footer: {
         ...box(footer),
         text: footer.textContent?.trim() ?? '',
-        logo: footerLogo ? {
-          alt: footerLogo.getAttribute('alt') ?? '',
-          ...box(footerLogo),
-        } : null,
         gapToSidebarBottom: round(sidebarBox.bottom - footer.getBoundingClientRect().bottom),
       },
+      navigation: box(navigation),
       nav: {
         ...box(nav),
         scrollHeight: nav.scrollHeight,
@@ -153,8 +167,8 @@ function readLayout(page: Page) {
       },
       bubble: {
         ...box(bubble),
-        centreOffsetFromSidebarRight: round(
-          bubbleBox.left + bubbleBox.width / 2 - sidebarBox.right,
+        centreOffsetFromNavigationRight: round(
+          bubbleBox.left + bubbleBox.width / 2 - navigation.getBoundingClientRect().right,
         ),
       },
       chevrons,
@@ -181,17 +195,16 @@ for (const route of ROUTES) {
 
     expect(atTop.documentScrollHeight).toBeLessThanOrEqual(atTop.viewport.height + 1);
     expect(atTop.documentScrollTop).toBe(0);
-    expect(atTop.sidebar.top).toBeGreaterThanOrEqual(-0.5);
-    expect(atTop.footer.text).toBe('');
-    expect(atTop.footer.logo).not.toBeNull();
-    expect(atTop.footer.logo?.alt).toBe('MFSL logo');
-    // The footer wordmark is half the previous 180px size.
-    expect(atTop.footer.logo?.width).toBeGreaterThanOrEqual(89.5);
-    expect(atTop.footer.logo?.width).toBeLessThanOrEqual(90.5);
-    expect(atTop.footer.logo?.width).toBeLessThanOrEqual(atTop.footer.width - 16);
-    expect(atTop.footer.bottom).toBeLessThanOrEqual(atTop.viewport.height + 0.5);
-    expect(Math.abs(atTop.footer.gapToSidebarBottom)).toBeLessThanOrEqual(1);
-    const expectedRightPadding = (page.viewportSize()?.width ?? 1280) <= 600 ? 12 : 16;
+    expect(atTop.brand.top).toBeGreaterThanOrEqual(-0.5);
+    expect(atTop.brand.logo).not.toBeNull();
+    expect(atTop.brand.logo?.alt).toBe('Mafanikio');
+    expect(atTop.brand.logo?.width).toBeGreaterThan(24);
+    expect(atTop.footer.text).toContain('Synthetic staff');
+    expect(atTop.brand.bottom).toBeLessThanOrEqual(atTop.navigation.top + 0.5);
+    expect(atTop.footer.bottom).toBeLessThanOrEqual(atTop.viewport.height + 1.5);
+    expect(Math.abs(atTop.footer.gapToSidebarBottom - 8)).toBeLessThanOrEqual(1);
+    expect(await page.locator('.shell-header').count()).toBe(0);
+    const expectedRightPadding = (page.viewportSize()?.width ?? 1280) <= 900 ? 16 : 24;
     expect(atTop.main.paddingRight).toBe(expectedRightPadding);
     expect(atTop.main.paddingBottom).toBeGreaterThanOrEqual(16);
     expect(atTop.main.contentRight).toBeLessThanOrEqual(atTop.viewport.width + 0.5);
@@ -283,15 +296,12 @@ test('keeps chevrons inside the sidebar and clear of the collapse bubble', async
   ).toBe(56);
   const collapsed = await readLayout(page);
 
-  expect(collapsed.footer.text).toBe('');
-  expect(collapsed.footer.logo).not.toBeNull();
-  expect(collapsed.footer.logo?.alt).toBe('MFSL logo');
-  // The collapsed wordmark is half the previous size and stays in the rail.
-  expect(collapsed.footer.logo?.width).toBeGreaterThanOrEqual(23.5);
-  expect(collapsed.footer.logo?.width).toBeLessThanOrEqual(24.5);
+  expect(collapsed.brand.logo).not.toBeNull();
+  expect(collapsed.brand.logo?.alt).toBe('Mafanikio');
+  expect(collapsed.brand.logo?.width).toBe(30);
   expect(collapsed.chevrons).toHaveLength(0);
   expect(collapsed.sidebar.width).toBe(56);
-  expect(Math.abs(collapsed.bubble.centreOffsetFromSidebarRight)).toBeLessThanOrEqual(2);
+  expect(Math.abs(collapsed.bubble.centreOffsetFromNavigationRight)).toBeLessThanOrEqual(2);
   expect(collapsed.documentScrollHeight).toBeLessThanOrEqual(collapsed.viewport.height + 1);
   expect(await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,

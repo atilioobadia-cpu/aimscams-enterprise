@@ -42,28 +42,36 @@ export type DateFormatOptions = {
   locale?: string;
 };
 
+function parseDateValue(value: string | Date): Date {
+  if (value instanceof Date) return value;
+  // API date fields are calendar dates, so parse them in the local calendar
+  // rather than allowing the browser to interpret them as UTC midnight.
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly) return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+  return new Date(value);
+}
+
 export function formatDate(value: string | Date, options: DateFormatOptions = {}): string {
-  const date = value instanceof Date ? value : new Date(value);
+  const date = parseDateValue(value);
   if (Number.isNaN(date.getTime())) return 'N/A';
-  return new Intl.DateTimeFormat(options.locale ?? 'en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+  const parts = new Intl.DateTimeFormat(options.locale ?? 'en-GB', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
     timeZone: options.timeZone,
-  }).format(date);
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('day')}-${part('month')}-${part('year')}`;
 }
 
 export function formatDateTime(value: string | Date, options: DateFormatOptions = {}): string {
-  const date = value instanceof Date ? value : new Date(value);
+  const date = parseDateValue(value);
   if (Number.isNaN(date.getTime())) return 'N/A';
-  return new Intl.DateTimeFormat(options.locale ?? 'en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+  const time = new Intl.DateTimeFormat(options.locale ?? 'en-GB', {
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
     timeZone: options.timeZone,
   }).format(date);
+  return `${formatDate(date, options)} ${time}`;
 }
 
 export function dash(value: string | null | undefined): string {

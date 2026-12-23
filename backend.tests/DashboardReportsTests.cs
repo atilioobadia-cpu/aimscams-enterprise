@@ -10,6 +10,45 @@ namespace Aimscams.Enterprise.Api.Tests;
 public class DashboardReportsTests
 {
     [Fact]
+    public async Task Member_dashboard_gender_and_age_filters_use_scoped_client_profiles()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EnterpriseDbContext(options);
+        var userId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var institution = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        db.Users.Add(new StaffUser { Id = userId, InstitutionId = institution, NormalizedUserName = "PROFILE-FILTER" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        db.RoleAccessGrants.Add(new RoleAccessGrant
+        {
+            Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institution, BranchId = branch,
+            Permission = "dashboard.members.view",
+        });
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var birthDate = today.AddYears(-31).AddDays(-1);
+        var female = NewClient(institution, branch, "ACTIVE", DateTimeOffset.UtcNow, "profile-female");
+        female.ProfileJson = $$"""{"gender":"Female","dateOfBirth":"{{birthDate:yyyy-MM-dd}}"}""";
+        var male = NewClient(institution, branch, "ACTIVE", DateTimeOffset.UtcNow, "profile-male");
+        male.ProfileJson = $$"""{"gender":"Male","dateOfBirth":"{{birthDate:yyyy-MM-dd}}"}""";
+        var outOfScope = NewClient(institution, Guid.NewGuid(), "ACTIVE", DateTimeOffset.UtcNow, "profile-out-of-scope");
+        outOfScope.ProfileJson = $$"""{"gender":"Other","dateOfBirth":"{{birthDate:yyyy-MM-dd}}"}""";
+        db.Clients.AddRange(female, male, outOfScope);
+        await db.SaveChangesAsync();
+
+        var report = await new DashboardReports(db, new RoleGrantReader(db)).ReadAsync(
+            userId, CancellationToken.None, gender: "female", age: 31);
+
+        Assert.NotNull(report);
+        AssertMetric(report, "totalMembers", "1", "count");
+        Assert.Contains(report.FilterOptions.Genders, option => option.Value == "Female");
+        Assert.Contains(report.FilterOptions.Genders, option => option.Value == "Male");
+        Assert.DoesNotContain(report.FilterOptions.Genders, option => option.Value == "Other");
+        Assert.Contains(report.FilterOptions.Ages, option => option.Value == "31");
+    }
+
+    [Fact]
     public async Task Reports_only_database_records_in_the_granted_institution_and_branch()
     {
         var options = new DbContextOptionsBuilder<EnterpriseDbContext>()

@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
+import { PageTabs } from '../ui/PageTabs';
 import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -12,6 +13,7 @@ import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
 import { formatEnum } from '../ui/enumLabels';
+import { formatDate as formatSharedDate, formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
 import TransactionDialog from './TransactionDialog';
@@ -231,7 +233,7 @@ function localDate(): string {
 }
 
 function formatDate(value: string | null | undefined): string {
-  return value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString('en-GB') : '—';
+  return value ? formatSharedDate(value) : '—';
 }
 
 function formatAmount(value: number | null | undefined): string {
@@ -815,11 +817,13 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
              </div>
           </div>
 
-          <nav className="client-detail-tabs" aria-label="Loan sections" style={{ marginTop: 'var(--space-2)' }}>
-            {TABS.map((t, i) => (
-              <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-            ))}
-          </nav>
+          <PageTabs
+            className="client-detail-tabs"
+            ariaLabel="Loan sections"
+            options={TABS.map((label, index) => ({ value: String(index), label }))}
+            value={String(activeTab)}
+            onChange={(next) => setActiveTab(Number(next))}
+          />
 
           {/* Summary */}
           {activeTab === 0 && (
@@ -1283,7 +1287,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                         <tbody>
                           {auditEvents.map((e) => (
                             <tr key={e.id}>
-                              <td>{e.occurredAt ? new Date(e.occurredAt).toLocaleString() : 'N/A'}</td>
+                              <td>{e.occurredAt ? formatDateTime(e.occurredAt) : 'N/A'}</td>
                                <td>{e.action || 'N/A'}</td>
                                <td>{e.actorName || e.targetUserId || 'N/A'}</td>
                                <td>{e.outcome || e.entityType || 'N/A'}{e.entityId ? ` (${e.entityId})` : ''}</td>

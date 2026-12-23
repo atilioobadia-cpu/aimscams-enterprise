@@ -147,6 +147,7 @@ export default function OnlineTransactionsPage() {
         title="Initiate Online Transaction"
         open={showInitiate}
         onClose={closeInitiate}
+        className="online-transaction-dialog"
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeInitiate}>Cancel</ActionButton>
@@ -157,7 +158,7 @@ export default function OnlineTransactionsPage() {
         )}
       >
           <div className="online-transaction-wizard-body">
-            {initiateStep >= 0 && (
+            {initiateStep === 0 && (
               <fieldset className="loan-application-fields online-initiate-fields">
                 <legend>Account confirmation</legend>
                 <PopupSelect ariaLabel="Client" label="Client *" value={client} options={[{ value: '', label: 'Client options unavailable' }]} onChange={setClient} floatingMenu disabled />
@@ -168,7 +169,7 @@ export default function OnlineTransactionsPage() {
                 <label><span className="required-label-text">Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
               </fieldset>
             )}
-            {initiateStep >= 1 && (
+            {initiateStep === 1 && (
               <fieldset className="loan-application-fields online-initiate-fields">
                 <legend>Provider confirmation</legend>
                 <PopupSelect ariaLabel="Source account type" label="Source account type *" value={sourceAccountType} options={[
@@ -177,7 +178,7 @@ export default function OnlineTransactionsPage() {
                 <PopupSelect ariaLabel="Source account" label="Source account *" value={sourceMnoAccount} options={[{ value: '', label: 'Provider accounts unavailable' }]} onChange={setSourceMnoAccount} floatingMenu disabled />
               </fieldset>
             )}
-            {initiateStep >= 2 && (
+            {initiateStep === 2 && (
               <fieldset className="loan-application-fields">
                 <legend>Transaction confirmation</legend>
                 <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Submission unavailable.</p>
@@ -192,6 +193,7 @@ export default function OnlineTransactionsPage() {
         title="Online Transaction Reconciliation"
         open={showReconciliation}
         onClose={() => setShowReconciliation(false)}
+        className="online-transaction-dialog"
         footer={(
           <>
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowReconciliation(false)}>Close</ActionButton>
@@ -199,21 +201,23 @@ export default function OnlineTransactionsPage() {
           </>
         )}
       >
-          <div className="online-transaction-wizard-body">
-            <div className="clients-filters accounts-list-filters reconciliation-filters accounts-compact-filters">
-              <PopupSelect ariaLabel="Select provider" label="Select provider" value={reconciliationProvider} options={[
+          <div className="online-transaction-wizard-body online-reconciliation-body">
+            <div className="online-reconciliation-fields">
+              <PopupSelect className="online-reconciliation-field" ariaLabel="Provider" label="Provider" value={reconciliationProvider} options={[
                 { value: '', label: 'Select provider' }, { value: 'MPESA', label: 'MPESA' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }, { value: 'NMB', label: 'NMB' },
               ]} onChange={setReconciliationProvider} floatingMenu />
-              <label className="accounts-filter-date" htmlFor="reconciliation-from-date"><span>Select from date</span>
+              <label className="online-reconciliation-field" htmlFor="reconciliation-from-date"><span>From date</span>
                 <DatePicker id="reconciliation-from-date" value={reconciliationFrom} onChange={setReconciliationFrom} />
               </label>
-              <label className="accounts-filter-date" htmlFor="reconciliation-to-date"><span>Select to date</span>
+              <label className="online-reconciliation-field" htmlFor="reconciliation-to-date"><span>To date</span>
                 <DatePicker id="reconciliation-to-date" value={reconciliationTo} onChange={setReconciliationTo} />
               </label>
-              <div className="accounts-filter-actions">
-                <input type="file" style={{ display: 'none' }} id="recon-attach" />
-                <ActionButton type="button" icon={<Paperclip />} className="button-secondary" onClick={() => document.getElementById('recon-attach')?.click()} aria-label="Attach provider statement" title="Attach provider statement" />
-                <span className="online-transaction-attach-note">Attach a provider statement to reconcile.</span>
+              <div className="online-reconciliation-field online-reconciliation-file">
+                <span>Statement file</span>
+                <div className="online-reconciliation-file-control">
+                  <input type="file" id="recon-attach" aria-label="Provider statement file" />
+                  <ActionButton type="button" icon={<Paperclip />} className="button-secondary" onClick={() => document.getElementById('recon-attach')?.click()}>Attach statement</ActionButton>
+                </div>
               </div>
             </div>
             <div className="loan-applications-table-wrap">

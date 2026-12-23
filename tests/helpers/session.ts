@@ -13,7 +13,7 @@ export const ALL_PERMISSIONS = [
   'settings.user.view', 'settings.role.view',
 ] as const;
 
-type SignedInOptions = { userId?: string; name?: string; email?: string | null; permissions?: readonly string[] };
+type SignedInOptions = { userId?: string; name?: string; fullName?: string; email?: string | null; permissions?: readonly string[] };
 
 /** Match client list/detail APIs without swallowing the registration-options endpoint. */
 export function isClientRecordUrl(url: URL) {
@@ -73,6 +73,7 @@ export function emptyDashboardReport() {
       defaultsByLoanProduct: emptyChart('bar'),
       portfolioAtRisk: emptyChart('bar'),
     },
+    filterOptions: { branches: [], products: [], clientTypes: [], genders: [], ages: [] },
   };
 }
 
@@ -120,7 +121,7 @@ export async function mockSignedIn(page: Page, options: SignedInOptions = {}) {
   const isApiUrl = (url: URL) => url.pathname.startsWith('/api/');
   await page.route(isApiUrl, (route) => route.fulfill({ json: syntheticResponse(new URL(route.request().url()).pathname) }));
   await page.route((url) => isApiUrl(url) && url.pathname === '/api/auth/me', (route) => route.fulfill({
-    json: { authenticated: true, userId: options.userId ?? 'synthetic-user', name: options.name ?? 'Synthetic staff', ...(email ? { email } : {}), permissions: [...permissions] },
+    json: { authenticated: true, userId: options.userId ?? 'synthetic-user', name: options.name ?? 'Synthetic staff', ...(options.fullName ? { fullName: options.fullName } : {}), ...(email ? { email } : {}), permissions: [...permissions] },
   }));
 }
 

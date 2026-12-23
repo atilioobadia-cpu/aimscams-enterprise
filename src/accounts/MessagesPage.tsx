@@ -5,6 +5,7 @@ import { apiGet, apiRequest } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDateTime } from '../ui/format';
 import { Modal } from '../ui/Modal';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -181,7 +182,7 @@ export default function MessagesPage() {
                           let value = '';
                           if (tab === 'logs' && 'date' in row) {
                             const log = row;
-                            value = column === 'Date' ? new Date(log.date).toLocaleString()
+                            value = column === 'Date' ? formatDateTime(log.date)
                               : column === 'Recipient' ? log.recipient
                                 : column === 'Email address' ? (log.email ? maskEmail(log.email) : '—')
                                   : column === 'Sending Status' ? log.sendingStatus

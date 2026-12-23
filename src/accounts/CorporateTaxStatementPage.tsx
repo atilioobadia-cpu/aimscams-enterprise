@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './reports.css';
@@ -24,7 +25,7 @@ type CorporateTaxView = {
 
 function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function fmt(v: number) { return v < 0 ? `(${money(v)})` : money(v); }
-function hyphenDate(v: string) { const d = new Date(`${v.slice(0, 10)}T00:00:00Z`); if (Number.isNaN(d.getTime())) return v; const day = String(d.getUTCDate()).padStart(2, '0'); const month = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }); return `${day}-${month}-${d.getUTCFullYear()}`; }
+function hyphenDate(v: string) { return formatDate(v.slice(0, 10)); }
 
 export default function CorporateTaxStatementPage() {
   const today = new Date().toISOString().slice(0, 10);

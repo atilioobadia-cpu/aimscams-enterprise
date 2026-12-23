@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import type { PostingOption } from '../api/transactions';
@@ -76,11 +77,8 @@ export default function OverpaymentManagementPage() {
     <div className="page">
       <PageHeader title="Overpayment management" />
       {records.length > 0 && (
-        <label>Refund cash or bank ledger
-          <select value={cashLedgerId} onChange={(event) => setCashLedgerId(event.target.value)}>
-            <option value="">Select an approved ledger</option>
-            {cashLedgers.map((ledger) => <option key={ledger.id} value={ledger.id}>{ledger.code} - {ledger.name}</option>)}
-          </select>
+        <label htmlFor="overpayment-ledger">Refund cash or bank ledger
+          <SearchableSelect id="overpayment-ledger" aria-label="Refund cash or bank ledger" value={cashLedgerId} placeholder="Select an approved ledger" options={cashLedgers.map((ledger) => ({ value: ledger.id, label: `${ledger.code} - ${ledger.name}` }))} onChange={setCashLedgerId} />
         </label>
       )}
       {records.length === 0 ? <p>No pending overpayments.</p> : (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -110,10 +111,7 @@ export default function GroupMembershipPage() {
       </div>
       <div className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
         <h3>Groups</h3>
-        <select value={selectedGroup} onChange={e => setSelectedGroup(e.target.value)}>
-          <option value="">Select group...</option>
-          {groups.map(g => <option key={g.id} value={g.id}>{g.name} ({g.status})</option>)}
-        </select>
+        <SearchableSelect aria-label="Group" value={selectedGroup} placeholder="Select group..." options={groups.map(g => ({ value: g.id, label: `${g.name} (${g.status})` }))} onChange={setSelectedGroup} />
       </div>
       {selectedGroup && (
         <div className="card" style={{ padding: '1rem' }}>

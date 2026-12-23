@@ -3,6 +3,7 @@ import { Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet, isApiError } from '../api/client';
 import { Modal } from '../ui/Modal';
+import { formatDate as formatSharedDate, formatDateTime } from '../ui/format';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
@@ -53,9 +54,8 @@ const ALL_COLUMNS = ['Account number', 'Member name', 'Product', 'Type', 'Creati
 
 function formatDate(value: string, includeTime = false) {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return includeTime ? date.toLocaleString() : date.toLocaleDateString();
+  const formatted = includeTime ? formatDateTime(value) : formatSharedDate(value);
+  return formatted === 'N/A' ? '—' : formatted;
 }
 
 export default function SavingsPage() {

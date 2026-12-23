@@ -8,6 +8,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { DatePicker } from '../ui/DatePicker';
+import { formatDate } from '../ui/format';
 import { Modal } from '../ui/Modal';
 import { DetailSections } from '../ui/DetailSections';
 import { PageHeader } from '../ui/PageHeader';
@@ -91,8 +92,7 @@ function money(value: unknown): string {
 
 function dateValue(value: unknown): string {
   if (!value) return 'N/A';
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleDateString();
+  return formatDate(String(value));
 }
 
 function dateInputValue(value: unknown): string {

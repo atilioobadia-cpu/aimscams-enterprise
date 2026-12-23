@@ -110,6 +110,18 @@ test('registration options drive policies, branches, groups and identifier previ
   await expect(groupDialog.getByRole('combobox', { name: /^Group name:/ })).toHaveCount(0);
 });
 
+test('group wizard sizes itself to its current form content', async ({ page }) => {
+  await preparePage(page);
+  await page.getByRole('button', { name: 'Add Group' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Group' });
+  const box = await dialog.boundingBox();
+  if (!box) throw new Error('Group dialog is not visible');
+  expect(box.height).toBeLessThan(420);
+  expect(box.width).toBeLessThanOrEqual(960);
+  await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+});
+
 test('add client saves the wizard through POST and closes only on success', async ({ page }) => {
   const consoleErrors = watchConsoleErrors(page);
   let submitted: Record<string, unknown> | undefined;

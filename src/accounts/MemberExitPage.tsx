@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -72,11 +73,8 @@ export default function MemberExitPage() {
     <div className="page">
       <PageHeader title="Member exit and suspension" />
       <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
-        <label>Member
-          <select value={selected} onChange={e => setSelected(e.target.value)}>
-            <option value="">Select member...</option>
-            {clients.map(c => <option key={c.id} value={c.id}>{c.memberNo} - {c.fullName} ({c.status})</option>)}
-          </select>
+        <label htmlFor="member-exit-member">Member
+          <SearchableSelect id="member-exit-member" aria-label="Member" value={selected} placeholder="Select member..." options={clients.map(c => ({ value: c.id, label: `${c.memberNo} - ${c.fullName} (${c.status})` }))} onChange={setSelected} />
         </label>
         <label>Action
           <select value={action} onChange={e => setAction(e.target.value as 'exit' | 'suspend' | 'reactivate')}>

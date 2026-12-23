@@ -20,6 +20,7 @@ import {
   type PolicySection,
 } from './creditPolicySchema';
 import { ActionButton } from '../ui/ActionButton';
+import { formatDate } from '../ui/format';
 import { DatePicker } from '../ui/DatePicker';
 import { FormPopupSelect } from '../ui/FormPopupSelect';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
@@ -67,7 +68,7 @@ function formatHolidayDate(value: string) {
   const year = Number(match[1]); const month = Number(match[2]); const day = Number(match[3]);
   const date = new Date(year, month - 1, day);
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return value;
-  return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+  return formatDate(date);
 }
 
 function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: MembershipPolicy; onBack: () => void; onEdit: () => void }) {
@@ -79,7 +80,7 @@ function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: Membership
   { label: 'Member Type', value: policy.memberType },
   { label: 'Status', value: policy.status },
   { label: 'Version', value: 'Not tracked' },
-  { label: 'Last Updated', value: policy.updatedAt ? new Date(policy.updatedAt).toLocaleDateString() : 'N/A' },
+  { label: 'Last Updated', value: policy.updatedAt ? formatDate(policy.updatedAt) : 'N/A' },
 ]}]} />
       <div className="panel-actions"><ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={onEdit}>Edit</ActionButton><ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={onBack}>Back</ActionButton></div>
     </div>
