@@ -81,7 +81,7 @@ export default function Msp07ReportPage() {
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
         <label className="accounts-filter-date">
           <span>End Date</span>
-          <DatePicker value={asOfDate} onChange={setAsOfDate} />
+          <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
         </label>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>

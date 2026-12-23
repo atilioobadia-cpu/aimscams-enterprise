@@ -289,6 +289,7 @@ export default function BusinessAccountPage() {
           </>
         )}
       >
+        <form className="business-account-fund-form" onSubmit={(event) => event.preventDefault()}>
               <p className="business-account-service-note" role="status">Adding funds is unavailable until the Business Account API is connected. This form will not submit or move money.</p>
               <fieldset className="loan-application-fields business-account-fund-fields">
                 <legend>Add funds</legend>
@@ -300,6 +301,7 @@ export default function BusinessAccountPage() {
                 <PopupSelect ariaLabel="Provider" label="Provider *" value={provider} options={[{ value: '', label: 'Select a provider' }, { value: 'MIX_BY_YAS', label: 'MIX BY YAS' }, { value: 'AIRTEL', label: 'AIRTEL' }]} onChange={setProvider} floatingMenu />
                 <label><span>Message</span><textarea></textarea></label>
               </fieldset>
+        </form>
       </Modal>
     </>
   );

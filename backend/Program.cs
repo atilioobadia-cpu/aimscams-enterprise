@@ -685,12 +685,15 @@ app.MapGet("/api/dashboard/reports", async (HttpContext context, DashboardReport
     Guid? branchId = Guid.TryParse(context.Request.Query["branch"].ToString(), out var requestedBranch) ? requestedBranch : null;
     var product = string.IsNullOrWhiteSpace(context.Request.Query["product"]) ? null : context.Request.Query["product"].ToString();
     var clientType = string.IsNullOrWhiteSpace(context.Request.Query["clientType"]) ? null : context.Request.Query["clientType"].ToString();
+    var gender = string.IsNullOrWhiteSpace(context.Request.Query["gender"]) ? null : context.Request.Query["gender"].ToString();
+    int? age = int.TryParse(context.Request.Query["age"].ToString(), System.Globalization.NumberStyles.None,
+        System.Globalization.CultureInfo.InvariantCulture, out var parsedAge) && parsedAge >= 0 ? parsedAge : null;
     DateTimeOffset? startDate = DateTimeOffset.TryParse(context.Request.Query["startDate"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var parsedStart)
         ? parsedStart : null;
     DateTimeOffset? endDate = DateTimeOffset.TryParse(context.Request.Query["endDate"].ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var parsedEnd)
         ? parsedEnd : null;
     if (endDate.HasValue) endDate = endDate.Value.AddDays(1);
-    var payload = await reports.ReadAsync(userId, cancellationToken, branchId, product, startDate, endDate, clientType);
+    var payload = await reports.ReadAsync(userId, cancellationToken, branchId, product, startDate, endDate, clientType, gender, age);
     return payload is null ? Results.Forbid() : Results.Ok(payload);
 }).RequireAuthorization();
 

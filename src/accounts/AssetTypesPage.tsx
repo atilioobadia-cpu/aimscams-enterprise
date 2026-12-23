@@ -62,7 +62,7 @@ export default function AssetTypesPage() {
         <div id="asset-management-panel" aria-labelledby={`asset-management-tab-${tab}`} role="tabpanel">
         {tab === 'type' && (
           <>
-            <FilterBar actions={<>
+            <FilterBar className="asset-filter-bar" actions={<>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setSearch('')}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-type-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
@@ -94,7 +94,7 @@ export default function AssetTypesPage() {
 
         {tab === 'allocation' && (
           <>
-            <FilterBar actions={<>
+            <FilterBar className="asset-filter-bar asset-allocation-filter-bar" actions={<>
               <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setSearch(''); setAllocationName(''); setAllocationType(''); }}>Clear filters</ActionButton>
               <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="asset-allocation-columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />

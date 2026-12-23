@@ -51,11 +51,17 @@ type DashboardReport = {
   metrics: Record<MetricKey, DashboardMetric>;
   charts: Record<ChartKey, DashboardChart>;
   tables: Record<TableKey, DashboardTable>;
-  filterOptions: { branches: { value: string; label: string }[]; products: { value: string; label: string }[]; clientTypes: { value: string; label: string }[] };
+  filterOptions: {
+    branches: { value: string; label: string }[];
+    products: { value: string; label: string }[];
+    clientTypes: { value: string; label: string }[];
+    genders: { value: string; label: string }[];
+    ages: { value: string; label: string }[];
+  };
 };
 type TableKey = 'loanProductInsights' | 'loanParSummary' | 'loanLossRatios' | 'loanGuarantorExposure' | 'churnedMembersByGender';
 type DashboardTable = { state: 'ready' | 'unavailable'; columns: string[]; rows: string[][]; reason: string | null };
-type DashboardFilters = { branch: string; product: string; clientType: string; startDate: string; endDate: string };
+type DashboardFilters = { branch: string; product: string; clientType: string; gender: string; age: string; startDate: string; endDate: string };
 type ViewContent = {
   metrics: { key?: MetricKey; label: string; icon: typeof Users }[];
   charts: { key?: ChartKey; table?: TableKey; title: string; full?: boolean; chartKind?: DashboardChart['kind'] }[];
@@ -200,7 +206,19 @@ function parseReport(value: unknown): DashboardReport | null {
   const readOptions = (field: string) => Array.isArray(filterOptions[field])
     ? (filterOptions[field] as unknown[]).flatMap((item) => isRecord(item) && typeof item.value === 'string' && typeof item.label === 'string' ? [{ value: item.value, label: item.label }] : [])
     : [];
-  return { generatedAtUtc: value.generatedAtUtc, metrics, charts, tables, filterOptions: { branches: readOptions('branches'), products: readOptions('products'), clientTypes: readOptions('clientTypes') } };
+  return {
+    generatedAtUtc: value.generatedAtUtc,
+    metrics,
+    charts,
+    tables,
+    filterOptions: {
+      branches: readOptions('branches'),
+      products: readOptions('products'),
+      clientTypes: readOptions('clientTypes'),
+      genders: readOptions('genders'),
+      ages: readOptions('ages'),
+    },
+  };
 }
 
 function DashboardTableCard({ title, table }: { title: string; table: DashboardTable }) {
@@ -472,7 +490,7 @@ function ChartLegend({ series }: { series: DashboardSeries[] }) {
 
 export default function DashboardPreview() {
   const [view, setView] = useState<View>('Overview');
-  const [filters, setFilters] = useState<DashboardFilters>({ branch: '', product: '', clientType: '', startDate: '', endDate: '' });
+  const [filters, setFilters] = useState<DashboardFilters>({ branch: '', product: '', clientType: '', gender: '', age: '', startDate: '', endDate: '' });
   const [report, setReport] = useState<DashboardReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -492,6 +510,8 @@ export default function DashboardPreview() {
       if (filters.branch) query.set('branch', filters.branch);
       if (filters.product) query.set('product', filters.product);
       if (filters.clientType) query.set('clientType', filters.clientType);
+      if (filters.gender) query.set('gender', filters.gender);
+      if (filters.age) query.set('age', filters.age);
       if (filters.startDate) query.set('startDate', filters.startDate);
       if (filters.endDate) query.set('endDate', filters.endDate);
       const suffix = query.size ? `?${query.toString()}` : '';
@@ -541,9 +561,9 @@ export default function DashboardPreview() {
       <section className="dashboard-home dashboard-page" aria-labelledby="dashboard-title">
         <Tabs value={view} onValueChange={(value) => setView(value as View)} className="dashboard-tabs-root">
           <TabsList aria-label="Dashboard views" className="page-tabs">
-            <TabsTrigger value="Overview" className="dashboard-tab-trigger"><Activity size={15} aria-hidden="true" />Overview</TabsTrigger>
-            <TabsTrigger value="Members" className="dashboard-tab-trigger"><Users size={15} aria-hidden="true" />Members</TabsTrigger>
-            <TabsTrigger value="Loans" className="dashboard-tab-trigger"><Banknote size={15} aria-hidden="true" />Loans</TabsTrigger>
+            <TabsTrigger value="Overview" className="dashboard-tab-trigger focus-visible:ring-0 focus-visible:ring-offset-0"><Activity size={15} aria-hidden="true" />Overview</TabsTrigger>
+            <TabsTrigger value="Members" className="dashboard-tab-trigger focus-visible:ring-0 focus-visible:ring-offset-0"><Users size={15} aria-hidden="true" />Members</TabsTrigger>
+            <TabsTrigger value="Loans" className="dashboard-tab-trigger focus-visible:ring-0 focus-visible:ring-offset-0"><Banknote size={15} aria-hidden="true" />Loans</TabsTrigger>
           </TabsList>
         </Tabs>
         <div id="dashboard-panel" aria-labelledby={`dashboard-tab-${view}`} role="tabpanel">
@@ -553,14 +573,14 @@ export default function DashboardPreview() {
                 <div className="dashboard-content">
                 {error && report && <p className="dashboard-inline-error" role="status">{error} Showing the last successfully loaded report.</p>}
                 {view !== 'Overview' && <fieldset className="dashboard-filter-bar" aria-label={`${view} dashboard filters`}>
-                  <div className="dashboard-filter-field"><span>Branch</span><div><PopupSelect ariaLabel="Branch filter" value={filters.branch} options={[{ value: '', label: 'All branches' }, ...(report?.filterOptions.branches ?? [])]} onChange={(branch) => setFilters((current) => ({ ...current, branch }))} /></div></div>
-                  <div className="dashboard-filter-field"><span>Gender</span><div><span className="dashboard-filter-unavailable">Unavailable</span></div></div>
-                  <div className="dashboard-filter-field"><span>Age</span><div><span className="dashboard-filter-unavailable">Unavailable</span></div></div>
-                  <div className="dashboard-filter-field"><span>Client type</span><div><PopupSelect ariaLabel="Client type filter" value={filters.clientType} options={[{ value: '', label: 'All client types' }, ...(report?.filterOptions.clientTypes ?? [])]} onChange={(clientType) => setFilters((current) => ({ ...current, clientType }))} /></div></div>
-                  <div className="dashboard-filter-field"><span>Product</span><div><PopupSelect ariaLabel="Product filter" value={filters.product} options={[{ value: '', label: 'All products' }, ...(report?.filterOptions.products ?? [])]} onChange={(product) => setFilters((current) => ({ ...current, product }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Branch</span><div><PopupSelect ariaLabel="Branch filter" label="Branch" value={filters.branch} options={[{ value: '', label: 'All branches' }, ...(report?.filterOptions.branches ?? [])]} onChange={(branch) => setFilters((current) => ({ ...current, branch }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Gender</span><div><PopupSelect ariaLabel="Gender filter" label="Gender" value={filters.gender} options={[{ value: '', label: 'All genders' }, ...(report?.filterOptions.genders ?? [])]} onChange={(gender) => setFilters((current) => ({ ...current, gender }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Age</span><div><input aria-label="Age filter" inputMode="numeric" min="0" step="1" type="number" placeholder="All ages" value={filters.age} onChange={(event) => setFilters((current) => ({ ...current, age: event.target.value.replace(/[^0-9]/g, '') }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Client type</span><div><PopupSelect ariaLabel="Client type filter" label="Client type" value={filters.clientType} options={[{ value: '', label: 'All client types' }, ...(report?.filterOptions.clientTypes ?? [])]} onChange={(clientType) => setFilters((current) => ({ ...current, clientType }))} /></div></div>
+                  <div className="dashboard-filter-field"><span>Product</span><div><PopupSelect ariaLabel="Product filter" label="Product" value={filters.product} options={[{ value: '', label: 'All products' }, ...(report?.filterOptions.products ?? [])]} onChange={(product) => setFilters((current) => ({ ...current, product }))} /></div></div>
                   <div className="dashboard-filter-field"><span>From</span><div><DatePicker name="startDateFilter" ariaLabel="Start date filter" value={filters.startDate} max={filters.endDate || undefined} onChange={(startDate) => setFilters((current) => ({ ...current, startDate }))} /></div></div>
                   <div className="dashboard-filter-field"><span>To</span><div><DatePicker name="endDateFilter" ariaLabel="End date filter" value={filters.endDate} min={filters.startDate || undefined} onChange={(endDate) => setFilters((current) => ({ ...current, endDate }))} /></div></div>
-                  <button className="dashboard-clear-filters" type="button" onClick={() => setFilters({ branch: '', product: '', clientType: '', startDate: '', endDate: '' })} disabled={!filters.branch && !filters.product && !filters.clientType && !filters.startDate && !filters.endDate}>Clear filters</button>
+                  <button className="dashboard-clear-filters" type="button" onClick={() => setFilters({ branch: '', product: '', clientType: '', gender: '', age: '', startDate: '', endDate: '' })} disabled={!filters.branch && !filters.product && !filters.clientType && !filters.gender && !filters.age && !filters.startDate && !filters.endDate}>Clear filters</button>
                 </fieldset>}
                 <div className="dashboard-metrics">
                   {content.metrics.map(({ key, label, icon: Icon }) => {

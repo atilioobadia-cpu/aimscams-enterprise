@@ -172,7 +172,7 @@ export default function EntriesPage() {
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-entries" aria-label="Search entries" value={search} placeholder="Search entries" onChange={(event) => setSearch(event.target.value)} /></span>
           </label>
-          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryTypeFilter} options={entryTypeOptions} onChange={setEntryTypeFilter} floatingMenu disabled={loading || rows.length === 0} />
+          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryTypeFilter} options={entryTypeOptions} onChange={setEntryTypeFilter} floatingMenu disabled={loading} />
           <label className="accounts-filter-date" htmlFor="entries-start-date"><span>Start date</span>
             <DatePicker id="entries-start-date" value={startDate} onChange={setStartDate} />
           </label>

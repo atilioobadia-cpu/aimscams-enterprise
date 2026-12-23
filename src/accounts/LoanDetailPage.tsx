@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
+import { PageTabs } from '../ui/PageTabs';
 import { DatePicker } from '../ui/DatePicker';
 import { Modal } from '../ui/Modal';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -816,11 +817,13 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
              </div>
           </div>
 
-          <nav className="client-detail-tabs" aria-label="Loan sections" style={{ marginTop: 'var(--space-2)' }}>
-            {TABS.map((t, i) => (
-              <button key={t} type="button" className={activeTab === i ? 'is-active' : ''} aria-pressed={activeTab === i} onClick={() => setActiveTab(i)}>{t}</button>
-            ))}
-          </nav>
+          <PageTabs
+            className="client-detail-tabs"
+            ariaLabel="Loan sections"
+            options={TABS.map((label, index) => ({ value: String(index), label }))}
+            value={String(activeTab)}
+            onChange={(next) => setActiveTab(Number(next))}
+          />
 
           {/* Summary */}
           {activeTab === 0 && (

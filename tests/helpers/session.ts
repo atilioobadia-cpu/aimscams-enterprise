@@ -73,6 +73,7 @@ export function emptyDashboardReport() {
       defaultsByLoanProduct: emptyChart('bar'),
       portfolioAtRisk: emptyChart('bar'),
     },
+    filterOptions: { branches: [], products: [], clientTypes: [], genders: [], ages: [] },
   };
 }
 

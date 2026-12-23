@@ -63,13 +63,13 @@
 .client-preview-fields[hidden] { display: none; }
 .client-preview-fields legend { grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0 0 var(--space-2); border-bottom: 1px solid var(--color-border); color: var(--color-text); font-size: 14px; font-weight: 600; }
 .client-preview-fields > label,
-.client-preview-fields > .ui-form-select-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; box-shadow: inset 0 -1px 0 var(--color-border); background: var(--color-surface-2); color: var(--color-text-muted); }
+.client-preview-fields > .ui-form-select-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(96px, 0.78fr) minmax(0, 1.22fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; box-shadow: inset 0 -1px 0 var(--color-border); background: transparent; color: var(--color-text-muted); }
 .client-preview-fields > label { color: var(--color-text-muted); }
 .client-preview-field-label { overflow-wrap: normal; word-break: normal; }
 .client-preview-field-label .required-marker { flex: 0 0 auto; white-space: nowrap; }
 .client-preview-field-label,
-.client-preview-fields .ui-form-select-label { display: flex; align-items: center; min-width: 0; padding: 0 7px; border-right: 1px solid var(--color-border); background: var(--color-surface-3); color: var(--color-text); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
-.client-preview-fields input, .client-preview-fields select { box-sizing: border-box; width: calc(100% - 10px); min-width: 0; height: 32px; margin: 0 5px; padding: 3px 7px; border: 1px solid #777; border-radius: 0; background: var(--color-input); color: var(--color-text); color-scheme: light; font-size: var(--font-size-small); transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
+.client-preview-fields .ui-form-select-label { display: flex; align-items: center; min-width: 0; padding: 0 7px; border-right: 0; background: transparent; color: var(--color-text-muted); font-size: 11px; font-weight: 500; overflow-wrap: anywhere; }
+.client-preview-fields input, .client-preview-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 3px 7px; border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-input); color: var(--color-text); color-scheme: light; font-size: var(--font-size-small); transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
 .client-form-dialog .client-preview-fields :is(input, select):hover:not(:disabled) { border-color: var(--color-border-strong); }
 .client-form-dialog .client-preview-fields :is(input, select):focus:not(:disabled) { border-color: var(--color-blue); box-shadow: none; outline: 0; }
 .client-form-dialog .client-preview-fields .ui-popup-select-control:focus-within,
@@ -127,11 +127,72 @@
 .client-detail-content { min-height: 120px; }
 .client-detail-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .client-detail-section { min-width: 0; }
-.client-detail-section h3 { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--color-border); background: var(--color-surface-3); font-size: var(--font-size-small); color: var(--color-text); }
+.client-detail-section h3 { margin: 0 0 8px; padding: 0 0 7px; border-bottom: 1px solid var(--color-border); background: transparent; font-size: var(--font-size-small); font-weight: 600; color: var(--color-text); }
 .client-detail-section dl { display: grid; grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1fr); gap: 0; margin: 0; min-width: 320px; overflow-x: auto; }
 .client-detail-section dt, .client-detail-section dd { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); overflow-wrap: anywhere; }
 .client-detail-section dt { background: var(--color-surface-2); color: var(--color-text); font-weight: 600; }
 .client-detail-section dd { color: var(--color-text); }
+.client-preview-dialog .client-detail-tabs {
+  flex-wrap: nowrap !important;
+  margin: 0 0 12px !important;
+  padding: 0 !important;
+}
+.client-detail-summary-fields .client-detail-section {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.record-detail-fields {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px 12px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+.record-detail-fields + .record-detail-fields {
+  margin-top: 12px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid var(--color-border) !important;
+}
+.record-detail-field {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 0 7px;
+  border-bottom: 1px solid var(--color-border);
+}
+.record-detail-field dt,
+.record-detail-field dd {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.record-detail-field dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+.record-detail-field dd {
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+}
+.client-detail-summary-fields .client-detail-section > button {
+  min-height: 32px;
+  margin: 0 0 8px;
+  padding: 0 10px;
+  border: 1px solid var(--color-blue-strong);
+  border-radius: 4px;
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+}
 .client-detail-empty { color: var(--color-text-muted); font-size: 13px; padding: 12px 0; }
 .client-detail-table-panel,
 .client-detail-accounts-panel { min-width: 0; overflow-x: auto; }
@@ -144,7 +205,7 @@
   overflow-x: auto;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  scrollbar-color: var(--color-blue) var(--color-surface-3);
+  scrollbar-color: #c7ccd1 #f5f6f7;
   scrollbar-width: thin;
 }
 .client-detail-table-panel > h3,
@@ -217,16 +278,21 @@
 .client-detail-table-panel > form,
 .client-detail-section > form { grid-column: 1 / -1; }
 .client-detail-action-message { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--color-blue); background: var(--color-surface-3); color: var(--color-text); font-size: var(--font-size-small); }
-.client-detail-form { display: grid; gap: 8px; margin: 4px 0; padding: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); }
+.client-detail-form { display: grid; gap: 10px; margin: 4px 0; padding: 10px 0; border: 0; border-top: 1px solid var(--color-border); background: transparent; }
 .client-detail-form h4 { margin: 0; color: var(--color-text); font-size: var(--font-size-small); font-weight: 600; }
-.client-detail-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
-.client-detail-form-field { box-sizing: border-box; display: grid; grid-template-columns: minmax(120px, 0.8fr) minmax(0, 1.2fr); align-items: stretch; gap: 0; min-width: 0; min-height: 32px; box-shadow: inset 0 -1px 0 var(--color-border); background: var(--color-surface-2); }
-.client-detail-form-field > span { display: flex; align-items: center; min-width: 0; padding: 0 7px; border-right: 1px solid var(--color-border); background: var(--color-surface-3); color: var(--color-text); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+.client-detail-form-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.client-detail-form-field { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; min-width: 0; min-height: 0; background: transparent; }
+.client-detail-form-field > span { display: flex; align-items: center; min-width: 0; min-height: 18px; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); font-size: var(--font-size-small); font-weight: 500; overflow-wrap: anywhere; }
 .client-detail-form-field > input,
-.client-detail-form-field > select { box-sizing: border-box; width: calc(100% - 10px); min-width: 0; height: 32px; margin: 0 5px; padding: 3px 7px; border: 1px solid #777; border-radius: 0; background: var(--color-input); color: var(--color-text); font-size: var(--font-size-small); }
-.client-detail-form-field .ui-date-picker { align-self: center; width: calc(100% - 10px); margin: 0 5px; }
-.client-detail-form-field .ui-date-picker-trigger { height: 32px; border: 1px solid #777; border-radius: 0; }
+.client-detail-form-field > select { box-sizing: border-box; width: 100%; min-width: 0; height: var(--control-height); margin: 0; padding: 0 8px; border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-input); color: var(--color-text); font-size: var(--font-size-small); }
+.client-detail-form-field .ui-date-picker,
+.client-detail-form-field .ui-searchable-select { align-self: start; width: 100%; min-width: 0; margin: 0; }
+.client-detail-form-field .ui-date-picker-trigger,
+.client-detail-form-field .ui-searchable-select-control { width: 100%; height: var(--control-height); min-height: var(--control-height); border: 1px solid var(--color-border-strong); border-radius: 4px; }
 .client-detail-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.client-detail-form-actions button { width: auto; min-height: var(--button-height); margin: 0; padding: 0 12px; border: 1px solid var(--color-blue-strong); border-radius: 4px; background: var(--color-blue); color: var(--color-ink-on-blue); font-size: var(--font-size-small); font-weight: 600; }
+.client-detail-form-actions button:first-child { border-color: var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.client-detail-form-actions button:disabled { border-color: var(--color-border); background: var(--color-surface-3); color: var(--color-text-dim); }
 .client-detail-statement-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .client-detail-statement-filters label { display: grid; flex: 0 1 180px; gap: 3px; min-width: 140px; color: var(--color-text-muted); font-size: var(--font-size-small); }
 .client-detail-statement-filters .client-statement-date-picker { width: 100%; }
@@ -301,6 +367,7 @@
   .client-registration-wizard .client-preview-field-label,
   .client-registration-wizard .ui-form-select-label { min-height: 28px; }
   .client-detail-summary { grid-template-columns: 1fr; }
+  .record-detail-fields { grid-template-columns: 1fr !important; }
   .client-detail-form-fields { grid-template-columns: 1fr; }
   .client-detail-statement-filters label { flex-basis: 145px; }
 }
@@ -312,6 +379,59 @@
   .client-preview-body { padding: 10px; }
   .client-preview-phone-controls { grid-template-columns: minmax(105px, 0.42fr) minmax(0, 0.58fr); gap: 4px; }
   .client-detail-section dl { grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1fr); }
+}
+
+/* Use Frappe-style open headers and stacked labels for the detail editor. */
+.client-detail-dialog .client-preview-header {
+  min-height: 48px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 8px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+}
+.client-detail-dialog .client-preview-header h2 {
+  max-width: min(60%, 560px) !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-size: var(--font-size-base) !important;
+  font-weight: 600 !important;
+}
+.client-detail-dialog .client-preview-header::after {
+  width: 84px !important;
+  height: 22px !important;
+  background-color: var(--color-blue-strong) !important;
+  background-image: none !important;
+  -webkit-mask: url('./assets/mfsl_logo_systm.png') center / contain no-repeat !important;
+  mask: url('./assets/mfsl_logo_systm.png') center / contain no-repeat !important;
+  filter: none !important;
+}
+.client-detail-dialog .client-preview-close {
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 24%, var(--color-border)) !important;
+  border-radius: 4px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-danger) !important;
+}
+.client-detail-dialog .client-preview-close:hover { background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)) !important; color: var(--color-danger) !important; }
+.client-detail-form-fields .client-detail-form-field > input:focus-visible,
+.client-detail-form-fields .ui-date-picker-trigger:focus-visible,
+.client-detail-form-fields .ui-searchable-select-control:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; border-color: var(--color-focus); }
+
+@media (max-width: 1024px) {
+  .client-detail-form-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .client-detail-form-fields { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -409,7 +529,16 @@
 .ui-modal .form-error[role="alert"],
 .client-preview-dialog .form-error[role="alert"] { animation: validation-message-in 140ms ease-out both; }
 @keyframes validation-message-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
-.client-preview-fields { grid-template-columns: repeat(2, minmax(0, 520px)) !important; justify-content: center !important; gap: 6px 18px !important; }
+.client-preview-fields {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 1140px !important;
+  margin-inline: auto !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  justify-content: center !important;
+  gap: 10px 16px !important;
+}
+.client-preview-fields > .client-preview-phone-field { grid-column: auto !important; }
 .client-preview-fields > label,
 .client-preview-fields > .ui-form-select-row,
 .client-preview-phone-field {
@@ -440,8 +569,23 @@
 .client-preview-dialog.client-form-dialog .client-preview-body { flex: 0 1 auto !important; min-height: 0 !important; height: auto !important; overflow-y: auto !important; }
 .client-preview-dialog.client-form-dialog.client-registration-wizard { min-height: min(420px, calc(100dvh - 24px)) !important; height: min(720px, calc(100dvh - 24px)) !important; max-height: min(720px, calc(100dvh - 24px)) !important; }
 .client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-body { flex: 1 1 auto !important; }
+/* Group steps are short. Keep this wizard content-sized instead of inheriting the long client form height. */
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard {
+  width: min(960px, calc(100vw - 24px)) !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+  max-height: calc(100dvh - 24px) !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard > .client-preview-body {
+  flex: 0 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
 .client-form-dialog .client-preview-actions::before,
 .ui-modal-footer::before { color:#6b7280 !important; font-size:12px !important; }
+@media (max-width: 1199px) {
+  .client-preview-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
 @media (max-width: 768px) {
   .client-preview-fields { grid-template-columns: 1fr !important; }
   .client-preview-fields > label,

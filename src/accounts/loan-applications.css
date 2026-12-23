@@ -57,8 +57,8 @@
 .loan-applications-table-wrap {
   overflow-x: auto;
   background: var(--color-surface);
-  scrollbar-color: var(--color-blue) var(--color-surface-3);
-  scrollbar-width: auto;
+  scrollbar-color: #c7ccd1 #f5f6f7;
+  scrollbar-width: thin;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   max-width: 100%;
@@ -66,31 +66,31 @@
 }
 
 .loan-applications-table-wrap::-webkit-scrollbar {
-  height: 16px;
+  height: 12px;
   -webkit-appearance: none;
   display: block;
 }
 
 .loan-applications-table-wrap::-webkit-scrollbar-track {
-  background: var(--color-surface-3);
-  border-radius: 6px;
-  box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.1);
+  background: #f5f6f7;
+  border-radius: 999px;
+  box-shadow: none;
 }
 
 .loan-applications-table-wrap::-webkit-scrollbar-thumb {
-  background: var(--color-blue);
-  border-radius: 6px;
-  border: 2px solid var(--color-surface-3);
+  background: #c7ccd1;
+  border-radius: 999px;
+  border: 2px solid #f5f6f7;
   min-width: 40px;
 }
 
 .loan-applications-table-wrap::-webkit-scrollbar-thumb:hover {
-  background: var(--color-blue-dark, #0056b3);
+  background: #aeb4b8;
 }
 
 .loan-applications-table {
   width: 100%;
-  min-width: 1400px;
+  min-width: 0;
   border-collapse: collapse;
   font-size: var(--font-size-base);
   text-align: left;
@@ -558,8 +558,9 @@
   display: flex;
   align-items: center;
   padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  font-weight: 600;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 .savings-account-form > .resource-field > :not(span) {
   align-self: center;
@@ -580,9 +581,9 @@
   display: flex;
   align-items: center;
   padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 .loan-application-dialog .loan-application-fields > :is(label, .loan-application-field) > :not(span) {
   align-self: center;
@@ -614,31 +615,43 @@
 .loan-detail-empty { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
 .loan-detail-footer { display: flex; justify-content: flex-end; padding: var(--space-4); }
 .online-transaction-wizard-body { display: grid; gap: 12px; min-width: 0; }
-.online-initiate-fields { gap: var(--space-1) var(--space-2); }
+.online-initiate-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  padding: 4px 0 0;
+}
 .online-initiate-fields > :is(label, .ui-popup-select) {
   display: grid;
-  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 5px;
   min-width: 0;
-  border-bottom: 1px solid var(--color-border);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 .online-initiate-fields > :is(label, .ui-popup-select) > span {
   display: flex;
   align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  min-height: 18px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
 }
 .online-initiate-fields > :is(label, .ui-popup-select) > :not(span) {
   box-sizing: border-box;
-  align-self: center;
-  width: calc(100% - 2 * var(--space-1));
+  align-self: start;
+  width: 100%;
   min-width: 0;
-  height: var(--control-height);
-  margin: var(--space-1);
+  height: var(--control-height) !important;
+  margin: 0;
 }
+.online-initiate-fields .ui-popup-select { width: 100%; }
+.online-initiate-fields .ui-popup-select-control,
+.online-initiate-fields .ui-popup-select-trigger { min-width: 0; width: 100%; }
 .online-initiate-fields input {
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
@@ -646,6 +659,7 @@
   color: var(--color-text);
   font: inherit;
 }
+.online-initiate-fields input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; border-color: var(--color-focus); }
 .online-transaction-attach-note { color: var(--color-text-muted); font-size: var(--font-size-small); }
 .accounting-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); padding: var(--space-4); }
 .accounting-report-card { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: 88px; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; transition: border-color 150ms ease, background 150ms ease, transform 150ms ease; }
@@ -686,8 +700,99 @@
 .all-transaction-filters > .ui-action-button { min-width: 104px; }
 .reconciliation-filters { grid-template-columns: repeat(3, minmax(130px, 1fr)) auto; }
 .ui-modal:has(.online-transaction-wizard-body) { width: min(var(--wizard-width), calc(100vw - 24px)); }
+.ui-modal.online-transaction-dialog {
+  height: fit-content;
+  max-height: calc(100dvh - 24px);
+}
+.ui-modal.online-transaction-dialog .ui-modal-header {
+  height: auto !important;
+  min-height: 48px !important;
+  margin: 0 !important;
+  padding: 8px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+}
+.ui-modal.online-transaction-dialog .ui-modal-header h2 {
+  max-width: min(60%, 560px) !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-size: var(--font-size-base) !important;
+  font-weight: 600 !important;
+}
+.ui-modal.online-transaction-dialog .ui-modal-header::after {
+  width: 84px !important;
+  height: 22px !important;
+  background-color: var(--color-blue-strong) !important;
+  background-image: none !important;
+  -webkit-mask: url('../assets/mfsl_logo_systm.png') center / contain no-repeat !important;
+  mask: url('../assets/mfsl_logo_systm.png') center / contain no-repeat !important;
+  filter: none !important;
+}
+.ui-modal.online-transaction-dialog .ui-modal-close {
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 24%, var(--color-border)) !important;
+  border-radius: 4px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-danger) !important;
+}
+.ui-modal.online-transaction-dialog .ui-modal-close:hover { background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)) !important; }
+.online-reconciliation-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  padding: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.online-reconciliation-field {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+.online-reconciliation-field > span {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+}
+.online-reconciliation-field .ui-popup-select,
+.online-reconciliation-field .ui-popup-select-control,
+.online-reconciliation-field .ui-popup-select-trigger,
+.online-reconciliation-field .ui-date-picker,
+.online-reconciliation-field .ui-date-picker-trigger { width: 100%; min-width: 0; }
+.online-reconciliation-field .ui-popup-select-control,
+.online-reconciliation-field .ui-date-picker-trigger { height: var(--control-height) !important; }
+.online-reconciliation-file { grid-column: 1 / -1; }
+.online-reconciliation-file-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.online-reconciliation-file-control input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.online-reconciliation-file-control input[type="file"]:focus-visible + .ui-action-button { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.online-reconciliation-file-control .ui-action-button { flex: 0 0 auto; }
 
 @media (max-width: 1024px) {
+  .online-reconciliation-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .accounts-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .accounts-list-filters .accounts-search { grid-column: 1 / -1; }
   .clients-filters.accounts-list-filters.online-transaction-filters,
@@ -719,9 +824,11 @@
   .message-credit-summary small { width: 100%; margin-left: 0; }
   .reconciliation-filters { grid-template-columns: 1fr; }
   .ui-modal:has(.online-transaction-wizard-body) { width: min(var(--wizard-width), calc(100vw - 16px)); }
+  .online-reconciliation-fields { grid-template-columns: minmax(0, 1fr); }
+  .online-reconciliation-file { grid-column: 1 / -1; }
   .loan-application-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .loan-application-fields { grid-template-columns: 1fr; }
-  .online-initiate-fields > :is(label, .ui-popup-select) { grid-template-columns: minmax(0, 1fr); }
+  .online-initiate-fields { grid-template-columns: minmax(0, 1fr); }
   .savings-account-form > .resource-field { grid-template-columns: minmax(0, 1fr); }
   .loan-application-dialog .loan-application-fields > :is(label, .loan-application-field) { grid-template-columns: minmax(0, 1fr); }
   .loan-wizard-footer { justify-content: flex-start; gap: 6px; }
@@ -855,7 +962,7 @@
 }
 .loan-detail-popup .client-detail-tabs {
   gap: 2px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap !important;
   margin-top: var(--space-2);
 }
 .loan-detail-popup .client-detail-tabs button {
@@ -991,5 +1098,69 @@
 @media (max-width: 40rem) {
   .shell-panel[aria-label="Edit loan"] .loan-state-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Compact report-category links follow ERPNext's grouped report navigation. */
+.report-category-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 0;
+  padding: 8px 16px;
+}
+
+.report-category-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.report-category-link:hover {
+  background: var(--color-hover);
+  color: var(--color-blue-strong);
+}
+
+.report-category-link:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.report-category-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  color: var(--color-blue-strong);
+}
+
+.report-category-copy {
+  min-width: 0;
+}
+
+.report-category-copy strong {
+  color: inherit;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .report-category-list {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 12px;
   }
 }

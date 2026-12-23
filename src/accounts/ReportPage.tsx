@@ -383,27 +383,36 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
                           })}
                         </tr>)}
             </tbody>
-            {showTotals && visibleRows.length > 0 && !loading && !forbidden && !loadError && (
-              <tfoot>
-                <tr className="report-totals-row">
-                  <td className="ui-serial-number">Total</td>
-                  {cols.map((column) => {
-                    if (!visibleColumns.has(column)) return null;
-                    const field = resolveField(visibleRows[0] ?? {}, column, columnFields[column] ?? '');
-                    const numeric = isMoneyField(field);
-                    if (numeric) {
-                      const total = visibleRows.reduce((sum, record) => {
-                        const val = Number(cellText(record, column).replace(/,/g, '')) || 0;
-                        return sum + val;
-                      }, 0);
-                      const money = isMoneyField(field);
-                      return <td key={column} className="report-number-cell">{money ? total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : total.toLocaleString()}</td>;
-                    }
-                    return <td key={column}></td>;
-                  })}
-                </tr>
-              </tfoot>
-            )}
+            {showTotals && visibleRows.length > 0 && !loading && !forbidden && !loadError && (() => {
+              const totals = cols.filter((column) => visibleColumns.has(column)).map((column) => {
+                const field = resolveField(visibleRows[0] ?? {}, column, columnFields[column] ?? '');
+                const money = isMoneyField(field);
+                const total = money ? visibleRows.reduce((sum, record) => {
+                  const value = Number(cellText(record, column).replace(/,/g, '')) || 0;
+                  return sum + value;
+                }, 0) : null;
+                return { column, money, total };
+              });
+              const firstMoneyIndex = totals.findIndex((entry) => entry.money);
+              const footerCells = [
+                <td key="label" className="report-total-label" colSpan={firstMoneyIndex < 0 ? totals.length + 1 : firstMoneyIndex + 1}>Total</td>,
+              ];
+              if (firstMoneyIndex >= 0) {
+                let cursor = firstMoneyIndex;
+                totals.forEach((entry, index) => {
+                  if (!entry.money || entry.total === null) return;
+                  if (index > cursor) {
+                    footerCells.push(<td key={`gap-${cursor}`} className="report-total-empty" colSpan={index - cursor} aria-hidden="true" />);
+                  }
+                  footerCells.push(<td key={entry.column} className="report-number-cell">{entry.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>);
+                  cursor = index + 1;
+                });
+                if (cursor < totals.length) {
+                  footerCells.push(<td key="trailing-empty" className="report-total-empty" colSpan={totals.length - cursor} aria-hidden="true" />);
+                }
+              }
+              return <tfoot><tr className="report-totals-row">{footerCells}</tr></tfoot>;
+            })()}
           </table>
         </div>
         {!hidePagination && pagination}

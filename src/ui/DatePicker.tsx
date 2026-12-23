@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatDate } from './format';
 import './date-picker.css';
@@ -65,6 +65,12 @@ export function DatePicker({
     return new Date(initial.getFullYear(), initial.getMonth(), 1);
   });
   const [position, setPosition] = useState({ left: 8, top: 8 });
+  const [filterLabel, setFilterLabel] = useState('');
+  useLayoutEffect(() => {
+    const field = triggerRef.current?.closest<HTMLElement>('.accounts-filter-date, .report-filter-field-block, .dashboard-filter-field');
+    const labelText = field?.querySelector<HTMLElement>(':scope > span')?.textContent?.trim();
+    if (labelText) setFilterLabel(labelText);
+  }, []);
   const currentValue = value ?? internalValue;
   const selected = parseDate(currentValue);
   const today = dateOnly(new Date());
@@ -77,7 +83,7 @@ export function DatePicker({
   const gridStart = new Date(month.getFullYear(), month.getMonth(), 1 - firstDay.getDay());
   const dates = Array.from({ length: rowCount * 7 }, (_, index) => new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index));
   const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(month);
-  const displayValue = selected ? formatDate(selected) : placeholder;
+  const displayValue = selected ? formatDate(selected) : (filterLabel || placeholder);
 
   const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
@@ -168,7 +174,7 @@ export function DatePicker({
         type="button"
         className="ui-date-picker-trigger"
         role="combobox"
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? filterLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-required={required || undefined}

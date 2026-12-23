@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { apiGet, apiSend, isApiError } from './api/client';
 import { DatePicker } from './ui/DatePicker';
+import { SearchableSelect } from './ui/SearchableSelect';
 import { RowActionsMenu } from './ui/RowActionsMenu';
+import { PageTabs } from './ui/PageTabs';
+import { RecordDetailFields } from './ui/RecordDetailFields';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { downloadCsv } from './ui/download';
 import { formatEnum } from './ui/enumLabels';
@@ -158,6 +161,7 @@ type ProfileFormConfig = {
 };
 
 const tabs = ['Summary', 'Users', 'Accounts', 'Charges', 'Residence', 'KYC', 'Income', 'Assets', 'Bank', 'Verification history', 'Statement', 'History'];
+const clientDetailTabOptions = tabs.map((label, index) => ({ value: String(index), label }));
 
 const kycDocumentTypes = ['National ID', 'Nida Id', 'Voter ID', 'Military ID', 'Identity', 'Passport', 'Affidavit'];
 export const bankNames = [
@@ -768,12 +772,10 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               <span>Client / Member</span>
               <input value={client?.fullName ?? ''} readOnly />
             </label>
-            <label className="client-detail-form-field">
+            <label className="client-detail-form-field" htmlFor="client-detail-product">
               <span>Product <span aria-hidden="true">*</span></span>
-              <select aria-label="Product" value={formDraft.productId ?? ''} onChange={(event) => updateDraft('productId', event.target.value)} required>
-                <option value="">{products.length === 0 ? 'No products available' : 'Select a product'}</option>
-                {products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.type}</option>)}
-              </select>
+              <SearchableSelect id="client-detail-product" aria-label="Product" value={formDraft.productId ?? ''} placeholder={products.length === 0 ? 'No products available' : 'Select a product'}
+                options={products.map((product) => ({ value: product.id, label: `${product.name} · ${product.type}` }))} onChange={(productId) => updateDraft('productId', productId)} disabled={products.length === 0} />
             </label>
             <label className="client-detail-form-field">
               <span>Account Name</span>
@@ -808,12 +810,10 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
             }
             if (field.type === 'select') {
               return (
-                <label className="client-detail-form-field" key={field.key}>
+                <label className="client-detail-form-field" key={field.key} htmlFor={`client-detail-${activeForm}-${field.key}`}>
                   <span>{field.label}{field.required ? ' *' : ''}</span>
-                  <select aria-label={field.label} value={value} onChange={(event) => updateDraft(field.key, event.target.value)} required={field.required}>
-                    <option value="">Select {field.label.toLowerCase()}</option>
-                    {(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
-                  </select>
+                  <SearchableSelect id={`client-detail-${activeForm}-${field.key}`} aria-label={field.label} value={value} placeholder={`Select ${field.label.toLowerCase()}`}
+                    options={(field.options ?? []).map((option) => ({ value: option, label: option }))} onChange={(next) => updateDraft(field.key, next)} disabled={(field.options ?? []).length === 0} />
                 </label>
               );
             }
@@ -911,120 +911,86 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {error && <p role="alert">{error}</p>}
         {!loading && !error && client && (
           <>
-            <nav className="client-detail-tabs" aria-label="Client detail sections">
-              {tabs.map((tab, index) => (
-                <button type="button" key={tab} className={activeTab === index ? 'is-active' : ''} aria-pressed={activeTab === index} onClick={() => { setActiveTab(index); closeForm(); setActionMessage(''); }}>{tab}</button>
-              ))}
-            </nav>
+            <PageTabs
+              className="client-detail-tabs"
+              idPrefix="client-detail"
+              ariaLabel="Client detail sections"
+              options={clientDetailTabOptions}
+              value={String(activeTab)}
+              onChange={(next) => { setActiveTab(Number(next)); closeForm(); setActionMessage(''); }}
+            />
             {actionMessage && <p className="client-detail-action-message" role="status">{actionMessage}</p>}
-            <div className="client-detail-content">
+            <div className="client-detail-content" id="client-detail-panel" role="tabpanel" aria-labelledby={`client-detail-tab-${activeTab}`} tabIndex={0}>
               {activeTab === 0 && (
-                                <div className="client-detail-summary">
+                <div className="client-detail-summary client-detail-summary-fields">
                   <div className="client-detail-section">
                     <h3>Membership details</h3>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>Member ID</th><th>Client Manager</th><th>Type</th><th>Reference Number</th><th>Branch Name</th><th>Policy</th><th>Quick Loan Credit Limit</th><th>Restricted from Quick Loan</th><th>Date Of Joining</th><th>Group Name</th><th>Status</th><th>KYC Status</th></tr></thead>
-                        <tbody><tr>
-                          <td>{display(client.memberNo)}</td>
-                          <td>{display(managerName ?? manager?.name ?? client.clientManagerUserId)}</td>
-                          <td>{formatEnum(client.clientType)}</td>
-                          <td>{display(client.referenceNo)}</td>
-                          <td>{display(branchName ?? (client.branchId ? lookupName(lookups.branches, client.branchId) : null))}</td>
-                          <td>{client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A'}</td>
-                          <td>{display(profile.quickLoanCreditLimit)}</td>
-                          <td>{display(profile.restrictedFromQuickLoan)}</td>
-                          <td>{formatDate(client.joinedAt)}</td>
-                          <td>{client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName)}</td>
-                          <td>{formatEnum(client.status)}</td>
-                          <td>{client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus)}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <RecordDetailFields fields={[
+                      { label: 'Member ID', value: display(client.memberNo) },
+                      { label: 'Client manager', value: display(managerName ?? manager?.name ?? client.clientManagerUserId) },
+                      { label: 'Type', value: formatEnum(client.clientType) },
+                      { label: 'Reference number', value: display(client.referenceNo) },
+                      { label: 'Branch name', value: display(branchName ?? (client.branchId ? lookupName(lookups.branches, client.branchId) : null)) },
+                      { label: 'Policy', value: client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A' },
+                      { label: 'Quick loan credit limit', value: display(profile.quickLoanCreditLimit) },
+                      { label: 'Restricted from quick loan', value: display(profile.restrictedFromQuickLoan) },
+                      { label: 'Date of joining', value: formatDate(client.joinedAt) },
+                      { label: 'Group name', value: client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName) },
+                      { label: 'Status', value: formatEnum(client.status) },
+                      { label: 'KYC status', value: client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus) },
+                    ]} />
                   </div>
                   <div className="client-detail-section">
                     <h3>Contact information</h3>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>Email Address</th><th>Phone Number</th><th>Physical Location</th><th>MNO</th></tr></thead>
-                        <tbody><tr>
-                          <td>{display(client.email)}</td>
-                          <td>{display(client.phone)}</td>
-                          <td>{display(profile.physicalLocation)}</td>
-                          <td>{display(profile.mno)}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <RecordDetailFields fields={[
+                      { label: 'Email address', value: display(client.email) },
+                      { label: 'Phone number', value: display(client.phone) },
+                      { label: 'Physical location', value: display(profile.physicalLocation) },
+                      { label: 'MNO', value: display(profile.mno) },
+                    ]} />
                   </div>
                   <div className="client-detail-section">
                     <h3>Personal details</h3>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>Full Name</th><th>Gender</th><th>Age</th><th>Nationality</th><th>Date Of Birth</th><th>Marital Status</th><th>Father's Name</th><th>Spouse's Name</th></tr></thead>
-                        <tbody><tr>
-                          <td>{display(client.fullName)}</td>
-                          <td>{display(profile.gender)}</td>
-                          <td>{ageFromDate(profile.dateOfBirth)}</td>
-                          <td>{display(profile.nationality)}</td>
-                          <td>{formatDate(profile.dateOfBirth)}</td>
-                          <td>{display(profile.maritalStatus)}</td>
-                          <td>{display(profile.fatherName)}</td>
-                          <td>{display(profile.spouseName)}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <RecordDetailFields fields={[
+                      { label: 'Full name', value: display(client.fullName) },
+                      { label: 'Gender', value: display(profile.gender) },
+                      { label: 'Age', value: ageFromDate(profile.dateOfBirth) },
+                      { label: 'Nationality', value: display(profile.nationality) },
+                      { label: 'Date of birth', value: formatDate(profile.dateOfBirth) },
+                      { label: 'Marital status', value: display(profile.maritalStatus) },
+                      { label: "Father's name", value: display(profile.fatherName) },
+                      { label: "Spouse's name", value: display(profile.spouseName) },
+                    ]} />
                   </div>
                   <div className="client-detail-section">
-                    <h3>Identity Number</h3>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>National ID Number</th><th>Tax Number</th></tr></thead>
-                        <tbody><tr>
-                          <td>{display(client.nationalId)}</td>
-                          <td>{display(profile.taxNumber)}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <h3>Identity number</h3>
+                    <RecordDetailFields fields={[
+                      { label: 'National ID number', value: display(client.nationalId) },
+                      { label: 'Tax number', value: display(profile.taxNumber) },
+                    ]} />
                   </div>
                   <div className="client-detail-section">
-                    <h3>Socio-Economic Data</h3>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>Person with disability (PWD)</th><th>Number Of Dependents</th></tr></thead>
-                        <tbody><tr>
-                          <td>{display(profile.personWithDisability)}</td>
-                          <td>{display(profile.numberOfDependents)}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <h3>Socio-economic data</h3>
+                    <RecordDetailFields fields={[
+                      { label: 'Person with disability (PWD)', value: display(profile.personWithDisability) },
+                      { label: 'Number of dependents', value: display(profile.numberOfDependents) },
+                    ]} />
                   </div>
                   <div className="client-detail-section">
-                    <h3>Standing Instructions</h3>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>Standing Instructions</th></tr></thead>
-                        <tbody><tr>
-                          <td>{profile.standingInstructions ? profile.standingInstructions : 'No data available'}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <h3>Standing instructions</h3>
+                    <RecordDetailFields fields={[{ label: 'Standing instructions', value: profile.standingInstructions || 'No data available' }]} />
                   </div>
                   <div className="client-detail-section">
-                    <h3>Next of Kin</h3>
+                    <h3>Next of kin</h3>
                     <button type="button" onClick={() => openForm('nextOfKin')}>Edit</button>
-                    <div className="client-detail-table-panel">
-                      <table>
-                        <thead><tr><th>Full Name</th><th>Relationship</th><th>Gender</th><th>Date Of Birth</th><th>Phone</th><th>Email</th></tr></thead>
-                        <tbody><tr>
-                          <td>{display(nextOfKin.fullName)}</td>
-                          <td>{display(nextOfKin.relationship)}</td>
-                          <td>{display(nextOfKin.gender)}</td>
-                          <td>{formatDate(nextOfKin.dateOfBirth)}</td>
-                          <td>{display(nextOfKin.phone)}</td>
-                          <td>{display(nextOfKin.email)}</td>
-                        </tr></tbody>
-                      </table>
-                    </div>
+                    <RecordDetailFields fields={[
+                      { label: 'Full name', value: display(nextOfKin.fullName) },
+                      { label: 'Relationship', value: display(nextOfKin.relationship) },
+                      { label: 'Gender', value: display(nextOfKin.gender) },
+                      { label: 'Date of birth', value: formatDate(nextOfKin.dateOfBirth) },
+                      { label: 'Phone', value: display(nextOfKin.phone) },
+                      { label: 'Email', value: display(nextOfKin.email) },
+                    ]} />
                     {Object.values(nextOfKin).every((v) => !v) && <p>Relationship: N/A</p>}
                     {activeForm === 'nextOfKin' && renderForm()}
                   </div>

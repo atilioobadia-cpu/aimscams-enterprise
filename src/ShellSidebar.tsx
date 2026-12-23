@@ -18,7 +18,7 @@ import logo from './assets/mfsl_logo_systm.png';
 function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
   return (
     <span className="nav-icon" aria-hidden="true">
-      <Icon strokeWidth={2} />
+      <Icon strokeWidth={1.5} />
     </span>
   );
 }

@@ -41,6 +41,36 @@ test('filters loaded synthetic clients and resets pagination', async ({ page }) 
   await expect(page.getByText('N/A').first()).toBeVisible();
 });
 
+test('client detail uses form-style summary fields and keyboard-accessible tabs', async ({ page }) => {
+  await mockSignedIn(page);
+  const client = {
+    id: 'synthetic-view', fullName: 'Synthetic view client', clientType: 'Individual', status: 'Active',
+    referenceNo: 'SYN-100', phone: '+255700000100', email: 'view@example.test', nationalId: '100100',
+    kycStatus: 'VERIFIED', memberNo: 'MEM-100', groupId: null, membershipPolicyId: null,
+    joinedAt: '2026-12-16T00:00:00Z', phoneVerified: true, emailVerified: true,
+    clientManagerUserId: null, branchId: null,
+    profileJson: JSON.stringify({ gender: 'Female', nationality: 'Tanzanian', maritalStatus: 'Single' }),
+  };
+  await page.route(isClientRecordUrl, (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: pathname === '/api/clients' ? [client] : client });
+  });
+  await page.goto('/clients');
+  await page.getByText('Synthetic view client', { exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Synthetic view client' });
+  const tabs = dialog.getByRole('tablist', { name: 'Client detail sections' });
+  await expect(tabs.getByRole('tab', { name: 'Summary' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('tabpanel')).toContainText('Membership details');
+  await expect(dialog.locator('.record-detail-fields')).toHaveCount(7);
+  await expect(dialog.locator('.client-detail-table-panel table')).toHaveCount(0);
+  expect(await tabs.evaluate((element) => getComputedStyle(element).flexWrap)).toBe('nowrap');
+
+  await tabs.getByRole('tab', { name: 'Users' }).press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Accounts' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('tabpanel')).toContainText('Savings accounts');
+});
+
 test('client register remains usable at 320px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await mockSignedIn(page);

@@ -6,12 +6,13 @@ type FilterBarProps = {
   children: ReactNode;
   onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
   actions?: ReactNode;
+  className?: string;
 };
 
-export function FilterBar({ children, onSubmit, actions }: FilterBarProps) {
+export function FilterBar({ children, onSubmit, actions, className }: FilterBarProps) {
   return (
     <form
-      className="grid-toolbar ui-filter-bar"
+      className={`grid-toolbar ui-filter-bar${className ? ` ${className}` : ''}`}
       aria-label="Filters"
       onSubmit={(event) => {
         event.preventDefault();
@@ -61,7 +62,7 @@ export function SelectFilter({ label, value, onChange, options }: SelectFilterPr
   return (
     <div className="ui-field">
       <span className="visually-hidden">{label}</span>
-      <PopupSelect ariaLabel={label} value={value} onChange={onChange} options={options} />
+      <PopupSelect ariaLabel={label} label={label} value={value} onChange={onChange} options={options} />
     </div>
   );
 }

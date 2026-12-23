@@ -34,6 +34,8 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
   // sector label or a client that is no longer selectable). Show the value
   // itself instead of silently rendering the first option.
   const selectedLabel = selectedOption?.label ?? value;
+  const showFilterPlaceholder = Boolean(label && /^all(?:\s|$)/i.test(selectedLabel.trim()));
+  const triggerLabel = showFilterPlaceholder ? label : selectedLabel;
   const focusIndex = Math.max(matchedIndex, 0);
 
   useEffect(() => {
@@ -51,10 +53,11 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
     const positionMenu = () => {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const dialog = rootRef.current?.closest('dialog');
-      const dialogRect = dialog?.getBoundingClientRect();
-      const headerBottom = dialog?.querySelector<HTMLElement>('.client-preview-header')?.getBoundingClientRect().bottom ?? 0;
-      const footerTop = dialog?.querySelector<HTMLElement>('.client-preview-actions')?.getBoundingClientRect().top ?? window.innerHeight;
+      const nativeDialog = rootRef.current?.closest<HTMLDialogElement>('dialog');
+      const panel = rootRef.current?.closest<HTMLElement>('.ui-modal') ?? nativeDialog;
+      const panelRect = nativeDialog?.getBoundingClientRect();
+      const headerBottom = panel?.querySelector<HTMLElement>('.ui-modal-header, .client-preview-header')?.getBoundingClientRect().bottom ?? 0;
+      const footerTop = panel?.querySelector<HTMLElement>('.ui-modal-footer, .client-preview-actions')?.getBoundingClientRect().top ?? window.innerHeight;
       const topLimit = Math.max(8, headerBottom + 6);
       const bottomLimit = Math.min(window.innerHeight - 8, footerTop - 6);
       const height = Math.min(menuMaxHeight, options.length * 36 + 10);
@@ -67,10 +70,9 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
       const maxHeight = Math.max(48, Math.min(height, availableSpace));
       setMenuStyle({
         // A floating menu portaled into a native dialog is positioned within
-        // that dialog's top layer, so convert viewport coordinates to dialog
-        // coordinates before applying the inline position.
-        top: Math.max(topLimit, top) - (dialogRect?.top ?? 0),
-        left: rect.left - (dialogRect?.left ?? 0),
+        // that dialog's top layer. Menus portaled to body remain viewport based.
+        top: Math.max(topLimit, top) - (panelRect?.top ?? 0),
+        left: rect.left - (panelRect?.left ?? 0),
         width: Math.max(rect.width, 150),
         maxHeight,
       });
@@ -140,7 +142,7 @@ export function PopupSelect({ ariaLabel, value, options, onChange, label, classN
           onClick={() => setOpen((wasOpen) => !wasOpen)}
           onKeyDown={onTriggerKeyDown}
         >
-          <span>{selectedLabel}</span>
+          <span className={showFilterPlaceholder ? 'ui-popup-select-placeholder' : undefined}>{triggerLabel}</span>
           <ChevronDown size={16} aria-hidden="true" />
         </button>
         {open && (() => {

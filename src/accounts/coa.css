@@ -1,36 +1,17 @@
 .coa-editor { width: min(var(--wizard-width), 100%); }
 .coa-editor .ui-modal-body { padding: var(--space-4); }
-.coa-form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.coa-form fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
 .coa-form legend { grid-column: 1 / -1; width: 100%; margin-bottom: var(--space-1); padding: 0 0 var(--space-2); border-bottom: 1px solid var(--color-border); color: var(--color-text); font-weight: 600; }
-.coa-form label, .coa-form .coa-field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
-.coa-form input:not([type="checkbox"]), .coa-form textarea { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-input); color: var(--color-text); }
-.coa-form textarea { min-height: 84px; padding: var(--space-2); resize: vertical; }
+.coa-form label:not(.coa-check), .coa-form .coa-field, .coa-form .ui-popup-select { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-1); min-width: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.coa-form label:not(.coa-check) > span:first-child, .coa-form .coa-field > span:first-child, .coa-form .ui-popup-select-label { min-height: 18px; padding: 0; background: transparent; color: var(--color-text-muted); font-size: var(--font-size-small); font-weight: 500; }
+.coa-form input:not([type="checkbox"]), .coa-form textarea { box-sizing: border-box; width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); margin: 0; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-input); color: var(--color-text); }
+.coa-form textarea { height: auto; min-height: 84px; padding: var(--space-2); resize: vertical; }
+.coa-form .ui-popup-select-control, .coa-form .ui-date-picker-trigger, .coa-form .ui-searchable-select-control { width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); margin: 0; border-radius: 4px; }
+body .ui-modal.coa-editor:has(form) form .ui-searchable-select-control > input { width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; }
+.coa-form :is(input:not([type="checkbox"]), textarea, .ui-popup-select-control, .ui-date-picker-trigger, .ui-searchable-select-control):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .coa-form .coa-field-full { grid-column: 1 / -1; }
 .coa-form .coa-check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); }
 .coa-form-error { grid-column: 1 / -1; margin: 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-danger); color: var(--color-danger); }
-.coa-form fieldset { gap: var(--space-1) var(--space-2); }
-.coa-form fieldset > :is(label:not(.coa-check), .coa-field, .ui-popup-select) {
-  display: grid;
-  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
-  align-content: stretch;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border);
-}
-.coa-form fieldset > label.coa-field-full { grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr); }
-.coa-form fieldset > :is(label:not(.coa-check), .coa-field, .ui-popup-select) > span:first-child {
-  display: flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
-}
-.coa-form fieldset > :is(label:not(.coa-check), .coa-field, .ui-popup-select) > :not(span:first-child) {
-  align-self: center;
-  width: calc(100% - 2 * var(--space-1));
-  min-width: 0;
-  margin: var(--space-1);
-}
 
 .coa-tree-scroll { overflow-x: auto; }
 .coa-table-header, .coa-tree-row {
@@ -93,8 +74,7 @@
   .coa-editor .ui-modal-body { padding: var(--space-3); }
   .coa-form fieldset { grid-template-columns: 1fr; }
   .coa-form .coa-field-full { grid-column: 1; }
-  .coa-form fieldset > :is(label:not(.coa-check), .coa-field, .ui-popup-select),
-  .coa-form fieldset > label.coa-field-full { grid-template-columns: minmax(0, 1fr); }
+  .coa-form fieldset > :is(label:not(.coa-check), .coa-field, .ui-popup-select) { grid-template-columns: minmax(0, 1fr); }
 }
 .coa-tree-node { position: relative; }
 .coa-tree-children {

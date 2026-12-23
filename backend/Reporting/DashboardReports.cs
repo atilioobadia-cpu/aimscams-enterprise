@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Transactions;
@@ -27,7 +28,12 @@ public sealed record DashboardReport(
 
 public sealed record DashboardTable(string State, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows, string? Reason = null);
 public sealed record DashboardFilterOption(string Value, string Label);
-public sealed record DashboardFilterOptions(IReadOnlyList<DashboardFilterOption> Branches, IReadOnlyList<DashboardFilterOption> Products, IReadOnlyList<DashboardFilterOption> ClientTypes);
+public sealed record DashboardFilterOptions(
+    IReadOnlyList<DashboardFilterOption> Branches,
+    IReadOnlyList<DashboardFilterOption> Products,
+    IReadOnlyList<DashboardFilterOption> ClientTypes,
+    IReadOnlyList<DashboardFilterOption> Genders,
+    IReadOnlyList<DashboardFilterOption> Ages);
 
 public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader grants)
 {
@@ -55,7 +61,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         public long OverdueAmountMinorUnits => checked(OverduePrincipalMinorUnits + OverdueInterestMinorUnits);
     }
 
-    public async Task<DashboardReport?> ReadAsync(Guid userId, CancellationToken cancellationToken, Guid? branchId = null, string? product = null, DateTimeOffset? startDate = null, DateTimeOffset? endDate = null, string? clientType = null)
+    public async Task<DashboardReport?> ReadAsync(Guid userId, CancellationToken cancellationToken, Guid? branchId = null, string? product = null, DateTimeOffset? startDate = null, DateTimeOffset? endDate = null, string? clientType = null, string? gender = null, int? age = null)
     {
         var access = await grants.GetGrantsAsync(userId, Permission, cancellationToken);
         var scope = DashboardAccessScope.From(access);
@@ -89,20 +95,26 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
                 (!startDate.HasValue || client.JoinedAt >= startDate.Value) && (!endDate.HasValue || client.JoinedAt < endDate.Value) &&
                 (string.IsNullOrWhiteSpace(clientType) || client.ClientType == clientType));
         if (productClientIds is not null) clientsQuery = clientsQuery.Where(client => productClientIds.Contains(client.Id));
-        var clients = await clientsQuery.Select(client => new ClientRow(client.JoinedAt, client.Status)).ToListAsync(cancellationToken);
-
-        var scopedClientIds = await db.Clients.AsNoTracking()
-            .Where(client => client.InstitutionId == institutionId &&
-                (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))))
-            .Select(client => client.Id)
+        var profileClients = await clientsQuery
+            .Select(client => new { client.JoinedAt, client.Status, client.ProfileJson })
             .ToListAsync(cancellationToken);
-        var clientIdSet = scopedClientIds.ToHashSet();
+        var clients = profileClients
+            .Where(client => MatchesProfile(client.ProfileJson, gender, age, now))
+            .Select(client => new ClientRow(client.JoinedAt, client.Status))
+            .ToList();
+
         var filteredClientIdsQuery = db.Clients.AsNoTracking()
             .Where(client => client.InstitutionId == institutionId &&
                 (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))) &&
                 (string.IsNullOrWhiteSpace(clientType) || client.ClientType == clientType));
         if (productClientIds is not null) filteredClientIdsQuery = filteredClientIdsQuery.Where(client => productClientIds.Contains(client.Id));
-        var filteredClientIds = await filteredClientIdsQuery.Select(client => client.Id).ToListAsync(cancellationToken);
+        var filteredProfileClients = await filteredClientIdsQuery
+            .Select(client => new { client.Id, client.ProfileJson })
+            .ToListAsync(cancellationToken);
+        var filteredClientIds = filteredProfileClients
+            .Where(client => MatchesProfile(client.ProfileJson, gender, age, now))
+            .Select(client => client.Id)
+            .ToList();
         var filteredClientIdSet = filteredClientIds.ToHashSet();
 
         var totalSavingsBalanceMinor = await db.SavingsAccounts.AsNoTracking()
@@ -117,14 +129,14 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
                 (!endDate.HasValue || loan.CreatedAt < endDate.Value))
             .Select(loan => new LoanRow(loan.CreatedAt, loan.DisbursedPrincipalMinorUnits > 0 ? loan.DisbursedPrincipalMinorUnits : loan.LoanAmount > 0 ? (long)(loan.LoanAmount * 100) : 0L, loan.Status, loan.ClientId, loan.ProductName, loan.Tenure))
             .ToListAsync(cancellationToken);
-        var scopedLoans = loans.Where(loan => loan.ClientId.HasValue && clientIdSet.Contains(loan.ClientId.Value)).ToList();
+        var scopedLoans = loans.Where(loan => loan.ClientId.HasValue && filteredClientIdSet.Contains(loan.ClientId.Value)).ToList();
         // Keep the dashboard compatible with both the current LoanAccount ledger and
         // the persisted Loan records used by older/imported disbursements.  A current
         // account with the same client and principal is the authoritative copy.
         var legacyLoans = await db.Loans.AsNoTracking()
             .Where(loan => loan.InstitutionId == institutionId &&
                 (branchId.HasValue ? loan.BranchId == branchId : allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))) &&
-                clientIdSet.Contains(loan.ClientId) &&
+                filteredClientIdSet.Contains(loan.ClientId) &&
                 (product == null || loan.Product == product) &&
                 (!startDate.HasValue || loan.DisbursedAt >= startDate.Value) &&
                 (!endDate.HasValue || loan.DisbursedAt < endDate.Value))
@@ -136,7 +148,8 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
                 account.ClientId == legacy.ClientId && account.PrincipalAmountMinor == legacy.PrincipalAmountMinor)))
             .ToList();
 
-        var hasUnsupportedCashFlowFilter = !string.IsNullOrWhiteSpace(product) || !string.IsNullOrWhiteSpace(clientType);
+        var hasUnsupportedCashFlowFilter = !string.IsNullOrWhiteSpace(product) || !string.IsNullOrWhiteSpace(clientType) ||
+            !string.IsNullOrWhiteSpace(gender) || age.HasValue;
         var cashFlowRows = hasUnsupportedCashFlowFilter
             ? []
             : await (from transaction in db.FinancialTransactions.AsNoTracking()
@@ -285,12 +298,12 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
 
         var loanApplicationsRecorded = await db.LoanApplications.AsNoTracking()
             .Where(application => application.InstitutionId == institutionId &&
-                clientIdSet.Contains(application.ClientId) &&
+                filteredClientIdSet.Contains(application.ClientId) &&
                 (product == null || application.ProductName == product) &&
                 (!startDate.HasValue || application.CreatedAt >= startDate.Value) && (!endDate.HasValue || application.CreatedAt < endDate.Value))
             .LongCountAsync(cancellationToken);
         var applicationStages = await db.LoanApplications.AsNoTracking()
-            .Where(application => application.InstitutionId == institutionId && clientIdSet.Contains(application.ClientId) &&
+            .Where(application => application.InstitutionId == institutionId && filteredClientIdSet.Contains(application.ClientId) &&
                 (product == null || application.ProductName == product) &&
                 (!startDate.HasValue || application.CreatedAt >= startDate.Value) && (!endDate.HasValue || application.CreatedAt < endDate.Value))
             .Select(application => new ApplicationStageRow(application.Stage))
@@ -317,7 +330,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         var charts = new Dictionary<string, DashboardChart>(StringComparer.Ordinal)
         {
             ["fundsInVsFundsOut"] = hasUnsupportedCashFlowFilter
-                ? UnavailableChart("bar", "Cash transactions are not linked to the selected product or client-type filter.")
+                ? UnavailableChart("bar", "Cash transactions are not linked to the selected member or product filters.")
                 : FundsInVsFundsOutChart(cashFlowRows, now),
             ["totalSavingsSharesLoans"] = UnavailableChart("bar", "Savings and shares balances are not available from a complete persisted portfolio snapshot."),
             ["riskSnapshotParBuckets"] = parChart,
@@ -366,8 +379,75 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             .Select(value => new DashboardFilterOption(value, value))
             .ToListAsync(cancellationToken);
 
+        var filterClientsQuery = db.Clients.AsNoTracking()
+            .Where(client => client.InstitutionId == institutionId &&
+                (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))))
+            .Select(client => client.ProfileJson);
+        var filterProfiles = await filterClientsQuery.ToListAsync(cancellationToken);
+        var allowedGenders = new[] { "Male", "Female", "Custom" }
+            .Concat(filterProfiles
+                .Select(profile => ProfileValue(profile, "gender"))
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => value!))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .Select(value => new DashboardFilterOption(value, value))
+            .ToList();
+        var allowedAges = filterProfiles
+            .Select(profile => ProfileAge(profile, now))
+            .Where(value => value.HasValue)
+            .Select(value => value!.Value)
+            .Distinct()
+            .OrderBy(value => value)
+            .Select(value => new DashboardFilterOption(value.ToString(CultureInfo.InvariantCulture), $"{value} years"))
+            .ToList();
+
         return new DashboardReport(now.UtcDateTime.ToString("o", CultureInfo.InvariantCulture), metrics, charts, tables,
-            new DashboardFilterOptions(allowedBranches, allowedProducts, allowedClientTypes));
+            new DashboardFilterOptions(allowedBranches, allowedProducts, allowedClientTypes, allowedGenders, allowedAges));
+    }
+
+    private static bool MatchesProfile(string? profileJson, string? gender, int? age, DateTimeOffset asOf)
+    {
+        if (!string.IsNullOrWhiteSpace(gender) && !string.Equals(ProfileValue(profileJson, "gender"), gender.Trim(), StringComparison.OrdinalIgnoreCase))
+            return false;
+        return !age.HasValue || ProfileAge(profileJson, asOf) == age;
+    }
+
+    private static string? ProfileValue(string? profileJson, string key)
+    {
+        if (string.IsNullOrWhiteSpace(profileJson)) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(profileJson);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return null;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                if (!string.Equals(property.Name, key, StringComparison.OrdinalIgnoreCase)) continue;
+                return property.Value.ValueKind switch
+                {
+                    JsonValueKind.String => property.Value.GetString()?.Trim(),
+                    JsonValueKind.Number => property.Value.GetRawText(),
+                    _ => null,
+                };
+            }
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        return null;
+    }
+
+    private static int? ProfileAge(string? profileJson, DateTimeOffset asOf)
+    {
+        var dateOfBirth = ProfileValue(profileJson, "dateOfBirth");
+        if (string.IsNullOrWhiteSpace(dateOfBirth) ||
+            !DateOnly.TryParse(dateOfBirth, CultureInfo.InvariantCulture, DateTimeStyles.None, out var birthDate)) return null;
+        var today = DateOnly.FromDateTime(asOf.UtcDateTime);
+        if (birthDate > today) return null;
+        var age = today.Year - birthDate.Year;
+        if (birthDate > today.AddYears(-age)) age--;
+        return age;
     }
 
     private static DashboardTable LoanProductInsightsTable(IReadOnlyList<LoanAccountRow> loanAccounts)

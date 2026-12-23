@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import { csrfHeaders } from '../api/csrf';
@@ -78,11 +79,8 @@ export default function SavingsTransactionPage() {
     <div className="page">
       <PageHeader title="Savings transactions" />
       <div className="card" style={{ padding: '1rem', maxWidth: 640, marginBottom: '1rem' }}>
-        <label>Account
-          <select value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)}>
-            <option value="">Select account...</option>
-            {accounts.map(a => <option key={a.id} value={a.id}>{a.accountNumber} - {a.memberName}</option>)}
-          </select>
+        <label htmlFor="savings-transaction-account">Account
+          <SearchableSelect id="savings-transaction-account" aria-label="Savings account" value={selectedAccount} placeholder="Select account..." options={accounts.map(a => ({ value: a.id, label: `${a.accountNumber} - ${a.memberName}` }))} onChange={setSelectedAccount} />
         </label>
         {acct && <p>Balance: {(acct.balanceMinorUnits / 100).toFixed(2)} {acct.currency} | Status: {acct.status}</p>}
         <label>Type

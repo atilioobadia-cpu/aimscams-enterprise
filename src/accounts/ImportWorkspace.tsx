@@ -624,18 +624,24 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
     </section>
 
     <Modal className="import-upload-modal" title="Upload transaction CSV" open={showUpload} onClose={() => setShowUpload(false)} footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowUpload(false)}>Cancel</ActionButton>}>
-      <div className="import-file-field">
-        <label htmlFor="transaction-import-file">CSV file</label>
-        <input
-          ref={fileInputRef}
-          id="transaction-import-file"
-          type="file"
-          accept=".csv,text/csv"
-          className="import-file-input"
-          onChange={(event) => void onFileSelected(event)}
-        />
-      </div>
-      {uploadError && <p className="import-inline-error" role="alert">{uploadError}</p>}
+      <form className="import-upload-form" onSubmit={(event) => event.preventDefault()}>
+        <div className="import-file-field">
+          <label htmlFor="transaction-import-file">CSV file</label>
+          <div className="import-file-control">
+            <input
+              ref={fileInputRef}
+              id="transaction-import-file"
+              type="file"
+              accept=".csv,text/csv"
+              className="import-file-input"
+              aria-label="Choose transaction CSV file"
+              onChange={(event) => void onFileSelected(event)}
+            />
+            <ActionButton type="button" icon={<Upload />} className="button-secondary" onClick={() => fileInputRef.current?.click()}>Choose CSV file</ActionButton>
+          </div>
+        </div>
+        {uploadError && <p className="import-inline-error" role="alert">{uploadError}</p>}
+      </form>
     </Modal>
 
     <Modal className="import-mapping-modal" title="Map CSV columns" open={showMapping} onClose={closeMapping} footer={<>

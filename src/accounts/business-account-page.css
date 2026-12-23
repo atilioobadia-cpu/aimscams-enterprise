@@ -9,6 +9,98 @@
   font-size: var(--font-size-small);
 }
 
+.business-account-fund-form { display: grid; gap: var(--space-2); min-width: 0; }
+.business-account-fund-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.business-account-fund-fields > legend { grid-column: 1 / -1; padding: 0 0 var(--space-1); font-weight: 600; }
+.business-account-fund-fields > legend::before { display: none !important; content: none !important; }
+.business-account-fund-fields > :is(label, .ui-popup-select) {
+  display: grid;
+  grid-template-columns: minmax(100px, 34%) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) {
+  display: grid !important;
+  grid-template-columns: minmax(100px, 34%) minmax(0, 1fr) !important;
+  flex-direction: unset !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  background: transparent !important;
+}
+.business-account-fund-fields > :is(label, .ui-popup-select) > :is(span, .ui-popup-select-label) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) > span {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  padding: var(--space-1) var(--space-2) !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-size: var(--font-size-small) !important;
+  font-weight: 500 !important;
+}
+.business-account-fund-fields > label > :not(span),
+.business-account-fund-fields > .ui-popup-select > .ui-popup-select-control {
+  align-self: center;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--space-1));
+  min-width: 0;
+  height: 32px;
+  margin: var(--space-1);
+}
+body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) > :not(span) {
+  width: calc(100% - 2 * var(--space-1)) !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  margin: var(--space-1) !important;
+}
+.business-account-fund-fields > .ui-popup-select { gap: 0; }
+.business-account-fund-fields > .ui-popup-select .ui-popup-select-control { border-radius: 4px; }
+.business-account-fund-fields > label:has(textarea) { grid-column: 1 / -1; }
+.business-account-fund-fields > label > textarea {
+  min-height: 56px;
+  height: 56px;
+  padding: var(--space-1) var(--space-2);
+  resize: vertical;
+}
+body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) > textarea {
+  width: calc(100% - 2 * var(--space-1)) !important;
+  min-height: 56px !important;
+  height: 56px !important;
+  margin: var(--space-1) !important;
+}
+
+@media (max-width: 640px) {
+  .business-account-fund-fields { grid-template-columns: minmax(0, 1fr); }
+  .business-account-fund-fields > label:has(textarea) { grid-column: auto; }
+}
+
 .business-account-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));

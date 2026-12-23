@@ -1,4 +1,40 @@
-import { FileText, BarChart3, TrendingUp, DollarSign, BookOpen, Calculator, PieChart, Receipt, Wallet, ClipboardList, Users, UserCheck, Shield, FileSpreadsheet, ArrowRight } from 'lucide-react';
+import {
+  ArrowUpFromLine,
+  BadgeDollarSign,
+  Banknote,
+  BarChart3,
+  BookOpen,
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  CalendarRange,
+  ChartNoAxesColumn,
+  ChartNoAxesCombined,
+  CircleDollarSign,
+  ClipboardList,
+  Clock3,
+  FileCheck,
+  FileClock,
+  FileSpreadsheet,
+  FileText,
+  FileX,
+  Percent,
+  PieChart,
+  Receipt,
+  ReceiptText,
+  ScrollText,
+  Shield,
+  ShieldCheck,
+  TrendingUp,
+  TriangleAlert,
+  Undo2,
+  UserCheck,
+  UserRoundMinus,
+  Users,
+  Wallet,
+  PiggyBank,
+  type LucideIcon,
+} from 'lucide-react';
 import '../accounts/loan-applications.css';
 import '../accounts/teller.css';
 
@@ -12,49 +48,46 @@ interface ReportCategoryHubProps {
   reports: ReportItem[];
 }
 
-const iconMap: Record<string, React.ComponentType<{ size?: number }>> = {
-  'Accrued Installments Report': Calculator,
-  'Accrued Interest Report': Calculator,
+const iconMap: Record<string, LucideIcon> = {
+  'Accrued Installments Report': CalendarRange,
+  'Accrued Interest Report': Percent,
   'Active Loan Report': TrendingUp,
   'All Loan Report': FileSpreadsheet,
-  'Deferred Interest Report': Calculator,
-  'Expected Loan Repayments Report': DollarSign,
-  'Expected Payment By Date Report': DollarSign,
-  'Expected Repayment Report': DollarSign,
+  'Deferred Interest Report': Clock3,
+  'Expected Loan Repayments Report': CalendarClock,
+  'Expected Payment By Date Report': CalendarDays,
+  'Expected Repayment Report': CalendarCheck,
   'Fee Status Report': Receipt,
   'Guarantors Report': Users,
-  'Issued Loans And Arrears Report': TrendingUp,
+  'Issued Loans And Arrears Report': ChartNoAxesCombined,
   'Loan Aging Report': BarChart3,
-  'Loan Arrears Report': TrendingUp,
-  'Loan Disbursement Report': DollarSign,
-  'Loan Insurance Report': Shield,
-  'Loan Officer Income Report': DollarSign,
-  'Loan Outstanding Report': BarChart3,
-  'Loan Repayment Report': Receipt,
+  'Loan Arrears Report': TriangleAlert,
+  'Loan Disbursement Report': ArrowUpFromLine,
+  'Loan Insurance Report': ShieldCheck,
+  'Loan Officer Income Report': BadgeDollarSign,
+  'Loan Outstanding Report': Wallet,
+  'Loan Repayment Report': CircleDollarSign,
   'Loan Repayment Schedule Report': ClipboardList,
-  'Paid Off Loans Report': FileSpreadsheet,
-  'Pending Loan Applications': ClipboardList,
+  'Member Churn Report': UserRoundMinus,
+  'Paid Off Loans Report': FileCheck,
+  'Pending Loan Applications': FileClock,
   'Portfolio Risk Report': PieChart,
   'Risk Classification Of Assets': Shield,
-  'Summarized Portfolio At Risk Report': PieChart,
-  'Transaction Report': Receipt,
-  'Written Off Loan Report': FileSpreadsheet,
+  'Summarized Portfolio At Risk Report': ChartNoAxesColumn,
+  'Transaction Report': ReceiptText,
+  'Written Off Loan Report': FileX,
   'Saving Beyond Policy Limits Report': Shield,
-  'Saving Report': Wallet,
-  'Saving Snapshot Report': Wallet,
-  'Daily Transaction Report': Receipt,
-  'Expense Report': DollarSign,
-  'Fees Income Report': DollarSign,
-  'Reversed Transaction Report': Undo2Icon,
+  'Saving Report': PiggyBank,
+  'Saving Snapshot Report': ChartNoAxesCombined,
+  'Daily Transaction Report': CalendarDays,
+  'Expense Report': Banknote,
+  'Fees Income Report': BadgeDollarSign,
+  'Reversed Transaction Report': Undo2,
   'Client List Report': Users,
   'Member Verification Report': UserCheck,
   'Account Statement Report': BookOpen,
-  'Member Statement Report': BookOpen,
+  'Member Statement Report': ScrollText,
 };
-
-function Undo2Icon({ size }: { size?: number }) {
-  return <span style={{ fontSize: size }}>↩</span>;
-}
 
 export default function ReportCategoryHub({ title, reports }: ReportCategoryHubProps) {
   return (
@@ -65,18 +98,17 @@ export default function ReportCategoryHub({ title, reports }: ReportCategoryHubP
         </div>
       </div>
       <section className="shell-panel" aria-label={title}>
-        <div className="accounting-report-grid">
+        <nav className="report-category-list" aria-label={title}>
           {reports.map((r) => {
             const Icon = iconMap[r.title] || FileText;
             return (
-              <a key={r.title} href={r.route} className="accounting-report-card">
-                <span className="accounting-report-icon"><Icon size={19} aria-hidden="true" /></span>
-                <span className="accounting-report-copy"><strong>{r.title}</strong></span>
-                <ArrowRight className="accounting-report-arrow" size={17} aria-hidden="true" />
+              <a key={r.title} href={r.route} className="report-category-link">
+                <span className="report-category-icon"><Icon size={16} aria-hidden="true" /></span>
+                <span className="report-category-copy"><strong>{r.title}</strong></span>
               </a>
             );
           })}
-        </div>
+        </nav>
       </section>
     </>
   );

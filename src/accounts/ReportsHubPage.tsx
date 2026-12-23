@@ -1,24 +1,25 @@
-import { FileText, BarChart3, TrendingUp, DollarSign, BookOpen, Calculator, Building2, Wallet, ClipboardList, Users, Scale, Percent, ArrowRight } from 'lucide-react';
+import { ArrowLeftRight, Banknote, BarChart3, BookOpen, Building2, CalendarRange, ChartNoAxesCombined, CircleCheck, ClipboardList, FileText, FolderTree, Landmark, Library, Percent, PieChart, Scale, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import '../accounts/loan-applications.css';
 import '../accounts/teller.css';
 
-const reportIcons: Record<string, React.ComponentType<{ size?: number }>> = {
+const reportIcons: Record<string, LucideIcon> = {
   'Trial Balance Report': BarChart3,
-  'Comprehensive Trial Balance': BarChart3,
+  'Comprehensive Trial Balance': ChartNoAxesCombined,
   'Income Statement Report': TrendingUp,
   'Ledger Statement Report': BookOpen,
-  'Financial Position Report': DollarSign,
-  'Monthly Trial Balance': Calculator,
+  'Financial Position Report': Landmark,
+  'Monthly Trial Balance': CalendarRange,
   'Notes of Account': FileText,
+  'Group Ledger Statement': FolderTree,
   'Cash Flow Statement': Wallet,
   'Assets': Building2,
-  'Cash Book': Wallet,
+  'Cash Book': Banknote,
   'Journal Book': ClipboardList,
-  "Owner's-Equity": Users,
-  'General Ledger Book': BookOpen,
+  "Owner's-Equity": PieChart,
+  'General Ledger Book': Library,
   'Reconciliation': Scale,
-  'Inter-Branch Reconciliation': Scale,
-  'Teller Reconciliation': Scale,
+  'Inter-Branch Reconciliation': ArrowLeftRight,
+  'Teller Reconciliation': CircleCheck,
   'Corporate Tax Statement': Percent,
 };
 
@@ -30,6 +31,7 @@ const reports = [
   { title: 'Financial Position Report', desc: 'Financial position report.', route: '/accounting/reports/FinancialPosition' },
   { title: 'Monthly Trial Balance', desc: 'Monthly trial balance report.', route: '/accounting/reports/MonthlyTrialBalance' },
   { title: 'Notes of Account', desc: 'Notes of account report.', route: '/accounting/reports/NotesOfAccount' },
+  { title: 'Group Ledger Statement', desc: 'Group ledger statement report.', route: '/accounting/reports/GroupLedgerStatement' },
   { title: 'Cash Flow Statement', desc: 'Cash flow statement report.', route: '/accounting/reports/CashFlowStatement' },
   { title: 'Assets', desc: 'Assets report.', route: '/accounting/reports/Assets' },
   { title: 'Cash Book', desc: 'Cash book report.', route: '/accounting/reports/CashBook' },
@@ -51,18 +53,17 @@ export default function ReportsHubPage() {
         </div>
       </div>
       <section className="shell-panel" aria-label="Accounting reports">
-        <div className="accounting-report-grid">
+        <nav className="report-category-list" aria-label="Accounting reports">
           {reports.map((r) => {
             const Icon = reportIcons[r.title] || FileText;
             return (
-              <a key={r.title} href={r.route} className="accounting-report-card">
-                <span className="accounting-report-icon"><Icon size={19} aria-hidden="true" /></span>
-                <span className="accounting-report-copy"><strong>{r.title}</strong><small>{r.desc}</small></span>
-                <ArrowRight className="accounting-report-arrow" size={17} aria-hidden="true" />
+              <a key={r.title} href={r.route} className="report-category-link" aria-label={`${r.title}. ${r.desc}`}>
+                <span className="report-category-icon"><Icon size={16} aria-hidden="true" /></span>
+                <span className="report-category-copy"><strong>{r.title}</strong></span>
               </a>
             );
           })}
-        </div>
+        </nav>
       </section>
     </>
   );

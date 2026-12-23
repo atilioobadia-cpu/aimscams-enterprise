@@ -261,7 +261,7 @@ export default function LedgerStatementReportPage() {
           <label className="report-books-toggle"><input type="checkbox" checked={booksAsOf} onChange={(event) => setBooksAsOf(event.target.checked)} />Books (As of)</label>
           <label className="accounts-filter-date" htmlFor="ls-as-of"><span>As of</span><DatePicker id="ls-as-of" value={asOfDate} onChange={setAsOfDate} disabled={!booksAsOf} /></label>
           <PopupSelect ariaLabel="Ledger account filter" label="Ledger account" value={ledgerId} options={ledgerOptions} onChange={setLedgerId} floatingMenu />
-          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={(statement?.entries.length ?? 0) === 0} />
+          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={loading} />
           <div className="accounts-filter-actions">
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
             <ActionButton type="button" icon={<Play />} className="button-primary" onClick={runReport} disabled={loading}>Run report</ActionButton>

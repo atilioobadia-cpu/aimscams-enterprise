@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import './branches.css';
@@ -164,11 +165,8 @@ export default function AccrualSettingsPage() {
       <div className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
         <h3>Configuration</h3>
         <div style={{ display: 'grid', gap: '0.75rem', maxWidth: 640 }}>
-          <label>Debit ledger (Interest Receivable, COA 1505)
-            <select value={debitLedgerId} onChange={e => setDebitLedgerId(e.target.value)}>
-              <option value="">Select...</option>
-              {ledgers.filter(l => l.code === '1505').map(l => <option key={l.id} value={l.id}>{l.code} - {l.name}</option>)}
-            </select>
+          <label htmlFor="accrual-debit-ledger">Debit ledger (Interest Receivable, COA 1505)
+            <SearchableSelect id="accrual-debit-ledger" aria-label="Debit ledger" value={debitLedgerId} placeholder="Select..." options={ledgers.filter(l => l.code === '1505').map(l => ({ value: l.id, label: `${l.code} - ${l.name}` }))} onChange={setDebitLedgerId} />
           </label>
           <label>System actor user ID
             <input value={systemActorUserId} onChange={e => setSystemActorUserId(e.target.value)} />

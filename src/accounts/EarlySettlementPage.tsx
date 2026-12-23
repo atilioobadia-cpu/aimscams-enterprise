@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -87,11 +88,9 @@ export default function EarlySettlementPage() {
     <div className="page">
       <PageHeader title="Early settlement" />
       <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
-        <label>Loan
-          <select value={selectedLoan} onChange={e => setSelectedLoan(e.target.value)}>
-            <option value="">Select loan...</option>
-            {loans.map(l => <option key={l.id} value={l.id}>{l.accountNumber} - {l.memberName} (Balance: {(l.balanceMinorUnits / 100).toFixed(2)})</option>)}
-          </select>
+        <label htmlFor="early-settlement-loan">Loan
+          <SearchableSelect id="early-settlement-loan" aria-label="Loan" value={selectedLoan} placeholder="Select loan..."
+            options={loans.map((loan) => ({ value: loan.id, label: `${loan.accountNumber} - ${loan.memberName} (Balance: ${(loan.balanceMinorUnits / 100).toFixed(2)})` }))} onChange={setSelectedLoan} />
         </label>
         {loan && <p>Outstanding balance: {(loan.balanceMinorUnits / 100).toFixed(2)} {loan.currency}</p>}
         <label>Settlement amount (major units)<input type="number" value={settlementAmount} onChange={e => setSettlementAmount(e.target.value)} /></label>

@@ -42,7 +42,7 @@
 
 .transaction-detail-fields dt,
 .transaction-action-summary dt {
-  background: var(--color-surface-3);
+  background: transparent;
   color: var(--color-text-muted);
   font-weight: 600;
 }
@@ -54,8 +54,8 @@
 .transaction-detail-section h3 {
   margin: 0 0 var(--space-2);
   padding: 6px 8px;
-  border-left: 3px solid var(--color-blue);
-  background: var(--color-surface-3);
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
   color: var(--color-text);
   font-size: var(--font-size-small);
 }
@@ -151,9 +151,9 @@
   display: flex;
   align-items: center;
   padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 
 .transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) > :is(label, .client-preview-field) > :not(span) {

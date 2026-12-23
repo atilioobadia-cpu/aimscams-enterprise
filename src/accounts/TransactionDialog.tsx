@@ -1037,7 +1037,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       </div>
       <div className="client-preview-body">
         {hasAccountStep && (
-          <fieldset className="client-preview-fields" hidden={step < 0}>
+          <fieldset className="client-preview-fields" hidden={step !== 0}>
             <legend>Account & client information</legend>
             <div className="client-preview-field"><span>Search account *</span>
               <SearchableSelect
@@ -1136,7 +1136,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
             )}
           </fieldset>
         )}
-        <fieldset className="client-preview-fields" hidden={hasAccountStep ? step < 1 : step < 0}>
+        <fieldset className="client-preview-fields" hidden={step !== (hasAccountStep ? 1 : 0)}>
           <legend>{hasAccountStep ? 'Transaction details' : sections[0]}</legend>
           {type === 'Loan Recovery' && (
             <label htmlFor="loan-recovery-notice">Recovery notice *
@@ -1226,7 +1226,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
             Posting: auto-filled and balanced ({postingLines.length} lines). No manual journal entry required.
           </p>
         )}
-        <fieldset className="client-preview-fields transaction-posting-section" hidden={step < postingStep || type === 'Disburse Loan' || type === 'Loan Repayment'}>
+        <fieldset className="client-preview-fields transaction-posting-section" hidden={step !== postingStep || type === 'Disburse Loan' || type === 'Loan Repayment'}>
           <legend>Posting</legend>
           {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">

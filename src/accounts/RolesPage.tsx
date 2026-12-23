@@ -66,9 +66,6 @@ export default function RolesPage() {
           <label>Search
             <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); }} />
           </label>
-          <select defaultValue="Add Filters">
-            <option value="Add Filters">Add Filters</option>
-          </select>
           <button type="button" onClick={() => { setSearch(''); }}>Clear filters</button>
           <button type="button" className="button-secondary" onClick={() => setShowColumnMenu((v) => !v)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="roles-columns">Columns</button>
         </div>

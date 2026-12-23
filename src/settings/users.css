@@ -172,9 +172,9 @@
   display: flex;
   align-items: center;
   padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 .user-editor .user-details > label:not(:has(input[type="checkbox"])) > input,
 .user-editor .user-details > .user-field > :not(label) {

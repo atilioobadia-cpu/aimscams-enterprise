@@ -1,4 +1,4 @@
-﻿/* Application shell and dashboard â€” built only from tokens.css values. */
+/* Application shell and dashboard â€” built only from tokens.css values. */
 
 /* ---------- App bar ---------- */
 .shell-header {
@@ -325,6 +325,7 @@
   display: block;
   width: var(--nav-icon-size);
   height: var(--nav-icon-size);
+  stroke-width: 1.5;
 }
 
 .shell-submenu {
@@ -1789,6 +1790,15 @@ input[type="checkbox"] {
   .dashboard-chart-panel { min-height: 235px; }
   .dashboard-chart-empty-panel { min-height: 140px; }
 }
+@media (max-width: 768px) {
+  #root .shell-main:has(.report-page),
+  #root .shell-main:has(.report-filters) {
+    width: calc(100% - var(--sidebar-width-collapsed)) !important;
+    max-width: calc(100% - var(--sidebar-width-collapsed)) !important;
+    min-width: 0 !important;
+    flex: 0 1 auto !important;
+  }
+}
 @media (max-width: 560px) {
   .dashboard-heading { align-items: flex-start; flex-direction: row; }
   .dashboard-heading .dashboard-refresh { min-width: 36px; width: 36px; padding: 0; font-size: 0; }
@@ -2060,7 +2070,7 @@ input[type=text], input[type=search], input[type=number], input[type=date], sele
   background: var(--color-blue) !important;
   color: var(--color-ink-on-blue) !important;
   border-color: var(--color-blue) !important;
-  border-radius: var(--radius-md) !important;
+  border-radius: 6px !important;
   box-shadow: var(--shadow-subtle) !important;
   font-weight: 600 !important;
 }
@@ -2557,7 +2567,7 @@ html, body, #root { min-height: 100%; }
   filter: brightness(0) saturate(100%) invert(42%) sepia(79%) saturate(1122%) hue-rotate(153deg) brightness(91%) contrast(95%);
 }
 .shell-sidebar-profile-avatar .shell-profile-initials {
-  background: #c2184b !important;
+  background: var(--color-blue) !important;
   text-transform: uppercase !important;
 }
 .shell-sidebar-navigation {
@@ -2660,4 +2670,286 @@ html, body, #root { min-height: 100%; }
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
+}
+
+/* Compact, aligned filters for every report family and nested report route. */
+.shell-main .report-page .report-page-panel .ui-filter-bar {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: end !important;
+  gap: 8px 12px !important;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: var(--color-surface) !important;
+}
+.shell-main .report-page .report-page-panel .ui-filter-bar > .grid-filters { display: contents !important; }
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > .ui-popup-select,
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > .ui-date-picker {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions {
+  grid-column: 2 / -1 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  align-items: end !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > span,
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block label > span {
+  display: block !important;
+  margin: 0 0 3px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-popup-select-control,
+.shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-date-picker-trigger {
+  width: 100% !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  border-radius: 4px !important;
+  font-size: 13px !important;
+}
+.shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions .ui-action-button,
+.shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions .accounts-columns-toggle {
+  min-height: 32px !important;
+  height: 32px !important;
+  border-radius: 4px !important;
+  font-size: 12px !important;
+}
+
+#root .shell-main .report-filters {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  align-items: end !important;
+  gap: 8px 12px !important;
+  margin: 0 0 12px !important;
+}
+.shell-main .report-filters > .accounts-filter-actions,
+.shell-main .report-filters > .ui-filter-actions {
+  grid-column: 2 / -1 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  align-items: end !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+.shell-main .report-filters > label,
+.shell-main .report-filters > .report-filter-field-block {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 3px !important;
+}
+#root .shell-main .report-filters > label.accounts-filter-date {
+  display: grid !important;
+  grid-column: 1 !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: stretch !important;
+}
+.shell-main .report-filters > label.accounts-filter-date > .ui-date-picker { display: block !important; width: 100% !important; }
+.shell-main .report-filters > label > span {
+  display: block !important;
+  margin: 0 !important;
+  color: var(--color-text-muted) !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+.shell-main .report-filters .ui-date-picker,
+.shell-main .report-filters .ui-popup-select { width: 100% !important; min-width: 0 !important; }
+.shell-main .report-filters .ui-popup-select-control,
+.shell-main .report-filters .ui-date-picker-trigger,
+.shell-main .report-filters .ui-action-button,
+.shell-main .report-filters button.button-primary,
+.shell-main .report-filters button.button-secondary {
+  min-height: 32px !important;
+  height: 32px !important;
+  border-radius: 4px !important;
+  font-size: 12px !important;
+}
+.shell-main .loan-applications-page:has(> .report-filters) > .loan-applications-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  text-align: left !important;
+  margin: 0 0 12px !important;
+}
+.shell-main .loan-applications-page:has(> .report-filters) > .loan-applications-header h1 {
+  font-size: 24px !important;
+  line-height: 1.2 !important;
+}
+
+@media (max-width: 900px) {
+  .shell-main .report-page .report-page-panel .ui-filter-bar,
+  .shell-main .report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions,
+  .shell-main .report-filters > .accounts-filter-actions,
+  .shell-main .report-filters > .ui-filter-actions { grid-column: 1 / -1 !important; }
+}
+@media (max-width: 560px) {
+  .shell-main .report-page .report-page-panel .ui-filter-bar,
+  .shell-main .report-filters {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 10px 12px !important;
+  }
+  .shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions,
+  .shell-main .report-filters > .accounts-filter-actions,
+  .shell-main .report-filters > .ui-filter-actions {
+    grid-column: 1 !important;
+    justify-content: flex-start !important;
+  }
+  .shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions > *,
+  .shell-main .report-filters > .accounts-filter-actions > *,
+  .shell-main .report-filters > .ui-filter-actions > * {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > .ui-popup-select,
+  .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > .ui-date-picker {
+    max-width: 100% !important;
+  }
+  .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-popup-select-control,
+  .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-date-picker-trigger,
+  #root .shell-main .report-filters .ui-popup-select-control,
+  #root .shell-main .report-filters .ui-date-picker-trigger {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: calc(100vw - var(--sidebar-width-collapsed) - 72px) !important;
+  }
+  .shell-main .loan-applications-page:has(> .report-filters) > .loan-applications-header { align-items: flex-start !important; }
+}
+/* Compact, content-sized filters across report and module toolbars. */
+#root .shell-main :is(.grid-filters, .accounts-list-filters, .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) {
+  column-gap: 10px !important;
+  row-gap: 8px !important;
+}
+#root .shell-main .ui-filter-bar .grid-filters {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  flex-wrap: wrap !important;
+  align-items: end !important;
+  justify-content: flex-start !important;
+  gap: 8px 10px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  grid-template-columns: none !important;
+}
+#root .shell-main .ui-filter-bar .grid-filters > .ui-field {
+  flex: 0 1 auto !important;
+  width: fit-content !important;
+  min-width: min(150px, 100%) !important;
+  max-width: min(250px, 100%) !important;
+}
+#root .shell-main :is(.grid-filters, .accounts-list-filters, .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) .ui-popup-select {
+  width: fit-content !important;
+  min-width: min(150px, 100%) !important;
+  max-width: min(250px, 100%) !important;
+}
+#root .shell-main :is(.grid-filters, .accounts-list-filters, .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) .ui-popup-select-control {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+#root .shell-main :is(.grid-filters, .accounts-list-filters, .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) .ui-searchable-select {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: min(160px, 100%);
+  max-width: min(260px, 100%);
+}
+#root .shell-main .report-page .report-page-panel .ui-filter-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: end !important;
+  justify-content: flex-start !important;
+  gap: 8px 10px !important;
+}
+#root .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block {
+  flex: 0 1 auto !important;
+  display: block !important;
+  width: fit-content !important;
+  min-width: min(150px, 100%) !important;
+  max-width: min(250px, 100%) !important;
+}
+#root .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > .ui-popup-select {
+  width: fit-content !important;
+  min-width: min(150px, 100%) !important;
+  max-width: min(250px, 100%) !important;
+}
+#root .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block > .ui-date-picker {
+  width: 170px !important;
+  max-width: 100% !important;
+}
+#root .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-popup-select-control,
+#root .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block .ui-date-picker-trigger {
+  width: 100% !important;
+}
+#root .shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions {
+  flex: 0 0 auto !important;
+  grid-column: auto !important;
+  margin-left: auto !important;
+  justify-content: flex-end !important;
+}
+#root .shell-main .report-filters:not(.ui-filter-bar) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: end !important;
+  gap: 8px 10px !important;
+}
+#root .shell-main .report-filters:not(.ui-filter-bar) > :is(label, .report-filter-field-block):has(.ui-popup-select-control) {
+  flex: 0 1 auto !important;
+  width: fit-content !important;
+  min-width: min(150px, 100%) !important;
+  max-width: min(250px, 100%) !important;
+}
+#root .shell-main .report-filters:not(.ui-filter-bar) > :is(label, .report-filter-field-block):has(.ui-date-picker) {
+  flex: 0 1 170px !important;
+  width: 170px !important;
+  max-width: 100% !important;
+}
+#root .shell-main .report-filters:not(.ui-filter-bar) > :is(.ui-filter-actions, .accounts-filter-actions) {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  grid-column: auto !important;
+}
+@media (max-width: 700px) {
+  #root .shell-main .ui-filter-bar .grid-filters > .ui-field,
+  #root .shell-main .report-page .report-page-panel .ui-filter-bar .report-filter-field-block,
+  #root .shell-main .report-filters:not(.ui-filter-bar) > :is(label, .report-filter-field-block):has(.ui-popup-select-control) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: min(100%, 280px) !important;
+  }
+  #root .shell-main .ui-filter-bar .ui-filter-actions,
+  #root .shell-main .report-page .report-page-panel .ui-filter-bar .ui-filter-actions,
+  #root .shell-main .report-filters:not(.ui-filter-bar) > :is(.ui-filter-actions, .accounts-filter-actions) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    margin-left: 0 !important;
+    justify-content: flex-start !important;
+  }
+}
+
+/* Keep dashboard tab focus inside the tab boundary without an outside ring. */
+#root .shell-main .dashboard-tabs-root .page-tabs[role="tablist"] > [role="tab"]:focus {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+#root .shell-main .dashboard-tabs-root .page-tabs[role="tablist"] > [role="tab"]:focus-visible {
+  box-shadow: inset 0 0 0 1px #8c959d !important;
 }

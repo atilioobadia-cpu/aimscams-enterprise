@@ -2,10 +2,52 @@
   width: min(var(--wizard-width), calc(100vw - 24px));
 }
 
+/* Asset forms use the same clean, stacked-field layout as the accounting
+   editors. Keep the shared Modal behavior while using the current white
+   header and blue title treatment requested for AIMSCAMS forms. */
+.asset-editor-modal .ui-modal-header {
+  min-height: 48px;
+  border-bottom: 1px solid var(--color-border) !important;
+  border-radius: 0 !important;
+  background: var(--color-surface) !important;
+  color: var(--color-blue-strong) !important;
+}
+
+.asset-editor-modal .ui-modal-header h2 {
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: 600;
+}
+
+.asset-editor-modal .ui-modal-header::after {
+  background-color: var(--color-blue-strong) !important;
+  background-image: none !important;
+  filter: none !important;
+  mask: url('../assets/mfsl_logo_systm.png') center / contain no-repeat;
+  -webkit-mask: url('../assets/mfsl_logo_systm.png') center / contain no-repeat;
+}
+
+.asset-editor-modal .ui-modal-close {
+  border: 1px solid #f3c8c5 !important;
+  border-radius: 4px !important;
+  background: #fff7f6 !important;
+  color: #c83227 !important;
+}
+
+.asset-editor-modal .ui-modal-close:hover {
+  border-color: #e8a39c !important;
+  background: #ffefed !important;
+  color: #a9231a !important;
+}
+
+.asset-editor-modal .ui-modal-body {
+  padding: var(--space-4);
+}
+
 .asset-editor-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-3) var(--space-4);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -16,14 +58,16 @@
 .asset-editor-form legend {
   grid-column: 1 / -1;
   width: 100%;
-  margin: 0;
+  margin: 0 0 var(--space-1);
   padding: 0 0 var(--space-2);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
+  font-size: var(--font-size-body);
   font-weight: 600;
 }
 
-.asset-editor-form label {
+.asset-editor-form > label,
+.asset-editor-form > .ui-popup-select {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -31,61 +75,152 @@
   gap: var(--space-1);
   min-width: 0;
   margin: 0;
+  border: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
 }
 
-.asset-editor-form input,
+.asset-editor-form > label > span:first-child,
+.asset-editor-form .ui-popup-select-label {
+  display: block;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.asset-editor-form input:not([type="checkbox"]),
 .asset-editor-form select,
 .asset-editor-form textarea {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  height: var(--control-height);
   min-height: var(--control-height);
+  margin: 0;
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
+  border-radius: 4px;
   background: var(--color-input);
   color: var(--color-text);
+  box-shadow: none;
 }
 
 .asset-editor-form textarea {
+  height: auto;
   min-height: 84px;
   padding: var(--space-2);
   resize: vertical;
 }
 
-.asset-editor-form .ui-popup-select { width: 100%; min-width: 0; }
-.asset-editor-form .ui-popup-select-label { color: var(--color-text-muted); font-size: var(--font-size-small); }
-.asset-editor-form .asset-field-full { grid-column: 1 / -1; }
-.asset-editor-form > :is(label, .ui-popup-select) {
-  display: grid;
-  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
-  align-content: stretch;
-  align-items: stretch;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border);
+.asset-editor-form .ui-popup-select,
+.asset-editor-form .ui-popup-select-control,
+.asset-editor-form .ui-date-picker-trigger {
+  width: 100%;
+  min-width: 0;
 }
-.asset-editor-form > label.asset-field-full { grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr); }
-.asset-editor-form > :is(label, .ui-popup-select) > span:first-child {
+
+.asset-editor-form .ui-popup-select-control,
+.asset-editor-form .ui-date-picker-trigger {
+  height: var(--control-height);
+  min-height: var(--control-height);
+  margin: 0;
+  border-radius: 4px;
+}
+
+.asset-editor-form .asset-field-full,
+.asset-editor-form > label:has(textarea) {
+  grid-column: 1 / -1;
+}
+
+.asset-editor-form :is(input:not([type="checkbox"]), textarea, .ui-popup-select-control, .ui-date-picker-trigger):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.asset-filter-bar .grid-filters {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.asset-filter-bar .ui-field {
+  flex: 0 1 220px;
+  min-width: 160px;
+}
+
+.asset-allocation-filter-bar .ui-field {
+  flex-basis: 220px;
+}
+
+.asset-allocation-filter-bar .ui-field:nth-child(2) {
+  flex-basis: 160px;
+}
+
+.asset-allocation-filter-bar .ui-field:nth-child(3) {
+  flex-basis: 200px;
+}
+
+.asset-filter-bar .ui-search-input {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
-}
-.asset-editor-form > :is(label, .ui-popup-select) > :not(span:first-child) {
-  align-self: center;
-  width: calc(100% - 2 * var(--space-1));
+  width: 100%;
   min-width: 0;
-  margin: var(--space-1);
+  padding: 0 8px;
 }
-.asset-import-unavailable { margin: 0; color: var(--color-text-muted); line-height: 1.5; }
+
+.asset-filter-bar .ui-search-input > svg {
+  position: absolute;
+  left: 10px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+#root .shell-main .asset-filter-bar .ui-search-input > .input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 0 4px 0 30px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.asset-import-unavailable {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
 
 @media (max-width: 560px) {
-  .asset-editor-form { grid-template-columns: minmax(0, 1fr); }
-  .asset-editor-form legend, .asset-editor-form .asset-field-full { grid-column: 1; }
-  .asset-editor-form > :is(label, .ui-popup-select),
-  .asset-editor-form > label.asset-field-full { grid-template-columns: minmax(0, 1fr); }
+  .asset-editor-modal .ui-modal-body {
+    padding: var(--space-3);
+  }
+
+  .asset-editor-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .asset-editor-form legend,
+  .asset-editor-form .asset-field-full,
+  .asset-editor-form > label:has(textarea) {
+    grid-column: 1;
+  }
+
+  .asset-filter-bar .ui-field,
+  .asset-allocation-filter-bar .ui-field,
+  .asset-allocation-filter-bar .ui-field:nth-child(2),
+  .asset-allocation-filter-bar .ui-field:nth-child(3) {
+    flex: 1 1 100%;
+  }
 }

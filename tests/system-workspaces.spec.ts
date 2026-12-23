@@ -219,7 +219,7 @@ test.describe('System workspace coverage', () => {
     await ledgerDialog.getByRole('textbox', { name: 'Code', exact: true }).fill('GL-900');
     const parent = ledgerDialog.getByRole('combobox', { name: 'Parent group' });
     await parent.click();
-    const parentOption = page.locator('li').filter({ hasText: '2000 · Synthetic liabilities' });
+    const parentOption = page.getByRole('option', { name: '2000 · Synthetic liabilities', exact: true });
     await expect(parentOption).toBeVisible();
     await parentOption.click();
     await expect(parent).toHaveValue('2000 · Synthetic liabilities');

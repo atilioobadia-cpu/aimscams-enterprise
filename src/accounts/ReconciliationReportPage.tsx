@@ -1,7 +1,8 @@
-﻿import ReportPage from './ReportPage';
+import ReportPage from './ReportPage';
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
+import { SearchableSelect } from '../ui/SearchableSelect';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { EmptyState, ErrorState, LoadingState } from '../ui/States';
 import { DetailSections } from '../ui/DetailSections';
@@ -213,9 +214,7 @@ export default function ReconciliationReportPage() {
           : cashBankError ? <ErrorState message={cashBankError} onRetry={() => setRetryToken(value => value + 1)} />
             : cashBankAccounts.length === 0 ? <EmptyState title="No cash/bank accounts configured" />
               : <>
-                <select id="cashBankSelect" value={selectedCashBankAccountId} onChange={e => setSelectedCashBankAccountId(e.target.value)}>
-                  {cashBankAccounts.map(a => <option key={String(a.id)} value={String(a.id)}>{String(a.name ?? a.accountNumber ?? a.id)}</option>)}
-                </select>
+                <SearchableSelect id="cashBankSelect" aria-label="Cash or bank account" value={selectedCashBankAccountId} options={cashBankAccounts.map(a => ({ value: String(a.id), label: String(a.name ?? a.accountNumber ?? a.id) }))} onChange={setSelectedCashBankAccountId} />
                 <ActionButton type="button" icon={<RefreshCw />} className="button-primary" onClick={runAutoMatch} disabled={!selectedCashBankAccountId || bankLoading}>Run auto-match</ActionButton>
               </>}
       </div>

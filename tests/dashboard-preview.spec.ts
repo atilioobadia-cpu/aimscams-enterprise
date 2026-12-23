@@ -30,7 +30,14 @@ test('dashboard renders clean layout without banned text', async ({ page }, test
   await expect(page.getByRole('button', { name: /Refresh|Refreshing/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Members' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Loans' })).toBeVisible();
+await expect(page.getByRole('tab', { name: 'Loans' })).toBeVisible();
+
+  const overviewTab = page.getByRole('tab', { name: 'Overview' });
+  await overviewTab.click();
+const insetFocusCue = await overviewTab.evaluate((element) =>
+    getComputedStyle(element).boxShadow.includes('inset'),
+  );
+  expect(insetFocusCue).toBe(true);
 
   for (const text of bannedTexts) {
     await expect(page.locator(`text=${text}`)).toHaveCount(0);
@@ -124,6 +131,37 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(accessibility.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('dashboard-data.png'), fullPage: true });
+});
+
+test('member dashboard gender and age filters send selected values to the report API', async ({ page }) => {
+  await mockSignedIn(page);
+  const report = reportFixture((draft) => {
+    draft.filterOptions = {
+      branches: [], products: [], clientTypes: [],
+      genders: [{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }],
+      ages: [{ value: '31', label: '31 years' }, { value: '42', label: '42 years' }],
+    };
+  });
+  const requests: URL[] = [];
+  await page.route('**/api/dashboard/reports**', async (route) => {
+    requests.push(new URL(route.request().url()));
+    await route.fulfill({ json: report });
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('tab', { name: 'Members' }).click();
+
+  const gender = page.getByRole('combobox', { name: /^Gender filter:/ });
+  await expect(gender).toBeEnabled();
+  await gender.click();
+  await page.getByRole('option', { name: 'Female' }).click();
+  await expect.poll(() => requests.some((url) => url.searchParams.get('gender') === 'Female')).toBe(true);
+
+  const age = page.getByRole('spinbutton', { name: 'Age filter' });
+  await expect(age).toBeEnabled();
+  await age.fill('31');
+  await expect.poll(() => requests.some((url) => url.searchParams.get('gender') === 'Female' && url.searchParams.get('age') === '31')).toBe(true);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect.poll(() => requests.some((url) => !url.searchParams.has('gender') && !url.searchParams.has('age'))).toBe(true);
 });
 
 test('distinguishes unavailable charts from an empty scoped report', async ({ page }) => {
@@ -272,6 +310,7 @@ test('sidebar profile uses the full name and uppercase initials', async ({ page 
   await expect(profile).toBeVisible();
   await expect(profile.locator('.shell-sidebar-profile-name')).toHaveText(/Atilio obadia/i);
   await expect(profile).not.toContainText('staff@example.invalid');
+  await expect(profile.locator('.shell-profile-initials')).toHaveCSS('background-color', 'rgb(8, 123, 181)');
   await expect(profile.locator('.shell-profile-initials')).toHaveCSS('text-transform', 'uppercase');
 });
 

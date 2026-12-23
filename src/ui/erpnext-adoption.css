@@ -785,11 +785,18 @@ body .ui-modal:has(form) .resource-form > .resource-field .ui-popup-select-contr
 
 dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields {
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  max-width: 1140px !important;
+  margin-inline: auto !important;
   justify-content: stretch !important;
   align-items: start !important;
-  gap: var(--space-3) var(--space-4) !important;
+  gap: var(--space-2) var(--space-3) !important;
   background: var(--color-surface) !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields[hidden] {
+  display: none !important;
 }
 
 dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields > :is(label, .ui-form-select-row, .client-preview-phone-field),
@@ -805,6 +812,10 @@ dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields
   background: transparent !important;
   box-shadow: none !important;
   color: var(--color-text) !important;
+}
+
+dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields > .client-preview-phone-field {
+  grid-column: span 2 !important;
 }
 
 dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields :is(.client-preview-field-label, .ui-form-select-label) {
@@ -842,9 +853,19 @@ dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields
   padding: 0 !important;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 1199px) {
+  dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 768px) {
   dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  dialog.client-preview-dialog:is(.client-form-dialog, :has(.client-preview-fields)) .client-preview-fields > .client-preview-phone-field {
+    grid-column: auto !important;
   }
 }
 
@@ -1249,7 +1270,7 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
   min-height: 40px !important;
   height: 40px !important;
   border: 0 !important;
-  border-radius: 5px !important;
+  border-radius: 6px !important;
   background: transparent !important;
 }
 
@@ -1297,5 +1318,106 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
 
 /* Preserve the initials string supplied by the account component in uppercase. */
 #root .shell-sidebar-account .shell-profile-initials {
+  background: var(--color-blue) !important;
   text-transform: uppercase !important;
 }
+
+
+/* Compact ERPNext-style filter fields with labels carried by the controls. */
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) :is(.accounts-filter-label, .clients-filter-label,
+  .branch-filter-label, .filter-label, .ui-popup-select-label) {
+  display: none !important;
+}
+
+#root .shell-main :is(.accounts-compact-filters, .accounts-list-filters, .clients-filters,
+  .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters,
+  .active-campaign-filters) > label > span:first-child,
+#root .shell-main :is(.accounts-compact-filters, .accounts-list-filters, .clients-filters,
+  .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters,
+  .active-campaign-filters) .report-filter-field-block > span:first-child,
+#root .shell-main .dashboard-filter-field > span:first-child {
+  display: none !important;
+}
+
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) :is(.ui-search-input, .clients-search-field,
+  .branch-filter-search-control) {
+  box-sizing: border-box !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  border-radius: 8px !important;
+  background: #f3f3f3 !important;
+}
+
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) :is(input, select, .ui-popup-select-control,
+  .ui-date-picker-trigger) {
+  box-sizing: border-box !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  border-radius: 8px !important;
+  border-color: transparent !important;
+  background-color: #f3f3f3 !important;
+  color: #32363a !important;
+  font-family: var(--font-family) !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+}
+
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) :is(input, select, .ui-date-picker-trigger) {
+  padding: 0 8px !important;
+}
+
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) .ui-popup-select-control {
+  min-width: 140px !important;
+  padding: 0 !important;
+}
+
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) .ui-popup-select-trigger {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 8px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  font-family: var(--font-family) !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+}
+
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) .ui-date-picker-placeholder,
+#root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+  .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+  .report-filters, .active-campaign-filters) input::placeholder {
+  color: #999 !important;
+  opacity: 1 !important;
+}
+
+@media (max-width: 600px) {
+  #root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
+    .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
+    .report-filters, .active-campaign-filters) :is(input, select, .ui-popup-select-control,
+    .ui-date-picker-trigger) {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+#root .shell-main :is(.accounts-filter-date, .report-filter-field-block) > span:first-child { display: none !important; }
+
+
+#root .shell-main .ui-popup-select-placeholder { color: #999 !important; }
