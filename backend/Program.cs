@@ -10,6 +10,7 @@ using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Seeding;
 using Aimscams.Enterprise.Api.Settings;
 using Aimscams.Enterprise.Api.Transactions;
+using Aimscams.Enterprise.Api.MobileMoney;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -245,6 +246,20 @@ builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddScoped<DashboardReports>();
 builder.Services.AddScoped<TransactionPostingService>();
 builder.Services.AddScoped<TransactionChannelResolver>();
+builder.Services.AddSingleton<IMobileMoneyProvider>(serviceProvider =>
+{
+    var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+    var providerName = configuration["MobileMoney:Provider"];
+    // No real provider is wired yet; all requests fail closed via the stub.
+    // To add a provider, implement IMobileMoneyProvider and register it here
+    // based on configuration["MobileMoney:Provider"].
+    if (string.IsNullOrWhiteSpace(providerName))
+    {
+        return new StubMobileMoneyProvider();
+    }
+
+    return new StubMobileMoneyProvider();
+});
 builder.Services.AddScoped<LoanInterestRecalculationService>();
 builder.Services.AddScoped<StandingInstructionExecutionService>();
 builder.Services.AddScoped<TransactionImportService>();
