@@ -519,6 +519,7 @@ app.Use(async (context, next) =>
     }
 });
 app.UseAuthorization();
+app.UseMiddleware<AdminIpBindingMiddleware>();
 app.Use(async (context, next) =>
 {
     var isAnonymousEndpoint = context.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null;
