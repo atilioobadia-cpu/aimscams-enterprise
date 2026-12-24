@@ -20,7 +20,7 @@ Priority legend (from "Priority for immediate impact"):
 |---|------|--------|----------|-------|
 | 1.1 | Two-factor authentication (email OTP) | PARTIAL | P1 | Production config template + enablement guide added (`backend/appsettings.Production.json`, `docs/configuration/2fa-production-enablement.md`). Remaining: owner must set real `VerifierKey` + SMTP secrets in production secret store. |
 | 1.2 | Session timeout & auto-lock | DONE | P2 | `useSessionState` + idle timeout already wired. |
-| 1.3 | IP/device binding for admin access | NOT STARTED | P3 | No IP allow-list or device registration in code. |
+| 1.3 | IP/device binding for admin access | PARTIAL | P3 | Middleware added (`backend/Security/AdminIpBindingMiddleware.cs`) with IP/CIDR allow-list, trusted-proxy handling, admin path/role gating. Device fingerprinting not implemented. Config in `appsettings.Production.json`. |
 | 1.4 | Audit trail completeness (before/after, IP) | PARTIAL | P1 | Assessment doc added (`docs/configuration/audit-trail-completeness-assessment.md`). Gaps: no IP capture, no before/after values, coverage unverified. Enhancement plan (Phase A IP, Phase B before/after, Phase C coverage) documented. |
 | 1.5 | Role-based field-level permissions | NOT STARTED | P3 | Only route-level today; sensitive fields (interest rate, write-off approval) not field-gated. |
 
