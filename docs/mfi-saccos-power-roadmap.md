@@ -62,10 +62,10 @@ Priority legend (from "Priority for immediate impact"):
 
 | # | Item | Status | Priority | Notes |
 |---|------|--------|----------|-------|
-| 5.1 | Real-time dashboards (PAR, collection, growth) | PARTIAL | P2 | Dashboard endpoints exist; live KPIs TBD. |
+| 5.1 | Real-time dashboards (PAR, collection, growth) | PARTIAL | P2 | Comprehensive dashboard endpoints exist; live push (SignalR) TBD. |
 | 5.2 | Predictive analytics (default/churn/demand) | NOT STARTED | P4 | No ML models. |
 | 5.3 | Automated regulatory reporting (MSP scheduling) | PARTIAL | P2 | Scheduler scaffold added (`RegulatoryReportSchedulerHostedService`, `RegulatoryReportGenerationService`, options). Disabled by default. Email delivery gated on SMTP (A-05). |
-| 5.4 | Data export (Excel/PDF/CSV) | PARTIAL | P3 | Partial export exists. |
+| 5.4 | Data export (Excel/PDF/CSV) | PARTIAL | P3 | CSV template/import exists; full report export TBD. |
 
 ## 6. Compliance & governance
 
