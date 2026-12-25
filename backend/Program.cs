@@ -768,6 +768,48 @@ app.MapGet("/api/clients/{id:guid}", async (HttpContext context, Guid id, Client
     return client is null ? Results.NotFound() : Results.Ok(client);
 }).RequireAuthorization();
 
+app.MapGet("/api/members/{id:guid}/balance", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var scope = await branchScopes.GetAsync(user, "clients.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+
+    var client = await db.Clients.AsNoTracking()
+        .FirstOrDefaultAsync(c => c.Id == id && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (client is null) return Results.NotFound();
+
+    var savings = await db.SavingsAccounts.AsNoTracking()
+        .Where(s => s.InstitutionId == user.InstitutionId && s.ClientId == id)
+        .Select(s => new { s.Id, s.AccountNumber, s.AccountName, s.BalanceMinorUnits, s.Status })
+        .ToListAsync(cancellationToken);
+
+    var loans = await db.LoanAccounts.AsNoTracking()
+        .Where(l => l.InstitutionId == user.InstitutionId && l.ClientId == id)
+        .Select(l => new
+        {
+            l.Id,
+            l.Status,
+            OutstandingPrincipal = l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits
+        })
+        .ToListAsync(cancellationToken);
+
+    return Results.Ok(new
+    {
+        MemberId = id,
+        MemberName = client.FullName,
+        Savings = savings,
+        Loans = loans,
+        TotalSavingsBalance = savings.Sum(s => s.BalanceMinorUnits),
+        TotalLoanOutstanding = loans.Sum(l => l.OutstandingPrincipal)
+    });
+}).RequireAuthorization();
+
 app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var identity = context.User.Identity as ClaimsIdentity;
