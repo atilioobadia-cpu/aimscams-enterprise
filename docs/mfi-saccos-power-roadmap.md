@@ -86,7 +86,7 @@ Priority legend (from "Priority for immediate impact"):
 | 7.4 | XSS prevention | DONE | P2 | React handles most. |
 | 7.5 | CSRF protection | PARTIAL | P2 | Antiforgery exists; verify over HTTP dev. |
 | 7.6 | Database backups (automated, PITR) | PARTIAL | P3 | Backup execution records exist; automation TBD. |
-| 7.7 | Disaster recovery (RTO/RPO) | NOT STARTED | P4 | No DR plan documented. |
+| 7.7 | Disaster recovery (RTO/RPO) | PARTIAL | P4 | DR plan documented (`docs/configuration/disaster-recovery-plan.md`) with RTO 4h/RPO 15min. Implementation TBD. |
 
 ---
 
