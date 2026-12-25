@@ -52,7 +52,7 @@ Priority legend (from "Priority for immediate impact"):
 | # | Item | Status | Priority | Notes |
 |---|------|--------|----------|-------|
 | 4.1 | Offline capability (teller sync) | NOT STARTED | P4 | No offline queue/sync. |
-| 4.2 | Bulk operations (batch import) | PARTIAL | P3 | Import account exists; bulk members/accounts TBD. |
+| 4.2 | Bulk operations (batch import) | PARTIAL | P3 | Transaction + bank-statement import exist; bulk member import endpoint added (`/api/clients/bulk`). |
 | 4.3 | Report scheduling (auto-generate + email) | NOT STARTED | P4 | No scheduler for reports. |
 | 4.4 | Document management (KYC/loan docs) | PARTIAL | P3 | Document files exist; full DMS TBD. |
 | 4.5 | Multi-branch support | DONE | P2 | Branch context + isolation exists. |
