@@ -71,7 +71,7 @@ Priority legend (from "Priority for immediate impact"):
 
 | # | Item | Status | Priority | Notes |
 |---|------|--------|----------|-------|
-| 6.1 | AML/KYC compliance (PEP screening, monitoring) | NOT STARTED | P3 | No AML screening. |
+| 6.1 | AML/KYC compliance (PEP screening, monitoring) | PARTIAL | P3 | `AmlKycService` added (PEP screening, KYC status, transaction monitoring) with screening endpoint. Production needs real PEP/sanctions provider. |
 | 6.2 | Regulatory compliance (BOT/coop registrar/tax) | PARTIAL | P3 | MSP reports exist; tax/registrar TBD. |
 | 6.3 | Internal audit module | NOT STARTED | P4 | No audit review module. |
 | 6.4 | Data protection (encryption, PII masking) | PARTIAL | P3 | Encryption at rest TBD; PII masking TBD. |
