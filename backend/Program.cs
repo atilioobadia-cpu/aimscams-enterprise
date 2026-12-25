@@ -199,6 +199,7 @@ builder.Services.AddScoped<NotesOfAccountService>();
 builder.Services.AddScoped<AccountingSettingsService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
+builder.Services.AddScoped<FieldPermissionService>();
 builder.Services.AddScoped<RoleManagementService>();
 builder.Services.AddScoped<ChargeService>();
 builder.Services.AddScoped<LoanProductService>();
@@ -4114,18 +4115,26 @@ app.MapGet("/api/settings/interest-rates/{id:guid}", async (HttpContext context,
     return item is null ? Results.NotFound() : Results.Ok(item);
 }).RequireAuthorization();
 
-app.MapPost("/api/settings/interest-rates", async (HttpContext context, [FromBody] InterestRate input, [FromServices] InterestRateService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/settings/interest-rates", async (HttpContext context, [FromBody] InterestRate input, [FromServices] InterestRateService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, [FromServices] FieldPermissionService fieldPermissions, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.create", cancellationToken);
     if (user is null) return Results.Forbid();
+    if (!await fieldPermissions.IsAllowedAsync(user.Id, "interest-rate", "write", cancellationToken))
+    {
+        return Results.Forbid();
+    }
     var created = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
     return Results.Created($"/api/settings/interest-rates/{created.Id}", created);
 }).RequireAuthorization();
 
-app.MapPut("/api/settings/interest-rates/{id:guid}", async (HttpContext context, Guid id, [FromBody] InterestRate input, [FromServices] InterestRateService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPut("/api/settings/interest-rates/{id:guid}", async (HttpContext context, Guid id, [FromBody] InterestRate input, [FromServices] InterestRateService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, [FromServices] FieldPermissionService fieldPermissions, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.product.edit", cancellationToken);
     if (user is null) return Results.Forbid();
+    if (!await fieldPermissions.IsAllowedAsync(user.Id, "interest-rate", "write", cancellationToken))
+    {
+        return Results.Forbid();
+    }
     try
     {
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
