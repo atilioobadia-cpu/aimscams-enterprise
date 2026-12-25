@@ -45,7 +45,7 @@ Priority legend (from "Priority for immediate impact"):
 | 3.5 | Savings products (compulsory/voluntary/fixed/term) | PARTIAL | P3 | Savings products exist; type validation now enforces known types (Savings/Compulsory/Voluntary/Fixed Deposit/Term Deposit). |
 | 3.6 | Share capital management (issuance/dividends/transfer) | PARTIAL | P3 | Shares module exists; dividends/transfer TBD. |
 | 3.7 | Insurance integration (loan protection) | NOT STARTED | P4 | No insurance entities. |
-| 3.8 | Collateral management (registration/valuation/release) | PARTIAL | P3 | Collateral + document files exist; valuation/release workflow TBD. |
+| 3.8 | Collateral management (registration/valuation/release) | PARTIAL | P3 | Collateral registration, release, delete exist; valuation update endpoint added. Insurance tracking TBD (needs migration). |
 
 ## 4. Operational efficiency
 
