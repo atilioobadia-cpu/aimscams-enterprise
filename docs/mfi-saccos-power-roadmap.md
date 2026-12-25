@@ -32,7 +32,7 @@ Priority legend (from "Priority for immediate impact"):
 | 2.2 | Maker-checker workflow | DONE | P2 | Submit-for-approval pattern exists. |
 | 2.3 | Reconciliation dashboards (auto-match) | PARTIAL | P3 | Bank reconciliation entities exist; auto-matching TBD. |
 | 2.4 | Interest accrual automation (scheduled) | PARTIAL | P2 | Accrual posting settings + scheduler exist; verify end-to-end. |
-| 2.5 | Loan provisioning / NPA classification | PARTIAL | P3 | Provisioning rules + measurement basis exist; NPA thresholds TBD. |
+| 2.5 | Loan provisioning / NPA classification | PARTIAL | P3 | Provisioning rules exist; NPA classification thresholds now configurable (Watch/Substandard/Doubtful days via config). |
 
 ## 3. MFI/SACCO-specific features
 
