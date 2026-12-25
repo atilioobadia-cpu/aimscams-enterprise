@@ -2543,6 +2543,19 @@ app.MapPost("/api/access/loan-accounts/{id:guid}/collaterals", async (HttpContex
     return Results.Created($"/api/access/loan-accounts/{id}/collaterals/{input.Id}", input);
 }).RequireAuthorization();
 
+app.MapPut("/api/access/loan-accounts/{id:guid}/collaterals/{collateralId:guid}/valuation", async (HttpContext context, Guid id, Guid collateralId, [FromBody] LoanCollateral input, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var c = await db.LoanCollaterals.FirstOrDefaultAsync(x => x.Id == collateralId && x.InstitutionId == user.InstitutionId && x.LoanAccountId == id, cancellationToken);
+    if (c is null) return Results.NotFound();
+    if (input.CurrentValuation < 0) return Results.BadRequest(new { error = "Valuation cannot be negative." });
+    c.CurrentValuation = input.CurrentValuation;
+    c.Comment = string.IsNullOrWhiteSpace(input.Comment) ? c.Comment : input.Comment;
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(c);
+}).RequireAuthorization();
+
 app.MapPut("/api/access/loan-accounts/{id:guid}/collaterals/{collateralId:guid}/release", async (HttpContext context, Guid id, Guid collateralId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.edit", cancellationToken);
