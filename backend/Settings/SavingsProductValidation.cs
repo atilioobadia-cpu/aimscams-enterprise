@@ -3,6 +3,7 @@ namespace Aimscams.Enterprise.Api.Settings;
 internal static class SavingsProductValidation
 {
     private static readonly HashSet<string> TransactionTypes = ["Contribution", "PayOut"];
+    public static readonly IReadOnlyList<string> SavingsTypes = ["Savings", "Compulsory", "Voluntary", "Fixed Deposit", "Term Deposit"];
     private static readonly HashSet<string> Occurrences = ["FirstTransaction", "EveryTransaction"];
     private static readonly HashSet<string> FeeTypes = ["Percentage", "Fixed"];
     private static readonly HashSet<string> ComponentTypes = ["Expression", "Fixed"];
@@ -25,6 +26,8 @@ internal static class SavingsProductValidation
             throw new ArgumentException("Name is required and cannot exceed 128 characters.");
         if (string.IsNullOrWhiteSpace(input.Type) || input.Type.Trim().Length > 32)
             throw new ArgumentException("Type is required and cannot exceed 32 characters.");
+        if (!SavingsTypes.Contains(input.Type.Trim(), StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"Unsupported savings type: {input.Type}. Allowed: {string.Join(", ", SavingsTypes)}.");
         if (input.Description is { Length: > 512 })
             throw new ArgumentException("Description cannot exceed 512 characters.");
         if (input.Permission is { Length: > 128 })
