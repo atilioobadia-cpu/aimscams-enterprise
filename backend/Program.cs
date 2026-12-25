@@ -150,6 +150,7 @@ builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<NumberSequenceService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<MemberGroupService>();
+builder.Services.AddScoped<GroupLoanService>();
 builder.Services.AddScoped<ClientBranchScopeService>();
 builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<OrganisationSettingsService>();
@@ -865,6 +866,31 @@ app.MapGet("/api/clients/{id:guid}/aml-screening", async (HttpContext context, G
     var screening = aml.ScreenMember(client.FullName);
     var kycStatus = await aml.GetKycStatusAsync(user.InstitutionId, id, cancellationToken);
     return Results.Ok(new { screening, kycStatus });
+}).RequireAuthorization();
+
+app.MapPost("/api/access/groups/{groupId:guid}/loans", async (HttpContext context, Guid groupId, [FromBody] GroupLoanRequest input, [FromServices] GroupLoanService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.create", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var result = await service.CreateGroupLoanAsync(
+            user.InstitutionId, groupId, input.ProductId, input.LoanAmountPerMember,
+            input.TenureMonths, user.Id, user.UserName ?? "", user.Id, cancellationToken);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapGet("/api/access/groups/{groupId:guid}/loans", async (HttpContext context, Guid groupId, [FromServices] GroupLoanService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "loans.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var loans = await service.GetGroupLoansAsync(user.InstitutionId, groupId, cancellationToken);
+    return Results.Ok(loans);
 }).RequireAuthorization();
 
 app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
