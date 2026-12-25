@@ -37,6 +37,8 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<LoanApplicationNote> LoanApplicationNotes => Set<LoanApplicationNote>();
     public DbSet<LoanApplicationStageHistory> LoanApplicationStageHistories => Set<LoanApplicationStageHistory>();
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
+    public DbSet<ShareAccount> ShareAccounts => Set<ShareAccount>();
+    public DbSet<ShareTransaction> ShareTransactions => Set<ShareTransaction>();
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();

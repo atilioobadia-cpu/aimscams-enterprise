@@ -151,6 +151,7 @@ builder.Services.AddScoped<NumberSequenceService>();
 builder.Services.AddScoped<ClientService>();
 builder.Services.AddScoped<MemberGroupService>();
 builder.Services.AddScoped<GroupLoanService>();
+builder.Services.AddScoped<ShareAccountService>();
 builder.Services.AddScoped<ClientBranchScopeService>();
 builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<OrganisationSettingsService>();
@@ -891,6 +892,43 @@ app.MapGet("/api/access/groups/{groupId:guid}/loans", async (HttpContext context
     if (user is null) return Results.Forbid();
     var loans = await service.GetGroupLoansAsync(user.InstitutionId, groupId, cancellationToken);
     return Results.Ok(loans);
+}).RequireAuthorization();
+
+app.MapGet("/api/share-accounts", async (HttpContext context, [FromServices] ShareAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "shares.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    return Results.Ok(await service.ListAsync(user.InstitutionId, cancellationToken));
+}).RequireAuthorization();
+
+app.MapPost("/api/share-accounts", async (HttpContext context, [FromBody] ShareAccount input, [FromServices] ShareAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "shares.create", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var created = await service.OpenAsync(user.InstitutionId, input.ClientId, input.AccountNumber, user.Id, cancellationToken);
+    return Results.Created($"/api/share-accounts/{created.Id}", created);
+}).RequireAuthorization();
+
+app.MapPost("/api/share-accounts/{id:guid}/purchase", async (HttpContext context, Guid id, [FromBody] SharePurchaseRequest input, [FromServices] ShareAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "shares.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var txn = await service.PurchaseAsync(user.InstitutionId, id, input.Units, input.AmountMinorUnits, user.Id, cancellationToken);
+        return Results.Ok(txn);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapGet("/api/share-accounts/{id:guid}/transactions", async (HttpContext context, Guid id, [FromServices] ShareAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "shares.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    return Results.Ok(await service.GetTransactionsAsync(user.InstitutionId, id, cancellationToken));
 }).RequireAuthorization();
 
 app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
