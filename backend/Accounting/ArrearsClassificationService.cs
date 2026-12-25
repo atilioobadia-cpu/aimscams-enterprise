@@ -14,7 +14,14 @@ public sealed class ArrearsClassificationRecord
     public DateTimeOffset ClassifiedAt { get; set; }
 }
 
-public sealed class ArrearsClassificationService(EnterpriseDbContext db, TimeProvider clock)
+public sealed class ArrearsClassificationThresholds
+{
+    public int WatchDays { get; set; } = 30;
+    public int SubstandardDays { get; set; } = 90;
+    public int DoubtfulDays { get; set; } = 180;
+}
+
+public sealed class ArrearsClassificationService(EnterpriseDbContext db, TimeProvider clock, ArrearsClassificationThresholds thresholds)
 {
     public async Task<int> ClassifyAsync(Guid institutionId, DateOnly asOfDate, CancellationToken cancellationToken)
     {
@@ -29,9 +36,9 @@ public sealed class ArrearsClassificationService(EnterpriseDbContext db, TimePro
             var classification = overdueDays switch
             {
                 0 => "Current",
-                <= 30 => "Watch",
-                <= 90 => "Substandard",
-                <= 180 => "Doubtful",
+                var d when d <= thresholds.WatchDays => "Watch",
+                var d when d <= thresholds.SubstandardDays => "Substandard",
+                var d when d <= thresholds.DoubtfulDays => "Doubtful",
                 _ => "Loss"
             };
 

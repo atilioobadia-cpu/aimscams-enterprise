@@ -174,7 +174,19 @@ builder.Services.AddScoped<PenaltyAccrualService>();
 builder.Services.AddScoped<OverpaymentService>();
 builder.Services.AddScoped<OverpaymentRefundWorkflowService>();
 builder.Services.AddScoped<RestructuringService>();
-builder.Services.AddScoped<ArrearsClassificationService>();
+builder.Services.AddScoped<ArrearsClassificationService>(serviceProvider =>
+{
+    var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+    var thresholds = new ArrearsClassificationThresholds
+    {
+        WatchDays = configuration.GetValue("ArrearsClassification:WatchDays", 30),
+        SubstandardDays = configuration.GetValue("ArrearsClassification:SubstandardDays", 90),
+        DoubtfulDays = configuration.GetValue("ArrearsClassification:DoubtfulDays", 180)
+    };
+    var db = serviceProvider.GetRequiredService<EnterpriseDbContext>();
+    var clock = serviceProvider.GetRequiredService<TimeProvider>();
+    return new ArrearsClassificationService(db, clock, thresholds);
+});
 builder.Services.AddScoped<AlertDispatcher>();
 builder.Services.AddSingleton<LogAlertProvider>();
 builder.Services.AddSingleton<IAlertProvider>(sp => sp.GetRequiredService<LogAlertProvider>());
