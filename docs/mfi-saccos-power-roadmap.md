@@ -42,7 +42,7 @@ Priority legend (from "Priority for immediate impact"):
 | 3.2 | SMS/WhatsApp notifications | BLOCKED | P1 | No SMS provider/sender ID; email only. Owner decision required (A-05). |
 | 3.3 | Member self-service portal | PARTIAL | P1 | Member balance inquiry endpoint added (`/api/members/{id}/balance`). Full portal (member auth + UI) still TBD. |
 | 3.4 | Group lending (joint liability) | BLOCKED | P3 | Member groups exist. Joint-liability loan linkage requires a migration, but the model/DB have pre-existing drift (pending unmigrated changes). Blocked until a clean migration pass. |
-| 3.5 | Savings products (compulsory/voluntary/fixed/term) | PARTIAL | P3 | Savings products + accounts exist; product variants TBD. |
+| 3.5 | Savings products (compulsory/voluntary/fixed/term) | PARTIAL | P3 | Savings products exist; type validation now enforces known types (Savings/Compulsory/Voluntary/Fixed Deposit/Term Deposit). |
 | 3.6 | Share capital management (issuance/dividends/transfer) | PARTIAL | P3 | Shares module exists; dividends/transfer TBD. |
 | 3.7 | Insurance integration (loan protection) | NOT STARTED | P4 | No insurance entities. |
 | 3.8 | Collateral management (registration/valuation/release) | PARTIAL | P3 | Collateral + document files exist; valuation/release workflow TBD. |
