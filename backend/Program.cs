@@ -212,6 +212,7 @@ builder.Services.AddScoped<AccountingSettingsService>();
 builder.Services.AddScoped<LoanService>();
 builder.Services.AddScoped<RoleGrantReader>();
 builder.Services.AddScoped<FieldPermissionService>();
+builder.Services.AddScoped<AmlKycService>();
 builder.Services.AddScoped<RoleManagementService>();
 builder.Services.AddScoped<ChargeService>();
 builder.Services.AddScoped<LoanProductService>();
@@ -845,6 +846,25 @@ app.MapPost("/api/clients/bulk", async (HttpContext context, [FromBody] List<Cli
     }
 
     return Results.Ok(new { created, failed, errors });
+}).RequireAuthorization();
+
+app.MapGet("/api/clients/{id:guid}/aml-screening", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, AmlKycService aml, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var scope = await branchScopes.GetAsync(user, "clients.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var client = await db.Clients.AsNoTracking()
+        .FirstOrDefaultAsync(c => c.Id == id && c.InstitutionId == user.InstitutionId, cancellationToken);
+    if (client is null) return Results.NotFound();
+    var screening = aml.ScreenMember(client.FullName);
+    var kycStatus = await aml.GetKycStatusAsync(user.InstitutionId, id, cancellationToken);
+    return Results.Ok(new { screening, kycStatus });
 }).RequireAuthorization();
 
 app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
