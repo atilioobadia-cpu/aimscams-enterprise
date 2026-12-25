@@ -810,6 +810,43 @@ app.MapGet("/api/members/{id:guid}/balance", async (HttpContext context, Guid id
     });
 }).RequireAuthorization();
 
+app.MapPost("/api/clients/bulk", async (HttpContext context, [FromBody] List<Client> clientsInput, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var scope = await branchScopes.GetAsync(user, "clients.create", cancellationToken);
+    if (scope is null) return Results.Forbid();
+
+    var created = 0;
+    var failed = 0;
+    var errors = new List<string>();
+    foreach (var input in clientsInput ?? [])
+    {
+        try
+        {
+            input.InstitutionId = user.InstitutionId;
+            if (input.BranchId is null && !scope.AllBranches && scope.BranchIds.Count > 0)
+            {
+                input.BranchId = scope.BranchIds.First();
+            }
+            await clients.CreateAsync(input, cancellationToken);
+            created++;
+        }
+        catch (Exception ex)
+        {
+            failed++;
+            errors.Add($"{input.FullName}: {ex.Message}");
+        }
+    }
+
+    return Results.Ok(new { created, failed, errors });
+}).RequireAuthorization();
+
 app.MapPost("/api/clients", async (HttpContext context, Client client, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var identity = context.User.Identity as ClaimsIdentity;
