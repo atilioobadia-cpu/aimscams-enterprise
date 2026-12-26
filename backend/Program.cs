@@ -1756,6 +1756,22 @@ app.MapGet("/api/accounting/ledgers", async (HttpContext context, string? search
     return Results.Ok(ledgers);
 }).RequireAuthorization();
 
+app.MapGet("/api/accounting/fixed-assets", async (HttpContext context, string? search, string? status, [FromServices] FixedAssetService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    return Results.Ok(await service.ListAsync(user.InstitutionId, search, status, cancellationToken));
+}).RequireAuthorization();
+
+app.MapPost("/api/accounting/fixed-assets", async (HttpContext context, CreateFixedAssetRequest input, [FromServices] FixedAssetService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var (asset, error, conflict) = await service.CreateAsync(user.InstitutionId, input, cancellationToken);
+    if (asset is not null) return Results.Created($"/api/accounting/fixed-assets/{asset.Id}", asset);
+    return conflict ? Results.Conflict(new { message = error }) : Results.BadRequest(new { message = error });
+}).RequireAuthorization();
+
 app.MapPost("/api/accounting/groups", async (HttpContext context, CreateCoaGroupRequest input, CoaService coa, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
