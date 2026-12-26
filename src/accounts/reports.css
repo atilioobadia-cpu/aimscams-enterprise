@@ -71,8 +71,8 @@
 }
 
 .loan-applications-table tbody tr.report-section-header {
-  background: #c4c4c4;
-  color: #1f2937;
+  background: var(--color-surface-3);
+  color: var(--color-text);
 }
 
 .loan-applications-table tbody tr.report-section-header td {
@@ -81,8 +81,8 @@
 }
 
 .loan-applications-table thead th {
-  background: #c4c4c4;
-  color: #1f2937;
+  background: var(--color-surface-3);
+  color: var(--color-text);
   font-weight: 600;
 }
 
@@ -300,7 +300,7 @@
 }
 
 .clients-filters.accounts-list-filters.report-filters.accounts-compact-filters {
-  grid-template-columns: repeat(auto-fit, minmax(190px, max-content));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   justify-content: start;
 }
 
@@ -604,7 +604,7 @@
   padding-top: 0;
   align-self: end;
   grid-column: auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
 }
 
@@ -817,16 +817,166 @@
 @media (max-width: 700px) {
   .report-table-wrap > table,
   .loan-applications-table-wrap > table,
-  .report-page-panel .table-scroll > table { min-width: 680px; }
+  .report-page-panel .table-scroll > table { min-width: 100%; }
 }
 
-@media (min-width: 769px) {
-  .report-filter-grid.clients-filters.accounts-list-filters.report-filters.accounts-compact-filters {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: flex-end;
+
+/* Shared report page contract: controls wrap cleanly and tables own their
+   horizontal scrolling, so filters and result panels never get clipped. */
+.report-page,
+.reconciliation-page {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-panel-actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.report-period-select {
+  width: clamp(132px, 14vw, 180px);
+  min-width: 0;
+}
+
+.report-page-panel {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+.report-page-panel .ui-filter-bar {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.report-page-panel .ui-filter-bar .grid-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px 12px;
+}
+
+.report-page-panel .ui-filter-bar .grid-filters > *,
+.report-page-panel .ui-filter-bar .report-filter-field-block {
+  min-width: 0;
+}
+
+.report-page-panel .ui-filter-bar .ui-filter-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-self: end;
+}
+
+.shell-main .clients-filters.accounts-list-filters.report-filters.accounts-compact-filters {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  align-items: end;
+  gap: 10px 12px;
+  padding: 12px 16px;
+}
+
+.shell-main .report-filters.accounts-compact-filters > .accounts-filter-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 0;
+}
+
+.shell-main .report-filters.accounts-compact-filters > .ui-action-button,
+.shell-main .report-filters.accounts-compact-filters > .button-primary,
+.shell-main .report-filters.accounts-compact-filters > .button-secondary {
+  min-width: 0;
+  width: auto;
+}
+
+.report-filter-actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.report-table-wrap,
+.loan-applications-table-wrap,
+.report-page-panel .table-scroll {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.report-table-wrap > table,
+.loan-applications-table-wrap > table,
+.report-page-panel .table-scroll > table {
+  width: 100%;
+  min-width: 100%;
+  table-layout: auto;
+}
+
+.loan-applications-table.report-hierarchy-table {
+  width: 100%;
+  min-width: 100%;
+}
+
+.loan-applications-table thead th {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.loan-applications-table tbody tr.report-section-header,
+.loan-applications-table tbody tr.report-section-header td {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.report-page-panel .loan-applications-table th {
+  background: var(--color-surface-3);
+  color: var(--color-text);
+}
+
+.report-page-panel .loan-applications-table tbody tr:hover td {
+  background: var(--color-hover);
+}
+
+.report-page-panel .loan-applications-table tfoot td,
+.report-page-panel .report-totals-row td {
+  background: var(--color-surface-2);
+}
+
+@media (max-width: 900px) {
+  .report-page-panel .ui-filter-bar {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .report-filter-grid .report-filter-field-block { flex: 1 1 180px; }
-  .report-filter-grid .report-filter-actions { flex: 0 0 auto; }
+
+  .report-page-panel .ui-filter-bar .ui-filter-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .report-panel-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .shell-main .clients-filters.accounts-list-filters.report-filters.accounts-compact-filters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .shell-main .report-filters.accounts-compact-filters > .accounts-filter-actions {
+    grid-column: 1;
+    justify-content: flex-start;
+  }
 }
 

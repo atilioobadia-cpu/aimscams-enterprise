@@ -3,9 +3,10 @@
 .role-list-table tbody th {
   height: var(--grid-row-height);
   padding: 0 var(--space-2);
-  border-right: 1px solid var(--color-border);
+  width: 26%;
+  border-right: 0;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  background: var(--color-surface) !important;
   color: var(--color-text);
   font-weight: 600;
   text-align: left;
@@ -21,27 +22,27 @@
 .ui-modal #role-form input:not([type="checkbox"]), .ui-modal #role-form textarea { box-sizing: border-box; width: 100%; min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius); background: var(--color-input); color: var(--color-text); }
 .ui-modal #role-form textarea { min-height: 76px; padding: var(--space-2); resize: vertical; }
 .ui-modal #role-form .role-field-full { grid-column: 1 / -1; }
-.ui-modal #role-form .role-form-details { gap: var(--space-1) var(--space-2); }
+.ui-modal #role-form .role-form-details { gap: var(--space-3); }
 .ui-modal #role-form .role-form-details > label {
-  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
-  align-content: stretch;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  border: 0;
 }
-.ui-modal #role-form .role-form-details > label.role-field-full { grid-template-columns: minmax(110px, 16.5%) minmax(0, 1fr); }
 .ui-modal #role-form .role-form-details > label > span {
-  display: flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  color: var(--color-text);
-  font-weight: 600;
+  display: block;
+  padding: 0;
+  background: transparent !important;
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 .ui-modal #role-form .role-form-details > label > :is(input, textarea) {
-  align-self: center;
-  width: calc(100% - 2 * var(--space-1));
+  align-self: start;
+  width: 100%;
   min-width: 0;
-  margin: var(--space-1);
+  margin: 0;
 }
 .ui-modal #role-form .role-form-permissions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .ui-modal #role-form .role-form-permissions > label { grid-column: 1 / -1; display: flex; align-items: center; }

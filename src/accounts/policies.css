@@ -77,8 +77,124 @@
 .holiday-calendar-grid th,
 .holiday-calendar-grid td {
   width: 14.285714%;
+  box-sizing: border-box;
+  padding: 8px;
   vertical-align: top;
   overflow-wrap: anywhere;
+}
+
+.clients-panel[aria-label="Policies"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.clients-panel[aria-label="Policies"] > .accounts-compact-filters {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.clients-panel[aria-label="Policies"] .clients-filter-search {
+  flex: 0 1 360px;
+  width: min(100%, 360px);
+  min-width: min(100%, 240px);
+}
+
+.clients-panel[aria-label="Policies"] .accounts-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  padding-top: 0;
+}
+
+.clients-panel[aria-label="Policies"] .clients-table-scroll {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.holiday-calendar-layout {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.holiday-calendar-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.holiday-calendar-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.holiday-calendar-toolbar h2,
+.holiday-calendar-toolbar p {
+  margin: 0;
+}
+
+.holiday-calendar-toolbar p {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.holiday-calendar-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.holiday-calendar-controls > button:not(.ui-action-button),
+.holiday-calendar-controls > select {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.holiday-calendar-controls > button:not(.ui-action-button) {
+  display: inline-grid;
+  width: var(--control-height);
+  place-items: center;
+  padding: 0;
+}
+
+.holiday-calendar-controls > select {
+  width: auto;
+  min-width: 76px;
+  padding: 0 var(--space-2);
+}
+
+.holiday-calendar-grid {
+  display: table;
+  max-width: 100%;
 }
 
 /* Compact searchable lookups still need a visible keyboard focus indicator. */
@@ -180,6 +296,35 @@
 }
 .policy-wizard-form .form-error { margin: 0; }
 @media (max-width: 720px) {
+  .clients-panel[aria-label="Policies"] > .accounts-compact-filters {
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
+  }
+
+  .clients-panel[aria-label="Policies"] .clients-filter-search {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .clients-panel[aria-label="Policies"] .accounts-filter-actions {
+    margin-left: 0;
+  }
+
+  .holiday-calendar-layout {
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
+  }
+
+  .holiday-calendar-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .holiday-calendar-controls {
+    width: 100%;
+  }
+
   .policy-form-grid,
   .policy-field-grid { grid-template-columns: minmax(0, 1fr); }
   .policy-wizard-form .policy-check-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1421,3 +1421,37 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
 
 
 #root .shell-main .ui-popup-select-placeholder { color: #999 !important; }
+
+/* Keep every single-line form control on the same compact Frappe input scale.
+   Later page styles may tune width and color, but must not grow controls apart. */
+#root :is(.shell-main, .ui-modal) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+  select:not([multiple]),
+  .ui-popup-select-control,
+  .ui-date-picker-trigger,
+  .ui-searchable-select-control,
+  .ui-searchable-multiselect-trigger
+) {
+  box-sizing: border-box !important;
+  height: var(--control-height) !important;
+  min-height: var(--control-height) !important;
+  padding-block: 0 !important;
+  line-height: 1.25 !important;
+}
+
+#root :is(.shell-main, .ui-modal) .ui-popup-select-control > .ui-popup-select-trigger {
+  box-sizing: border-box !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+}
+
+#root :is(.shell-main, .ui-modal) .ui-searchable-select-control > input {
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding-block: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}

@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   ArrowUpFromLine,
   BadgeDollarSign,
   Banknote,
@@ -105,6 +106,7 @@ export default function ReportCategoryHub({ title, reports }: ReportCategoryHubP
               <a key={r.title} href={r.route} className="report-category-link">
                 <span className="report-category-icon"><Icon size={16} aria-hidden="true" /></span>
                 <span className="report-category-copy"><strong>{r.title}</strong></span>
+                <ArrowRight className="report-category-arrow" size={18} aria-hidden="true" />
               </a>
             );
           })}

@@ -18,86 +18,65 @@
 }
 
 .reconciliation-section {
-  overflow: visible;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 0;
   border-radius: var(--radius);
   background: var(--color-surface);
 }
 
 .reconciliation-section-content {
+  box-sizing: border-box;
+  min-width: 0;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 
 .reconciliation-section > .shell-panel-header {
-  min-height: var(--panel-title-height);
+  min-height: 42px;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-blue);
-  color: var(--color-ink-on-blue);
+  background: var(--color-surface);
+  color: var(--color-text);
 }
 
 .reconciliation-section > .shell-panel-header h2 {
   margin: 0;
-  color: var(--color-ink-on-blue);
-  font-size: var(--font-size-title);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
   font-weight: 600;
 }
 
 .reconciliation-section-content {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-3);
-  overflow-x: scroll !important;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  scrollbar-color: #c7ccd1 #f5f6f7 !important;
-  scrollbar-width: thin !important;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  scrollbar-gutter: stable;
+  scrollbar-color: var(--color-border-strong) var(--color-surface-2);
+  scrollbar-width: thin;
 }
 
 .reconciliation-section-content::-webkit-scrollbar {
-  height: 12px !important;
+  height: 8px;
 }
 
 .reconciliation-section-content::-webkit-scrollbar-track {
-  background: #f5f6f7 !important;
-  border-radius: 999px !important;
+  background: var(--color-surface-2);
+  border-radius: 4px;
 }
 
 .reconciliation-section-content::-webkit-scrollbar-thumb {
-  background: #c7ccd1 !important;
-  border-radius: 999px !important;
-  border: 2px solid #f5f6f7 !important;
-  min-width: 40px !important;
+  background: var(--color-border-strong);
+  border-radius: 4px;
+  border: 1px solid var(--color-surface-2);
+  min-width: 32px;
 }
 
 .reconciliation-section-content::-webkit-scrollbar-thumb:hover {
-  background: #aeb4b8 !important;
-}
-
-.reconciliation-section-content::-webkit-scrollbar {
-  height: 12px;
-  -webkit-appearance: none;
-  display: block;
-}
-
-.reconciliation-section-content::-webkit-scrollbar-track {
-  background: #f5f6f7;
-  border-radius: 999px;
-  box-shadow: none;
-}
-
-.reconciliation-section-content::-webkit-scrollbar-thumb {
-  background: #c7ccd1;
-  border-radius: 999px;
-  border: 2px solid #f5f6f7;
-  min-width: 40px;
-}
-
-.reconciliation-section-content::-webkit-scrollbar-thumb:hover {
-  background: #aeb4b8;
+  background: var(--color-blue);
 }
 
 .reconciliation-section-content > .ui-state {
@@ -195,6 +174,6 @@
   }
 
   .reconciliation-section-content {
-    padding: var(--space-2);
+    padding: var(--space-2) var(--space-3);
   }
 }

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Banknote, BarChart3, BookOpen, Building2, CalendarRange, ChartNoAxesCombined, CircleCheck, ClipboardList, FileText, FolderTree, Landmark, Library, Percent, PieChart, Scale, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Banknote, BarChart3, BookOpen, Building2, CalendarRange, ChartNoAxesCombined, CircleCheck, ClipboardList, FileText, FolderTree, Landmark, Library, Percent, PieChart, Scale, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
 import '../accounts/loan-applications.css';
 import '../accounts/teller.css';
 
@@ -59,7 +59,8 @@ export default function ReportsHubPage() {
             return (
               <a key={r.title} href={r.route} className="report-category-link" aria-label={`${r.title}. ${r.desc}`}>
                 <span className="report-category-icon"><Icon size={16} aria-hidden="true" /></span>
-                <span className="report-category-copy"><strong>{r.title}</strong></span>
+                <span className="report-category-copy"><strong>{r.title}</strong><small>{r.desc}</small></span>
+                <ArrowRight className="report-category-arrow" size={18} aria-hidden="true" />
               </a>
             );
           })}

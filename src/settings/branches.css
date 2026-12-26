@@ -923,8 +923,179 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+/* Keep the branch register filters in one compact row. */
+.shell-main .branches-panel .branch-filter-fields {
+  display: flex !important;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  border: 0;
+}
+
+.shell-main .branches-panel .branch-filter-search,
+.shell-main .branches-panel .branch-filter-status {
+  display: flex !important;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  border: 0;
+}
+
+.shell-main .branches-panel .branch-filter-search {
+  width: min(250px, 32vw);
+}
+
+.shell-main .branches-panel .branch-filter-label {
+  display: none;
+}
+
+.shell-main .branches-panel .branch-filter-search-control {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 190px;
+  margin: 0;
+  border-radius: 4px;
+  background: var(--color-input);
+}
+
+.shell-main .branches-panel .branch-filter-options {
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+  padding: 0;
+}
+
+.shell-main .branches-panel .branch-filter-actions {
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0;
+}
+
+/* Branch wizard uses a plain two-column form with one border per control. */
+.branch-wizard-modal {
+  border-radius: 8px !important;
+  background: var(--color-surface) !important;
+}
+
+.branch-wizard-modal .ui-modal-header {
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-blue);
+}
+
+.branch-wizard-modal .ui-modal-header h2 {
+  color: var(--color-blue);
+}
+
+.branch-wizard-modal .ui-modal-body {
+  padding: var(--space-3) var(--space-4);
+}
+
+.branch-wizard-modal .branch-section,
+.branch-wizard-modal .branch-grid {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.branch-wizard-modal .branch-section .shell-panel-header {
+  min-height: 32px;
+  padding: 0 0 var(--space-2);
+}
+
+.branch-wizard-modal .branch-section-body.branch-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 0;
+}
+
+.branch-wizard-modal .branch-field,
+.branch-wizard-modal .branch-field.branch-grid-span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  align-items: start;
+  border: 0;
+}
+
+.branch-wizard-modal .branch-field > span {
+  min-height: 0;
+  padding: 0;
+  background: transparent !important;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.branch-wizard-modal .branch-field > .input,
+.branch-wizard-modal .branch-field > textarea {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-input);
+}
+
+.branch-wizard-modal .branch-field > .input:not(textarea) {
+  height: var(--control-height);
+  min-height: var(--control-height);
+}
+
+.branch-wizard-modal .branch-field:has(> textarea) {
+  grid-column: 1 / -1;
+}
+
+.branch-wizard-modal .branch-field:has(> small) > span {
+  grid-row: auto;
+}
+
+.branch-wizard-modal .branch-field > small {
+  grid-column: 1;
+  padding: 0;
+}
+
+.branch-wizard-modal .branch-check {
+  padding: var(--space-1) 0;
+  border: 0;
+}
+
+@media (max-width: 720px) {
+  .shell-main .branches-panel .branch-filter-fields {
+    flex-wrap: wrap;
+  }
+
+  .shell-main .branches-panel .branch-filter-search {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .shell-main .branches-panel .branch-filter-status {
+    flex: 1 1 auto;
+  }
+
+  .shell-main .branches-panel .branch-filter-options {
+    flex-wrap: wrap;
+  }
+
+  .branch-wizard-modal .branch-section-body.branch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .branch-wizard-modal .branch-field:has(> textarea) {
+    grid-column: auto;
+  }
+}
+
 .ui-modal.accounting-editor { width: min(var(--wizard-width), calc(100vw - 24px)); }
 .accounting-editor .branch-section-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-2); }
+.accounting-editor .branch-field:has(> textarea) { grid-column: 1 / -1; }
 .accounting-editor .branch-field { grid-template-columns: minmax(110px, 33%) minmax(0, 1fr); align-items: stretch; gap: 0; border-bottom: 1px solid var(--color-border); }
 .accounting-editor .branch-field > span { display: flex; align-items: center; padding: var(--space-1) var(--space-2); background: transparent; color: var(--color-text-muted); font-weight: 500; }
 .accounting-editor .branch-field > :not(span) { align-self: center; width: calc(100% - 2 * var(--space-1)); min-width: 0; margin: var(--space-1); }
