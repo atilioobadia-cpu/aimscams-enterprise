@@ -1,4 +1,4 @@
-﻿using Aimscams.Enterprise.Api;
+using Aimscams.Enterprise.Api;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Monitoring;
@@ -83,7 +83,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(options =>
     {
         options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.ExpireTimeSpan = StaffSession.InactivityLimit;
         options.SlidingExpiration = true;
@@ -164,6 +166,7 @@ builder.Services.AddScoped<CashBankAccountService>();
 builder.Services.AddScoped<BankReconciliationService>();
 builder.Services.AddScoped<SavingsShareReconciliationService>();
 builder.Services.AddScoped<BranchConsolidationService>();
+builder.Services.AddScoped<FixedAssetService>();
 builder.Services.AddScoped<TellerReconciliationService>();
 builder.Services.AddScoped<InterBranchReconciliationService>();
 builder.Services.AddScoped<AutomatedInterestAccrualService>();
@@ -448,6 +451,37 @@ if (args.Length == 2 && args[0] == "--provision-first-administrator")
     await scope.ServiceProvider.GetRequiredService<FirstAdministrator>()
         .CreateAsync(institutionId, email, password);
     Console.WriteLine("Initial administrator provisioned. MFA enrollment is required before sign-in.");
+    return;
+}
+if (args.Length >= 1 && args[0] == "--reset-password")
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("Password reset is restricted to development.");
+    }
+    var email = Environment.GetEnvironmentVariable("AIMSCAMS_RESET_EMAIL") ?? "";
+    var newPassword = Environment.GetEnvironmentVariable("AIMSCAMS_RESET_PASSWORD") ?? "";
+    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(newPassword))
+    {
+        throw new ArgumentException("Set AIMSCAMS_RESET_EMAIL and AIMSCAMS_RESET_PASSWORD environment variables.");
+    }
+    await using var scope = app.Services.CreateAsyncScope();
+    var users = scope.ServiceProvider.GetRequiredService<UserManager<StaffUser>>();
+    var user = await users.FindByEmailAsync(email.Trim());
+    if (user is null)
+    {
+        throw new ArgumentException($"No user found with email {email}.");
+    }
+    var token = await users.GeneratePasswordResetTokenAsync(user);
+    var result = await users.ResetPasswordAsync(user, token, newPassword);
+    if (!result.Succeeded)
+    {
+        throw new InvalidOperationException("Password reset failed: " + string.Join(", ", result.Errors.Select(e => e.Description)));
+    }
+    // Clear any lockout from previous failed attempts.
+    var security = scope.ServiceProvider.GetRequiredService<AccountSecurityService>();
+    await security.ClearFailureCountersAsync(user.Id, DateTimeOffset.UtcNow, CancellationToken.None);
+    Console.WriteLine($"Password reset succeeded for {email}.");
     return;
 }
 app.UseRateLimiter();
