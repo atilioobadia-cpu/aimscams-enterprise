@@ -64,10 +64,18 @@ chmod 0600 "$snapshot"
 pg_restore --list "$snapshot" >/dev/null || fail "pre-migration backup verification failed"
 printf 'deploy: verified pre-migration backup %s\n' "$snapshot"
 
-migration_count=$(PGPASSFILE="$backup_tmp/.pgpass" psql -w \
+migration_table_exists=$(PGPASSFILE="$backup_tmp/.pgpass" psql -w \
     --host="${AIMS_CONN[Host]}" --port="${AIMS_CONN[Port]}" \
     --username="${AIMS_CONN[Username]}" --dbname="${AIMS_CONN[Database]}" \
-    -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"')
+    -tAc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '__EFMigrationsHistory');")
+if [ "$migration_table_exists" = "t" ]; then
+    migration_count=$(PGPASSFILE="$backup_tmp/.pgpass" psql -w \
+        --host="${AIMS_CONN[Host]}" --port="${AIMS_CONN[Port]}" \
+        --username="${AIMS_CONN[Username]}" --dbname="${AIMS_CONN[Database]}" \
+        -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"')
+else
+    migration_count=0
+fi
 if [ "$migration_count" != "0" ] && [ "${AIMSCAMS_CONFIRM_MIGRATE:-}" != "1" ]; then
     fail "database already has $migration_count applied migrations; review pending migrations and the backup, then re-run with AIMSCAMS_CONFIRM_MIGRATE=1"
 fi
