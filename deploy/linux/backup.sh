@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Daily PostgreSQL backup for AIMSCAMS Enterprise on Ubuntu 24.04.
+# Reads the runtime connection string from /etc/aimscams-enterprise/env
+# without printing or exposing the password in command-line arguments.
+set -euo pipefail
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=env-functions.sh
+. "$script_dir/env-functions.sh"
+
+ENV_FILE=${AIMSCAMS_ENV_FILE:-/etc/aimscams-enterprise/env}
+BACKUP_DIR=${AIMSCAMS_BACKUP_DIR:-/var/backups/aimscams-enterprise}
+RETENTION_DAYS=${AIMSCAMS_BACKUP_RETENTION_DAYS:-30}
+STATUS_LOG=/var/lib/aimscams/.local/share/AIMSCAMS-Enterprise/backup.log
+
+log_status() {
+    install -d -m 0755 "$(dirname "$STATUS_LOG")"
+    printf '%s %s\n' "$(date -Iseconds)" "$1" >> "$STATUS_LOG"
+    chmod 0644 "$STATUS_LOG"
+}
+
+fail() {
+    printf '%s\n' "backup: $1" >&2
+    log_status "[ERROR] $1"
+    exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || fail "must run as root"
+[ -r "$ENV_FILE" ] || fail "missing or unreadable $ENV_FILE"
+
+connection=$(aimscams_read_env_value "$ENV_FILE" ConnectionStrings__Enterprise) || fail "ConnectionStrings__Enterprise not found"
+aimscams_parse_connection "$connection"
+declare -A db=()
+for key in Host Port Database Username Password; do
+    db["$key"]=${AIMS_CONN[$key]:-}
+    [ -n "${db[$key]}" ] || fail "connection string is missing $key"
+done
+
+install -d -m 0700 "$BACKUP_DIR"
+stamp=$(date +%Y%m%dT%H%M%S)
+target="$BACKUP_DIR/${db[Database]}_${stamp}.dump"
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+pgpass="$tmpdir/.pgpass"
+umask 077
+printf '%s:%s:%s:%s:%s\n' "${db[Host]}" "${db[Port]}" "${db[Database]}" "${db[Username]}" "${db[Password]}" > "$pgpass"
+chmod 0600 "$pgpass"
+
+if PGPASSFILE="$pgpass" pg_dump \
+    --host="${db[Host]}" \
+    --port="${db[Port]}" \
+    --username="${db[Username]}" \
+    --dbname="${db[Database]}" \
+    --format=custom \
+    --file="$target"; then
+    if ! pg_restore --list "$target" >/dev/null; then
+        rm -f "$target"
+        fail "backup archive failed verification"
+    fi
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump' -mtime "+$RETENTION_DAYS" -delete
+    log_status "[INFO] backup archive verified: $(basename "$target")"
+    printf 'backup: verified %s\n' "$target"
+else
+    rm -f "$target"
+    fail "pg_dump failed"
+fi

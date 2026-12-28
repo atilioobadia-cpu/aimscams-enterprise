@@ -1,0 +1,26 @@
+[Unit]
+Description=AIMSCAMS Enterprise API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aimscams
+Group=aimscams
+WorkingDirectory=/opt/aimscams-enterprise/api
+EnvironmentFile=/etc/aimscams-enterprise/env
+ExecStart=/usr/bin/dotnet /opt/aimscams-enterprise/api/Aimscams.Enterprise.Api.dll
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+SyslogIdentifier=aimscams-api
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/aimscams
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
