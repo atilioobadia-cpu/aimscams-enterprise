@@ -2611,6 +2611,121 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.ToTable("FinancialYears");
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.FixedAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AccumulatedDepreciationMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("AssetNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("AssetType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<long>("AssetValueMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("AveragingMethod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("DepreciationDuringYearMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DepreciationMethod")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<int?>("EffectiveLifeYears")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("EntryDate")
+                        .HasColumnType("date");
+
+                    b.Property<long?>("FairBookValueMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly?>("IncreaseInValueDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("IncreaseInValueMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateOnly>("PurchaseDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SupplierAddress")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("SupplierCompany")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("SupplierName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("WarrantyExpiry")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "AssetNumber")
+                        .IsUnique();
+
+                    b.HasIndex("InstitutionId", "Status", "PurchaseDate");
+
+                    b.ToTable("FixedAssets", t =>
+                        {
+                            t.HasCheckConstraint("CK_FixedAsset_Amounts", "\"AssetValueMinorUnits\" >= 0 AND \"IncreaseInValueMinorUnits\" >= 0 AND \"DepreciationDuringYearMinorUnits\" >= 0 AND \"AccumulatedDepreciationMinorUnits\" >= 0 AND (\"FairBookValueMinorUnits\" IS NULL OR \"FairBookValueMinorUnits\" >= 0)");
+
+                            t.HasCheckConstraint("CK_FixedAsset_Status", "\"Status\" IN ('PURCHASED', 'FIXED_GRANT')");
+                        });
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Accounting.InterestAccrualJobRun", b =>
                 {
                     b.Property<Guid>("Id")

@@ -1,6 +1,3 @@
-using Aimscams.Enterprise.Api.Access;
-using Microsoft.EntityFrameworkCore;
-
 namespace Aimscams.Enterprise.Api.Reporting;
 
 public sealed record Msp10Line(
@@ -10,9 +7,9 @@ public sealed record Msp10Line(
 
 public sealed record Msp10ReportView(IReadOnlyList<Msp10Line> Lines);
 
-public sealed class Msp10ReportService(EnterpriseDbContext db)
+public sealed class Msp10ReportService
 {
-    public async Task<Msp10ReportView> GetAsync(Guid institutionId, DateOnly asOfDate, CancellationToken ct)
+    public Task<Msp10ReportView> GetAsync(Guid institutionId, DateOnly asOfDate, CancellationToken ct)
     {
         // MSP10 is a complaint report - complaints are manually tracked
         // Auto-calculated: Unresolved = Beginning + New - Resolved by institution - Resolved by others
@@ -35,6 +32,6 @@ public sealed class Msp10ReportService(EnterpriseDbContext db)
             new(7, "Unresolved complaints referred to Courts", unresolvedReferredToCourts),
         };
 
-        return new Msp10ReportView(lines);
+        return Task.FromResult(new Msp10ReportView(lines));
     }
 }

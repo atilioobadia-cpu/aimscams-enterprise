@@ -1207,6 +1207,18 @@ public sealed class TransactionPostingService(
         if (loan is null) return "Loan account not found in this institution.";
         if (!scope.Allows(loan.BranchId) || (loan.BranchId is { } assignedBranch && assignedBranch != branchId))
             return "The loan account is outside your granted branch scope.";
+        if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase) &&
+            loan.DisbursedPrincipalMinorUnits == 0 &&
+            (string.Equals(loan.Status, "NEW", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(loan.Status, "APPROVED", StringComparison.OrdinalIgnoreCase)))
+        {
+            var configuredCharges = await db.LoanProductCharges.AsNoTracking()
+                .Where(charge => charge.LoanProductId == loan.ProductId &&
+                    db.LoanProducts.Any(product => product.Id == charge.LoanProductId &&
+                        product.InstitutionId == scope.InstitutionId))
+                .ToListAsync(cancellationToken);
+            LoanAccountService.ApplyMissingProductChargesToUndisbursedAccount(loan, configuredCharges);
+        }
         if (loan.LoanApplicationId is not { } applicationId)
             return "Disbursement and repayment require a loan account linked to an approved application.";
         var application = await db.LoanApplications.AsNoTracking().SingleOrDefaultAsync(

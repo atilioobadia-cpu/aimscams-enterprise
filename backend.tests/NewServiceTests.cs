@@ -86,7 +86,7 @@ public class NewServiceTests
             InterestRate = 12m
         });
         await db.SaveChangesAsync();
-        var service = new ArrearsClassificationService(db, TimeProvider.System);
+        var service = new ArrearsClassificationService(db, TimeProvider.System, new ArrearsClassificationThresholds());
         var count = await service.ClassifyAsync(instId, DateOnly.FromDateTime(DateTime.UtcNow), default);
         Assert.Equal(1, count);
         var history = await service.GetHistoryAsync(instId, null, default);
@@ -115,7 +115,7 @@ public class NewServiceTests
             InterestRate = 12m
         });
         await db.SaveChangesAsync();
-        var service = new ArrearsClassificationService(db, TimeProvider.System);
+        var service = new ArrearsClassificationService(db, TimeProvider.System, new ArrearsClassificationThresholds());
         var asOf = DateOnly.FromDateTime(DateTime.UtcNow);
         await service.ClassifyAsync(instId, asOf, default);
         var count2 = await service.ClassifyAsync(instId, asOf, default);

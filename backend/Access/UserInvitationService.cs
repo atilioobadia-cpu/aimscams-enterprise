@@ -37,7 +37,7 @@ public sealed class UserInvitationService(
         }
 
         var fullName = string.Join(" ", new[] { input.FirstName, input.MiddleName, input.Surname }
-            .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+            .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()));
 
         // Create with a random password that is never shared; the user sets their
         // own password through the invitation link.

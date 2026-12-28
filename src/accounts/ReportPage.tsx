@@ -202,8 +202,11 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        setForbidden(isApiError(error) && error.status === 403);
-        setLoadError(error instanceof Error ? error.message : 'Could not load report records.');
+        const apiFailure = isApiError(error);
+        setForbidden(apiFailure && error.status === 403);
+        setLoadError(apiFailure && error.status === 404
+          ? 'This report is unavailable right now. Please try again later.'
+          : 'Could not load report data. Please try again.');
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -251,10 +254,10 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     return record[field];
   }
 
-  function formatMoney(value: unknown) {
+  function formatMoney(value: unknown, minorUnits = false) {
     const amount = typeof value === 'number' ? value : Number(value);
     return Number.isFinite(amount)
-      ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      ? (minorUnits ? amount / 100 : amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : String(value);
   }
 
@@ -282,7 +285,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     if (field.endsWith('At') && typeof value === 'string') {
       return formatDate(value);
     }
-    if (isMoneyField(field)) return formatMoney(value);
+    if (isMoneyField(field)) return formatMoney(value, /minorunits$/i.test(field));
     const text = String(value);
     const normalizedField = field.toLowerCase();
     const normalizedColumn = column.toLowerCase();

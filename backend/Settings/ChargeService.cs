@@ -38,6 +38,7 @@ public sealed class ChargeService(EnterpriseDbContext db)
         await ValidateIncomeLedgerAsync(institutionId, input.IncomeLedgerId, cancellationToken);
         var product = await db.LoanProducts.FirstOrDefaultAsync(p => p.Id == loanProductId && p.InstitutionId == institutionId, cancellationToken);
         if (product is null) throw new InvalidOperationException("Loan product not found.");
+        ValidateManagementFeeConflict(product, input);
         await ValidateRepaymentChargeLedgerAsync(institutionId, loanProductId, input, null, cancellationToken);
 
         input.Id = Guid.NewGuid();
@@ -54,6 +55,10 @@ public sealed class ChargeService(EnterpriseDbContext db)
         if (existing is null) throw new InvalidOperationException("Charge not found.");
         ValidateValue(input);
         await ValidateIncomeLedgerAsync(institutionId, input.IncomeLedgerId, cancellationToken);
+        var product = await db.LoanProducts.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == existing.LoanProductId && item.InstitutionId == institutionId, cancellationToken);
+        if (product is null) throw new InvalidOperationException("Loan product not found.");
+        ValidateManagementFeeConflict(product, input);
         await ValidateRepaymentChargeLedgerAsync(institutionId, existing.LoanProductId, input, existing.Id, cancellationToken);
 
         existing.ChargeName = input.ChargeName;
@@ -64,6 +69,13 @@ public sealed class ChargeService(EnterpriseDbContext db)
         existing.PaymentUponLoanRepayment = input.PaymentUponLoanRepayment;
         existing.IncomeLedgerId = input.IncomeLedgerId;
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static void ValidateManagementFeeConflict(LoanProduct product, LoanProductCharge charge)
+    {
+        if (product.ManagementFeeRatePercent is not null &&
+            string.Equals(charge.ChargeName.Trim(), "LOAN MANAGEMENT FEE", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("This product already has management fee terms. Clear those terms before configuring a Loan Management Fee charge.");
     }
 
     private async Task ValidateRepaymentChargeLedgerAsync(

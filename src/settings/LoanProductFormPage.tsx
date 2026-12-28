@@ -393,6 +393,9 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
     }
   }
 
+  const hasLoanManagementFeeCharge = charges.some(charge =>
+    charge.chargeName.trim().toLocaleUpperCase() === 'LOAN MANAGEMENT FEE');
+
   if (loading) return <LoadingState label="Loading…" />;
   if (loadError) return <ErrorState message={loadError} />;
 
@@ -460,7 +463,9 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
                 floatingMenu
               />
             </div>
-            <p id="management-fee-help">Clearing both fields leaves the fee unconfigured; it does not disable the legacy 5% rule. Configured fee posting is not available yet.</p>
+            <p id="management-fee-help">{hasLoanManagementFeeCharge
+              ? 'A Loan Management Fee charge is already configured for this product. Keep these fields clear to avoid charging the fee twice.'
+              : 'A configured fee is deducted at disbursement for new loan accounts; existing accounts keep their saved terms.'}</p>
             <ActionButton
               type="button"
               icon={<Save />}

@@ -7,7 +7,7 @@ namespace Aimscams.Enterprise.Api.Access;
 /// transaction monitoring. Screening lists are seeded in-memory for now; production
 /// should integrate a real PEP/sanctions provider.
 /// </summary>
-public sealed class AmlKycService(EnterpriseDbContext db, TimeProvider clock)
+public sealed class AmlKycService(EnterpriseDbContext db)
 {
     // Minimal seeded PEP/sanctions list (demo). Production must use a real provider.
     private static readonly HashSet<string> PepNames = new(StringComparer.OrdinalIgnoreCase)

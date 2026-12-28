@@ -44,6 +44,8 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         await ValidateProvisioningRuleAsync(institutionId, input.LoanProvisioning, cancellationToken);
         foreach (var charge in input.Charges) ChargeService.ValidateValue(charge);
         await ValidateManagementFeeAsync(institutionId, input.ManagementFeeRatePercent, input.ManagementFeeLedgerId, cancellationToken);
+        if (input.ManagementFeeRatePercent is not null && input.Charges.Any(IsLoanManagementFeeCharge))
+            throw new ArgumentException("Configure the loan management fee as either product terms or a product charge, not both.");
         await ValidateInterestIncomeLedgerAsync(institutionId, input.InterestIncomeLedgerId, cancellationToken);
         input.Id = Guid.NewGuid();
         input.InstitutionId = institutionId;
@@ -123,6 +125,10 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         var product = await db.LoanProducts.SingleOrDefaultAsync(
             item => item.Id == productId && item.InstitutionId == institutionId, cancellationToken);
         if (product is null) throw new InvalidOperationException("Loan product not found.");
+        if (request.RatePercent is not null && await db.LoanProductCharges.AnyAsync(charge =>
+                charge.LoanProductId == product.Id &&
+                charge.ChargeName.Trim().ToUpper() == "LOAN MANAGEMENT FEE", cancellationToken))
+            throw new ArgumentException("This product already has a Loan Management Fee charge. Update that charge instead of adding a second fee configuration.");
         if (product.UpdatedAt != request.ExpectedUpdatedAt)
             throw new DbUpdateConcurrencyException("Management fee terms may have changed.");
         if (product.ManagementFeeRatePercent == request.RatePercent &&
@@ -150,6 +156,9 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         await db.SaveChangesAsync(cancellationToken);
         return new(product.UpdatedAt);
     }
+
+    private static bool IsLoanManagementFeeCharge(LoanProductCharge charge) =>
+        string.Equals(charge.ChargeName.Trim(), "LOAN MANAGEMENT FEE", StringComparison.OrdinalIgnoreCase);
 
     public async Task<IReadOnlyList<ManagementFeeLedgerOption>> ListManagementFeeLedgersAsync(
         Guid institutionId, CancellationToken cancellationToken)

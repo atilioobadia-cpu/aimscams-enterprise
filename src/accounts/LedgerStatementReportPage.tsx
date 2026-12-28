@@ -246,8 +246,8 @@ export default function LedgerStatementReportPage() {
 
   return (
     <>
-      <div className="shell-heading">
-        <div><h1>{groupCode ? 'Group Ledger Statement' : 'Ledger Statement'}</h1></div>
+      <div className="shell-heading report-actions-heading ledger-statement-page-header">
+        <div className="ledger-statement-page-heading"><h1>{groupCode ? 'Group Ledger Statement' : 'Ledger Statement'}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || entries.length === 0}>Download</ActionButton>
         </div>

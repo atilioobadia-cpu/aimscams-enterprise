@@ -1,7 +1,6 @@
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Backup;
-using Aimscams.Enterprise.Api.Transactions;
 using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Settings;
@@ -89,6 +88,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<LedgerBalance> LedgerBalances => Set<LedgerBalance>();
+    public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
     public DbSet<TransactionApproval> TransactionApprovals => Set<TransactionApproval>();
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<ImportRow> ImportRows => Set<ImportRow>();
@@ -700,6 +700,30 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
                 .OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<AccountingCategory>().WithMany().HasForeignKey(ledger => ledger.CategoryId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+        builder.Entity<FixedAsset>(entity =>
+        {
+            entity.HasKey(asset => asset.Id);
+            entity.Property(asset => asset.Name).HasMaxLength(128).IsRequired();
+            entity.Property(asset => asset.AssetNumber).HasMaxLength(64).IsRequired();
+            entity.Property(asset => asset.AssetType).HasMaxLength(128).IsRequired();
+            entity.Property(asset => asset.Status).HasMaxLength(16).IsRequired();
+            entity.Property(asset => asset.Description).HasMaxLength(2048);
+            entity.Property(asset => asset.SerialNumber).HasMaxLength(128);
+            entity.Property(asset => asset.PaymentMethod).HasMaxLength(16).IsRequired();
+            entity.Property(asset => asset.DepreciationMethod).HasMaxLength(32).IsRequired();
+            entity.Property(asset => asset.AveragingMethod).HasMaxLength(16).IsRequired();
+            entity.Property(asset => asset.SupplierName).HasMaxLength(128);
+            entity.Property(asset => asset.SupplierCompany).HasMaxLength(128);
+            entity.Property(asset => asset.SupplierAddress).HasMaxLength(512);
+            entity.HasIndex(asset => new { asset.InstitutionId, asset.AssetNumber }).IsUnique();
+            entity.HasIndex(asset => new { asset.InstitutionId, asset.Status, asset.PurchaseDate });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_FixedAsset_Amounts",
+                    "\"AssetValueMinorUnits\" >= 0 AND \"IncreaseInValueMinorUnits\" >= 0 AND \"DepreciationDuringYearMinorUnits\" >= 0 AND \"AccumulatedDepreciationMinorUnits\" >= 0 AND (\"FairBookValueMinorUnits\" IS NULL OR \"FairBookValueMinorUnits\" >= 0)");
+                table.HasCheckConstraint("CK_FixedAsset_Status", "\"Status\" IN ('PURCHASED', 'FIXED_GRANT')");
+            });
         });
         builder.Entity<FinancialYear>(entity =>
         {

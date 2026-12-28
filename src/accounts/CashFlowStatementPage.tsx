@@ -84,7 +84,7 @@ export default function CashFlowStatementPage() {
 
   return (
     <>
-      <div className="shell-heading"><div><h1>Cash Flow Statement</h1></div>
+      <div className="shell-heading report-actions-heading"><div><h1>Cash Flow Statement</h1></div>
         <div className="panel-actions report-panel-actions">
           <div className="report-download-menu" ref={downloadRef}>
             <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => setDownloadOpen((v) => !v)} disabled={loading || forbidden || !statement} aria-haspopup="menu" aria-expanded={downloadOpen}>Download</ActionButton>
