@@ -12,9 +12,11 @@ This pack deploys AIMSCams Enterprise on Ubuntu 24.04 with PostgreSQL 17, the .N
 | `/opt/aimscams-enterprise/api` | Published .NET API |
 | `/opt/aimscams-enterprise/www` | Built frontend (`dist/`) |
 | `/var/lib/aimscams` | API service home: DataProtection keys, in-app backup dumps, backup log |
-| `/var/backups/aimscams-enterprise` | Daily `pg_dump` custom-format archives |
+| `/var/backups/aimscams-enterprise` | Daily and pre-migration `pg_dump` custom-format archives |
 | `/etc/systemd/system/aimscams-api.service` | API service, bound to `127.0.0.1:5043` |
 | `/etc/systemd/system/aimscams-backup.timer` | Daily backup at 02:30 local time |
+
+`setup.sh` installs PostgreSQL 17, ASP.NET Core runtime 10.0, Node.js 24 LTS with npm (from NodeSource), Nginx, Certbot with the Nginx plugin, and the backup service. It also creates the in-app backup directory under `/var/lib/aimscams`.
 
 Nginx listens on port 80, serves the static frontend, and proxies `/api/` to `127.0.0.1:5043`. The `/health/` paths are restricted to loopback. The frontend calls relative `/api` URLs, so no frontend rebuild is needed when the domain changes.
 
@@ -27,6 +29,7 @@ Copy `env.template` to `/etc/aimscams-enterprise/env`, set mode `0600`, and repl
 - `ConnectionStrings__Enterprise`: runtime role `aimscams_app`, no DDL privileges.
 - `Email__SmtpHost`, `Email__SmtpPort`, `Email__Sender`, `Email__Username`, `Email__Password`: authenticated SMTP on port 587; production requires real delivery because sign-in OTP cannot be skipped outside Development.
 - `EmailChallenge__VerifierKey`: at least 32 random bytes, base64 encoded (for example `openssl rand -base64 32`).
+- `Backup__*`: Linux paths for `pg_dump` and `pg_restore`, backup directory, and runtime database connection. Set `Backup__Password` to the same value as the runtime database password so the in-app backup action also works on Linux.
 
 Never put these values in the repository, shell history, or chat. The migrator password is generated locally by `setup.sh` and stored in `/etc/aimscams-enterprise/migrator.env`; EF migrations run with that role while the API runs with the restricted runtime role.
 
@@ -55,13 +58,21 @@ WSL normally does not run systemd as PID 1. When systemd is absent, `setup.sh` a
    - `sudo bash deploy/linux/setup.sh` (installs `aspnetcore-runtime-10.0`, PostgreSQL 17, and Nginx)
    - For publishing on the VPS, install .NET SDK **10.0.404 or newer** from the [Microsoft Ubuntu 24.04 package feed](https://learn.microsoft.com/en-us/dotnet/core/install/linux-ubuntu-install). Ubuntu's own `dotnet-sdk-10.0` package is 10.0.116 and is rejected by `global.json` (`rollForward: latestPatch`). Alternatively publish `backend/Aimscams.Enterprise.Api.csproj` on a compatible host and copy the published API plus `dist/` to the VPS, then run migrations and restart the service manually.
    - `sudo bash deploy/linux/deploy.sh`
-6. Request TLS with Certbot: `sudo certbot --nginx -d your.domain.tld`, then enable the automatic renewal timer.
+6. Request TLS with Certbot: `sudo certbot --nginx -d your.domain.tld`. Certbot and its Nginx plugin are installed by `setup.sh`, and `certbot.timer` handles automatic renewal.
 7. Provision the first administrator interactively through the application's existing administration flow. Do not create a default password or copy credentials from the Windows development machine.
 8. Verify `/health/live`, `/health/ready`, sign-in with OTP, and a read-only report run before allowing users onto the system.
 
+## Applying migrations safely
+
+Every `deploy.sh` run creates a verified `pre-migration_<timestamp>.dump` in `/var/backups/aimscams-enterprise` before invoking `--migrate`. On a database that already has migrations applied, `deploy.sh` stops before migrating unless `AIMSCAMS_CONFIRM_MIGRATE=1` is set:
+
+1. Review the pending migration files under `backend/Migrations/` before running `deploy.sh`.
+2. Confirm the pre-migration backup succeeded and restore-test it into a disposable database.
+3. Re-run with `sudo AIMSCAMS_CONFIRM_MIGRATE=1 bash deploy/linux/deploy.sh` only after that review.
+
 ## Backups and restore
 
-`aimscams-backup.timer` runs `/usr/local/sbin/aimscams-backup` daily at 02:30, creates a compressed custom-format archive, verifies its table of contents with `pg_restore --list`, and deletes archives older than 30 days (`AIMSCAMS_BACKUP_RETENTION_DAYS`). The script writes `[INFO]` or `[ERROR]` lines to `/var/lib/aimscams/.local/share/AIMSCAMS-Enterprise/backup.log`, which the application's operational monitoring reads.
+`aimscams-backup.timer` runs `/usr/local/sbin/aimscams-backup` daily at 02:30, creates a compressed custom-format archive, verifies its table of contents with `pg_restore --list`, and deletes archives older than 30 days (`AIMSCAMS_BACKUP_RETENTION_DAYS`). The script writes `[INFO]` or `[ERROR]` lines to `/var/lib/aimscams/.local/share/AIMSCAMS-Enterprise/backup.log`, which the application's operational monitoring reads. The daily systemd timer is the primary backup; the in-app backup action uses the `Backup__*` settings in the env file and writes to `/var/lib/aimscams/.local/share/AIMSCAMS-Enterprise/backups`.
 
 Do not rely on VPS snapshots alone. Copy encrypted archives off the VPS to separate storage, and rehearse a restore into a disposable database before treating any backup as dependable:
 

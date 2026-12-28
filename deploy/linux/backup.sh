@@ -38,7 +38,8 @@ done
 
 install -d -m 0700 "$BACKUP_DIR"
 stamp=$(date +%Y%m%dT%H%M%S)
-target="$BACKUP_DIR/${db[Database]}_${stamp}.dump"
+prefix=${AIMSCAMS_BACKUP_PREFIX:-${db[Database]}}
+target="$BACKUP_DIR/${prefix}_${stamp}.dump"
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 pgpass="$tmpdir/.pgpass"

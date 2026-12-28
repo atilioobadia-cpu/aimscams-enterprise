@@ -48,7 +48,17 @@ if ! grep -Rqs 'apt.postgresql.org/pub/repos/apt' /etc/apt/sources.list.d /etc/a
     apt-get update -qq
 fi
 
-apt-get install -y -qq nginx postgresql-17 aspnetcore-runtime-10.0 curl ca-certificates gnupg
+# Node.js 24 LTS (includes npm) from NodeSource; Ubuntu's apt nodejs 18 is EOL.
+if ! grep -Rqs 'deb.nodesource.com/node_24.x' /etc/apt/sources.list.d 2>/dev/null; then
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key |
+        gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
+    printf '%s\n' 'deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main' \
+        > /etc/apt/sources.list.d/nodesource.list
+    apt-get update -qq
+fi
+
+apt-get install -y -qq nginx postgresql-17 aspnetcore-runtime-10.0 \
+    nodejs certbot python3-certbot-nginx curl ca-certificates gnupg
 
 if ! id -u aimscams >/dev/null 2>&1; then
     useradd --system --home-dir "$DATA_HOME" --shell /usr/sbin/nologin aimscams
@@ -56,6 +66,7 @@ fi
 
 install -d -m 0750 -o aimscams -g aimscams "$DATA_HOME"
 install -d -m 0700 -o aimscams -g aimscams "$DATA_HOME/.aspnet"
+install -d -m 0700 -o aimscams -g aimscams "$DATA_HOME/.local/share/AIMSCAMS-Enterprise/backups"
 install -d -m 0750 -o root -g root "$APP_ROOT/api" "$APP_ROOT/www"
 install -d -m 0700 -o root -g root "$BACKUP_DIR"
 

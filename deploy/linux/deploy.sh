@@ -37,6 +37,41 @@ dotnet publish backend/Aimscams.Enterprise.Api.csproj --configuration Release --
 chmod -R a+rX "$staging"
 
 migrator_conn=$(aimscams_read_env_value "$MIGRATOR_ENV" ConnectionStrings__Enterprise) || fail "invalid $MIGRATOR_ENV"
+aimscams_parse_connection "$migrator_conn"
+for key in Host Port Database Username Password; do
+    [ -n "${AIMS_CONN[$key]:-}" ] || fail "migrator connection string is missing $key"
+done
+
+# Always take a verified snapshot before applying migrations.
+backup_tmp=$(mktemp -d)
+trap 'rm -rf "$backup_tmp"' EXIT
+umask 077
+printf '%s:%s:%s:%s:%s\n' \
+    "${AIMS_CONN[Host]}" "${AIMS_CONN[Port]}" "${AIMS_CONN[Database]}" \
+    "${AIMS_CONN[Username]}" "${AIMS_CONN[Password]}" > "$backup_tmp/.pgpass"
+chmod 0600 "$backup_tmp/.pgpass"
+umask 022
+install -d -m 0700 /var/backups/aimscams-enterprise
+snapshot="/var/backups/aimscams-enterprise/pre-migration_$(date +%Y%m%dT%H%M%S).dump"
+if ! PGPASSFILE="$backup_tmp/.pgpass" pg_dump \
+    --host="${AIMS_CONN[Host]}" --port="${AIMS_CONN[Port]}" \
+    --username="${AIMS_CONN[Username]}" --dbname="${AIMS_CONN[Database]}" \
+    --format=custom --file="$snapshot"; then
+    rm -f "$snapshot"
+    fail "pre-migration backup failed; refusing to run migrations"
+fi
+chmod 0600 "$snapshot"
+pg_restore --list "$snapshot" >/dev/null || fail "pre-migration backup verification failed"
+printf 'deploy: verified pre-migration backup %s\n' "$snapshot"
+
+migration_count=$(PGPASSFILE="$backup_tmp/.pgpass" psql -w \
+    --host="${AIMS_CONN[Host]}" --port="${AIMS_CONN[Port]}" \
+    --username="${AIMS_CONN[Username]}" --dbname="${AIMS_CONN[Database]}" \
+    -tAc 'SELECT count(*) FROM "__EFMigrationsHistory"')
+if [ "$migration_count" != "0" ] && [ "${AIMSCAMS_CONFIRM_MIGRATE:-}" != "1" ]; then
+    fail "database already has $migration_count applied migrations; review pending migrations and the backup, then re-run with AIMSCAMS_CONFIRM_MIGRATE=1"
+fi
+
 env -u ASPNETCORE_ENVIRONMENT \
     DOTNET_ENVIRONMENT=Production \
     ConnectionStrings__Enterprise="$migrator_conn" \
@@ -53,8 +88,15 @@ chmod -R a+rX "$APP_ROOT/www"
 
 if [ -d /run/systemd/system ]; then
     systemctl restart aimscams-api
-    sleep 3
-    curl -fsS http://127.0.0.1:5043/health/live >/dev/null || fail "API liveness check failed"
+    for attempt in $(seq 1 15); do
+        if curl -fsS http://127.0.0.1:5043/health/live >/dev/null 2>&1; then
+            break
+        fi
+        if [ "$attempt" = "15" ]; then
+            fail "API liveness check failed after 30s; inspect journalctl -u aimscams-api"
+        fi
+        sleep 2
+    done
     if curl -fsS http://127.0.0.1:5043/health/ready >/dev/null; then
         printf 'deploy: API is live and ready\n'
     else

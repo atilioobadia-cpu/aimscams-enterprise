@@ -18,6 +18,9 @@ The application is compatible with Ubuntu 24.04 and the netcup VPS 1000. Two Lin
 | Proxy headers | `Security:TrustedProxies` and `RateLimiting:TrustedProxies` are read by IP-binding and rate-limit middleware | Set both to `127.0.0.1` and `::1` behind local Nginx |
 | PostgreSQL | Stock Ubuntu 24.04 ships PostgreSQL 16; PGDG provides 17 | `setup.sh` registers PGDG if absent and skips if already configured (avoids `Signed-By` conflicts); tuned `postgresql-aimscams.conf` for 8 GB RAM |
 | Nginx | WSL image includes other `listen 80` server blocks and may not include `sites-enabled` | Install site in `/etc/nginx/conf.d/aimscams-enterprise.conf`, remove default site, keep `/health/` loopback-only |
+| Fresh-server prerequisites | `deploy.sh` needs Node.js/npm and the README needs Certbot; Ubuntu 24.04 apt ships EOL Node 18 | `setup.sh` installs Node.js 24 LTS with npm from NodeSource, plus `certbot` and `python3-certbot-nginx` |
+| In-app backup | `BackupService.cs` defaults to Windows `pg_dump.exe` path, port 55440, and dev database | `env.template` sets Linux `Backup__*` keys; `setup.sh` creates the in-app backup directory; daily systemd timer remains the primary backup |
+| Migrations on existing data | EF migrations can alter a populated database | `deploy.sh` creates a verified `pre-migration_*.dump` on every run and requires `AIMSCAMS_CONFIRM_MIGRATE=1` when migrations are already applied |
 
 ## Rehearsal evidence (WSL Ubuntu 24.04, systemd active)
 
