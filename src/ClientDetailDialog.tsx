@@ -1143,7 +1143,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>KYC</h3>
                   <button type="button" onClick={() => openForm('kyc')}>Add KYC Document</button>
-                  <button type="button" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED'}>Approve KYC</button>
+                  <button type="button" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED' || profile.kycDocuments.length === 0}>Approve KYC</button>
                   {activeForm === 'kyc' && renderForm()}
                   <table>
                     <thead><tr><th>Document</th><th>Uploaded Date</th><th>Comments</th><th>Attach Document</th><th>Actions</th></tr></thead>

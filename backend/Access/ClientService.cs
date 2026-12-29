@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Aimscams.Enterprise.Api.Auditing;
 using Microsoft.EntityFrameworkCore;
 
@@ -191,6 +192,24 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         client.ProfileJson = profileJson;
         client.UpdatedAt = DateTimeOffset.UtcNow;
 
+        // Keep the indexed top-level fields in sync with the edited profile so
+        // lists and detail views reflect the change without a separate save.
+        try
+        {
+            using var document = JsonDocument.Parse(profileJson);
+            var root = document.RootElement;
+            if (root.TryGetProperty("fullName", out var fullName) && fullName.ValueKind == JsonValueKind.String)
+                client.FullName = fullName.GetString() ?? client.FullName;
+            if (root.TryGetProperty("phone", out var phone) && phone.ValueKind == JsonValueKind.String)
+                client.Phone = phone.GetString();
+            if (root.TryGetProperty("email", out var email) && email.ValueKind == JsonValueKind.String)
+                client.Email = email.GetString();
+        }
+        catch (JsonException)
+        {
+            // Keep the stored profile as-is if it is not valid JSON.
+        }
+
         db.AuditEvents.Add(AuditEvent.Record(
             institutionId, actorUserId, "client-profile-updated", "success", "client-service",
             DateTimeOffset.UtcNow, "Client", clientId.ToString()));
@@ -205,6 +224,27 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
         if (client is null) throw new InvalidOperationException("Client not found.");
         if (string.Equals(client.KycStatus, "VERIFIED", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Client KYC is already approved.");
+
+        // Require at least one uploaded KYC document before approval.
+        var hasDocument = false;
+        if (!string.IsNullOrWhiteSpace(client.ProfileJson))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(client.ProfileJson);
+                if (document.RootElement.TryGetProperty("kycDocuments", out var docs) &&
+                    docs.ValueKind == JsonValueKind.Array && docs.GetArrayLength() > 0)
+                {
+                    hasDocument = true;
+                }
+            }
+            catch (JsonException)
+            {
+                // Treat unparseable profile as having no documents.
+            }
+        }
+        if (!hasDocument)
+            throw new InvalidOperationException("Upload at least one KYC document before approving KYC.");
 
         client.KycStatus = "VERIFIED";
         client.UpdatedAt = DateTimeOffset.UtcNow;
