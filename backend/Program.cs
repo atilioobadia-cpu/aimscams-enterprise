@@ -1043,25 +1043,29 @@ app.MapPost("/api/clients", async (HttpContext context, Client client, ClientSer
     }
 }).RequireAuthorization();
 
-app.MapPost("/api/clients/{id:guid}/exit", async (HttpContext context, Guid id, [FromBody] string reason, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/clients/{id:guid}/exit", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
-        var client = await clients.ExitAsync(user.InstitutionId, id, reason ?? "", user.Id, cancellationToken);
+        var reason = await new StreamReader(context.Request.Body).ReadToEndAsync(cancellationToken);
+        reason = reason.Trim().Trim('"');
+        var client = await clients.ExitAsync(user.InstitutionId, id, reason, user.Id, cancellationToken);
         return Results.Ok(client);
     }
     catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
 }).RequireAuthorization();
 
-app.MapPost("/api/clients/{id:guid}/suspend", async (HttpContext context, Guid id, [FromBody] string reason, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/clients/{id:guid}/suspend", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "clients.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
-        var client = await clients.SuspendAsync(user.InstitutionId, id, reason ?? "", user.Id, cancellationToken);
+        var reason = await new StreamReader(context.Request.Body).ReadToEndAsync(cancellationToken);
+        reason = reason.Trim().Trim('"');
+        var client = await clients.SuspendAsync(user.InstitutionId, id, reason, user.Id, cancellationToken);
         return Results.Ok(client);
     }
     catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
