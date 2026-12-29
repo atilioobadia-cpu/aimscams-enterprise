@@ -1258,7 +1258,10 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       setFormError('Select an account before posting.');
       return;
     }
-    const missingField = fields.find((field) => field.required && !formValues[field.key]?.trim());
+    const missingField = fields.find((field) => {
+      if ((field.key === 'debitAccount' || field.key === 'accountBalance') && formValues.transactionMode === 'Cash') return false;
+      return field.required && !formValues[field.key]?.trim();
+    });
     if (missingField) {
       setFormError(`Complete ${missingField.label.replace(/\s*\*$/, '')} before posting.`);
       return;
