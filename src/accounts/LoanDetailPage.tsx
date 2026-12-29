@@ -749,7 +749,8 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   if (loading) return <LoadingState label="Loading loan detailsâ€¦" />;
   if (!loan) return <EmptyState title="No loan." description="Loan not found." />;
 
-  const branchName = application?.branchName || (loan.branchId ? loan.branchId.slice(0, 8) : 'N/A');
+  const memberNumber = client?.memberNo || application?.memberNo || 'N/A';
+  const branchName = client?.branchName || application?.branchName || (loan.branchId ? loan.branchId.slice(0, 8) : 'N/A');
 
   return (
     <>
@@ -772,7 +773,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                     <span className="loan-status-badge">{formatEnum(loan.status)}</span>
                   </div>
                     <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)', marginTop: '4px' }}>
-                      {loan.memberName} · {loan.productName} · Member ID: {client?.referenceNo || client?.memberNo || (loan.clientId ? loan.clientId.slice(0, 8) : 'N/A')}
+                      {loan.memberName} · {loan.productName} · Member ID: {memberNumber}
                     </div>
                 </div>
               </div>
@@ -833,7 +834,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                   <h3>Loan details</h3>
                   <dl>
                     <dt>Client/Member name</dt><dd>{loan.memberName}</dd>
-                    <dt>Member ID</dt><dd>{client?.referenceNo || client?.memberNo || 'N/A'}</dd>
+                    <dt>Member ID</dt><dd>{memberNumber}</dd>
                     <dt>Account number</dt><dd>{loan.accountNumber}</dd>
                     <dt>Status</dt><dd>{formatEnum(loan.status)}</dd>
                     <dt>Application date</dt><dd>{formatDate(application?.createdDate || loan.createdAt)}</dd>

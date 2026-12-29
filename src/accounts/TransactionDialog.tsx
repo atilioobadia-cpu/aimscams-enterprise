@@ -11,11 +11,14 @@ import {
   createTransaction,
   getPostingOptions,
   getLoanRepaymentQuote,
+  getTellerCashCloseQuote,
+  createTellerCashClose,
   newIdempotencyKey,
   submitTransaction,
   type LoanRepaymentQuote,
   type PostingLineInput,
   type PostingOptions,
+  type TellerCashCloseQuote,
 } from '../api/transactions';
 import { listCashBankAccounts, listCoaLedgers, type CashBankAccount, type CoaLedger } from '../settings/accounting-settings';
 import { useAuth } from '../session/AuthProvider';
@@ -579,6 +582,9 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
   const [postingOptionsForbidden, setPostingOptionsForbidden] = useState(false);
   const [repaymentQuote, setRepaymentQuote] = useState<LoanRepaymentQuote | null>(null);
   const [repaymentQuoteError, setRepaymentQuoteError] = useState<string | null>(null);
+  const [tellerCashQuote, setTellerCashQuote] = useState<TellerCashCloseQuote | null>(null);
+  const [tellerCashQuoteError, setTellerCashQuoteError] = useState<string | null>(null);
+  const [tellerCashQuoteLoading, setTellerCashQuoteLoading] = useState(false);
   const [recoveryNotices, setRecoveryNotices] = useState<SearchableOption[]>([]);
   const [recoveryNoticesLoading, setRecoveryNoticesLoading] = useState(false);
   const [recoveryNoticesError, setRecoveryNoticesError] = useState<string | null>(null);
@@ -603,9 +609,11 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
   const isLoanTransaction = loanOperation !== null;
   const isLoanRepayment = type === 'Loan Repayment';
   const isSavingsTransaction = type === 'Savings Deposit' || type === 'Savings Withdrawal';
+  const isTellerCashClose = type === 'Till Closing';
+  const canSubmit = isTellerCashClose ? can('transactions.teller') : canCreate;
   const usesPostingComponents = isLoanTransaction || isSavingsTransaction;
   const hasAccountStep = sections.length > 1;
-  const postingStep = sections.length;
+  const postingStep = isTellerCashClose ? 0 : sections.length;
   const totalSteps = postingStep + 1;
   const needsLedgers = fields.some((field) => field.lookup === 'ledger');
   const needsCashBank = fields.some((field) => field.lookup === 'cashBank');
@@ -1089,6 +1097,21 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
   }, [formValues.amount, formValues.selectedAccount, isLoanRepayment, valueDate]);
 
   useEffect(() => {
+    if (!isTellerCashClose) return;
+    const controller = new AbortController();
+    setTellerCashQuoteLoading(true);
+    setTellerCashQuoteError(null);
+    getTellerCashCloseQuote(controller.signal)
+      .then((quote) => { if (!controller.signal.aborted) setTellerCashQuote(quote); })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setTellerCashQuoteError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'Teller cash balance could not be loaded.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setTellerCashQuoteLoading(false); });
+    return () => controller.abort();
+  }, [isTellerCashClose]);
+
+  useEffect(() => {
     const dialog = dialogRef.current;
     dialog?.showModal();
     return () => dialog?.close();
@@ -1188,13 +1211,52 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     }
     if (postingTotals.debit === 0 || postingTotals.credit === 0) return 'A journal needs both a debit and a credit.';
     if (postingTotals.debit !== postingTotals.credit) return 'Debit and credit totals must balance.';
-    if (isLoanTransaction && postingTotals.debit !== parseTshToMinorUnits(formValues.amount || '')) return 'Loan journal totals must match the transaction amount.';
+    if (isLoanTransaction) {
+      const transactionAmountMinorUnits = parseTshToMinorUnits(formValues.amount || '');
+      const deductedFeeAndChargeMinorUnits = type === 'Disburse Loan'
+        ? postingLines
+          .filter((line) => line.component === 'Management Fee' || line.component === 'Charges')
+          .reduce((total, line) => total + (parseMinorUnits(line.credit) ?? 0), 0)
+        : 0;
+      if (postingTotals.debit !== (transactionAmountMinorUnits ?? 0)) {
+        return 'Loan journal totals must match the transaction amount.';
+      }
+    }
     return null;
   }
 
   async function commit(submit: boolean) {
-    if (!canCreate) {
-      setFormError('Your role cannot create transactions.');
+    if (!canSubmit) {
+      setFormError(isTellerCashClose ? 'Your role cannot close a teller cash drawer.' : 'Your role cannot create transactions.');
+      return;
+    }
+    if (isTellerCashClose) {
+      const countedCashMinorUnits = parseTshToMinorUnits(formValues.closingBalance || '');
+      if (countedCashMinorUnits === null || countedCashMinorUnits < 0) {
+        setFormError('Enter a valid physical cash count in TZS.');
+        return;
+      }
+      if (!valueDate || !sourceReference.trim()) {
+        setFormError('Enter a value date and source reference.');
+        return;
+      }
+      setSaving(true);
+      setFormError(null);
+      try {
+        await createTellerCashClose({
+          countedCashMinorUnits,
+          valueDate,
+          reference: formValues.tillNumber?.trim() || tellerCashQuote?.tellerName || '',
+          sourceReference: sourceReference.trim(),
+          idempotencyKey,
+        });
+        onPosted?.();
+        closePreview();
+      } catch (cause: unknown) {
+        setFormError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The teller cash close could not be submitted.');
+      } finally {
+        setSaving(false);
+      }
       return;
     }
     if (hasAccountStep && !formValues.selectedAccount) {
@@ -1388,7 +1450,20 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                 disabled={disbursementPlansLoading || disbursementPlans.length === 0} floatingMenu />
             </label>
           )}
-          {fields.map((field) => {
+          {isTellerCashClose ? (
+            <>
+              {tellerCashQuoteLoading && <p role="status">Loading teller book balance…</p>}
+              {tellerCashQuoteError && <p className="form-error" role="alert">{tellerCashQuoteError}</p>}
+              {tellerCashQuote && <dl className="teller-close-summary">
+                <div><dt>Teller</dt><dd>{tellerCashQuote.tellerName}</dd></div>
+                <div><dt>Expected cash</dt><dd>{formatMinorUnits(tellerCashQuote.expectedCashMinorUnits)}</dd></div>
+              </dl>}
+              <label htmlFor="transaction-field-closingBalance">
+                <span className="client-preview-field-label">Physical cash count (TZS) *</span>
+                <input id="transaction-field-closingBalance" type="number" min="0" step="0.01" value={formValues.closingBalance || ''} onChange={(event) => updateField('closingBalance', event.target.value)} disabled={saving || tellerCashQuoteLoading || !tellerCashQuote} required />
+              </label>
+            </>
+          ) : fields.map((field) => {
             if ((field.key === 'debitAccount' || field.key === 'accountBalance') && formValues.transactionMode === 'Cash') return null;
             return (
             <label key={field.key} htmlFor={`transaction-field-${field.key}`}>
@@ -1444,7 +1519,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
             Posting: auto-filled and balanced ({postingLines.length} lines). No manual journal entry required.
           </p>
         )}
-        <fieldset className="client-preview-fields transaction-posting-section" hidden={step !== postingStep || type === 'Disburse Loan' || type === 'Loan Repayment'}>
+        <fieldset className="client-preview-fields transaction-posting-section" hidden={step !== postingStep || type === 'Disburse Loan' || type === 'Loan Repayment' || isTellerCashClose}>
           <legend>Posting</legend>
           {type === 'Disburse Loan' && hasConfiguredManagementFee && hasManagementFee && (
             <p className="client-preview-note" role="status">
@@ -1532,8 +1607,8 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
           )}
           {step === postingStep && (
             <>
-              <ActionButton type="button" icon={<Save />} className="button-secondary" disabled={!postingReady} onClick={() => { void commit(false); }}>{saving ? 'Saving…' : 'Save Draft'}</ActionButton>
-              <ActionButton type="button" icon={<Send />} className="button-primary" disabled={!postingReady} onClick={() => { void commit(true); }}>{saving ? 'Submitting…' : 'Submit for Approval'}</ActionButton>
+              {!isTellerCashClose && <ActionButton type="button" icon={<Save />} className="button-secondary" disabled={!postingReady} onClick={() => { void commit(false); }}>{saving ? 'Saving…' : 'Save Draft'}</ActionButton>}
+              <ActionButton type="button" icon={<Send />} className="button-primary" disabled={isTellerCashClose ? !canSubmit || tellerCashQuoteLoading || !tellerCashQuote || Boolean(tellerCashQuoteError) || !formValues.closingBalance : !postingReady} onClick={() => { void commit(true); }}>{saving ? 'Submitting…' : 'Submit for Approval'}</ActionButton>
             </>
           )}
         </div>

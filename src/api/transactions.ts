@@ -59,6 +59,30 @@ export type LoanRepaymentQuote = {
   overpaymentMinorUnits: number;
 };
 
+export type TellerCashCloseQuote = {
+  tellerUserId: string;
+  tellerName: string;
+  branchId: string;
+  expectedCashMinorUnits: number;
+  currency: string;
+};
+
+export type TellerCashCloseRequest = {
+  countedCashMinorUnits: number;
+  valueDate: string;
+  reference: string;
+  sourceReference: string;
+  idempotencyKey: string;
+};
+
+export function getTellerCashCloseQuote(signal?: AbortSignal): Promise<TellerCashCloseQuote> {
+  return apiGet<TellerCashCloseQuote>('/api/transactions/teller-cash-close/quote', signal);
+}
+
+export function createTellerCashClose(request: TellerCashCloseRequest): Promise<unknown> {
+  return apiSend('POST', '/api/transactions/teller-cash-close', request);
+}
+
 export type CreateTransactionRequest = {
   type: string;
   category: string;

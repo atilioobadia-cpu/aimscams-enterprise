@@ -2126,10 +2126,22 @@ public sealed class TransactionPostingService(
             409 => "conflict",
             _ => "failed"
         };
+        // Failures may occur after validation loaded and mutated tracked entities
+        // (for example, applying missing product charges to an undisbursed loan).
+        // Persist only the audit event; never let a stale tracked entity turn a
+        // validation failure into a 500 or concurrency exception.
+        db.ChangeTracker.Clear();
         db.AuditEvents.Add(AuditEvent.Record(
             scope.InstitutionId, scope.UserId, action, outcome, "transaction-service",
             clock.GetUtcNow(), entityType, entityId, correlationId));
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Audit logging is best-effort; do not mask the original failure.
+        }
         return TransactionResult.Fail(error, statusCode);
     }
 

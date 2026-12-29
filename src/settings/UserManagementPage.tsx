@@ -192,6 +192,25 @@ export default function UserManagementPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isTeller) {
+      const missingTellerSettings = [
+        !tellerName.trim() && 'teller name',
+        !tellerBranch && 'branch',
+        !generalLedger && 'general ledger',
+        !overageLedger && 'overage ledger',
+        !shortageLedger && 'shortage ledger',
+        txModes.length === 0 && 'transaction mode',
+        !openingHours && 'opening hours',
+        !backdated && 'backdated posting restriction',
+        backdated === 'Within X days' && (!backdatedDays || Number(backdatedDays) < 1) && 'allowed backdated days',
+      ].filter((field): field is string => typeof field === 'string');
+
+      if (missingTellerSettings.length > 0) {
+        show(`Complete teller setup. Select or enter: ${missingTellerSettings.join(', ')}.`, 'error');
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       const body = {
@@ -236,7 +255,21 @@ export default function UserManagementPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to save user.');
+        const validationMessage = err?.errors && typeof err.errors === 'object'
+          ? Object.values(err.errors as Record<string, unknown>).flat().find((value): value is string => typeof value === 'string')
+          : undefined;
+        const message = typeof err?.error === 'string'
+          ? err.error
+          : typeof err?.detail === 'string'
+            ? err.detail
+            : typeof validationMessage === 'string'
+              ? validationMessage
+              : res.status === 403
+                ? 'You do not have permission to update users.'
+                : res.status === 400
+                  ? 'Check the required user and teller settings, then try again.'
+                  : 'Failed to save user.';
+        throw new Error(message);
       }
       show(editingId ? 'User updated.' : 'Invitation sent.', 'success');
       setShowForm(false);

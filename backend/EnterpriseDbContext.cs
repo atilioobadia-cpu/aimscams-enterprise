@@ -84,6 +84,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
     public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
     public DbSet<TellerInfo> TellerInfos => Set<TellerInfo>();
+    public DbSet<TellerCashCloseRecord> TellerCashCloseRecords => Set<TellerCashCloseRecord>();
     public DbSet<FinancialTransaction> FinancialTransactions => Set<FinancialTransaction>();
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
@@ -546,6 +547,23 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(teller => teller.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Branch>().WithMany().HasForeignKey(teller => teller.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<TellerCashCloseRecord>(entity =>
+        {
+            entity.HasKey(close => close.Id);
+            entity.Property(close => close.Status).HasMaxLength(32).IsRequired();
+            entity.Property(close => close.SourceReference).HasMaxLength(128).IsRequired();
+            entity.Property(close => close.IdempotencyKey).HasMaxLength(128).IsRequired();
+            entity.Property(close => close.RequestFingerprint).HasMaxLength(256).IsRequired();
+            entity.HasIndex(close => new { close.InstitutionId, close.IdempotencyKey }).IsUnique();
+            entity.HasIndex(close => close.TransactionId).IsUnique();
+            entity.HasIndex(close => new { close.InstitutionId, close.TellerUserId, close.Status });
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(close => close.TellerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Branch>().WithMany().HasForeignKey(close => close.BranchId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<FinancialTransaction>().WithMany().HasForeignKey(close => close.TransactionId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
