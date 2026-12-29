@@ -1,4 +1,9 @@
 import ReportPage from './ReportPage';
+const savingsReportLookups = [
+  { endpoint: '/api/clients', recordIdField: 'clientId', lookupIdField: 'id', valueField: 'fullName', outputField: 'clientName' },
+  { endpoint: '/api/settings/savings-products', recordIdField: 'productId', lookupIdField: 'id', valueField: 'name', outputField: 'productName' },
+];
+
 export default function SavingBeyondPolicyLimitsReportPage() {
   return <ReportPage title="Saving Beyond Policy Limits Report" dataEndpoint="/api/access/savings-accounts" resultMessage="No savings beyond policy limits data available for the selected criteria." filters={[
     "Date range",
@@ -27,6 +32,7 @@ export default function SavingBeyondPolicyLimitsReportPage() {
     'Amount': 'balanceMinorUnits',
   }}
   filterFields={{ Branch: 'branchId', Region: 'region' }}
+  relatedLookups={savingsReportLookups}
   />;
 }
 
