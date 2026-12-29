@@ -6,7 +6,7 @@ import { notify } from '../ui/notify';
 import { csrfHeaders } from '../api/csrf';
 import '../settings/branches.css';
 
-type SavingsAccount = { id: string; accountNumber: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
+type SavingsAccount = { id: string; accountNumber: string; clientId: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
 
 export default function SavingsTransactionPage() {
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
@@ -33,11 +33,21 @@ export default function SavingsTransactionPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/access/savings-accounts', { credentials: 'include', signal: c.signal });
-      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
-      if (!res.ok) { setError('Could not load savings accounts.'); setLoading(false); return; }
-      const data = await res.json();
-      setAccounts(Array.isArray(data) ? data : (data.items ?? []));
+      const [savRes, clientRes] = await Promise.all([
+        fetch('/api/access/savings-accounts', { credentials: 'include', signal: c.signal }),
+        fetch('/api/clients', { credentials: 'include', signal: c.signal }),
+      ]);
+      if (savRes.status === 403 || clientRes.status === 403) { setForbidden(true); setLoading(false); return; }
+      if (!savRes.ok) { setError('Could not load savings accounts.'); setLoading(false); return; }
+      const savData = await savRes.json();
+      const clientData = clientRes.ok ? await clientRes.json() : [];
+      const clients = Array.isArray(clientData) ? clientData : (clientData.items ?? []);
+      const clientMap = new Map(clients.map((cl: { id: string; fullName: string }) => [cl.id, cl.fullName]));
+      const accounts = (Array.isArray(savData) ? savData : (savData.items ?? [])).map((a: { id: string; accountNumber: string; clientId: string; balanceMinorUnits: number; status: string; currency: string }) => ({
+        ...a,
+        memberName: clientMap.get(a.clientId) ?? a.clientId,
+      }));
+      setAccounts(accounts);
     } catch (e) {
       if ((e as Error)?.name !== 'AbortError') setError('Could not load savings accounts.');
     } finally { setLoading(false); }
