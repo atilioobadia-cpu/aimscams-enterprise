@@ -35,6 +35,11 @@ Environment: Windows dev (API 127.0.0.1:5042, Vite 127.0.0.1:5173, DB aimscams_e
 
 8. **Savings deposit dialog reset.** The deposit dialog closed without submitting; Teller history shows 0 transactions. Needs reproduction.
 
+## Findings (continued)
+9. **Client edit action is a no-op.** The row actions menu shows “Edit” but its `onSelect` handler is empty (`() => {}`), so clicking it does nothing. Client details cannot be edited from the list. Only “Next of kin” has an Edit button in the detail popup.
+   - Impact: Cannot test “Edit client → changes persist.”
+   - Next: Implement an edit dialog or wire Edit to the detail popup in edit mode.
+
 ## Pending
 - Fix disbursement concurrency error.
 - Complete savings deposit and verify balance/report.
