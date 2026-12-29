@@ -1213,11 +1213,6 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     if (postingTotals.debit !== postingTotals.credit) return 'Debit and credit totals must balance.';
     if (isLoanTransaction) {
       const transactionAmountMinorUnits = parseTshToMinorUnits(formValues.amount || '');
-      const deductedFeeAndChargeMinorUnits = type === 'Disburse Loan'
-        ? postingLines
-          .filter((line) => line.component === 'Management Fee' || line.component === 'Charges')
-          .reduce((total, line) => total + (parseMinorUnits(line.credit) ?? 0), 0)
-        : 0;
       if (postingTotals.debit !== (transactionAmountMinorUnits ?? 0)) {
         return 'Loan journal totals must match the transaction amount.';
       }

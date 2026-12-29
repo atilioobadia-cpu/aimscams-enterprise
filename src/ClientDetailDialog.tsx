@@ -436,6 +436,7 @@ function display(value: string | null | undefined): string {
 export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [client, setClient] = useState<ClientDetail | null>(null);
+  const [groupMembers, setGroupMembers] = useState<ClientDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
@@ -482,6 +483,14 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         if (controller.signal.aborted) return;
         setClient(data);
         setLoading(false);
+        if (data.clientType === 'GROUP') {
+          apiGet<ClientDetail[]>('/api/clients', controller.signal)
+            .then((all) => {
+              if (controller.signal.aborted) return;
+              setGroupMembers(all.filter((c) => c.groupId === clientId));
+            })
+            .catch(() => {});
+        }
         if (data.branchId) {
           apiGet<{ name?: string; branchName?: string }>(`/api/settings/branches/${data.branchId}`, controller.signal)
             .then((branch) => { if (!controller.signal.aborted) setBranchName(branch.name ?? branch.branchName ?? null); })
@@ -940,6 +949,29 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       { label: 'KYC status', value: client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus) },
                     ]} />
                   </div>
+                  {client.clientType === 'GROUP' && (
+                    <div className="client-detail-section">
+                      <h3>Group members ({groupMembers.length})</h3>
+                      {groupMembers.length === 0 ? (
+                        <p className="client-detail-empty">No members yet.</p>
+                      ) : (
+                        <table className="client-detail-table">
+                          <thead><tr><th>Member ID</th><th>Full name</th><th>Phone</th><th>Email</th><th>KYC status</th></tr></thead>
+                          <tbody>
+                            {groupMembers.map((member) => (
+                              <tr key={member.id}>
+                                <td>{member.memberNo || 'N/A'}</td>
+                                <td>{member.fullName}</td>
+                                <td>{member.phone || 'N/A'}</td>
+                                <td>{member.email || 'N/A'}</td>
+                                <td>{member.kycStatus || 'N/A'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  )}
                   <div className="client-detail-section">
                     <h3>Contact information</h3>
                     <RecordDetailFields fields={[
