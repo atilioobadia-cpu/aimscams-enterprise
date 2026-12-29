@@ -8,6 +8,7 @@ import { formatEnum } from './ui/enumLabels';
 import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
 import { ActionButton } from './ui/ActionButton';
 import ClientPreviewDialog from './ClientPreviewDialog';
+import ClientEditDialog from './ClientEditDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
@@ -46,6 +47,7 @@ export default function ClientsPreview() {
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [showPreview, setShowPreview] = useState(false);
+  const [editingClientId, setEditingClientId] = useState<string | null>(null);
   const [showGroupPreview, setShowGroupPreview] = useState(false);
   const [detailClientId, setDetailClientId] = useState<string | null>(null);
   const [columnMenuState, setColumnMenuState] = useState<'closed' | 'open' | 'closing'>('closed');
@@ -193,7 +195,7 @@ export default function ClientsPreview() {
                 {visibleRows.map((c) => {
                   const actions: RowAction[] = [
                     { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
-                    { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
+                    { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => setEditingClientId(c.id) },
                   ];
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
@@ -220,6 +222,7 @@ export default function ClientsPreview() {
         </div>
       </section>
       {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
+      {editingClientId && <ClientEditDialog clientId={editingClientId} onClose={() => { setEditingClientId(null); window.location.reload(); }} />}
       {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
       {detailClientId && <ClientDetailDialog clientId={detailClientId} onClose={() => setDetailClientId(null)} />}
     </>
