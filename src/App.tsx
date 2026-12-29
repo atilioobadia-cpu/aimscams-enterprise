@@ -371,7 +371,7 @@ function Redirect({ to }: { to: string }) {
   return <OperationProgressFallback />;
 }
 
-function AccessRoute() {
+function AccessRoute({ acceptingInvitation = false }: { acceptingInvitation?: boolean }) {
   const { status, refresh } = useAuth();
 
   if (status === 'loading') {
@@ -389,7 +389,7 @@ function AccessRoute() {
   if (status === 'authenticated') {
     return <Redirect to="/dashboard" />;
   }
-  return <StaffAccess />;
+  return <StaffAccess initialStep={acceptingInvitation ? 'invite' : 'login'} />;
 }
 
 function RequireSession({ children }: { children: ReactNode }) {
@@ -472,11 +472,11 @@ function AppRoutes() {
     );
   }
 
-  if (pathname === '/' || pathname === '/access') {
+  if (pathname === '/' || pathname === '/access' || pathname === '/accept-invitation') {
     return (
       <PageLoadErrorBoundary key={pathname}>
         <Suspense fallback={<OperationProgressFallback />}>
-          <AccessRoute />
+          <AccessRoute acceptingInvitation={pathname === '/accept-invitation'} />
         </Suspense>
       </PageLoadErrorBoundary>
     );

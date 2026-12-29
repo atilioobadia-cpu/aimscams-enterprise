@@ -9,6 +9,7 @@ using IEmailSender = Aimscams.Enterprise.Api.Messaging.IEmailSender;
 namespace Aimscams.Enterprise.Api.Access;
 
 public sealed record InviteUserResult(Guid UserId, Guid InvitationId);
+public sealed class InvitationEmailDeliveryException(string message, Exception innerException) : Exception(message, innerException);
 
 public sealed class UserInvitationService(
     UserManager<StaffUser> users,
@@ -131,7 +132,7 @@ public sealed class UserInvitationService(
 
         // Send invitation email.
         var subject = "CAMS account invitation";
-        var body = $"You have been invited to CAMS. Use the following token to set your password:\n\n{token}\n\nThis invitation expires in 7 days.";
+        var body = $"You have been invited to AIMSCAMS. Open the AIMSCAMS sign-in page, choose Accept invitation, and enter this token to create your password:\n\n{token}\n\nThen sign in using this email address and your new password. This invitation expires in 7 days.";
         try
         {
             await mailer.SendAsync(email, subject, body, cancellationToken);
@@ -142,9 +143,52 @@ public sealed class UserInvitationService(
                 "Invitation email was not accepted by SMTP. Flow invitation; correlation {CorrelationId}; category {Category}.",
                 Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N"),
                 EmailRuntimeConfiguration.FailureCategory(error));
+            throw new InvitationEmailDeliveryException("Invitation email was not accepted by the mail server.", error);
         }
 
         return new InviteUserResult(user.Id, invitation.Id);
+    }
+
+    public async Task ResendAsync(Guid institutionId, Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(
+            candidate => candidate.Id == userId && candidate.InstitutionId == institutionId,
+            cancellationToken);
+        if (user is null) throw new KeyNotFoundException("User not found.");
+        if (user.IsDisabled) throw new InvalidOperationException("Invitation cannot be sent to an inactive user.");
+        if (user.EmailConfirmed) throw new InvalidOperationException("This user has already accepted their invitation.");
+
+        var now = clock.GetUtcNow();
+        var pendingInvitations = await db.UserInvitations
+            .Where(invitation => invitation.UserId == userId && invitation.ConsumedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var pendingInvitation in pendingInvitations)
+        {
+            pendingInvitation.Revoke(now);
+        }
+
+        var (invitation, token) = UserInvitation.Create(user.Id, now);
+        db.UserInvitations.Add(invitation);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var subject = "CAMS account invitation";
+        var body = $"You have been invited to AIMSCAMS. Open the AIMSCAMS sign-in page, choose Accept invitation, and enter this token to create your password:\n\n{token}\n\nThen sign in using this email address and your new password. This invitation expires in 7 days.";
+        try
+        {
+            await mailer.SendAsync(user.Email!, subject, body, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(
+                "Invitation resend was not accepted by SMTP. Flow invitation; correlation {CorrelationId}; category {Category}.",
+                Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N"),
+                EmailRuntimeConfiguration.FailureCategory(error));
+            throw new InvitationEmailDeliveryException("Invitation email was not accepted by the mail server.", error);
+        }
     }
 
     public async Task<bool> AcceptAsync(string token, string newPassword, CancellationToken cancellationToken)

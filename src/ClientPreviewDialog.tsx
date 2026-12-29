@@ -126,7 +126,12 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   function goToNextStep() {
     const missing = step === 0
       ? (!policyId ? 'Policy' : !joiningDate ? 'Date of joining' : !branch ? 'Branch name' : '')
-      : step === 1 && !fullName.trim() ? 'Full name' : '';
+      : step === 1 && !fullName.trim() ? 'Full name'
+      : step === 2 && !profile.phone.trim() ? 'Mobile number'
+      : step === 3 && (!profile.nationalIdNumber.trim() || !profile.taxNumber.trim()) ? 'National ID number and Tax number'
+      : step === 4 && !(profile.houseNumber.trim() || profile.addressLine1.trim() || profile.areaWard.trim() || profile.districtCity.trim() || profile.regionState.trim() || profile.country.trim() || profile.pincodeZip.trim()) ? 'At least one residence field'
+      : step === 5 && !(profile.companyName.trim() || profile.contractType.trim() || profile.monthlyIncome.trim()) ? 'At least one employment field'
+      : '';
     if (missing) {
       setStepError(`${missing} is required before continuing.`);
       return;
@@ -146,7 +151,12 @@ export default function ClientPreviewDialog({ onClose }: Props) {
     value: option.id,
     label: option.email ? `${option.name} (${option.email})` : option.name,
   }));
-  const requiredFieldsComplete = Boolean(policyId && joiningDate && branch && fullName.trim());
+  const requiredFieldsComplete = Boolean(
+    policyId && joiningDate && branch && fullName.trim() && profile.phone.trim() &&
+    profile.nationalIdNumber.trim() && profile.taxNumber.trim() &&
+    (profile.houseNumber.trim() || profile.addressLine1.trim() || profile.areaWard.trim() || profile.districtCity.trim() || profile.regionState.trim() || profile.country.trim() || profile.pincodeZip.trim()) &&
+    (profile.companyName.trim() || profile.contractType.trim() || profile.monthlyIncome.trim())
+  );
   const canCreate = requiredFieldsComplete && !registrationOptions.loading && !registrationOptions.error && !saving;
 
   useEffect(() => {

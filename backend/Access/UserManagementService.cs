@@ -10,6 +10,7 @@ public sealed record UserManagementView(
     string? CountryCode,
     string? PhoneNumber,
     bool IsActive,
+    bool EmailConfirmed,
     IReadOnlyList<string> RoleNames);
 
 public sealed class UserManagementService(
@@ -35,6 +36,7 @@ public sealed class UserManagementService(
                 user.CountryCode,
                 user.PhoneNumber,
                 !user.IsDisabled,
+                user.EmailConfirmed,
                 userRoles.ToList()));
         }
         return result;

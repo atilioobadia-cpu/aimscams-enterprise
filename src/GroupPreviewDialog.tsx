@@ -128,17 +128,17 @@ export default function GroupPreviewDialog({ onClose }: Props) {
           <legend>Membership details</legend>
           <FormPopupSelect label="Policy *" value={policyId} disabled={registrationOptions.loading || policyOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading policies…' : policyOptions.length ? 'Select a policy' : 'No approved policies' }, ...policyOptions]} onChange={setPolicyId} />
           <FormPopupSelect label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
-          <FormPopupSelect label="Relationship manager" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
+          <ClientFormField label="Relationship manager" value={profile.relationshipManager} onChange={(relationshipManager) => setProfile((current) => ({ ...current, relationshipManager }))} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 1}>
           <legend>Group details</legend>
           <ClientFormField label="Group name *" value={groupName} onChange={setGroupName} />
-          <FormPopupSelect label="Group type" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
+          <ClientFormField label="Group type" value={profile.groupType} onChange={(groupType) => setProfile((current) => ({ ...current, groupType }))} />
         </fieldset>
         <fieldset className="client-preview-fields" hidden={step !== 2}>
           <legend>Meeting schedule</legend>
           <label className="client-preview-field" htmlFor="group-meeting-date"><span className="client-preview-field-label">Meeting date</span><DatePicker id="group-meeting-date" ariaLabel="Meeting date" monthYearSelection value={profile.meetingDate} onChange={(value) => setProfile((current) => ({ ...current, meetingDate: value }))} /></label>
-          <FormPopupSelect label="Frequency" value="" disabled options={[{ value: '', label: 'Options unavailable' }]} onChange={() => {}} />
+          <FormPopupSelect label="Frequency" value={profile.frequency} options={[{ value: '', label: 'Select frequency' }, { value: 'Weekly', label: 'Weekly' }, { value: 'Bi-weekly', label: 'Bi-weekly' }, { value: 'Monthly', label: 'Monthly' }]} onChange={(frequency) => setProfile((current) => ({ ...current, frequency }))} />
           <ClientFormField label="Weekday" value={profile.weekday} onChange={(value) => setProfile((current) => ({ ...current, weekday: value }))} />
         </fieldset>
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}

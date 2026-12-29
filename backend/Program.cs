@@ -2232,10 +2232,16 @@ app.MapGet("/api/settings/users", async (HttpContext context, UserManagementServ
 
 
 
-app.MapPost("/api/settings/users/invite", async (HttpContext context, [FromBody] CreateUserInput input, [FromServices] UserInvitationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/settings/users/invite", async (HttpContext context, [FromBody] CreateUserInput input, [FromServices] UserInvitationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, [FromServices] IConfiguration configuration, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.create", cancellationToken);
     if (user is null) return Results.Forbid();
+    var emailSettings = EmailRuntimeConfiguration.Inspect(configuration).Settings.Take(5).ToArray();
+    if (emailSettings.Length != 5 || emailSettings.Any(setting => !setting.Valid))
+    {
+        return Results.Problem("Invitation email is not configured. Check the mail delivery settings and try again.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
     try
     {
         var result = await service.InviteAsync(user.InstitutionId, input, cancellationToken);
@@ -2248,6 +2254,11 @@ app.MapPost("/api/settings/users/invite", async (HttpContext context, [FromBody]
     catch (InvalidOperationException error)
     {
         return Results.Conflict(new { error = error.Message });
+    }
+    catch (InvitationEmailDeliveryException)
+    {
+        return Results.Problem("Invitation email was not accepted by the mail server. Check the mail settings and try again.",
+            statusCode: StatusCodes.Status502BadGateway);
     }
 }).RequireAuthorization();
 
@@ -3059,6 +3070,36 @@ app.MapGet("/api/access/loan-accounts/{id:guid}/audit-events", async (HttpContex
         e.CorrelationId
     });
     return Results.Ok(result);
+}).RequireAuthorization();
+
+app.MapPost("/api/settings/users/{id:guid}/resend-invitation", async (HttpContext context, Guid id, [FromServices] UserInvitationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, [FromServices] IConfiguration configuration, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var emailSettings = EmailRuntimeConfiguration.Inspect(configuration).Settings.Take(5).ToArray();
+    if (emailSettings.Length != 5 || emailSettings.Any(setting => !setting.Valid))
+    {
+        return Results.Problem("Invitation email is not configured. Check the mail delivery settings and try again.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    try
+    {
+        await service.ResendAsync(user.InstitutionId, id, cancellationToken);
+        return Results.NoContent();
+    }
+    catch (KeyNotFoundException error)
+    {
+        return Results.NotFound(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+    catch (InvitationEmailDeliveryException)
+    {
+        return Results.Problem("Invitation email was not accepted by the mail server. Check the mail settings and try again.",
+            statusCode: StatusCodes.Status502BadGateway);
+    }
 }).RequireAuthorization();
 
 app.MapPost("/api/access/loan-accounts/{id:guid}/charges", async (HttpContext context, Guid id, [FromBody] LoanAccountCharge input, UserManager<StaffUser> users, RoleGrantReader grants, EnterpriseDbContext db, CancellationToken cancellationToken) =>

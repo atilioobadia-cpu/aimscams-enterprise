@@ -23,6 +23,7 @@ type UserView = {
   countryCode: string | null;
   phoneNumber: string | null;
   isActive: boolean;
+  emailConfirmed: boolean;
   roleNames: string[];
 };
 
@@ -268,6 +269,8 @@ export default function UserManagementPage() {
                 ? 'You do not have permission to update users.'
                 : res.status === 400
                   ? 'Check the required user and teller settings, then try again.'
+                  : res.status === 503
+                    ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
                   : 'Failed to save user.';
         throw new Error(message);
       }
@@ -279,6 +282,32 @@ export default function UserManagementPage() {
       show(err instanceof Error ? err.message : 'Failed to save user.', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resendInvitation(user: UserView) {
+    try {
+      const response = await fetch(`/api/settings/users/${user.id}/resend-invitation`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: await csrfHeaders(),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        const message = typeof body?.detail === 'string'
+          ? body.detail
+          : typeof body?.error === 'string'
+            ? body.error
+            : response.status === 403
+              ? 'You do not have permission to resend invitations.'
+              : response.status === 503
+                ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
+                : 'Could not resend the invitation.';
+        throw new Error(message);
+      }
+      show('Invitation email accepted by the mail server. Mailbox delivery is not confirmed.', 'success');
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Could not resend the invitation.', 'error');
     }
   }
 
@@ -362,7 +391,11 @@ export default function UserManagementPage() {
                             ariaLabel: `Edit user ${u.email}`,
                             label: 'Edit',
                             onSelect: () => { void openEdit(u.id); },
-                          }]}
+                          }, ...(!u.emailConfirmed ? [{
+                            ariaLabel: `Resend invitation to ${u.email}`,
+                            label: 'Resend invitation',
+                            onSelect: () => { void resendInvitation(u); },
+                          }] : [])]}
                         />
                       </span>
                     </td>}
