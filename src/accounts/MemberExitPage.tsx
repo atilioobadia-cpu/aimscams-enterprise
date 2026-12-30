@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { csrfHeaders } from '../api/csrf';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -53,10 +54,11 @@ export default function MemberExitPage() {
       const url = action === 'exit' ? `/api/clients/${selected}/exit`
         : action === 'suspend' ? `/api/clients/${selected}/suspend`
         : `/api/clients/${selected}/reactivate`;
+      const headers = { 'Content-Type': 'application/json', ...(await csrfHeaders()) };
       const res = await fetch(url, {
         method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: action === 'reactivate' ? undefined : JSON.stringify(reason),
+        headers,
+        body: action === 'reactivate' ? undefined : JSON.stringify(String(reason ?? '')),
       });
       if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Operation failed.', 'error'); return; }
       show(`Member ${action}d successfully.`, 'success');

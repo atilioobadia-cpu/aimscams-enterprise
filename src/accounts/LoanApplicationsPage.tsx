@@ -163,7 +163,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [nomineeIdNumber, setNomineeIdNumber] = useState('');
   const [nomineePercentage, setNomineePercentage] = useState('');
 
-  const [paymentDestination, setPaymentDestination] = useState('CASH');
+  const [paymentDestination, setPaymentDestination] = useState('');
   const [bankName, setBankName] = useState('');
   const [bankAccountName, setBankAccountName] = useState('');
   const [bankAccountNumber, setBankAccountNumber] = useState('');
@@ -173,6 +173,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
 
   const [remarks, setRemarks] = useState('');
   const [installmentStartDate, setInstallmentStartDate] = useState('');
+  const [reviewConfirmed, setReviewConfirmed] = useState(false);
 
   // Guaranteed by members
   const [guarantorMemberName, setGuarantorMemberName] = useState('');
@@ -489,14 +490,53 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     if (editId) navigate('/account/loan-application');
   }
 
+  function getStepValidationError(stepIndex: number): string | null {
+    if (stepIndex === 0) {
+      if (formOptionsLoading || formOptionsError) return 'Wait for the client and product choices to finish loading.';
+      if (!clientId || !productId) return 'Select both a client and a loan product before continuing.';
+      if (!(Number(principalAmount) > 0)) return 'Enter a principal amount greater than zero.';
+      if (!(Number(tenure) > 0) || !tenurePeriod) return 'Enter a tenure and select its period.';
+      if (!(Number(interestRate) > 0) || !interestRatePeriod || !calcMethod) return 'Complete the interest terms before continuing.';
+      if (!installmentStartDate) return 'Select an installment start date before continuing.';
+    }
+    if (stepIndex === 1) {
+      if (!purpose.trim()) return 'Enter the loan purpose before continuing.';
+      if (!economicSector) return 'Select an economic sector before continuing.';
+    }
+    if (stepIndex === 2) {
+      if (!nomineeName.trim()) return 'Enter the next-of-kin full name before continuing.';
+      if (!nomineeGender) return 'Select the next-of-kin gender before continuing.';
+      if (!nomineeRelation) return 'Select the relationship to the member before continuing.';
+      if (!nomineeDateOfBirth) return 'Select the next-of-kin date of birth before continuing.';
+    }
+    if (stepIndex === 3 && new Set(guarantors.map((guarantor) => guarantor.clientId)).size < 2) {
+      return 'Add at least two different member guarantors before continuing.';
+    }
+    if (stepIndex === 4 && (!collateralOther || (collaterals.length === 0 && !collateralId))) {
+      return 'Add and save at least one collateral before continuing.';
+    }
+    if (stepIndex === 5) {
+      if (!paymentDestination) return 'Choose a payment destination before continuing.';
+      if (paymentDestination === 'BANK') {
+        if (!bankName || !bankAccountName.trim() || !bankAccountNumber.trim()) return 'Complete the bank, account name and account number.';
+        if (!savedBankDestination || savedBankDestination.bankName !== bankName || savedBankDestination.accountName !== bankAccountName || savedBankDestination.accountNumber !== bankAccountNumber) {
+          return 'Save the bank destination before continuing.';
+        }
+      }
+      if (paymentDestination === 'MNO' && (!mnoProvider || !mnoWalletNumber.trim())) {
+        return 'Select a mobile money provider and enter the wallet number.';
+      }
+    }
+    if (stepIndex === 6 && loanDocuments.length === 0) return 'Upload and save at least one loan document before continuing.';
+    if (stepIndex === 7 && !reviewConfirmed) return 'Review the application and confirm it before saving.';
+    return null;
+  }
+
   function advanceStep() {
     setFormError(null);
-    if (step === 0 && (!clientId || !productId)) {
-      setFormError('Select both a client and a loan product before continuing.');
-      return;
-    }
-    if (step === 0 && (formOptionsLoading || formOptionsError)) {
-      setFormError('Wait for the client and product choices to finish loading.');
+    const validationError = getStepValidationError(step);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
     const activeStep = dialogRef.current?.querySelectorAll<HTMLFieldSetElement>('fieldset')[step];
@@ -506,18 +546,6 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     if (invalidField) {
       invalidField.focus();
       invalidField.reportValidity();
-      return;
-    }
-    if (step === 3 && guarantors.length < 2) {
-      setFormError('Add at least 2 guarantors before continuing.');
-      return;
-    }
-    if (step === 4 && collateralOther && collaterals.length === 0 && !collateralId) {
-      setFormError('Save at least one collateral before continuing.');
-      return;
-    }
-    if (step === 6 && loanDocuments.length === 0) {
-      setFormError('Upload at least one loan document before continuing.');
       return;
     }
     setTimeout(() => setStep((current) => Math.min(current + 1, sections.length - 1)), 0);
@@ -674,11 +702,15 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   }
 
   function addWizardDocument() {
+    if (!loanDocType) {
+      show('Choose a document type first.', 'error');
+      return;
+    }
     if (!documentFile) {
       show('Choose a document file first.', 'error');
       return;
     }
-    const documentType = loanDocType || 'Document';
+    const documentType = loanDocType;
     if (editId) {
       void uploadWizardDocument(documentFile, documentType);
     } else {
@@ -775,6 +807,12 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   }
 
   async function handleSubmit() {
+    const incompleteStep = sections.findIndex((_, index) => getStepValidationError(index) !== null);
+    if (incompleteStep >= 0) {
+      setStep(incompleteStep);
+      setFormError(getStepValidationError(incompleteStep));
+      return;
+    }
     const ok = await notify.confirm({
       title: editId ? 'Update this loan application?' : 'Submit this loan application?',
       message: `Loan application for ${memberName || 'this member'}, TZS ${Number(principalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, ${productName || 'loan product'}.${editId ? '' : ' It will be sent for review.'}`,
@@ -863,7 +901,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setCalcMethod('REDUCING_BALANCE_EQUAL_INSTALLMENT'); setGracePeriod('0'); setInterestOnGrace('False');
     setDebtCapacity(''); setInsiderRelationship('None'); setEconomicSector(''); setSubEconomicSector(''); setSubSubEconomicSector(''); setDescription(''); setPurpose('');
     setNomineeName(''); setNomineeGender(''); setNomineePhone(''); setNomineeEmail(''); setNomineeDateOfBirth(''); setNomineeRelation(''); setNomineeIdNumber(''); setNomineePercentage('');
-    setPaymentDestination('CASH'); setBankName(''); setBankAccountName(''); setBankAccountNumber(''); setSavedBankDestination(null);
+    setPaymentDestination(''); setBankName(''); setBankAccountName(''); setBankAccountNumber(''); setSavedBankDestination(null);
     setMnoProvider(''); setMnoWalletNumber(''); setRemarks(''); setInstallmentStartDate('');
     setGuarantorMemberName(''); setGuarantorGuaranteeType('Percentage'); setGuarantorValue(''); setGuarantors([]); setAddingGuarantorType(null); setGuarantors([]); setAddingGuarantorType(null);
     setCollateralOther(false); setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralId(''); setCollateralDocumentFileName(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey(0); setCollaterals([]);
@@ -872,6 +910,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setDocumentFile(null);
     setDocumentInputKey(0);
     setDocumentBusy(false);
+    setReviewConfirmed(false);
     setFormError(null);
     setStep(0);
   }
@@ -932,6 +971,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
         <div>
           <h1>Loan applications</h1>
         </div>
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openApplicationForm}>New application</ActionButton>
       </div>
       <section className="shell-panel" aria-label="Loan applications">
         <div className="loan-applications-toolbar">
@@ -952,16 +992,13 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               );
             })}
           </div>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openApplicationForm}>
-            New application
-          </ActionButton>
         </div>
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" name="search-loan-applications" aria-label="Search loan applications" value={search} placeholder="Search applications" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-loan-applications" aria-label="Search loan applications" value={search} placeholder="Search" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect
@@ -1129,14 +1166,14 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     {i < step ? <CheckCircle2 size={14} aria-hidden="true" /> : (() => { const Icon = sectionIcons[i]; return <Icon size={14} aria-hidden="true" />; })()}
                   </div>
                   <div style={{ marginTop: '4px', fontSize: '11px', textAlign: 'center', fontWeight: i === step ? 700 : 420, color: i === step ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
-                    {s}
+                    {s} <span className="required-marker" aria-hidden="true">*</span>
                   </div>
                 </div>
               ))}
             </div>
             <form id="loan-application-form" onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }}>
               <fieldset className="loan-application-fields" hidden={step !== 0}>
-                <legend>Application details</legend>
+                <legend>Application details <span className="required-marker" aria-hidden="true">*</span></legend>
                 <div className="loan-application-field"><span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect
                     ariaLabel="Client or member"
@@ -1180,7 +1217,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TZS {selectedProduct.minimumLoanAmount.toLocaleString()}-{selectedProduct.maximumLoanAmount.toLocaleString()} | {selectedProduct.tenureMin}-{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLowerCase()}</p>}
                 <label><span className="required-label-text">Principal Amount (TZS) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
                 <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
-                <div className="loan-application-field"><span>Tenure period</span>
+                <div className="loan-application-field"><span>Tenure period <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} disabled={!selectedProduct} />
                 </div>
                 <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} readOnly={Boolean(selectedProduct)} required /></label>
@@ -1191,7 +1228,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                   <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled={true} />
                 </div>
                 <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} readOnly={Boolean(selectedProduct)} /></label>
-                <div className="loan-application-field"><span>Installment start date</span>
+                <div className="loan-application-field"><span>Installment start date <span className="required-marker" aria-hidden="true">*</span></span>
                   <DatePicker value={installmentStartDate} onChange={setInstallmentStartDate} ariaLabel="Installment start date" placeholder="Select a date" />
                 </div>
                 <div className="loan-application-field"><span>Interest on grace period</span>
@@ -1240,12 +1277,12 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 1}>
-                <legend>Additional details</legend>
+                <legend>Additional details <span className="required-marker" aria-hidden="true">*</span></legend>
                 <label><span>Debt Capacity (TZS)</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
                 <div className="loan-application-field"><span>Insider Relationship</span>
                   <PopupSelect ariaLabel="Insider relationship" value={insiderRelationship} options={INSIDER_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setInsiderRelationship} />
                 </div>
-                <div className="loan-application-field"><span>Economic Sector</span>
+                <div className="loan-application-field"><span>Economic Sector <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect ariaLabel="Economic sector" value={economicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={(v) => { setEconomicSector(v); setSubEconomicSector(v); setSubSubEconomicSector(''); }} />
                 </div>
                 <div className="loan-application-field"><span>Sub-Economic Sector</span>
@@ -1255,11 +1292,11 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                   <PopupSelect ariaLabel="Sub-sub economic sector" value={subSubEconomicSector} options={[{ value: '', label: 'None' }]} onChange={setSubSubEconomicSector} disabled={!subEconomicSector} />
                 </div>
                 <label><span>Description</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-                <label><span>Purpose</span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} /></label>
+                <label><span>Purpose <span className="required-marker" aria-hidden="true">*</span></span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} required /></label>
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 2}>
-                <legend>Next of kin</legend>
+                <legend>Next of kin <span className="required-marker" aria-hidden="true">*</span></legend>
                 <label><span>Full Name <span className="required-marker" aria-hidden="true">*</span></span><input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} required /></label>
                 <div className="loan-application-field"><span>Gender <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect ariaLabel="Gender" value={nomineeGender} options={[{ value: 'Male', label: 'Male' }, { value: 'Female', label: 'Female' }, { value: 'Other', label: 'Other' }]} onChange={setNomineeGender} />
@@ -1277,7 +1314,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 3}>
-                <legend>Guaranteed by members</legend>
+                <legend>Guaranteed by members <span className="required-marker" aria-hidden="true">*</span></legend>
                 {(['Savings', 'Shares'] as const).map((accountType) => {
                   const typeGuarantors = guarantors.filter((g) => g.accountType === accountType);
                   return (
@@ -1327,12 +1364,12 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     </div>
                   );
                 })}
-                {guarantors.length < 2 && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Minimum 2 guarantor(s) required.</p>}
+                {new Set(guarantors.map((guarantor) => guarantor.clientId)).size < 2 && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Minimum 2 different member guarantors required.</p>}
               </fieldset>
 
                             <fieldset className="loan-application-fields" hidden={step !== 4}>
-                <legend>Collaterals</legend>
-                <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} /> Others (mandatory to fill if checked)</span></label>
+                <legend>Collaterals <span className="required-marker" aria-hidden="true">*</span></legend>
+                <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} /> Add collateral details</span></label>
                 {collateralOther && (
                   <>
                     <label><span>Asset Name <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralAssetName} onChange={(e) => setCollateralAssetName(e.target.value)} /></label>
@@ -1353,7 +1390,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     {collateralDocumentFile && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Selected: {collateralDocumentFile.name}</p>}
                     <div style={{ gridColumn: '1 / -1', marginTop: 'var(--space-2)' }}>
                       <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
-                        if (!collateralAssetName || !collateralAssetType) { show('Fill asset name and type.', 'error'); return; }
+                        if (!collateralAssetName.trim() || !collateralAssetType.trim() || !collateralValuation.trim() || !collateralBlockAmount.trim() || !collateralComment.trim()) {
+                          show('Complete the collateral name, type, valuation, block amount and comment.', 'error');
+                          return;
+                        }
                         setCollaterals((prev) => [...prev, {
                           assetName: collateralAssetName,
                           type: collateralAssetType,
@@ -1405,12 +1445,13 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 5}>
-                <legend>Payment destination</legend>
-                <div className="loan-application-field"><span>Destination</span>
+                <legend>Payment destination <span className="required-marker" aria-hidden="true">*</span></legend>
+                <div className="loan-application-field"><span>Destination <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect
                     ariaLabel="Payment destination"
                     value={paymentDestination}
                     options={[
+                      { value: '', label: 'Select a destination' },
                       { value: 'CASH', label: 'Cash at branch' },
                       { value: 'BANK', label: 'Bank transfer' },
                       { value: 'MNO', label: 'Mobile money' },
@@ -1423,8 +1464,8 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     <div className="loan-application-field"><span>Bank <span className="required-marker" aria-hidden="true">*</span></span>
                       <PopupSelect ariaLabel="Bank" value={bankName} options={bankNames.map((b) => ({ value: b, label: b }))} onChange={setBankName} />
                     </div>
-                    <label><span>Account Name</span><input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} /></label>
-                    <label><span>Account Number</span><input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} /></label>
+                    <label><span>Account Name <span className="required-marker" aria-hidden="true">*</span></span><input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} required /></label>
+                    <label><span>Account Number <span className="required-marker" aria-hidden="true">*</span></span><input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} required /></label>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <ActionButton type="button" icon={<Save />} className="button-secondary" onClick={() => { if (bankName && bankAccountName && bankAccountNumber) setSavedBankDestination({ bankName, accountName: bankAccountName, accountNumber: bankAccountNumber }); else show('Enter bank, account name and account number first.', 'error'); }} disabled={!bankName || !bankAccountName || !bankAccountNumber}>
                         Save
@@ -1453,17 +1494,17 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     <div className="loan-application-field"><span>MNO <span className="required-marker" aria-hidden="true">*</span></span>
                       <PopupSelect ariaLabel="MNO provider" value={mnoProvider} options={MNO_PROVIDERS.map((v) => ({ value: v, label: v }))} onChange={setMnoProvider} />
                     </div>
-                    <label><span>Wallet Number</span><input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} /></label>
+                    <label><span>Wallet Number <span className="required-marker" aria-hidden="true">*</span></span><input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} required /></label>
                   </>
                 )}
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 6}>
-                <legend>Loan documents</legend>
-                <div className="loan-application-field"><span>Document Type</span>
+                <legend>Loan documents <span className="required-marker" aria-hidden="true">*</span></legend>
+                <div className="loan-application-field"><span>Document Type <span className="required-marker" aria-hidden="true">*</span></span>
                   <PopupSelect ariaLabel="Document type" value={loanDocType} options={[{ value: 'Affidavit', label: 'Affidavit' }, { value: 'Bank Statement', label: 'Bank Statement' }, { value: 'National ID', label: 'National ID' }, { value: 'Nida Id', label: 'Nida Id' }, { value: 'Passport', label: 'Passport' }, { value: 'Others', label: 'Others' }]} onChange={setLoanDocType} />
                 </div>
-                <label><span>Document file</span><input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} /></label>
+                <label><span>Document file <span className="required-marker" aria-hidden="true">*</span></span><input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} /></label>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <ActionButton type="button" icon={<Save />} className="button-secondary" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>
                     {documentBusy ? 'Uploading…' : 'Save'}
@@ -1504,7 +1545,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               </fieldset>
 
               <fieldset className="loan-application-fields" hidden={step !== 7}>
-                <legend>Review and notes</legend>
+                <legend>Review and notes <span className="required-marker" aria-hidden="true">*</span></legend>
                 {Number(principalAmount) > 0 && Number(tenure) > 0 && (
                   <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
                     <h4>Loan summary</h4>
@@ -1520,6 +1561,9 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                   </div>
                 )}
                 <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
+                <label style={{ gridColumn: '1 / -1' }}>
+                  <span><input type="checkbox" checked={reviewConfirmed} onChange={(event) => setReviewConfirmed(event.target.checked)} aria-required="true" /> I reviewed the application details and confirm this draft is complete.</span>
+                </label>
               </fieldset>
 
               {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}

@@ -109,6 +109,10 @@
   font-size: var(--font-size-base);
 }
 
+.access-field input[readonly] {
+  background: var(--color-surface-3);
+  cursor: text;
+}
 .access-field input::placeholder {
   color: var(--color-text-dim);
   opacity: 1;

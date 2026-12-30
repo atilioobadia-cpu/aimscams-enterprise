@@ -5,7 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useRouter } from '../routing/router';
@@ -32,6 +32,8 @@ type FinancialPositionView = {
   equityLines: FinancialPositionLine[];
   totalEquityCurrentMinorUnits: number;
   totalEquityPriorMinorUnits: number;
+  unclosedEarningsCurrentMinorUnits: number;
+  unclosedEarningsPriorMinorUnits: number;
   totalLiabilitiesAndEquityCurrentMinorUnits: number;
   totalLiabilitiesAndEquityPriorMinorUnits: number;
 };
@@ -55,11 +57,13 @@ function money(minorUnits: number): string {
 }
 
 function assetAmount(minorUnits: number): string {
+  if (!Number.isFinite(minorUnits)) return '—';
   if (minorUnits === 0) return '-';
   return `${minorUnits >= 0 ? 'Dr' : 'Cr'} ${money(minorUnits)}`;
 }
 
 function liabilityAmount(minorUnits: number): string {
+  if (!Number.isFinite(minorUnits)) return '—';
   if (minorUnits === 0) return '-';
   return `${minorUnits >= 0 ? 'Cr' : 'Dr'} ${money(minorUnits)}`;
 }
@@ -161,7 +165,7 @@ export default function FinancialPositionPage() {
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading report-actions-heading">
         <div>
           <h1>Financial Position</h1>
           <p className="report-period-label">{statement ? `THE STATEMENT OF FINANCIAL POSITION AS AT ${longDate(statement.asAtDate)}` : 'Financial Position'}</p>
@@ -185,7 +189,7 @@ export default function FinancialPositionPage() {
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
           </div>
         </div>
-        <Modal title="Date Range" open={filterOpen} onClose={() => setFilterOpen(false)} className="report-filter-dialog" footer={
+        <DialogShell title="Date Range" open={filterOpen} onClose={() => setFilterOpen(false)} className="report-filter-dialog" footer={
           <>
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setDraftCondition('on'); setDraftDate(TODAY); setDraftEnd(''); }} disabled={false}>Clear</ActionButton>
             <ActionButton type="button" icon={<SlidersHorizontal />} className="button-primary" onClick={applyFilter}>Apply</ActionButton>
@@ -196,7 +200,7 @@ export default function FinancialPositionPage() {
             <div className="report-filter-field"><span>Value</span><DatePicker ariaLabel="Filter date" value={draftDate} onChange={setDraftDate} placeholder="Select date" /></div>
             {draftCondition === 'between' && <div className="report-filter-field"><span>To</span><DatePicker ariaLabel="Filter end date" value={draftEnd} onChange={setDraftEnd} placeholder="Select end date" /></div>}
           </div>
-        </Modal>
+        </DialogShell>
         {loading ? <LoadingState label="Loading financial position" />
           : forbidden ? <ForbiddenState />
             : error ? <ErrorState message={error} onRetry={() => setApplied({ ...applied })} />
@@ -272,6 +276,7 @@ export default function FinancialPositionPage() {
                           <td className="report-number-column">{liabilityAmount(line.currentMinorUnits)}</td>
                           <td className="report-number-column">{liabilityAmount(line.priorMinorUnits)}</td>
                         </tr>)}
+                        <tr><td>Unclosed earnings</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.unclosedEarningsCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.unclosedEarningsPriorMinorUnits)}</td></tr>
                         <tr className="report-totals-row"><td>Total Equity</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.totalEquityCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.totalEquityPriorMinorUnits)}</td></tr>
                         <tr className="report-totals-row"><td>Total Liabilities &amp; Equity</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.totalLiabilitiesAndEquityCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.totalLiabilitiesAndEquityPriorMinorUnits)}</td></tr>
                       </tbody>

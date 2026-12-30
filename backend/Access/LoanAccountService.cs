@@ -192,12 +192,59 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
     {
         var loans = await db.LoanAccounts
             .AsNoTracking()
+            .Include(l => l.Charges)
             .Where(l => l.InstitutionId == institutionId)
             .OrderBy(l => l.AccountNumber)
             .ToListAsync(cancellationToken);
+        var eligibleProductIds = loans
+            .Where(IsUndisbursedAccount)
+            .Select(loan => loan.ProductId)
+            .Distinct()
+            .ToList();
+        if (eligibleProductIds.Count > 0)
+        {
+            var configuredCharges = await db.LoanProductCharges.AsNoTracking()
+                .Where(charge => eligibleProductIds.Contains(charge.LoanProductId))
+                .ToListAsync(cancellationToken);
+            foreach (var loan in loans)
+                ApplyMissingProductChargesToUndisbursedAccount(loan, configuredCharges.Where(charge => charge.LoanProductId == loan.ProductId));
+        }
         await ApplyCurrentDelinquencyAsync(institutionId, loans, cancellationToken);
         return loans;
     }
+
+    public static bool ApplyMissingProductChargesToUndisbursedAccount(
+        LoanAccount account, IEnumerable<LoanProductCharge> configuredCharges)
+    {
+        if (!IsUndisbursedAccount(account)) return false;
+        var existingChargeNames = account.Charges
+            .Select(charge => charge.ChargeName.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var changed = false;
+        foreach (var charge in configuredCharges)
+        {
+            if (!existingChargeNames.Add(charge.ChargeName.Trim())) continue;
+            account.Charges.Add(new LoanAccountCharge
+            {
+                Id = Guid.NewGuid(),
+                LoanAccountId = account.Id,
+                PaymentMode = charge.PaymentMode,
+                PaymentUponLoanRepayment = charge.PaymentUponLoanRepayment,
+                ChargeName = charge.ChargeName,
+                ChargeFeeType = charge.ChargeFeeType,
+                Component = charge.Component,
+                Value = charge.Value,
+                IncomeLedgerId = charge.IncomeLedgerId
+            });
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static bool IsUndisbursedAccount(LoanAccount account) =>
+        account.DisbursedPrincipalMinorUnits == 0 &&
+        (string.Equals(account.Status, "NEW", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(account.Status, "APPROVED", StringComparison.OrdinalIgnoreCase));
 
     public async Task<LoanAccount?> GetByIdAsync(Guid institutionId, Guid id, CancellationToken cancellationToken)
     {

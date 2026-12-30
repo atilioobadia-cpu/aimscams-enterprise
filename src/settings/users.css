@@ -136,6 +136,7 @@
 .user-editor fieldset:focus-within { background: transparent; }
 
 .user-editor legend {
+  grid-column: 1 / -1;
   padding: 0 0 var(--space-2);
   color: var(--color-text);
   font-weight: 500;
@@ -145,8 +146,8 @@
 
 .user-details {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1) var(--space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 .user-details > label,
@@ -162,26 +163,27 @@
 .user-editor .user-details > label:not(:has(input[type="checkbox"])),
 .user-editor .user-details > .user-field {
   display: grid;
-  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
-  align-content: stretch;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  border: 0;
 }
 .user-editor .user-details > label:not(:has(input[type="checkbox"])) > span:first-child,
 .user-editor .user-details > .user-field > label {
-  display: flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
+  display: block;
+  padding: 0;
+  background: transparent !important;
   color: var(--color-text-muted);
   font-weight: 500;
 }
 .user-editor .user-details > label:not(:has(input[type="checkbox"])) > input,
 .user-editor .user-details > .user-field > :not(label) {
-  align-self: center;
-  width: calc(100% - 2 * var(--space-1));
+  align-self: start;
+  width: 100%;
   min-width: 0;
-  margin: var(--space-1);
+  margin: 0;
 }
 
 .user-details > label:has(:focus-visible),
@@ -230,7 +232,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--space-4);
-  row-gap: var(--space-1);
+  row-gap: var(--space-2);
 }
 
 .user-roles legend { grid-column: 1 / -1; }
@@ -299,8 +301,22 @@
   .user-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 900px) {
+  .user-details,
+  .user-roles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
   .clients-filters.accounts-list-filters.user-list-filters.accounts-compact-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .user-details,
+  .user-teller-fields,
+  .user-teller-options,
+  .user-teller-permission-groups {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -330,7 +346,7 @@
 .user-teller-fields,
 .user-teller-permission-groups {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
   min-width: 0;
 }
@@ -366,6 +382,12 @@
   gap: var(--space-2);
   color: var(--color-text);
   font-size: var(--font-size-small);
+}
+@media (max-width: 900px) {
+  .user-teller-fields,
+  .user-teller-permission-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 640px) {
   .user-teller-fields, .user-teller-options, .user-teller-permission-groups { grid-template-columns: minmax(0, 1fr); }

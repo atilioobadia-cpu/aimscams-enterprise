@@ -8,6 +8,7 @@ import { formatEnum } from './ui/enumLabels';
 import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
 import { ActionButton } from './ui/ActionButton';
 import ClientPreviewDialog from './ClientPreviewDialog';
+import ClientEditDialog from './ClientEditDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
@@ -46,6 +47,7 @@ export default function ClientsPreview() {
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [showPreview, setShowPreview] = useState(false);
+  const [editingClientId, setEditingClientId] = useState<string | null>(null);
   const [showGroupPreview, setShowGroupPreview] = useState(false);
   const [detailClientId, setDetailClientId] = useState<string | null>(null);
   const [columnMenuState, setColumnMenuState] = useState<'closed' | 'open' | 'closing'>('closed');
@@ -193,7 +195,7 @@ export default function ClientsPreview() {
                 {visibleRows.map((c) => {
                   const actions: RowAction[] = [
                     { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
-                    { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => {} },
+                    { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => setEditingClientId(c.id) },
                   ];
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
@@ -208,7 +210,7 @@ export default function ClientsPreview() {
                       {colVisible('Status') && <td className="status-cell"><span className={`status-pill is-${String(c.status).toLowerCase()}`}>{formatEnum(c.status)}</span></td>}
                       {colVisible('KYC status') && <td className="status-cell"><span className={`status-pill is-${String(c.kycStatus ?? '').toLowerCase()}`}>{formatEnum(c.kycStatus)}</span></td>}
                       {colVisible('Date of joining') && <td>{c.joinedAt ? formatDate(c.joinedAt) : 'N/A'}</td>}
-                      {colVisible('Group name') && <td>{c.groupId ?? 'N/A'}</td>}
+                      {colVisible('Group name') && <td>{c.groupId ? (clients.find((g) => g.id === c.groupId)?.fullName ?? c.groupId) : 'N/A'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
                     </tr>
                   );
@@ -220,6 +222,7 @@ export default function ClientsPreview() {
         </div>
       </section>
       {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
+      {editingClientId && <ClientEditDialog clientId={editingClientId} onClose={() => { setEditingClientId(null); window.location.reload(); }} />}
       {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
       {detailClientId && <ClientDetailDialog clientId={detailClientId} onClose={() => setDetailClientId(null)} />}
     </>

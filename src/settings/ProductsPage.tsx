@@ -1,4 +1,4 @@
-﻿// biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
+// biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { clearCsrfToken, csrfHeaders } from '../api/csrf';
@@ -9,7 +9,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { DetailSections } from '../ui/DetailSections';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
@@ -20,7 +20,6 @@ import { notify } from '../ui/notify';
 import { LoanProvisioningWorkspace } from './LoanProvisioningWorkspace';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
-import { listCoaLedgers, listTaxRates } from './accounting-settings';
 import './ProductSettings.css';
 
 type Tab = 'loan' | 'savings' | 'interest' | 'fees' | 'provisioning';
@@ -46,6 +45,10 @@ type ChargeDraft = {
   loanProductId: string;
   chargeName: string;
   chargeFeeType: string;
+  component: string;
+  value: string;
+  paymentMode: string;
+  incomeLedgerId: string;
   generalLedgerCode: string;
   taxRates: string;
 };
@@ -54,11 +57,8 @@ type ChargeEditorOptions = {
   productsLoading: boolean;
   productsUnavailable: boolean;
   ledgerOptions: SearchableOption[];
-  taxRateOptions: SearchableOption[];
   ledgersLoading: boolean;
   ledgersUnavailable: boolean;
-  taxRatesLoading: boolean;
-  taxRatesUnavailable: boolean;
 };
 
 type ProductRegister<T extends ProductRow> = {
@@ -167,18 +167,31 @@ const interestRateFields: readonly ProductField[] = [
   { key: 'interestRateType', label: 'Interest rate type', kind: 'radio', options: ['Fixed', 'Variable'], required: true },
 ];
 
-const CHARGE_TYPE_OPTIONS = ['Fee', 'Penalty'] as const;
+const CHARGE_TYPE_OPTIONS = ['Percentage', 'Fixed'] as const;
+const CHARGE_COMPONENT_OPTIONS = ['Loan Amount'] as const;
+const CHARGE_PAYMENT_MODE_OPTIONS = [
+  'Payment Upon Processing And Disbursement',
+  'Payment Upon Loan Repayment',
+] as const;
 
 function emptyChargeDraft(): ChargeDraft {
-  return { loanProductId: '', chargeName: '', chargeFeeType: '', generalLedgerCode: '', taxRates: '' };
+  return {
+    loanProductId: '', chargeName: '', chargeFeeType: 'Percentage', component: 'Loan Amount',
+    value: '', paymentMode: 'Payment Upon Processing And Disbursement', incomeLedgerId: '',
+    generalLedgerCode: '', taxRates: '',
+  };
 }
 
 function chargeDraftFromRecord(record: ProductRow): ChargeDraft {
   return {
     loanProductId: String(record.loanProductId ?? ''),
     chargeName: String(record.chargeName ?? ''),
-    chargeFeeType: String(record.chargeFeeType ?? record.chargeType ?? record.type ?? ''),
-    generalLedgerCode: String(record.generalLedgerCode ?? ''),
+    chargeFeeType: String(record.chargeFeeType ?? 'Percentage'),
+    component: String(record.component ?? 'Loan Amount'),
+    value: String(record.value ?? ''),
+    paymentMode: String(record.paymentMode ?? 'Payment Upon Processing And Disbursement'),
+    incomeLedgerId: String(record.incomeLedgerId ?? ''),
+    generalLedgerCode: String(record.generalLedgerCode ?? record.incomeLedgerId ?? ''),
     taxRates: String(record.taxRates ?? ''),
   };
 }
@@ -272,7 +285,7 @@ function ProductRecordDialog<T extends ProductRow>({
   const creating = state?.mode === 'create';
   const formMode = editing || creating;
   return (
-    <Modal
+    <DialogShell
       title={creating ? `Create ${title}` : editing ? `Edit ${title}` : `${title} details`}
       open={state !== null}
       onClose={() => { if (!saving) onClose(); }}
@@ -380,7 +393,7 @@ function ProductRecordDialog<T extends ProductRow>({
           ))}
         </div>
       )}
-    </Modal>
+    </DialogShell>
   );
 }
 
@@ -412,11 +425,15 @@ function ChargeEditorDialog({
     const documented: readonly string[] = CHARGE_TYPE_OPTIONS;
     return current && !documented.includes(current) ? [current, ...documented] : [...documented];
   }, [draft.chargeFeeType]);
-  const canSave = Boolean(draft.chargeName.trim() && draft.chargeFeeType.trim()) &&
+  const canSave = Boolean(draft.chargeName.trim() && draft.chargeFeeType.trim() && draft.component.trim() &&
+    draft.paymentMode.trim() && draft.incomeLedgerId && draft.value.trim() &&
+    (CHARGE_TYPE_OPTIONS.includes(draft.chargeFeeType as typeof CHARGE_TYPE_OPTIONS[number]) ||
+      (editing && draft.chargeFeeType === String(state?.record.chargeFeeType ?? ''))) &&
+    Number.isFinite(Number(draft.value)) && Number(draft.value) >= 0) &&
     (!creating || Boolean(draft.loanProductId && !options.productsLoading && !options.productsUnavailable));
 
   return (
-    <Modal
+    <DialogShell
       title={creating ? 'Add charge' : editing ? 'Edit charge' : 'Charge details'}
       open={state !== null}
       onClose={() => { if (!saving) onClose(); }}
@@ -442,7 +459,7 @@ function ChargeEditorDialog({
         >
           <fieldset>
             <legend>Charge details</legend>
-            <p role="status">Charge amounts and posting are not configured here.</p>
+            <p role="status">Configure the amount, payment timing, and income ledger used when this charge posts.</p>
             {creating && <div className="product-form-field">
               <label htmlFor={`${formId}-product`}>Loan product <span className="required-marker" aria-hidden="true">*</span></label>
               <SearchableSelect
@@ -470,11 +487,44 @@ function ChargeEditorDialog({
             </div>
             <div className="product-form-field">
               <PopupSelect
-                ariaLabel="Charge Type"
-                label="Charge Type *"
+                ariaLabel="Calculation type"
+                label="Calculation type *"
                 value={draft.chargeFeeType}
                 options={[{ value: '', label: 'Select an option' }, ...chargeTypeOptions.map((option) => ({ value: option, label: option }))]}
                 onChange={(value) => setDraft((current) => ({ ...current, chargeFeeType: value }))}
+                floatingMenu
+              />
+            </div>
+            <div className="product-form-field">
+              <label htmlFor={`${formId}-value`}>{draft.chargeFeeType === 'Percentage' ? 'Rate (%)' : 'Amount'} <span className="required-marker" aria-hidden="true">*</span></label>
+              <input
+                id={`${formId}-value`}
+                aria-label={draft.chargeFeeType === 'Percentage' ? 'Rate (%)' : 'Amount'}
+                type="number"
+                min="0"
+                step="0.01"
+                value={draft.value}
+                onChange={(event) => setDraft((current) => ({ ...current, value: event.target.value }))}
+                required
+              />
+            </div>
+            <div className="product-form-field">
+              <PopupSelect
+                ariaLabel="Charge component"
+                label="Charge component *"
+                value={draft.component}
+                options={CHARGE_COMPONENT_OPTIONS.map((option) => ({ value: option, label: option }))}
+                onChange={(value) => setDraft((current) => ({ ...current, component: value }))}
+                floatingMenu
+              />
+            </div>
+            <div className="product-form-field">
+              <PopupSelect
+                ariaLabel="Payment timing"
+                label="Payment timing *"
+                value={draft.paymentMode}
+                options={CHARGE_PAYMENT_MODE_OPTIONS.map((option) => ({ value: option, label: option }))}
+                onChange={(value) => setDraft((current) => ({ ...current, paymentMode: value }))}
                 floatingMenu
               />
             </div>
@@ -485,44 +535,28 @@ function ChargeEditorDialog({
                 name="generalLedgerCode"
                 aria-label="General Ledger Code"
                 options={options.ledgerOptions}
-                value={draft.generalLedgerCode}
-                onChange={(value) => setDraft((current) => ({ ...current, generalLedgerCode: value }))}
+                value={draft.incomeLedgerId}
+                onChange={(value) => setDraft((current) => ({ ...current, incomeLedgerId: value, generalLedgerCode: value }))}
                 fallbackLabel={draft.generalLedgerCode}
-                disabled
+                disabled={options.ledgersLoading || options.ledgersUnavailable || options.ledgerOptions.length === 0}
                 filterOnly={!options.ledgersLoading && (options.ledgersUnavailable || options.ledgerOptions.length === 0)}
                 emptyMessage={options.ledgersLoading ? 'Loadingâ€¦' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
-                placeholder="Unavailable"
+                placeholder="Select an income ledger"
               />
-              <small>Ledger assignment is not available for charges.</small>
+              <small>Select the income ledger that receives the posted charge.</small>
             </div>
-            <div className="product-form-field">
-              <label htmlFor={`${formId}-tax-rates`}>Tax Rates</label>
-              <SearchableSelect
-                id={`${formId}-tax-rates`}
-                name="taxRates"
-                aria-label="Tax Rates"
-                options={options.taxRateOptions}
-                value={draft.taxRates}
-                onChange={(value) => setDraft((current) => ({ ...current, taxRates: value }))}
-                fallbackLabel={draft.taxRates}
-                disabled
-                filterOnly={!options.taxRatesLoading && (options.taxRatesUnavailable || options.taxRateOptions.length === 0)}
-                emptyMessage={options.taxRatesLoading ? 'Loadingâ€¦' : options.taxRatesUnavailable ? 'Unavailable' : 'No options'}
-                placeholder="Unavailable"
-              />
-              <small>Tax assignment is not available for charges.</small>
-            </div>
+            <p role="note">Tax assignment is not configured for charges yet.</p>
           </fieldset>
         </form>
       ) : (
         <dl className="resource-details">
           <div><dt>Charge Name</dt><dd>{displayValue(state.record.chargeName)}</dd></div>
           <div><dt>Charge Type</dt><dd>{displayValue(state.record.chargeFeeType ?? state.record.chargeType ?? state.record.type)}</dd></div>
-          <div><dt>General Ledger Code</dt><dd>{displayValue(state.record.generalLedgerCode)}</dd></div>
+          <div><dt>General Ledger Code</dt><dd>{displayValue(options.ledgerOptions.find((item) => item.value === String(state.record.incomeLedgerId ?? ''))?.label)}</dd></div>
           <div><dt>Tax Rates</dt><dd>{displayValue(state.record.taxRates)}</dd></div>
         </dl>
       )}
-    </Modal>
+    </DialogShell>
   );
 }
 
@@ -943,18 +977,13 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
   const [productOptions, setProductOptions] = useState<SearchableOption[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsUnavailable, setProductsUnavailable] = useState(false);
-  const [taxRateOptions, setTaxRateOptions] = useState<SearchableOption[]>([]);
   const [ledgersLoading, setLedgersLoading] = useState(true);
-  const [taxRatesLoading, setTaxRatesLoading] = useState(true);
   const [ledgersUnavailable, setLedgersUnavailable] = useState(false);
-  const [taxRatesUnavailable, setTaxRatesUnavailable] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     setLedgersLoading(true);
-    setTaxRatesLoading(true);
     setLedgersUnavailable(false);
-    setTaxRatesUnavailable(false);
 
     void fetch('/api/settings/loan-products', { credentials: 'include', signal: controller.signal })
       .then(async (response) => {
@@ -975,14 +1004,17 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
         if (!controller.signal.aborted) setProductsLoading(false);
       });
 
-    // General ledger and tax selections are displayed for documentation parity.
-    // The charge API does not persist them, so they are not sent in save payloads.
-    void listCoaLedgers('', controller.signal)
-      .then((ledgers) => {
+    // Use the server's income-only list because charge posting rejects other
+    // ledger classes.
+    void fetch('/api/settings/management-fee-ledgers', { credentials: 'include', signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Income ledgers unavailable');
+        const ledgers: unknown = await response.json();
+        if (!Array.isArray(ledgers)) throw new Error('Income ledgers unavailable');
         if (controller.signal.aborted) return;
         setLedgerOptions(ledgers
-          .filter((ledger, index, all) => ledger.code.trim() !== '' && all.findIndex((candidate) => candidate.code === ledger.code) === index)
-          .map((ledger) => ({ value: ledger.code, label: `${ledger.code} Â· ${ledger.name}` })));
+          .filter((ledger) => ledger && typeof ledger.id === 'string' && typeof ledger.code === 'string' && typeof ledger.name === 'string')
+          .map((ledger) => ({ value: ledger.id, label: `${ledger.code} · ${ledger.name}` })));
       })
       .catch(() => {
         if (!controller.signal.aborted) setLedgersUnavailable(true);
@@ -991,28 +1023,16 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
         if (!controller.signal.aborted) setLedgersLoading(false);
       });
 
-    void listTaxRates(controller.signal)
-      .then((rates) => {
-        if (controller.signal.aborted) return;
-        setTaxRateOptions(rates
-          .filter((rate, index, all) => rate.code.trim() !== '' && all.findIndex((candidate) => candidate.code === rate.code) === index)
-          .map((rate) => ({ value: rate.code, label: `${rate.code} Â· ${rate.name}` })));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setTaxRatesUnavailable(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setTaxRatesLoading(false);
-      });
-
     return () => controller.abort();
   }, []);
 
   const columns: Column<any>[] = [
     { key: 'accountNumber', header: 'Account number', render: (charge) => displayValue(charge.accountNumber) },
     { key: 'chargeName', header: 'Charge name', render: (charge) => displayValue(charge.chargeName) },
-    { key: 'chargeFeeType', header: 'Charge type', render: (charge) => displayValue(charge.chargeFeeType ?? charge.chargeType ?? charge.type) },
-    { key: 'generalLedgerCode', header: 'General ledger code', render: (charge) => displayValue(charge.generalLedgerCode) },
+    { key: 'chargeFeeType', header: 'Calculation type', render: (charge) => displayValue(charge.chargeFeeType) },
+    { key: 'value', header: 'Value', render: (charge) => charge.chargeFeeType === 'Percentage' ? `${displayValue(charge.value)}%` : displayValue(charge.value) },
+    { key: 'paymentMode', header: 'Payment timing', render: (charge) => displayValue(charge.paymentMode) },
+    { key: 'generalLedgerCode', header: 'Income ledger', render: (charge) => displayValue(ledgerOptions.find((item) => item.value === String(charge.incomeLedgerId ?? ''))?.label) },
     { key: 'taxRates', header: 'Tax rates', render: (charge) => displayValue(charge.taxRates) },
     { key: 'taxInclusive', header: 'Tax inclusive', render: (charge) => displayValue(charge.taxInclusive) },
   ];
@@ -1039,16 +1059,14 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
       const documented = {
         chargeName: draft.chargeName,
         chargeFeeType: draft.chargeFeeType,
+        component: draft.component,
+        value: Number(draft.value),
+        paymentMode: draft.paymentMode,
+        incomeLedgerId: draft.incomeLedgerId,
       };
-      // Preserve supported charge fields from the loaded record. Do not send
-      // generalLedgerCode, taxRates or taxInclusive: the API does not persist them.
-      const body = mode === 'create' ? { ...documented, loanProductId: draft.loanProductId } : {
-        ...documented,
-        component: String(charge.component ?? ''),
-        value: Number(charge.value ?? 0),
-        paymentMode: String(charge.paymentMode ?? ''),
-        paymentUponLoanRepayment: charge.paymentUponLoanRepayment == null ? null : String(charge.paymentUponLoanRepayment),
-      };
+      const body = mode === 'create'
+        ? { ...documented, loanProductId: draft.loanProductId }
+        : { ...documented, paymentUponLoanRepayment: charge.paymentUponLoanRepayment == null ? null : String(charge.paymentUponLoanRepayment) };
       const creating = mode === 'create';
       const response = await fetch(creating ? '/api/settings/charges' : `/api/settings/charges/${encodeURIComponent(charge.id)}`, {
         method: creating ? 'POST' : 'PUT',
@@ -1075,11 +1093,8 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
     productsLoading,
     productsUnavailable,
     ledgerOptions,
-    taxRateOptions,
     ledgersLoading,
     ledgersUnavailable,
-    taxRatesLoading,
-    taxRatesUnavailable,
   };
 
   return (
@@ -1140,7 +1155,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
   return {
     open: (id: string, name: string) => setPending({ id, name }),
     dialog: (
-      <Modal
+      <DialogShell
         title={`Delete ${label}`}
         open={pending !== null}
         onClose={() => { if (!saving) setPending(null); }}
@@ -1150,7 +1165,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
         </>}
       >
         <p>Delete {pending?.name}? Existing references may prevent deletion.</p>
-      </Modal>
+      </DialogShell>
     ),
   };
 }

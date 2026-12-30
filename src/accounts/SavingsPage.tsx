@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet, isApiError } from '../api/client';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { formatDate as formatSharedDate, formatDateTime } from '../ui/format';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -295,19 +295,15 @@ export default function SavingsPage() {
         <div>
           <h1>Savings</h1>
         </div>
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
       </div>
       <section className="shell-panel" aria-label="Savings accounts">
-        <div className="shell-panel-header">
-          <div className="panel-actions">
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
-          </div>
-        </div>
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" name="search-savings-accounts" aria-label="Search savings accounts" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-savings-accounts" aria-label="Search savings accounts" value={search} placeholder="Search" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect
@@ -443,7 +439,7 @@ export default function SavingsPage() {
         )}
       </section>
 
-      <Modal
+      <DialogShell
         title={editingId ? 'Edit savings account' : 'New savings account'}
         open={formOpen}
         movable
@@ -514,9 +510,9 @@ export default function SavingsPage() {
         {optionsLoading && <LoadingState label="Loading clients and savings products…" />}
         {optionsError && <ErrorState message={optionsError} onRetry={() => void loadFormOptions()} />}
         {actionError && <div className="step-validation-backdrop savings-validation-backdrop" role="presentation"><div className="step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Required field"><span className="step-validation-icon" aria-hidden="true">!</span><strong>Required field</strong><p>{actionError}</p><button type="button" className="button-primary" onClick={() => setActionError(null)}>Close</button></div></div>}
-      </Modal>
+      </DialogShell>
 
-      <Modal
+      <DialogShell
         title="Savings account details"
         open={viewing !== null}
         movable
@@ -535,9 +531,9 @@ export default function SavingsPage() {
             { label: 'Created', value: viewing ? formatDate(viewing.createdAt, true) : 'N/A' },
           ],
         }]} />
-      </Modal>
+      </DialogShell>
 
-      <Modal
+      <DialogShell
         title="Delete savings account"
         open={pendingDelete !== null}
         movable
@@ -551,7 +547,7 @@ export default function SavingsPage() {
       >
         <p>Delete savings account {pendingDelete?.accountNumber}? This action cannot be undone.</p>
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
-      </Modal>
+      </DialogShell>
     </>
   );
 }

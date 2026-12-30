@@ -18,6 +18,13 @@ function money(v: number) { return (Math.abs(v) / 100).toLocaleString('en-US', {
 function formatDate(v: string) { return formatSharedDate(v.slice(0, 10)); }
 
 export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: { title?: string; cashOnly?: boolean }) {
+  const reportName = title.replace(/\s+report$/i, '').trim();
+  const isJournalBook = !cashOnly;
+  const tableColumns = [
+    'Date',
+    ...(isJournalBook ? ['Journal number'] : []),
+    'Ledger Code', 'Ledger Name', 'Group', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)',
+  ];
   const today = new Date().toISOString().slice(0, 10);
   const yearStart = `${new Date().getFullYear()}-01-01`;
   const [fromDate, setFromDate] = useState(yearStart);
@@ -42,17 +49,26 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
   function run() { setApplied({ from: fromDate, to: toDate }); }
 
   const groups = statement?.groups ?? [];
-  const { pagination, visibleRows: visibleGroups } = usePagedRows(groups, 'Cash Book', 'groups');
+  const { pagination, visibleRows: visibleGroups } = usePagedRows(groups, reportName, 'entries');
 
   function downloadReport() {
     if (!statement) return;
     const rows: string[][] = [];
     for (const g of statement.groups) {
       for (const l of g.legs) {
-        rows.push([formatDate(g.date.toString()), `[${l.ledgerCode}]`, l.ledgerName, l.groupName, l.debitMinorUnits === 0 ? '-' : `Dr ${money(l.debitMinorUnits)}`, l.creditMinorUnits === 0 ? '-' : `Cr ${money(l.creditMinorUnits)}`, l.balanceMinorUnits === 0 ? 'Dr 0.00' : (l.balanceMinorUnits > 0 ? `Dr ${money(l.balanceMinorUnits)}` : `Cr ${money(Math.abs(l.balanceMinorUnits))}`)]);
+        rows.push([
+          formatDate(g.date.toString()),
+          ...(isJournalBook ? [g.entryNumber] : []),
+          `[${l.ledgerCode}]`,
+          l.ledgerName,
+          l.groupName,
+          l.debitMinorUnits === 0 ? '-' : `Dr ${money(l.debitMinorUnits)}`,
+          l.creditMinorUnits === 0 ? '-' : `Cr ${money(l.creditMinorUnits)}`,
+          l.balanceMinorUnits === 0 ? 'Dr 0.00' : (l.balanceMinorUnits > 0 ? `Dr ${money(l.balanceMinorUnits)}` : `Cr ${money(Math.abs(l.balanceMinorUnits))}`),
+        ]);
       }
     }
-    downloadCsv('cash-book.csv', ['Date', 'Ledger Code', 'Ledger Name', 'Group', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'], rows);
+    downloadCsv(`${reportName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, tableColumns, rows);
   }
 
   return (
@@ -62,7 +78,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || groups.length === 0}>Download</ActionButton>
         </div>
       </div>
-      <section className="shell-panel" aria-label="Cash Book">
+      <section className="shell-panel" aria-label={reportName}>
         <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
           <label className="accounts-filter-date" htmlFor="cb-from"><span>From</span><DatePicker id="cb-from" value={fromDate} onChange={setFromDate} /></label>
           <label className="accounts-filter-date" htmlFor="cb-to"><span>To</span><DatePicker id="cb-to" value={toDate} onChange={setToDate} /></label>
@@ -70,13 +86,13 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
             <ActionButton type="button" icon={<Play />} className="button-primary" onClick={run} disabled={loading}>Run report</ActionButton>
           </div>
         </div>
-        {loading ? <LoadingState label="Loading cash book" /> : forbidden ? <ForbiddenState /> : error ? <ErrorState message={error} onRetry={run} /> :
+        {loading ? <LoadingState label={`Loading ${reportName.toLowerCase()}`} /> : forbidden ? <ForbiddenState /> : error ? <ErrorState message={error} onRetry={run} /> :
           (
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table report-hierarchy-table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Ledger Code</th><th scope="col">Ledger Name</th><th scope="col">Group</th><th scope="col" className="report-number-column">Debit (TSh)</th><th scope="col" className="report-number-column">Credit (TSh)</th><th scope="col" className="report-number-column">Balance (TSh)</th></tr></thead>
+                <thead><tr>{tableColumns.map((column) => <th key={column} scope="col" className={column.includes('(TSh)') ? 'report-number-column' : undefined}>{column}</th>)}</tr></thead>
                 <tbody>
-                  {visibleGroups.length === 0 ? <tr><td colSpan={7} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No cash book data available for the selected criteria.</td></tr> :
+                  {visibleGroups.length === 0 ? <tr><td colSpan={tableColumns.length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No {reportName.toLowerCase()} data available for the selected criteria.</td></tr> :
                     (() => {
                       const rows: React.ReactElement[] = [];
                       for (const g of visibleGroups) {
@@ -84,6 +100,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
                           rows.push(
                             <tr key={`${g.entryNumber}-${i}`} style={i > 0 ? { borderTop: '1px solid var(--color-border)' } : {}}>
                               <td style={{ fontWeight: i === 0 ? 700 : 420, verticalAlign: 'top' }}>{i === 0 ? formatDate(g.date) : ''}</td>
+                              {isJournalBook && <td style={{ fontWeight: i === 0 ? 700 : 420, verticalAlign: 'top' }}>{i === 0 ? g.entryNumber : ''}</td>}
                               <td>[{l.ledgerCode}]</td>
                               <td>{l.ledgerName}</td>
                               <td>{l.groupName}</td>

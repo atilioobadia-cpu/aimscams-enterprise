@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -256,7 +256,7 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-    <Modal
+    <DialogShell
       title={editing ? 'Edit savings product' : 'Create savings product'}
       open
       onClose={() => navigate('/settings/products')}
@@ -344,6 +344,6 @@ export default function SavingsProductFormPage({ productId }: SavingsProductForm
           <label><span>Interest Payout General Ledger Code</span><input value={interestPayoutGeneralLedgerCode} onChange={(event) => setInterestPayoutGeneralLedgerCode(event.target.value)} /></label>
         </fieldset>
       </form>
-    </Modal>
+    </DialogShell>
   );
 }

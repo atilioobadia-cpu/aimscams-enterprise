@@ -89,7 +89,7 @@ public class AdditionalServiceTests
             });
         }
         await db.SaveChangesAsync();
-        var service = new ArrearsClassificationService(db, TimeProvider.System);
+        var service = new ArrearsClassificationService(db, TimeProvider.System, new ArrearsClassificationThresholds());
         var count = await service.ClassifyAsync(instId, DateOnly.FromDateTime(DateTime.UtcNow), default);
         Assert.Equal(5, count);
         var history = await service.GetHistoryAsync(instId, null, default);

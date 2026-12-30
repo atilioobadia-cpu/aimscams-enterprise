@@ -83,6 +83,29 @@ public class DashboardReportsTests
         var unassignedClient = NewClient(institution, null, "ACTIVE", now.AddDays(-1), "5");
         db.Clients.AddRange(clientOne, clientTwo, otherBranchClient, otherInstitutionClient, unassignedClient);
 
+        db.SavingsAccounts.AddRange(
+            new SavingsAccount
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = clientOne.Id,
+                ProductId = Guid.NewGuid(), AccountNumber = "SAV-1", BalanceMinorUnits = 150_000,
+            },
+            new SavingsAccount
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = otherBranchClient.Id,
+                ProductId = Guid.NewGuid(), AccountNumber = "SAV-OUT-OF-SCOPE", BalanceMinorUnits = 999_999,
+            });
+        db.ShareAccounts.AddRange(
+            new ShareAccount
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = clientTwo.Id,
+                AccountNumber = "SHR-1", TotalPaidMinorUnits = 75_000,
+            },
+            new ShareAccount
+            {
+                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = otherBranchClient.Id,
+                AccountNumber = "SHR-OUT-OF-SCOPE", TotalPaidMinorUnits = 888_888,
+            });
+
         db.Loans.AddRange(
             NewLoan(institution, branch, clientOne.Id, "Emergency", 100_000, now.AddDays(-10)),
             NewLoan(institution, branch, clientTwo.Id, "Business", 250_000, null),
@@ -166,7 +189,13 @@ public class DashboardReportsTests
         Assert.Equal("donut", report.Charts["loanParticipation"].Kind);
         AssertChart(report, "memberActivity", ["Active", "Inactive"], ["1", "1"]);
         AssertChart(report, "loanParticipation", ["With active loans", "Without active loans"], ["2", "0"]);
-        foreach (var key in new[] { "totalSavingsSharesLoans", "riskSnapshotParBuckets", "portfolioAtRisk" })
+        var portfolioChart = report.Charts["totalSavingsSharesLoans"];
+        Assert.Equal("ready", portfolioChart.State);
+        Assert.Equal(["Savings balance", "Share capital paid", "Outstanding loan principal"], portfolioChart.Labels);
+        Assert.Equal("minor-units", Assert.Single(portfolioChart.Series).Format);
+        Assert.Equal(["150000", "75000", "12348234"], portfolioChart.Series[0].Values);
+
+        foreach (var key in new[] { "riskSnapshotParBuckets", "portfolioAtRisk" })
         {
             Assert.Equal("unavailable", report.Charts[key].State);
             Assert.False(string.IsNullOrWhiteSpace(report.Charts[key].Reason));

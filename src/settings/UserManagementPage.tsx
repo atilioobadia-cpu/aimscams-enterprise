@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { csrfHeaders } from '../api/csrf';
@@ -23,6 +23,7 @@ type UserView = {
   countryCode: string | null;
   phoneNumber: string | null;
   isActive: boolean;
+  emailConfirmed: boolean;
   roleNames: string[];
 };
 
@@ -192,6 +193,25 @@ export default function UserManagementPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isTeller) {
+      const missingTellerSettings = [
+        !tellerName.trim() && 'teller name',
+        !tellerBranch && 'branch',
+        !generalLedger && 'general ledger',
+        !overageLedger && 'overage ledger',
+        !shortageLedger && 'shortage ledger',
+        txModes.length === 0 && 'transaction mode',
+        !openingHours && 'opening hours',
+        !backdated && 'backdated posting restriction',
+        backdated === 'Within X days' && (!backdatedDays || Number(backdatedDays) < 1) && 'allowed backdated days',
+      ].filter((field): field is string => typeof field === 'string');
+
+      if (missingTellerSettings.length > 0) {
+        show(`Complete teller setup. Select or enter: ${missingTellerSettings.join(', ')}.`, 'error');
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       const body = {
@@ -236,7 +256,23 @@ export default function UserManagementPage() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || 'Failed to save user.');
+        const validationMessage = err?.errors && typeof err.errors === 'object'
+          ? Object.values(err.errors as Record<string, unknown>).flat().find((value): value is string => typeof value === 'string')
+          : undefined;
+        const message = typeof err?.error === 'string'
+          ? err.error
+          : typeof err?.detail === 'string'
+            ? err.detail
+            : typeof validationMessage === 'string'
+              ? validationMessage
+              : res.status === 403
+                ? 'You do not have permission to update users.'
+                : res.status === 400
+                  ? 'Check the required user and teller settings, then try again.'
+                  : res.status === 503
+                    ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
+                  : 'Failed to save user.';
+        throw new Error(message);
       }
       show(editingId ? 'User updated.' : 'Invitation sent.', 'success');
       setShowForm(false);
@@ -246,6 +282,32 @@ export default function UserManagementPage() {
       show(err instanceof Error ? err.message : 'Failed to save user.', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resendInvitation(user: UserView) {
+    try {
+      const response = await fetch(`/api/settings/users/${user.id}/resend-invitation`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: await csrfHeaders(),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        const message = typeof body?.detail === 'string'
+          ? body.detail
+          : typeof body?.error === 'string'
+            ? body.error
+            : response.status === 403
+              ? 'You do not have permission to resend invitations.'
+              : response.status === 503
+                ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
+                : 'Could not resend the invitation.';
+        throw new Error(message);
+      }
+      show('Invitation email accepted by the mail server. Mailbox delivery is not confirmed.', 'success');
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Could not resend the invitation.', 'error');
     }
   }
 
@@ -329,7 +391,11 @@ export default function UserManagementPage() {
                             ariaLabel: `Edit user ${u.email}`,
                             label: 'Edit',
                             onSelect: () => { void openEdit(u.id); },
-                          }]}
+                          }, ...(!u.emailConfirmed ? [{
+                            ariaLabel: `Resend invitation to ${u.email}`,
+                            label: 'Resend invitation',
+                            onSelect: () => { void resendInvitation(u); },
+                          }] : [])]}
                         />
                       </span>
                     </td>}
@@ -343,7 +409,7 @@ export default function UserManagementPage() {
         )}
       </section>
 
-      <Modal
+      <DialogShell
         title={editingId ? 'Edit user' : 'New user'}
         open={showForm}
         className="user-editor"
@@ -421,7 +487,7 @@ export default function UserManagementPage() {
 
             </form>
           </div>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

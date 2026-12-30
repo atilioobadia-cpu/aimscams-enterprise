@@ -196,7 +196,7 @@ export default function TellerPage() {
       case 'Type': return row.type;
       case 'Amount (TZS)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
-      case 'Requester': return row.makerUserId || '—';
+      case 'Requester': return row.makerName || 'User unavailable';
       case 'Actions': return <RowActionsMenu ariaLabel={`Request actions for ${row.number}`} items={actionItems(row)} />;
       default: return '—';
     }

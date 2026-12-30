@@ -46,7 +46,7 @@
 
 .asset-editor-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3) var(--space-4);
   min-width: 0;
   margin: 0;
@@ -222,5 +222,11 @@
   .asset-allocation-filter-bar .ui-field:nth-child(2),
   .asset-allocation-filter-bar .ui-field:nth-child(3) {
     flex: 1 1 100%;
+  }
+}
+
+@media (min-width: 561px) and (max-width: 860px) {
+  .asset-editor-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -1,9 +1,9 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Edit, Plus, Save, X } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -179,7 +179,7 @@ export function LoanProvisioningWorkspace() {
       filters={['As of date', 'Classification']} columns={columns} columnFields={columnFields}
       filterFields={{ Classification: 'regulatoryClassification' }} />
 
-    <Modal title={editing ? 'Edit provisioning rule' : 'Add provisioning rule'} open={modalOpen}
+    <DialogShell title={editing ? 'Edit provisioning rule' : 'Add provisioning rule'} open={modalOpen}
       onClose={() => { if (!saving) { setEditing(null); setModalOpen(false); } }} className="provisioning-rule-modal"
       footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => { setEditing(null); setModalOpen(false); }}>Cancel</ActionButton><ActionButton type="submit" form="provisioning-rule-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save rule'}</ActionButton></>}>
       <form id="provisioning-rule-form" className="provisioning-rule-form" onSubmit={saveRule}>
@@ -205,6 +205,6 @@ export function LoanProvisioningWorkspace() {
           {draft.criteria.length > 1 && <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setDraft(value => ({ ...value, criteria: value.criteria.filter((_, row) => row !== index) }))}>Remove category</ActionButton>}
         </fieldset>)}
       </form>
-    </Modal>
+    </DialogShell>
   </>;
 }

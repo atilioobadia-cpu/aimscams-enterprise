@@ -8,6 +8,7 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
 import { downloadCsv } from '../ui/download';
+import { downloadPdf } from '../ui/downloadPdf';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { FilterBar } from '../ui/FilterBar';
 import { formatDate } from '../ui/format';
@@ -108,6 +109,7 @@ function csvFileName(title: string) {
 export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, derivedFields = {}, majorMoneyFields = [], resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -202,8 +204,11 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        setForbidden(isApiError(error) && error.status === 403);
-        setLoadError(error instanceof Error ? error.message : 'Could not load report records.');
+        const apiFailure = isApiError(error);
+        setForbidden(apiFailure && error.status === 403);
+        setLoadError(apiFailure && error.status === 404
+          ? 'This report is unavailable right now. Please try again later.'
+          : 'Could not load report data. Please try again.');
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -251,10 +256,10 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     return record[field];
   }
 
-  function formatMoney(value: unknown) {
+  function formatMoney(value: unknown, minorUnits = false) {
     const amount = typeof value === 'number' ? value : Number(value);
     return Number.isFinite(amount)
-      ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      ? (minorUnits ? amount / 100 : amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : String(value);
   }
 
@@ -282,7 +287,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     if (field.endsWith('At') && typeof value === 'string') {
       return formatDate(value);
     }
-    if (isMoneyField(field)) return formatMoney(value);
+    if (isMoneyField(field)) return formatMoney(value, /minorunits$/i.test(field));
     const text = String(value);
     const normalizedField = field.toLowerCase();
     const normalizedColumn = column.toLowerCase();
@@ -302,9 +307,15 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     return 'neutral';
   }
 
-  function downloadReport() {
+  function downloadReport(format: 'csv' | 'pdf') {
     const rows = filteredRecords.map((record) => exportColumns.map((column) => rawCellText(record, column)));
-    downloadCsv(csvFileName(title), exportColumns, rows);
+    const fileName = csvFileName(title).replace('.csv', '');
+    if (format === 'pdf') {
+      downloadPdf(fileName, exportColumns, rows);
+    } else {
+      downloadCsv(`${fileName}.csv`, exportColumns, rows);
+    }
+    setShowDownloadMenu(false);
   }
 
   return (
@@ -313,8 +324,14 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
         <div className="report-page-heading">
           <h1>{title}</h1>
         </div>
-        <div className="panel-actions report-panel-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary report-download-action" onClick={downloadReport} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)}>Download</ActionButton>
+        <div className="panel-actions report-panel-actions" style={{ position: 'relative' }}>
+          <ActionButton type="button" icon={<Download />} className="button-secondary report-download-action" onClick={() => setShowDownloadMenu((v) => !v)} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)}>Download</ActionButton>
+          {showDownloadMenu && (
+            <div style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10, background: '#fff', border: '1px solid #ccc', borderRadius: 4, boxShadow: '0 2px 8px rgba(0,0,0,0.15)', minWidth: 120 }}>
+              <button type="button" style={{ display: 'block', width: '100%', padding: '8px 12px', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' }} onClick={() => downloadReport('csv')}>CSV (Excel)</button>
+              <button type="button" style={{ display: 'block', width: '100%', padding: '8px 12px', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' }} onClick={() => downloadReport('pdf')}>PDF</button>
+            </div>
+          )}
         </div>
       </div>
       <section className="shell-panel report-page-panel" aria-label={title}>

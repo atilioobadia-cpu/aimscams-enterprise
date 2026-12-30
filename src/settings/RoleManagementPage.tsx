@@ -4,7 +4,7 @@ import { STANDARD_ROLE_TEMPLATES } from './roleTemplates';
 import { useAuth } from '../session/AuthProvider';
 import { csrfHeaders } from '../api/csrf';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { usePagedRows } from '../ui/Pagination';
 import { PageHeader } from '../ui/PageHeader';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
@@ -426,7 +426,7 @@ export default function RoleManagementPage() {
         )}
       </section>
 
-      <Modal
+      <DialogShell
         title={editingId ? 'Edit role' : 'Create new role'}
         open={showForm}
         onClose={() => { setShowForm(false); resetForm(); }}
@@ -467,8 +467,8 @@ export default function RoleManagementPage() {
             </fieldset>
           )}
         </form>
-      </Modal>
-      <Modal
+      </DialogShell>
+      <DialogShell
         title="Add standard roles"
         open={showTemplateConfirm}
         onClose={() => { if (!seedingRoles) setShowTemplateConfirm(false); }}
@@ -482,8 +482,8 @@ export default function RoleManagementPage() {
         }
       >
         <p>Creates the 17 recommended role templates with least-privilege grants. Existing roles and permissions remain unchanged.</p>
-      </Modal>
-      <Modal
+      </DialogShell>
+      <DialogShell
         title="Delete role"
         open={pendingDelete !== null}
         onClose={() => { if (!deletingRole) setPendingDelete(null); }}
@@ -495,7 +495,7 @@ export default function RoleManagementPage() {
         }
       >
         <p>Delete role {pendingDelete?.name}? A role assigned to a user cannot be deleted.</p>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

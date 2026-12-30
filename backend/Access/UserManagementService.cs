@@ -10,6 +10,7 @@ public sealed record UserManagementView(
     string? CountryCode,
     string? PhoneNumber,
     bool IsActive,
+    bool EmailConfirmed,
     IReadOnlyList<string> RoleNames);
 
 public sealed class UserManagementService(
@@ -35,6 +36,7 @@ public sealed class UserManagementService(
                 user.CountryCode,
                 user.PhoneNumber,
                 !user.IsDisabled,
+                user.EmailConfirmed,
                 userRoles.ToList()));
         }
         return result;
@@ -102,7 +104,7 @@ public sealed class UserManagementService(
         if (user is null) throw new InvalidOperationException("User not found.");
 
         var fullName = string.Join(" ", new[] { input.FirstName, input.MiddleName, input.Surname }
-            .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+            .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()));
         user.FullName = string.IsNullOrWhiteSpace(fullName) ? null : fullName;
         user.CountryCode = input.CountryCode?.Trim();
         user.PhoneNumber = input.PhoneNumber?.Trim();

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, Save, X } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { DatePicker } from '../ui/DatePicker';
@@ -80,7 +80,7 @@ export default function CoaDialog({ mode, groups, ledger, onClose, onCreated }: 
   }
 
   return (
-    <Modal
+    <DialogShell
       title={title}
       open
       onClose={onClose}
@@ -124,6 +124,6 @@ export default function CoaDialog({ mode, groups, ledger, onClose, onCreated }: 
           )}
         </fieldset>
       </form>
-    </Modal>
+    </DialogShell>
   );
 }

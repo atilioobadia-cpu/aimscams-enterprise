@@ -13,7 +13,6 @@ import { formatEnum } from '../ui/enumLabels';
 import { formatDate as formatSharedDate } from '../ui/format';
 import { useAuth } from '../session/AuthProvider';
 import { useRouter } from '../routing/router';
-import LoanDetailPage from './LoanDetailPage';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 
@@ -76,7 +75,6 @@ export default function LoansPage() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS));
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
-  const [viewingLoanId, setViewingLoanId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const { can } = useAuth();
   const { navigate } = useRouter();
@@ -145,7 +143,7 @@ export default function LoansPage() {
   }
 
   function openLoan(loan: LoanView) {
-    setViewingLoanId(loan.id);
+    navigate(`/account/loan/${encodeURIComponent(loan.id)}`);
   }
 
   function editLoan(loan: LoanView) {
@@ -180,6 +178,10 @@ export default function LoansPage() {
         <div>
           <h1 id="loans-title">Loans</h1>
         </div>
+        <div className="accounts-heading-actions">
+          <ActionButton type="button" icon={<Download />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={exportLoans}>Export</ActionButton>
+          <ActionButton type="button" icon={<Printer />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={printLoans}>Print</ActionButton>
+        </div>
       </div>
       <section className="shell-panel" aria-label="Loans">
         <div className="loan-applications-toolbar">
@@ -206,7 +208,7 @@ export default function LoansPage() {
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" name="search-loans" aria-label="Search loans" value={search} placeholder="Search loans" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-loans" aria-label="Search loans" value={search} placeholder="Search" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect
@@ -234,8 +236,6 @@ export default function LoansPage() {
             floatingMenu
           />
           <div className="accounts-filter-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={exportLoans}>Export</ActionButton>
-          <ActionButton type="button" icon={<Printer />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={printLoans}>Print</ActionButton>
           <button type="button" className="button-secondary" onClick={() => { setSearch(''); setProductFilter(''); setOfficerFilter(''); setStatusFilter(''); setPage(1); }}>
             Clear filters
           </button>
@@ -347,9 +347,6 @@ export default function LoansPage() {
           </>
         )}
       </section>
-      {viewingLoanId && (
-        <LoanDetailPage loanId={viewingLoanId} onClose={() => setViewingLoanId(null)} />
-      )}
       {viewerItems && canView && (
         <RecordViewer
           items={viewerItems}

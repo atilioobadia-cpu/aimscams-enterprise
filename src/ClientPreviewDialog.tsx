@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Contact, Home, IdCard, Save, UserRound } from 'lucide-react';
+import { Save, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
@@ -13,8 +13,6 @@ import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 
 type Props = { onClose: () => void };
 
-const sections = ['Membership details', 'Personal details', 'Contact details', 'Identity number', 'Residence', 'Employment'];
-const sectionIcons = [UserRound, Contact, Contact, IdCard, Home, BriefcaseBusiness];
 const genderOptions = ['Male', 'Female', 'Custom'].map((label) => ({ value: label, label }));
 const maritalStatusOptions = ['Married', 'Single', 'Divorced', 'Other'].map((label) => ({ value: label, label }));
 const nationalityOptions = ['Tanzanian', 'Kenyan', 'Ugandan', 'Other'].map((label) => ({ value: label, label }));
@@ -100,7 +98,7 @@ const emptyClientProfile: ClientProfile = {
 
 export function ClientFormField({ label, value, onChange, type = 'text', autoComplete = 'off', inputMode, readOnly }: ClientFormFieldProps) {
   return (
-    <label className="client-preview-field">
+    <label className="client-preview-field ui-wizard-field">
       <span className="client-preview-field-label"><RequiredText text={label} /></span>
       <input type={type} value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete} inputMode={inputMode} readOnly={readOnly} />
     </label>
@@ -110,8 +108,7 @@ export function ClientFormField({ label, value, onChange, type = 'text', autoCom
 export default function ClientPreviewDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
-  const [step, setStep] = useState(0);
-  const [stepError, setStepError] = useState('');
+  const [openSection, setOpenSection] = useState<number | null>(0);
   const [branch, setBranch] = useState('');
   const [policyId, setPolicyId] = useState('');
   const [joiningDate, setJoiningDate] = useState('');
@@ -123,17 +120,6 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
-  function goToNextStep() {
-    const missing = step === 0
-      ? (!policyId ? 'Policy' : !joiningDate ? 'Date of joining' : !branch ? 'Branch name' : '')
-      : step === 1 && !fullName.trim() ? 'Full name' : '';
-    if (missing) {
-      setStepError(`${missing} is required before continuing.`);
-      return;
-    }
-    setStepError('');
-    setStep((current) => current + 1);
-  }
   const [keyboardFocus, setKeyboardFocus] = useState(true);
   const { user } = useAuth();
   const registrationOptions = useClientRegistrationOptions();
@@ -146,7 +132,28 @@ export default function ClientPreviewDialog({ onClose }: Props) {
     value: option.id,
     label: option.email ? `${option.name} (${option.email})` : option.name,
   }));
-  const requiredFieldsComplete = Boolean(policyId && joiningDate && branch && fullName.trim());
+  const requiredFieldsComplete = Boolean(
+    policyId && joiningDate && branch && fullName.trim() && profile.phone.trim() &&
+    profile.nationalIdNumber.trim() && profile.taxNumber.trim() &&
+    (profile.houseNumber.trim() || profile.addressLine1.trim() || profile.areaWard.trim() || profile.districtCity.trim() || profile.regionState.trim() || profile.country.trim() || profile.pincodeZip.trim()) &&
+    (profile.companyName.trim() || profile.contractType.trim() || profile.monthlyIncome.trim())
+  );
+  const sectionComplete = [
+    Boolean(policyId && joiningDate && branch),
+    Boolean(fullName.trim()),
+    Boolean(profile.phone.trim()),
+    Boolean(profile.nationalIdNumber.trim() && profile.taxNumber.trim()),
+    Boolean(profile.houseNumber.trim() || profile.addressLine1.trim() || profile.areaWard.trim() || profile.districtCity.trim() || profile.regionState.trim() || profile.country.trim() || profile.pincodeZip.trim()),
+    Boolean(profile.companyName.trim() || profile.contractType.trim() || profile.monthlyIncome.trim()),
+  ];
+  function sectionUnlocked(index: number) {
+    return sectionComplete.slice(0, index).every(Boolean);
+  }
+  function toggleSection(index: number) {
+    if (!sectionUnlocked(index)) return;
+    setOpenSection((current) => current === index ? null : index);
+  }
+
   const canCreate = requiredFieldsComplete && !registrationOptions.loading && !registrationOptions.error && !saving;
 
   useEffect(() => {
@@ -213,24 +220,21 @@ export default function ClientPreviewDialog({ onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog client-registration-wizard${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-preview-title" aria-busy={saving}
+    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog client-registration-wizard ui-wizard-modal${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="client-preview-title" aria-busy={saving}
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
-      <div className="client-preview-header">
+      <div className="client-preview-header ui-wizard-header">
         <h2 id="client-preview-title">Add Client</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
-      <nav className="client-wizard-stepper" aria-label="Client registration steps">
-        {sections.map((section, index) => (
-          <button key={section} type="button" className={`client-wizard-step${index < step ? ' is-complete' : ''}${index === step ? ' is-current' : ''}`} aria-current={index === step ? 'step' : undefined} onClick={() => { if (index <= step) setStep(index); else if (index === step + 1) goToNextStep(); }}>
-            <span className="client-wizard-step-marker" aria-hidden="true">{(() => { const Icon = sectionIcons[index]; return <Icon size={14} strokeWidth={2} />; })()}</span>
-            <span>{section}</span>
+      <div className="client-preview-body ui-wizard-body">
+        <div className="ui-wizard-accordion" aria-label="Client registration sections">
+        <section className={`ui-wizard-accordion-item${sectionComplete[0] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 0 ? ' is-open' : ''}`} aria-expanded={openSection === 0} onClick={() => toggleSection(0)}>
+            <span>Membership details</span><ChevronRight size={16} aria-hidden="true" />
           </button>
-        ))}
-      </nav>
-      <div className="client-preview-body">
-        <fieldset className="client-preview-fields" hidden={step !== 0}>
+        {openSection === 0 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Membership details</legend>
           <FormPopupSelect floatingMenu label="Policy *" value={policyId} disabled={registrationOptions.loading || policyOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading policies…' : policyOptions.length ? 'Select a policy' : 'No approved policies' }, ...policyOptions]} onChange={setPolicyId} />
           <label className="client-preview-field">
@@ -245,18 +249,28 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <FormPopupSelect floatingMenu label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
           <FormPopupSelect floatingMenu label="Client manager (optional)" value={clientManagerUserId} disabled={registrationOptions.loading || clientManagerOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading users…' : clientManagerOptions.length ? 'Select a client manager' : 'No active users available' }, ...clientManagerOptions]} onChange={setClientManagerUserId} />
           <FormPopupSelect floatingMenu label="Group name" value={groupId} disabled={registrationOptions.loading || groupOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading groups…' : groupOptions.length ? 'No group' : 'No groups available' }, ...groupOptions]} onChange={setGroupId} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 1}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(1) ? '' : ' is-locked'}${sectionComplete[1] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 1 ? ' is-open' : ''}`} disabled={!sectionUnlocked(1)} aria-expanded={openSection === 1} onClick={() => toggleSection(1)}>
+            <span>Personal details</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 1 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Personal details</legend>
           <ClientFormField label="Full name *" value={fullName} onChange={setFullName} />
           <FormPopupSelect floatingMenu label="Gender" value={profile.gender} options={[{ value: '', label: 'Select gender' }, ...genderOptions]} onChange={(gender) => setProfile((current) => ({ ...current, gender }))} />
           <label className="client-preview-field" htmlFor="client-date-of-birth"><span className="client-preview-field-label">Date of birth</span><DatePicker id="client-date-of-birth" ariaLabel="Date of birth" monthYearSelection value={profile.dateOfBirth} onChange={(value) => setProfile((current) => ({ ...current, dateOfBirth: value }))} /></label>
           <FormPopupSelect floatingMenu label="Nationality" value={profile.nationality} options={[{ value: '', label: 'Select nationality' }, ...nationalityOptions]} onChange={(nationality) => setProfile((current) => ({ ...current, nationality }))} />
           <FormPopupSelect floatingMenu label="Marital status" value={profile.maritalStatus} options={[{ value: '', label: 'Select marital status' }, ...maritalStatusOptions]} onChange={(maritalStatus) => setProfile((current) => ({ ...current, maritalStatus }))} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 2}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(2) ? '' : ' is-locked'}${sectionComplete[2] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 2 ? ' is-open' : ''}`} disabled={!sectionUnlocked(2)} aria-expanded={openSection === 2} onClick={() => toggleSection(2)}>
+            <span>Contact details</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 2 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Contact details</legend>
-          <div className="client-preview-field client-preview-phone-field">
+          <div className="client-preview-field client-preview-phone-field ui-wizard-field ui-wizard-phone-field">
             <span className="client-preview-field-label">Mobile number</span>
             <div className="client-preview-phone-controls">
               <PopupSelect ariaLabel="Country code" value={phoneCountryCode} options={phoneCountryCodes} onChange={setPhoneCountryCode} floatingMenu menuMaxHeight={220} className="client-preview-phone-code" />
@@ -265,13 +279,23 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           </div>
           <ClientFormField label="Email address" value={profile.email} onChange={(value) => setProfile((current) => ({ ...current, email: value }))} type="email" />
           <ClientFormField label="Physical location" {...profileField('physicalLocation')} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 3}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(3) ? '' : ' is-locked'}${sectionComplete[3] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 3 ? ' is-open' : ''}`} disabled={!sectionUnlocked(3)} aria-expanded={openSection === 3} onClick={() => toggleSection(3)}>
+            <span>Identity number</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 3 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Identity number</legend>
           <ClientFormField label="National ID number" {...profileField('nationalIdNumber')} />
           <ClientFormField label="Tax number" {...profileField('taxNumber')} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 4}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(4) ? '' : ' is-locked'}${sectionComplete[4] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 4 ? ' is-open' : ''}`} disabled={!sectionUnlocked(4)} aria-expanded={openSection === 4} onClick={() => toggleSection(4)}>
+            <span>Residence</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 4 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Residence</legend>
           <ClientFormField label="House number" {...profileField('houseNumber')} />
           <ClientFormField label="Address line 1" {...profileField('addressLine1')} />
@@ -281,26 +305,24 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <ClientFormField label="Region / state" {...profileField('regionState')} />
           <ClientFormField label="Country" {...profileField('country')} />
           <ClientFormField label="Pincode / zip" {...profileField('pincodeZip')} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 5}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(5) ? '' : ' is-locked'}${sectionComplete[5] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 5 ? ' is-open' : ''}`} disabled={!sectionUnlocked(5)} aria-expanded={openSection === 5} onClick={() => toggleSection(5)}>
+            <span>Employment</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 5 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Employment</legend>
           <ClientFormField label="Company name" {...profileField('companyName')} />
           <ClientFormField label="Company address" {...profileField('companyAddress')} />
           <ClientFormField label="Contract type" {...profileField('contractType')} />
           <ClientFormField label="Monthly income" {...profileField('monthlyIncome')} inputMode="decimal" />
-        </fieldset>
+        </fieldset>}
+        </section>
+        </div>
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}
       </div>
-      {stepError && <div className="step-validation-backdrop" role="alertdialog" aria-modal="true" aria-label="Required field">
-        <div className="step-validation-dialog">
-          <span className="step-validation-icon" aria-hidden="true">!</span>
-          <p>{stepError}</p>
-          <button type="button" className="button-primary" onClick={() => setStepError('')}>Close</button>
-        </div>
-      </div>}
-      <div className="client-preview-actions">
-        <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-        <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={goToNextStep}>Next</ActionButton>
+      <div className="client-preview-actions ui-wizard-footer">
         <ActionButton type="button" icon={<Save />} className="button-primary" disabled={!canCreate} onClick={() => void createClient()}>Create</ActionButton>
       </div>
     </dialog>

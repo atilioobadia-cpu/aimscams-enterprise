@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Aimscams.Enterprise.Api.Transactions;
 
 namespace Aimscams.Enterprise.Api.Accounting;
 
@@ -29,7 +30,8 @@ public sealed class TellerReconciliationService(EnterpriseDbContext db)
         var tellerIds = tellers.Select(t => t.UserId).ToHashSet();
 
         var transactions = await db.FinancialTransactions.AsNoTracking()
-            .Where(t => t.InstitutionId == institutionId && t.MakerUserId != Guid.Empty && tellerIds.Contains(t.MakerUserId))
+            .Where(t => t.InstitutionId == institutionId && t.MakerUserId != Guid.Empty &&
+                        tellerIds.Contains(t.MakerUserId) && t.Status == TransactionStatus.Posted && t.PostedAt.HasValue)
             .ToListAsync(cancellationToken);
 
         var byTeller = tellers.Select(t =>

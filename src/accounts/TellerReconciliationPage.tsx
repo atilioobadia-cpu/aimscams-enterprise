@@ -122,7 +122,7 @@ export default function TellerReconciliationPage() {
           {loading ? <LoadingState label="Loading teller rows…" />
             : forbidden || error ? null
               : tellers.length === 0
-                ? <EmptyState title="No tellers configured" description="A row appears once a teller is configured and posts a transaction." />
+                ? <EmptyState title="No tellers configured" description="Configure a teller under Settings → Administrator to show the teller and its cash totals here." />
                 : (
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table">

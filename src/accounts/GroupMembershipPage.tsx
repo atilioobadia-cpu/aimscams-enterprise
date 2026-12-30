@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { csrfHeaders } from '../api/csrf';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -33,7 +34,7 @@ export default function GroupMembershipPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/groups', { credentials: 'include', signal: c.signal });
+      const res = await fetch('/api/groups', { credentials: 'include', signal: c.signal, headers: await csrfHeaders() });
       if (res.status === 403) { setForbidden(true); setLoading(false); return; }
       if (!res.ok) { setError('Could not load groups.'); setLoading(false); return; }
       const data = await res.json();
@@ -46,7 +47,7 @@ export default function GroupMembershipPage() {
   const loadMembers = useCallback(async (groupId: string) => {
     if (!groupId) { setMembers([]); return; }
     try {
-      const res = await fetch(`/api/groups/${groupId}/members`, { credentials: 'include' });
+      const res = await fetch(`/api/groups/${groupId}/members`, { credentials: 'include', headers: await csrfHeaders() });
       if (res.ok) { const data = await res.json(); setMembers(Array.isArray(data) ? data : (data.items ?? [])); }
     } catch { /* ignore */ }
   }, []);
@@ -59,9 +60,10 @@ export default function GroupMembershipPage() {
     const ok = await notify.confirm({ title: 'Create this group?', message: `Group "${newGroupName}".`, destructive: false });
     if (!ok) return;
     try {
+      const headers = { 'Content-Type': 'application/json', ...(await csrfHeaders()) };
       const res = await fetch('/api/groups', {
         method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ name: newGroupName, description: newGroupDesc }),
       });
       if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }
@@ -76,7 +78,7 @@ export default function GroupMembershipPage() {
     const ok = await notify.confirm({ title: 'Add this member to the group?', message: 'The member will be added.', destructive: false });
     if (!ok) return;
     try {
-      const res = await fetch(`/api/groups/${selectedGroup}/members?clientId=${memberIdToAdd}`, { method: 'POST', credentials: 'include' });
+      const res = await fetch(`/api/groups/${selectedGroup}/members?clientId=${memberIdToAdd}`, { method: 'POST', credentials: 'include', headers: await csrfHeaders() });
       if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }
       show('Member added.', 'success');
       setMemberIdToAdd('');
@@ -89,7 +91,7 @@ export default function GroupMembershipPage() {
     const ok = await notify.confirm({ title: 'Remove this member from the group?', message: 'The member will be removed. This cannot be undone.', destructive: true });
     if (!ok) return;
     try {
-      const res = await fetch(`/api/groups/${selectedGroup}/members/${clientId}`, { method: 'DELETE', credentials: 'include' });
+      const res = await fetch(`/api/groups/${selectedGroup}/members/${clientId}`, { method: 'DELETE', credentials: 'include', headers: await csrfHeaders() });
       if (!res.ok) { show('Failed to remove member.', 'error'); return; }
       show('Member removed.', 'success');
       await loadMembers(selectedGroup);

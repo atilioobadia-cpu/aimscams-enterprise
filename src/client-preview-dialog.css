@@ -245,6 +245,44 @@
   color: var(--color-text);
   font-size: var(--font-size-small);
 }
+.client-detail-table-panel > table.client-detail-verification-table {
+  width: max-content;
+  min-width: 1080px;
+  table-layout: fixed;
+}
+.client-detail-verification-table th:nth-child(1),
+.client-detail-verification-table td:nth-child(1) { width: 13%; }
+.client-detail-verification-table th:nth-child(2),
+.client-detail-verification-table td:nth-child(2) { width: 15%; }
+.client-detail-verification-table th:nth-child(3),
+.client-detail-verification-table td:nth-child(3) { width: 13%; }
+.client-detail-verification-table th:nth-child(4),
+.client-detail-verification-table td:nth-child(4) { width: 22%; }
+.client-detail-verification-table th:nth-child(5),
+.client-detail-verification-table td:nth-child(5) { width: 12%; }
+.client-detail-verification-table th:nth-child(6),
+.client-detail-verification-table td:nth-child(6) { width: 15%; }
+.client-detail-verification-table th:nth-child(7),
+.client-detail-verification-table td:nth-child(7) { width: 10%; }
+.client-detail-verification-table td:nth-child(4) { white-space: nowrap; }
+.client-detail-table-panel > table.client-detail-logins-table {
+  width: 100%;
+  min-width: 820px;
+  table-layout: fixed;
+}
+.client-detail-logins-table th:nth-child(1),
+.client-detail-logins-table td:nth-child(1) { width: 16%; }
+.client-detail-logins-table th:nth-child(2),
+.client-detail-logins-table td:nth-child(2) { width: 22%; }
+.client-detail-logins-table th:nth-child(3),
+.client-detail-logins-table td:nth-child(3) { width: 13%; }
+.client-detail-logins-table th:nth-child(4),
+.client-detail-logins-table td:nth-child(4) { width: 16%; }
+.client-detail-logins-table th:nth-child(5),
+.client-detail-logins-table td:nth-child(5) { width: 12%; }
+.client-detail-logins-table th { white-space: nowrap; }
+.client-detail-logins-table td:nth-child(2) { white-space: nowrap !important; }
+.client-detail-logins-table td:nth-child(6) { white-space: normal; overflow-wrap: normal; }
 .client-detail-table-panel th,
 .client-detail-table-panel td,
 .client-detail-accounts-panel th,
@@ -347,6 +385,7 @@
     box-shadow: none !important;
   }
   .client-detail-dialog .client-preview-header,
+  .client-detail-dialog .client-profile-hero,
   .client-detail-dialog .client-detail-tabs,
   .client-detail-dialog .client-detail-content > :not(.client-detail-statement-panel),
   .client-detail-statement-filters button { display: none !important; }
@@ -447,6 +486,449 @@
 }
 .client-preview-dialog::backdrop { background: rgba(15, 23, 42, 0.38) !important; }
 .ui-modal-backdrop { background: rgba(15, 23, 42, 0.38) !important; }
+
+/* Client and group record profiles follow the reference profile hierarchy. */
+.client-detail-dialog {
+  width: min(1160px, calc(100vw - 32px));
+  max-height: min(880px, calc(100dvh - 32px));
+}
+.client-detail-dialog > .client-preview-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+.client-profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.client-profile-avatar {
+  display: grid;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-blue) 20%, var(--color-border));
+  border-radius: 50%;
+  background: var(--color-blue-panel);
+  color: var(--color-blue-strong);
+  font-size: 18px;
+  font-weight: 650;
+}
+.client-profile-identity { display: grid; gap: 5px; min-width: 0; }
+.client-profile-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.client-profile-name-row h3 { min-width: 0; margin: 0; color: var(--color-text); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.client-profile-identity > p { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.client-profile-status { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 9px; border-radius: 999px; background: var(--color-surface-3); color: var(--color-text-muted); font-size: var(--font-size-2xs); font-weight: 600; }
+.client-profile-status.is-active { background: color-mix(in srgb, #238636 12%, var(--color-surface)); color: #238636; }
+.client-profile-meta { display: flex; flex-wrap: wrap; gap: 5px 16px; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.client-detail-dialog .client-detail-tabs { gap: 2px; margin: 0 !important; padding: 0 0 2px !important; }
+.client-detail-dialog .client-detail-tabs button { min-height: 36px; padding: 5px 12px; border-bottom-width: 2px; border-radius: 3px 3px 0 0; white-space: nowrap; }
+.client-detail-content { min-width: 0; }
+.client-detail-summary-fields { align-items: start; gap: 14px; }
+.client-detail-summary-fields > .client-detail-section {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+}
+.client-detail-summary-fields > .client-detail-section > h3 { margin-bottom: 8px; padding-bottom: 8px; }
+.client-detail-summary-fields .record-detail-fields { gap: 8px 16px !important; }
+.client-detail-summary-fields .record-detail-field { padding: 3px 0 6px; }
+.client-detail-dialog .client-detail-table-panel,
+.client-detail-dialog .client-detail-accounts-panel .client-detail-section { border-radius: 6px; }
+@media (max-width: 700px) {
+  .client-detail-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .client-detail-dialog > .client-preview-body { gap: 10px; padding: 10px; }
+  .client-profile-hero { align-items: flex-start; gap: 10px; padding: 12px; }
+  .client-profile-avatar { flex-basis: 44px; width: 44px; height: 44px; font-size: 15px; }
+  .client-profile-name-row h3 { font-size: 16px; }
+  .client-profile-meta { gap: 4px 10px; }
+  .client-detail-summary-fields { gap: 10px; }
+}
+
+/* Full record profile structure: identity strip, tab rail, and grouped detail body. */
+.client-detail-dialog {
+  width: min(1480px, calc(100vw - 32px));
+  height: min(920px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
+}
+.client-detail-dialog > .client-preview-body {
+  gap: 10px;
+  padding: 16px 20px 32px;
+}
+.client-profile-hero {
+  display: grid;
+  grid-template-columns: minmax(290px, 1.65fr) repeat(4, minmax(112px, 0.72fr));
+  align-items: center;
+  gap: 20px;
+  min-height: 104px;
+  padding: 16px 20px;
+}
+.client-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.client-profile-avatar {
+  flex-basis: 64px;
+  width: 64px;
+  height: 64px;
+  background: var(--color-blue-panel);
+  color: var(--color-blue-strong);
+  font-size: 18px;
+}
+.client-profile-name-row { display: grid; gap: 4px; }
+.client-profile-name-row h3 { font-size: 18px; font-weight: 650; text-transform: uppercase; }
+.client-profile-name-row p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.client-profile-fact { display: grid; align-content: center; gap: 4px; min-width: 0; }
+.client-profile-fact > span { color: var(--color-text-muted); font-size: var(--font-size-small); font-weight: 600; }
+.client-profile-fact > strong { color: var(--color-text); font-size: var(--font-size-base); font-weight: 500; overflow-wrap: anywhere; }
+.client-detail-tabs-rail {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: stretch;
+  min-width: 0;
+  background: var(--color-surface-3);
+}
+.client-detail-tabs-rail .client-detail-tabs-scroll {
+  display: grid;
+  width: 32px;
+  min-width: 32px;
+  min-height: 48px;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+}
+.client-detail-tabs-rail .client-detail-tabs-scroll:hover:not(:disabled) { background: var(--color-hover); color: var(--color-blue-strong); }
+.client-detail-tabs-rail .client-detail-tabs-scroll:disabled { visibility: hidden; }
+.client-detail-dialog .client-detail-tabs {
+  min-height: 48px;
+  gap: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--color-border) !important;
+  scrollbar-width: none;
+}
+.client-detail-dialog .client-detail-tabs::-webkit-scrollbar { display: none; }
+.client-detail-dialog .client-detail-tabs button {
+  min-height: 48px !important;
+  padding: 0 18px !important;
+  font-size: var(--font-size-base) !important;
+}
+.client-detail-dialog .client-detail-tabs button.is-active {
+  background: var(--color-surface) !important;
+}
+.client-detail-summary-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.client-profile-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.27fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px;
+}
+.client-profile-identity-card,
+.client-profile-membership-card {
+  min-width: 0;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.client-profile-identity-card {
+  display: flex;
+  min-height: 270px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 16px;
+  text-align: center;
+}
+.client-profile-large-avatar {
+  display: grid;
+  width: 116px;
+  height: 116px;
+  margin-bottom: 22px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-blue) 28%, var(--color-border));
+  border-radius: 50%;
+  background: var(--color-blue-panel);
+  color: var(--color-blue-strong);
+  font-size: 34px;
+  font-weight: 650;
+}
+.client-profile-identity-card > strong { color: var(--color-text); font-size: var(--font-size-base); font-weight: 650; }
+.client-profile-identity-card > span { color: var(--color-text-muted); font-size: var(--font-size-small); }
+.client-profile-identity-card > p { margin: 12px 0 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+.client-detail-summary-fields .client-profile-membership-card {
+  padding: 24px 28px;
+}
+.client-detail-summary-fields .client-profile-membership-card > h3,
+.client-detail-summary-fields .client-profile-section-stack > .client-detail-section > h3 {
+  min-height: 30px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 650;
+}
+.client-profile-section-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.client-detail-summary-fields .client-profile-section-stack > .client-detail-section {
+  padding: 24px 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.client-profile-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 18px;
+}
+.client-detail-summary-fields .client-profile-section-stack .client-profile-section-heading > h3 {
+  min-height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.client-profile-section-heading > button {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-blue);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-blue-strong);
+}
+.client-profile-section-heading > button:hover { background: var(--color-hover); }
+.client-detail-summary-fields .record-detail-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 18px 24px !important;
+}
+.client-detail-summary-fields .record-detail-field {
+  gap: 3px;
+  padding: 0;
+  border: 0;
+}
+.client-detail-summary-fields .record-detail-field dt { font-size: var(--font-size-small); }
+.client-detail-summary-fields .record-detail-field dd { font-size: var(--font-size-base); }
+.client-detail-summary-fields .client-profile-section-stack .client-detail-section > button {
+  float: right;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  margin: -42px 0 10px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-blue-strong);
+}
+@media (max-width: 900px) {
+  .client-profile-hero { grid-template-columns: minmax(260px, 1.5fr) repeat(2, minmax(130px, 1fr)); }
+  .client-profile-identity { grid-row: span 2; }
+}
+@media (max-width: 700px) {
+  .client-detail-dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); }
+  .client-detail-dialog > .client-preview-body { padding: 10px 10px 24px; }
+  .client-profile-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  .client-profile-identity { grid-column: 1 / -1; grid-row: auto; }
+  .client-profile-avatar { flex-basis: 48px; width: 48px; height: 48px; }
+  .client-profile-fact > strong { font-size: var(--font-size-small); }
+  .client-detail-tabs-rail { grid-template-columns: 28px minmax(0, 1fr) 28px; }
+  .client-detail-tabs-rail .client-detail-tabs-scroll { width: 28px; min-width: 28px; }
+  .client-detail-dialog .client-detail-tabs button { padding-inline: 12px !important; }
+  .client-profile-overview-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .client-profile-identity-card { min-height: 170px; }
+  .client-profile-large-avatar { width: 80px; height: 80px; margin-bottom: 8px; font-size: 25px; }
+  .client-profile-membership-card,
+  .client-detail-summary-fields .client-profile-section-stack > .client-detail-section { padding: 16px 18px 20px; }
+  .client-detail-summary-fields .record-detail-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px 16px !important; }
+}
+@media (max-width: 440px) {
+  .client-detail-summary-fields .record-detail-fields { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* Keep every profile tab on the same panel and table rhythm. */
+.client-detail-content > .client-detail-table-panel,
+.client-detail-content > .client-detail-accounts-panel {
+  min-width: 0;
+  gap: 14px;
+  padding: 18px;
+  overflow: visible;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.client-detail-content > .client-detail-table-panel {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+.client-detail-content > .client-detail-table-panel > h3,
+.client-detail-accounts-panel .client-detail-section > h3 {
+  min-height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 650;
+}
+.client-detail-content > .client-detail-table-panel > button,
+.client-detail-accounts-panel .client-detail-section > button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-blue);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-blue-strong);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.client-detail-content > .client-detail-table-panel > button:hover,
+.client-detail-accounts-panel .client-detail-section > button:hover { background: var(--color-hover); }
+.client-detail-content > .client-detail-table-panel > table,
+.client-detail-accounts-panel .client-detail-section > table {
+  display: table;
+  width: 100% !important;
+  max-width: 100%;
+  min-width: 100%;
+  table-layout: fixed;
+  overflow: visible;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  scrollbar-width: thin;
+}
+.client-detail-content > .client-detail-table-panel > table thead,
+.client-detail-content > .client-detail-table-panel > table tbody,
+.client-detail-accounts-panel .client-detail-section > table thead,
+.client-detail-accounts-panel .client-detail-section > table tbody {
+  width: 100%;
+}
+.client-detail-table-panel th,
+.client-detail-table-panel td,
+.client-detail-accounts-panel th,
+.client-detail-accounts-panel td {
+  min-height: 40px;
+  height: auto;
+  padding: 9px 12px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal !important;
+  line-height: 1.3;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  vertical-align: middle;
+}
+.client-detail-table-panel th,
+.client-detail-accounts-panel th {
+  min-height: 42px;
+  height: auto;
+  background: var(--color-surface-3);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.client-detail-table-panel tbody tr:hover td,
+.client-detail-accounts-panel tbody tr:hover td { background: var(--color-hover); }
+.client-detail-table-panel td[colspan],
+.client-detail-accounts-panel td[colspan] {
+  min-height: 64px;
+  height: 64px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.client-detail-table-panel > p {
+  display: grid;
+  min-height: 168px;
+  place-content: center;
+  margin: 0;
+  padding: 18px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.client-detail-accounts-panel .client-detail-section {
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.client-detail-accounts-panel .client-detail-section > .record-detail-fields,
+.client-detail-accounts-panel .client-detail-section > form,
+.client-detail-accounts-panel .client-detail-section > table,
+.client-detail-accounts-panel .client-detail-section > p { grid-column: 1 / -1; }
+.client-detail-accounts-panel .client-detail-section > .record-detail-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 14px 20px !important;
+}
+.client-detail-accounts-panel .client-detail-section > p {
+  display: grid;
+  min-height: 120px;
+  place-content: center;
+  margin: 0;
+  padding: 16px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.client-detail-statement-panel .client-detail-statement-filters {
+  grid-column: 1 / -1;
+  align-items: end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface-2);
+}
+.client-detail-statement-panel .client-detail-statement-filters label { flex-basis: 190px; }
+.client-detail-statement-panel .client-detail-statement-filters button {
+  min-height: 36px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.client-detail-table-panel .client-detail-form,
+.client-detail-accounts-panel .client-detail-form { grid-column: 1 / -1; }
+.client-detail-bank-panel { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 700px) {
+  .client-detail-content > .client-detail-table-panel,
+  .client-detail-content > .client-detail-accounts-panel { padding: 12px; }
+  .client-detail-content > .client-detail-table-panel { grid-template-columns: minmax(0, 1fr) auto; }
+  .client-detail-content > .client-detail-table-panel > h3 { grid-column: 1 / -1; }
+  .client-detail-content > .client-detail-table-panel > button { grid-column: 1 / -1; justify-self: end; }
+  .client-detail-accounts-panel .client-detail-section { grid-template-columns: minmax(0, 1fr); }
+  .client-detail-accounts-panel .client-detail-section > .record-detail-fields { grid-template-columns: minmax(0, 1fr) !important; }
+}
 
 /* Native dialogs are promoted to the top layer.  Inset/margin centering is
    reliable there, whereas percentage positioning can inherit the app shell's
@@ -605,3 +1087,517 @@ dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group
 .ui-modal .resource-field select,
 .ui-modal .resource-field textarea { min-height:40px; border:1px solid #cfd7df; border-radius:10px; padding:8px 12px; background:#fff; }
 .ui-modal .resource-field textarea { min-height:96px; }
+@media (max-width: 640px) {
+  .client-registration-wizard .client-wizard-stepper {
+    display:grid !important;
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    gap:6px !important;
+    margin-bottom:12px !important;
+  }
+  .client-registration-wizard .client-wizard-stepper button {
+    min-width:0 !important;
+    min-height:56px !important;
+    padding:6px !important;
+    border-radius:8px !important;
+    line-height:1.25 !important;
+    text-align:center !important;
+    white-space:normal !important;
+  }
+}
+
+/* Client registration dialogs: ERPNext-inspired compact form geometry. */
+.client-preview-dialog.client-form-dialog.client-registration-wizard {
+  box-sizing: border-box !important;
+  width: min(900px, calc(100vw - 32px)) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: min(680px, calc(100dvh - 32px)) !important;
+  max-height: calc(100dvh - 32px) !important;
+  overflow: hidden !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard {
+  width: min(720px, calc(100vw - 32px)) !important;
+  height: fit-content !important;
+  min-height: 340px !important;
+  max-height: calc(100dvh - 32px) !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard > .client-preview-body {
+  box-sizing: border-box !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 16px 20px 20px !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-stepper {
+  box-sizing: border-box !important;
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 20px !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard .client-wizard-stepper {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-step {
+  position: relative !important;
+  display: flex !important;
+  min-width: 0 !important;
+  min-height: 40px !important;
+  padding: 0 6px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+  white-space: normal !important;
+  box-shadow: none !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-step::after,
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-step-marker {
+  display: none !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-step.is-complete {
+  color: var(--color-blue-strong) !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-step.is-current {
+  border-bottom-color: var(--color-blue) !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: 600 !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-content: start !important;
+  gap: 12px 16px !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields[hidden] {
+  display: none !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields > :is(label, .ui-form-select-row, .client-preview-phone-field) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-content: start !important;
+  align-items: start !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-field-label,
+.client-preview-dialog.client-form-dialog.client-registration-wizard .ui-form-select-label {
+  min-height: 18px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 18px !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields :is(input, select),
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields .ui-popup-select-control,
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields .ui-date-picker-trigger {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-input) !important;
+  color: var(--color-text) !important;
+  font-size: 13px !important;
+  line-height: 20px !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields .ui-popup-select-control {
+  display: flex !important;
+  align-items: center !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields .ui-popup-select-trigger {
+  display: flex !important;
+  height: 100% !important;
+  align-items: center !important;
+  padding: 0 !important;
+  font-size: 13px !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields .ui-date-picker {
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-phone-controls {
+  display: grid !important;
+  grid-template-columns: minmax(130px, 0.42fr) minmax(0, 0.58fr) !important;
+  gap: 8px !important;
+  padding: 0 !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-actions {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 2 !important;
+  flex: 0 0 52px !important;
+  min-height: 52px !important;
+  height: 52px !important;
+  padding: 8px 20px !important;
+}
+
+@media (max-width: 760px) {
+  .client-preview-dialog.client-form-dialog.client-registration-wizard {
+    width: calc(100vw - 24px) !important;
+    height: min(720px, calc(100dvh - 24px)) !important;
+    max-height: calc(100dvh - 24px) !important;
+  }
+
+  .client-preview-dialog.client-form-dialog.client-registration-wizard > .client-preview-body {
+    padding: 14px 16px 16px !important;
+  }
+
+  .client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  .client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-stepper {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    padding: 0 12px !important;
+  }
+
+  .client-preview-dialog.client-form-dialog.client-registration-wizard .client-wizard-step {
+    min-height: 44px !important;
+    padding: 4px !important;
+    font-size: 11px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-preview-dialog.client-form-dialog.client-registration-wizard,
+  .client-preview-dialog.client-form-dialog.client-registration-wizard * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* The existing Group selector includes a dialog type selector, so keep this
+   equally specific to ensure its compact width wins across the stylesheet. */
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard {
+  width: min(720px, calc(100vw - 32px)) !important;
+  min-height: 340px !important;
+  height: fit-content !important;
+}
+
+@media (max-width: 760px) {
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard {
+    width: calc(100vw - 24px) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 24px) !important;
+  }
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard {
+  min-height: 0 !important;
+}
+
+.client-preview-dialog.client-form-dialog.client-registration-wizard:not(.group-registration-wizard) {
+  width: min(840px, calc(100vw - 32px)) !important;
+}
+
+@media (max-width: 760px) {
+  .client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-actions {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 8px 12px !important;
+  }
+
+  .client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-actions::before {
+    flex: 1 0 100% !important;
+    margin: 0 !important;
+    line-height: 16px !important;
+  }
+
+  .client-preview-dialog.client-form-dialog.client-registration-wizard .client-preview-actions .ui-action-button {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    min-height: 32px !important;
+  }
+}
+
+/* Shared wizard shells size to the active step and scroll only when needed. */
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal {
+  width: min(575px, calc(100vw - 24px)) !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+  max-height: calc(100dvh - 24px) !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header {
+  min-height: 46px !important;
+  padding: 7px 15px !important;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header::after {
+  display: none !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 500 !important;
+  line-height: 24px !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header .client-preview-close {
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header .client-preview-close:hover {
+  background: transparent !important;
+  color: var(--color-text) !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header .client-preview-close:focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .client-wizard-stepper.ui-wizard-tab-strip {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  grid-template-columns: none !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .client-wizard-stepper.ui-wizard-tab-strip::-webkit-scrollbar { display: none !important; }
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .client-wizard-step.ui-wizard-tab {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  min-height: 42px !important;
+  margin: 0 !important;
+  padding: 10px 12px 9px !important;
+  border-bottom-width: 2px !important;
+  white-space: nowrap !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  color: var(--color-text-muted) !important;
+  border-bottom-color: transparent !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .client-wizard-step.ui-wizard-tab[aria-current="step"],
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .client-wizard-step.ui-wizard-tab[aria-selected="true"] {
+  color: var(--color-blue) !important;
+  border-bottom-color: var(--color-blue) !important;
+  font-weight: 500 !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 15px !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields > :is(.ui-wizard-field, .ui-form-select-row, .ui-wizard-phone-field) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields :is(.client-preview-field-label, .ui-form-select-label) {
+  min-height: 20px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields :is(input, select, .ui-popup-select-control, .ui-date-picker-trigger) {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding-inline: 8px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: var(--color-surface-3) !important;
+  color: var(--color-text) !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-body.ui-wizard-body {
+  flex: 0 1 auto !important;
+  min-height: 0 !important;
+  padding: 15px !important;
+  overflow-y: auto !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 2 !important;
+  flex: 0 0 auto !important;
+  min-height: 58px !important;
+  height: auto !important;
+  padding: 15px !important;
+  border-top: 1px solid var(--color-border) !important;
+  background: var(--color-surface) !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions .ui-action-button {
+  min-height: 28px !important;
+  padding-block: 3px !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions .button-primary {
+  border-color: var(--color-text) !important;
+  background: var(--color-text) !important;
+  color: var(--color-surface) !important;
+}
+
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions .button-secondary {
+  border-color: transparent !important;
+  background: var(--color-surface-3) !important;
+  color: var(--color-text) !important;
+}
+
+@media (max-width: 575px) {
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 24px) !important;
+  }
+
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .client-wizard-step.ui-wizard-tab {
+    min-width: 0 !important;
+    min-height: 42px !important;
+  }
+}
+
+/* Shared client and group form geometry, aligned to local Frappe modal controls. */
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal {
+  width: min(575px, calc(100vw - 24px)) !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+  max-height: calc(100dvh - 24px) !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.group-registration-wizard.ui-wizard-modal {
+  width: min(575px, calc(100vw - 24px)) !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion {
+  gap: 0 !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion-trigger {
+  min-height: 48px !important;
+  padding: 12px 20px !important;
+  font-size: 16px !important;
+  line-height: 24px !important;
+  background: transparent !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion-trigger:hover:not(:disabled) {
+  background: var(--color-surface-3) !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion-trigger:disabled {
+  background: #f3f4f5 !important;
+  color: #9aa0a6 !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion-panel {
+  padding: 10px 20px 20px !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields {
+  gap: 16px !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-fields :is(input, select, .ui-popup-select-control, .ui-date-picker-trigger) {
+  height: 28px !important;
+  min-height: 28px !important;
+  font-size: 14px !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .ui-wizard-header {
+  min-height: 54px !important;
+  padding-inline: 20px !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-body.ui-wizard-body {
+  padding: 16px 20px 20px !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions {
+  min-height: 58px !important;
+  padding: 12px 20px !important;
+}
+dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions .ui-action-button {
+  min-height: 32px !important;
+}
+@media (max-width: 575px) {
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal {
+    width: calc(100vw - 20px) !important;
+    height: min(720px, calc(100dvh - 24px)) !important;
+    max-height: calc(100dvh - 24px) !important;
+  }
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion-trigger {
+    padding-inline: 12px !important;
+  }
+  dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal .ui-wizard-accordion-panel {
+    padding-inline: 12px !important;
+  }
+}

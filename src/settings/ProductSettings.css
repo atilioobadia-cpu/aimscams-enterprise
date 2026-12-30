@@ -1,4 +1,15 @@
 /* Product setup tabs use the shared PageTabs navigation treatment. */
+.products-panel,
+.products-panel > #product-settings-panel,
+.products-panel > #product-settings-panel > .report-page,
+.products-panel > #product-settings-panel > .report-page > .report-page-panel,
+.products-panel > #product-settings-panel > .provisioning-rules-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .products-toolbar {
   display: flex;
   align-items: center;
@@ -7,30 +18,28 @@
 }
 
 .products-toolbar .product-search {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  flex: 1 1 360px;
-  min-width: min(100%, 260px);
-  max-width: none;
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+  position: relative;
+  display: flex;
+  flex: 1 1 320px;
+  min-width: min(100%, 220px);
+  max-width: 400px;
 }
 
 .products-toolbar .product-search-label {
-  display: flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  font-size: var(--font-size-small);
-  font-weight: 600;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 .products-toolbar .product-search-control {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: auto;
+  width: 100%;
   min-width: 0;
   min-height: var(--control-height);
   margin: var(--space-1);
@@ -72,6 +81,15 @@
   padding: 0;
 }
 
+.products-panel .provisioning-table-scroll,
+.products-panel .report-page-panel .table-scroll {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
 .product-wizard .ui-modal-body {
   padding: var(--space-4);
 }
@@ -83,7 +101,7 @@
 
 .product-form > fieldset {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
   min-width: 0;
   margin: 0;
@@ -92,6 +110,7 @@
 }
 
 .product-form > fieldset > legend {
+  grid-column: 1 / -1;
   width: 100%;
   margin-bottom: var(--space-2);
   padding: 0 0 var(--space-2);
@@ -101,12 +120,17 @@
   font-weight: 600;
 }
 
+.product-form > fieldset > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .product-form > fieldset > label {
   display: grid;
   align-content: start;
   gap: var(--space-1);
   min-width: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--font-size-small);
 }
 
@@ -127,36 +151,14 @@
 .product-form-field .ui-popup-select-control { width: 100%; height: var(--control-height); min-height: var(--control-height); }
 .product-form-field .ui-popup-select-trigger { min-height: calc(var(--control-height) - 2px); }
 
-.product-aligned-wizard .product-form > fieldset { gap: var(--space-1) var(--space-2); }
-.product-aligned-wizard .product-form > fieldset > label:not(:has(input[type="checkbox"])),
-.product-aligned-wizard .product-form > fieldset > .product-form-field > .ui-popup-select {
-  display: grid;
-  grid-template-columns: minmax(110px, 33%) minmax(0, 1fr);
-  align-content: stretch;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border);
-}
-.product-aligned-wizard .product-form > fieldset > label:not(:has(input[type="checkbox"])) > span:first-child,
-.product-aligned-wizard .product-form > fieldset > .product-form-field > .ui-popup-select > span:first-child {
-  display: flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
+.product-form > fieldset > label:not(:has(input[type="checkbox"])) > span:first-child {
   color: var(--color-text-muted);
   font-weight: 500;
 }
-.product-aligned-wizard .product-form > fieldset > label:not(:has(input[type="checkbox"])) > :not(span:first-child),
-.product-aligned-wizard .product-form > fieldset > .product-form-field > .ui-popup-select > :not(span:first-child) {
-  align-self: center;
-  width: calc(100% - 2 * var(--space-1));
-  min-width: 0;
-  margin: var(--space-1);
-}
-@media (max-width: 700px) {
-  .product-aligned-wizard .product-form > fieldset > label:not(:has(input[type="checkbox"])),
-  .product-aligned-wizard .product-form > fieldset > .product-form-field > .ui-popup-select {
-    grid-template-columns: minmax(0, 1fr);
-  }
+
+.product-form .ui-popup-select-label {
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 
 .product-form > fieldset > label:has(input[type="checkbox"]) {
@@ -177,7 +179,7 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
-  background: var(--color-surface-2);
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
 }
@@ -214,7 +216,7 @@
 
 .product-charge-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr)) var(--control-height);
+  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--control-height);
   gap: var(--space-2);
   align-items: end;
   min-width: 0;
@@ -297,7 +299,8 @@
 }
 
 @media (max-width: 820px) {
-  .product-form > fieldset {
+  .product-form > fieldset,
+  .product-charge-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -307,7 +310,10 @@
     flex-wrap: wrap;
   }
 
-  .products-toolbar .product-search { flex-basis: 100%; }
+  .products-toolbar .product-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
 
   .products-toolbar > .button-primary {
     margin-left: 0;
@@ -324,7 +330,7 @@
   }
 
   .product-charge-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .product-charge-remove {

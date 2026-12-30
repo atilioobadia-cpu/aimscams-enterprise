@@ -22,6 +22,8 @@ public sealed record FinancialPositionView(
     IReadOnlyList<FinancialPositionLine> EquityLines,
     long TotalEquityCurrentMinorUnits,
     long TotalEquityPriorMinorUnits,
+    long UnclosedEarningsCurrentMinorUnits,
+    long UnclosedEarningsPriorMinorUnits,
     long TotalLiabilitiesAndEquityCurrentMinorUnits,
     long TotalLiabilitiesAndEquityPriorMinorUnits);
 
@@ -33,13 +35,15 @@ public sealed class FinancialPositionService(EnterpriseDbContext db)
         var assetGroupTypes = CoaGroupTypes.For(CoaAccountClass.Asset);
         var liabilityGroupTypes = CoaGroupTypes.For(CoaAccountClass.Liability);
         var equityGroupTypes = CoaGroupTypes.For(CoaAccountClass.Equity);
+        var incomeGroupTypes = CoaGroupTypes.For(CoaAccountClass.Income);
+        var expenseGroupTypes = CoaGroupTypes.For(CoaAccountClass.Expense);
+        var positionGroupTypes = assetGroupTypes.Concat(liabilityGroupTypes)
+            .Concat(equityGroupTypes).Concat(incomeGroupTypes).Concat(expenseGroupTypes)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
         var ledgers = await (from ledger in db.CoaLedgers.AsNoTracking()
                              join group_ in db.CoaGroups.AsNoTracking() on ledger.GroupId equals group_.Id
-                             where ledger.InstitutionId == institutionId && ledger.IsActive &&
-                                   (assetGroupTypes.Contains(group_.GroupType) ||
-                                    liabilityGroupTypes.Contains(group_.GroupType) ||
-                                    equityGroupTypes.Contains(group_.GroupType))
+                             where ledger.InstitutionId == institutionId && positionGroupTypes.Contains(group_.GroupType)
                              orderby ledger.Code, ledger.Name
                              select new { ledger, group_.GroupType })
             .ToListAsync(cancellationToken);
@@ -53,19 +57,24 @@ public sealed class FinancialPositionService(EnterpriseDbContext db)
         long totalAssetsCurrent = 0, totalAssetsPrior = 0;
         long totalLiabilitiesCurrent = 0, totalLiabilitiesPrior = 0;
         long totalEquityCurrent = 0, totalEquityPrior = 0;
+        long totalIncomeCurrent = 0, totalIncomePrior = 0;
+        long totalExpenseCurrent = 0, totalExpensePrior = 0;
 
         foreach (var item in ledgers)
         {
             var isAsset = assetGroupTypes.Contains(item.GroupType);
             var isLiability = liabilityGroupTypes.Contains(item.GroupType);
-            var openingCurrent = IncludedOpening(item.ledger.OpeningBalanceMinorUnits, item.ledger.OpeningBalanceDc, item.ledger.OpeningDate, asAtDate, isAsset);
-            var openingPrior = IncludedOpening(item.ledger.OpeningBalanceMinorUnits, item.ledger.OpeningBalanceDc, item.ledger.OpeningDate, priorAsAtDate, isAsset);
+            var isIncome = incomeGroupTypes.Contains(item.GroupType);
+            var isExpense = expenseGroupTypes.Contains(item.GroupType);
+            var isDebitNormal = isAsset || isExpense;
+            var openingCurrent = IncludedOpening(item.ledger.OpeningBalanceMinorUnits, item.ledger.OpeningBalanceDc, item.ledger.OpeningDate, asAtDate, isDebitNormal);
+            var openingPrior = IncludedOpening(item.ledger.OpeningBalanceMinorUnits, item.ledger.OpeningBalanceDc, item.ledger.OpeningDate, priorAsAtDate, isDebitNormal);
             var jc = journalCurrent.GetValueOrDefault(item.ledger.Id);
             var jp = journalPrior.GetValueOrDefault(item.ledger.Id);
 
             long current;
             long prior;
-            if (isAsset)
+            if (isDebitNormal)
             {
                 current = openingCurrent + (jc.Debit - jc.Credit);
                 prior = openingPrior + (jp.Debit - jp.Credit);
@@ -74,6 +83,19 @@ public sealed class FinancialPositionService(EnterpriseDbContext db)
             {
                 current = openingCurrent + (jc.Credit - jc.Debit);
                 prior = openingPrior + (jp.Credit - jp.Debit);
+            }
+
+            if (isIncome)
+            {
+                totalIncomeCurrent += current;
+                totalIncomePrior += prior;
+                continue;
+            }
+            if (isExpense)
+            {
+                totalExpenseCurrent += current;
+                totalExpensePrior += prior;
+                continue;
             }
 
             if (current == 0 && prior == 0) continue;
@@ -99,6 +121,11 @@ public sealed class FinancialPositionService(EnterpriseDbContext db)
             }
         }
 
+        var unclosedEarningsCurrent = totalIncomeCurrent - totalExpenseCurrent;
+        var unclosedEarningsPrior = totalIncomePrior - totalExpensePrior;
+        totalEquityCurrent += unclosedEarningsCurrent;
+        totalEquityPrior += unclosedEarningsPrior;
+
         return new FinancialPositionView(
             asAtDate.ToString("yyyy-MM-dd"),
             priorAsAtDate.ToString("yyyy-MM-dd"),
@@ -111,16 +138,18 @@ public sealed class FinancialPositionService(EnterpriseDbContext db)
             equityLines,
             totalEquityCurrent,
             totalEquityPrior,
+            unclosedEarningsCurrent,
+            unclosedEarningsPrior,
             totalLiabilitiesCurrent + totalEquityCurrent,
             totalLiabilitiesPrior + totalEquityPrior);
     }
 
-    private static long IncludedOpening(long? amount, string dc, DateOnly? openingDate, DateOnly asAtDate, bool isAsset)
+    private static long IncludedOpening(long? amount, string dc, DateOnly? openingDate, DateOnly asAtDate, bool isDebitNormal)
     {
         if (openingDate.HasValue && openingDate.Value > asAtDate) return 0;
         var value = amount ?? 0;
         var isCredit = string.Equals(dc, "Credit", StringComparison.OrdinalIgnoreCase);
-        if (isAsset) return isCredit ? -value : value;
+        if (isDebitNormal) return isCredit ? -value : value;
         return isCredit ? value : -value;
     }
 

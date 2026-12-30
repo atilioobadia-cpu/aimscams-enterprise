@@ -1207,6 +1207,18 @@ public sealed class TransactionPostingService(
         if (loan is null) return "Loan account not found in this institution.";
         if (!scope.Allows(loan.BranchId) || (loan.BranchId is { } assignedBranch && assignedBranch != branchId))
             return "The loan account is outside your granted branch scope.";
+        if (string.Equals(posting.Operation, "DISBURSEMENT", StringComparison.OrdinalIgnoreCase) &&
+            loan.DisbursedPrincipalMinorUnits == 0 &&
+            (string.Equals(loan.Status, "NEW", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(loan.Status, "APPROVED", StringComparison.OrdinalIgnoreCase)))
+        {
+            var configuredCharges = await db.LoanProductCharges.AsNoTracking()
+                .Where(charge => charge.LoanProductId == loan.ProductId &&
+                    db.LoanProducts.Any(product => product.Id == charge.LoanProductId &&
+                        product.InstitutionId == scope.InstitutionId))
+                .ToListAsync(cancellationToken);
+            LoanAccountService.ApplyMissingProductChargesToUndisbursedAccount(loan, configuredCharges);
+        }
         if (loan.LoanApplicationId is not { } applicationId)
             return "Disbursement and repayment require a loan account linked to an approved application.";
         var application = await db.LoanApplications.AsNoTracking().SingleOrDefaultAsync(
@@ -2114,10 +2126,22 @@ public sealed class TransactionPostingService(
             409 => "conflict",
             _ => "failed"
         };
+        // Failures may occur after validation loaded and mutated tracked entities
+        // (for example, applying missing product charges to an undisbursed loan).
+        // Persist only the audit event; never let a stale tracked entity turn a
+        // validation failure into a 500 or concurrency exception.
+        db.ChangeTracker.Clear();
         db.AuditEvents.Add(AuditEvent.Record(
             scope.InstitutionId, scope.UserId, action, outcome, "transaction-service",
             clock.GetUtcNow(), entityType, entityId, correlationId));
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Audit logging is best-effort; do not mask the original failure.
+        }
         return TransactionResult.Fail(error, statusCode);
     }
 

@@ -13,6 +13,9 @@ public sealed class LoanAccount
     public Guid? BranchId { get; set; }
     public string AccountNumber { get; set; } = "";
     public Guid ClientId { get; set; }
+    /// <summary>When set, this loan is part of a group loan (joint liability).</summary>
+    public Guid? GroupId { get; set; }
+    public bool IsJointLiability { get; set; }
     public string MemberName { get; set; } = "";
     public Guid ProductId { get; set; }
     public string ProductName { get; set; } = "";

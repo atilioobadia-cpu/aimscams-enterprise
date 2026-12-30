@@ -34,7 +34,7 @@ const columns = [
   'Target branch',
   'Amount (TZS)',
   'Status',
-  'Recorded at',
+  'Posted at',
 ] as const;
 
 function minorUnits(value: unknown): string {
@@ -86,7 +86,7 @@ export default function InterBranchReconciliationPage() {
       items.map((item) => [
         item.transactionId,
         item.sourceBranchName,
-        item.targetBranchName ?? '',
+        item.targetBranchName ?? 'Not recorded',
         String(item.amountMinorUnits ?? 0),
         item.status,
         item.postedAt,
@@ -140,7 +140,7 @@ export default function InterBranchReconciliationPage() {
                           <tr key={item.transactionId}>
                             <td>{item.transactionId}</td>
                             <td>{item.sourceBranchName || '?'}</td>
-                            <td>{item.targetBranchName || '?'}</td>
+                            <td>{item.targetBranchName || 'Not recorded'}</td>
                             <td>{minorUnits(item.amountMinorUnits)}</td>
                             <td>{item.status}</td>
                             <td>{formatDateTime(item.postedAt)}</td>

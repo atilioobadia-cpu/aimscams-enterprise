@@ -61,6 +61,13 @@ public sealed class UserInvitation
         return true;
     }
 
+    public void Revoke(DateTimeOffset now)
+    {
+        if (ConsumedAt is not null) return;
+        ConsumedAt = now;
+        Version = Guid.NewGuid();
+    }
+
     public static Guid? ReadInvitationId(string? token)
     {
         if (string.IsNullOrWhiteSpace(token))

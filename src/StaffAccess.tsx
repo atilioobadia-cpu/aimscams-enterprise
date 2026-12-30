@@ -6,12 +6,12 @@ import { useAuth } from './session/AuthProvider';
 
 const API_BASE = '';
 
-type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password';
+type Step = 'login' | 'otp' | 'forgot' | 'reset-verify' | 'reset-password' | 'invite';
 
-export default function StaffAccess() {
+export default function StaffAccess({ initialStep = 'login' }: { initialStep?: Step }) {
   const { refresh } = useAuth();
   const { navigate } = useRouter();
-  const [step, setStep] = useState<Step>('login');
+  const [step, setStep] = useState<Step>(initialStep);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [challengeId, setChallengeId] = useState('');
@@ -19,6 +19,11 @@ export default function StaffAccess() {
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [invitationTokenFromLink] = useState(() => {
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return fragment.get('token') ?? new URLSearchParams(window.location.search).get('token') ?? '';
+  });
+  const [invitationToken, setInvitationToken] = useState(invitationTokenFromLink);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -345,7 +350,76 @@ export default function StaffAccess() {
     }
   }
 
+  async function handleAcceptInvitation(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/settings/users/accept-invitation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await csrfHeaders()) },
+        credentials: 'include',
+        body: JSON.stringify({ token: invitationToken.trim(), password: newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error ?? 'This invitation is invalid or expired, or the password does not meet requirements.');
+        return;
+      }
+      setStep('login');
+      setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setInvitationToken('');
+      if (invitationTokenFromLink) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
+      }
+      setInfo('Password set. Sign in with the invited email address and your new password.');
+    } catch {
+      setError('Unable to connect to the server.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const renderForm = () => {
+    if (step === 'invite') {
+      return (
+        <form onSubmit={handleAcceptInvitation}>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="invitationToken">Invitation token</label>
+            <input id="invitationToken" name="invitationToken" type="text" placeholder="Invitation token"
+              autoComplete="off" value={invitationToken} onChange={(e) => setInvitationToken(e.target.value)}
+              readOnly={Boolean(invitationTokenFromLink)} disabled={loading} />
+          </div>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="invitationNewPassword">Create password</label>
+            <input id="invitationNewPassword" name="invitationNewPassword" type="password" placeholder="Create password"
+              autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
+          </div>
+          <div className="access-field">
+            <label className="visually-hidden" htmlFor="invitationConfirmPassword">Confirm password</label>
+            <input id="invitationConfirmPassword" name="invitationConfirmPassword" type="password" placeholder="Confirm password"
+              autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
+          </div>
+          {error && <p role="alert" className="access-error">{error}</p>}
+          {info && <p role="status" className="access-info">{info}</p>}
+          <button type="submit" disabled={loading || !invitationToken.trim() || !newPassword || !confirmPassword}>
+            {loading ? 'Setting password…' : 'Set password'}
+          </button>
+          <p className="access-recovery">
+            <button type="button" className="access-link" onClick={() => { setStep('login'); setError(''); setInfo(''); }}>
+              Back to sign in
+            </button>
+          </p>
+        </form>
+      );
+    }
     if (step === 'otp') {
       return (
         <form onSubmit={handleVerifyOtp}>
@@ -579,6 +653,10 @@ export default function StaffAccess() {
           <button type="button" className="access-link" onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
             Forgot password
           </button>
+          <span aria-hidden="true"> · </span>
+          <button type="button" className="access-link" onClick={() => { setStep('invite'); setError(''); setInfo(''); }}>
+            Accept invitation
+          </button>
         </p>
       </form>
     );
@@ -592,7 +670,7 @@ export default function StaffAccess() {
             <a className="access-brand" href="/" aria-label="Mafanikio home"><span role="img" aria-label="Mafanikio" className="access-logo access-logo--large" /></a>
           </div>
           <section className="access-card" aria-labelledby="access-title">
-            <h1 id="access-title" style={{ textAlign: 'center' }}>Login</h1>
+            <h1 id="access-title" style={{ textAlign: 'center' }}>{step === 'invite' ? 'Accept invitation' : 'Login'}</h1>
             {renderForm()}
           </section>
         </div>

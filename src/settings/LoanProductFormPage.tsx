@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { csrfHeaders } from '../api/csrf';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -393,11 +393,14 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
     }
   }
 
+  const hasLoanManagementFeeCharge = charges.some(charge =>
+    charge.chargeName.trim().toLocaleUpperCase() === 'LOAN MANAGEMENT FEE');
+
   if (loading) return <LoadingState label="Loading…" />;
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-      <Modal
+      <DialogShell
         title={editing ? 'Edit loan product' : 'Create loan product'}
         open
         onClose={() => navigate('/settings/products')}
@@ -460,7 +463,9 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
                 floatingMenu
               />
             </div>
-            <p id="management-fee-help">Clearing both fields leaves the fee unconfigured; it does not disable the legacy 5% rule. Configured fee posting is not available yet.</p>
+            <p id="management-fee-help">{hasLoanManagementFeeCharge
+              ? 'A Loan Management Fee charge is already configured for this product. Keep these fields clear to avoid charging the fee twice.'
+              : 'A configured fee is deducted at disbursement for new loan accounts; existing accounts keep their saved terms.'}</p>
             <ActionButton
               type="button"
               icon={<Save />}
@@ -564,6 +569,6 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
           </fieldset>
 
         </form>
-      </Modal>
+      </DialogShell>
   );
 }

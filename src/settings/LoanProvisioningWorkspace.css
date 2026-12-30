@@ -1,4 +1,8 @@
 .provisioning-rules-panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-bottom: 1rem;
 }
 
@@ -22,6 +26,10 @@
 }
 
 .provisioning-table-scroll {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   margin-top: 1rem;
 }
@@ -56,8 +64,8 @@
 
 .provisioning-rule-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
 }
 
 .provisioning-rule-form > label,
@@ -98,8 +106,8 @@
 
 .provisioning-criterion {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
   min-width: 0;
   margin: 0;
   padding: 1rem;
@@ -108,6 +116,7 @@
 }
 
 .provisioning-criterion legend {
+  grid-column: 1 / -1;
   padding: 0 0.35rem;
   font-weight: 700;
 }
@@ -121,5 +130,12 @@
   .provisioning-rules-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1040px) {
+  .provisioning-rule-form,
+  .provisioning-criterion {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

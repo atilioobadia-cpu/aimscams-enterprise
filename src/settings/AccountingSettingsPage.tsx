@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
@@ -268,7 +268,7 @@ export default function AccountingSettingsPage() {
         </div>
       </section>
 
-      <Modal
+      <DialogShell
         title="Create financial year"
         className="accounting-editor"
         open={showFinancialYearDialog}
@@ -287,9 +287,9 @@ export default function AccountingSettingsPage() {
           <div className="branch-field"><span>End date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker value={yearEnd} onChange={setYearEnd} ariaLabel="Financial year end date" /></div>
           <label className="branch-check"><input type="checkbox" name="financialYearActive" checked={yearIsActive} onChange={(event) => setYearIsActive(event.target.checked)} /><span><strong>Set as active</strong></span></label>
         </div>
-      </Modal>
+      </DialogShell>
 
-      <Modal
+      <DialogShell
         title="Update account"
         className="accounting-editor"
         open={editingAccount !== null}
@@ -325,9 +325,9 @@ export default function AccountingSettingsPage() {
             />
           </div>
         </div>
-      </Modal>
+      </DialogShell>
 
-      <Modal
+      <DialogShell
         title="Add tax rate"
         className="accounting-editor"
         open={showTaxRateDialog}
@@ -392,7 +392,7 @@ export default function AccountingSettingsPage() {
             <span><strong>Active</strong></span>
           </label>
         </div>
-      </Modal>
+      </DialogShell>
     </>
   );
 }
@@ -515,7 +515,7 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
         <p className="branch-section-note"><strong>Email:</strong> {settings?.email || 'Not available'}</p>
       </div>
 
-      <Modal title={settings ? 'Edit general accounting settings' : 'Configure general accounting settings'} open={editing} onClose={() => setEditing(false)} footer={
+      <DialogShell title={settings ? 'Edit general accounting settings' : 'Configure general accounting settings'} open={editing} onClose={() => setEditing(false)} className="accounting-editor" footer={
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setEditing(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || !canSave} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</ActionButton>
@@ -534,7 +534,7 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
           <label className="branch-field"><span>Tax amount threshold</span><input className="input" type="number" min="0" step="any" required value={form.taxAmount} onChange={(e) => setForm((f) => ({ ...f, taxAmount: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
           <label className="branch-field"><span>Country ID</span><input className="input" type="number" min="1" required value={form.countryId} onChange={(e) => setForm((f) => ({ ...f, countryId: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
         </div>
-      </Modal>
+      </DialogShell>
     </div>
   );
 }
@@ -724,8 +724,8 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
   if (filtered.length === 0) {
     return (
       <div className="branch-section-body">
-        <div className="accounting-list-heading">
-        <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
+        <div className="accounting-list-heading accounting-tax-rates-heading">
+          <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
           <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton>
         </div>
         <EmptyState title={taxRates.length ? 'No matching tax rates.' : 'No tax rates.'} description={taxRates.length ? 'Try another search term or clear the filter.' : 'No tax rates are configured for this institution.'} />
@@ -734,7 +734,7 @@ function TaxRatesTab({ taxRates, onAdd }: { taxRates: TaxRate[]; onAdd: () => vo
   }
   return (
     <div className="branch-section-body">
-      <div className="accounting-list-heading">
+      <div className="accounting-list-heading accounting-tax-rates-heading">
         <AccountingListTools label="tax rates" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={TAX_RATE_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="tax-rates-columns" />
         <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={onAdd}>Add tax rate</ActionButton>
       </div>

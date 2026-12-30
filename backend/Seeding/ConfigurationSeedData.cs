@@ -129,6 +129,7 @@ public static class ConfigurationSeedData
         new("2009", "Accrued Expenses", "2000", "COA:114"),
         new("2010", "Down Payment", "2000", "COA:115"),
         new("2011", "Tax Payable", "2000", "COA:116"),
+        new("2012", "Teller Cash Overage Suspense", "2000", "SYSTEM:TELLER-CLOSE"),
         new("2401", "Long-term Loans from Lenders", "2400", "COA:130"),
         new("2501", "Accumulated depreciation", "2500", "COA:135"),
         new("3101", "PROFIT AND LOSS A/C", "3100", "COA:151"),
@@ -187,7 +188,8 @@ public static class ConfigurationSeedData
         new("5217", "S/Duty Lease", "5200", "COA:251"),
         new("5401", "Current year depreciation", "5400", "COA:259"),
         new("5501", "Wakandi Fees", "5500", "COA:264"),
-        new("5502", "BANK CHARGES", "5500", "COA:265")
+        new("5502", "BANK CHARGES", "5500", "COA:265"),
+        new("5503", "Teller Cash Shortage Loss", "5500", "SYSTEM:TELLER-CLOSE")
     ];
 
     public static readonly IReadOnlyList<SeedCashBankAccount> CashBankAccounts =

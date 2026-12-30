@@ -11,6 +11,7 @@ import './buttons.css';
 import './ui/reference-ui.css';
 import './ui/description-panel.css';
 import './ui/erpnext-adoption.css';
+import './ui/motion.css';
 
 import { NotifyProvider } from './ui/notify';
 import { OperationProgressLayer } from './ui/OperationProgressLayer';
@@ -24,6 +25,18 @@ if (!root) {
 trackPointerFieldFocus();
 installOperationProgressFetch();
 startPageLoadProgress();
+
+// Security: disable right-click context menu across the application.
+document.addEventListener('contextmenu', (event) => { event.preventDefault(); }, true);
+
+// Security: block common developer-tool shortcuts.
+document.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (key === 'f12' || (event.ctrlKey && event.shiftKey && (key === 'i' || key === 'j' || key === 'c')) || (event.ctrlKey && key === 'u')) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 createRoot(root).render(
   <StrictMode>

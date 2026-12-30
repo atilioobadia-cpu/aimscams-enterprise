@@ -1,10 +1,11 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, ArrowLeft, RotateCcw } from 'lucide-react';
+import { ChevronRight, ChevronDown, Plus, FolderPlus, Pencil, RotateCcw } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { useRouter } from '../routing/router';
 import '../accounts/loan-applications.css';
 import './coa.css';
 import CoaDialog from './CoaDialog';
@@ -179,6 +180,7 @@ function TreeNode({ node, depth = 0, onSelect, onEditLedger }: { node: CoaNode; 
 }
 
 export default function ChartOfAccountsPage() {
+  const { navigate } = useRouter();
   const [groups, setGroups] = useState<CoaGroupRecord[]>([]);
   const [ledgers, setLedgers] = useState<CoaLedgerRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -186,8 +188,6 @@ export default function ChartOfAccountsPage() {
   const [forbidden, setForbidden] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [period, setPeriod] = useState('2026');
-  const [selectedNode, setSelectedNode] = useState<CoaNode | null>(null);
-  const [view, setView] = useState<'tree' | 'statement'>('tree');
   const [showAddGroup, setShowAddGroup] = useState(false);
   const [showAddLedger, setShowAddLedger] = useState(false);
   const [editingLedger, setEditingLedger] = useState<CoaLedgerRecord | null>(null);
@@ -275,44 +275,19 @@ async function repairHierarchy() {
   }, [refreshKey]);
 
   function handleSelect(node: CoaNode) {
-    setSelectedNode(node);
-    setView('statement');
-  }
-
-  function handleBack() {
-    setView('tree');
-    setSelectedNode(null);
+    const isGroup = node.type === 'Group';
+    const params = new URLSearchParams({
+      from: `${period}-01-01`,
+      to: `${period}-12-31`,
+      [isGroup ? 'groupCode' : 'ledgerCode']: node.code,
+    });
+    const report = isGroup ? 'GroupLedgerStatement' : 'LedgerStatement';
+    navigate(`/accounting/reports/${report}?${params.toString()}`);
   }
 
   if (forbidden) return <ForbiddenState message="Your role cannot view the chart of accounts." />;
   if (error) return <ErrorState message={error} />;
   if (loading) return <LoadingState label="Loading chart of accounts…" />;
-
-  if (view === 'statement' && selectedNode) {
-    return (
-      <>
-        <div className="shell-heading">
-          <div>
-            <h1>Chart of accounts</h1>
-          </div>
-        </div>
-        <section className="shell-panel" aria-label="Ledger statement">
-          <div className="shell-panel-header">
-            <h2 id="coa-statement-title">{selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement</h2>
-            <div className="panel-actions">
-              <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={handleBack}>Back to chart</ActionButton>
-            </div>
-          </div>
-          <div style={{ padding: 'var(--space-3) var(--space-4)' }}>
-            <p style={{ color: 'var(--color-text)', fontSize: 'var(--font-size-base)', fontWeight: 600, margin: '0 0 var(--space-3)' }}>
-              {selectedNode.type === 'Group' ? 'Group' : 'Ledger'} Statement for [{selectedNode.code || selectedNode.name}] {selectedNode.name}
-            </p>
-            <EmptyState title="Statement unavailable." description="This view does not load journal entries for the selected account." />
-          </div>
-        </section>
-      </>
-    );
-  }
 
   return (
     <>

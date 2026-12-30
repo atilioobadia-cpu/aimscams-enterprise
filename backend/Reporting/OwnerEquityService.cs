@@ -53,18 +53,6 @@ public sealed class OwnerEquityService(EnterpriseDbContext db)
             .Where(l => l.InstitutionId == institutionId && l.IsActive)
             .ToListAsync(cancellationToken);
 
-        long GetLedgerBalance(string nameContains)
-        {
-            var ledger = allLedgers.FirstOrDefault(l => l.Name.Contains(nameContains, StringComparison.OrdinalIgnoreCase));
-            if (ledger is null) return 0;
-            var opening = ledger.OpeningBalanceMinorUnits ?? 0;
-            var isCredit = string.Equals(ledger.OpeningBalanceDc, "Credit", StringComparison.OrdinalIgnoreCase);
-            var openingValue = isCredit ? opening : -opening;
-            // Journal movement up to asAtDate
-            // (simplified: use opening balance; journal movement would need async)
-            return openingValue;
-        }
-
         // For simplicity, get balances from opening + journal movement
         var statutoryLedger = allLedgers.FirstOrDefault(l => l.Name.Contains("Statutory Reserve", StringComparison.OrdinalIgnoreCase));
         var shareTransferLedger = allLedgers.FirstOrDefault(l => l.Name.Contains("Share Transfer", StringComparison.OrdinalIgnoreCase));

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { getJournalLines, getLedgerStatement, type JournalLineView, type LedgerStatementView } from '../api/transactions';
@@ -6,7 +6,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -246,8 +246,8 @@ export default function LedgerStatementReportPage() {
 
   return (
     <>
-      <div className="shell-heading">
-        <div><h1>{groupCode ? 'Group Ledger Statement' : 'Ledger Statement'}</h1></div>
+      <div className="shell-heading report-actions-heading ledger-statement-page-header">
+        <div className="ledger-statement-page-heading"><h1>{groupCode ? 'Group Ledger Statement' : 'Ledger Statement'}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || entries.length === 0}>Download</ActionButton>
         </div>
@@ -327,7 +327,7 @@ export default function LedgerStatementReportPage() {
         </div>
         {pagination}
       </section>
-      <Modal title={`Entry Details - ${selectedEntry?.entryNumber ?? ''}`} open={Boolean(selectedEntry)} onClose={closeEntry} className="report-entry-dialog">
+      <DialogShell title={`Entry Details - ${selectedEntry?.entryNumber ?? ''}`} open={Boolean(selectedEntry)} onClose={closeEntry} className="report-entry-dialog">
         {selectedEntry && (entryLoading
           ? <LoadingState label="Loading entry details" />
           : entryError
@@ -367,7 +367,7 @@ export default function LedgerStatementReportPage() {
                 <div><span>Comment</span><strong>{selectedEntry.comment || selectedEntry.transactionType.replaceAll('_', ' ')}</strong></div>
               </div>
             </div>)}
-      </Modal>
+      </DialogShell>
     </>
   );
 }

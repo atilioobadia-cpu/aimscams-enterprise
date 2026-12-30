@@ -5,8 +5,15 @@
 .accounting-list-heading { display: flex; align-items: flex-start; gap: var(--space-2); margin-bottom: var(--space-3); }
 .accounting-list-heading .accounting-list-tools { margin-bottom: 0; }
 .accounting-list-heading > .button-primary { flex: 0 0 auto; }
+.accounting-tax-rates-heading { align-items: center; }
+.accounting-tax-rates-heading .accounting-list-tools-wrap { min-width: 0; }
+.accounting-tax-rates-heading .accounting-list-tools { display: flex; align-items: center; gap: var(--space-2); }
+.accounting-tax-rates-heading .accounts-search { flex: 0 1 320px; min-width: min(220px, 100%); }
+.accounting-tax-rates-heading .accounts-filter-actions { margin-left: auto; padding-top: 0; }
 @media (max-width: 640px) {
   .accounting-list-tools { grid-template-columns: minmax(0, 1fr) max-content 36px; }
   .accounting-list-heading { flex-wrap: wrap; }
   .accounting-list-heading .accounting-list-tools-wrap { flex-basis: 100%; }
+  .accounting-tax-rates-heading .accounts-search { flex-basis: min(100%, 320px); }
+  .accounting-tax-rates-heading .accounts-filter-actions { margin-left: 0; }
 }

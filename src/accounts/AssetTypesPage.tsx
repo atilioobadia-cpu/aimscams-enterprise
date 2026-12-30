@@ -6,7 +6,7 @@ import { FilterBar, SearchInput } from '../ui/FilterBar';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import '../accounts/loan-applications.css';
 import './asset-forms.css';
 
@@ -128,7 +128,7 @@ export default function AssetTypesPage() {
         </div>
       </section>
 
-      <Modal
+      <DialogShell
         title="Add asset type"
         className="asset-editor-modal"
         open={showAssetTypeDialog}
@@ -148,7 +148,7 @@ export default function AssetTypesPage() {
           <PopupSelect ariaLabel="Ledger" label="Ledger *" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
           <PopupSelect ariaLabel="Depreciation ledger" label="Depreciation ledger *" value="" options={[{ value: '', label: 'Ledger options unavailable' }]} onChange={() => undefined} floatingMenu disabled />
         </fieldset>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

@@ -147,6 +147,13 @@ test('add client saves the wizard through POST and closes only on success', asyn
   await dialog.getByLabel('Full name').fill('Synthetic Person');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await dialog.getByLabel('Mobile number').fill('0700000001');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByLabel('National ID number').fill('123456789');
+  await dialog.getByLabel('Tax number').fill('987654321');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByLabel('District / city').fill('Mwanza');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.getByLabel('Monthly income').fill('100000');
   await expect(create).toBeEnabled();
   await create.click();
   await expect(dialog).toHaveCount(0);

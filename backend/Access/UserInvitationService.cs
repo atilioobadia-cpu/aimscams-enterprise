@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using System.Security.Cryptography;
 using System.Diagnostics;
 using Aimscams.Enterprise.Api.Messaging;
@@ -9,6 +10,7 @@ using IEmailSender = Aimscams.Enterprise.Api.Messaging.IEmailSender;
 namespace Aimscams.Enterprise.Api.Access;
 
 public sealed record InviteUserResult(Guid UserId, Guid InvitationId);
+public sealed class InvitationEmailDeliveryException(string message, Exception innerException) : Exception(message, innerException);
 
 public sealed class UserInvitationService(
     UserManager<StaffUser> users,
@@ -16,7 +18,9 @@ public sealed class UserInvitationService(
     EnterpriseDbContext db,
     IEmailSender mailer,
     TimeProvider clock,
-    ILogger<UserInvitationService> logger)
+    ILogger<UserInvitationService> logger,
+    IConfiguration configuration,
+    IHostEnvironment environment)
 {
     public async Task<InviteUserResult> InviteAsync(
         Guid institutionId,
@@ -37,7 +41,7 @@ public sealed class UserInvitationService(
         }
 
         var fullName = string.Join(" ", new[] { input.FirstName, input.MiddleName, input.Surname }
-            .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+            .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()));
 
         // Create with a random password that is never shared; the user sets their
         // own password through the invitation link.
@@ -126,12 +130,12 @@ public sealed class UserInvitationService(
         // Create invitation.
         var now = clock.GetUtcNow();
         var (invitation, token) = UserInvitation.Create(user.Id, now);
+        var body = CreateInvitationEmailBody(token);
         db.UserInvitations.Add(invitation);
         await db.SaveChangesAsync(cancellationToken);
 
         // Send invitation email.
-        var subject = "CAMS account invitation";
-        var body = $"You have been invited to CAMS. Use the following token to set your password:\n\n{token}\n\nThis invitation expires in 7 days.";
+        var subject = "AIMSCAMS account invitation";
         try
         {
             await mailer.SendAsync(email, subject, body, cancellationToken);
@@ -139,12 +143,89 @@ public sealed class UserInvitationService(
         catch (Exception error) when (error is not OperationCanceledException)
         {
             logger.LogWarning(
-                "Invitation email was not accepted by SMTP. Flow invitation; correlation {CorrelationId}; category {Category}.",
+                "Invitation email was not accepted by SMTP. Flow invitation; correlation {CorrelationId}; category {Category}; detail {Detail}.",
                 Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N"),
-                EmailRuntimeConfiguration.FailureCategory(error));
+                EmailRuntimeConfiguration.FailureCategory(error),
+                EmailRuntimeConfiguration.FailureDetail(error));
+            throw new InvitationEmailDeliveryException("Invitation email was not accepted by the mail server.", error);
         }
 
         return new InviteUserResult(user.Id, invitation.Id);
+    }
+
+    public async Task ResendAsync(Guid institutionId, Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(
+            candidate => candidate.Id == userId && candidate.InstitutionId == institutionId,
+            cancellationToken);
+        if (user is null) throw new KeyNotFoundException("User not found.");
+        if (user.IsDisabled) throw new InvalidOperationException("Invitation cannot be sent to an inactive user.");
+        if (user.EmailConfirmed) throw new InvalidOperationException("This user has already accepted their invitation.");
+
+        var now = clock.GetUtcNow();
+        var pendingInvitations = await db.UserInvitations
+            .Where(invitation => invitation.UserId == userId && invitation.ConsumedAt == null)
+            .ToListAsync(cancellationToken);
+
+        var (invitation, token) = UserInvitation.Create(user.Id, now);
+        var body = CreateInvitationEmailBody(token);
+        db.UserInvitations.Add(invitation);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var subject = "AIMSCAMS account invitation";
+        try
+        {
+            await mailer.SendAsync(user.Email!, subject, body, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            // A failed SMTP attempt must not invalidate the invitation the user
+            // already has. Remove only the token created for this attempt.
+            db.UserInvitations.Remove(invitation);
+            await db.SaveChangesAsync(CancellationToken.None);
+            logger.LogWarning(
+                "Invitation resend was not accepted by SMTP. Flow invitation; correlation {CorrelationId}; category {Category}; detail {Detail}.",
+                Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N"),
+                EmailRuntimeConfiguration.FailureCategory(error),
+                EmailRuntimeConfiguration.FailureDetail(error));
+            throw new InvitationEmailDeliveryException("Invitation email was not accepted by the mail server.", error);
+        }
+
+        foreach (var pendingInvitation in pendingInvitations)
+        {
+            pendingInvitation.Revoke(now);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private string CreateInvitationEmailBody(string token)
+    {
+        var configuredBaseUrl = configuration["Frontend:BaseUrl"];
+        if (string.IsNullOrWhiteSpace(configuredBaseUrl) &&
+            (environment.IsDevelopment() || environment.IsEnvironment("Testing")))
+        {
+            configuredBaseUrl = "http://localhost:5173";
+        }
+
+        if (!Uri.TryCreate(configuredBaseUrl, UriKind.Absolute, out var frontendUri) ||
+            (frontendUri.Scheme != Uri.UriSchemeHttps &&
+             !(frontendUri.Scheme == Uri.UriSchemeHttp && frontendUri.IsLoopback)))
+        {
+            throw new InvalidOperationException("Frontend:BaseUrl must be an HTTPS URL; HTTP is allowed only for localhost.");
+        }
+
+        var invitationUri = new UriBuilder(frontendUri)
+        {
+            Path = "/accept-invitation",
+            Query = string.Empty,
+            Fragment = $"token={Uri.EscapeDataString(token)}",
+        };
+
+        return $"You have been invited to AIMSCAMS. Open this link to create your password:\n\n{invitationUri.Uri.AbsoluteUri}\n\nThen sign in using this email address and your new password. This invitation expires in 7 days.";
     }
 
     public async Task<bool> AcceptAsync(string token, string newPassword, CancellationToken cancellationToken)

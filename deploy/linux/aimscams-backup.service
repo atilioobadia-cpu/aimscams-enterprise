@@ -1,0 +1,7 @@
+[Unit]
+Description=AIMSCAMS Enterprise PostgreSQL backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aimscams-backup

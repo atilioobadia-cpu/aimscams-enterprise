@@ -163,10 +163,152 @@
   margin: var(--space-1);
 }
 
+.transaction-form-dialog .loan-disbursement-account-fields {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.transaction-form-dialog .loan-disbursement-account-fields > .loan-disbursement-account-picker {
+  grid-column: 1 / -1;
+  max-width: 720px;
+}
+
+.transaction-form-dialog .loan-disbursement-account-fields > .loan-account-summary,
+.transaction-form-dialog .loan-disbursement-account-fields > .client-preview-note {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.loan-account-summary {
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.loan-account-summary__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.loan-account-summary__panel {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.loan-account-summary__panel h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+  font-weight: 700;
+}
+
+.loan-account-summary__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+.loan-account-summary__fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 0;
+}
+
+.loan-account-summary__fields dt,
+.loan-account-summary__fields dd {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-small);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.loan-account-summary__fields dt {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  font-size: 11px;
+}
+
+.loan-account-summary__fields dd {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.loan-account-summary__fields .loan-account-summary__net {
+  grid-column: 1 / -1;
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  background: var(--color-surface-3);
+  font-weight: 700;
+}
+
+.loan-account-summary__charges { grid-column: 1 / -1; }
+
+.loan-account-charge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.loan-account-charge {
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+
+.loan-account-charge h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.loan-account-charge .loan-account-summary__fields > div {
+  gap: 2px;
+}
+
+.loan-account-summary__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.transaction-form-dialog .loan-disbursement-account-fields > .client-preview-note {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-blue);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
 @media (max-width: 700px) {
   .transaction-form-dialog .client-preview-fields:not(.transaction-posting-section) > :is(label, .client-preview-field) {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .loan-account-summary { padding: var(--space-2); }
+  .loan-account-summary__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .loan-account-summary__charges { grid-column: 1 / -1; }
+}
+
+@media (max-width: 480px) {
+  .loan-account-summary__grid { grid-template-columns: minmax(0, 1fr); }
+  .loan-account-summary__charges { grid-column: 1; }
 }
 
 .transaction-posting-section .ui-state {

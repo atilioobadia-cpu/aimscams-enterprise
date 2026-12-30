@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Plus, Save, X, Trash2, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
-import { Modal } from './Modal';
+import { DialogShell } from './DialogShell';
 import { DetailSections } from './DetailSections';
 import { ActionButton } from './ActionButton';
 import { RowActionsMenu } from './RowActionsMenu';
@@ -298,7 +298,7 @@ function ResourceWorkspaceInner({
         {filtered.length > 0 && pagination}
       </section>
 
-      <Modal
+      <DialogShell
         title={viewing ? `${title} details` : editingId ? `Edit ${title}` : newLabel}
         open={viewing !== null || formOpen}
         movable
@@ -381,9 +381,9 @@ function ResourceWorkspaceInner({
             })}
           </form>
         )}
-      </Modal>
+      </DialogShell>
 
-      <Modal
+      <DialogShell
         title="Delete record"
         open={pendingDelete !== null}
         movable
@@ -396,7 +396,7 @@ function ResourceWorkspaceInner({
         }
       >
         <p>Delete {String(pendingDelete?.name ?? pendingDelete?.id ?? 'this record')}? This removes the local development record.</p>
-      </Modal>
+      </DialogShell>
     </>
   );
 }
