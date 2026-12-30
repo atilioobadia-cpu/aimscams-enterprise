@@ -6,7 +6,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import '../accounts/loan-applications.css';
 
 const ALL_COLUMNS = ['Creation Date', 'Client Name', 'Account Number', 'Transaction Reference ID', 'External Id', 'Payment Provider', 'Transaction Type', 'Status', 'Reconciled', 'Amount (TZS)', 'Actions'] as const;
@@ -143,7 +143,7 @@ export default function OnlineTransactionsPage() {
       </section>
 
       {/* Initiate Online Transaction Dialog */}
-      <Modal
+      <DialogShell
         title="Initiate Online Transaction"
         open={showInitiate}
         onClose={closeInitiate}
@@ -186,10 +186,10 @@ export default function OnlineTransactionsPage() {
             )}
             {formError && <p className="form-error" role="alert">{formError}</p>}
           </div>
-      </Modal>
+      </DialogShell>
 
       {/* Online Transaction Reconciliation Dialog */}
-      <Modal
+      <DialogShell
         title="Online Transaction Reconciliation"
         open={showReconciliation}
         onClose={() => setShowReconciliation(false)}
@@ -238,7 +238,7 @@ export default function OnlineTransactionsPage() {
               </table>
             </div>
           </div>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

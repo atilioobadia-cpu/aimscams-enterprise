@@ -1,4 +1,4 @@
-﻿// biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
+// biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { clearCsrfToken, csrfHeaders } from '../api/csrf';
@@ -9,7 +9,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DataGrid, type Column } from '../ui/DataGrid';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { DetailSections } from '../ui/DetailSections';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
@@ -285,7 +285,7 @@ function ProductRecordDialog<T extends ProductRow>({
   const creating = state?.mode === 'create';
   const formMode = editing || creating;
   return (
-    <Modal
+    <DialogShell
       title={creating ? `Create ${title}` : editing ? `Edit ${title}` : `${title} details`}
       open={state !== null}
       onClose={() => { if (!saving) onClose(); }}
@@ -393,7 +393,7 @@ function ProductRecordDialog<T extends ProductRow>({
           ))}
         </div>
       )}
-    </Modal>
+    </DialogShell>
   );
 }
 
@@ -433,7 +433,7 @@ function ChargeEditorDialog({
     (!creating || Boolean(draft.loanProductId && !options.productsLoading && !options.productsUnavailable));
 
   return (
-    <Modal
+    <DialogShell
       title={creating ? 'Add charge' : editing ? 'Edit charge' : 'Charge details'}
       open={state !== null}
       onClose={() => { if (!saving) onClose(); }}
@@ -556,7 +556,7 @@ function ChargeEditorDialog({
           <div><dt>Tax Rates</dt><dd>{displayValue(state.record.taxRates)}</dd></div>
         </dl>
       )}
-    </Modal>
+    </DialogShell>
   );
 }
 
@@ -1155,7 +1155,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
   return {
     open: (id: string, name: string) => setPending({ id, name }),
     dialog: (
-      <Modal
+      <DialogShell
         title={`Delete ${label}`}
         open={pending !== null}
         onClose={() => { if (!saving) setPending(null); }}
@@ -1165,7 +1165,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
         </>}
       >
         <p>Delete {pending?.name}? Existing references may prevent deletion.</p>
-      </Modal>
+      </DialogShell>
     ),
   };
 }

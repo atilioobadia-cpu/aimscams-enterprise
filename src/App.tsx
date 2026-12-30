@@ -374,6 +374,9 @@ function Redirect({ to }: { to: string }) {
 function AccessRoute({ acceptingInvitation = false }: { acceptingInvitation?: boolean }) {
   const { status, refresh } = useAuth();
 
+  if (acceptingInvitation) {
+    return <StaffAccess initialStep="invite" />;
+  }
   if (status === 'loading') {
     return <OperationProgressFallback />;
   }
@@ -389,7 +392,7 @@ function AccessRoute({ acceptingInvitation = false }: { acceptingInvitation?: bo
   if (status === 'authenticated') {
     return <Redirect to="/dashboard" />;
   }
-  return <StaffAccess initialStep={acceptingInvitation ? 'invite' : 'login'} />;
+  return <StaffAccess initialStep="login" />;
 }
 
 function RequireSession({ children }: { children: ReactNode }) {

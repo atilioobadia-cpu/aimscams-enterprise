@@ -1,4 +1,4 @@
-import { Download, Printer } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil, Printer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { apiGet, apiSend, isApiError } from './api/client';
@@ -160,8 +160,10 @@ type ProfileFormConfig = {
   fields: DetailField[];
 };
 
-const tabs = ['Summary', 'Users', 'Accounts', 'Charges', 'Residence', 'KYC', 'Income', 'Assets', 'Bank', 'Verification history', 'Statement', 'History'];
-const clientDetailTabOptions = tabs.map((label, index) => ({ value: String(index), label }));
+const clientDetailTabOptions = [
+  'Summary', 'Logins', 'Accounts', 'Charges', 'Residence', 'KYC', 'Income', 'Assets',
+  'Bank/MNO', 'Verification History', 'Statement', 'History',
+].map((label, index) => ({ value: String(index), label }));
 
 const kycDocumentTypes = ['National ID', 'Nida Id', 'Voter ID', 'Military ID', 'Identity', 'Passport', 'Affidavit'];
 export const bankNames = [
@@ -465,15 +467,44 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [formSaving, setFormSaving] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState('');
+  const detailTabsRef = useRef<HTMLDivElement | null>(null);
+  const [tabScrollState, setTabScrollState] = useState({ back: false, forward: false });
 
   const profile = normalizeProfile(parseProfile(client?.profileJson ?? null));
   const nextOfKin = nextOfKinProfile(parseProfile(client?.profileJson ?? null));
+
+  function updateDetailTabScroll() {
+    const tabsElement = detailTabsRef.current?.querySelector<HTMLDivElement>('.client-detail-tabs');
+    if (!tabsElement) return;
+    setTabScrollState({
+      back: tabsElement.scrollLeft > 2,
+      forward: tabsElement.scrollLeft + tabsElement.clientWidth < tabsElement.scrollWidth - 2,
+    });
+  }
+
+  function scrollDetailTabs(direction: -1 | 1) {
+    detailTabsRef.current?.querySelector<HTMLDivElement>('.client-detail-tabs')?.scrollBy({ left: direction * 260, behavior: 'smooth' });
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
     dialog?.showModal();
     return () => dialog?.close();
   }, []);
+
+  useEffect(() => {
+    const wrapper = detailTabsRef.current;
+    const element = wrapper?.querySelector<HTMLDivElement>('.client-detail-tabs');
+    if (!element) return;
+    updateDetailTabScroll();
+    const resizeObserver = new ResizeObserver(updateDetailTabScroll);
+    resizeObserver.observe(element);
+    element.addEventListener('scroll', updateDetailTabScroll, { passive: true });
+    return () => {
+      resizeObserver.disconnect();
+      element.removeEventListener('scroll', updateDetailTabScroll);
+    };
+  }, [client]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -877,6 +908,9 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const savingsRows = savingsAccounts.filter((account) => !isShareAccount(account));
   const shareRows = savingsAccounts.filter(isShareAccount);
   const manager = managerOfClient();
+  const clientLogin = client?.clientManagerUserId
+    ? staffUsers.find((user) => user.id === client.clientManagerUserId)
+    : undefined;
   const baseResidence: Entry | null = profile.addressLine1 || profile.houseNumber || profile.regionState || profile.country
     ? {
         id: 'profile-residence',
@@ -920,19 +954,47 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {error && <p role="alert">{error}</p>}
         {!loading && !error && client && (
           <>
-            <PageTabs
-              className="client-detail-tabs"
-              idPrefix="client-detail"
-              ariaLabel="Client detail sections"
-              options={clientDetailTabOptions}
-              value={String(activeTab)}
-              onChange={(next) => { setActiveTab(Number(next)); closeForm(); setActionMessage(''); }}
-            />
+            <section className="client-profile-hero" aria-label={`${client.clientType === 'GROUP' ? 'Group' : 'Client'} overview`}>
+              <div className="client-profile-identity">
+                <div className="client-profile-avatar" aria-hidden="true">
+                  {client.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'C'}
+                </div>
+                <div className="client-profile-name-row">
+                  <h3>{client.fullName}</h3>
+                  <p>Member ID: {display(client.memberNo)}</p>
+                </div>
+              </div>
+              <div className="client-profile-fact"><span>Status</span><strong>{formatEnum(client.status)}</strong></div>
+              <div className="client-profile-fact"><span>KYC Status</span><strong>{client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus)}</strong></div>
+              <div className="client-profile-fact"><span>Phone Number</span><strong>{display(client.phone)}</strong></div>
+              <div className="client-profile-fact"><span>Type</span><strong>{client.clientType === 'GROUP' ? 'Group' : 'Individual'}</strong></div>
+            </section>
+            <div className="client-detail-tabs-rail" ref={detailTabsRef}>
+              <button type="button" className="client-detail-tabs-scroll" aria-label="Scroll tabs left" disabled={!tabScrollState.back} onClick={() => scrollDetailTabs(-1)}><ChevronLeft size={18} /></button>
+              <PageTabs
+                className="client-detail-tabs"
+                idPrefix="client-detail"
+                ariaLabel="Client detail sections"
+                options={clientDetailTabOptions}
+                value={String(activeTab)}
+                onChange={(next) => { setActiveTab(Number(next)); closeForm(); setActionMessage(''); }}
+              />
+              <button type="button" className="client-detail-tabs-scroll" aria-label="Scroll tabs right" disabled={!tabScrollState.forward} onClick={() => scrollDetailTabs(1)}><ChevronRight size={18} /></button>
+            </div>
             {actionMessage && <p className="client-detail-action-message" role="status">{actionMessage}</p>}
             <div className="client-detail-content" id="client-detail-panel" role="tabpanel" aria-labelledby={`client-detail-tab-${activeTab}`} tabIndex={0}>
               {activeTab === 0 && (
                 <div className="client-detail-summary client-detail-summary-fields">
-                  <div className="client-detail-section">
+                  <div className="client-profile-overview-grid">
+                    <aside className="client-profile-identity-card">
+                      <div className="client-profile-large-avatar" aria-hidden="true">
+                        {client.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'C'}
+                      </div>
+                      <strong>{client.fullName}</strong>
+                      <span>{client.clientType === 'GROUP' ? 'Group' : 'Member'}</span>
+                      <p>{client.clientType === 'GROUP' ? 'Group account' : `Member ID ${display(client.memberNo)}`}</p>
+                    </aside>
+                    <div className="client-detail-section client-profile-membership-card">
                     <h3>Membership details</h3>
                     <RecordDetailFields fields={[
                       { label: 'Member ID', value: display(client.memberNo) },
@@ -949,6 +1011,8 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       { label: 'KYC status', value: client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus) },
                     ]} />
                   </div>
+                  </div>
+                  <div className="client-profile-section-stack">
                   {client.clientType === 'GROUP' && (
                     <div className="client-detail-section">
                       <h3>Group members ({groupMembers.length})</h3>
@@ -1013,8 +1077,10 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     <RecordDetailFields fields={[{ label: 'Standing instructions', value: profile.standingInstructions || 'No data available' }]} />
                   </div>
                   <div className="client-detail-section">
-                    <h3>Next of kin</h3>
-                    <button type="button" onClick={() => openForm('nextOfKin')}>Edit</button>
+                    <div className="client-profile-section-heading">
+                      <h3>Next of kin</h3>
+                      <button type="button" aria-label="Edit next of kin" title="Edit next of kin" onClick={() => openForm('nextOfKin')}><Pencil size={16} aria-hidden="true" /></button>
+                    </div>
                     <RecordDetailFields fields={[
                       { label: 'Full name', value: display(nextOfKin.fullName) },
                       { label: 'Relationship', value: display(nextOfKin.relationship) },
@@ -1026,24 +1092,26 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     {Object.values(nextOfKin).every((v) => !v) && <p>Relationship: N/A</p>}
                     {activeForm === 'nextOfKin' && renderForm()}
                   </div>
+                  </div>
                 </div>
               )}
               {activeTab === 1 && (
                 <div className="client-detail-summary client-detail-table-panel">
-                  <h3>Users</h3>
+                  <h3>Logins</h3>
                   {staffUsersError && <p className="client-detail-empty">{staffUsersError}</p>}
                   <table>
-                    <thead><tr><th>Full Name</th><th>Email Address</th><th>Country code</th><th>Phone Number</th><th>Role</th></tr></thead>
+                    <thead><tr><th>Full Name</th><th>Email Address</th><th>Country code</th><th>Phone Number</th><th>Status</th><th>Role</th></tr></thead>
                     <tbody>
                       {client.clientManagerUserId ? (
                         <tr>
-                          <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.fullName ?? manager?.name ?? managerName)}</td>
-                          <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.email ?? manager?.email)}</td>
-                          <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.countryCode)}</td>
-                          <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.phoneNumber)}</td>
-                          <td>{display(staffUsers.find((user) => user.id === client.clientManagerUserId)?.roleNames.join(', '))}</td>
+                          <td>{display(clientLogin?.fullName ?? manager?.name ?? managerName)}</td>
+                          <td>{display(clientLogin?.email ?? manager?.email)}</td>
+                          <td>{display(clientLogin?.countryCode)}</td>
+                          <td>{display(clientLogin?.phoneNumber)}</td>
+                          <td>{clientLogin ? clientLogin.isActive ? 'Active' : 'Inactive' : 'N/A'}</td>
+                          <td>{display(clientLogin?.roleNames.join(', '))}</td>
                         </tr>
-                      ) : <tr><td colSpan={5}>No data available.</td></tr>}
+                      ) : <tr><td colSpan={6}>No data available.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -1219,23 +1287,32 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 </div>
               )}
               {activeTab === 8 && (
-                <div className="client-detail-summary client-detail-table-panel">
-                  <h3>Bank</h3>
-                  <button type="button" onClick={() => openForm('bank')}>Add Bank</button>
-                  {activeForm === 'bank' && renderForm()}
-                  <table>
-                    <thead><tr><th>Bank Name</th><th>Account Number</th><th>BIC/Swift Code</th><th>Branch Address</th></tr></thead>
-                    <tbody>
-                      {profile.bankAccounts.length === 0 ? <tr><td colSpan={4}>No data available.</td></tr> : profile.bankAccounts.map((bank) => (
-                        <tr key={bank.id}>
-                          <td>{display(bank.bankName)}</td>
-                          <td>{display(bank.accountNumber)}</td>
-                          <td>{display(bank.bicSwiftCode)}</td>
-                          <td>{display(bank.branchAddress)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="client-detail-summary client-detail-accounts-panel client-detail-bank-panel">
+                  <section className="client-detail-section">
+                    <h3>MNO</h3>
+                    <RecordDetailFields fields={[
+                      { label: 'MNO name', value: display(profile.mno) },
+                      { label: 'Phone number', value: display(client.phone) },
+                    ]} />
+                  </section>
+                  <section className="client-detail-section">
+                    <h3>Bank</h3>
+                    <button type="button" onClick={() => openForm('bank')}>Add Bank</button>
+                    {activeForm === 'bank' && renderForm()}
+                    <table>
+                      <thead><tr><th>Bank Name</th><th>Account Number</th><th>BIC/Swift Code</th><th>Branch Address</th></tr></thead>
+                      <tbody>
+                        {profile.bankAccounts.length === 0 ? <tr><td colSpan={4}>No data available.</td></tr> : profile.bankAccounts.map((bank) => (
+                          <tr key={bank.id}>
+                            <td>{display(bank.bankName)}</td>
+                            <td>{display(bank.accountNumber)}</td>
+                            <td>{display(bank.bicSwiftCode)}</td>
+                            <td>{display(bank.branchAddress)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
                 </div>
               )}
               {activeTab === 9 && (

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/Stat
 import { notify } from '../ui/notify';
 import { csrfHeaders } from '../api/csrf';
 import '../settings/branches.css';
+import './SavingsTransactionPage.css';
 
 type SavingsAccount = { id: string; accountNumber: string; clientId: string; memberName: string; balanceMinorUnits: number; status: string; currency: string };
 
@@ -86,32 +87,38 @@ export default function SavingsTransactionPage() {
   const acct = accounts.find(a => a.id === selectedAccount);
 
   return (
-    <div className="page">
+    <div className="page savings-transaction-page">
       <PageHeader title="Savings transactions" />
-      <div className="card" style={{ padding: '1rem', maxWidth: 640, marginBottom: '1rem' }}>
-        <label htmlFor="savings-transaction-account">Account
-          <SearchableSelect id="savings-transaction-account" aria-label="Savings account" value={selectedAccount} placeholder="Select account..." options={accounts.map(a => ({ value: a.id, label: `${a.accountNumber} - ${a.memberName}` }))} onChange={setSelectedAccount} />
-        </label>
-        {acct && <p>Balance: {(acct.balanceMinorUnits / 100).toFixed(2)} {acct.currency} | Status: {acct.status}</p>}
-        <label>Type
-          <select value={type} onChange={e => setType(e.target.value as 'Savings Deposit' | 'Savings Withdrawal')}>
-            <option value="Savings Deposit">Deposit</option>
-            <option value="Savings Withdrawal">Withdrawal</option>
-          </select>
-        </label>
-        <label>Amount (major units)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-        <label>Reference<input value={reference} onChange={e => setReference(e.target.value)} /></label>
-        <button type="button" onClick={submit} disabled={submitting}>{submitting ? 'Submitting...' : 'Submit'}</button>
+      <div className="card savings-transaction-card">
+        <div className="savings-transaction-form">
+          <label className="savings-transaction-field savings-transaction-account-field" htmlFor="savings-transaction-account">Account
+            <SearchableSelect id="savings-transaction-account" aria-label="Savings account" value={selectedAccount} placeholder="Select account..." options={accounts.map(a => ({ value: a.id, label: `${a.accountNumber} - ${a.memberName}` }))} onChange={setSelectedAccount} />
+          </label>
+          {acct && <p className="savings-transaction-balance">Balance: {(acct.balanceMinorUnits / 100).toFixed(2)} {acct.currency} <span aria-hidden="true">·</span> Status: {acct.status}</p>}
+          <label className="savings-transaction-field">Type
+            <select value={type} onChange={e => setType(e.target.value as 'Savings Deposit' | 'Savings Withdrawal')}>
+              <option value="Savings Deposit">Deposit</option>
+              <option value="Savings Withdrawal">Withdrawal</option>
+            </select>
+          </label>
+          <label className="savings-transaction-field">Amount (major units)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+          <label className="savings-transaction-field savings-transaction-reference-field">Reference<input value={reference} onChange={e => setReference(e.target.value)} /></label>
+          <div className="savings-transaction-actions">
+            <button className="savings-transaction-submit" type="button" onClick={submit} disabled={submitting}>{submitting ? 'Submitting...' : 'Submit'}</button>
+          </div>
+        </div>
       </div>
-      <div className="card" style={{ padding: '1rem' }}>
+      <div className="card savings-transaction-accounts-card" style={{ padding: '1rem' }}>
         <h3>Accounts</h3>
         {accounts.length === 0 ? <EmptyState title="No savings accounts." /> : (
+          <div className="savings-transaction-table-wrap" role="region" aria-label="Savings accounts" tabIndex={0}>
           <table>
             <thead><tr><th>Account</th><th>Member</th><th>Balance</th><th>Status</th></tr></thead>
             <tbody>{accounts.map(a => (
               <tr key={a.id}><td>{a.accountNumber}</td><td>{a.memberName}</td><td>{(a.balanceMinorUnits / 100).toFixed(2)}</td><td>{a.status}</td></tr>
             ))}</tbody>
           </table>
+        </div>
         )}
       </div>
     </div>

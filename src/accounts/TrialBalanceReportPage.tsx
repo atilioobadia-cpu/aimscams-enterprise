@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, CalendarRange, ChevronDown, ChevronRight, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -6,7 +6,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { standalonePrintTypography } from '../ui/printTypography';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -398,7 +398,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
           </div>
         </div>
-        <Modal
+        <DialogShell
           title={filterKind === 'postingDate' ? 'Posting date' : 'Date Range'}
           open={filterKind !== null}
           onClose={() => setFilterKind(null)}
@@ -413,7 +413,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
             <div className="report-filter-field"><span>Value</span><DatePicker ariaLabel="Filter date" value={draftSingleDate} onChange={(value) => setDraftRange((current) => ({ ...current, from: draftCondition === 'before' ? '' : value, to: draftCondition === 'before' ? value : '' }))} placeholder={draftCondition === 'between' ? 'Select start date' : 'Select date'} /></div>
             {draftCondition === 'between' && <div className="report-filter-field"><span>To</span><DatePicker ariaLabel="Filter end date" value={draftRange.to} onChange={(value) => setDraftRange((current) => ({ ...current, to: value }))} placeholder="Select end date" /></div>}
           </div>
-        </Modal>
+        </DialogShell>
         {!loading && !forbidden && !error && reportTotals.opening !== 0 && <div className="report-alert" role="status">
           There is a difference in opening balance of {balanceText(reportTotals.opening)}.
         </div>}

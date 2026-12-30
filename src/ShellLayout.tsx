@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import ShellHeader from './ShellHeader';
 import ShellSidebar from './ShellSidebar';
 import { useSessionState } from './useSessionState';
 import { useRouter } from './routing/router';
@@ -13,6 +14,7 @@ type ShellLayoutProps = {
 export default function ShellLayout({ currentPath, children }: ShellLayoutProps) {
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
+  const [navigationSearch, setNavigationSearch] = useState('');
   const { signOut } = useAuth();
   const { navigate } = useRouter();
 
@@ -35,25 +37,22 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
     <div className={`shell-preview${mobile && !collapsed ? ' shell-mobile-nav-open' : ''}`}>
       <div className="shell-layout">
         {mobile && !collapsed && <button type="button" className="shell-nav-overlay" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
-        {mobile && collapsed && (
-          <button
-            type="button"
-            className="shell-mobile-nav-toggle"
-            aria-label="Expand navigation"
-            aria-expanded={false}
-            aria-controls="shell-navigation"
-            onClick={() => setCollapsed(false)}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          </button>
-        )}
         <ShellSidebar
           collapsed={collapsed}
           currentPath={currentPath}
+          searchValue={navigationSearch}
           onToggle={() => setCollapsed((current) => !current)}
           onNavigate={() => { if (mobile) setCollapsed(true); }}
         />
-        <main className="shell-main">{children}</main>
+        <div className="shell-main-column">
+          <ShellHeader
+            collapsed={collapsed}
+            searchValue={navigationSearch}
+            onSearchChange={setNavigationSearch}
+            onToggleSidebar={() => setCollapsed((current) => !current)}
+          />
+          <main className="shell-main">{children}</main>
+        </div>
       </div>
     </div>
   );

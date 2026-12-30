@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { csrfHeaders } from '../api/csrf';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -400,7 +400,7 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-      <Modal
+      <DialogShell
         title={editing ? 'Edit loan product' : 'Create loan product'}
         open
         onClose={() => navigate('/settings/products')}
@@ -569,6 +569,6 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
           </fieldset>
 
         </form>
-      </Modal>
+      </DialogShell>
   );
 }

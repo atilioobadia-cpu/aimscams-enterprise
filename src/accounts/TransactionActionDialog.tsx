@@ -15,7 +15,7 @@ import {
 } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { formatDateTime as formatSharedDateTime } from '../ui/format';
 import { DetailSections } from '../ui/DetailSections';
 import { ErrorState, LoadingState } from '../ui/States';
@@ -209,7 +209,7 @@ export function TransactionActionDialog({ kind, transaction, onClose, onComplete
   }
 
   return (
-    <Modal
+    <DialogShell
       title={ACTION_LABELS[kind]}
       open
       onClose={close}
@@ -248,7 +248,7 @@ export function TransactionActionDialog({ kind, transaction, onClose, onComplete
         />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
-    </Modal>
+    </DialogShell>
   );
 }
 
@@ -346,7 +346,7 @@ export function TransactionDetailDialog({ transaction, onClose, onAction }: Deta
   const actions = availableTransactionActions(transaction, can, user?.id ?? null);
 
   return (
-    <Modal
+    <DialogShell
       title={`Transaction ${transaction.number}`}
       open
       onClose={onClose}
@@ -470,6 +470,6 @@ export function TransactionDetailDialog({ transaction, onClose, onAction }: Deta
           )}
         </section>
       )}
-    </Modal>
+    </DialogShell>
   );
 }

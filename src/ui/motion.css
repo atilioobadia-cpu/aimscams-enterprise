@@ -1,0 +1,125 @@
+/* One timing contract for shared, frequently used controls. */
+:where(
+  .ui-action-button,
+  .button-primary,
+  .button-secondary,
+  .ui-popup-select-control,
+  .ui-date-picker-trigger,
+  .ui-searchable-select-control,
+  .ui-pagination-controls button,
+  .page-tabs button,
+  .ui-page-tabs button,
+  .shell-nav-item,
+  .shell-nav-button,
+  .shell-subitem,
+  .ui-modal-close,
+  .ui-wizard-step,
+  .ui-popup-select-option,
+  .ui-searchable-select-option,
+  .ui-date-picker-day,
+  .clients-column-option
+) {
+  transition-duration: var(--motion-standard) !important;
+  transition-timing-function: cubic-bezier(.2, .8, .2, 1) !important;
+}
+
+/* Shared interaction feel across pages and modules. */
+:where(
+  .ui-action-button,
+  .button-primary,
+  .button-secondary,
+  .panel-action,
+  .client-create-action,
+  .shell-nav-item,
+  .shell-nav-button,
+  .shell-subitem,
+  .page-tabs button,
+  .ui-page-tabs button,
+  .ui-modal-close,
+  .ui-wizard-step
+):not(:disabled):active {
+  transform: scale(.985);
+}
+
+#root .shell-main :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  textarea,
+  select,
+  .ui-popup-select-control,
+  .ui-date-picker-trigger,
+  .ui-searchable-select-control
+) {
+  transition: border-color var(--motion-standard), background-color var(--motion-standard), box-shadow var(--motion-standard) !important;
+}
+
+#root .shell-main :where(
+  .data-grid tbody tr,
+  .branch-table tbody tr,
+  .report-table tbody tr,
+  .loan-applications-table tbody tr,
+  .ui-popup-select-option,
+  .ui-searchable-select-option,
+  .ui-date-picker-day,
+  .clients-column-option
+) {
+  transition: background-color var(--motion-standard), color var(--motion-standard), border-color var(--motion-standard) !important;
+}
+
+#root .shell-main :where(.shell-panel, .report-page-panel, .dashboard-metric-card, .dashboard-chart-panel) {
+  transition: border-color var(--motion-standard), background-color var(--motion-standard), box-shadow var(--motion-standard), transform var(--motion-standard) !important;
+}
+
+/* Apply reduced-motion preferences to shared and page-local animations alike. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  #root .shell-main > * {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  :where(
+    .ui-action-button,
+    .button-primary,
+    .button-secondary,
+    .panel-action,
+    .client-create-action,
+    .shell-nav-item,
+    .shell-nav-button,
+    .shell-subitem,
+    .page-tabs button,
+    .ui-page-tabs button,
+    .ui-modal-close,
+    .ui-wizard-step
+  ):not(:disabled):active {
+    transform: none !important;
+  }
+}
+/* Shared page heading layout: keep actions inside the page width at every size. */
+.ui-page-header .shell-heading {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ui-page-header .shell-heading > div:first-child { min-width: 0; }
+.ui-page-header .ui-page-actions {
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .ui-page-header .shell-heading { align-items: flex-start; }
+  .ui-page-header .ui-page-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}

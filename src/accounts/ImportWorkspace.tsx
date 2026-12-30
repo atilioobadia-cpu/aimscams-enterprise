@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
   AlertCircle,
   Download,
@@ -27,7 +27,7 @@ import {
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { ErrorState } from '../ui/States';
@@ -623,7 +623,7 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
       </div>
     </section>
 
-    <Modal className="import-upload-modal" title="Upload transaction CSV" open={showUpload} onClose={() => setShowUpload(false)} footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowUpload(false)}>Cancel</ActionButton>}>
+    <DialogShell className="import-upload-modal" title="Upload transaction CSV" open={showUpload} onClose={() => setShowUpload(false)} footer={<ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowUpload(false)}>Cancel</ActionButton>}>
       <form className="import-upload-form" onSubmit={(event) => event.preventDefault()}>
         <div className="import-file-field">
           <label htmlFor="transaction-import-file">CSV file</label>
@@ -642,9 +642,9 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
         </div>
         {uploadError && <p className="import-inline-error" role="alert">{uploadError}</p>}
       </form>
-    </Modal>
+    </DialogShell>
 
-    <Modal className="import-mapping-modal" title="Map CSV columns" open={showMapping} onClose={closeMapping} footer={<>
+    <DialogShell className="import-mapping-modal" title="Map CSV columns" open={showMapping} onClose={closeMapping} footer={<>
       <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeMapping}>Cancel</ActionButton>
       <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploading || CANONICAL_FIELDS.some((field) => field.required && !fieldMapping[field.field])} onClick={() => void uploadMappedCsv()}>{uploading ? 'Uploading…' : 'Upload CSV'}</ActionButton>
     </>}>
@@ -670,9 +670,9 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
         </div>
         {mappingError && <p className="import-inline-error" role="alert">{mappingError}</p>}
       </>}
-    </Modal>
+    </DialogShell>
 
-    <Modal className="import-detail-modal" title={`Import batch${detailBatch ? ` ${detailBatch.reference}` : ''}`} open={detailOpen} onClose={closeDetail} footer={<>
+    <DialogShell className="import-detail-modal" title={`Import batch${detailBatch ? ` ${detailBatch.reference}` : ''}`} open={detailOpen} onClose={closeDetail} footer={<>
       <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeDetail}>Close</ActionButton>
       <div className="import-detail-footer-right">
         <span className="import-execution-status" role="status">Remaining invalid rows: {invalidCount}</span>
@@ -753,6 +753,6 @@ export function ImportWorkspace({ title, singular, columns }: Props) {
           })}
         </div>
       </>}
-    </Modal>
+    </DialogShell>
   </>;
 }

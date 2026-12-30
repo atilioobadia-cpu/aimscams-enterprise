@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Save, Users, ClipboardList, CalendarDays, CheckCircle2 } from 'lucide-react';
+import { Save, ChevronRight } from 'lucide-react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
 import { ClientFormField } from './ClientPreviewDialog';
@@ -12,8 +12,6 @@ import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 
 type Props = { onClose: () => void };
 
-const sections = ['Membership details', 'Group details', 'Meeting schedule'];
-const sectionIcons = [ClipboardList, Users, CalendarDays];
 
 type GroupProfile = {
   relationshipManager: string;
@@ -34,14 +32,13 @@ const emptyGroupProfile: GroupProfile = {
 export default function GroupPreviewDialog({ onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
-  const [step, setStep] = useState(0);
+  const [openSection, setOpenSection] = useState<number | null>(0);
   const [branch, setBranch] = useState('');
   const [policyId, setPolicyId] = useState('');
   const [groupName, setGroupName] = useState('');
   const [profile, setProfile] = useState<GroupProfile>(emptyGroupProfile);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [stepError, setStepError] = useState('');
   const [keyboardFocus, setKeyboardFocus] = useState(true);
   const { user } = useAuth();
   const registrationOptions = useClientRegistrationOptions();
@@ -51,11 +48,15 @@ export default function GroupPreviewDialog({ onClose }: Props) {
   const branchOptions = registrationOptions.branches.map((option) => ({ value: option.id, label: option.name }));
   const requiredFieldsComplete = Boolean(policyId && branch && groupName.trim());
   const canCreate = requiredFieldsComplete && !registrationOptions.loading && !registrationOptions.error && !saving;
-  function advanceStep() {
-    const missing = step === 0 ? (!policyId ? 'Select a policy.' : !branch ? 'Select a branch.' : '') : step === 1 && !groupName.trim() ? 'Fill in the group name.' : '';
-    if (missing) { setStepError(missing); return; }
-    setStepError(''); setStep((current) => Math.min(current + 1, sections.length - 1));
+  const sectionComplete = [Boolean(policyId && branch), Boolean(groupName.trim()), true];
+  function sectionUnlocked(index: number) {
+    return sectionComplete.slice(0, index).every(Boolean);
   }
+  function toggleSection(index: number) {
+    if (!sectionUnlocked(index)) return;
+    setOpenSection((current) => current === index ? null : index);
+  }
+
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -106,47 +107,52 @@ export default function GroupPreviewDialog({ onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog client-registration-wizard group-registration-wizard${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="group-preview-title" aria-busy={saving}
+    <dialog ref={dialogRef} className={`client-preview-dialog client-form-dialog client-registration-wizard group-registration-wizard ui-wizard-modal${keyboardFocus ? ' keyboard-focus' : ''}`} aria-labelledby="group-preview-title" aria-busy={saving}
       onPointerDownCapture={() => setKeyboardFocus(false)}
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
-      <div className="client-preview-header">
+      <div className="client-preview-header ui-wizard-header">
         <h2 id="group-preview-title">Add Group</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
-      <div className="client-preview-body">
-        <div className="client-wizard-stepper" aria-label="Group creation steps">
-          {sections.map((section, index) => {
-            const Icon = sectionIcons[index];
-            return <button key={section} type="button" className={`client-wizard-step${index === step ? ' active' : index < step ? ' complete' : ''}`} onClick={() => index <= step && setStep(index)} aria-current={index === step ? 'step' : undefined}>
-              <span className="client-wizard-step-marker">{index < step ? <CheckCircle2 size={14} aria-hidden="true" /> : <Icon size={14} aria-hidden="true" />}</span>
-              <span>{section}</span>
-            </button>;
-          })}
-        </div>
-        <fieldset className="client-preview-fields" hidden={step !== 0}>
+      <div className="client-preview-body ui-wizard-body">
+        <div className="ui-wizard-accordion" aria-label="Group registration sections">
+        <section className={`ui-wizard-accordion-item${sectionComplete[0] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 0 ? ' is-open' : ''}`} aria-expanded={openSection === 0} onClick={() => toggleSection(0)}>
+            <span>Membership details</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 0 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Membership details</legend>
           <FormPopupSelect label="Policy *" value={policyId} disabled={registrationOptions.loading || policyOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading policies…' : policyOptions.length ? 'Select a policy' : 'No approved policies' }, ...policyOptions]} onChange={setPolicyId} />
           <FormPopupSelect label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
           <ClientFormField label="Relationship manager" value={profile.relationshipManager} onChange={(relationshipManager) => setProfile((current) => ({ ...current, relationshipManager }))} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 1}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(1) ? '' : ' is-locked'}${sectionComplete[1] ? ' is-complete' : ''}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 1 ? ' is-open' : ''}`} disabled={!sectionUnlocked(1)} aria-expanded={openSection === 1} onClick={() => toggleSection(1)}>
+            <span>Group details</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 1 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Group details</legend>
           <ClientFormField label="Group name *" value={groupName} onChange={setGroupName} />
           <ClientFormField label="Group type" value={profile.groupType} onChange={(groupType) => setProfile((current) => ({ ...current, groupType }))} />
-        </fieldset>
-        <fieldset className="client-preview-fields" hidden={step !== 2}>
+        </fieldset>}
+        </section>
+        <section className={`ui-wizard-accordion-item${sectionUnlocked(2) ? '' : ' is-locked'}`}>
+          <button type="button" className={`ui-wizard-accordion-trigger${openSection === 2 ? ' is-open' : ''}`} disabled={!sectionUnlocked(2)} aria-expanded={openSection === 2} onClick={() => toggleSection(2)}>
+            <span>Meeting schedule</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+        {openSection === 2 && <fieldset className="client-preview-fields ui-wizard-fields ui-wizard-accordion-panel">
           <legend>Meeting schedule</legend>
-          <label className="client-preview-field" htmlFor="group-meeting-date"><span className="client-preview-field-label">Meeting date</span><DatePicker id="group-meeting-date" ariaLabel="Meeting date" monthYearSelection value={profile.meetingDate} onChange={(value) => setProfile((current) => ({ ...current, meetingDate: value }))} /></label>
+          <label className="client-preview-field ui-wizard-field" htmlFor="group-meeting-date"><span className="client-preview-field-label">Meeting date</span><DatePicker id="group-meeting-date" ariaLabel="Meeting date" monthYearSelection value={profile.meetingDate} onChange={(value) => setProfile((current) => ({ ...current, meetingDate: value }))} /></label>
           <FormPopupSelect label="Frequency" value={profile.frequency} options={[{ value: '', label: 'Select frequency' }, { value: 'Weekly', label: 'Weekly' }, { value: 'Bi-weekly', label: 'Bi-weekly' }, { value: 'Monthly', label: 'Monthly' }]} onChange={(frequency) => setProfile((current) => ({ ...current, frequency }))} />
           <ClientFormField label="Weekday" value={profile.weekday} onChange={(value) => setProfile((current) => ({ ...current, weekday: value }))} />
-        </fieldset>
+        </fieldset>}
+        </section>
+        </div>
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}
       </div>
-      {stepError && <div className="step-validation-backdrop" role="presentation"><div className="step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Required field"><span className="step-validation-icon" aria-hidden="true">!</span><strong>Required field</strong><p>{stepError}</p><button type="button" className="button-primary" onClick={() => setStepError('')}>Close</button></div></div>}
-      <div className="client-preview-actions">
-        <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</ActionButton>
-        <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" disabled={step === sections.length - 1} onClick={advanceStep}>Next</ActionButton>
+      <div className="client-preview-actions ui-wizard-footer">
         <ActionButton type="button" icon={<Save />} className="button-primary" disabled={!canCreate} onClick={() => void createGroup()}>Create</ActionButton>
       </div>
     </dialog>

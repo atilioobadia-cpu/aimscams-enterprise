@@ -1211,7 +1211,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     }
     if (postingTotals.debit === 0 || postingTotals.credit === 0) return 'A journal needs both a debit and a credit.';
     if (postingTotals.debit !== postingTotals.credit) return 'Debit and credit totals must balance.';
-    if (isLoanTransaction) {
+    if (isLoanTransaction && type !== 'Loan Write Off') {
       const transactionAmountMinorUnits = parseTshToMinorUnits(formValues.amount || '');
       if (postingTotals.debit !== (transactionAmountMinorUnits ?? 0)) {
         return 'Loan journal totals must match the transaction amount.';
@@ -1278,7 +1278,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       creditMinorUnits: parseMinorUnits(line.credit) ?? 0,
       ...(usesPostingComponents ? { component: line.component } : {}),
     }));
-    const amountMinorUnits = isLoanTransaction ? parseTshToMinorUnits(formValues.amount || '') : postingTotals.debit;
+    const amountMinorUnits = (isLoanTransaction && type !== 'Loan Write Off') ? parseTshToMinorUnits(formValues.amount || '') : postingTotals.debit;
     if (amountMinorUnits === null) {
       setFormError('Enter a valid transaction amount.');
       return;

@@ -19,7 +19,11 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [invitationToken, setInvitationToken] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '');
+  const [invitationTokenFromLink] = useState(() => {
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return fragment.get('token') ?? new URLSearchParams(window.location.search).get('token') ?? '';
+  });
+  const [invitationToken, setInvitationToken] = useState(invitationTokenFromLink);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -372,6 +376,9 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       setNewPassword('');
       setConfirmPassword('');
       setInvitationToken('');
+      if (invitationTokenFromLink) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
+      }
       setInfo('Password set. Sign in with the invited email address and your new password.');
     } catch {
       setError('Unable to connect to the server.');
@@ -387,7 +394,8 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
           <div className="access-field">
             <label className="visually-hidden" htmlFor="invitationToken">Invitation token</label>
             <input id="invitationToken" name="invitationToken" type="text" placeholder="Invitation token"
-              autoComplete="off" value={invitationToken} onChange={(e) => setInvitationToken(e.target.value)} disabled={loading} />
+              autoComplete="off" value={invitationToken} onChange={(e) => setInvitationToken(e.target.value)}
+              readOnly={Boolean(invitationTokenFromLink)} disabled={loading} />
           </div>
           <div className="access-field">
             <label className="visually-hidden" htmlFor="invitationNewPassword">Create password</label>

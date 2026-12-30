@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { csrfHeaders } from '../api/csrf';
@@ -409,7 +409,7 @@ export default function UserManagementPage() {
         )}
       </section>
 
-      <Modal
+      <DialogShell
         title={editingId ? 'Edit user' : 'New user'}
         open={showForm}
         className="user-editor"
@@ -487,7 +487,7 @@ export default function UserManagementPage() {
 
             </form>
           </div>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

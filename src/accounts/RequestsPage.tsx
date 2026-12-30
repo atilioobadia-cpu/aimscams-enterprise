@@ -50,6 +50,7 @@ export default function RequestsPage() {
     [requests.rows, search],
   );
   const { page, pageSize, visibleRows, pagination } = usePagedRows(filteredRows, 'Requests', 'requests');
+  const emptyStateTitle = tab === 'approved' ? 'No approved requests found' : 'No pending requests found';
 
   function toggleColumn(column: string) {
     setVisibleColumns((previous) => {
@@ -72,7 +73,7 @@ export default function RequestsPage() {
       case 'Type': return row.type;
       case 'Amount (TZS)': return formatMinorUnits(row.amountMinorUnits);
       case 'Status': return <span className="transaction-status">{transactionStatusLabel(row.status)}</span>;
-      case 'Requester': return row.makerName || row.makerUserId || '—';
+      case 'Requester': return row.makerName || 'User unavailable';
       case 'Approved by': return row.checkerName || row.checkerUserId || '—';
       case 'Reference': return row.reference || '—';
       case 'Actions': {
@@ -149,7 +150,7 @@ export default function RequestsPage() {
                 ) : requests.error ? (
                   <tr><td colSpan={visibleColumnCount}><ErrorState message={requests.error} onRetry={requests.reload} /></td></tr>
                 ) : visibleRows.length === 0 ? (
-                  <tr><td colSpan={visibleColumnCount}><EmptyState title="No pending requests found" /></td></tr>
+                  <tr><td colSpan={visibleColumnCount}><EmptyState title={emptyStateTitle} /></td></tr>
                 ) : visibleRows.map((row, index) => (
                   <tr key={row.id} onClick={() => setSelected(row)}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>

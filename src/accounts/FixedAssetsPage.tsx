@@ -5,7 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { formatDate } from '../ui/format';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -197,7 +197,7 @@ export default function FixedAssetsPage() {
         </div>
       </section>
 
-      <Modal title="Add fixed asset" className="asset-editor-modal" open={showAddDialog} onClose={closeDialog} footer={(
+      <DialogShell title="Add fixed asset" className="asset-editor-modal" open={showAddDialog} onClose={closeDialog} footer={(
         <>
           <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={closeDialog} disabled={saving}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" onClick={() => { void createAsset(); }} disabled={saving}>{saving ? 'Saving…' : 'Create fixed asset'}</ActionButton>
@@ -229,7 +229,7 @@ export default function FixedAssetsPage() {
           <label className="asset-field-full"><span>Description</span><textarea value={draft.description} onChange={(event) => field('description', event.target.value)} maxLength={2048} /></label>
           <label className="asset-field-full"><span>Supplier address</span><textarea value={draft.supplierAddress} onChange={(event) => field('supplierAddress', event.target.value)} maxLength={512} /></label>
         </fieldset>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

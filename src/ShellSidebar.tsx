@@ -1,64 +1,64 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { findRoute } from './routing/routes';
 import { Link } from './routing/router';
-import {
-  isNavGroup,
-  isNavTargetVisible,
-  navigation,
-  type NavTarget,
-} from './routing/navigation';
+import { isNavGroup, isNavTargetVisible, navigation, type NavItem, type NavTarget } from './routing/navigation';
 import { useAuth } from './session/AuthProvider';
 import ShellSidebarAccount from './ShellSidebarAccount';
 import logo from './assets/mfsl_logo_systm.png';
 
-// One icon wrapper for every navigation level. Keeps a single icon set, viewBox,
-// stroke width and rendered size; no per-level overrides.
 function NavIcon({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <span className="nav-icon" aria-hidden="true">
-      <Icon strokeWidth={1.5} />
-    </span>
-  );
+  return <Icon className="shell-nav-icon" strokeWidth={1.7} aria-hidden="true" />;
 }
 
 type ShellSidebarProps = {
   collapsed: boolean;
   currentPath: string;
+  searchValue: string;
   onToggle: () => void;
   onNavigate: () => void;
 };
 
-export default function ShellSidebar({ collapsed, currentPath, onToggle, onNavigate }: ShellSidebarProps) {
+export default function ShellSidebar({ collapsed, currentPath, searchValue, onToggle, onNavigate }: ShellSidebarProps) {
   const { can } = useAuth();
-  const [expanded, setExpanded] = useState<string[]>([]);
-  const asideRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  // Keep the current route visible when the nav list is taller than the sidebar.
+  const visibleItems = useMemo(() => navigation.filter((item) => {
+    if (!isNavGroup(item)) return isNavTargetVisible(findRoute(item.path), can);
+    return item.children.some((child) => isNavTargetVisible(findRoute(child.path), can));
+  }), [can]);
+  const routeGroup = visibleItems.find((item) => isNavGroup(item) && item.children.some((child) => child.path === currentPath));
+  const [expanded, setExpanded] = useState<string[]>(() => routeGroup ? [routeGroup.label] : []);
+
   useEffect(() => {
-    if (collapsed) return;
+    if (routeGroup && !expanded.includes(routeGroup.label)) {
+      setExpanded((current) => [...current, routeGroup.label]);
+    }
+  }, [routeGroup?.label]);
+
+  useEffect(() => {
     const nav = navRef.current;
-    // Resolve the row from the route so the effect re-runs on navigation and
-    // both dependencies are real reads.
-    const active = currentPath
-      ? nav?.querySelector<HTMLElement>(`.shell-nav-item[href="${CSS.escape(currentPath)}"]`)
-      : null;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !active) return;
     const navBox = nav.getBoundingClientRect();
     const box = active.getBoundingClientRect();
-    if (box.top < navBox.top || box.bottom > navBox.bottom) {
-      nav.scrollTop += box.top - navBox.top - 8;
+    if (box.top < navBox.top || box.bottom > navBox.bottom) nav.scrollTop += box.top - navBox.top - 8;
+  }, [collapsed, currentPath, expanded]);
+
+  const normalizedQuery = searchValue.trim().toLocaleLowerCase();
+  const filteredItems: NavItem[] = [];
+  for (const item of visibleItems) {
+    if (!isNavGroup(item)) {
+      if (item.label.toLocaleLowerCase().includes(normalizedQuery)) filteredItems.push(item);
+      continue;
     }
-  }, [collapsed, currentPath]);
-
-  // A group that turns out to have no visible child (because of permissions)
-  // is hidden entirely; parent groups themselves carry no permission.
-  const visibleChildren = (children: readonly NavTarget[]) =>
-    children.filter((child) => isNavTargetVisible(findRoute(child.path), can));
-
-  function isExpanded(label: string) {
-    return expanded.includes(label);
+    const children = item.children.filter((child) => isNavTargetVisible(findRoute(child.path), can));
+    const matchingChildren = normalizedQuery
+      ? children.filter((child) => child.label.toLocaleLowerCase().includes(normalizedQuery))
+      : children;
+    const groupMatches = item.label.toLocaleLowerCase().includes(normalizedQuery);
+    if (normalizedQuery && !groupMatches && matchingChildren.length === 0) continue;
+    filteredItems.push({ ...item, children: normalizedQuery && groupMatches ? children : matchingChildren });
   }
 
   function toggleGroup(label: string) {
@@ -68,94 +68,70 @@ export default function ShellSidebar({ collapsed, currentPath, onToggle, onNavig
       : [...current, label]);
   }
 
-  function renderTarget(target: NavTarget, nested: boolean) {
+  function renderTarget(target: NavTarget) {
     const active = target.path === currentPath;
-    const className = nested ? 'shell-subitem' : 'shell-nav-item';
-
     return (
       <Link
         to={target.path}
-        className={`${className}${nested ? '' : ' shell-nav-item--link'}${active ? ' is-active' : ''}`}
+        className={`shell-nav-item shell-subitem${active ? ' is-active' : ''}`}
         title={target.label}
         aria-current={active ? 'page' : undefined}
         onClick={onNavigate}
       >
         <NavIcon icon={target.icon} />
-        {nested
-          ? <span className="shell-subitem-label">{target.label}</span>
-          : !collapsed && <span className="shell-nav-label">{target.label}</span>}
-        {!nested && collapsed && <span className="shell-sr-only">{target.label}</span>}
+        {!collapsed && <span className="shell-nav-label">{target.label}</span>}
+        {collapsed && <span className="shell-sr-only">{target.label}</span>}
       </Link>
     );
   }
 
   return (
-    <aside ref={asideRef} className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
+    <aside className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
       <div className="shell-sidebar-brand" aria-label="Mafanikio">
         <img src={logo} alt="Mafanikio" />
       </div>
-      <div className="shell-sidebar-navigation">
-        <button
-          type="button"
-          className="sidebar-collapse-inline"
-          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-          aria-expanded={!collapsed}
-          aria-controls="shell-navigation"
-          title={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-          onClick={onToggle}
-        >
-          {collapsed
-            ? <ChevronRight size={15} aria-hidden="true" />
-            : <ChevronLeft size={15} aria-hidden="true" />}
-        </button>
-        <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
-          <ul>
-            {navigation.map((item) => {
-              if (!isNavGroup(item)) {
-                if (!isNavTargetVisible(findRoute(item.path), can)) return null;
-                return <li key={item.label}>{renderTarget(item, false)}</li>;
-              }
 
-              const children = visibleChildren(item.children);
-              if (children.length === 0) return null;
-              const open = isExpanded(item.label);
-              const groupActive = item.children.some((child) => child.path === currentPath);
-
-              return (
-                <li key={item.label}>
-                  <button
-                    type="button"
-                    className={`shell-nav-item shell-nav-button${groupActive ? ' is-active' : ''}`}
-                    aria-label={item.label}
-                    aria-expanded={open}
-                    title={item.label}
-                    onClick={() => toggleGroup(item.label)}
-                  >
-                    <NavIcon icon={item.icon} />
-                    {!collapsed && <span className="shell-nav-label">{item.label}</span>}
-                    {!collapsed && (open
-                      ? <ChevronUp className="shell-chevron" size={14} aria-hidden="true" />
-                      : <ChevronDown className="shell-chevron" size={14} aria-hidden="true" />)}
-                    {collapsed && <span className="shell-sr-only">{item.label}</span>}
-                  </button>
-                  {!collapsed && open && (
+      <nav id="shell-navigation" aria-label="Main navigation" ref={navRef}>
+        <ul className="shell-nav-list">
+          {filteredItems.map((item) => {
+            if (!isNavGroup(item)) {
+              return <li key={item.path}>{renderTarget(item)}</li>;
+            }
+            const open = expanded.includes(item.label) || Boolean(normalizedQuery);
+            const groupActive = item.children.some((child) => child.path === currentPath);
+            return (
+              <li key={item.label}>
+                <button
+                  type="button"
+                  className={`shell-nav-item shell-nav-button${groupActive ? ' is-active' : ''}`}
+                  aria-label={item.label}
+                  aria-expanded={open}
+                  title={item.label}
+                  onClick={() => toggleGroup(item.label)}
+                >
+                  <NavIcon icon={item.icon} />
+                  {!collapsed && <span className="shell-nav-label">{item.label}</span>}
+                  {!collapsed && <ChevronDown className={`shell-chevron${open ? ' is-open' : ''}`} size={15} aria-hidden="true" />}
+                  {collapsed && <span className="shell-sr-only">{item.label}</span>}
+                </button>
+                <div
+                  className={`shell-submenu-motion${!collapsed && open ? ' is-open' : ''}`}
+                  aria-hidden={!open || collapsed}
+                  inert={!open || collapsed}
+                >
+                  <div className="shell-submenu-motion-inner">
                     <ul className="shell-submenu">
-                      {children.map((child) => (
-                        <li key={child.path} className="shell-subitem-row">
-                          {renderTarget(child, true)}
-                        </li>
-                      ))}
+                      {item.children.map((child) => <li key={child.path}>{renderTarget(child)}</li>)}
                     </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-      </div>
-      <div className="shell-sidebar-footer">
-        <ShellSidebarAccount collapsed={collapsed} />
-      </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {filteredItems.length === 0 && !collapsed && <p className="shell-nav-empty">No matching navigation items.</p>}
+      </nav>
+      <div className="shell-sidebar-footer"><ShellSidebarAccount collapsed={collapsed} /></div>
     </aside>
   );
 }

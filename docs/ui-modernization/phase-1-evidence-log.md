@@ -68,3 +68,37 @@ pm run build: PASS
 - Form fields observed: branch name, branch code, street address, region, district, ward, employees, default-branch toggle, opening-hours step, and special-dates step. No Institution, Company, or Ledger Code field is present in this React form.
 - Interaction: clicked Continue with required fields empty. The wizard stayed on Details and displayed the required-field alert for Branch name. No record was saved.
 - Status: `UNVERIFIED` for full route acceptance. This check covers only the initial empty-form validation. Responsive, keyboard, recovery, save, edit, console, and accessibility checks remain open.
+
+## Invitation acceptance UI — 2026-12-29
+
+- Route: `http://localhost:5173/accept-invitation#token=ui-check-token`
+- Viewport: 1280x720, visible in-app browser.
+- Observed: The form renders without waiting for `/api/auth/me`; the invitation token is prefilled and read-only, password and confirmation fields are editable, and the submit button remains disabled until required values are supplied.
+- Change: `AccessRoute` now renders the public invitation form immediately. The API is still required when the user submits the new password.
+- Status: `PASS` for the public route render and token-field behavior at this viewport; `UNVERIFIED` for narrow viewport, keyboard flow, and successful submission because the API is unavailable.
+
+## Dashboard responsive follow-up — 2026-12-29
+
+- Route: `http://localhost:5173/dashboard`.
+- Viewports: 1280x720 desktop and 390x844 mobile, visible in-app browser; temporary viewport override was reset afterward.
+- Observed: Overview loaded with four metric cards and three chart panels. At desktop width the cards fit in one row. On mobile, cards stack and the Overview, Members, and Loans tabs fit within the tab row. The document width matched the viewport at both sizes; metric and tab content stayed within the page.
+- Fix: Constrained the dashboard tab wrapper and panel to the page width, and reduced mobile tab padding so all three labels fit.
+- Status: `PASS` for dashboard Overview layout and page-edge behavior at these viewports. Members and Loans tab content, chart interactions, and keyboard navigation remain `UNVERIFIED`.
+
+## Invitation acceptance API follow-up — 2026-12-29
+
+- The API was restored after the prior invitation acceptance capture. The dashboard authenticated and loaded in the visible browser. The acceptance form was not submitted during this dashboard pass, so successful password setup remains `UNVERIFIED` here.
+
+## Client and loan application UI sweep — 2026-12-29
+
+- `/clients`, browser viewport 959x541: visible toolbar, filters, 11 saved rows, 10-per-page pagination, and the right-side Actions column were inspected. Horizontal scrolling stayed inside the table container and exposed the remaining columns. `PASS` for the visible list layout, table scrolling, and pagination at this viewport; narrow viewport and row actions remain `UNVERIFIED`.
+- `/account/loan-application`, browser viewport 959x541: visible status tabs, wrapped filter row, empty result state, internal table scrollbar, and pagination. `PASS` for the visible list layout at this viewport; filter interactions and status tabs remain `UNVERIFIED`.
+- Opened New loan application without entering or saving data. The wizard shows all eight sections as required. Clicking Next with the client and product empty kept the form on Application details and showed “Select both a client and a loan product before continuing.” `PASS` for first-step required validation; later-step validation and responsive wizard behavior remain `UNVERIFIED`.
+- The empty wizard was left open for user handoff.
+
+## Loan, savings, teller, and request list sweep — 2026-12-29
+
+- `/account/loan`, viewport 1280x720: Active, New, and Closed views were opened. The Active table's horizontal scroll reveals the rightmost Actions column; pagination remains aligned inside the panel. New showed one saved loan with a 4-month tenure; an older saved record displays 4 weeks. No loan data was changed. `PASS` for inspected list layout, tab switching, internal table scroll, and pagination; row actions and narrow viewport remain `UNVERIFIED`.
+- `/account/saving`, viewport 1280x720: four saved rows, filters, Actions, and pagination fit in the panel. `PASS` for the visible list layout; creation flow and narrow viewport remain `UNVERIFIED`.
+- `/transaction/teller-transaction`: New transaction category surface, History, and Requests were inspected. History and Requests showed one pending approval. Requester now displays the maker name instead of a UUID. No approval or transaction action was taken. `PASS` for inspected tab surfaces and list layout; transaction flows and narrow viewport remain `UNVERIFIED`.
+- `/requests`: Pending, All pending, and Approved tabs were opened. Requester name is readable. The Approved tab's misleading “No pending requests found” message was corrected to “No approved requests found” and verified in the live page. `PASS` for inspected tab states and empty state; actions and narrow viewport remain `UNVERIFIED`.

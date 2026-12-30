@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Banknote, CircleAlert, RefreshCw, UserCheck, UserPlus, Users, WalletCards, TriangleAlert, UserRound } from 'lucide-react';
 import { apiGet, isApiError } from './api/client';
 import { ErrorState, ForbiddenState, LoadingState } from './ui/States';
@@ -110,6 +110,9 @@ const viewsContent: Record<View, ViewContent> = {
     ],
     charts: [
       { key: 'loanDisbursementTrends', title: 'Loan Disbursement Trends', full: true },
+      { key: 'loanDisbursementsByProduct', title: 'Loan Disbursements by Product' },
+      { key: 'loanApplicationsByStage', title: 'Loan Applications by Stage' },
+      { key: 'loanTransactionsAmount', title: 'Loan Disbursements and Repayments', full: true },
       { key: 'defaultsByLoanProduct', title: 'Defaults by Loan Product' },
       { key: 'portfolioAtRisk', title: 'Portfolio at Risk (PAR)' },
     ],
@@ -253,9 +256,26 @@ function scaledValue(value: string, max: bigint) {
   return max === 0n ? 0 : Number((BigInt(value) * 10000n) / max) / 100;
 }
 
+function smoothChartPath(points: Array<{ x: number; y: number }>) {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  return points.slice(1).reduce((path, point, index) => {
+    const previous = points[index];
+    const before = points[index - 1] ?? previous;
+    const after = points[index + 1] ?? point;
+    const controlOneX = previous.x + (point.x - before.x) / 6;
+    const controlOneY = previous.y + (point.y - before.y) / 6;
+    const controlTwoX = point.x - (after.x - previous.x) / 6;
+    const controlTwoY = point.y - (after.y - previous.y) / 6;
+    return `${path} C ${controlOneX} ${controlOneY}, ${controlTwoX} ${controlTwoY}, ${point.x} ${point.y}`;
+  }, `M ${points[0].x} ${points[0].y}`);
+}
+
 function LineChart({ title, chart, max }: { title: string; chart: DashboardChart; max: bigint }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(460);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const chartId = useId().replace(/:/g, '');
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -279,12 +299,39 @@ function LineChart({ title, chart, max }: { title: string; chart: DashboardChart
     const y = plotBottom - scaledValue(value, max) / 100 * (plotBottom - plotTop);
     return { x, y, value };
   });
+  const hoveredX = hoveredIndex === null ? null : chart.labels.length === 1
+    ? width / 2
+    : plotLeft + hoveredIndex * (plotRight - plotLeft) / (chart.labels.length - 1);
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || chart.labels.length === 0) return;
+    const viewX = ((event.clientX - bounds.left) / bounds.width) * width;
+    const index = chart.labels.length === 1
+      ? 0
+      : Math.round(((viewX - plotLeft) / (plotRight - plotLeft)) * (chart.labels.length - 1));
+    setHoveredIndex(index >= 0 && index < chart.labels.length ? index : null);
+  };
   return (
     <article className="dashboard-panel dashboard-chart-panel dashboard-chart-card">
       <h3 className="dashboard-panel-title">{title}</h3>
       <div className="dashboard-panel-body">
         <div className="dashboard-line-scroll" ref={containerRef}>
-          <svg className="dashboard-line-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title} chart`}>
+          <svg
+            className="dashboard-line-svg"
+            viewBox={`0 0 ${width} ${height}`}
+            role="group"
+            aria-label={`${title} chart`}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={() => setHoveredIndex(null)}
+          >
+            <defs>
+              {chart.series.map((series, seriesIndex) => (
+                <linearGradient key={series.label} id={`${chartId}-area-${seriesIndex}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={chartPalette[seriesIndex % chartPalette.length]} stopOpacity=".22" />
+                  <stop offset="100%" stopColor={chartPalette[seriesIndex % chartPalette.length]} stopOpacity="0" />
+                </linearGradient>
+              ))}
+            </defs>
             {[0, 1, 2, 3].map((line) => {
               const y = plotTop + line * (plotBottom - plotTop) / 3;
               const tick = max * BigInt(3 - line) / 3n;
@@ -299,16 +346,26 @@ function LineChart({ title, chart, max }: { title: string; chart: DashboardChart
             })}
             <line x1={plotLeft} x2={plotRight} y1={plotBottom} y2={plotBottom} className="dashboard-chart-axis" />
             <line x1={plotLeft} x2={plotLeft} y1={plotTop} y2={plotBottom} className="dashboard-chart-axis" />
+            {hoveredX !== null && (
+              <line x1={hoveredX} x2={hoveredX} y1={plotTop} y2={plotBottom} className="dashboard-chart-crosshair" />
+            )}
             {chart.series.map((series, seriesIndex) => {
               const points = pointsFor(series.values);
+              const path = smoothChartPath(points);
+              const areaPath = points.length > 1
+                ? `${path} L ${points[points.length - 1].x} ${plotBottom} L ${points[0].x} ${plotBottom} Z`
+                : '';
+              const color = chartPalette[seriesIndex % chartPalette.length];
               return (
                 <g key={series.label}>
-                  <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')}
-                    fill="none" stroke={chartPalette[seriesIndex % chartPalette.length]} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  {areaPath && <path d={areaPath} fill={`url(#${chartId}-area-${seriesIndex})`} className="dashboard-chart-area" />}
+                  <path d={path} pathLength="1" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                    className="dashboard-chart-line" style={{ animationDelay: `${seriesIndex * 110}ms` }} />
                   {points.map((point, index) => (
-                    <circle key={chart.labels[index]} cx={point.x} cy={point.y} r="4" tabIndex={0}
+                    <circle key={chart.labels[index]} cx={point.x} cy={point.y} r={hoveredIndex === index ? 5.5 : 3.5} tabIndex={0}
                       aria-label={`${series.label}, ${chart.labels[index]}: ${formatSeriesValue(point.value, series.format)}`}
-                      fill={chartPalette[seriesIndex % chartPalette.length]}>
+                      fill={color} className="dashboard-chart-point"
+                      onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
                       <title>{chart.labels[index]}: {formatSeriesValue(point.value, series.format)}</title>
                     </circle>
                   ))}
@@ -320,6 +377,22 @@ function LineChart({ title, chart, max }: { title: string; chart: DashboardChart
               return <text key={label} x={x} y={height - 8} textAnchor="middle" className="dashboard-chart-label">{label}</text>;
             })}
           </svg>
+          {hoveredIndex !== null && (
+            <div
+              className="dashboard-chart-tooltip"
+              role="status"
+              style={{ left: Math.max(8, Math.min(hoveredX ?? 8, width - 156)) }}
+            >
+              <strong>{chart.labels[hoveredIndex]}</strong>
+              {chart.series.map((series, seriesIndex) => (
+                <div className="dashboard-chart-tooltip-row" key={series.label}>
+                  <i style={{ background: chartPalette[seriesIndex % chartPalette.length] }} aria-hidden="true" />
+                  <span>{series.label}</span>
+                  <b>{formatSeriesValue(series.values[hoveredIndex] ?? '0', series.format)}</b>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <ChartLegend series={chart.series} />
       </div>
@@ -413,7 +486,6 @@ function DashboardChartCard({ title, chart }: { title: string; chart: DashboardC
   if (chart.kind === 'line') {
     return <LineChart title={title} chart={chart} max={max} />;
   }
-
   const amountSeries = chart.series.find((series) => series.format === 'minor-units') ?? chart.series[0];
   const countSeries = chart.series.find((series) => series !== amountSeries);
   const groups = chart.labels.map((label, index) => {
@@ -488,6 +560,51 @@ function ChartLegend({ series }: { series: DashboardSeries[] }) {
   );
 }
 
+function DashboardMetricValue({ metric, hasMetric, refreshId }: { metric?: DashboardMetric; hasMetric: boolean; refreshId: number }) {
+  const target = metric?.state === 'ready' && metric.value !== null ? BigInt(metric.value) : null;
+  const [value, setValue] = useState(0n);
+
+  useEffect(() => {
+    if (target === null) {
+      setValue(0n);
+      return;
+    }
+
+    if (target === 0n || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setValue(target);
+      return;
+    }
+
+    const duration = 700;
+    const scale = 1_000_000n;
+    let startedAt: number | null = null;
+    let frame = 0;
+    const update = (now: number) => {
+      if (startedAt === null) startedAt = now;
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - (1 - progress) ** 3;
+      const fraction = BigInt(Math.round(eased * 1_000_000));
+      const next = (target * fraction) / scale;
+      setValue(next);
+      if (progress < 1) frame = window.requestAnimationFrame(update);
+      else {
+        setValue(target);
+      }
+    };
+
+    frame = window.requestAnimationFrame(update);
+    return () => window.cancelAnimationFrame(frame);
+  }, [target, refreshId]);
+
+  const displayValue = target === null
+    ? (hasMetric ? 'Unavailable' : 'No data')
+    : metric?.format === 'minor-units'
+      ? `TZS ${formatMinorUnits(value.toString())}`
+      : formatInteger(value.toString());
+
+  return <strong aria-live="off" className={`dashboard-metric-value${target === null ? ' is-unavailable' : ''}`}>{displayValue}</strong>;
+}
+
 export default function DashboardPreview() {
   const [view, setView] = useState<View>('Overview');
   const [filters, setFilters] = useState<DashboardFilters>({ branch: '', product: '', clientType: '', gender: '', age: '', startDate: '', endDate: '' });
@@ -496,6 +613,7 @@ export default function DashboardPreview() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [metricRefreshId, setMetricRefreshId] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
 
   const loadReport = useCallback(async () => {
@@ -524,6 +642,7 @@ export default function DashboardPreview() {
       }
       setReport(parsed);
       setUpdatedAt(parsed.generatedAtUtc);
+      setMetricRefreshId((current) => current + 1);
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (isApiError(cause) && cause.status === 403) setForbidden(true);
@@ -570,7 +689,7 @@ export default function DashboardPreview() {
           {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
             forbidden && !report ? <ForbiddenState message="Dashboard access is not available for this account." /> :
               error && !report ? <ErrorState title="Dashboard unavailable" message={error} onRetry={() => void loadReport()} /> :
-                <div className="dashboard-content">
+                <div className="dashboard-content" key={view} data-dashboard-view={view}>
                 {error && report && <p className="dashboard-inline-error" role="status">{error} Showing the last successfully loaded report.</p>}
                 {view !== 'Overview' && <fieldset className="dashboard-filter-bar" aria-label={`${view} dashboard filters`}>
                   <div className="dashboard-filter-field"><span>Branch</span><div><PopupSelect ariaLabel="Branch filter" label="Branch" value={filters.branch} options={[{ value: '', label: 'All branches' }, ...(report?.filterOptions.branches ?? [])]} onChange={(branch) => setFilters((current) => ({ ...current, branch }))} /></div></div>
@@ -590,7 +709,7 @@ export default function DashboardPreview() {
                         <span className="dashboard-metric-icon"><Icon size={17} aria-hidden="true" /></span>
                         <div className="dashboard-metric-copy">
                           <p className="dashboard-metric-label">{label}</p>
-                          <strong className={`dashboard-metric-value${metric?.state !== 'ready' ? ' is-unavailable' : ''}`}>{metric?.state === 'ready' && metric.value !== null ? (metric.format === 'minor-units' ? `TZS ${formatMinorUnits(metric.value)}` : formatInteger(metric.value)) : key ? 'Unavailable' : 'No data'}</strong>
+                          <DashboardMetricValue metric={metric} hasMetric={Boolean(key)} refreshId={metricRefreshId} />
                         </div>
                       </Card>
                     );

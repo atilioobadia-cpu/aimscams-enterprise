@@ -1,9 +1,9 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PageTabs } from '../ui/PageTabs';
 import { DatePicker } from '../ui/DatePicker';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -1309,7 +1309,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       {viewerItems && <RecordViewer items={viewerItems} onClose={() => setViewerItems(null)} />}
 
       {/* Recovery notice modal */}
-      <Modal title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
+      <DialogShell title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={noticeSaving} onClick={() => setNoticeDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={noticeSaving} onClick={() => { void recordRecoveryNotice(); }}>{noticeSaving ? 'Savingâ€¦' : 'Save evidence'}</ActionButton>
@@ -1324,7 +1324,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         </label>
         <label>Delivery evidence reference *<input type="text" maxLength={256} value={noticeEvidenceReference} onChange={(event) => setNoticeEvidenceReference(event.target.value)} /></label>
         {noticeError && <p role="alert">{noticeError}</p>}
-      </Modal>
+      </DialogShell>
 
       {loanTransactionType && loan && (
         <TransactionDialog
@@ -1341,7 +1341,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       )}
 
       {/* Add collateral modal */}
-      <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
+      <DialogShell title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
         footer={<>
           <ActionButton type='button' icon={<X />} className='button-secondary' disabled={collateralSaving} onClick={() => setCollateralDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type='button' icon={<Save />} className='button-primary' disabled={collateralSaving} onClick={() => {
@@ -1366,9 +1366,9 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
         <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
         {collateralError && <p role='alert'>{collateralError}</p>}
-      </Modal>
+      </DialogShell>
 
-      <Modal title='Add standing instruction' open={standingInstructionDialogOpen} onClose={() => { if (!standingInstructionSaving) setStandingInstructionDialogOpen(false); }}
+      <DialogShell title='Add standing instruction' open={standingInstructionDialogOpen} onClose={() => { if (!standingInstructionSaving) setStandingInstructionDialogOpen(false); }}
         footer={<><ActionButton type='button' icon={<X />} className='button-secondary' disabled={standingInstructionSaving} onClick={() => setStandingInstructionDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type='button' icon={<Save />} className='button-primary' disabled={standingInstructionSaving} onClick={() => { void handleCreateStandingInstruction(); }}>{standingInstructionSaving ? 'Saving...' : 'Save instruction'}</ActionButton></>}>
         <label>Repayment amount (TZS) *<input type='number' min='0.01' step='0.01' value={standingInstructionForm.amountTzs} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, amountTzs: e.target.value }))} /></label>
@@ -1381,10 +1381,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Consent reference *<input type='text' maxLength={256} value={standingInstructionForm.consentReference} onChange={(e) => setStandingInstructionForm((x) => ({ ...x, consentReference: e.target.value }))} /></label>
         <p className='loan-detail-hint'>Due runs create a savings-funded repayment and submit it for maker-checker approval. They do not auto-approve or post cash.</p>
         {standingInstructionError && <p role='alert'>{standingInstructionError}</p>}
-      </Modal>
+      </DialogShell>
 
       {/* Add tranche modal */}
-      <Modal title="Add tranche" open={disbursementDialogOpen} onClose={() => { if (!disbursementSaving) setDisbursementDialogOpen(false); }}
+      <DialogShell title="Add tranche" open={disbursementDialogOpen} onClose={() => { if (!disbursementSaving) setDisbursementDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={disbursementSaving} onClick={() => setDisbursementDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={disbursementSaving} onClick={() => { void handleAddDisbursement(); }}>{disbursementSaving ? 'Saving...' : 'Save'}</ActionButton>
@@ -1392,10 +1392,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label htmlFor="loan-tranche-expected-date">Expected disbursement date *</label><DatePicker id="loan-tranche-expected-date" ariaLabel="Expected disbursement date" value={disbursementForm.expectedDisbursementDate} onChange={(value) => setDisbursementForm((f) => ({ ...f, expectedDisbursementDate: value }))} />
         <label>Principal (TZS) *<input type="number" min='0.01' step='0.01' value={disbursementForm.principalTzs} onChange={(e) => setDisbursementForm((f) => ({ ...f, principalTzs: e.target.value }))} /></label>
         {disbursementError && <p role="alert">{disbursementError}</p>}
-      </Modal>
+      </DialogShell>
 
       {/* Add charge modal */}
-      <Modal title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
+      <DialogShell title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={chargeSaving} onClick={() => setChargeDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeSaving} onClick={() => { void handleAddCharge(); }}>{chargeSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
@@ -1419,10 +1419,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         </label>
         <label>Value *<input type="number" value={chargeForm.value} onChange={(e) => setChargeForm((f) => ({ ...f, value: e.target.value }))} /></label>
         {chargeError && <p role="alert">{chargeError}</p>}
-      </Modal>
+      </DialogShell>
 
       {/* Add guarantor modal */}
-      <Modal title="Add guarantor" open={guarantorDialogOpen} onClose={() => { if (!guarantorSaving) setGuarantorDialogOpen(false); }}
+      <DialogShell title="Add guarantor" open={guarantorDialogOpen} onClose={() => { if (!guarantorSaving) setGuarantorDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={guarantorSaving} onClick={() => setGuarantorDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
@@ -1430,10 +1430,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Guarantor client ID *<input type="text" value={guarantorForm.guarantorClientId} onChange={(e) => setGuarantorForm((f) => ({ ...f, guarantorClientId: e.target.value }))} /></label>
         <label>Guaranteed amount (TZS) *<input type="number" min='0.01' step='0.01' value={guarantorForm.amountTzs} onChange={(e) => setGuarantorForm((f) => ({ ...f, amountTzs: e.target.value }))} /></label>
         {guarantorError && <p role="alert">{guarantorError}</p>}
-      </Modal>
+      </DialogShell>
 
       {/* Upload document modal */}
-      <Modal title="Upload document" open={uploadDialogOpen} onClose={() => { if (!uploadSaving) setUploadDialogOpen(false); }}
+      <DialogShell title="Upload document" open={uploadDialogOpen} onClose={() => { if (!uploadSaving) setUploadDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={uploadSaving} onClick={() => setUploadDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploadSaving} onClick={() => { void handleUploadDocument(); }}>{uploadSaving ? 'Uploadingâ€¦' : 'Upload'}</ActionButton>
@@ -1441,9 +1441,9 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
         <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>
         {uploadError && <p role="alert">{uploadError}</p>}
-      </Modal>
+      </DialogShell>
       {/* Amend guarantor modal */}
-      <Modal title='Amend guarantor' open={guarantorAmendOpen} onClose={() => { if (!guarantorAmendSaving) setGuarantorAmendOpen(false); }}
+      <DialogShell title='Amend guarantor' open={guarantorAmendOpen} onClose={() => { if (!guarantorAmendSaving) setGuarantorAmendOpen(false); }}
         footer={<>
           <ActionButton type='button' icon={<X />} className='button-secondary' disabled={guarantorAmendSaving} onClick={() => setGuarantorAmendOpen(false)}>Cancel</ActionButton>
           <ActionButton type='button' icon={<Save />} className='button-primary' disabled={guarantorAmendSaving} onClick={() => {
@@ -1478,10 +1478,10 @@ $
         </>}>
         <label>New guaranteed amount (TZS) *<input type='number' min='0.01' step='0.01' value={guarantorAmendAmount} onChange={(e) => setGuarantorAmendAmount(e.target.value)} /></label>
         {guarantorAmendError && <p role='alert'>{guarantorAmendError}</p>}
-      </Modal>
+      </DialogShell>
 
       {/* Add collateral modal */}
-      <Modal title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
+      <DialogShell title='Add collateral' open={collateralDialogOpen} onClose={() => { if (!collateralSaving) setCollateralDialogOpen(false); }}
         footer={<>
           <ActionButton type='button' icon={<X />} className='button-secondary' disabled={collateralSaving} onClick={() => setCollateralDialogOpen(false)}>Cancel</ActionButton>
           <ActionButton type='button' icon={<Save />} className='button-primary' disabled={collateralSaving} onClick={() => {
@@ -1507,7 +1507,7 @@ $
         <label>Current valuation<input type='number' value={collateralForm.currentValuation} onChange={(e) => setCollateralForm((f) => ({ ...f, currentValuation: e.target.value }))} /></label>
         <label>Block amount<input type='number' value={collateralForm.blockAmount} onChange={(e) => setCollateralForm((f) => ({ ...f, blockAmount: e.target.value }))} /></label>
         {collateralError && <p role='alert'>{collateralError}</p>}
-      </Modal>
+      </DialogShell>
     </>
   );
 }

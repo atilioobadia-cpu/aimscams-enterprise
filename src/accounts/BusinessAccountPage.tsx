@@ -3,7 +3,7 @@ import { ArrowDownToLine, Plus, Save, TableColumnsSplit, RotateCcw, ArrowLeft, W
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { usePagedRows } from '../ui/Pagination';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { SearchInput } from '../ui/FilterBar';
 import { PageTabs } from '../ui/PageTabs';
@@ -277,7 +277,7 @@ export default function BusinessAccountPage() {
         )}
       </section>
 
-      <Modal
+      <DialogShell
         title="Add funds"
         className="business-account-fund-modal"
         open={showAddFundsDialog}
@@ -302,7 +302,7 @@ export default function BusinessAccountPage() {
                 <label><span>Message</span><textarea></textarea></label>
               </fieldset>
         </form>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

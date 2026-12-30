@@ -6,7 +6,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDateTime } from '../ui/format';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
 import { PageTabs } from '../ui/PageTabs';
@@ -201,7 +201,7 @@ export default function MessagesPage() {
         </div>
       </section>
 
-      <Modal title="Send email to a member" open={showSendDialog} onClose={() => setShowSendDialog(false)}
+      <DialogShell title="Send email to a member" open={showSendDialog} onClose={() => setShowSendDialog(false)}
         footer={(
           <div className="panel-actions">
             <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" onClick={() => setShowSendDialog(false)} disabled={sending}>Cancel</ActionButton>
@@ -217,7 +217,7 @@ export default function MessagesPage() {
           {sendError && <p role="alert" className="message-service-error">{sendError}</p>}
           <p className="message-service-note">The result records SMTP acceptance; it cannot confirm delivery to the recipient’s mailbox.</p>
         </form>
-      </Modal>
+      </DialogShell>
     </>
   );
 }

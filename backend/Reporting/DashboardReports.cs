@@ -117,10 +117,6 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             .ToList();
         var filteredClientIdSet = filteredClientIds.ToHashSet();
 
-        var totalSavingsBalanceMinor = await db.SavingsAccounts.AsNoTracking()
-            .Where(account => account.InstitutionId == institutionId)
-            .SumAsync(account => account.BalanceMinorUnits, cancellationToken);
-
         var loans = await db.LoanAccounts.AsNoTracking()
             .Where(loan => loan.InstitutionId == institutionId &&
                 (branchId.HasValue ? loan.BranchId == branchId : allBranches || (loan.BranchId.HasValue && branchIds.Contains(loan.BranchId.Value))) &&
@@ -187,6 +183,16 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         var outstandingLoanPrincipal = ToMinorUnits(loanAccounts
             .Where(account => account.Balance > 0m)
             .Aggregate(0m, (total, account) => checked(total + account.Balance)));
+        var totalSavingsBalanceMinor = filteredClientIdSet.Count == 0
+            ? 0L
+            : await db.SavingsAccounts.AsNoTracking()
+                .Where(account => account.InstitutionId == institutionId && filteredClientIdSet.Contains(account.ClientId))
+                .SumAsync(account => account.BalanceMinorUnits, cancellationToken);
+        var totalShareCapitalPaidMinor = filteredClientIdSet.Count == 0
+            ? 0L
+            : await db.ShareAccounts.AsNoTracking()
+                .Where(account => account.InstitutionId == institutionId && filteredClientIdSet.Contains(account.ClientId))
+                .SumAsync(account => account.TotalPaidMinorUnits, cancellationToken);
         var loanAccountIds = loanAccounts.Select(account => account.Id).ToArray();
         var loanLossEvents = loanAccountIds.Length == 0
             ? []
@@ -332,7 +338,8 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ["fundsInVsFundsOut"] = hasUnsupportedCashFlowFilter
                 ? UnavailableChart("bar", "Cash transactions are not linked to the selected member or product filters.")
                 : FundsInVsFundsOutChart(cashFlowRows, now),
-            ["totalSavingsSharesLoans"] = UnavailableChart("bar", "Savings and shares balances are not available from a complete persisted portfolio snapshot."),
+            ["totalSavingsSharesLoans"] = PortfolioBalancesChart(
+                totalSavingsBalanceMinor, totalShareCapitalPaidMinor, outstandingLoanPrincipal),
             ["riskSnapshotParBuckets"] = parChart,
             ["memberGrowth"] = MemberGrowthChart(clients, now),
             ["memberActivity"] = MemberActivityChart(clients),
@@ -521,6 +528,16 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
         return ReadyChart("bar", labels,
             [new DashboardSeries("Outstanding principal", values, "minor-units", Terracotta)]);
     }
+
+    private static DashboardChart PortfolioBalancesChart(
+        long savingsBalanceMinor, long shareCapitalPaidMinor, long outstandingLoanPrincipalMinor) =>
+        ReadyChart("bar",
+            ["Savings balance", "Share capital paid", "Outstanding loan principal"],
+            [new DashboardSeries("Portfolio amount", [
+                Digits(savingsBalanceMinor),
+                Digits(shareCapitalPaidMinor),
+                Digits(outstandingLoanPrincipalMinor),
+            ], "minor-units", Teal)]);
 
     private static DashboardChart LoanTransactionsAmountChart(IReadOnlyList<LoanTransactionRow> rows, DateTimeOffset now)
     {

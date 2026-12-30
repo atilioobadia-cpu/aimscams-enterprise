@@ -11,7 +11,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { deleteBranch, listBranches, type Branch } from './branches';
-import { Modal } from '../ui/Modal';
+import { DialogShell } from '../ui/DialogShell';
 import { DetailSections } from '../ui/DetailSections';
 import { notify } from '../ui/notify';
 import './branches.css';
@@ -379,7 +379,7 @@ export default function BranchListPage() {
       </section>
 
 
-      <Modal
+      <DialogShell
         title="Branch details"
         open={viewingBranch !== null}
         onClose={() => setViewingBranch(null)}
@@ -409,15 +409,15 @@ export default function BranchListPage() {
             {viewingBranch.specialDates.map((date) => <div key={date.date}><dt>{date.date}</dt><dd>{date.name} · {date.isClosed ? 'Closed' : `${date.open || ''}–${date.close || ''}`}</dd></div>)}
           </dl> : <p>No special dates configured.</p>}
         </>}
-      </Modal>
-      <Modal
+      </DialogShell>
+      <DialogShell
         title="Delete branch"
         open={pendingDelete !== null}
         onClose={() => { if (!deleting) setPendingDelete(null); }}
         footer={<><ActionButton type="button" icon={<X />} className="button-secondary" disabled={deleting} onClick={() => setPendingDelete(null)}>Cancel</ActionButton><ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={deleting} onClick={() => void confirmDeleteBranch()}>{deleting ? 'Deleting…' : 'Delete branch'}</ActionButton></>}
       >
         <p>Delete branch {pendingDelete?.name}? The default branch cannot be deleted, and branches linked to users, clients, tellers, or loans are protected.</p>
-      </Modal>
+      </DialogShell>
 
     </>
   );

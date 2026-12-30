@@ -137,3 +137,10 @@ This audit leaves no safe posting or approval endpoint to connect on the fronten
 - Empty and unsupported chart panels now use compact status treatment, with the underlying data gaps retained in `docs/discovery/dashboard-data-gaps.md`. Available line and donut charts remain interactive and data-backed.
 - COA retains the existing groups/ledgers API and the five requested columns. Row and label hover highlighting were removed; expanded groups now show subtle hierarchy connector lines. This is a presentation update and does not create ledger balance or statement APIs.
 - System integration coverage was rechecked against source API route literals. Pages whose backend domain routes/entities are absent remain listed as not wired above; the local-only `ResourceWorkspace` pages have not been misrepresented as database-connected.
+
+## SMTP invitation resend — verified send and startup follow-up
+
+- Status: **SMTP delivery verified for one resend; startup configuration follow-up remains pending.** The user reported HTTP 204 after switching to the correct user-scope SMTP password. The server was reachable and accepted STARTTLS on port 587.
+- Root cause: a wrong process-scope `Email__Password` overrode the correct user-scope value in `tools/start-enterprise-api.ps1`. The failed attempt was SMTP authentication, categorized as `authentication` / `smtp-authentication-failed` after the MailKit exception mapping was corrected.
+- Safeguards: failed resends preserve previous pending invitation tokens; diagnostics log only a sanitized category and detail. Do not store SMTP passwords in this document.
+- Pending operational action: update the process-scope `Email__Password` to the correct value or remove that override so startup reads the user-scope value, then restart the API. The successful resend verifies delivery for that attempt; do not claim future restarts are fixed until the environment mismatch is cleared.
