@@ -971,6 +971,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
         <div>
           <h1>Loan applications</h1>
         </div>
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openApplicationForm}>New application</ActionButton>
       </div>
       <section className="shell-panel" aria-label="Loan applications">
         <div className="loan-applications-toolbar">
@@ -991,16 +992,13 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
               );
             })}
           </div>
-          <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openApplicationForm}>
-            New application
-          </ActionButton>
         </div>
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" name="search-loan-applications" aria-label="Search loan applications" value={search} placeholder="Search applications" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-loan-applications" aria-label="Search loan applications" value={search} placeholder="Search" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect

@@ -245,6 +245,44 @@
   color: var(--color-text);
   font-size: var(--font-size-small);
 }
+.client-detail-table-panel > table.client-detail-verification-table {
+  width: max-content;
+  min-width: 1080px;
+  table-layout: fixed;
+}
+.client-detail-verification-table th:nth-child(1),
+.client-detail-verification-table td:nth-child(1) { width: 13%; }
+.client-detail-verification-table th:nth-child(2),
+.client-detail-verification-table td:nth-child(2) { width: 15%; }
+.client-detail-verification-table th:nth-child(3),
+.client-detail-verification-table td:nth-child(3) { width: 13%; }
+.client-detail-verification-table th:nth-child(4),
+.client-detail-verification-table td:nth-child(4) { width: 22%; }
+.client-detail-verification-table th:nth-child(5),
+.client-detail-verification-table td:nth-child(5) { width: 12%; }
+.client-detail-verification-table th:nth-child(6),
+.client-detail-verification-table td:nth-child(6) { width: 15%; }
+.client-detail-verification-table th:nth-child(7),
+.client-detail-verification-table td:nth-child(7) { width: 10%; }
+.client-detail-verification-table td:nth-child(4) { white-space: nowrap; }
+.client-detail-table-panel > table.client-detail-logins-table {
+  width: 100%;
+  min-width: 820px;
+  table-layout: fixed;
+}
+.client-detail-logins-table th:nth-child(1),
+.client-detail-logins-table td:nth-child(1) { width: 16%; }
+.client-detail-logins-table th:nth-child(2),
+.client-detail-logins-table td:nth-child(2) { width: 22%; }
+.client-detail-logins-table th:nth-child(3),
+.client-detail-logins-table td:nth-child(3) { width: 13%; }
+.client-detail-logins-table th:nth-child(4),
+.client-detail-logins-table td:nth-child(4) { width: 16%; }
+.client-detail-logins-table th:nth-child(5),
+.client-detail-logins-table td:nth-child(5) { width: 12%; }
+.client-detail-logins-table th { white-space: nowrap; }
+.client-detail-logins-table td:nth-child(2) { white-space: nowrap !important; }
+.client-detail-logins-table td:nth-child(6) { white-space: normal; overflow-wrap: normal; }
 .client-detail-table-panel th,
 .client-detail-table-panel td,
 .client-detail-accounts-panel th,
@@ -713,7 +751,7 @@
   background: var(--color-surface);
   color: var(--color-blue-strong);
 }
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .client-profile-hero { grid-template-columns: minmax(260px, 1.5fr) repeat(2, minmax(130px, 1fr)); }
   .client-profile-identity { grid-row: span 2; }
 }

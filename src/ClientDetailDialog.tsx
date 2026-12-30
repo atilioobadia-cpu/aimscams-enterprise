@@ -1099,7 +1099,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Logins</h3>
                   {staffUsersError && <p className="client-detail-empty">{staffUsersError}</p>}
-                  <table>
+                  <table className="client-detail-logins-table">
                     <thead><tr><th>Full Name</th><th>Email Address</th><th>Country code</th><th>Phone Number</th><th>Status</th><th>Role</th></tr></thead>
                     <tbody>
                       {client.clientManagerUserId ? (
@@ -1318,7 +1318,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               {activeTab === 9 && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Verification history</h3>
-                  <table>
+                  <table className="client-detail-verification-table">
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
                     <tbody>
                       {auditLoading ? <tr><td colSpan={7}>Loading verification history…</td></tr>

@@ -365,8 +365,8 @@
 /* Client filters keep their compact label/control pairs together and leave
    the reset and column actions directly below the fields. */
 #root .shell-main .clients-panel > .clients-filters {
-  grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr) minmax(180px, 1fr) !important;
-  max-width: 960px;
+  grid-template-columns: minmax(180px, 1.25fr) minmax(125px, 0.85fr) minmax(125px, 0.85fr) max-content !important;
+  max-width: none;
   gap: var(--space-2) var(--space-3) !important;
 }
 
@@ -380,10 +380,19 @@
 }
 
 #root .shell-main .clients-panel > .clients-filters .clients-filter-actions {
-  grid-column: 1 / -1;
-  justify-content: flex-start;
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  justify-content: flex-end !important;
   padding-top: 0;
 }
+@media (max-width: 900px) {
+  #root .shell-main .clients-panel > .clients-filters .clients-filter-actions {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+    justify-content: flex-end !important;
+  }
+}
+
 
 /* The client register has legacy cell borders. Keep the Frappe-like open grid
    consistent with every other register by retaining only horizontal row lines. */
@@ -1531,4 +1540,130 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
   border: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
+}
+
+
+/* Accounts registers follow one shared desktop surface: a compact title card,
+   bordered filter strip, and an independently scrollable result table. */
+#root .shell-main .shell-heading:has(+ section[aria-label="Loan applications"]),
+#root .shell-main .shell-heading:has(+ section[aria-label="Loans"]),
+#root .shell-main .shell-heading:has(+ section[aria-label="Savings accounts"]) {
+  box-sizing: border-box !important;
+  min-height: 72px !important;
+  align-items: center !important;
+  margin: 0 0 16px !important;
+  padding: 16px 22px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+}
+#root .shell-main :is(
+  section[aria-label="Loan applications"],
+  section[aria-label="Loans"],
+  section[aria-label="Savings accounts"]
+) > .clients-filters.accounts-list-filters.accounts-compact-filters {
+  box-sizing: border-box !important;
+  min-height: 56px !important;
+  margin: 8px 10px 12px !important;
+  padding: 10px 12px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 6px !important;
+  background: var(--color-surface) !important;
+}
+/* Keep Accounts filters and route actions in a compact, aligned desktop row. */
+#root .shell-main .accounts-heading-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+}
+@media (min-width: 761px) and (max-width: 1024px) {
+  #root .shell-main :is(
+    section[aria-label="Loan applications"],
+    section[aria-label="Loans"],
+    section[aria-label="Savings accounts"]
+  ) > .clients-filters.accounts-list-filters.accounts-compact-filters {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 8px !important;
+    overflow: visible !important;
+  }
+  #root .shell-main :is(
+    section[aria-label="Loan applications"],
+    section[aria-label="Loans"],
+    section[aria-label="Savings accounts"]
+  ) > .clients-filters.accounts-list-filters.accounts-compact-filters .clients-search {
+    flex: 1 1 114px !important;
+    width: auto !important;
+    min-width: 114px !important;
+  }
+  #root .shell-main :is(
+    section[aria-label="Loan applications"],
+    section[aria-label="Loans"],
+    section[aria-label="Savings accounts"]
+  ) > .clients-filters.accounts-list-filters.accounts-compact-filters .clients-search-field {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #root .shell-main :is(
+    section[aria-label="Loan applications"],
+    section[aria-label="Loans"],
+    section[aria-label="Savings accounts"]
+  ) > .clients-filters.accounts-list-filters.accounts-compact-filters > .ui-popup-select {
+    flex: 0 1 118px !important;
+    width: 118px !important;
+    min-width: 118px !important;
+  }
+  #root .shell-main :is(section[aria-label="Loans"], section[aria-label="Loan applications"]) > .clients-filters.accounts-list-filters.accounts-compact-filters > .ui-popup-select:nth-child(3) {
+    flex-basis: 132px !important;
+    width: 132px !important;
+    min-width: 132px !important;
+  }
+  #root .shell-main :is(
+    section[aria-label="Loan applications"],
+    section[aria-label="Loans"],
+    section[aria-label="Savings accounts"]
+  ) > .clients-filters.accounts-list-filters.accounts-compact-filters > .ui-popup-select .ui-popup-select-control {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #root .shell-main :is(
+    section[aria-label="Loan applications"],
+    section[aria-label="Loans"],
+    section[aria-label="Savings accounts"]
+  ) > .clients-filters.accounts-list-filters.accounts-compact-filters .accounts-filter-actions {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    margin: 0 !important;
+  }
+}
+/* Client register desktop alignment: keep filters and actions on one row. */
+@media (min-width: 901px) {
+  #root .shell-main .clients-panel > .clients-filters {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 8px 12px !important;
+  }
+  #root .shell-main .clients-panel > .clients-filters .clients-filter-search {
+    flex: 1 1 180px !important;
+    min-width: 180px !important;
+  }
+  #root .shell-main .clients-panel > .clients-filters > .ui-popup-select {
+    flex: 0 1 140px !important;
+    min-width: 125px !important;
+    width: auto !important;
+  }
+  #root .shell-main .clients-panel > .clients-filters .clients-filter-actions {
+    flex: 0 0 auto !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    margin-left: auto !important;
+  }
 }

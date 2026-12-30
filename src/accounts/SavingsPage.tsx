@@ -295,19 +295,15 @@ export default function SavingsPage() {
         <div>
           <h1>Savings</h1>
         </div>
+        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
       </div>
       <section className="shell-panel" aria-label="Savings accounts">
-        <div className="shell-panel-header">
-          <div className="panel-actions">
-            <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
-          </div>
-        </div>
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
             <span className="clients-search-field">
               <Search size={16} aria-hidden="true" />
-              <input type="search" name="search-savings-accounts" aria-label="Search savings accounts" value={search} placeholder="Search savings accounts" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+              <input type="search" name="search-savings-accounts" aria-label="Search savings accounts" value={search} placeholder="Search" onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
             </span>
           </label>
           <PopupSelect

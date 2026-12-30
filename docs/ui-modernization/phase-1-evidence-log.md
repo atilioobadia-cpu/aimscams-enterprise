@@ -118,3 +118,13 @@ pm run build: PASS
 - Scope: desktop only. Added a Total Defaults KPI to Loans, using the same `IsDefaultLoan` predicate as the existing defaults chart and loan product insights table, scoped to the dashboard's filtered loan accounts.
 - Source checks: `npm run typecheck` PASS; `dotnet build backend/Aimscams.Enterprise.Api.csproj --no-restore` PASS; `npm run build` PASS; `git diff --check` PASS.
 - Visible UI: `UNVERIFIED`. The Dashboard rendered “Dashboard data could not be read.” The guarded API startup script could not start because `%LOCALAPPDATA%\AIMSCAMS-Enterprise\postgres-dev-app.dpapi` is missing. No Dashboard KPI result was claimed.
+
+## Dashboard desktop verification after credential restore — 2026-12-30
+
+- API `/health/live`: 200; `/health/ready`: 200.
+- Visible in-app browser route: `http://localhost:5173/dashboard`, desktop viewport 1280x720. Opened Overview, Members, and Loans.
+- Observed: full-width dashboard tabs; Overview shows four KPI cards on one row; Members filter controls fit on one row and three KPI cards render; Loans filter controls fit on one row and all three KPIs render, including `Total defaults 0`. No page-edge clipping observed in the checked view.
+- The Overview funds trend displays its real empty state because the local selected period has no trend rows. No reference values were copied into local data.
+- Status: `PASS` for the inspected desktop Dashboard layout and KPI visibility. Chart/filter interactions and keyboard behavior remain `UNVERIFIED`. No mobile inspection performed in this pass.
+
+- Desktop follow-up: the first visible KPI check exposed Amount Disbursed clipping with three cards in a four-column grid. Changed the metrics grid to auto-fit the available cards. Rechecked the visible Loans tab at 1280x720: all three cards now expand evenly and `TZS 2,750,000` fits inside its card. `npm run build` and `git diff --check` pass after this adjustment.
