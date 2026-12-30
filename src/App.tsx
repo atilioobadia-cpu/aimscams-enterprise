@@ -9,38 +9,6 @@ import { OperationProgressFallback } from './ui/OperationProgressLayer';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 import { NotifyProvider } from './ui/notify';
 
-function sentenceCaseVisibleText(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed || !/[A-Za-z]/.test(trimmed)) return value;
-  const protectedTerms = new Map([
-    ['tzs', 'TZS'], ['kyc', 'KYC'], ['api', 'API'], ['otp', 'OTP'],
-    ['coa', 'COA'], ['mfi', 'MFI'], ['msp', 'MSP'], ['id', 'ID'], ['s/n', 'S/N'], ['e2e', 'E2E'],
-  ]);
-
-  return trimmed.split(/(\s+)/).map((part) => {
-    if (/^[A-Z]{2,}[A-Z0-9_-]*\d[A-Z0-9_-]*$/.test(part)) return part;
-    const normalizedPart = part.toLowerCase();
-    return protectedTerms.get(normalizedPart) ?? normalizedPart;
-  }).join('').replace(/^([a-z])/, (character) => character.toUpperCase());
-}
-
-function normalizeVisibleText(root: Node): void {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  let current: Node | null;
-  while ((current = walker.nextNode())) nodes.push(current as Text);
-  for (const node of nodes) {
-    const parent = node.parentElement;
-    if (!parent || parent.closest('script,style,pre,code,textarea,input,[contenteditable="true"],[data-preserve-case]')) continue;
-    const next = node.nodeValue?.replace(/[^\S\r\n]+/g, ' ') ?? '';
-    const leading = next.match(/^\s*/)?.[0] ?? '';
-    const trailing = next.match(/\s*$/)?.[0] ?? '';
-    const content = next.slice(leading.length, next.length - trailing.length || undefined);
-    const formatted = `${leading}${sentenceCaseVisibleText(content)}${trailing}`;
-    if (formatted !== node.nodeValue) node.nodeValue = formatted;
-  }
-}
-
 const ClientsPreview = lazy(() => import('./ClientsPreview'));
 const DashboardPreview = lazy(() => import('./DashboardPreview'));
 const AccountSettingsPage = lazy(() => import('./settings/AccountSettingsPage'));
@@ -494,14 +462,6 @@ function AppRoutes() {
 
 export default function App() {
   useEffect(() => { clearSyntheticWorkspaceCache(); }, []);
-  useEffect(() => {
-    const root = document.getElementById('root');
-    if (!root) return undefined;
-    normalizeVisibleText(root);
-    const observer = new MutationObserver(() => normalizeVisibleText(root));
-    observer.observe(root, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
-  }, []);
   return (
     <RouterProvider>
       <AuthProvider>

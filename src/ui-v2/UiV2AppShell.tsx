@@ -1,4 +1,4 @@
-﻿import * as React from 'react';
+﻿import type * as React from 'react';
 import { Link, useLocation, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
 import {
@@ -129,7 +129,7 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
                 ) : (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton asChild isActive={item.to ? pathname === item.to || pathname.startsWith(item.to + '/') : false} tooltip={item.label} className="h-[34px] rounded-md px-2 text-[13px] text-[var(--color-text)] hover:bg-[var(--color-app-bg)] hover:text-[var(--color-text)] data-[active=true]:bg-[var(--color-hover)] data-[active=true]:text-[var(--color-blue)]">
-                      <Link to={item.to!}><item.icon className="size-4 text-[var(--color-text-muted)]" /><span>{item.label}</span></Link>
+                      <Link to={item.to ?? '/dashboard'}><item.icon className="size-4 text-[var(--color-text-muted)]" /><span>{item.label}</span></Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

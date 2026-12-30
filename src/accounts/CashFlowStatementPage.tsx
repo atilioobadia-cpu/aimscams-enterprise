@@ -114,7 +114,9 @@ export default function CashFlowStatementPage() {
                     const rows: React.ReactElement[] = [];
                     for (const s of statement.sections) {
                       rows.push(<tr key={s.title} className="report-totals-row report-section-header"><td colSpan={5}>{s.title}</td></tr>);
-                      s.lines.forEach((l, i) => rows.push(<tr key={`${s.title}-${i}`}><td>{l.label}</td><td>-</td><td>-</td><td className="report-number-column">{fmt(l.amountMinorUnits)}</td><td className="report-number-column">{fmt(l.priorAmountMinorUnits)}</td></tr>));
+                      for (const l of s.lines) {
+                        rows.push(<tr key={`${s.title}-${l.label}`}><td>{l.label}</td><td>-</td><td>-</td><td className="report-number-column">{fmt(l.amountMinorUnits)}</td><td className="report-number-column">{fmt(l.priorAmountMinorUnits)}</td></tr>);
+                      }
                     }
                     rows.push(<tr key="net" className="report-totals-row"><td>Net Increase /( Decrease ) in Cash And Cash Equivalents</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.netIncreaseCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.netIncreaseCashPriorMinorUnits)}</td></tr>);
                     rows.push(<tr key="open"><td>Cash and Cash Equivalents at the beginning of the year</td><td>-</td><td>-</td><td className="report-number-column">{fmt(statement.openingCashCurrentMinorUnits)}</td><td className="report-number-column">{fmt(statement.openingCashPriorMinorUnits)}</td></tr>);

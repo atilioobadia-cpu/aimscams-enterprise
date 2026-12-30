@@ -30,9 +30,27 @@ type LoanCharge = {
   value: number;
   paymentMode: string;
   amountPaid?: number;
+  paymentTransactionId?: string | null;
+  reversalTransactionId?: string | null;
+  waiverMakerUserId?: string | null;
+  waiverCheckerUserId?: string | null;
+  waiverReason?: string | null;
   dueDate?: string | null;
   status?: string;
 };
+
+function loanChargeStatusLabel(status?: string): string {
+  switch ((status ?? 'ASSESSED').toUpperCase()) {
+    case 'ASSESSED': return 'Assessed';
+    case 'PAYMENT_PENDING': return 'Payment pending approval';
+    case 'PAID': return 'Paid';
+    case 'WAIVER_PENDING': return 'Waiver pending approval';
+    case 'WAIVED': return 'Waived';
+    case 'REVERSAL_PENDING': return 'Reversal pending approval';
+    case 'REVERSED': return 'Reversed';
+    default: return 'Pending review';
+  }
+}
 
 type LoanDetailView = {
   id: string;
@@ -333,6 +351,11 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [chargeDialogOpen, setChargeDialogOpen] = useState(false);
   const [chargeSaving, setChargeSaving] = useState(false);
   const [chargeError, setChargeError] = useState<string | null>(null);
+  const [chargeWorkflowAction, setChargeWorkflowAction] = useState<'waive' | 'reverse' | 'waiver-reject' | null>(null);
+  const [chargeWorkflowTarget, setChargeWorkflowTarget] = useState<LoanCharge | null>(null);
+  const [chargeWorkflowReason, setChargeWorkflowReason] = useState('');
+  const [chargeWorkflowSaving, setChargeWorkflowSaving] = useState(false);
+  const [chargeWorkflowError, setChargeWorkflowError] = useState<string | null>(null);
   const [chargeForm, setChargeForm] = useState({ chargeName: '', paymentMode: 'Payment Upon Processing And Disbursement', chargeFeeType: 'Percentage', component: 'Loan Amount', value: '' });
   const [guarantorDialogOpen, setGuarantorDialogOpen] = useState(false);
   const [guarantorAmendOpen, setGuarantorAmendOpen] = useState(false);
@@ -349,7 +372,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [uploadType, setUploadType] = useState('');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { navigate } = useRouter();
   const selectedRevision = scheduleRevisions.find((revision) => revision.id === selectedRevisionId);
   const revisionSchedule = selectedRevision ? readRevisionSchedule(selectedRevision.scheduleJson) : null;
@@ -562,6 +585,73 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     } finally { setChargeSaving(false); }
   }
 
+  async function payLoanCharge(charge: LoanCharge) {
+    if (!loanId) return;
+    try {
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/charges/${encodeURIComponent(charge.id)}/pay`, {
+        idempotencyKey: crypto.randomUUID(),
+      });
+      notify.success({ title: 'Payment submitted', message: 'The charge payment is waiting for a different user to approve it.' });
+      await load();
+    } catch (cause: unknown) {
+      notify.error({ title: 'Payment not submitted', message: isApiError(cause) ? cause.message : 'The charge payment could not be submitted.' });
+    }
+  }
+
+  function openLoanChargeWorkflow(action: 'waive' | 'reverse' | 'waiver-reject', charge: LoanCharge) {
+    setChargeWorkflowAction(action);
+    setChargeWorkflowTarget(charge);
+    setChargeWorkflowReason('');
+    setChargeWorkflowError(null);
+  }
+
+  async function submitLoanChargeWorkflow() {
+    if (!loanId || !chargeWorkflowAction || !chargeWorkflowTarget || !chargeWorkflowReason.trim()) {
+      setChargeWorkflowError('Enter a reason to continue.');
+      return;
+    }
+    setChargeWorkflowSaving(true);
+    setChargeWorkflowError(null);
+    try {
+      const actionPath = chargeWorkflowAction === 'waiver-reject' ? 'waiver-review' : chargeWorkflowAction;
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/charges/${encodeURIComponent(chargeWorkflowTarget.id)}/${actionPath}`,
+        chargeWorkflowAction === 'waiver-reject'
+          ? { approve: false, reason: chargeWorkflowReason.trim() }
+          : { reason: chargeWorkflowReason.trim() });
+      notify.success({
+        title: chargeWorkflowAction === 'waive' ? 'Waiver submitted' : chargeWorkflowAction === 'reverse' ? 'Reversal submitted' : 'Waiver rejected',
+        message: chargeWorkflowAction === 'waive'
+          ? 'The waiver is waiting for a different user to approve it.'
+          : chargeWorkflowAction === 'reverse'
+            ? 'The refund journal is waiting for a different user to approve it.'
+            : 'The charge remains assessed.',
+      });
+      setChargeWorkflowAction(null);
+      setChargeWorkflowTarget(null);
+      await load();
+    } catch (cause: unknown) {
+      setChargeWorkflowError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The charge action could not be submitted.');
+    } finally { setChargeWorkflowSaving(false); }
+  }
+
+  async function reviewLoanChargeWaiver(charge: LoanCharge, approve: boolean) {
+    if (!loanId) return;
+    if (!approve) {
+      openLoanChargeWorkflow('waiver-reject', charge);
+      return;
+    }
+    try {
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/charges/${encodeURIComponent(charge.id)}/waiver-review`, {
+        approve,
+        reason: null,
+      });
+      notify.success({ title: approve ? 'Waiver approved' : 'Waiver rejected', message: approve ? 'The unpaid charge was waived.' : 'The charge remains assessed.' });
+      await load();
+    } catch (cause: unknown) {
+      notify.error({ title: 'Waiver decision failed', message: isApiError(cause) ? cause.message : 'The waiver decision could not be saved.' });
+    }
+  }
+
   async function openStandingInstructionDialog() {
     if (!loan?.clientId) return;
     setStandingInstructionError(null);
@@ -690,9 +780,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       const form = new FormData();
       form.append('file', uploadFile);
       form.append('documentType', uploadType.trim());
-      const res = await fetch(`/api/access/loan-applications/${loan.loanApplicationId}/documents/upload`, { method: 'POST', credentials: 'include', body: form });
-      if (!res.ok) throw new Error('Upload failed.');
-      const doc = await res.json();
+      const doc = await apiSend<DocumentRow>('POST', `/api/access/loan-applications/${loan.loanApplicationId}/documents/upload`, form);
       setDocuments((rows) => [doc, ...rows]);
       setUploadDialogOpen(false); setUploadType(''); setUploadFile(null);
       notify.success({ title: 'Success', message: 'Document uploaded.' });
@@ -774,7 +862,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
 
   if (forbidden) return <ForbiddenState message="Your role cannot view loans." />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (loading) return <LoadingState label="Loading loan detailsâ€¦" />;
+  if (loading) return <LoadingState label="Loading loan details…" />;
   if (!loan) return <EmptyState title="No loan." description="Loan not found." />;
 
   const memberNumber = client?.memberNo || application?.memberNo || 'N/A';
@@ -851,12 +939,12 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                       { label: 'Bad standing loans', value: badStandingLoans },
                     ]} />
                   </div>
-                  <div className="loan-detail-balance-summary" aria-label="Loan balance summary">
+                  <section className="loan-detail-balance-summary" aria-label="Loan balance summary">
                     <div><span>Loan amount</span><strong>{formatAmount(loan.loanAmount)}</strong></div>
                     <div><span>Balance</span><strong>{formatAmount(loan.balance)}</strong></div>
                     <div><span>Disbursed</span><strong>{formatMinor(loan.disbursedPrincipalMinorUnits)}</strong></div>
                     <div><span>Repaid</span><strong>{formatMinor(loan.repaidPrincipalMinorUnits)}</strong></div>
-                  </div>
+                  </section>
                   <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
                     <h3>Additional loan information</h3>
                     <LoanDetailFacts items={[
@@ -1071,7 +1159,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 </div>
               </div>
               {selectedRevisionId && (!selectedRevision || !revisionSchedule) ? <p role="alert">Could not load this schedule revision.</p>
-                : !selectedRevisionId && scheduleLoading ? <p role="status">Loading repayment scheduleâ€¦</p>
+                : !selectedRevisionId && scheduleLoading ? <p role="status">Loading repayment schedule…</p>
                 : !selectedRevisionId && scheduleError ? <p role="alert">{scheduleError}</p>
                 : displayedSchedule.length === 0 ? <EmptyState title={selectedRevisionId ? 'No installments in this revision' : 'No repayment schedule yet'} description={selectedRevisionId ? undefined : 'The schedule will appear after the loan is disbursed.'} /> : filteredSchedule.length === 0 ? <EmptyState title="No installments match this status" /> : (
                 <div className="loan-applications-table-wrap">
@@ -1183,16 +1271,28 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                       <tr key={c.id}>
                         <td>{c.chargeName}</td>
                         <td>{c.paymentMode}</td>
-                        <td>{c.chargeFeeType === 'Percentage' ? `${c.value}%` : money2(Math.round(c.value * 100))}</td>
+                        <td>{c.chargeFeeType === 'Percentage'
+                          ? `${c.value}% (${money2(Math.round(loan.loanAmount * 100 * c.value / 100))})`
+                          : money2(Math.round(c.value * 100))}</td>
                         <td>{c.amountPaid ? money2(Math.round(c.amountPaid * 100)) : 'N/A'}</td>
                         <td>{c.dueDate ? formatDate(c.dueDate) : 'N/A'}</td>
-                        <td>{c.status || 'ASSESSED'}</td>
+                        <td>{loanChargeStatusLabel(c.status)}</td>
                         <td>
-                          {c.status === 'ASSESSED' && (
+                          {c.status === 'ASSESSED' && can('loans.edit') && (
                             <>
-                              <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/pay`, { amount: c.value }).then(() => load()); }}>Pay</button>
-                              <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/waive`, { reason: 'Waived' }).then(() => load()); }}>Waive</button>
-                              <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/reverse`, null).then(() => load()); }}>Reverse</button>
+                              {c.paymentMode.toLowerCase() !== 'payment upon loan repayment' && (
+                                <button type='button' onClick={() => { void payLoanCharge(c); }}>Pay</button>
+                              )}
+                              <button type='button' onClick={() => openLoanChargeWorkflow('waive', c)}>Request waiver</button>
+                            </>
+                          )}
+                          {c.status === 'PAID' && can('loans.edit') && (
+                            <button type='button' onClick={() => openLoanChargeWorkflow('reverse', c)}>Request reversal</button>
+                          )}
+                          {c.status === 'WAIVER_PENDING' && can('loans.approve') && c.waiverMakerUserId !== user?.id && (
+                            <>
+                              <button type='button' onClick={() => { void reviewLoanChargeWaiver(c, true); }}>Approve waiver</button>
+                              <button type='button' onClick={() => { void reviewLoanChargeWaiver(c, false); }}>Reject waiver</button>
                             </>
                           )}
                         </td>
@@ -1344,7 +1444,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <DialogShell title="Record issued recovery notice" open={noticeDialogOpen} onClose={() => { if (!noticeSaving) setNoticeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={noticeSaving} onClick={() => setNoticeDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={noticeSaving} onClick={() => { void recordRecoveryNotice(); }}>{noticeSaving ? 'Savingâ€¦' : 'Save evidence'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={noticeSaving} onClick={() => { void recordRecoveryNotice(); }}>{noticeSaving ? 'Saving…' : 'Save evidence'}</ActionButton>
         </>}>
         <p>Record evidence after the written notice has actually been sent outside AIMSCAMS. The system sets the earliest recovery date 14 days after the issue date.</p>
         <label htmlFor="recovery-notice-date">Notice issue date *</label>
@@ -1430,7 +1530,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <DialogShell title="Add charge" open={chargeDialogOpen} onClose={() => { if (!chargeSaving) setChargeDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={chargeSaving} onClick={() => setChargeDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeSaving} onClick={() => { void handleAddCharge(); }}>{chargeSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeSaving} onClick={() => { void handleAddCharge(); }}>{chargeSaving ? 'Saving…' : 'Save'}</ActionButton>
         </>}>
         <label>Charge name *<input type="text" value={chargeForm.chargeName} onChange={(e) => setChargeForm((f) => ({ ...f, chargeName: e.target.value }))} /></label>
         <label>Payment mode
@@ -1453,11 +1553,28 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
         {chargeError && <p role="alert">{chargeError}</p>}
       </DialogShell>
 
+      <DialogShell
+        title={chargeWorkflowAction === 'waive' ? 'Request charge waiver' : chargeWorkflowAction === 'waiver-reject' ? 'Reject charge waiver' : 'Request charge reversal'}
+        open={chargeWorkflowAction !== null}
+        onClose={() => { if (!chargeWorkflowSaving) { setChargeWorkflowAction(null); setChargeWorkflowTarget(null); } }}
+        footer={<>
+          <ActionButton type="button" icon={<X />} className="button-secondary" disabled={chargeWorkflowSaving} onClick={() => { setChargeWorkflowAction(null); setChargeWorkflowTarget(null); }}>Cancel</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={chargeWorkflowSaving || !chargeWorkflowReason.trim()} onClick={() => { void submitLoanChargeWorkflow(); }}>
+            {chargeWorkflowSaving ? 'Submitting...' : 'Submit for approval'}
+          </ActionButton>
+        </>}>
+        <p>{chargeWorkflowTarget?.chargeName ?? 'Loan charge'}</p>
+        <label htmlFor="loan-charge-workflow-reason">Reason *</label>
+        <textarea id="loan-charge-workflow-reason" maxLength={512} value={chargeWorkflowReason}
+          onChange={(event) => setChargeWorkflowReason(event.target.value)} />
+        {chargeWorkflowError && <p role="alert">{chargeWorkflowError}</p>}
+      </DialogShell>
+
       {/* Add guarantor modal */}
       <DialogShell title="Add guarantor" open={guarantorDialogOpen} onClose={() => { if (!guarantorSaving) setGuarantorDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={guarantorSaving} onClick={() => setGuarantorDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Savingâ€¦' : 'Save'}</ActionButton>
+          <ActionButton type="button" icon={<Save />} className="button-primary" disabled={guarantorSaving} onClick={() => { void handleAddGuarantor(); }}>{guarantorSaving ? 'Saving…' : 'Save'}</ActionButton>
         </>}>
         <label>Guarantor client ID *<input type="text" value={guarantorForm.guarantorClientId} onChange={(e) => setGuarantorForm((f) => ({ ...f, guarantorClientId: e.target.value }))} /></label>
         <label>Guaranteed amount (TZS) *<input type="number" min='0.01' step='0.01' value={guarantorForm.amountTzs} onChange={(e) => setGuarantorForm((f) => ({ ...f, amountTzs: e.target.value }))} /></label>
@@ -1468,7 +1585,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       <DialogShell title="Upload document" open={uploadDialogOpen} onClose={() => { if (!uploadSaving) setUploadDialogOpen(false); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={uploadSaving} onClick={() => setUploadDialogOpen(false)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploadSaving} onClick={() => { void handleUploadDocument(); }}>{uploadSaving ? 'Uploadingâ€¦' : 'Upload'}</ActionButton>
+          <ActionButton type="button" icon={<Upload />} className="button-primary" disabled={uploadSaving} onClick={() => { void handleUploadDocument(); }}>{uploadSaving ? 'Uploading…' : 'Upload'}</ActionButton>
         </>}>
         <label>Document type *<input type="text" value={uploadType} onChange={(e) => setUploadType(e.target.value)} /></label>
         <label>File *<input type="file" onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>

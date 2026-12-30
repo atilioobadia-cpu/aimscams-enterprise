@@ -5,6 +5,7 @@ import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
+import './account-forms.css';
 
 type Group = { id: string; name: string; description: string | null; status: string };
 type Member = { id: string; fullName: string; referenceNo: string; status: string };
@@ -103,33 +104,45 @@ export default function GroupMembershipPage() {
   if (error) return <ErrorState message={error} onRetry={loadGroups} />;
 
   return (
-    <div className="page">
+    <div className="page account-form-page">
       <PageHeader title="Group membership management" />
-      <div className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
+      <div className="card account-form-card">
         <h3>Create group</h3>
-        <input placeholder="Group name" value={newGroupName} onChange={e => setNewGroupName(e.target.value)} />
-        <input placeholder="Description" value={newGroupDesc} onChange={e => setNewGroupDesc(e.target.value)} />
-        <button type="button" onClick={createGroup}>Create</button>
+        <div className="account-form-grid">
+          <label className="account-form-field">Group name<input placeholder="Group name" value={newGroupName} onChange={e => setNewGroupName(e.target.value)} /></label>
+          <label className="account-form-field">Description<input placeholder="Description" value={newGroupDesc} onChange={e => setNewGroupDesc(e.target.value)} /></label>
+          <div className="account-form-actions account-form-field-full">
+            <button type="button" className="account-form-submit" onClick={createGroup}>Create</button>
+          </div>
+        </div>
       </div>
-      <div className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
+      <div className="card account-form-card">
         <h3>Groups</h3>
-        <SearchableSelect aria-label="Group" value={selectedGroup} placeholder="Select group..." options={groups.map(g => ({ value: g.id, label: `${g.name} (${g.status})` }))} onChange={setSelectedGroup} />
+        <div className="account-form-grid">
+          <div className="account-form-field account-form-field-full">
+            <SearchableSelect aria-label="Group" value={selectedGroup} placeholder="Select group..." options={groups.map(g => ({ value: g.id, label: `${g.name} (${g.status})` }))} onChange={setSelectedGroup} />
+          </div>
+        </div>
       </div>
       {selectedGroup && (
-        <div className="card" style={{ padding: '1rem' }}>
+        <div className="card account-form-card-wide">
           <h3>Members</h3>
-          <div style={{ marginBottom: '0.5rem' }}>
-            <input placeholder="Member ID to add" value={memberIdToAdd} onChange={e => setMemberIdToAdd(e.target.value)} />
-            <button type="button" onClick={addMember}>Add member</button>
+          <div className="account-form-grid">
+            <label className="account-form-field">Member ID to add<input placeholder="Member ID to add" value={memberIdToAdd} onChange={e => setMemberIdToAdd(e.target.value)} /></label>
+            <div className="account-form-actions">
+              <button type="button" className="account-form-submit" onClick={addMember}>Add member</button>
+            </div>
           </div>
-          {members.length === 0 ? <p>No members.</p> : (
-            <table>
-              <thead><tr><th>Name</th><th>Reference</th><th>Status</th><th>Actions</th></tr></thead>
-              <tbody>{members.map(m => (
-                <tr key={m.id}><td>{m.fullName}</td><td>{m.referenceNo}</td><td>{m.status}</td>
-                  <td><button type="button" onClick={() => removeMember(m.id)}>Remove</button></td></tr>
-              ))}</tbody>
-            </table>
+          {members.length === 0 ? <p className="account-form-note">No members.</p> : (
+            <section className="account-form-table-wrap" aria-label="Group members">
+              <table>
+                <thead><tr><th>Name</th><th>Reference</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>{members.map(m => (
+                  <tr key={m.id}><td>{m.fullName}</td><td>{m.referenceNo}</td><td>{m.status}</td>
+                    <td><button type="button" onClick={() => removeMember(m.id)}>Remove</button></td></tr>
+                ))}</tbody>
+              </table>
+            </section>
           )}
         </div>
       )}

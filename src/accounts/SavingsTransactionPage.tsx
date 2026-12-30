@@ -111,14 +111,14 @@ export default function SavingsTransactionPage() {
       <div className="card savings-transaction-accounts-card" style={{ padding: '1rem' }}>
         <h3>Accounts</h3>
         {accounts.length === 0 ? <EmptyState title="No savings accounts." /> : (
-          <div className="savings-transaction-table-wrap" role="region" aria-label="Savings accounts" tabIndex={0}>
+          <section className="savings-transaction-table-wrap" aria-label="Savings accounts">
           <table>
             <thead><tr><th>Account</th><th>Member</th><th>Balance</th><th>Status</th></tr></thead>
             <tbody>{accounts.map(a => (
               <tr key={a.id}><td>{a.accountNumber}</td><td>{a.memberName}</td><td>{(a.balanceMinorUnits / 100).toFixed(2)}</td><td>{a.status}</td></tr>
             ))}</tbody>
           </table>
-        </div>
+        </section>
         )}
       </div>
     </div>

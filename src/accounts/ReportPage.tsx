@@ -39,6 +39,8 @@ type ReportLookup = { endpoint: string; recordIdField: string; lookupIdField: st
 const FIELD_ALIASES: Record<string, string[]> = {
   'client name': ['memberName', 'clientName'],
   'member name': ['clientName', 'memberName'],
+  'member': ['clientName', 'memberName'],
+  'product': ['productName', 'loanProduct'],
   'account number': ['accountNumber', 'loanNumber'],
   'loan number': ['loanNumber', 'accountNumber'],
   'reference id': ['referenceId', 'accountNumber', 'loanNumber'],
@@ -173,7 +175,14 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
           ? await apiGet<unknown>(filterOptionsEndpoint, controller.signal)
           : null;
         if (controller.signal.aborted) return;
-        if (lookups.some((result) => result.status !== 'fulfilled' || !Array.isArray(result.value))) {
+        const unwrapRows = (value: unknown): unknown[] | null => {
+          if (Array.isArray(value)) return value;
+          if (typeof value === 'object' && value !== null && Array.isArray((value as Record<string, unknown>).items)) {
+            return (value as Record<string, unknown>).items as unknown[];
+          }
+          return null;
+        };
+        if (lookups.some((result) => result.status !== 'fulfilled' || unwrapRows(result.value) === null)) {
           throw new Error('Could not load report details.');
         }
         if (filterOptionsEndpoint) {
@@ -193,10 +202,12 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
         setRecords(filtered.map((row) => {
           const enriched = { ...row };
           lookups.forEach((result, index) => {
-            if (result.status !== 'fulfilled' || !Array.isArray(result.value)) return;
+            if (result.status !== 'fulfilled') return;
+            const lookupRows = unwrapRows(result.value);
+            if (!lookupRows) return;
             const lookup = relatedLookups[index];
             const rowId = String(row[lookup.recordIdField] ?? '');
-            const match = result.value.find((item) => typeof item === 'object' && item !== null && String((item as ReportRecord)[lookup.lookupIdField] ?? '') === rowId) as ReportRecord | undefined;
+            const match = lookupRows.find((item) => typeof item === 'object' && item !== null && String((item as ReportRecord)[lookup.lookupIdField] ?? '') === rowId) as ReportRecord | undefined;
             if (match && match[lookup.valueField] !== null && match[lookup.valueField] !== undefined) enriched[lookup.outputField] = match[lookup.valueField];
           });
           return enriched;
@@ -284,7 +295,7 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     const field = resolveField(record, column, columnFields[column] ?? '');
     const value = readValue(record, field);
     if (value === null || value === undefined || value === '') return '';
-    if (field.endsWith('At') && typeof value === 'string') {
+    if ((field.endsWith('At') || /date$/i.test(field)) && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
       return formatDate(value);
     }
     if (isMoneyField(field)) return formatMoney(value, /minorunits$/i.test(field));

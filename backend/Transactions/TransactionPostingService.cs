@@ -295,6 +295,16 @@ public sealed class TransactionPostingService(
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
+        var chargeActionError = await ApplyLoanChargeActionAsync(scope, transaction, approved: true,
+            clock.GetUtcNow(), cancellationToken);
+        if (chargeActionError is not null)
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return await FailAsync(scope, "transaction-approved", chargeActionError, 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+        }
+
         var journalNumber = await NextJournalNumberAsync(institutionId, cancellationToken);
         var journal = new JournalEntry
         {
@@ -462,6 +472,12 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "transaction-rejected", "A rejection reason is required.", 400,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
 
+        var chargeActionError = await ApplyLoanChargeActionAsync(scope, transaction, approved: false,
+            clock.GetUtcNow(), cancellationToken);
+        if (chargeActionError is not null)
+            return await FailAsync(scope, "transaction-rejected", chargeActionError, 409,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
         var now = clock.GetUtcNow();
         transaction.Status = TransactionStatus.Rejected;
         transaction.CheckerUserId = userId;
@@ -498,6 +514,96 @@ public sealed class TransactionPostingService(
             "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference));
         await db.SaveChangesAsync(cancellationToken);
         return TransactionResult.Ok(transaction);
+    }
+
+    private async Task<string?> ApplyLoanChargeActionAsync(
+        BranchScope scope, FinancialTransaction transaction, bool approved, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        const string paymentPrefix = "loan-charge-payment:";
+        const string reversalPrefix = "loan-charge-reversal:";
+        var sourceReference = transaction.SourceReference;
+        var isPayment = sourceReference.StartsWith(paymentPrefix, StringComparison.Ordinal);
+        var isReversal = sourceReference.StartsWith(reversalPrefix, StringComparison.Ordinal);
+        if (!isPayment && !isReversal) return null;
+
+        var parts = sourceReference.Split(':', 4, StringSplitOptions.TrimEntries);
+        if (parts.Length != 4 || !Guid.TryParse(parts[1], out var loanId) || !Guid.TryParse(parts[2], out var chargeId))
+            return "The loan charge transaction reference is invalid.";
+
+        var loan = await db.LoanAccounts.Include(item => item.Charges).SingleOrDefaultAsync(
+            item => item.Id == loanId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (loan is null || !scope.Allows(loan.BranchId)) return "The loan charge is outside your granted branch scope.";
+        var charge = loan.Charges.SingleOrDefault(item => item.Id == chargeId);
+        if (charge is null) return "The loan charge is no longer available.";
+        var teller = await db.TellerInfos.AsNoTracking().SingleOrDefaultAsync(item =>
+            item.UserId == transaction.MakerUserId && item.InstitutionId == scope.InstitutionId,
+            cancellationToken);
+        if (teller is null || teller.GeneralLedgerId == Guid.Empty || teller.BranchId != transaction.BranchId ||
+            !scope.Allows(teller.BranchId))
+            return "The transaction maker no longer has a teller cash ledger in this branch.";
+        if (charge.IncomeLedgerId is not { } incomeLedgerId)
+            return "The loan charge has no mapped income ledger.";
+
+        long expectedMinorUnits;
+        try
+        {
+            expectedMinorUnits = isPayment
+                ? CalculateChargeMinorUnits(charge, decimal.ToInt64(decimal.Round(
+                    loan.LoanAmount * 100m, 0, MidpointRounding.AwayFromZero)))
+                : decimal.ToInt64(decimal.Round(charge.AmountPaid * 100m, 0, MidpointRounding.AwayFromZero));
+        }
+        catch (OverflowException) { return "The loan charge amount is outside the supported range."; }
+        if (expectedMinorUnits <= 0 || transaction.AmountMinorUnits != expectedMinorUnits || transaction.Currency != "TZS")
+            return "The loan charge amount or currency changed before approval.";
+
+        var expectedLines = isPayment
+            ? NormalizeLines([
+                new PostingLineInput(teller.GeneralLedgerId, expectedMinorUnits, 0, "Cash"),
+                new PostingLineInput(incomeLedgerId, 0, expectedMinorUnits, "Charges")])
+            : NormalizeLines([
+                new PostingLineInput(incomeLedgerId, expectedMinorUnits, 0, "Charges"),
+                new PostingLineInput(teller.GeneralLedgerId, 0, expectedMinorUnits, "Cash")]);
+        if (!transaction.ReadLines().SequenceEqual(expectedLines))
+            return "The loan charge journal no longer matches the teller cash and mapped income ledgers.";
+
+        if (isPayment)
+        {
+            if (transaction.Type != "Loan Charge Payment") return "The loan charge payment transaction type is invalid.";
+            if (approved)
+            {
+                if (charge.Status != "PAYMENT_PENDING" || charge.PaymentTransactionId != transaction.Id)
+                    return "The loan charge is no longer awaiting this payment approval.";
+                charge.AmountPaid = expectedMinorUnits / 100m;
+                charge.Status = "PAID";
+            }
+            else
+            {
+                if (charge.Status != "PAYMENT_PENDING" || charge.PaymentTransactionId != transaction.Id)
+                    return "The loan charge is no longer awaiting this payment decision.";
+                charge.PaymentTransactionId = null;
+                charge.Status = "ASSESSED";
+            }
+        }
+        else
+        {
+            if (transaction.Type != "Loan Charge Reversal") return "The loan charge reversal transaction type is invalid.";
+            if (approved)
+            {
+                if (charge.Status != "REVERSAL_PENDING" || charge.ReversalTransactionId != transaction.Id)
+                    return "The loan charge is no longer awaiting this reversal approval.";
+                charge.Status = "REVERSED";
+            }
+            else
+            {
+                if (charge.Status != "REVERSAL_PENDING" || charge.ReversalTransactionId != transaction.Id)
+                    return "The loan charge is no longer awaiting this reversal decision.";
+                charge.ReversalTransactionId = null;
+                charge.Status = "PAID";
+            }
+        }
+
+        return null;
     }
 
     public async Task<TransactionResult> ReverseAsync(
@@ -1738,7 +1844,8 @@ public sealed class TransactionPostingService(
             tranche.FinancialTransactionId = transaction.Id;
             foreach (var charge in loan.Charges.Where(item =>
                 string.Equals(item.PaymentMode, "Payment Upon Processing And Disbursement", StringComparison.OrdinalIgnoreCase) &&
-                item.AmountPaid == 0 && item.IncomeLedgerId is not null))
+                item.AmountPaid == 0 && item.IncomeLedgerId is not null &&
+                string.Equals(item.Status, "ASSESSED", StringComparison.OrdinalIgnoreCase)))
             {
                 var chargeMinor = CalculateChargeMinorUnits(charge, principal);
                 charge.AmountPaid += chargeMinor / 100m;
@@ -1999,9 +2106,11 @@ public sealed class TransactionPostingService(
     private static (Dictionary<Guid, long> Amounts, string? Error) CalculateDisbursementChargeAmounts(LoanAccount loan, long principalMinorUnits)
     {
         var amounts = new Dictionary<Guid, long>();
+        if (loan.Charges.Any(item => item.Status is "PAYMENT_PENDING" or "WAIVER_PENDING" or "REVERSAL_PENDING"))
+            return (amounts, "Resolve the pending loan charge decision before posting another disbursement.");
         foreach (var charge in loan.Charges.Where(item =>
             string.Equals(item.PaymentMode, "Payment Upon Processing And Disbursement", StringComparison.OrdinalIgnoreCase) &&
-            item.AmountPaid == 0 && !string.Equals(item.Status, "PAID", StringComparison.OrdinalIgnoreCase)))
+            item.AmountPaid == 0 && string.Equals(item.Status, "ASSESSED", StringComparison.OrdinalIgnoreCase)))
         {
             if (charge.IncomeLedgerId is not { } ledgerId)
                 return (amounts, "Every disbursement charge needs an approved income ledger mapping.");

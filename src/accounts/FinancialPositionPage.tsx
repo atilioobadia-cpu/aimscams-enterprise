@@ -3,7 +3,9 @@ import { CalendarRange, Download, RotateCcw, SlidersHorizontal } from 'lucide-re
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
-import { formatDate } from '../ui/format';
+import { downloadCsv } from '../ui/download';
+import { downloadPdf } from '../ui/downloadPdf';
+import { formatDate, formatMoney } from '../ui/format';
 
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -38,32 +40,26 @@ type FinancialPositionView = {
   totalLiabilitiesAndEquityPriorMinorUnits: number;
 };
 
-type Condition = 'between' | 'on' | 'before' | 'after';
-type AppliedFilters = { asAt: string; condition: Condition };
+type AppliedFilters = { asAt: string };
 
 const CURRENT_YEAR = new Date().getFullYear();
 const TODAY = `${CURRENT_YEAR}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
 
-const CONDITION_OPTIONS = [
-  { value: 'between', label: 'Between' },
-  { value: 'on', label: 'On' },
-  { value: 'before', label: 'Before' },
-  { value: 'after', label: 'After' },
-];
-
 function money(minorUnits: number): string {
-  const value = Math.abs(minorUnits) / 100;
-  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const abs = Math.abs(minorUnits);
+  return Number.isSafeInteger(abs)
+    ? formatMoney(String(abs), { currency: 'TZS', scale: 2 }).replace(/^TZS\s+/, '')
+    : '—';
 }
 
 function assetAmount(minorUnits: number): string {
-  if (!Number.isFinite(minorUnits)) return '—';
+  if (!Number.isSafeInteger(minorUnits)) return '—';
   if (minorUnits === 0) return '-';
   return `${minorUnits >= 0 ? 'Dr' : 'Cr'} ${money(minorUnits)}`;
 }
 
 function liabilityAmount(minorUnits: number): string {
-  if (!Number.isFinite(minorUnits)) return '—';
+  if (!Number.isSafeInteger(minorUnits)) return '—';
   if (minorUnits === 0) return '-';
   return `${minorUnits >= 0 ? 'Cr' : 'Dr'} ${money(minorUnits)}`;
 }
@@ -79,7 +75,7 @@ function hyphenDate(value: string): string {
 export default function FinancialPositionPage() {
   const { navigate } = useRouter();
   const [period, setPeriod] = useState('year');
-  const [applied, setApplied] = useState<AppliedFilters>(() => ({ asAt: TODAY, condition: 'on' }));
+  const [applied, setApplied] = useState<AppliedFilters>(() => ({ asAt: TODAY }));
   const [statement, setStatement] = useState<FinancialPositionView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -87,9 +83,7 @@ export default function FinancialPositionPage() {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const downloadRef = useRef<HTMLDivElement>(null);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [draftCondition, setDraftCondition] = useState<Condition>('on');
   const [draftDate, setDraftDate] = useState(TODAY);
-  const [draftEnd, setDraftEnd] = useState('');
 
   const periodOptions = useMemo(() => [
     { value: 'year', label: `${CURRENT_YEAR}-01-01 to ${CURRENT_YEAR}-12-31` },
@@ -134,30 +128,55 @@ export default function FinancialPositionPage() {
   function changePeriod(value: string) {
     const asAt = value === 'last-year' ? `${CURRENT_YEAR - 1}-12-31` : TODAY;
     setPeriod(value);
-    setApplied({ asAt, condition: 'on' });
+    setApplied({ asAt });
   }
 
   function openFilter() {
-    setDraftCondition(applied.condition);
     setDraftDate(applied.asAt);
-    setDraftEnd('');
     setFilterOpen(true);
   }
 
   function applyFilter() {
-    const asAt = draftCondition === 'before' ? draftDate
-      : draftCondition === 'after' ? TODAY
-      : draftCondition === 'between' ? (draftEnd || draftDate)
-      : draftDate;
-    setApplied({ asAt, condition: draftCondition });
+    setApplied({ asAt: draftDate || TODAY });
     setPeriod('custom');
     setFilterOpen(false);
   }
 
   function clearFilters() {
-    setApplied({ asAt: TODAY, condition: 'on' });
+    setApplied({ asAt: TODAY });
     setPeriod('year');
     setFilterOpen(false);
+  }
+
+  function openLedgerStatement(ledgerCode: string) {
+    const params = new URLSearchParams({ ledgerCode });
+    if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
+    navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
+  }
+
+  function buildExportRows() {
+    if (!statement) return { headers: [] as string[], rows: [] as string[][] };
+    const headers = ['Section / Account', 'Notes No.', `Amount (TZS) ${headerDate}`, `Amount (TZS) ${priorHeaderDate}`];
+    const rows: string[][] = [
+      ...statement.assetLines.map((line) => [`[Asset] [${line.ledgerCode}] ${line.ledgerName}`, line.noteNumber || '-', assetAmount(line.currentMinorUnits), assetAmount(line.priorMinorUnits)]),
+      ['Total Assets', '-', assetAmount(statement.totalAssetsCurrentMinorUnits), assetAmount(statement.totalAssetsPriorMinorUnits)],
+      ...statement.liabilityLines.map((line) => [`[Liability] [${line.ledgerCode}] ${line.ledgerName}`, line.noteNumber || '-', liabilityAmount(line.currentMinorUnits), liabilityAmount(line.priorMinorUnits)]),
+      ['Total Liabilities', '-', liabilityAmount(statement.totalLiabilitiesCurrentMinorUnits), liabilityAmount(statement.totalLiabilitiesPriorMinorUnits)],
+      ...statement.equityLines.map((line) => [`[Equity] [${line.ledgerCode}] ${line.ledgerName}`, line.noteNumber || '-', liabilityAmount(line.currentMinorUnits), liabilityAmount(line.priorMinorUnits)]),
+      ['Unclosed earnings', '-', liabilityAmount(statement.unclosedEarningsCurrentMinorUnits), liabilityAmount(statement.unclosedEarningsPriorMinorUnits)],
+      ['Total Equity', '-', liabilityAmount(statement.totalEquityCurrentMinorUnits), liabilityAmount(statement.totalEquityPriorMinorUnits)],
+      ['Total Liabilities & Equity', '-', liabilityAmount(statement.totalLiabilitiesAndEquityCurrentMinorUnits), liabilityAmount(statement.totalLiabilitiesAndEquityPriorMinorUnits)],
+    ];
+    return { headers, rows };
+  }
+
+  function handleExport(format: 'pdf' | 'csv') {
+    setDownloadOpen(false);
+    if (!statement) return;
+    const { headers, rows } = buildExportRows();
+    const baseName = `financial-position-${statement.asAtDate}`;
+    if (format === 'pdf') downloadPdf(baseName, headers, rows);
+    else downloadCsv(`${baseName}.csv`, headers, rows);
   }
 
   const headerDate = statement ? longDate(statement.asAtDate) : '';
@@ -175,30 +194,27 @@ export default function FinancialPositionPage() {
           <div className="report-download-menu" ref={downloadRef}>
             <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => setDownloadOpen((v) => !v)} disabled={loading || forbidden || !statement} aria-haspopup="menu" aria-expanded={downloadOpen}>Download</ActionButton>
             {downloadOpen && <div className="report-download-popover" role="menu" aria-label="Download options">
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => setDownloadOpen(false)}>PDF</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => setDownloadOpen(false)}>Excel</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => setDownloadOpen(false)}>CSV</button>
+              <button type="button" role="menuitem" className="report-download-option" onClick={() => handleExport('pdf')}>PDF</button>
+              <button type="button" role="menuitem" className="report-download-option" onClick={() => handleExport('csv')}>CSV</button>
             </div>}
           </div>
         </div>
       </div>
       <section className="shell-panel" aria-label="Financial Position">
         <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
-          <ActionButton type="button" icon={<CalendarRange />} className="button-secondary" onClick={openFilter}>Filter by Date Range</ActionButton>
+          <ActionButton type="button" icon={<CalendarRange />} className="button-secondary" onClick={openFilter}>Filter by As-At Date</ActionButton>
           <div className="accounts-filter-actions">
             <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
           </div>
         </div>
-        <DialogShell title="Date Range" open={filterOpen} onClose={() => setFilterOpen(false)} className="report-filter-dialog" footer={
+        <DialogShell title="As-At Date" open={filterOpen} onClose={() => setFilterOpen(false)} className="report-filter-dialog" footer={
           <>
-            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setDraftCondition('on'); setDraftDate(TODAY); setDraftEnd(''); }} disabled={false}>Clear</ActionButton>
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => { setDraftDate(TODAY); }} disabled={false}>Clear</ActionButton>
             <ActionButton type="button" icon={<SlidersHorizontal />} className="button-primary" onClick={applyFilter}>Apply</ActionButton>
           </>
         }>
           <div className="report-filter-fields">
-            <div className="report-filter-field"><span>Condition</span><PopupSelect ariaLabel="Condition" value={draftCondition} options={CONDITION_OPTIONS} onChange={(value) => setDraftCondition(value as Condition)} /></div>
-            <div className="report-filter-field"><span>Value</span><DatePicker ariaLabel="Filter date" value={draftDate} onChange={setDraftDate} placeholder="Select date" /></div>
-            {draftCondition === 'between' && <div className="report-filter-field"><span>To</span><DatePicker ariaLabel="Filter end date" value={draftEnd} onChange={setDraftEnd} placeholder="Select end date" /></div>}
+            <div className="report-filter-field"><span>As at date</span><DatePicker ariaLabel="As at date" value={draftDate} onChange={setDraftDate} placeholder="Select date" /></div>
           </div>
         </DialogShell>
         {loading ? <LoadingState label="Loading financial position" />
@@ -216,20 +232,29 @@ export default function FinancialPositionPage() {
                       <thead><tr>
                         <th scope="col">ASSETS</th>
                         <th scope="col">Notes No.</th>
-                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
-                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TZS) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TZS) {priorHeaderDate}</th>
                       </tr></thead>
                       <tbody>
-                        {statement.assetLines.map((line) => <tr key={`asset-${line.ledgerCode}`} className="is-clickable" onClick={() => {
-                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
-                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
-                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
-                        }}>
-                          <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
-                          <td>{line.noteNumber || '-'}</td>
-                          <td className="report-number-column">{assetAmount(line.currentMinorUnits)}</td>
-                          <td className="report-number-column">{assetAmount(line.priorMinorUnits)}</td>
-                        </tr>)}
+                        {statement.assetLines.map((line) => (
+                          <tr
+                            key={`asset-${line.ledgerCode}`}
+                            className="is-clickable"
+                            tabIndex={0}
+                            onClick={() => openLedgerStatement(line.ledgerCode)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                openLedgerStatement(line.ledgerCode);
+                              }
+                            }}
+                          >
+                            <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
+                            <td>{line.noteNumber || '-'}</td>
+                            <td className="report-number-column">{assetAmount(line.currentMinorUnits)}</td>
+                            <td className="report-number-column">{assetAmount(line.priorMinorUnits)}</td>
+                          </tr>
+                        ))}
                         <tr className="report-totals-row"><td>Total Assets</td><td>-</td><td className="report-number-column">{assetAmount(statement.totalAssetsCurrentMinorUnits)}</td><td className="report-number-column">{assetAmount(statement.totalAssetsPriorMinorUnits)}</td></tr>
                       </tbody>
                     </table>
@@ -239,20 +264,29 @@ export default function FinancialPositionPage() {
                       <thead><tr>
                         <th scope="col">LIABILITIES</th>
                         <th scope="col">Notes No.</th>
-                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
-                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TZS) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TZS) {priorHeaderDate}</th>
                       </tr></thead>
                       <tbody>
-                        {statement.liabilityLines.map((line) => <tr key={`liability-${line.ledgerCode}`} className="is-clickable" onClick={() => {
-                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
-                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
-                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
-                        }}>
-                          <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
-                          <td>{line.noteNumber || '-'}</td>
-                          <td className="report-number-column">{liabilityAmount(line.currentMinorUnits)}</td>
-                          <td className="report-number-column">{liabilityAmount(line.priorMinorUnits)}</td>
-                        </tr>)}
+                        {statement.liabilityLines.map((line) => (
+                          <tr
+                            key={`liability-${line.ledgerCode}`}
+                            className="is-clickable"
+                            tabIndex={0}
+                            onClick={() => openLedgerStatement(line.ledgerCode)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                openLedgerStatement(line.ledgerCode);
+                              }
+                            }}
+                          >
+                            <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
+                            <td>{line.noteNumber || '-'}</td>
+                            <td className="report-number-column">{liabilityAmount(line.currentMinorUnits)}</td>
+                            <td className="report-number-column">{liabilityAmount(line.priorMinorUnits)}</td>
+                          </tr>
+                        ))}
                         <tr className="report-totals-row"><td>Total Liabilities</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.totalLiabilitiesCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.totalLiabilitiesPriorMinorUnits)}</td></tr>
                       </tbody>
                     </table>
@@ -262,20 +296,29 @@ export default function FinancialPositionPage() {
                       <thead><tr>
                         <th scope="col">EQUITY</th>
                         <th scope="col">Notes No.</th>
-                        <th scope="col" className="report-number-column">Amount (TSh) {headerDate}</th>
-                        <th scope="col" className="report-number-column">Amount (TSh) {priorHeaderDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TZS) {headerDate}</th>
+                        <th scope="col" className="report-number-column">Amount (TZS) {priorHeaderDate}</th>
                       </tr></thead>
                       <tbody>
-                        {statement.equityLines.map((line) => <tr key={`equity-${line.ledgerCode}`} className="is-clickable" onClick={() => {
-                          const params = new URLSearchParams({ ledgerCode: line.ledgerCode });
-                          if (statement?.asAtDate) params.set('asOf', statement.asAtDate);
-                          navigate(`/accounting/reports/LedgerStatement?${params.toString()}`);
-                        }}>
-                          <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
-                          <td>{line.noteNumber || '-'}</td>
-                          <td className="report-number-column">{liabilityAmount(line.currentMinorUnits)}</td>
-                          <td className="report-number-column">{liabilityAmount(line.priorMinorUnits)}</td>
-                        </tr>)}
+                        {statement.equityLines.map((line) => (
+                          <tr
+                            key={`equity-${line.ledgerCode}`}
+                            className="is-clickable"
+                            tabIndex={0}
+                            onClick={() => openLedgerStatement(line.ledgerCode)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                openLedgerStatement(line.ledgerCode);
+                              }
+                            }}
+                          >
+                            <td>{`[${line.ledgerCode}] ${line.ledgerName}`}</td>
+                            <td>{line.noteNumber || '-'}</td>
+                            <td className="report-number-column">{liabilityAmount(line.currentMinorUnits)}</td>
+                            <td className="report-number-column">{liabilityAmount(line.priorMinorUnits)}</td>
+                          </tr>
+                        ))}
                         <tr><td>Unclosed earnings</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.unclosedEarningsCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.unclosedEarningsPriorMinorUnits)}</td></tr>
                         <tr className="report-totals-row"><td>Total Equity</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.totalEquityCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.totalEquityPriorMinorUnits)}</td></tr>
                         <tr className="report-totals-row"><td>Total Liabilities &amp; Equity</td><td>-</td><td className="report-number-column">{liabilityAmount(statement.totalLiabilitiesAndEquityCurrentMinorUnits)}</td><td className="report-number-column">{liabilityAmount(statement.totalLiabilitiesAndEquityPriorMinorUnits)}</td></tr>

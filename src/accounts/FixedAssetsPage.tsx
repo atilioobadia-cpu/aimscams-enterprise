@@ -73,7 +73,7 @@ export default function FixedAssetsPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [draft, setDraft] = useState<AssetDraft>(EMPTY_DRAFT);
 
-  function loadAssets(signal?: AbortSignal) {
+  const loadAssets = (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -88,11 +88,24 @@ export default function FixedAssetsPage() {
         setError(cause instanceof Error ? cause.message : 'Could not load fixed assets.');
       })
       .finally(() => { if (!signal?.aborted) setLoading(false); });
-  }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadAssets(controller.signal);
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('search', search.trim());
+    if (assetStatus) params.set('status', assetStatus);
+    void apiGet<FixedAsset[]>(`/api/accounting/fixed-assets${params.size ? `?${params}` : ''}`, controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setAssets(rows); })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setForbidden(isApiError(cause) && cause.status === 403);
+        setError(cause instanceof Error ? cause.message : 'Could not load fixed assets.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [search, assetStatus]);
 

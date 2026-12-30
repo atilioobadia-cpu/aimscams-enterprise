@@ -1764,3 +1764,31 @@ textarea.input { height: auto; min-height: 72px; }
 .ui-searchable-multiselect-option > svg { color:var(--color-text-muted); }
 .ui-searchable-multiselect-actions button:last-child { background:#24292e; color:#fff; }
 .ui-searchable-multiselect-actions button:last-child:hover { background:#343a40; }
+
+
+/* Step B responsive pagination fix: allow long page-size labels and controls to
+   wrap inside narrow report cards without right-edge clipping. */
+.ui-pagination,
+.ui-page-size,
+.ui-pagination-controls {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ui-page-size {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px) {
+  .ui-page-size-label {
+    white-space: normal;
+    overflow-wrap: break-word;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ui-pagination-controls {
+    gap: 6px !important;
+  }
+}

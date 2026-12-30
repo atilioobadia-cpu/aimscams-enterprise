@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
 import { Download, Play } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -44,7 +45,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
       .catch((c: unknown) => { if (controller.signal.aborted) return; setForbidden(isApiError(c) && c.status === 403); setError(isApiError(c) ? c.message : 'Could not load cash book.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [applied]);
+  }, [applied, cashOnly]);
 
   function run() { setApplied({ from: fromDate, to: toDate }); }
 
@@ -98,7 +99,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
                       for (const g of visibleGroups) {
                         g.legs.forEach((l, i) => {
                           rows.push(
-                            <tr key={`${g.entryNumber}-${i}`} style={i > 0 ? { borderTop: '1px solid var(--color-border)' } : {}}>
+                            <tr key={`${g.entryNumber}-${l.ledgerCode}-${l.debitMinorUnits}-${l.creditMinorUnits}-${l.balanceMinorUnits}`} style={i > 0 ? { borderTop: '1px solid var(--color-border)' } : {}}>
                               <td style={{ fontWeight: i === 0 ? 700 : 420, verticalAlign: 'top' }}>{i === 0 ? formatDate(g.date) : ''}</td>
                               {isJournalBook && <td style={{ fontWeight: i === 0 ? 700 : 420, verticalAlign: 'top' }}>{i === 0 ? g.entryNumber : ''}</td>}
                               <td>[{l.ledgerCode}]</td>

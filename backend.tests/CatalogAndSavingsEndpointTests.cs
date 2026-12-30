@@ -433,7 +433,8 @@ public class CatalogAndSavingsEndpointTests
         Guid? membershipPolicyId,
         string clientType,
         string fullName,
-        Guid? groupId = null)
+        Guid? groupId = null,
+        string? profileJson = null)
     {
         var db = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
         var clientId = Guid.NewGuid();
@@ -448,6 +449,7 @@ public class CatalogAndSavingsEndpointTests
             MemberNo = $"SYN-{clientId:N}",
             FullName = fullName,
             GroupId = groupId,
+            ProfileJson = profileJson,
         });
         await db.SaveChangesAsync();
         return clientId;
@@ -598,6 +600,7 @@ public class CatalogAndSavingsEndpointTests
             FullName = "Synthetic workflow client",
             MembershipPolicyId = policyId,
             BranchId = branchId,
+            ProfileJson = "{\"kycDocuments\":[{\"type\":\"NationalId\",\"name\":\"synthetic-id.pdf\"}]}",
         });
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         var member = await registration.Content.ReadFromJsonAsync<Client>();
@@ -828,7 +831,7 @@ public class CatalogAndSavingsEndpointTests
         {
             await SeedUser(scope, userId, institution, "clients.view", "clients.edit");
             policyId = await SeedMembershipPolicy(scope, institution);
-            clientId = await SeedClient(scope, institution, Guid.NewGuid(), policyId, "INDIVIDUAL", "KYC Synthetic Member");
+            clientId = await SeedClient(scope, institution, Guid.NewGuid(), policyId, "INDIVIDUAL", "KYC Synthetic Member", profileJson: "{\"kycDocuments\":[{\"type\":\"NationalId\",\"name\":\"synthetic-id.pdf\"}]}");
         }
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
@@ -1763,6 +1766,7 @@ public class CatalogAndSavingsEndpointTests
             ReferenceNo = "WD-CLIENT-001",
             FullName = "Synthetic withdraw client",
             MembershipPolicyId = policyId,
+            ProfileJson = "{\"kycDocuments\":[{\"type\":\"NationalId\",\"name\":\"synthetic-id.pdf\"}]}",
         });
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         var member = await registration.Content.ReadFromJsonAsync<Client>();
@@ -1845,6 +1849,7 @@ public class CatalogAndSavingsEndpointTests
             ReferenceNo = "RJ-CLIENT-001",
             FullName = "Synthetic reject client",
             MembershipPolicyId = policyId,
+            ProfileJson = "{\"kycDocuments\":[{\"type\":\"NationalId\",\"name\":\"synthetic-id.pdf\"}]}",
         });
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         var member = await registration.Content.ReadFromJsonAsync<Client>();
@@ -1976,6 +1981,7 @@ public class CatalogAndSavingsEndpointTests
             ReferenceNo = "DUP-CLIENT-001",
             FullName = "Synthetic dup client",
             MembershipPolicyId = policyId,
+            ProfileJson = "{\"kycDocuments\":[{\"type\":\"NationalId\",\"name\":\"synthetic-id.pdf\"}]}",
         });
         Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
         var member = await registration.Content.ReadFromJsonAsync<Client>();

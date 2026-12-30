@@ -5,6 +5,7 @@ import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
+import './account-forms.css';
 
 type Loan = { id: string; accountNumber: string; memberName: string; balance: number; status: string };
 
@@ -53,7 +54,7 @@ export default function WriteOffRecoveryPage() {
       const noticeRes = await fetch(`/api/access/loan-accounts/${selectedLoan}/recovery-notices`, { credentials: 'include' });
       if (noticeRes.ok) {
         const notices = await noticeRes.json();
-        const eligible = Array.isArray(notices) ? notices.find((n: any) => n.status === 'ISSUED') : null;
+        const eligible = Array.isArray(notices) ? notices.find((n: { status?: string; id?: string }) => n.status === 'ISSUED') : null;
         if (eligible) recoveryNoticeId = eligible.id;
       }
       if (!recoveryNoticeId) { show('No eligible recovery notice found. Record one first.', 'error'); return; }
@@ -101,21 +102,25 @@ export default function WriteOffRecoveryPage() {
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
-    <div className="page">
+    <div className="page account-form-page">
       <PageHeader title="Write-off and recovery" />
-      <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
-        <label>Operation
-          <select value={operation} onChange={e => setOperation(e.target.value as 'WRITE_OFF' | 'RECOVERY')}>
-            <option value="WRITE_OFF">Write-off</option>
-            <option value="RECOVERY">Recovery</option>
-          </select>
-        </label>
-        <label htmlFor="write-off-loan">Loan
-          <SearchableSelect id="write-off-loan" aria-label="Loan" value={selectedLoan} placeholder="Select loan..." options={loans.map(l => ({ value: l.id, label: `${l.accountNumber} - ${l.memberName}` }))} onChange={setSelectedLoan} />
-        </label>
-        <label>Amount (major units)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-        <label>Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>
-        <button type="button" onClick={submit} disabled={submitting}>{submitting ? 'Submitting...' : 'Submit'}</button>
+      <div className="card account-form-card">
+        <div className="account-form-grid">
+          <label className="account-form-field">Operation
+            <select value={operation} onChange={e => setOperation(e.target.value as 'WRITE_OFF' | 'RECOVERY')}>
+              <option value="WRITE_OFF">Write-off</option>
+              <option value="RECOVERY">Recovery</option>
+            </select>
+          </label>
+          <label className="account-form-field" htmlFor="write-off-loan">Loan
+            <SearchableSelect id="write-off-loan" aria-label="Loan" value={selectedLoan} placeholder="Select loan..." options={loans.map(l => ({ value: l.id, label: `${l.accountNumber} - ${l.memberName}` }))} onChange={setSelectedLoan} />
+          </label>
+          <label className="account-form-field">Amount (major units)<input type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+          <label className="account-form-field account-form-field-full">Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>
+          <div className="account-form-actions account-form-field-full">
+            <button type="button" className="account-form-submit" onClick={submit} disabled={submitting}>{submitting ? 'Submitting...' : 'Submit'}</button>
+          </div>
+        </div>
       </div>
     </div>
   );

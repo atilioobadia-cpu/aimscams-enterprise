@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, isApiError } from '../api/client';
+import { formatDateTime } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
+import { usePagedRows } from '../ui/Pagination';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -17,6 +20,7 @@ export default function RestructuringManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const { visibleRows, pagination, page, pageSize } = usePagedRows(records, 'Restructuring', 'records');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -26,14 +30,13 @@ export default function RestructuringManagementPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/loans/restructuring/history', { credentials: 'include', signal: c.signal });
-      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
-      if (!res.ok) { setError('Could not load restructuring history.'); setLoading(false); return; }
-      const data = await res.json();
-      setRecords(Array.isArray(data) ? data : (data.items ?? []));
+      const data = await apiGet<Restructuring[] | { items?: Restructuring[] }>('/api/loans/restructuring/history', c.signal);
+      setRecords(Array.isArray(data) ? data : (data?.items ?? []));
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') setError('Could not load restructuring history.');
-    } finally { setLoading(false); }
+      if (c.signal.aborted) return;
+      if (isApiError(e) && e.status === 403) { setForbidden(true); return; }
+      setError('Could not load restructuring history.');
+    } finally { if (!c.signal.aborted) setLoading(false); }
   }, []);
 
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
@@ -42,12 +45,12 @@ export default function RestructuringManagementPage() {
     const ok = await notify.confirm({ title: 'Approve this restructuring?', message: `Restructuring ${id}.`, destructive: false });
     if (!ok) return;
     try {
-      const res = await fetch(`/api/loans/restructuring/${id}/approve`, { method: 'POST', credentials: 'include' });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }
-      const data = await res.json();
+      const data = await apiSend<{ message?: string }>('POST', `/api/loans/restructuring/${encodeURIComponent(id)}/approve`);
       show(data?.message ?? 'Approved.', 'success');
       await load();
-    } catch { show('Failed.', 'error'); }
+    } catch (e) {
+      show(isApiError(e) ? e.message : 'Failed.', 'error');
+    }
   };
 
   if (loading) return <LoadingState />;
@@ -57,15 +60,28 @@ export default function RestructuringManagementPage() {
   return (
     <div className="page">
       <PageHeader title="Loan restructuring management" />
-      {records.length === 0 ? <p>No restructuring records.</p> : (
-        <table>
-          <thead><tr><th>Loan</th><th>Status</th><th>Original tenure</th><th>New tenure</th><th>Reason</th><th>Created</th><th>Actions</th></tr></thead>
-          <tbody>{records.map(r => (
-            <tr key={r.id}><td>{r.loanAccountId}</td><td>{r.status}</td><td>{r.originalTenure}</td><td>{r.newTenure}</td><td>{r.reason}</td><td>{r.createdAt}</td>
-              <td>{r.status === 'Pending' && <button type="button" onClick={() => approve(r.id)}>Approve</button>}</td></tr>
-          ))}</tbody>
+      <div className="loan-applications-table-wrap">
+        <table className="loan-applications-table">
+          <thead><tr><th scope="col">S/N</th><th scope="col">Loan</th><th scope="col">Status</th><th scope="col">Original tenure</th><th scope="col">New tenure</th><th scope="col">Reason</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            {visibleRows.length === 0 ? (
+              <tr><td colSpan={8} style={{ textAlign: 'center' }}>No restructuring records.</td></tr>
+            ) : visibleRows.map((r, index) => (
+              <tr key={r.id}>
+                <td>{(page - 1) * pageSize + index + 1}</td>
+                <td>{r.loanAccountId}</td>
+                <td>{r.status}</td>
+                <td>{r.originalTenure}</td>
+                <td>{r.newTenure}</td>
+                <td>{r.reason}</td>
+                <td>{formatDateTime(r.createdAt)}</td>
+                <td>{r.status === 'Pending' && <button type="button" onClick={() => approve(r.id)}>Approve</button>}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
-      )}
+      </div>
+      {pagination}
     </div>
   );
 }

@@ -118,7 +118,7 @@ export default function UiV2DashboardPage() {
             <CardContent className="p-4">
               {labels.length > 0 ? (
                 <div>
-                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[220px] w-full">
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-[220px] w-full" role="img" aria-label="Funds in vs funds out">
                     <polyline fill="none" stroke="#087bb5" strokeWidth="2" points={points(a)} />
                     <polyline fill="none" stroke="#94a3b8" strokeWidth="2" points={points(b)} />
                   </svg>

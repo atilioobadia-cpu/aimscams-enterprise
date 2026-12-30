@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
+import { apiSend, isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -58,14 +59,18 @@ export default function PenaltySettingsPage() {
     if (!ok) return;
     setSaving(true);
     try {
-      const res = await fetch('/api/accounting/penalty-posting/settings', {
-        method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ debitLedgerId: debitLedgerId || null, creditLedgerId: creditLedgerId || null, systemActorUserId: systemActorUserId || null, currency, enabled, effectiveFrom: effectiveFrom || null }),
+      const s = await apiSend<Settings>('PUT', '/api/accounting/penalty-posting/settings', {
+        debitLedgerId: debitLedgerId || null,
+        creditLedgerId: creditLedgerId || null,
+        systemActorUserId: systemActorUserId || null,
+        currency,
+        enabled,
+        effectiveFrom: effectiveFrom || null,
       });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); setError(b?.error ?? 'Could not save.'); return; }
-      const s: Settings = await res.json();
       setSettings(s);
       await load();
+    } catch (e) {
+      setError(isApiError(e) ? e.message : 'Could not save.');
     } finally { setSaving(false); }
   };
 
@@ -77,15 +82,15 @@ export default function PenaltySettingsPage() {
     <div className="page">
       <PageHeader title="Penalty posting settings" />
       <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
-        <label>Debit ledger (Penalty receivable, Asset)
+        <div><span>Debit ledger (Penalty receivable, Asset)</span>
           <PopupSelect ariaLabel="Debit ledger" value={debitLedgerId} onChange={setDebitLedgerId} options={[{ value: '', label: 'Select...' }, ...ledgers.map(l => ({ value: l.id, label: `${l.code} - ${l.name}` }))]} />
-        </label>
-        <label>Credit ledger (Penalty income, Income)
+        </div>
+        <div><span>Credit ledger (Penalty income, Income)</span>
           <PopupSelect ariaLabel="Credit ledger" value={creditLedgerId} onChange={setCreditLedgerId} options={[{ value: '', label: 'Select...' }, ...ledgers.map(l => ({ value: l.id, label: `${l.code} - ${l.name}` }))]} />
-        </label>
+        </div>
         <label>System actor user ID<input value={systemActorUserId} onChange={e => setSystemActorUserId(e.target.value)} /></label>
         <label>Currency<input value={currency} onChange={e => setCurrency(e.target.value)} /></label>
-        <label>Effective from<DatePicker ariaLabel="Effective from" value={effectiveFrom} onChange={setEffectiveFrom} /></label>
+        <div><span>Effective from</span><DatePicker ariaLabel="Effective from" value={effectiveFrom} onChange={setEffectiveFrom} /></div>
         <label><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Enabled</label>
         <ActionButton type="button" icon={<Save size={16} />} className="button-primary" onClick={save} disabled={saving}>{saving ? 'Saving...' : 'Save settings'}</ActionButton>
         {settings?.configured && <p style={{ color: 'green', marginTop: '0.5rem' }}>Configured: {settings.debitLedgerCode} / {settings.creditLedgerCode}</p>}

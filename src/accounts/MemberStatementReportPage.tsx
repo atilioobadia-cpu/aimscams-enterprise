@@ -1,10 +1,10 @@
 import ReportPage from './ReportPage';
 export default function MemberStatementReportPage() {
-  return <ReportPage title="Member Statement Report" dataEndpoint="/api/reports/transaction" resultMessage="No member statement data available for the selected criteria." filters={[
+  return <ReportPage title="Member Statement Report" dataEndpoint="/api/reports/transaction" filterOptionsEndpoint="/api/reports/transaction-filter-options" dateField="transactionDate" resultMessage="No member statement data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
-    "`Member Id` textbox (required, empty in observed state)",
+    "Member Id",
     "Submit",
     "Clear"
   ]} columns={[
@@ -35,7 +35,7 @@ export default function MemberStatementReportPage() {
     Comment: 'comment',
     'Transaction Reference Code': 'transactionReferenceCode',
   }}
-  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  filterFields={{ 'Member Id': 'memberId', Branch: 'branch', Region: 'region' }}
   />;
 }
 

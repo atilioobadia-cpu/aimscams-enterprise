@@ -48,10 +48,10 @@ export default function Msp10ReportPage() {
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+        <div className="accounts-filter-date">
           <span>End Date</span>
           <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
         <ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={() => setEditing(!editing)}>Edit</ActionButton>

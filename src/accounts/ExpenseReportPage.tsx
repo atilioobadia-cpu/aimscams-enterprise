@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ExpenseReportPage() {
-  return <ReportPage title="Expense Report" dataEndpoint="/api/reports/transaction?category=Business Account Invoice" resultMessage="No expense data available for the selected criteria." filters={[
+  return <ReportPage title="Expense Report" dataEndpoint="/api/reports/transaction?category=Business Account Invoice" filterOptionsEndpoint="/api/reports/transaction-filter-options" dateField="transactionDate" resultMessage="No expense data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -39,7 +39,7 @@ export default function ExpenseReportPage() {
     Comment: 'comment',
     'Transaction Reference Code': 'transactionReferenceCode',
   }}
-  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  filterFields={{ Branch: 'branch', Region: 'region' }}
   />;
 }
 

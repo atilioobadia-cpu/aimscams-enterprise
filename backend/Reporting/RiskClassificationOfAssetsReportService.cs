@@ -13,19 +13,57 @@ public sealed record RiskClassificationOfAssetsReportView(IReadOnlyList<RiskClas
 
 public sealed class RiskClassificationOfAssetsReportService(EnterpriseDbContext db)
 {
-    public async Task<RiskClassificationOfAssetsReportView> GetAsync(Guid institutionId, CancellationToken ct)
-    {
-        var loans = await db.LoanAccounts.AsNoTracking()
-            .Where(l => l.InstitutionId == institutionId)
-            .ToListAsync(ct);
+    private static readonly (string Category, int DaysFrom, int? DaysTo, int RateBasisPoints)[] DefaultBuckets =
+    [
+        ("Normal (0%)", 0, 29, 0),
+        ("Watch (1%)", 30, 59, 100),
+        ("Substandard (25%)", 60, 89, 2500),
+        ("Doubtful (50%)", 90, 119, 5000),
+        ("Loss (100%)", 120, null, 10000),
+    ];
 
-        var categories = new[] { "Normal (0%)", "Watch (1%)", "Substandard (25%)", "Doubtful (50%)", "Loss (100%)" };
-        var provisions = new[] { 0.0, 0.01, 0.25, 0.50, 1.00 };
-        var lines = categories.Select((cat, i) =>
+    public Task<RiskClassificationOfAssetsReportView> GetAsync(Guid institutionId, CancellationToken ct) =>
+        GetAsync(new BranchScope(institutionId, Guid.Empty, true, []), ct);
+
+    public async Task<RiskClassificationOfAssetsReportView> GetAsync(BranchScope scope, CancellationToken ct)
+    {
+        var loansQuery = db.LoanAccounts.AsNoTracking()
+            .Where(l => l.InstitutionId == scope.InstitutionId);
+        if (!scope.InstitutionWide)
         {
-            var amount = loans.Where(l => l.OverdueDays >= i * 30 && l.OverdueDays < (i + 1) * 30).Sum(l => l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits);
-            var count = loans.Count(l => l.OverdueDays >= i * 30 && l.OverdueDays < (i + 1) * 30);
-            return new RiskClassificationLine(cat, count, amount, (long)(amount * provisions[i]));
+            loansQuery = loansQuery.Where(l => l.BranchId.HasValue && scope.BranchIds.Contains(l.BranchId.Value));
+        }
+
+        var loans = await loansQuery.ToListAsync(ct);
+
+        var activeRule = await db.LoanProvisioningRules.AsNoTracking()
+            .Include(r => r.Criteria)
+            .Where(r => r.InstitutionId == scope.InstitutionId && r.Status == "ACTIVE")
+            .OrderBy(r => r.Name)
+            .FirstOrDefaultAsync(ct);
+
+        var buckets = activeRule is { Criteria.Count: > 0 }
+            ? activeRule.Criteria
+                .OrderBy(c => c.DaysFrom)
+                .Select(c => (
+                    Category: $"{c.Category} ({c.RateBasisPoints / 100m:0.##}%)",
+                    c.DaysFrom,
+                    c.DaysTo,
+                    c.RateBasisPoints))
+                .ToArray()
+            : DefaultBuckets;
+
+        var lines = buckets.Select(bucket =>
+        {
+            var matched = loans.Where(l =>
+                l.OverdueDays >= bucket.DaysFrom &&
+                (bucket.DaysTo is null || l.OverdueDays <= bucket.DaysTo.Value)).ToList();
+            var amount = matched.Sum(l => Math.Max(0L, l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits));
+            var provision = decimal.ToInt64(decimal.Round(
+                (decimal)amount * bucket.RateBasisPoints / 10000m,
+                0,
+                MidpointRounding.AwayFromZero));
+            return new RiskClassificationLine(bucket.Category, matched.Count, amount, provision);
         }).ToList();
 
         return new RiskClassificationOfAssetsReportView(lines);

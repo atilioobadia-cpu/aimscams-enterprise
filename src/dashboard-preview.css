@@ -1411,7 +1411,7 @@ input[type="checkbox"] {
   background: transparent !important;
   border: 0 !important;
 }
-.shell-main .accounts-compact-filters .accounts-filter-date > span { display: none !important; }
+.shell-main .accounts-compact-filters .accounts-filter-date > span:not(.ui-date-picker) { display: none !important; }
 .shell-main .accounts-compact-filters .accounts-filter-date .ui-date-picker-trigger { min-width: 150px !important; }
 
 /* Canonical Loan Applications filter pattern, reused by every list page. */
@@ -1439,7 +1439,7 @@ input[type="checkbox"] {
   border: 0 !important;
   background: transparent !important;
 }
-.shell-main :is(.clients-filters, .accounts-compact-filters, .all-transaction-filters, .report-filters, .branch-list-filters) :is(.accounts-filter-label, .ui-popup-select-label, .clients-filter-label, .filter-label, .accounts-filter-date > span) { display: none !important; }
+.shell-main :is(.clients-filters, .accounts-compact-filters, .all-transaction-filters, .report-filters, .branch-list-filters) :is(.accounts-filter-label, .ui-popup-select-label, .clients-filter-label, .filter-label, .accounts-filter-date > span:not(.ui-date-picker)) { display: none !important; }
 .shell-main :is(.clients-filters, .accounts-compact-filters, .all-transaction-filters, .report-filters, .branch-list-filters) .clients-search-field {
   display: flex !important;
   align-items: center !important;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import './clients-preview.css';
 import { apiGet, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
@@ -41,6 +41,7 @@ const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID'
 
 export default function ClientsPreview() {
   const [clients, setClients] = useState<Client[]>([]);
+  const [groupNames, setGroupNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -60,31 +61,43 @@ export default function ClientsPreview() {
       .some((value) => value?.toLocaleLowerCase().includes(query));
     return matchesSearch && (!type || client.clientType === type) && (!status || client.status === status);
   });
-  const { visibleRows, pagination, setPage } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
+  const { visibleRows, pagination, setPage, page, pageSize } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
   const types = [...new Set(clients.map((client) => client.clientType))].sort();
   const statuses = [...new Set(clients.map((client) => client.status))].sort();
 
 
+  const loadClients = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data = await apiGet<unknown>('/api/clients', signal);
+      if (signal?.aborted) return;
+      if (!Array.isArray(data)) throw new Error('Unexpected clients response');
+      setClients(data);
+      setLoading(false);
+      apiGet<Array<{ id?: string; name?: string }>>('/api/groups', signal)
+        .then((groups) => {
+          if (signal?.aborted || !Array.isArray(groups)) return;
+          const lookup: Record<string, string> = {};
+          for (const g of groups) {
+            if (g.id && g.name) lookup[g.id] = g.name;
+          }
+          setGroupNames(lookup);
+        })
+        .catch(() => {});
+    } catch (error) {
+      if (signal?.aborted) return;
+      const status = isApiError(error) ? error.status : null;
+      setError(status === 401 ? 'Sign in to view clients.'
+        : status === 403 ? 'You do not have access to clients.'
+        : 'Could not load clients.');
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
-    (async () => {
-      try {
-        const data = await apiGet<unknown>('/api/clients', controller.signal);
-        if (controller.signal.aborted) return;
-        if (!Array.isArray(data)) throw new Error('Unexpected clients response');
-        setClients(data);
-        setLoading(false);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        const status = isApiError(error) ? error.status : null;
-        setError(status === 401 ? 'Sign in to view clients.'
-          : status === 403 ? 'You do not have access to clients.'
-          : 'Could not load clients.');
-        setLoading(false);
-      }
-    })();
+    void loadClients(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadClients]);
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {
@@ -95,7 +108,7 @@ export default function ClientsPreview() {
   }
 
   const colVisible = (name: string) => visibleColumns.has(name);
-  const visibleColumnCount = ALL_COLUMNS.filter(colVisible).length + 2;
+  const visibleColumnCount = ALL_COLUMNS.filter(colVisible).length + 3;
 
   return (
     <>
@@ -169,7 +182,8 @@ export default function ClientsPreview() {
           <table className="data-grid">
               <thead>
                 <tr>
-                  <th scope="col" className="clients-select-heading"><input type="checkbox" aria-label="Select all visible clients" checked={visibleRows.length > 0 && visibleRows.every((row) => selectedClients.has(row.id))} onChange={(event) => setSelectedClients((current) => { const next = new Set(current); visibleRows.forEach((row) => event.target.checked ? next.add(row.id) : next.delete(row.id)); return next; })} /></th>
+                  <th scope="col">S/N</th>
+                  <th scope="col" className="clients-select-heading"><input type="checkbox" aria-label="Select all visible clients" checked={visibleRows.length > 0 && visibleRows.every((row) => selectedClients.has(row.id))} onChange={(event) => setSelectedClients((current) => { const next = new Set(current); for (const row of visibleRows) { if (event.target.checked) next.add(row.id); else next.delete(row.id); } return next; })} /></th>
                   {colVisible('Member ID') && <th scope="col">Member ID</th>}
                   {colVisible('Full name') && <th scope="col">Full name</th>}
                   {colVisible('Reference number') && <th scope="col">Reference number</th>}
@@ -192,13 +206,14 @@ export default function ClientsPreview() {
                     </td>
                   </tr>
                 )}
-                {visibleRows.map((c) => {
+                {visibleRows.map((c, index) => {
                   const actions: RowAction[] = [
                     { ariaLabel: `View ${c.fullName}`, label: 'View', onSelect: () => setDetailClientId(c.id) },
                     { ariaLabel: `Edit ${c.fullName}`, label: 'Edit', onSelect: () => setEditingClientId(c.id) },
                   ];
                   return (
                     <tr key={c.id} className="client-row-clickable" onClick={() => setDetailClientId(c.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailClientId(c.id); } }}>
+                      <td>{(page - 1) * pageSize + index + 1}</td>
                       <td className="clients-select-cell"><input type="checkbox" aria-label={`Select ${c.fullName}`} checked={selectedClients.has(c.id)} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelectedClients((current) => { const next = new Set(current); if (event.target.checked) next.add(c.id); else next.delete(c.id); return next; })} /></td>
                       {colVisible('Member ID') && <td>{c.memberNo || 'N/A'}</td>}
                       {colVisible('Full name') && <td>{c.fullName}</td>}
@@ -210,7 +225,7 @@ export default function ClientsPreview() {
                       {colVisible('Status') && <td className="status-cell"><span className={`status-pill is-${String(c.status).toLowerCase()}`}>{formatEnum(c.status)}</span></td>}
                       {colVisible('KYC status') && <td className="status-cell"><span className={`status-pill is-${String(c.kycStatus ?? '').toLowerCase()}`}>{formatEnum(c.kycStatus)}</span></td>}
                       {colVisible('Date of joining') && <td>{c.joinedAt ? formatDate(c.joinedAt) : 'N/A'}</td>}
-                      {colVisible('Group name') && <td>{c.groupId ? (clients.find((g) => g.id === c.groupId)?.fullName ?? c.groupId) : 'N/A'}</td>}
+                      {colVisible('Group name') && <td>{c.groupId ? (groupNames[c.groupId] ?? clients.find((g) => g.id === c.groupId)?.fullName ?? 'Unassigned') : 'N/A'}</td>}
                       <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><RowActionsMenu ariaLabel={`Actions for ${c.fullName}`} items={actions} orientation="vertical" triggerClassName="client-row-actions-trigger" /></td>
                     </tr>
                   );
@@ -222,7 +237,7 @@ export default function ClientsPreview() {
         </div>
       </section>
       {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
-      {editingClientId && <ClientEditDialog clientId={editingClientId} onClose={() => { setEditingClientId(null); window.location.reload(); }} />}
+      {editingClientId && <ClientEditDialog clientId={editingClientId} onSaved={() => { void loadClients(); }} onClose={() => setEditingClientId(null)} />}
       {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
       {detailClientId && <ClientDetailDialog clientId={detailClientId} onClose={() => setDetailClientId(null)} />}
     </>

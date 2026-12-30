@@ -473,15 +473,6 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const profile = normalizeProfile(parseProfile(client?.profileJson ?? null));
   const nextOfKin = nextOfKinProfile(parseProfile(client?.profileJson ?? null));
 
-  function updateDetailTabScroll() {
-    const tabsElement = detailTabsRef.current?.querySelector<HTMLDivElement>('.client-detail-tabs');
-    if (!tabsElement) return;
-    setTabScrollState({
-      back: tabsElement.scrollLeft > 2,
-      forward: tabsElement.scrollLeft + tabsElement.clientWidth < tabsElement.scrollWidth - 2,
-    });
-  }
-
   function scrollDetailTabs(direction: -1 | 1) {
     detailTabsRef.current?.querySelector<HTMLDivElement>('.client-detail-tabs')?.scrollBy({ left: direction * 260, behavior: 'smooth' });
   }
@@ -496,13 +487,20 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     const wrapper = detailTabsRef.current;
     const element = wrapper?.querySelector<HTMLDivElement>('.client-detail-tabs');
     if (!element) return;
-    updateDetailTabScroll();
-    const resizeObserver = new ResizeObserver(updateDetailTabScroll);
+    const syncScroll = () => {
+      setTabScrollState({
+        back: element.scrollLeft > 2,
+        forward: element.scrollLeft + element.clientWidth < element.scrollWidth - 2,
+      });
+    };
+    void client;
+    syncScroll();
+    const resizeObserver = new ResizeObserver(syncScroll);
     resizeObserver.observe(element);
-    element.addEventListener('scroll', updateDetailTabScroll, { passive: true });
+    element.addEventListener('scroll', syncScroll, { passive: true });
     return () => {
       resizeObserver.disconnect();
-      element.removeEventListener('scroll', updateDetailTabScroll);
+      element.removeEventListener('scroll', syncScroll);
     };
   }, [client]);
 
@@ -982,7 +980,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
               <button type="button" className="client-detail-tabs-scroll" aria-label="Scroll tabs right" disabled={!tabScrollState.forward} onClick={() => scrollDetailTabs(1)}><ChevronRight size={18} /></button>
             </div>
             {actionMessage && <p className="client-detail-action-message" role="status">{actionMessage}</p>}
-            <div className="client-detail-content" id="client-detail-panel" role="tabpanel" aria-labelledby={`client-detail-tab-${activeTab}`} tabIndex={0}>
+            <div className="client-detail-content" id="client-detail-panel" role="tabpanel" aria-labelledby={`client-detail-tab-${activeTab}`}>
               {activeTab === 0 && (
                 <div className="client-detail-summary client-detail-summary-fields">
                   <div className="client-profile-overview-grid">

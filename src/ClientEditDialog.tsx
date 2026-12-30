@@ -11,7 +11,7 @@ type ClientDetail = {
   profileJson: string;
 };
 
-export default function ClientEditDialog({ clientId, onClose }: { clientId: string; onClose: () => void }) {
+export default function ClientEditDialog({ clientId, onClose, onSaved }: { clientId: string; onClose: () => void; onSaved?: () => void }) {
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -38,6 +38,7 @@ export default function ClientEditDialog({ clientId, onClose }: { clientId: stri
       profile.phone = phone;
       profile.email = email;
       await apiSend('PUT', `/api/clients/${clientId}/profile`, JSON.stringify(profile));
+      onSaved?.();
       onClose();
     } catch (cause) {
       setError(isApiError(cause) ? cause.message : 'Could not save changes.');

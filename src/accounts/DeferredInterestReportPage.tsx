@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function DeferredInterestReportPage() {
-  return <ReportPage title="Deferred Interest Report" dataEndpoint="/api/reports/deferred-interest" filterOptionsEndpoint="/api/reports/deferred-interest/options" resultMessage="No Deferred Interest Report data found." filters={[
+  return <ReportPage title="Deferred Interest Report" dataEndpoint="/api/reports/deferred-interest" filterOptionsEndpoint="/api/reports/deferred-interest/options" resultMessage="No deferred interest entries found." filters={[
     "Date range",
     "Start date",
     "End date",

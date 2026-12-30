@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiSend, isApiError } from '../api/client';
+import { formatMoney } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -112,27 +114,18 @@ export default function AccrualSettingsPage() {
     if (!ok) return;
     setSaving(true);
     try {
-      const res = await fetch('/api/accounting/interest-accrual/settings', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          debitLedgerId: debitLedgerId || null,
-          systemActorUserId: systemActorUserId || null,
-          currency,
-          enabled,
-          effectiveFrom: effectiveFrom || null,
-        }),
+      const s = await apiSend<AccrualSettings>('PUT', '/api/accounting/interest-accrual/settings', {
+        debitLedgerId: debitLedgerId || null,
+        systemActorUserId: systemActorUserId || null,
+        currency,
+        enabled,
+        effectiveFrom: effectiveFrom || null,
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        show(body?.error ?? 'Could not save accrual settings.', 'error');
-        return;
-      }
-      const s: AccrualSettings = await res.json();
       setSettings(s);
       show('Accrual settings saved.', 'success');
       await load();
+    } catch (e) {
+      show(isApiError(e) ? e.message : 'Could not save accrual settings.', 'error');
     } finally {
       setSaving(false);
     }
@@ -144,12 +137,15 @@ export default function AccrualSettingsPage() {
     setRunning(true);
     setRunResult(null);
     try {
-      const res = await fetch(`/api/accounting/interest-accrual/run?asOfDate=${runDate}`, { method: 'POST', credentials: 'include' });
-      const body = await res.json();
-      if (!res.ok) { show(body?.error ?? 'Accrual run failed.', 'error'); return; }
-      setRunResult(body as RunResult);
-      show(`Accrual run ${body.status}: ${body.loansAccrued} loans, ${body.accruedMinorUnits} .`, body.status === 'Completed' ? 'success' : 'error');
+      const body = await apiSend<RunResult>('POST', `/api/accounting/interest-accrual/run?asOfDate=${encodeURIComponent(runDate)}`);
+      setRunResult(body);
+      const formattedAccrued = Number.isSafeInteger(body.accruedMinorUnits)
+        ? formatMoney(String(body.accruedMinorUnits), { currency: currency || 'TZS', scale: 2 })
+        : String(body.accruedMinorUnits);
+      show(`Accrual run ${body.status}: ${body.loansAccrued} loans, ${formattedAccrued}.`, body.status === 'Completed' ? 'success' : 'error');
       await load();
+    } catch (e) {
+      show(isApiError(e) ? e.message : 'Accrual run failed.', 'error');
     } finally {
       setRunning(false);
     }
@@ -204,7 +200,7 @@ export default function AccrualSettingsPage() {
         <h3>Run history</h3>
         {history.length === 0 ? <EmptyState title="No runs yet." /> : (
           <table>
-            <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th></th><th>Source</th></tr></thead>
+            <thead><tr><th>Date</th><th>Status</th><th>Processed</th><th>Accrued</th><th>Skipped</th><th>Failed</th><th>Amount (TZS)</th><th>Source</th></tr></thead>
             <tbody>
               {history.map(h => (
                 <tr key={h.id}>
@@ -214,7 +210,7 @@ export default function AccrualSettingsPage() {
                   <td>{h.loansAccrued}</td>
                   <td>{h.loansSkipped}</td>
                   <td>{h.loansFailed}</td>
-                  <td>{h.accruedMinorUnits}</td>
+                  <td>{Number.isSafeInteger(h.accruedMinorUnits) ? formatMoney(String(h.accruedMinorUnits), { currency: currency || 'TZS', scale: 2 }) : '—'}</td>
                   <td>{h.triggerSource}</td>
                 </tr>
               ))}

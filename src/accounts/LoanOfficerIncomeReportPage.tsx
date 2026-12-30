@@ -25,7 +25,7 @@ export default function LoanOfficerIncomeReportPage() {
     'Total Income': 'totalIncomeMinorUnits',
     'Loan Count': 'loanCount',
   }}
-  filterFields={{ 'Region': 'region', 'Branch': 'branchId' }}
+  filterFields={{ 'Loan Officer': 'loanOfficerId', 'Product Name': 'productId', 'Branch': 'branchId', 'Region': 'region' }}
   />;
 }
 

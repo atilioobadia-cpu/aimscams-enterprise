@@ -1,0 +1,173 @@
+/* Responsive carded form layout shared by account management pages. */
+.account-form-page .account-form-card {
+  max-width: 720px;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+.account-form-page .account-form-card-wide {
+  max-width: 960px;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+.account-form-page .account-form-card h3,
+.account-form-page .account-form-card-wide h3 {
+  margin: 0 0 0.75rem;
+}
+
+.account-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+}
+
+.account-form-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.account-form-field-full {
+  grid-column: 1 / -1;
+}
+
+.account-form-field :is(input, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--control-radius);
+  background: var(--color-input);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.account-form-field textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 84px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--control-radius);
+  background: var(--color-input);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.account-form-field .ui-searchable-select-control {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding-right: 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--control-radius);
+  background: var(--color-input);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.account-form-field .ui-searchable-select-control input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.account-form-field :is(input, select, textarea):focus-visible,
+.account-form-field .ui-searchable-select-control:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.account-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.account-form-submit {
+  min-width: 112px;
+  height: var(--control-height);
+  padding: 0 14px;
+}
+
+.account-form-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.account-form-table-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.account-form-table-wrap > table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+}
+
+.account-form-table-wrap th,
+.account-form-table-wrap td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .account-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .account-form-field-full {
+    grid-column: 1;
+  }
+
+  .account-form-actions {
+    justify-content: stretch;
+  }
+
+  .account-form-submit {
+    width: 100%;
+  }
+}

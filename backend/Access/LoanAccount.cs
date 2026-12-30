@@ -148,6 +148,12 @@ public sealed class LoanAccountCharge
     public decimal Value { get; set; }
     public decimal AmountPaid { get; set; }
     public Guid? IncomeLedgerId { get; set; }
+    public Guid? PaymentTransactionId { get; set; }
+    public Guid? ReversalTransactionId { get; set; }
+    public Guid? WaiverMakerUserId { get; set; }
+    public Guid? WaiverCheckerUserId { get; set; }
+    public string? WaiverReason { get; set; }
+    public DateTimeOffset? WaiverRequestedAt { get; set; }
     public DateOnly? DueDate { get; set; }
     public string Status { get; set; } = "ASSESSED";
 }
@@ -164,7 +170,8 @@ public enum LoanChargeStatus
 public sealed record LoanStatusTransitionRequest(string Status);
 
 public sealed record LoanChargeWaiveRequest(string Reason);
-public sealed record LoanChargePayRequest(decimal Amount);
+public sealed record LoanChargeWaiverReviewRequest(bool Approve, string? Reason);
+public sealed record LoanChargePayRequest(string? IdempotencyKey = null);
 
 public sealed record GuarantorAmendRequest(long AmountMinorUnits);
 

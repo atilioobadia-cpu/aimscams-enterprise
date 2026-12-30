@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
+using Aimscams.Enterprise.Api.Messaging;
 using Aimscams.Enterprise.Api.Settings;
 
 namespace Aimscams.Enterprise.Api.Tests;
@@ -27,9 +28,17 @@ public class UserManagementEndpointTests
                 services.RemoveAll<DbContextOptions<EnterpriseDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<EnterpriseDbContext>>();
                 services.AddDbContext<EnterpriseDbContext>(options => options.UseInMemoryDatabase(database));
+                services.RemoveAll<IEmailSender>();
+                services.AddSingleton<IEmailSender, NoOpEmailSender>();
                 services.AddTransient<IStartupFilter, SyntheticIdentityFilter>();
             });
         });
+
+    private sealed class NoOpEmailSender : IEmailSender
+    {
+        public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken, string? htmlBody = null) =>
+            Task.CompletedTask;
+    }
 
     private sealed class SyntheticIdentityFilter : IStartupFilter
     {

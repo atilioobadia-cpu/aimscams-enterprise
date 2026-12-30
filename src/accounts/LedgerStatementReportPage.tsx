@@ -66,9 +66,20 @@ function formatPostingDate(value: string): string {
   return formatDate(value.slice(0, 10));
 }
 
-export default function LedgerStatementReportPage() {
+type GroupOption = {
+  id: string;
+  code: string;
+  name: string;
+};
+
+type LedgerStatementReportPageProps = {
+  mode?: 'ledger' | 'group';
+};
+
+export default function LedgerStatementReportPage({ mode = 'ledger' }: LedgerStatementReportPageProps) {
   const location = useLocation();
   const [ledgers, setLedgers] = useState<LedgerOption[]>([]);
+  const [accountGroups, setAccountGroups] = useState<GroupOption[]>([]);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [postingDate, setPostingDate] = useState('');
@@ -76,7 +87,11 @@ export default function LedgerStatementReportPage() {
   const [asOfDate, setAsOfDate] = useState('');
   const [ledgerId, setLedgerId] = useState('');
   const [entryType, setEntryType] = useState('');
-  const groupCode = new URLSearchParams(location.search).get('groupCode') ?? '';
+  const queryGroupCode = new URLSearchParams(location.search).get('groupCode') ?? '';
+  const [selectedGroupCode, setSelectedGroupCode] = useState(queryGroupCode);
+  const isGroupMode = mode === 'group' || Boolean(queryGroupCode);
+  const groupCode = selectedGroupCode || queryGroupCode;
+  const pageTitle = isGroupMode ? 'Group Ledger Statement' : 'Ledger Statement';
   const [applied, setApplied] = useState<AppliedFilters>({ from: '', to: '', postingDate: '', ledgerId: '', entryType: '', asOf: '' });
   const [statement, setStatement] = useState<LedgerStatementView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,8 +106,13 @@ export default function LedgerStatementReportPage() {
     apiGet<LedgerOption[]>('/api/accounting/ledgers', controller.signal)
       .then((payload) => setLedgers(Array.isArray(payload) ? payload : []))
       .catch(() => { if (!controller.signal.aborted) setLedgers([]); });
+    if (mode === 'group') {
+      apiGet<GroupOption[]>('/api/accounting/groups', controller.signal)
+        .then((payload) => setAccountGroups(Array.isArray(payload) ? payload : []))
+        .catch(() => { if (!controller.signal.aborted) setAccountGroups([]); });
+    }
     return () => controller.abort();
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -114,6 +134,7 @@ export default function LedgerStatementReportPage() {
     setEntryType(next.entryType);
     setAsOfDate(next.asOf);
     setBooksAsOf(books);
+    setSelectedGroupCode(params.get('groupCode') ?? '');
     setApplied(next);
   }, [location.search, ledgers]);
 
@@ -170,6 +191,7 @@ export default function LedgerStatementReportPage() {
   const { pagination, visibleRows } = usePagedRows(entries, 'Ledger Statement', 'entries');
   const closingMinorUnits = statement?.closingBalanceMinorUnits ?? (entries.length > 0 ? entries[entries.length - 1].balanceMinorUnits : openingMinorUnits);
   const ledgerOptions = [{ value: '', label: 'All ledgers' }, ...ledgers.map((ledger) => ({ value: ledger.id, label: `${ledger.code} ${ledger.name}` }))];
+  const groupOptions = [{ value: '', label: 'All account groups' }, ...accountGroups.map((group) => ({ value: group.code, label: `${group.code} ${group.name}` }))];
   const entryTypeOptions = [
     { value: '', label: 'All entry types' },
     ...(statement?.entryTypes ?? []).map((value) => ({ value, label: value.replaceAll('_', ' ') })),
@@ -187,6 +209,7 @@ export default function LedgerStatementReportPage() {
     setAsOfDate('');
     setLedgerId('');
     setEntryType('');
+    if (mode === 'group') setSelectedGroupCode('');
     setApplied({ from: '', to: '', postingDate: '', ledgerId: '', entryType: '', asOf: '' });
   }
 
@@ -247,12 +270,12 @@ export default function LedgerStatementReportPage() {
   return (
     <>
       <div className="shell-heading report-actions-heading ledger-statement-page-header">
-        <div className="ledger-statement-page-heading"><h1>{groupCode ? 'Group Ledger Statement' : 'Ledger Statement'}</h1></div>
+        <div className="ledger-statement-page-heading"><h1>{pageTitle}</h1></div>
         <div className="panel-actions report-panel-actions">
           <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || entries.length === 0}>Download</ActionButton>
         </div>
       </div>
-      <section className="shell-panel" aria-label="Ledger Statement">
+      <section className="shell-panel" aria-label={pageTitle}>
         <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
           <span className="accounts-filter-date"><span>Date range</span></span>
           <label className="accounts-filter-date" htmlFor="ls-from"><span>From</span><DatePicker id="ls-from" value={fromDate} onChange={setFromDate} disabled={booksAsOf} /></label>
@@ -260,6 +283,9 @@ export default function LedgerStatementReportPage() {
           <label className="accounts-filter-date" htmlFor="ls-posting"><span>Posting date</span><DatePicker id="ls-posting" value={postingDate} onChange={setPostingDate} disabled={booksAsOf} /></label>
           <label className="report-books-toggle"><input type="checkbox" checked={booksAsOf} onChange={(event) => setBooksAsOf(event.target.checked)} />Books (As of)</label>
           <label className="accounts-filter-date" htmlFor="ls-as-of"><span>As of</span><DatePicker id="ls-as-of" value={asOfDate} onChange={setAsOfDate} disabled={!booksAsOf} /></label>
+          {mode === 'group' && (
+            <PopupSelect ariaLabel="Account group filter" label="Account group" value={selectedGroupCode} options={groupOptions} onChange={setSelectedGroupCode} floatingMenu />
+          )}
           <PopupSelect ariaLabel="Ledger account filter" label="Ledger account" value={ledgerId} options={ledgerOptions} onChange={setLedgerId} floatingMenu />
           <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryType} options={entryTypeOptions} onChange={setEntryType} floatingMenu disabled={loading} />
           <div className="accounts-filter-actions">
@@ -303,8 +329,8 @@ export default function LedgerStatementReportPage() {
                         <td className="report-entry-number-column"><button type="button" className="report-entry-link" onClick={() => void openEntry(entry)}>{entry.entryNumber}</button></td>
                         <td>
                           <div className="report-ledger-lines">
-                            {entry.lines.map((line, index) => (
-                              <div key={`${entry.key}-${index}`} className="report-ledger-line">
+                            {entry.lines.map((line) => (
+                              <div key={`${entry.key}-${line.ledgerCode}-${line.debitMinorUnits}-${line.creditMinorUnits}`} className="report-ledger-line">
                                 {line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} [{line.ledgerCode}] {line.ledgerName} ({line.debitMinorUnits > 0 ? 'Dr' : 'Cr'} {amountText(line.debitMinorUnits > 0 ? line.debitMinorUnits : line.creditMinorUnits)})
                               </div>
                             ))}
@@ -349,7 +375,7 @@ export default function LedgerStatementReportPage() {
                   <th scope="col" className="report-number-column">Debit Amount (TSh)</th>
                   <th scope="col" className="report-number-column">Credit Amount (TSh)</th>
                 </tr></thead>
-                <tbody>{selectedEntry.lines.map((line, index) => <tr key={index}>
+                <tbody>{selectedEntry.lines.map((line) => <tr key={`${line.ledgerCode}-${line.debitMinorUnits}-${line.creditMinorUnits}`}>
                   <td>{line.debitMinorUnits > 0 ? 'Dr' : 'Cr'}</td>
                   <td>{line.ledgerCode}</td>
                   <td>{line.ledgerName}</td>

@@ -1,6 +1,5 @@
 import * as React from "react"
 import { OTPInput, OTPInputContext } from "input-otp"
-import { Minus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -57,12 +56,10 @@ const InputOTPSlot = React.forwardRef<
 InputOTPSlot.displayName = "InputOTPSlot"
 
 const InputOTPSeparator = React.forwardRef<
-  React.ElementRef<"div">,
-  React.ComponentPropsWithoutRef<"div">
->(({ ...props }, ref) => (
-  <div ref={ref} role="separator" {...props}>
-    <Minus />
-  </div>
+  React.ElementRef<"hr">,
+  React.ComponentPropsWithoutRef<"hr">
+>(({ className, ...props }, ref) => (
+  <hr ref={ref} className={cn("border-0 inline-flex items-center", className)} {...props} />
 ))
 InputOTPSeparator.displayName = "InputOTPSeparator"
 

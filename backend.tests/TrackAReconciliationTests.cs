@@ -73,7 +73,7 @@ public class TrackAReconciliationTests
     {
         var db = Guid.NewGuid().ToString();
         await using var app = CreateApp(db);
-        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view", "settings.accounting.edit" });
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
@@ -97,7 +97,7 @@ public class TrackAReconciliationTests
     {
         var db = Guid.NewGuid().ToString();
         await using var app = CreateApp(db);
-        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view", "settings.accounting.edit" });
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 
@@ -116,7 +116,7 @@ public class TrackAReconciliationTests
     {
         var db = Guid.NewGuid().ToString();
         await using var app = CreateApp(db);
-        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view", "settings.accounting.edit" });
         using (var scope = app.Services.CreateScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<EnterpriseDbContext>();
@@ -137,6 +137,26 @@ public class TrackAReconciliationTests
         var response = await client.PostAsync("/api/accounting/bank-reconciliation/auto-match", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task BankReconciliation_Writes_DenyReadOnlyAccountingViewer()
+    {
+        var db = Guid.NewGuid().ToString();
+        await using var app = CreateApp(db);
+        var (userId, _, _, cashBankAccountId, _) = await SeedAsync(app, new[] { "accounting.view" });
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
+
+        var importPayload = new List<BankStatementLineInput>
+        {
+            new BankStatementLineInput(DateOnly.FromDateTime(DateTime.UtcNow), DateOnly.FromDateTime(DateTime.UtcNow), "REF1", "Deposit", 1000)
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/accounting/bank-reconciliation/import?cashBankAccountId={cashBankAccountId}", importPayload)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/api/accounting/bank-reconciliation/auto-match", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/api/accounting/bank-reconciliation/match?statementLineId={Guid.NewGuid()}&journalLineId={Guid.NewGuid()}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/api/accounting/bank-reconciliation/unmatch?matchId={Guid.NewGuid()}", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/api/accounting/bank-reconciliation/exception?statementLineId={Guid.NewGuid()}&reason=test", null)).StatusCode);
     }
 
     [Fact]
@@ -273,7 +293,7 @@ public class TrackAReconciliationTests
     {
         var db = Guid.NewGuid().ToString();
         await using var app = CreateApp(db);
-        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view" });
+        var (userId, institution, branch, cashBankAccountId, ledgerId) = await SeedAsync(app, new[] { "accounting.view", "settings.accounting.edit" });
         using var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         client.DefaultRequestHeaders.Add("X-Test-User", userId.ToString());
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, isApiError } from '../api/client';
+import { formatDateTime, formatMoney } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
+import { usePagedRows } from '../ui/Pagination';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -17,10 +20,12 @@ export default function OverpaymentManagementPage() {
   const [records, setRecords] = useState<Overpayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [ledgersWarning, setLedgersWarning] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [cashLedgers, setCashLedgers] = useState<PostingOption[]>([]);
   const [cashLedgerId, setCashLedgerId] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
+  const { visibleRows, pagination, page, pageSize } = usePagedRows(records, 'Overpayments', 'overpayments');
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -28,24 +33,31 @@ export default function OverpaymentManagementPage() {
     controllerRef.current = c;
     setLoading(true);
     setError(null);
+    setLedgersWarning(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/transactions/overpayments/pending', { credentials: 'include', signal: c.signal });
-      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
-      if (!res.ok) { setError('Could not load overpayments.'); setLoading(false); return; }
-      const data = await res.json();
-      setRecords(Array.isArray(data) ? data : (data.items ?? []));
-      const optionsResponse = await fetch('/api/transactions/posting-options', { credentials: 'include', signal: c.signal });
-      if (!optionsResponse.ok) throw new Error('Approved refund ledgers could not be loaded.');
-      const options = await optionsResponse.json();
-      const choices = Array.isArray(options?.ledgers)
-        ? options.ledgers.filter((ledger: PostingOption) => ledger.groupType === 'Asset' && ledger.code.startsWith('10'))
-        : [];
-      setCashLedgers(choices);
-      setCashLedgerId((current) => choices.some((ledger: PostingOption) => ledger.id === current) ? current : '');
+      const data = await apiGet<Overpayment[] | { items?: Overpayment[] }>('/api/transactions/overpayments/pending', c.signal);
+      setRecords(Array.isArray(data) ? data : (data?.items ?? []));
+      try {
+        const options = await apiGet<{ ledgers?: PostingOption[] }>('/api/transactions/posting-options', c.signal);
+        const choices = Array.isArray(options?.ledgers)
+          ? options.ledgers.filter((ledger: PostingOption) => ledger.groupType === 'Asset' && ledger.code.startsWith('10'))
+          : [];
+        setCashLedgers(choices);
+        setCashLedgerId((current) => choices.some((ledger: PostingOption) => ledger.id === current) ? current : '');
+      } catch (ledgerError) {
+        if (!c.signal.aborted) {
+          setCashLedgers([]);
+          setLedgersWarning(isApiError(ledgerError) && ledgerError.status === 403
+            ? 'Refund ledger options require transaction creation permission.'
+            : 'Approved refund ledgers could not be loaded.');
+        }
+      }
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') setError('Could not load overpayments.');
-    } finally { setLoading(false); }
+      if (c.signal.aborted) return;
+      if (isApiError(e) && e.status === 403) { setForbidden(true); return; }
+      setError('Could not load overpayments.');
+    } finally { if (!c.signal.aborted) setLoading(false); }
   }, []);
 
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
@@ -55,18 +67,15 @@ export default function OverpaymentManagementPage() {
       show('Select an approved cash or bank ledger first.', 'error');
       return;
     }
-    const ok = await notify.confirm({ title: 'Submit overpayment refund?', message: 'Overpayment ' + id + ' will require independent checker approval.', destructive: false });
+    const ok = await notify.confirm({ title: 'Submit overpayment refund?', message: `Overpayment ${id} will require independent checker approval.`, destructive: false });
     if (!ok) return;
     try {
-      const res = await fetch('/api/transactions/overpayments/' + id + '/resolve', {
-        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resolution, cashLedgerId }),
-      });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }
-      const body = await res.json().catch(() => ({}));
+      const body = await apiSend<{ message?: string }>('POST', `/api/transactions/overpayments/${encodeURIComponent(id)}/resolve`, { resolution, cashLedgerId });
       show(body?.message ?? 'Refund submitted for independent checker approval.', 'success');
       await load();
-    } catch { show('Failed.', 'error'); }
+    } catch (e) {
+      show(isApiError(e) ? e.message : 'Failed.', 'error');
+    }
   };
 
   if (loading) return <LoadingState />;
@@ -76,20 +85,33 @@ export default function OverpaymentManagementPage() {
   return (
     <div className="page">
       <PageHeader title="Overpayment management" />
+      {ledgersWarning && <p role="status">{ledgersWarning}</p>}
       {records.length > 0 && (
         <label htmlFor="overpayment-ledger">Refund cash or bank ledger
           <SearchableSelect id="overpayment-ledger" aria-label="Refund cash or bank ledger" value={cashLedgerId} placeholder="Select an approved ledger" options={cashLedgers.map((ledger) => ({ value: ledger.id, label: `${ledger.code} - ${ledger.name}` }))} onChange={setCashLedgerId} />
         </label>
       )}
-      {records.length === 0 ? <p>No pending overpayments.</p> : (
-        <table>
-          <thead><tr><th>Loan</th><th>Amount</th><th>Currency</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
-          <tbody>{records.map(r => (
-            <tr key={r.id}><td>{r.loanAccountId}</td><td>{(r.amountMinorUnits / 100).toFixed(2)}</td><td>{r.currency}</td><td>{r.status === 'RefundPending' ? 'Refund pending checker approval' : r.status}</td><td>{r.createdAt}</td>
-              <td>{r.status === 'Pending' ? <button type="button" onClick={() => resolve(r.id, 'Refund')}>Submit refund</button> : 'Awaiting approval'}</td></tr>
-          ))}</tbody>
+      <div className="loan-applications-table-wrap">
+        <table className="loan-applications-table">
+          <thead><tr><th scope="col">S/N</th><th scope="col">Loan</th><th scope="col">Amount</th><th scope="col">Currency</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            {visibleRows.length === 0 ? (
+              <tr><td colSpan={7} style={{ textAlign: 'center' }}>No pending overpayments.</td></tr>
+            ) : visibleRows.map((r, index) => (
+              <tr key={r.id}>
+                <td>{(page - 1) * pageSize + index + 1}</td>
+                <td>{r.loanAccountId}</td>
+                <td>{Number.isSafeInteger(r.amountMinorUnits) ? formatMoney(String(r.amountMinorUnits), { currency: r.currency || 'TZS', scale: 2 }) : '—'}</td>
+                <td>{r.currency}</td>
+                <td>{r.status === 'RefundPending' ? 'Refund pending checker approval' : r.status}</td>
+                <td>{formatDateTime(r.createdAt)}</td>
+                <td>{r.status === 'Pending' ? <button type="button" onClick={() => resolve(r.id, 'Refund')}>Submit refund</button> : 'Awaiting approval'}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
-      )}
+      </div>
+      {pagination}
     </div>
   );
 }

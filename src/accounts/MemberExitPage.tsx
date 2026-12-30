@@ -5,6 +5,7 @@ import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
+import './account-forms.css';
 
 type Client = { id: string; fullName: string; referenceNo: string; status: string; memberNo: string };
 
@@ -72,21 +73,25 @@ export default function MemberExitPage() {
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
-    <div className="page">
+    <div className="page account-form-page">
       <PageHeader title="Member exit and suspension" />
-      <div className="card" style={{ padding: '1rem', maxWidth: 640 }}>
-        <label htmlFor="member-exit-member">Member
-          <SearchableSelect id="member-exit-member" aria-label="Member" value={selected} placeholder="Select member..." options={clients.map(c => ({ value: c.id, label: `${c.memberNo} - ${c.fullName} (${c.status})` }))} onChange={setSelected} />
-        </label>
-        <label>Action
-          <select value={action} onChange={e => setAction(e.target.value as 'exit' | 'suspend' | 'reactivate')}>
-            <option value="suspend">Suspend</option>
-            <option value="exit">Exit</option>
-            <option value="reactivate">Reactivate</option>
-          </select>
-        </label>
-        {action !== 'reactivate' && <label>Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>}
-        <button type="button" onClick={submit} disabled={submitting}>{submitting ? 'Processing...' : 'Submit'}</button>
+      <div className="card account-form-card">
+        <div className="account-form-grid">
+          <label className="account-form-field account-form-field-full" htmlFor="member-exit-member">Member
+            <SearchableSelect id="member-exit-member" aria-label="Member" value={selected} placeholder="Select member..." options={clients.map(c => ({ value: c.id, label: `${c.memberNo} - ${c.fullName} (${c.status})` }))} onChange={setSelected} />
+          </label>
+          <label className="account-form-field">Action
+            <select value={action} onChange={e => setAction(e.target.value as 'exit' | 'suspend' | 'reactivate')}>
+              <option value="suspend">Suspend</option>
+              <option value="exit">Exit</option>
+              <option value="reactivate">Reactivate</option>
+            </select>
+          </label>
+          {action !== 'reactivate' && <label className="account-form-field account-form-field-full">Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>}
+          <div className="account-form-actions account-form-field-full">
+            <button type="button" className="account-form-submit" onClick={submit} disabled={submitting}>{submitting ? 'Processing...' : 'Submit'}</button>
+          </div>
+        </div>
       </div>
     </div>
   );

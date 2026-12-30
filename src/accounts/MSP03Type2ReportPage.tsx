@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
+import './reports.css';
 
 type Msp03Type2Line = {
   sector: string;
@@ -28,7 +29,7 @@ export default function Msp03Type2ReportPage() {
   const [error, setError] = useState<Error | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
-  const fetchData = async (date: string) => {
+  const fetchData = useCallback(async (date: string) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -42,11 +43,11 @@ export default function Msp03Type2ReportPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData('');
-  }, []);
+  }, [fetchData]);
 
   const handleSubmit = () => {
     fetchData(asOfDate);
@@ -65,20 +66,21 @@ export default function Msp03Type2ReportPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => fetchData(asOfDate)} />;
 
   return (
-    <div className="loan-applications-page">
+    <div className="loan-applications-page msp-report-page">
       <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
         <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP03 Type2 Report</h1>
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
-      <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+      <div className="report-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
+        <div className="accounts-filter-date">
           <span>End Date</span>
           <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
-      <div className="table-scroll loan-applications-table-wrap">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table region must be keyboard reachable */}
+      <section className="table-scroll loan-applications-table-wrap" tabIndex={0} aria-label="MSP03 Type2 Report table">
         <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={10}>NAME OF INSTITUTION : MFSL MFI</td></tr>
@@ -103,14 +105,14 @@ export default function Msp03Type2ReportPage() {
             {loading ? (
               <tr><td colSpan={10}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
-              <tr><td colSpan={10} style={{ textAlign: 'center', padding: '16px' }}>No MSP03 Type2 Report data found.</td></tr>
+              <tr><td colSpan={10} style={{ textAlign: 'center', padding: '16px' }}>No MSP03 Type2 entries found.</td></tr>
             ) : (
-              lines.map((line, idx) => {
+              lines.map((line) => {
                 const isSubTotal = line.isSubTotal;
                 const isGrandTotal = line.isGrandTotal;
                 const isBold = isSubTotal || isGrandTotal;
                 return (
-                  <tr key={idx} style={{ backgroundColor: isBold ? '#e8e8e8' : 'transparent', fontWeight: isBold ? 700 : 420 }}>
+                  <tr key={`${line.sector}-${line.subSector}`} style={{ backgroundColor: isBold ? '#e8e8e8' : 'transparent', fontWeight: isBold ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{isSubTotal ? line.sector + ' Sub Total' : line.sector}</td>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.subSector}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBorrowers}</td>
@@ -170,7 +172,7 @@ export default function Msp03Type2ReportPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </section>
     </div>
   );
 }

@@ -28,7 +28,7 @@ export function DataGrid<T>({ caption, columns, rows, rowKey, empty, footer, ser
           <caption className="visually-hidden">{caption}</caption>
           <thead>
             <tr>
-              <th scope="col" className="ui-select-column"><input type="checkbox" aria-label={`Select all ${caption}`} checked={allSelected} onChange={(event) => setSelected((current) => { const next = new Set(current); rows.forEach((row) => event.target.checked ? next.add(rowKey(row)) : next.delete(rowKey(row))); return next; })} /></th>
+              <th scope="col" className="ui-select-column"><input type="checkbox" aria-label={`Select all ${caption}`} checked={allSelected} onChange={(event) => setSelected((current) => { const next = new Set(current); for (const row of rows) { if (event.target.checked) next.add(rowKey(row)); else next.delete(rowKey(row)); } return next; })} /></th>
               <th scope="col" className="ui-serial-number">S/N</th>
               {columns.map((column) => (
                 <th key={column.key} scope="col" style={{ textAlign: column.align ?? 'left', width: column.width }}>

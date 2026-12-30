@@ -1,6 +1,6 @@
 import ReportPage from './ReportPage';
 export default function ReversedTransactionReportPage() {
-  return <ReportPage title="Reversed Transaction Report" dataEndpoint="/api/reports/transaction?type=Reversal" resultMessage="No reversed transaction data available for the selected criteria." filters={[
+  return <ReportPage title="Reversed Transaction Report" dataEndpoint="/api/reports/transaction?type=Reversal" filterOptionsEndpoint="/api/reports/transaction-filter-options" dateField="transactionDate" resultMessage="No reversed transaction data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
@@ -41,7 +41,7 @@ export default function ReversedTransactionReportPage() {
     'Client Name': 'clientName',
     Group: 'group',
   }}
-  filterFields={{ Branch: 'branchId', Group: 'groupId', Region: 'region' }}
+  filterFields={{ Branch: 'branch', Group: 'group', Region: 'region', 'Reversal User': 'reversalUser' }}
   />;
 }
 

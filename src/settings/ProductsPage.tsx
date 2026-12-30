@@ -293,7 +293,7 @@ function ProductRecordDialog<T extends ProductRow>({
       footer={formMode ? (
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
-          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Savingâ€¦' : creating ? 'Create' : 'Save'}</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Save'}</ActionButton>
         </>
       ) : (
         <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
@@ -441,7 +441,7 @@ function ChargeEditorDialog({
       footer={formMode ? (
         <>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={onClose}>Cancel</ActionButton>
-          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || !canSave}>{saving ? 'Savingâ€¦' : creating ? 'Create' : 'Update'}</ActionButton>
+          <ActionButton type="submit" form={formId} icon={<Save />} className="button-primary" disabled={saving || !onSave || !canSave}>{saving ? 'Saving…' : creating ? 'Create' : 'Update'}</ActionButton>
         </>
       ) : (
         <ActionButton type="button" icon={<X />} className="button-primary" onClick={onClose}>Close</ActionButton>
@@ -471,8 +471,8 @@ function ChargeEditorDialog({
                 onChange={(value) => setDraft((current) => ({ ...current, loanProductId: value }))}
                 disabled={options.productsLoading || options.productsUnavailable}
                 filterOnly={!options.productsLoading && options.productOptions.length === 0}
-                emptyMessage={options.productsLoading ? 'Loadingâ€¦' : options.productsUnavailable ? 'Unavailable' : 'No products'}
-                placeholder={options.productsLoading ? 'Loadingâ€¦' : 'Select a loan product'}
+                emptyMessage={options.productsLoading ? 'Loading…' : options.productsUnavailable ? 'Unavailable' : 'No products'}
+                placeholder={options.productsLoading ? 'Loading…' : 'Select a loan product'}
               />
             </div>}
             <div className="product-form-field">
@@ -540,7 +540,7 @@ function ChargeEditorDialog({
                 fallbackLabel={draft.generalLedgerCode}
                 disabled={options.ledgersLoading || options.ledgersUnavailable || options.ledgerOptions.length === 0}
                 filterOnly={!options.ledgersLoading && (options.ledgersUnavailable || options.ledgerOptions.length === 0)}
-                emptyMessage={options.ledgersLoading ? 'Loadingâ€¦' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
+                emptyMessage={options.ledgersLoading ? 'Loading…' : options.ledgersUnavailable ? 'Unavailable' : 'No options'}
                 placeholder="Select an income ledger"
               />
               <small>Select the income ledger that receives the posted charge.</small>
@@ -1161,7 +1161,7 @@ function useProductDelete(endpoint: string, label: string, onDeleted: () => Prom
         onClose={() => { if (!saving) setPending(null); }}
         footer={<>
           <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => setPending(null)}>Cancel</ActionButton>
-          <ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deletingâ€¦' : 'Delete'}</ActionButton>
+          <ActionButton type="button" icon={<Trash2 />} className="button-primary" disabled={saving} onClick={() => void confirm()}>{saving ? 'Deleting…' : 'Delete'}</ActionButton>
         </>}
       >
         <p>Delete {pending?.name}? Existing references may prevent deletion.</p>

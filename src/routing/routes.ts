@@ -3,7 +3,11 @@
  *
  * Paths mirror the live Wakandi navigation captured on 2026-11-17.
  *
- * - `ready`: the page has passed its acceptance gate.
+ * - `ready`: the route is implemented with an API-backed workflow. Systemwide
+ *   visual and phase acceptance is tracked separately in
+ *   `docs/ui-modernization/phase-1-verification-plan.md` and
+ *   `docs/ui-modernization/route-component-usage.csv`; `ready` alone does not
+ *   establish final phase acceptance.
  * - `interactive`: the page is reachable and usable with clearly labeled
  *   data is unavailable, but it has not passed the acceptance gate.
  * - `planned`: reserved for work that is not exposed in the UI. No planned

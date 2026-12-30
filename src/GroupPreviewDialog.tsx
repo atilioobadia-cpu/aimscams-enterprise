@@ -116,7 +116,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body ui-wizard-body">
-        <div className="ui-wizard-accordion" aria-label="Group registration sections">
+        <section className="ui-wizard-accordion" aria-label="Group registration sections">
         <section className={`ui-wizard-accordion-item${sectionComplete[0] ? ' is-complete' : ''}`}>
           <button type="button" className={`ui-wizard-accordion-trigger${openSection === 0 ? ' is-open' : ''}`} aria-expanded={openSection === 0} onClick={() => toggleSection(0)}>
             <span>Membership details</span><ChevronRight size={16} aria-hidden="true" />
@@ -149,7 +149,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
           <ClientFormField label="Weekday" value={profile.weekday} onChange={(value) => setProfile((current) => ({ ...current, weekday: value }))} />
         </fieldset>}
         </section>
-        </div>
+        </section>
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}
       </div>
       <div className="client-preview-actions ui-wizard-footer">
