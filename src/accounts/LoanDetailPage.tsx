@@ -1167,42 +1167,43 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             </section>
           )}
           {/* Charges */}
-           {activeTab === 4 && (
-             <div style={{ marginTop: 'var(--space-3)' }}>
-               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
-                 <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
-               </div>
-               {!loan.charges || loan.charges.length === 0 ? <EmptyState title="No charges recorded" description="Charges applied to this loan will appear here." /> : (
-                 <div className="loan-applications-table-wrap">
-                   <table className="loan-applications-table">
-                     <thead><tr><th scope="col">Charge name</th><th scope="col">Payment mode</th><th scope="col">Amount (TZS)</th><th scope="col">Amount paid (TZS)</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-                     <tbody>
-                       {visibleCharges.map((c) => (
-                         <tr key={c.id}>
-                           <td>{c.chargeName}</td>
-                           <td>{c.paymentMode}</td>
-                           <td>{c.chargeFeeType === 'Percentage' ? `${c.value}%` : money2(Math.round(c.value * 100))}</td>
-                           <td>{c.amountPaid ? money2(Math.round(c.amountPaid * 100)) : 'N/A'}</td>
-                           <td>{c.dueDate ? formatDate(c.dueDate) : 'N/A'}</td>
-                           <td>{c.status || 'ASSESSED'}</td>
-                           <td>
-                             {c.status === 'ASSESSED' && (
-                               <>
-                                 <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/pay`, { amount: c.value }).then(() => load()); }}>Pay</button>
-                                 <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/waive`, { reason: 'Waived' }).then(() => load()); }}>Waive</button>
-                                 <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/reverse`, null).then(() => load()); }}>Reverse</button>
-                               </>
-                             )}
-                           </td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                   {chargesPagination}
-                 </div>
-               )}
-             </div>
-           )}
+          {activeTab === 4 && (
+            <section className="loan-repayments-panel" aria-labelledby="loan-charges-title">
+              <div className="loan-detail-section-heading">
+                <h3 id="loan-charges-title">Loan charges</h3>
+                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
+              </div>
+              <div className="loan-applications-table-wrap">
+                <table className="loan-applications-table">
+                  <thead><tr><th scope="col">Charge name</th><th scope="col">Payment mode</th><th scope="col">Amount (TZS)</th><th scope="col">Amount paid (TZS)</th><th scope="col">Due date</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                  <tbody>
+                    {!loan.charges || loan.charges.length === 0 ? (
+                      <tr><td colSpan={7}><EmptyState title="No charges recorded" description="Charges applied to this loan will appear here." /></td></tr>
+                    ) : visibleCharges.map((c) => (
+                      <tr key={c.id}>
+                        <td>{c.chargeName}</td>
+                        <td>{c.paymentMode}</td>
+                        <td>{c.chargeFeeType === 'Percentage' ? `${c.value}%` : money2(Math.round(c.value * 100))}</td>
+                        <td>{c.amountPaid ? money2(Math.round(c.amountPaid * 100)) : 'N/A'}</td>
+                        <td>{c.dueDate ? formatDate(c.dueDate) : 'N/A'}</td>
+                        <td>{c.status || 'ASSESSED'}</td>
+                        <td>
+                          {c.status === 'ASSESSED' && (
+                            <>
+                              <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/pay`, { amount: c.value }).then(() => load()); }}>Pay</button>
+                              <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/waive`, { reason: 'Waived' }).then(() => load()); }}>Waive</button>
+                              <button type='button' onClick={() => { void apiSend('POST', `/api/access/loan-accounts/${loan.id}/charges/${c.id}/reverse`, null).then(() => load()); }}>Reverse</button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {chargesPagination}
+              </div>
+            </section>
+          )}
 
           {/* Guarantors */}
           {activeTab === 5 && (
