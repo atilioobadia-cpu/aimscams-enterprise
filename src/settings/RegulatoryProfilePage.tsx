@@ -158,9 +158,9 @@ export default function RegulatoryProfilePage() {
                           <label className="branch-field"><span>Evidence reference <b className="required-mark">*</b></span>
                             <input maxLength={512} value={draft.evidenceReference} disabled={!can('settings.regulatory.edit') || busy} placeholder="Document number or controlled repository reference" onChange={event => setDrafts(current => ({ ...current, [attribute.code]: { ...draft, evidenceReference: event.target.value } }))} />
                           </label>
-                          <label className="branch-field"><span>Effective from</span>
+                          <div className="branch-field"><span>Effective from</span>
                             <DatePicker ariaLabel={`${attribute.label} effective from`} value={draft.effectiveFrom} disabled={!can('settings.regulatory.edit') || busy} onChange={value => setDrafts(current => ({ ...current, [attribute.code]: { ...draft, effectiveFrom: value } }))} />
-                          </label>
+                          </div>
                         </div>
                         <footer>
                           {can('settings.regulatory.edit') && <ActionButton type="button" icon={<Save size={16} />} className="button-secondary" disabled={busy || !draft.value.trim() || !draft.evidenceTitle.trim() || !draft.evidenceReference.trim()} onClick={() => void submitEvidence(attribute)}>

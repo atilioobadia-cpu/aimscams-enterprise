@@ -5,11 +5,17 @@ from the original application and its audit sandbox.
 
 ## Project status
 
-The project has a React frontend foundation and an ASP.NET Core backend foundation,
-but no business application, deployment or production
-configuration. Separate empty development and test databases have been created.
-The existing audit remains in progress; original behavior is not automatically
-an approved business rule.
+This repository contains the multi-module AIMSCAMS Enterprise React/TypeScript
+frontend and ASP.NET Core/EF Core/PostgreSQL backend, including clients,
+loans, savings, teller/all transactions, accounting, reports, imports, and
+settings workflows.
+
+Systemwide verification remains **open** and the system must not be described as
+production-ready or complete until every registered route, dialog, wizard,
+report, state, and viewport passes the canonical Phase 0–16 acceptance gates in
+[docs/ui-modernization/phase-1-verification-plan.md](docs/ui-modernization/phase-1-verification-plan.md)
+and [CONSTRAINTS.md](CONSTRAINTS.md). Separate development and test databases
+are used; original system behavior is not automatically an approved business rule.
 
 ## Technology
 

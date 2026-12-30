@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiSend, isApiError } from '../api/client';
+import { formatDateTime } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -52,9 +54,10 @@ export default function BackupHistoryPage() {
     if (!ok) return;
     setRunning(true);
     try {
-      const res = await fetch('/api/monitoring/backup/run', { method: 'POST', credentials: 'include' });
-      if (!res.ok) { setError('Backup failed.'); return; }
+      await apiSend('POST', '/api/monitoring/backup/run');
       await load();
+    } catch (e) {
+      setError(isApiError(e) ? e.message : 'Backup failed.');
     } finally {
       setRunning(false);
     }
@@ -76,7 +79,7 @@ export default function BackupHistoryPage() {
           <tbody>
             {records.map(r => (
               <tr key={r.id}>
-                <td>{r.startedAt}</td>
+                <td>{formatDateTime(r.startedAt)}</td>
                 <td>{r.status}</td>
                 <td>{r.databaseName}</td>
                 <td>{r.fileSizeBytes ?? '—'}</td>

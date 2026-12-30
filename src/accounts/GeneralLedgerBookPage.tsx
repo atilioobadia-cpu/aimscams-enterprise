@@ -69,14 +69,14 @@ export default function GeneralLedgerBookPage() {
         {loading ? <LoadingState label="Loading general ledger book" /> : forbidden ? <ForbiddenState /> : error ? <ErrorState message={error} onRetry={run} /> :
           statement && (
             <div>
-              {statement.accounts.map((acct, idx) => (
-                <div key={idx} className="shell-panel" style={{ marginBottom: 16 }}>
+              {statement.accounts.map((acct) => (
+                <div key={`${acct.ledgerCode}-${acct.ledgerName}`} className="shell-panel" style={{ marginBottom: 16 }}>
                   <h3 style={{ margin: '0 0 8px' }}>Name of Account: {acct.ledgerName}</h3>
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table report-hierarchy-table">
                       <thead><tr><th scope="col">Date</th><th scope="col">Particulars</th><th scope="col" className="report-number-column">Debit (TSh)</th><th scope="col" className="report-number-column">Credit (TSh)</th><th scope="col" className="report-number-column">Balance (TSh)</th></tr></thead>
                       <tbody>
-                        {acct.entries.map((e, i) => <tr key={i}><td>{e.particulars === 'Opening Balance' || e.particulars === 'Closing Balance' ? formatDate(e.date) : formatDate(e.date)}</td><td>{e.particulars}</td><td className="report-number-column">{e.debitMinorUnits === 0 ? '-' : money(e.debitMinorUnits)}</td><td className="report-number-column">{e.creditMinorUnits === 0 ? '-' : money(e.creditMinorUnits)}</td><td className="report-number-column" style={{ fontWeight: 700 }}>{e.balanceMinorUnits === 0 ? 'Dr 0.00' : (e.balanceMinorUnits > 0 ? `Dr ${money(e.balanceMinorUnits)}` : `Cr ${money(Math.abs(e.balanceMinorUnits))}`)}</td></tr>)}
+                        {acct.entries.map((e) => <tr key={`${e.date}-${e.particulars}-${e.debitMinorUnits}-${e.creditMinorUnits}-${e.balanceMinorUnits}`}><td>{e.particulars === 'Opening Balance' || e.particulars === 'Closing Balance' ? formatDate(e.date) : formatDate(e.date)}</td><td>{e.particulars}</td><td className="report-number-column">{e.debitMinorUnits === 0 ? '-' : money(e.debitMinorUnits)}</td><td className="report-number-column">{e.creditMinorUnits === 0 ? '-' : money(e.creditMinorUnits)}</td><td className="report-number-column" style={{ fontWeight: 700 }}>{e.balanceMinorUnits === 0 ? 'Dr 0.00' : (e.balanceMinorUnits > 0 ? `Dr ${money(e.balanceMinorUnits)}` : `Cr ${money(Math.abs(e.balanceMinorUnits))}`)}</td></tr>)}
                       </tbody>
                     </table>
                   </div>

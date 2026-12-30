@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, Play, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -31,7 +31,7 @@ export default function Msp09ReportPage() {
   const [forbidden, setForbidden] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
 
-  const fetchData = async (date: string) => {
+  const fetchData = useCallback(async (date: string) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -45,11 +45,11 @@ export default function Msp09ReportPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData('');
-  }, []);
+  }, [fetchData]);
 
   const handleSubmit = () => {
     fetchData(asOfDate);
@@ -74,10 +74,10 @@ export default function Msp09ReportPage() {
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+        <div className="accounts-filter-date">
           <span>End Date</span>
           <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
@@ -96,13 +96,13 @@ export default function Msp09ReportPage() {
             {loading ? (
               <tr><td colSpan={2}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
-              <tr><td colSpan={2} style={{ textAlign: 'center', padding: '16px' }}>No MSP09 Report data found.</td></tr>
+              <tr><td colSpan={2} style={{ textAlign: 'center', padding: '16px' }}>No MSP09 entries found.</td></tr>
             ) : (
-              lines.map((line, idx) => {
+              lines.map((line) => {
                 const isSection = line.itemName.startsWith('A:') || line.itemName.startsWith('B:') || line.itemName.startsWith('C:') || line.itemName.startsWith('D:') || line.itemName.startsWith('E:');
                 const isTotal = line.itemName.startsWith('Total');
                 return (
-                  <tr key={idx} style={{ backgroundColor: isSection || isTotal ? '#e8e8e8' : 'transparent', fontWeight: isSection || isTotal ? 700 : 420 }}>
+                  <tr key={line.itemName} style={{ backgroundColor: isSection || isTotal ? '#e8e8e8' : 'transparent', fontWeight: isSection || isTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.amountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                   </tr>
@@ -131,8 +131,8 @@ export default function Msp09ReportPage() {
                 </tr>
               </thead>
               <tbody>
-                {notes.map(([record, category], idx) => (
-                  <tr key={idx}>
+                {notes.map(([record, category]) => (
+                <tr key={`${record}-${category}`}>
                     <td style={{ padding: '2px 8px', borderBottom: '1px solid var(--color-border)' }}>{record}</td>
                     <td style={{ padding: '2px 8px', borderBottom: '1px solid var(--color-border)' }}>{category}</td>
                   </tr>

@@ -58,7 +58,7 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
         if (application.GracePeriod != product.GracePeriod || application.InterestOnGrace != product.InterestOnGracePeriod)
             return (null, "The application grace terms must match the saved loan product.");
 
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         var accountNumber = await sequences.NextLoanAccountNumberAsync(institutionId, null, cancellationToken);
         var account = new LoanAccount
         {
@@ -153,9 +153,9 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
             if (!Guid.TryParse(ag.MemberId, out var guarantorClientId)) continue;
             long amountMinorUnits;
             if (ag.BlockedFundAmount > 0)
-                amountMinorUnits = (long)(ag.BlockedFundAmount * 100m);
+                amountMinorUnits = decimal.ToInt64(decimal.Round(ag.BlockedFundAmount * 100m, 0, MidpointRounding.AwayFromZero));
             else if (ag.Percentage > 0)
-                amountMinorUnits = (long)(application.PrincipalAmount * ag.Percentage / 100m * 100m);
+                amountMinorUnits = decimal.ToInt64(decimal.Round(application.PrincipalAmount * ag.Percentage, 0, MidpointRounding.AwayFromZero));
             else
                 amountMinorUnits = 0;
             if (amountMinorUnits <= 0) amountMinorUnits = 1;

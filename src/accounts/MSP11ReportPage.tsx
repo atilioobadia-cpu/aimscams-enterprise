@@ -46,10 +46,10 @@ export default function Msp11ReportPage() {
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+        <div className="accounts-filter-date">
           <span>End Date</span>
           <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={() => {}}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={() => setAsOfDate('')}>Clear</ActionButton>
         <ActionButton type="button" icon={<Pencil />} className="button-secondary" onClick={() => setEditing(!editing)}>Edit</ActionButton>
@@ -91,8 +91,8 @@ export default function Msp11ReportPage() {
                 </td>
               </tr>
             )}
-            {rows.map((row, idx) => (
-              <tr key={idx}>
+            {rows.map((row) => (
+              <tr key={`${row.bankName}-${row.category}`}>
                 <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{row.bankName || row.category}</td>
                 <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(row.depositAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                 <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(row.loanAmount / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>

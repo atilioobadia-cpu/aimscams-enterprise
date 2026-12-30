@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -36,7 +36,7 @@ export default function Msp10MFIReportPage() {
   const [error, setError] = useState<Error | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
-  const fetchData = async (y: string, q: string) => {
+  const fetchData = useCallback(async (y: string, q: string) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -50,11 +50,12 @@ export default function Msp10MFIReportPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchData(year, quarter);
   }, []);
+
+  const initialPeriod = useRef({ year, quarter });
+  useEffect(() => {
+    fetchData(initialPeriod.current.year, initialPeriod.current.quarter);
+  }, [fetchData]);
 
   const handleSubmit = () => {
     fetchData(year, quarter);
@@ -76,15 +77,15 @@ export default function Msp10MFIReportPage() {
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+        <div className="accounts-filter-date">
           <span>Year</span>
           <select value={year} onChange={(e) => setYear(e.target.value)} style={{ padding: '4px 8px', height: '32px', border: '1px solid var(--color-border)' }}>
             <option value="2024">2024</option>
             <option value="2025">2025</option>
             <option value="2026">2026</option>
           </select>
-        </label>
-        <label className="accounts-filter-date">
+        </div>
+        <div className="accounts-filter-date">
           <span>Quarter</span>
           <select value={quarter} onChange={(e) => setQuarter(e.target.value)} style={{ padding: '4px 8px', height: '32px', border: '1px solid var(--color-border)' }}>
             <option value="1">Q1</option>
@@ -92,7 +93,7 @@ export default function Msp10MFIReportPage() {
             <option value="3">Q3</option>
             <option value="4">Q4</option>
           </select>
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
@@ -137,12 +138,12 @@ export default function Msp10MFIReportPage() {
             {loading ? (
               <tr><td colSpan={16}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
-              <tr><td colSpan={16} style={{ textAlign: 'center', padding: '16px' }}>No MSP10 MFI Report data found.</td></tr>
+              <tr><td colSpan={16} style={{ textAlign: 'center', padding: '16px' }}>No MSP10 MFI entries found.</td></tr>
             ) : (
-              lines.map((line, idx) => {
+              lines.map((line) => {
                 const isGrandTotal = line.isGrandTotal;
                 return (
-                  <tr key={idx} style={{ backgroundColor: isGrandTotal ? '#e8e8e8' : 'transparent', fontWeight: isGrandTotal ? 700 : 420 }}>
+                  <tr key={`${line.geographicalArea}-${line.isGrandTotal}`} style={{ backgroundColor: isGrandTotal ? '#e8e8e8' : 'transparent', fontWeight: isGrandTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 8px', borderBottom: '1px solid var(--color-border)' }}>{line.geographicalArea}</td>
                     <td style={{ textAlign: 'right', padding: '4px 8px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBranches}</td>
                     <td style={{ textAlign: 'right', padding: '4px 8px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.employeesUpTo35Female + line.employeesUpTo35Male + line.employeesAbove35Female + line.employeesAbove35Male}</td>

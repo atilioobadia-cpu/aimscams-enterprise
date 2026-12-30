@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BANNED = ['Report data', 'Showing records in your granted branch scope', 'â€—', 'Values are integer minor units'];
+const BANNED = ['Report data', 'Showing records in your granted branch scope', 'â€—', 'â€¦', 'Values are integer minor units'];
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

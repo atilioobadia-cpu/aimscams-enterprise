@@ -103,6 +103,7 @@ public class ConfigurationSeedTests
         ("2009", "Accrued Expenses", "2000", "COA:114"),
         ("2010", "Down Payment", "2000", "COA:115"),
         ("2011", "Tax Payable", "2000", "COA:116"),
+        ("2012", "Teller Cash Overage Suspense", "2000", "SYSTEM:TELLER-CLOSE"),
         ("2401", "Long-term Loans from Lenders", "2400", "COA:130"),
         ("2501", "Accumulated depreciation", "2500", "COA:135"),
         ("3101", "PROFIT AND LOSS A/C", "3100", "COA:151"),
@@ -161,7 +162,8 @@ public class ConfigurationSeedTests
         ("5217", "S/Duty Lease", "5200", "COA:251"),
         ("5401", "Current year depreciation", "5400", "COA:259"),
         ("5501", "Wakandi Fees", "5500", "COA:264"),
-        ("5502", "BANK CHARGES", "5500", "COA:265")
+        ("5502", "BANK CHARGES", "5500", "COA:265"),
+        ("5503", "Teller Cash Shortage Loss", "5500", "SYSTEM:TELLER-CLOSE")
     ];
 
     private static readonly (string Number, string Name, string Type, string Code, string Source)[]
@@ -306,7 +308,7 @@ public class ConfigurationSeedTests
 
         Assert.Equal(5, result.LoanProductsCreated);
         Assert.Equal(38, result.CoaGroupsCreated);
-        Assert.Equal(94, result.CoaLedgersCreated);
+        Assert.Equal(96, result.CoaLedgersCreated);
         Assert.Equal(4, result.CashBankAccountsCreated);
         Assert.Equal(2, result.FinancialYearsCreated);
         Assert.Equal(1, result.SavingsProductsCreated);
@@ -361,8 +363,8 @@ public class ConfigurationSeedTests
         }
 
         var ledgers = await db.CoaLedgers.AsNoTracking().ToListAsync();
-        Assert.Equal(94, ledgers.Count);
-        Assert.Equal(93, ledgers.Select(ledger => ledger.Code).Distinct().Count());
+        Assert.Equal(96, ledgers.Count);
+        Assert.Equal(95, ledgers.Select(ledger => ledger.Code).Distinct().Count());
         Assert.Equal(2, ledgers.Count(ledger => ledger.Code == "3401"));
         foreach (var expected in ExpectedCoaLedgers)
         {
@@ -453,7 +455,7 @@ public class ConfigurationSeedTests
         Assert.Equal("1000", ExpectedCoaGroups[0].Code);
         Assert.Equal("5900", ExpectedCoaGroups[^1].Code);
         Assert.Equal("1001", ExpectedCoaLedgers[0].Code);
-        Assert.Equal("5502", ExpectedCoaLedgers[^1].Code);
+        Assert.Equal("5503", ExpectedCoaLedgers[^1].Code);
         Assert.Equal("Accountant", ExpectedRoleNames[0]);
         Assert.Equal("Teller", ExpectedRoleNames[^1]);
 
@@ -500,7 +502,7 @@ public class ConfigurationSeedTests
         var seeder = new ConfigurationSeeder(db);
 
         var first = await seeder.SeedAsync(institutionId);
-        Assert.Equal(144, first.CreatedRows);
+        Assert.Equal(146, first.CreatedRows);
         Assert.Equal(1, first.SavingsProductsCreated);
         var before = await SnapshotAsync(db);
 
@@ -513,7 +515,7 @@ public class ConfigurationSeedTests
         Assert.Equal(before, await SnapshotAsync(db));
         Assert.Equal(5, await db.LoanProducts.CountAsync());
         Assert.Equal(38, await db.CoaGroups.CountAsync());
-        Assert.Equal(94, await db.CoaLedgers.CountAsync());
+        Assert.Equal(96, await db.CoaLedgers.CountAsync());
         Assert.Equal(4, await db.CashBankAccounts.CountAsync());
         Assert.Equal(2, await db.FinancialYears.CountAsync());
         Assert.Equal(1, await db.SavingsProducts.CountAsync());

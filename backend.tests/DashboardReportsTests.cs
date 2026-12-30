@@ -23,7 +23,10 @@ public class DashboardReportsTests
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
         db.RoleAccessGrants.Add(new RoleAccessGrant
         {
-            Id = Guid.NewGuid(), RoleId = roleId, InstitutionId = institution, BranchId = branch,
+            Id = Guid.NewGuid(),
+            RoleId = roleId,
+            InstitutionId = institution,
+            BranchId = branch,
             Permission = "dashboard.members.view",
         });
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -86,24 +89,38 @@ public class DashboardReportsTests
         db.SavingsAccounts.AddRange(
             new SavingsAccount
             {
-                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = clientOne.Id,
-                ProductId = Guid.NewGuid(), AccountNumber = "SAV-1", BalanceMinorUnits = 150_000,
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                ClientId = clientOne.Id,
+                ProductId = Guid.NewGuid(),
+                AccountNumber = "SAV-1",
+                BalanceMinorUnits = 150_000,
             },
             new SavingsAccount
             {
-                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = otherBranchClient.Id,
-                ProductId = Guid.NewGuid(), AccountNumber = "SAV-OUT-OF-SCOPE", BalanceMinorUnits = 999_999,
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                ClientId = otherBranchClient.Id,
+                ProductId = Guid.NewGuid(),
+                AccountNumber = "SAV-OUT-OF-SCOPE",
+                BalanceMinorUnits = 999_999,
             });
         db.ShareAccounts.AddRange(
             new ShareAccount
             {
-                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = clientTwo.Id,
-                AccountNumber = "SHR-1", TotalPaidMinorUnits = 75_000,
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                ClientId = clientTwo.Id,
+                AccountNumber = "SHR-1",
+                TotalPaidMinorUnits = 75_000,
             },
             new ShareAccount
             {
-                Id = Guid.NewGuid(), InstitutionId = institution, ClientId = otherBranchClient.Id,
-                AccountNumber = "SHR-OUT-OF-SCOPE", TotalPaidMinorUnits = 888_888,
+                Id = Guid.NewGuid(),
+                InstitutionId = institution,
+                ClientId = otherBranchClient.Id,
+                AccountNumber = "SHR-OUT-OF-SCOPE",
+                TotalPaidMinorUnits = 888_888,
             });
 
         db.Loans.AddRange(

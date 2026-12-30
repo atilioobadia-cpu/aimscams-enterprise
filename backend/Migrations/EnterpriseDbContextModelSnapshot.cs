@@ -570,6 +570,25 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<decimal>("AmountPaid")
                         .HasColumnType("numeric");
 
+                    b.Property<Guid?>("PaymentTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReversalTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WaiverCheckerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WaiverMakerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WaiverReason")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTimeOffset?>("WaiverRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ChargeFeeType")
                         .IsRequired()
                         .HasMaxLength(32)

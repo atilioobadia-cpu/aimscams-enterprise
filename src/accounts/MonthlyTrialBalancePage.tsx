@@ -74,6 +74,7 @@ export default function MonthlyTrialBalancePage() {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
+    void retryToken;
     const controller = new AbortController();
     const params = new URLSearchParams({ year: String(year), month: String(month) });
     setLoading(true);

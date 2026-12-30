@@ -38,6 +38,33 @@ public sealed class NotesOfAccountService(EnterpriseDbContext db)
         ["5100"] = "10",
         ["5200"] = "11",
         ["5500"] = "12",
+        ["2200"] = "13",
+        ["1100"] = "14",
+        ["1300"] = "15",
+        ["1400"] = "16",
+        ["1600"] = "17",
+        ["2100"] = "18",
+        ["2300"] = "19",
+        ["2400"] = "20",
+        ["2500"] = "21",
+        ["2600"] = "22",
+        ["2700"] = "23",
+        ["3000"] = "24",
+        ["3100"] = "25",
+        ["3200"] = "26",
+        ["3300"] = "27",
+        ["3400"] = "28",
+        ["4200"] = "29",
+        ["4300"] = "30",
+        ["4400"] = "31",
+        ["4500"] = "32",
+        ["5000"] = "33",
+        ["5300"] = "34",
+        ["5400"] = "35",
+        ["5600"] = "36",
+        ["5700"] = "37",
+        ["5800"] = "38",
+        ["5900"] = "39",
     };
 
     public async Task<NotesOfAccountView> GetAsync(Guid institutionId, DateOnly asAtDate, CancellationToken cancellationToken)
@@ -54,6 +81,11 @@ public sealed class NotesOfAccountService(EnterpriseDbContext db)
         var journalPrior = await LedgerNetByDateAsync(institutionId, priorAsAtDate, cancellationToken);
 
         var notes = new List<NotesOfAccountNote>();
+        var usedNoteNumbers = new HashSet<string>(NoteNumbers.Values, StringComparer.Ordinal);
+        var nextDynamicNote = NoteNumbers.Values
+            .Select(v => int.TryParse(v, out var n) ? n : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
         foreach (var group in ledgers.Select(x => x.group_).DistinctBy(x => x.Id))
         {
             var groupLedgers = ledgers.Where(x => x.group_.Id == group.Id).ToList();
@@ -86,8 +118,16 @@ public sealed class NotesOfAccountService(EnterpriseDbContext db)
                 totalPrior += prior;
             }
             if (lines.Count == 0) continue;
-            NoteNumbers.TryGetValue(group.Code, out var noteNumber);
-            notes.Add(new NotesOfAccountNote(noteNumber ?? "-", group.Code, group.Name, group.GroupType, lines, totalCurrent, totalPrior));
+            if (!NoteNumbers.TryGetValue(group.Code, out var noteNumber) || string.IsNullOrWhiteSpace(noteNumber))
+            {
+                while (!usedNoteNumbers.Add(nextDynamicNote.ToString()))
+                {
+                    nextDynamicNote++;
+                }
+                noteNumber = nextDynamicNote.ToString();
+                nextDynamicNote++;
+            }
+            notes.Add(new NotesOfAccountNote(noteNumber, group.Code, group.Name, group.GroupType, lines, totalCurrent, totalPrior));
         }
 
         return new NotesOfAccountView(asAtDate.ToString("yyyy-MM-dd"), priorAsAtDate.ToString("yyyy-MM-dd"), notes);

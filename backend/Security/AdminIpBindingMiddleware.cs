@@ -63,7 +63,18 @@ public sealed class AdminIpBindingMiddleware(
             var forwarded = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(forwarded))
             {
-                return forwarded.Split(',')[0].Trim();
+                var hops = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                for (var i = hops.Length - 1; i >= 0; i--)
+                {
+                    if (!trustedProxies.Contains(hops[i]))
+                    {
+                        return hops[i];
+                    }
+                }
+                if (hops.Length > 0)
+                {
+                    return hops[0];
+                }
             }
         }
         return remote?.ToString();

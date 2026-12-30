@@ -67,7 +67,27 @@ export default function MessagesPage() {
     }
   }
 
-  useEffect(() => { void loadData(); }, []);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    Promise.all([
+      apiGet<ServiceStatus>('/api/messages/status'),
+      apiGet<MessageLog[]>('/api/messages/logs'),
+      apiGet<Recipient[]>('/api/messages/email-recipients'),
+    ]).then(([status, logRows, recipientRows]) => {
+      if (!active) return;
+      setServiceStatus(status);
+      setLogs(logRows);
+      setRecipients(recipientRows);
+    }).catch((error) => {
+      if (!active) return;
+      setLoadError(error instanceof Error ? error.message : 'Could not load messaging data.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();

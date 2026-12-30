@@ -321,7 +321,7 @@ function LineChart({ title, chart, max }: { title: string; chart: DashboardChart
           <svg
             className="dashboard-line-svg"
             viewBox={`0 0 ${width} ${height}`}
-            role="group"
+            role="img"
             aria-label={`${title} chart`}
             onPointerMove={handlePointerMove}
             onPointerLeave={() => setHoveredIndex(null)}
@@ -364,7 +364,8 @@ function LineChart({ title, chart, max }: { title: string; chart: DashboardChart
                   <path d={path} pathLength="1" fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
                     className="dashboard-chart-line" style={{ animationDelay: `${seriesIndex * 110}ms` }} />
                   {points.map((point, index) => (
-                    <circle key={chart.labels[index]} cx={point.x} cy={point.y} r={hoveredIndex === index ? 5.5 : 3.5} tabIndex={0}
+                    // biome-ignore lint/a11y/useSemanticElements: SVG chart data point cannot be an HTML button
+                    <circle key={chart.labels[index]} cx={point.x} cy={point.y} r={hoveredIndex === index ? 5.5 : 3.5} tabIndex={0} role="button"
                       aria-label={`${series.label}, ${chart.labels[index]}: ${formatSeriesValue(point.value, series.format)}`}
                       fill={color} className="dashboard-chart-point"
                       onFocus={() => setHoveredIndex(index)} onBlur={() => setHoveredIndex(null)}>
@@ -567,6 +568,7 @@ function DashboardMetricValue({ metric, hasMetric, refreshId }: { metric?: Dashb
   const [value, setValue] = useState(0n);
 
   useEffect(() => {
+    void refreshId;
     if (target === null) {
       setValue(0n);
       return;
@@ -669,7 +671,7 @@ export default function DashboardPreview() {
       <div className="shell-heading dashboard-heading">
         <div className="dashboard-heading-copy">
           <h1 id="dashboard-title">Dashboard</h1>
-          <p className="dashboard-subtitle">Monitor members, loans, and financial activity.</p>
+
         </div>
         <div className="dashboard-heading-actions">
           {formattedUpdated && <span className="dashboard-updated">Updated {formattedUpdated}</span>}

@@ -45,7 +45,8 @@ public sealed class DistributedRateLimitMiddleware(
         }
 
         // Trusted-proxy handling: only honour X-Forwarded-For when the direct
-        // peer is a configured trusted proxy. Otherwise use the connection IP.
+        // peer is a configured trusted proxy. Walk from the right to pick the
+        // first untrusted hop so an attacker cannot spoof the leftmost entry.
         var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         var trustedProxies = configuration.GetSection("RateLimiting:TrustedProxies").Get<string[]>() ?? [];
         if (trustedProxies.Contains(context.Connection.RemoteIpAddress?.ToString()))
@@ -53,7 +54,17 @@ public sealed class DistributedRateLimitMiddleware(
             var forwarded = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(forwarded))
             {
-                clientIp = forwarded.Split(',')[0].Trim();
+                var hops = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                string? untrustedHop = null;
+                for (var i = hops.Length - 1; i >= 0; i--)
+                {
+                    if (!trustedProxies.Contains(hops[i]))
+                    {
+                        untrustedHop = hops[i];
+                        break;
+                    }
+                }
+                clientIp = untrustedHop ?? (hops.Length > 0 ? hops[0] : clientIp);
             }
         }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
@@ -25,7 +25,7 @@ export default function Msp04ReportPage() {
   const [error, setError] = useState<Error | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
-  const fetchData = async (date: string) => {
+  const fetchData = useCallback(async (date: string) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -39,11 +39,11 @@ export default function Msp04ReportPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData('');
-  }, []);
+  }, [fetchData]);
 
   const handleSubmit = () => {
     fetchData(asOfDate);
@@ -68,10 +68,10 @@ export default function Msp04ReportPage() {
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
       <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+        <div className="accounts-filter-date">
           <span>End Date</span>
           <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
@@ -103,12 +103,12 @@ export default function Msp04ReportPage() {
             {loading ? (
               <tr><td colSpan={11}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
-              <tr><td colSpan={11} style={{ textAlign: 'center', padding: '16px' }}>No MSP04 Report data found.</td></tr>
+              <tr><td colSpan={11} style={{ textAlign: 'center', padding: '16px' }}>No MSP04 entries found.</td></tr>
             ) : (
-              lines.map((line, idx) => {
+              lines.map((line) => {
                 const isTotal = line.loanType === 'Total';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 420 }}>
+                  <tr key={line.loanType} style={{ backgroundColor: isTotal ? '#e8e8e8' : 'transparent', fontWeight: isTotal ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.loanType}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{line.numberOfBorrowers}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.outstandingLoanAmountMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>

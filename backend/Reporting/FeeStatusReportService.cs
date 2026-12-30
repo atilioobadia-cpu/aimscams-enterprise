@@ -28,9 +28,9 @@ public sealed class FeeStatusReportService(EnterpriseDbContext db)
             l.AccountNumber,
             l.MemberName,
             "Management Fee",
-            l.ManagementFeeChargedMinorUnits * 100,
+            l.ManagementFeeChargedMinorUnits,
             0,
-            l.ManagementFeeChargedMinorUnits * 100,
+            l.ManagementFeeChargedMinorUnits,
             "Outstanding",
             l.CreatedAt.ToString("yyyy-MM-dd")
         )).ToList();

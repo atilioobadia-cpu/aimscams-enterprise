@@ -63,6 +63,13 @@ export default function LoanDisbursementReportPage() {
     'Group': 'group',
     'Region': 'region',
   }}
+  filterFields={{
+    'Loan Officer': 'loanOfficerId',
+    'Product Name': 'productId',
+    Branch: 'branchId',
+    Group: 'groupId',
+    Region: 'region',
+  }}
   />;
 }
 

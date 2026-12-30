@@ -4,7 +4,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
 import { downloadCsv } from '../ui/download';
-import { formatDateTime } from '../ui/format';
+import { formatDateTime, formatMoney } from '../ui/format';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
 import './ReconciliationReportPage.css';
@@ -38,8 +38,12 @@ const columns = [
 ] as const;
 
 function minorUnits(value: unknown): string {
-  const number = Number(value ?? 0);
-  return Number.isFinite(number) ? number.toLocaleString('en-US') : '?';
+  const raw = typeof value === 'string' && /^-?\d+$/.test(value)
+    ? value
+    : typeof value === 'number' && Number.isSafeInteger(value)
+      ? String(value)
+      : null;
+  return raw === null ? '—' : formatMoney(raw, { currency: 'TZS', scale: 2 }).replace(/^TZS\s+/, '');
 }
 
 export default function InterBranchReconciliationPage() {
@@ -50,6 +54,7 @@ export default function InterBranchReconciliationPage() {
   const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
+    void retryToken;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -76,8 +81,16 @@ export default function InterBranchReconciliationPage() {
 
   const items = useMemo(() => (Array.isArray(view?.items) ? view.items : []), [view]);
   const sourceBranchCount = useMemo(() => new Set(items.map((item) => item.sourceBranchName).filter(Boolean)).size, [items]);
-  const netAmount = useMemo(() => items.reduce((total, item) => total + Number(item.amountMinorUnits ?? 0), 0), [items]);
-  const { pagination, visibleRows } = usePagedRows(items, 'Inter-branch transactions', 'transactions');
+  const netAmountMinorUnits = useMemo(() => {
+    let total = 0n;
+    for (const item of items) {
+      const amount = Number(item.amountMinorUnits ?? 0);
+      if (!Number.isSafeInteger(amount)) return null;
+      total += BigInt(amount);
+    }
+    return total.toString();
+  }, [items]);
+  const { pagination, visibleRows, page, pageSize } = usePagedRows(items, 'Inter-branch transactions', 'transactions');
 
   function download() {
     downloadCsv(
@@ -87,7 +100,7 @@ export default function InterBranchReconciliationPage() {
         item.transactionId,
         item.sourceBranchName,
         item.targetBranchName ?? 'Not recorded',
-        String(item.amountMinorUnits ?? 0),
+        minorUnits(item.amountMinorUnits),
         item.status,
         item.postedAt,
       ]),
@@ -106,7 +119,7 @@ export default function InterBranchReconciliationPage() {
       <section className="shell-panel reconciliation-section" aria-label="Inter-branch reconciliation totals">
         <header className="shell-panel-header"><h2>Branch totals</h2></header>
         <div className="reconciliation-section-content">
-          {loading ? <LoadingState label="Loading inter-branch reconciliation?" />
+          {loading ? <LoadingState label="Loading inter-branch reconciliation…" />
             : forbidden ? <ForbiddenState message="Reading inter-branch reconciliation requires the reports view permission." />
               : error ? <ErrorState message={error} onRetry={() => setRetryToken((value) => value + 1)} />
                 : (
@@ -114,7 +127,7 @@ export default function InterBranchReconciliationPage() {
                     <div><dt>Branch-posted transactions</dt><dd>{Number(view?.totalCount ?? 0).toLocaleString()}</dd></div>
                     <div><dt>Branches represented</dt><dd>{sourceBranchCount.toLocaleString()}</dd></div>
                     <div><dt>Total amount (TZS)</dt><dd>{minorUnits(view?.totalAmountMinorUnits)}</dd></div>
-                    <div><dt>Listed amount (TZS)</dt><dd>{minorUnits(netAmount)}</dd></div>
+                    <div><dt>Listed amount (TZS)</dt><dd>{minorUnits(netAmountMinorUnits)}</dd></div>
                   </dl>
                 )}
           {view?.basisNote && !loading && !forbidden && !error && (
@@ -125,21 +138,22 @@ export default function InterBranchReconciliationPage() {
       <section className="shell-panel reconciliation-section" aria-label="Inter-branch transactions">
         <header className="shell-panel-header"><h2>Transactions by owning branch</h2></header>
         <div className="reconciliation-section-content">
-          {loading ? <LoadingState label="Loading transactions?" />
+          {loading ? <LoadingState label="Loading transactions…" />
             : forbidden || error ? null
-              : items.length === 0
-                ? <EmptyState title="No branch-posted transactions" description="A row appears once a transaction posts against a branch." />
-                : (
+              : (
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table">
                       <thead>
-                        <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
+                        <tr><th scope="col">S/N</th>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
                       </thead>
                       <tbody>
-                        {visibleRows.map((item) => (
+                        {items.length === 0 ? (
+                          <tr><td colSpan={columns.length + 1}><EmptyState title="No branch-posted transactions" description="A row appears once a transaction posts against a branch." /></td></tr>
+                        ) : visibleRows.map((item, index) => (
                           <tr key={item.transactionId}>
+                            <td>{(page - 1) * pageSize + index + 1}</td>
                             <td>{item.transactionId}</td>
-                            <td>{item.sourceBranchName || '?'}</td>
+                            <td>{item.sourceBranchName || '—'}</td>
                             <td>{item.targetBranchName || 'Not recorded'}</td>
                             <td>{minorUnits(item.amountMinorUnits)}</td>
                             <td>{item.status}</td>
@@ -150,7 +164,7 @@ export default function InterBranchReconciliationPage() {
                     </table>
                   </div>
                 )}
-          {!loading && !forbidden && !error && items.length > 0 && pagination}
+          {!loading && !forbidden && !error && pagination}
         </div>
       </section>
     </div>

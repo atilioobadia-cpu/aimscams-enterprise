@@ -1642,3 +1642,46 @@
 #root .shell-main .loan-detail-page [role="tablist"].loan-detail-tabs {
   gap: 12px !important;
 }
+
+
+/* Step B narrow-viewport fixes for loan detail header and application wizard stepper. */
+@media (max-width: 640px) {
+  .loan-detail-record-header {
+    grid-template-columns: 44px minmax(0, 1fr) 32px;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .loan-detail-record-member h2 {
+    font-size: 16px;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .loan-detail-record-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .loan-detail-actionbar {
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 8px 0;
+  }
+
+  .loan-detail-actionbar .ui-action-button {
+    flex: 0 1 auto;
+  }
+
+  .loan-wizard-stepper {
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 6px !important;
+    scrollbar-width: thin;
+  }
+
+  .loan-wizard-step {
+    flex: 0 0 84px !important;
+    min-width: 84px;
+  }
+}

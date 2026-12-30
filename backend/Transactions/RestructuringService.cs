@@ -63,6 +63,33 @@ public sealed class RestructuringService(EnterpriseDbContext db, TimeProvider cl
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<RestructuringApplication>> GetPendingAsync(BranchScope scope, CancellationToken cancellationToken)
+    {
+        if (scope.InstitutionWide) return await GetPendingAsync(scope.InstitutionId, cancellationToken);
+        return await (from r in db.Set<RestructuringApplication>().AsNoTracking()
+                      join l in db.LoanAccounts.AsNoTracking() on r.LoanAccountId equals l.Id
+                      where r.InstitutionId == scope.InstitutionId && l.InstitutionId == scope.InstitutionId &&
+                            r.Status == "Pending" && l.BranchId.HasValue && scope.BranchIds.Contains(l.BranchId.Value)
+                      orderby r.CreatedAt descending
+                      select r).ToListAsync(cancellationToken);
+    }
+
+    public async Task<(bool Success, string? Error)> ApproveAsync(
+        BranchScope scope, Guid applicationId, CancellationToken cancellationToken)
+    {
+        var app = await db.Set<RestructuringApplication>().AsNoTracking()
+            .SingleOrDefaultAsync(r => r.Id == applicationId && r.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (app is null) return (false, "Application not found.");
+        if (!scope.InstitutionWide)
+        {
+            var loan = await db.LoanAccounts.AsNoTracking()
+                .SingleOrDefaultAsync(l => l.Id == app.LoanAccountId && l.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (loan is null || !scope.Allows(loan.BranchId))
+                return (false, "The loan account is outside your granted branch scope.");
+        }
+        return await ApproveAsync(scope.InstitutionId, applicationId, scope.UserId, cancellationToken);
+    }
+
     public async Task<(bool Success, string? Error)> ApproveAsync(
         Guid institutionId, Guid applicationId, Guid approvedByUserId, CancellationToken cancellationToken)
     {
@@ -92,5 +119,16 @@ public sealed class RestructuringService(EnterpriseDbContext db, TimeProvider cl
             .OrderByDescending(r => r.CreatedAt)
             .Take(50)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<RestructuringApplication>> GetHistoryAsync(BranchScope scope, CancellationToken cancellationToken)
+    {
+        if (scope.InstitutionWide) return await GetHistoryAsync(scope.InstitutionId, cancellationToken);
+        return await (from r in db.Set<RestructuringApplication>().AsNoTracking()
+                      join l in db.LoanAccounts.AsNoTracking() on r.LoanAccountId equals l.Id
+                      where r.InstitutionId == scope.InstitutionId && l.InstitutionId == scope.InstitutionId &&
+                            l.BranchId.HasValue && scope.BranchIds.Contains(l.BranchId.Value)
+                      orderby r.CreatedAt descending
+                      select r).Take(50).ToListAsync(cancellationToken);
     }
 }

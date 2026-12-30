@@ -16,11 +16,15 @@ test.describe('report filter layout', () => {
   expect(iconNames.every(Boolean)).toBe(true);
   expect(new Set(iconNames).size).toBe(iconNames.length);
   await expect(links.locator('svg').first()).toHaveAttribute('aria-hidden', 'true');
-    const desktop = await list.evaluate((element) => ({
-      columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
-      rowHeight: Math.round(element.querySelector('a')!.getBoundingClientRect().height),
-      borders: getComputedStyle(element.querySelector('a')!).borderTopWidth,
-    }));
+    const desktop = await list.evaluate((element) => {
+      const firstLink = element.querySelector('a');
+      if (!firstLink) throw new Error('Expected at least one report link');
+      return {
+        columns: getComputedStyle(element).gridTemplateColumns.split(' ').length,
+        rowHeight: Math.round(firstLink.getBoundingClientRect().height),
+        borders: getComputedStyle(firstLink).borderTopWidth,
+      };
+    });
     expect(desktop.columns).toBe(2);
     expect(desktop.rowHeight).toBe(44);
     expect(desktop.borders).toBe('0px');
@@ -115,11 +119,15 @@ test.describe('report filter layout', () => {
     await expect(totals.getByText('1,000,000.00')).toBeVisible();
     await expect(totals.getByText('381,702.00')).toBeVisible();
 
-    const layout = await totals.evaluate((row) => ({
-      height: Math.round(row.getBoundingClientRect().height),
-      topBorder: getComputedStyle(row.querySelector('td')!).borderTopWidth,
-      emptyCells: row.querySelectorAll('.report-total-empty').length,
-    }));
+    const layout = await totals.evaluate((row) => {
+      const firstCell = row.querySelector('td');
+      if (!firstCell) throw new Error('Expected total row cell');
+      return {
+        height: Math.round(row.getBoundingClientRect().height),
+        topBorder: getComputedStyle(firstCell).borderTopWidth,
+        emptyCells: row.querySelectorAll('.report-total-empty').length,
+      };
+    });
     expect(layout.height).toBe(36);
     expect(layout.topBorder).toBe('1px');
     expect(layout.emptyCells).toBe(1);

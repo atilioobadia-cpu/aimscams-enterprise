@@ -109,6 +109,7 @@ export function Modal({
   return createPortal(
     <div
       className={`ui-modal-backdrop${closing ? ' is-closing' : ''}`}
+      role="none"
       onMouseDown={(event) => {
         if (closeOnBackdrop && !busy && event.target === event.currentTarget) onClose();
       }}

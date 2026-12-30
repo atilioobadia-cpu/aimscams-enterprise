@@ -3,6 +3,7 @@ import { Download, RefreshCw } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
+import { formatMoney } from '../ui/format';
 import { downloadCsv } from '../ui/download';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
@@ -37,7 +38,9 @@ const columns = [
 
 function minorUnits(value: unknown): string {
   const number = Number(value ?? 0);
-  return Number.isFinite(number) ? number.toLocaleString('en-US') : '?';
+  return Number.isSafeInteger(number)
+    ? formatMoney(String(number), { currency: 'TZS', scale: 2 }).replace(/^TZS\s+/, '')
+    : '—';
 }
 
 export default function TellerReconciliationPage() {
@@ -48,6 +51,7 @@ export default function TellerReconciliationPage() {
   const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
+    void retryToken;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -73,7 +77,7 @@ export default function TellerReconciliationPage() {
   }, [retryToken]);
 
   const tellers = useMemo(() => (Array.isArray(view?.tellers) ? view.tellers : []), [view]);
-  const { pagination, visibleRows } = usePagedRows(tellers, 'Tellers', 'tellers');
+  const { pagination, visibleRows, page, pageSize } = usePagedRows(tellers, 'Tellers', 'tellers');
 
   function download() {
     downloadCsv(
@@ -82,9 +86,9 @@ export default function TellerReconciliationPage() {
       tellers.map((teller) => [
         teller.tellerName,
         teller.branchId,
-        String(teller.totalCashInMinorUnits ?? 0),
-        String(teller.totalCashOutMinorUnits ?? 0),
-        String(teller.netCashMinorUnits ?? 0),
+        minorUnits(teller.totalCashInMinorUnits),
+        minorUnits(teller.totalCashOutMinorUnits),
+        minorUnits(teller.netCashMinorUnits),
         String(teller.transactionCount ?? 0),
       ]),
     );
@@ -121,18 +125,19 @@ export default function TellerReconciliationPage() {
         <div className="reconciliation-section-content">
           {loading ? <LoadingState label="Loading teller rows…" />
             : forbidden || error ? null
-              : tellers.length === 0
-                ? <EmptyState title="No tellers configured" description="Configure a teller under Settings → Administrator to show the teller and its cash totals here." />
-                : (
+              : (
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table">
                       <thead>
-                        <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
+                        <tr><th scope="col">S/N</th>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
                       </thead>
                       <tbody>
-                        {visibleRows.map((teller) => (
+                        {tellers.length === 0 ? (
+                          <tr><td colSpan={columns.length + 1}><EmptyState title="No tellers configured" description="Configure a teller under Settings → Administrator to show the teller and its cash totals here." /></td></tr>
+                        ) : visibleRows.map((teller, index) => (
                           <tr key={teller.tellerUserId}>
-                            <td>{teller.tellerName || '?'}</td>
+                            <td>{(page - 1) * pageSize + index + 1}</td>
+                            <td>{teller.tellerName || '—'}</td>
                             <td>{teller.branchId}</td>
                             <td>{minorUnits(teller.totalCashInMinorUnits)}</td>
                             <td>{minorUnits(teller.totalCashOutMinorUnits)}</td>
@@ -144,7 +149,7 @@ export default function TellerReconciliationPage() {
                     </table>
                   </div>
                 )}
-          {!loading && !forbidden && !error && tellers.length > 0 && pagination}
+          {!loading && !forbidden && !error && pagination}
         </div>
       </section>
     </div>

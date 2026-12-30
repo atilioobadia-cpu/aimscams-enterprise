@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { formatDate, formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
 
@@ -27,14 +29,13 @@ export default function ArrearsClassificationPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch('/api/accounting/arrears-classification/history', { credentials: 'include', signal: c.signal });
-      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
-      if (!res.ok) { setError('Could not load classification history.'); setLoading(false); return; }
-      const data = await res.json();
-      setRecords(Array.isArray(data) ? data : (data.items ?? []));
+      const data = await apiGet<Classification[] | { items?: Classification[] }>('/api/accounting/arrears-classification/history', c.signal);
+      setRecords(Array.isArray(data) ? data : (data?.items ?? []));
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') setError('Could not load classification history.');
-    } finally { setLoading(false); }
+      if (c.signal.aborted) return;
+      if (isApiError(e) && e.status === 403) { setForbidden(true); return; }
+      setError('Could not load classification history.');
+    } finally { if (!c.signal.aborted) setLoading(false); }
   }, []);
 
   useEffect(() => { load(); return () => controllerRef.current?.abort(); }, [load]);
@@ -44,11 +45,11 @@ export default function ArrearsClassificationPage() {
     if (!ok) return;
     setClassifying(true);
     try {
-      const res = await fetch('/api/accounting/arrears-classification/run', { method: 'POST', credentials: 'include' });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Classification failed.', 'error'); return; }
-      const data = await res.json();
-      show(`Classified ${data.count ?? 0} loans.`, 'success');
+      const data = await apiSend<{ count?: number }>('POST', '/api/accounting/arrears-classification/run');
+      show(`Classified ${data?.count ?? 0} loans.`, 'success');
       await load();
+    } catch (e) {
+      show(isApiError(e) ? e.message : 'Classification failed.', 'error');
     } finally { setClassifying(false); }
   };
 
@@ -64,7 +65,7 @@ export default function ArrearsClassificationPage() {
         <table style={{ marginTop: '1rem' }}>
           <thead><tr><th>Date</th><th>Loan</th><th>Overdue days</th><th>Classification</th><th>Classified at</th></tr></thead>
           <tbody>{records.map(r => (
-            <tr key={r.id}><td>{r.asOfDate}</td><td>{r.loanAccountId}</td><td>{r.overdueDays}</td><td>{r.classification}</td><td>{r.classifiedAt}</td></tr>
+            <tr key={r.id}><td>{formatDate(r.asOfDate)}</td><td>{r.loanAccountId}</td><td>{r.overdueDays}</td><td>{r.classification}</td><td>{formatDateTime(r.classifiedAt)}</td></tr>
           ))}</tbody>
         </table>
       )}

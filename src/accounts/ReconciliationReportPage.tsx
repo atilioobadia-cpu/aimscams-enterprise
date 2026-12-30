@@ -52,6 +52,7 @@ export default function ReconciliationReportPage() {
   const [bankActionMessage, setBankActionMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    void retryToken;
     const controller = new AbortController();
     apiGet<LoanReconciliation>('/api/accounting/loan-reconciliation', controller.signal)
       .then(setLoanReconciliation)
@@ -81,6 +82,7 @@ export default function ReconciliationReportPage() {
   }, [retryToken]);
 
   useEffect(() => {
+    void retryToken;
     if (!selectedCashBankAccountId) {
       setBankStatus(null);
       setBankLines([]);

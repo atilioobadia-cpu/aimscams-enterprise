@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, Play, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
+import './reports.css';
 
 type Msp02Line = {
   itemName: string;
@@ -50,7 +51,7 @@ export default function Msp02ReportPage() {
   const [forbidden, setForbidden] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
 
-  const fetchData = async (date: string) => {
+  const fetchData = useCallback(async (date: string) => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -64,11 +65,11 @@ export default function Msp02ReportPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData('');
-  }, []);
+  }, [fetchData]);
 
   const handleSubmit = () => {
     fetchData(asOfDate);
@@ -87,20 +88,21 @@ export default function Msp02ReportPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => fetchData(asOfDate)} />;
 
   return (
-    <div className="loan-applications-page">
+    <div className="loan-applications-page msp-report-page">
       <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
         <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP02 Report</h1>
         <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
       </div>
-      <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <label className="accounts-filter-date">
+      <div className="report-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
+        <div className="accounts-filter-date">
           <span>End Date</span>
           <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </label>
+        </div>
         <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
         <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
       </div>
-      <div className="table-scroll loan-applications-table-wrap">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table region must be keyboard reachable */}
+      <section className="table-scroll loan-applications-table-wrap" tabIndex={0} aria-label="MSP02 Report table">
         <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={1}>NAME OF SACCOS : MFSL MFI</td><td style={{ borderBottom: 'none' }}></td><td style={{ borderBottom: 'none' }}></td></tr>
@@ -115,12 +117,12 @@ export default function Msp02ReportPage() {
             {loading ? (
               <tr><td colSpan={3}><LoadingState label="Loading report rows" /></td></tr>
             ) : lines.length === 0 ? (
-              <tr><td colSpan={3} style={{ textAlign: 'center', padding: '16px' }}>No MSP02 Report data found.</td></tr>
+              <tr><td colSpan={3} style={{ textAlign: 'center', padding: '16px' }}>No MSP02 entries found.</td></tr>
             ) : (
-              lines.map((line, idx) => {
+              lines.map((line) => {
                 const isSection = line.itemName.startsWith('Total') || line.itemName.startsWith('Net') || line.itemName.startsWith('Gross') || line.itemName === 'Interest Income' || line.itemName === 'Interest Expense' || line.itemName === 'Non Interest Income' || line.itemName === 'Operating Expenses' || line.itemName === 'Loan Loss Provisions (Recoveries)' || line.itemName === 'Extraordinary Items';
                 return (
-                  <tr key={idx} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 420 }}>
+                  <tr key={line.itemName} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 420 }}>
                     <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.monthToDateMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
                     <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.previousMonthMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
@@ -130,7 +132,7 @@ export default function Msp02ReportPage() {
             )}
           </tbody>
         </table>
-      </div>
+      </section>
       <div style={{ marginTop: '16px', fontSize: '12px', lineHeight: '1.6' }}>
         <button
           type="button"
@@ -150,8 +152,8 @@ export default function Msp02ReportPage() {
                 </tr>
               </thead>
               <tbody>
-                {notes.map(([record, category], idx) => (
-                  <tr key={idx}>
+                {notes.map(([record, category]) => (
+                <tr key={`${record}-${category}`}>
                     <td style={{ padding: '2px 8px', borderBottom: '1px solid var(--color-border)' }}>{record}</td>
                     <td style={{ padding: '2px 8px', borderBottom: '1px solid var(--color-border)' }}>{category}</td>
                   </tr>

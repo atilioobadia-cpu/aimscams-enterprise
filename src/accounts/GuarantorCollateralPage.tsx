@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiGet, apiSend, isApiError } from '../api/client';
+import { formatMoney } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
+import './account-forms.css';
 
 type Guarantor = { id: string; loanAccountId: string; guarantorClientId: string; guarantorName: string; relationship: string; exposureMinorUnits: number };
 
@@ -31,14 +34,13 @@ export default function GuarantorCollateralPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await fetch(`/api/access/loan-accounts/${loanId}/guarantors`, { credentials: 'include', signal: c.signal });
-      if (res.status === 403) { setForbidden(true); setLoading(false); return; }
-      if (!res.ok) { setError('Could not load guarantors.'); setLoading(false); return; }
-      const data = await res.json();
-      setGuarantors(Array.isArray(data) ? data : (data.items ?? []));
+      const data = await apiGet<Guarantor[] | { items?: Guarantor[] }>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, c.signal);
+      setGuarantors(Array.isArray(data) ? data : (data?.items ?? []));
     } catch (e) {
-      if ((e as Error)?.name !== 'AbortError') setError('Could not load guarantors.');
-    } finally { setLoading(false); }
+      if (c.signal.aborted) return;
+      if (isApiError(e) && e.status === 403) { setForbidden(true); return; }
+      setError('Could not load guarantors.');
+    } finally { if (!c.signal.aborted) setLoading(false); }
   }, [loanId]);
 
   useEffect(() => { load(); }, [load]);
@@ -49,13 +51,12 @@ export default function GuarantorCollateralPage() {
     if (!ok) return;
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/access/loan-accounts/${loanId}/guarantors?guarantorClientId=${guarantorClientId}&amountMinorUnits=0`, {
-        method: 'POST', credentials: 'include',
-      });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); show(b?.error ?? 'Failed.', 'error'); return; }
+      await apiSend('POST', `/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors?guarantorClientId=${encodeURIComponent(guarantorClientId)}&amountMinorUnits=0`);
       show('Guarantor added.', 'success');
       setLoanId(''); setGuarantorClientId(''); setRelationship('');
       await load();
+    } catch (e) {
+      show(isApiError(e) ? e.message : 'Failed.', 'error');
     } finally { setSubmitting(false); }
   };
 
@@ -64,23 +65,29 @@ export default function GuarantorCollateralPage() {
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
-    <div className="page">
+    <div className="page account-form-page">
       <PageHeader title="Guarantor and collateral management" />
-      <div className="card" style={{ padding: '1rem', maxWidth: 640, marginBottom: '1rem' }}>
-        <label>Loan account ID<input value={loanId} onChange={e => setLoanId(e.target.value)} /></label>
-        <label>Guarantor client ID<input value={guarantorClientId} onChange={e => setGuarantorClientId(e.target.value)} /></label>
-        <label>Relationship<input value={relationship} onChange={e => setRelationship(e.target.value)} /></label>
-        <button type="button" onClick={add} disabled={submitting}>{submitting ? 'Adding...' : 'Add guarantor'}</button>
+      <div className="card account-form-card">
+        <div className="account-form-grid">
+          <label className="account-form-field">Loan account ID<input value={loanId} onChange={e => setLoanId(e.target.value)} /></label>
+          <label className="account-form-field">Guarantor client ID<input value={guarantorClientId} onChange={e => setGuarantorClientId(e.target.value)} /></label>
+          <label className="account-form-field">Relationship<input value={relationship} onChange={e => setRelationship(e.target.value)} /></label>
+          <div className="account-form-actions">
+            <button type="button" className="account-form-submit" onClick={add} disabled={submitting}>{submitting ? 'Adding...' : 'Add guarantor'}</button>
+          </div>
+        </div>
       </div>
-      <div className="card" style={{ padding: '1rem' }}>
+      <div className="card account-form-card-wide">
         <h3>Guarantors</h3>
-        {guarantors.length === 0 ? <p>No guarantors recorded.</p> : (
-          <table>
-            <thead><tr><th>Loan</th><th>Guarantor</th><th>Relationship</th><th>Exposure</th></tr></thead>
-            <tbody>{guarantors.map(g => (
-              <tr key={g.id}><td>{g.loanAccountId}</td><td>{g.guarantorName}</td><td>{g.relationship}</td><td>{g.exposureMinorUnits}</td></tr>
-            ))}</tbody>
-          </table>
+        {guarantors.length === 0 ? <p className="account-form-note">No guarantors recorded.</p> : (
+          <section className="account-form-table-wrap" aria-label="Guarantors">
+            <table>
+              <thead><tr><th>Loan</th><th>Guarantor</th><th>Relationship</th><th>Exposure</th></tr></thead>
+              <tbody>{guarantors.map(g => (
+                <tr key={g.id}><td>{g.loanAccountId}</td><td>{g.guarantorName}</td><td>{g.relationship}</td><td>{Number.isSafeInteger(g.exposureMinorUnits) ? formatMoney(String(g.exposureMinorUnits), { currency: 'TZS', scale: 2 }) : '—'}</td></tr>
+              ))}</tbody>
+            </table>
+          </section>
         )}
       </div>
     </div>

@@ -30,13 +30,17 @@ export default function ShellSidebar({ collapsed, currentPath, searchValue, onTo
   const routeGroup = visibleItems.find((item) => isNavGroup(item) && item.children.some((child) => child.path === currentPath));
   const [expanded, setExpanded] = useState<string[]>(() => routeGroup ? [routeGroup.label] : []);
 
+  const routeGroupLabel = routeGroup?.label;
   useEffect(() => {
-    if (routeGroup && !expanded.includes(routeGroup.label)) {
-      setExpanded((current) => [...current, routeGroup.label]);
+    if (routeGroupLabel) {
+      setExpanded((current) => current.includes(routeGroupLabel) ? current : [...current, routeGroupLabel]);
     }
-  }, [routeGroup?.label]);
+  }, [routeGroupLabel]);
 
   useEffect(() => {
+    void collapsed;
+    void currentPath;
+    void expanded;
     const nav = navRef.current;
     const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !active) return;
@@ -87,7 +91,7 @@ export default function ShellSidebar({ collapsed, currentPath, searchValue, onTo
 
   return (
     <aside className={`shell-sidebar${collapsed ? ' is-collapsed' : ''}`}>
-      <div className="shell-sidebar-brand" aria-label="Mafanikio">
+      <div className="shell-sidebar-brand">
         <img src={logo} alt="Mafanikio" />
       </div>
 

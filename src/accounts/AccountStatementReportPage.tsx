@@ -1,10 +1,10 @@
 import ReportPage from './ReportPage';
 export default function AccountStatementReportPage() {
-  return <ReportPage title="Account Statement Report" dataEndpoint="/api/reports/transaction" resultMessage="No account statement data available for the selected criteria." filters={[
+  return <ReportPage title="Account Statement Report" dataEndpoint="/api/reports/transaction" filterOptionsEndpoint="/api/reports/transaction-filter-options" dateField="transactionDate" resultMessage="No account statement data available for the selected criteria." filters={[
     "Date range",
     "Start date",
     "End date",
-    "`Account` textbox (required, empty in observed state)",
+    "Account",
     "Submit",
     "Clear"
   ]} columns={[
@@ -35,7 +35,7 @@ export default function AccountStatementReportPage() {
     Comment: 'comment',
     'Transaction Reference Code': 'transactionReferenceCode',
   }}
-  filterFields={{ Branch: 'branchId', Region: 'region' }}
+  filterFields={{ Account: 'accountNumber', Branch: 'branch', Region: 'region' }}
   />;
 }
 

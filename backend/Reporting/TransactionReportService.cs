@@ -23,7 +23,9 @@ public sealed record TransactionReportLine(
     string Comment,
     string TransactionReferenceCode,
     string PhoneNumber,
-    string ExternalId);
+    string ExternalId,
+    string LoanOfficer = "",
+    string ReversalUser = "");
 
 public sealed record TransactionReportView(IReadOnlyList<TransactionReportLine> Lines);
 
@@ -75,6 +77,13 @@ public sealed class TransactionReportService(EnterpriseDbContext db)
             .Where(g => groupIds.Contains(g.Id))
             .ToDictionaryAsync(g => g.Id, ct);
 
+        var makerIds = transactions.Select(t => t.MakerUserId).Where(id => id != Guid.Empty).Distinct().ToList();
+        var staffUsers = makerIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Users.AsNoTracking()
+                .Where(u => makerIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => string.IsNullOrWhiteSpace(u.FullName) ? (u.UserName ?? u.Email ?? "") : u.FullName, ct);
+
         var lines = transactions.Select(t =>
         {
             branches.TryGetValue(t.BranchId ?? Guid.Empty, out var branch);
@@ -123,7 +132,9 @@ public sealed class TransactionReportService(EnterpriseDbContext db)
                 t.Narration ?? "",
                 t.Reference ?? "",
                 client?.Phone ?? "",
-                t.SourceReference ?? ""
+                t.SourceReference ?? "",
+                loanAcct?.LoanOfficerName ?? "",
+                staffUsers.GetValueOrDefault(t.MakerUserId, "")
             );
         }).ToList();
 

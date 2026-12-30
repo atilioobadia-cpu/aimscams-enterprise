@@ -466,7 +466,7 @@ function LoanAccountSummary({
   const policyFallback = !client ? 'Loading…' : client.membershipPolicyId ? 'Unavailable' : 'Not assigned';
 
   return (
-    <div className="loan-account-summary" aria-label="Selected loan account details">
+    <section className="loan-account-summary" aria-label="Selected loan account details">
       <div className="loan-account-summary__grid">
         <section className="loan-account-summary__panel">
           <h3>Client information</h3>
@@ -505,7 +505,7 @@ function LoanAccountSummary({
         <section className="loan-account-summary__panel loan-account-summary__charges">
           <h3>Loan charges</h3>
           <div className="loan-account-charge-grid">
-            {configuredCharges.map((charge, index) => {
+            {configuredCharges.map((charge) => {
               const isUpfront = charge.paymentMode.trim().toLocaleLowerCase() === 'payment upon processing and disbursement';
               const amountMinorUnits = isUpfront
                 ? charge.chargeFeeType.trim().toLocaleLowerCase() === 'percentage'
@@ -513,7 +513,7 @@ function LoanAccountSummary({
                   : Math.round(charge.value * 100)
                 : 0;
               return (
-              <article className="loan-account-charge" key={`${charge.chargeName}-${index}`}>
+              <article className="loan-account-charge" key={`${charge.chargeName}-${charge.paymentMode}-${charge.chargeFeeType}-${charge.value}-${charge.paymentUponLoanRepayment}`}>
                 <h4>{charge.chargeName}</h4>
                 <dl className="loan-account-summary__fields">
                   <div>
@@ -542,7 +542,7 @@ function LoanAccountSummary({
           </div>
         </section>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -772,6 +772,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
   });
 
   useEffect(() => {
+    void accountOptions;
     if (type !== 'Disburse Loan' || !formValues.selectedAccount) {
       setSelectedClientData(null);
       return;
@@ -825,7 +826,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
       const chargeTotal = getUpfrontLoanCharges(feeTerms, principal)
         .reduce((sum, item) => sum + item.amountMinorUnits, 0);
       const net = principal - fee - chargeTotal;
-      updateField('amount', (net / 100).toFixed(2));
+      setFormValues((prev) => ({ ...prev, amount: (net / 100).toFixed(2) }));
     }
   }, [formValues.selectedAccount, loanFeeTermsByAccount, type]);
 
@@ -837,7 +838,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     apiGet<unknown>(`/api/access/loan-accounts/${encodeURIComponent(formValues.selectedAccount)}/schedule`, controller.signal)
       .then((data) => {
         if (!Array.isArray(data)) return;
-        const totalRemaining = data.reduce((sum: number, row: any) => {
+        const totalRemaining = data.reduce((sum: number, row: Record<string, unknown>) => {
           const principalDue = Number(row?.principalDueMinorUnits ?? 0);
           const interestDue = Number(row?.interestDueMinorUnits ?? 0);
           const chargesDue = Number(row?.chargesDueMinorUnits ?? 0);
@@ -849,9 +850,9 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
           const due = principalDue + interestDue + chargesDue + penaltiesDue;
           const paid = principalPaid + interestPaid + chargesPaid + penaltiesPaid;
           const remaining = due - paid;
-          return sum + (remaining > 0 ? remaining : 0);
+          return sum + Math.max(0, remaining);
         }, 0);
-        if (totalRemaining > 0) updateField('amount', (totalRemaining / 100).toFixed(2));
+        if (totalRemaining > 0) setFormValues((prev) => ({ ...prev, amount: (totalRemaining / 100).toFixed(2) }));
       })
       .catch(() => { /* ignore */ });
     return () => controller.abort();
@@ -865,7 +866,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     const charges = repaymentQuote.chargesMinorUnits ?? 0;
     const penalties = repaymentQuote.penaltiesMinorUnits ?? 0;
     const amount = Number(formValues.amount) * 100 || (principal + interest + charges + penalties);
-    const accountData = accountDataRef.current[formValues.selectedAccount] as any;
+    const accountData = accountDataRef.current[formValues.selectedAccount] as Record<string, unknown> | undefined;
     const productName = (accountData && typeof accountData?.productName === 'string') ? accountData.productName : '';
     const principalLedger = postingOptions?.ledgers.find((l) => l.name.toUpperCase() === productName.toUpperCase())
       ?? postingOptions?.ledgers.find((l) => /^120\d$/.test(l.code ?? ''));
@@ -888,7 +889,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
     }
     setPostingLines(lines);
     nextLineKey.current = lines.length + 1;
-  }, [type, repaymentQuote]);
+  }, [type, repaymentQuote, formValues.amount, formValues.selectedAccount, postingOptions]);
 
   // Auto-fill posting lines for disbursement so the journal is ready without manual entry.
   useEffect(() => {
@@ -1434,7 +1435,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
             </label>
           )}
           {type === 'Disburse Loan' && (selectedLoanFeeTerms?.disbursedPrincipalMinorUnits ?? 0) > 0 && (
-            <label>
+            <div>
               <span className="client-preview-field-label">Planned tranche *</span>
               <PopupSelect ariaLabel="Planned tranche" value={selectedDisbursementDetailId}
                 options={[{ value: '', label: disbursementPlansLoading ? 'Loading planned tranches' : 'Select planned tranche' },
@@ -1446,7 +1447,7 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                   if (plan) updateField('amount', (plan.principalMinorUnits / 100).toFixed(2));
                 }}
                 disabled={disbursementPlansLoading || disbursementPlans.length === 0} floatingMenu />
-            </label>
+            </div>
           )}
           {isTellerCashClose ? (
             <>

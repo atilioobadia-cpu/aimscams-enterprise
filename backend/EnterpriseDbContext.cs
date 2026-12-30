@@ -281,6 +281,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(c => c.ChargeFeeType).HasMaxLength(32);
             entity.Property(c => c.Component).HasMaxLength(64);
             entity.Property(c => c.PaymentMode).HasMaxLength(64);
+            entity.Property(c => c.WaiverReason).HasMaxLength(512);
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(c => c.LoanAccountId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<LoanApplication>(entity =>
