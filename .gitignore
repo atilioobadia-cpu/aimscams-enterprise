@@ -34,3 +34,7 @@ docs/local/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Agent context (contains credentials)
+NEW-AGENT-CONTEXT.md
+docs/NEW-AGENT-CONTEXT.md
