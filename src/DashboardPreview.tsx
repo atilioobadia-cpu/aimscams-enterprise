@@ -21,7 +21,8 @@ type MetricKey =
   | 'principalInArrears'
   | 'loansDisbursed'
   | 'amountDisbursedMinor'
-  | 'loanApplicationsRecorded';
+  | 'loanApplicationsRecorded'
+  | 'totalDefaults';
 type ChartKey =
   | 'fundsInVsFundsOut'
   | 'totalSavingsSharesLoans'
@@ -70,7 +71,7 @@ type ViewContent = {
 const metricKeys: MetricKey[] = [
   'totalMembers', 'activeMembers', 'newMembersThisMonth', 'membersWithActiveLoans',
   'clientsWithOverdueLoanAccounts', 'outstandingLoanPrincipal', 'principalInArrears',
-  'loansDisbursed', 'amountDisbursedMinor', 'loanApplicationsRecorded',
+  'loansDisbursed', 'amountDisbursedMinor', 'loanApplicationsRecorded', 'totalDefaults',
 ];
 const minorUnitMetricKeys = new Set<MetricKey>(['amountDisbursedMinor', 'outstandingLoanPrincipal', 'principalInArrears']);
 const chartKeys: ChartKey[] = [
@@ -107,6 +108,7 @@ const viewsContent: Record<View, ViewContent> = {
     metrics: [
       { key: 'loansDisbursed', label: 'Loans disbursed', icon: Banknote },
       { key: 'amountDisbursedMinor', label: 'Amount disbursed', icon: Activity },
+      { key: 'totalDefaults', label: 'Total defaults', icon: CircleAlert },
     ],
     charts: [
       { key: 'loanDisbursementTrends', title: 'Loan Disbursement Trends', full: true },

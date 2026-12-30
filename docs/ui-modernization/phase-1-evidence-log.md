@@ -102,3 +102,19 @@ pm run build: PASS
 - `/account/saving`, viewport 1280x720: four saved rows, filters, Actions, and pagination fit in the panel. `PASS` for the visible list layout; creation flow and narrow viewport remain `UNVERIFIED`.
 - `/transaction/teller-transaction`: New transaction category surface, History, and Requests were inspected. History and Requests showed one pending approval. Requester now displays the maker name instead of a UUID. No approval or transaction action was taken. `PASS` for inspected tab surfaces and list layout; transaction flows and narrow viewport remain `UNVERIFIED`.
 - `/requests`: Pending, All pending, and Approved tabs were opened. Requester name is readable. The Approved tab's misleading “No pending requests found” message was corrected to “No approved requests found” and verified in the live page. `PASS` for inspected tab states and empty state; actions and narrow viewport remain `UNVERIFIED`.
+
+## Dashboard parity pass — 2026-12-30
+
+- Reference: authenticated live CAMS `/dashboard`; local route: `http://localhost:5173/dashboard`.
+- Visible desktop inspection: Overview, Members, and Loans states at 1225x566. The local tab surface spans the content width; Overview metrics fit one row; Members and Loans filters fit one row without page-edge clipping.
+- Narrow inspection: Loans state at 390x844. Tabs fit; metric cards stack; filters now use one column; chart remains within the page. The temporary viewport override was reset afterward.
+- Change: Dashboard filter container is explicitly a grid at responsive breakpoints. This overrides a shared filter rule that had changed it to flex and caused cramped mobile wrapping.
+- Difference from CAMS: local Loans shows two KPI cards while reference shows Loans Disbursed, Amount Disbursed, and Total Defaults. Local Overview trend also has no matching records, so its empty state remains. No data was fabricated.
+- `git diff --check`: PASS. `npm run typecheck`: PASS. `npm run build`: PASS. No tests run.
+- Status: `ISSUE` for Dashboard parity because the Loans Total Defaults card is missing. Narrow Overview and Members states, filter interactions, keyboard behavior, and chart interactions remain `UNVERIFIED`.
+
+## Dashboard desktop KPI follow-up — 2026-12-30
+
+- Scope: desktop only. Added a Total Defaults KPI to Loans, using the same `IsDefaultLoan` predicate as the existing defaults chart and loan product insights table, scoped to the dashboard's filtered loan accounts.
+- Source checks: `npm run typecheck` PASS; `dotnet build backend/Aimscams.Enterprise.Api.csproj --no-restore` PASS; `npm run build` PASS; `git diff --check` PASS.
+- Visible UI: `UNVERIFIED`. The Dashboard rendered “Dashboard data could not be read.” The guarded API startup script could not start because `%LOCALAPPDATA%\AIMSCAMS-Enterprise\postgres-dev-app.dpapi` is missing. No Dashboard KPI result was claimed.

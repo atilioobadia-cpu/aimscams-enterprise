@@ -331,6 +331,7 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             ["loansDisbursed"] = ReadyCount(disbursedLoans.Count),
             ["amountDisbursedMinor"] = Ready(disbursedLoans.Aggregate(0L, (total, loan) => checked(total + loan.PrincipalAmountMinor)), "minor-units"),
             ["loanApplicationsRecorded"] = ReadyCount(loanApplicationsRecorded),
+            ["totalDefaults"] = ReadyCount(loanAccounts.LongCount(IsDefaultLoan)),
         };
 
         var charts = new Dictionary<string, DashboardChart>(StringComparer.Ordinal)
