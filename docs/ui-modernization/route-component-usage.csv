@@ -143,3 +143,5 @@
 "/transaction/mobile-money","Primary","Transactions","Mobile money","MobileMoneyOutboxPage","./accounts/MobileMoneyOutboxPage","MAPPED","ActionButton; PageHeader; PageTabs; PopupSelect; SearchableSelect","PASS"
 "/transaction/online-transaction","Primary","Transactions","Online","OnlineTransactionsPage","./accounts/OnlineTransactionsPage","MAPPED","ActionButton; PopupSelect; DatePicker; ColumnVisibilityMenu; DialogShell; usePagedRows","PASS"
 "/transaction/teller-transaction","Primary","Transactions","Teller","TellerPage","./accounts/TellerPage","MAPPED","ActionButton; ColumnVisibilityMenu; usePagedRows; PageTabs; RowActionsMenu","PASS"
+
+"/account/collections","Primary","Accounts","Collections","CollectionsWorkbenchPage","./accounts/CollectionsWorkbenchPage","MAPPED","ActionButton; DatePicker; DialogShell; PageHeader; PageTabs; PopupSelect; SearchableSelect","PASS"

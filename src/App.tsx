@@ -1,4 +1,4 @@
-﻿import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import ShellLayout from './ShellLayout';
 import { matchRoute, navPathFor } from './routing/routes';
 import { RouterProvider, useLocation, useRouter } from './routing/router';
@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './session/AuthProvider';
 import { PageHeader } from './ui/PageHeader';
 import { ForbiddenState } from './ui/States';
 import { OperationProgressFallback } from './ui/OperationProgressLayer';
+import { StartupLanding } from './ui/StartupLanding';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 import { NotifyProvider } from './ui/notify';
 
@@ -39,6 +40,7 @@ const GroupMembershipPage = lazy(() => import('./accounts/GroupMembershipPage'))
 const ArrearsClassificationPage = lazy(() => import('./accounts/ArrearsClassificationPage'));
 const OverpaymentManagementPage = lazy(() => import('./accounts/OverpaymentManagementPage'));
 const RestructuringManagementPage = lazy(() => import('./accounts/RestructuringManagementPage'));
+const CollectionsWorkbenchPage = lazy(() => import('./accounts/CollectionsWorkbenchPage'));
 const LoansPage = lazy(() => import('./accounts/LoansPage'));
 const LoanDetailPage = lazy(() => import('./accounts/LoanDetailPage'));
 const LoanProductFormPage = lazy(() => import('./settings/LoanProductFormPage'));
@@ -185,6 +187,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/arrears': () => <ArrearsClassificationPage />,
   '/account/overpayments': () => <OverpaymentManagementPage />,
   '/account/restructuring': () => <RestructuringManagementPage />,
+  '/account/collections': () => <CollectionsWorkbenchPage />,
 
   '/transaction/teller-transaction': () => <TellerPage />,
   '/transaction/collection-sheet': () => <CollectionSheetPage />,
@@ -373,6 +376,21 @@ function AccessRoute({ acceptingInvitation = false }: { acceptingInvitation?: bo
   return <StaffAccess initialStep="login" />;
 }
 
+function StartupRoute() {
+  const { status } = useAuth();
+  const [minimumScreenTimeElapsed, setMinimumScreenTimeElapsed] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinimumScreenTimeElapsed(true), 900);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (status !== 'loading' && minimumScreenTimeElapsed) {
+    return <Redirect to="/access" />;
+  }
+  return <StartupLanding />;
+}
+
 function RequireSession({ children }: { children: ReactNode }) {
   const { status, refresh } = useAuth();
 
@@ -453,7 +471,11 @@ function AppRoutes() {
     );
   }
 
-  if (pathname === '/' || pathname === '/access' || pathname === '/accept-invitation') {
+  if (pathname === '/') {
+    return <StartupRoute />;
+  }
+
+  if (pathname === '/access' || pathname === '/accept-invitation') {
     return (
       <PageLoadErrorBoundary key={pathname}>
         <Suspense fallback={<OperationProgressFallback />}>

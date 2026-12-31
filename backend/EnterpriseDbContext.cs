@@ -56,6 +56,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<ClientDocumentVersion> ClientDocumentVersions => Set<ClientDocumentVersion>();
     public DbSet<ClientNextOfKin> ClientNextOfKins => Set<ClientNextOfKin>();
     public DbSet<CrbExportBatch> CrbExportBatches => Set<CrbExportBatch>();
+    public DbSet<CollectionCase> CollectionCases => Set<CollectionCase>();
+    public DbSet<CollectionPromiseToPay> CollectionPromisesToPay => Set<CollectionPromiseToPay>();
+    public DbSet<CollectionActivityLog> CollectionActivityLogs => Set<CollectionActivityLog>();
+    public DbSet<DunningRule> DunningRules => Set<DunningRule>();
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();
@@ -1121,6 +1125,64 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(x => x.Format).HasMaxLength(16).IsRequired();
             entity.Property(x => x.Sha256Checksum).HasMaxLength(64).IsRequired();
             entity.HasIndex(x => new { x.InstitutionId, x.GeneratedAt });
+        });
+        builder.Entity<CollectionCase>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.CaseNumber).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Priority).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AgingBucket).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AssignedOfficerName).HasMaxLength(160);
+            entity.Property(x => x.Summary).HasMaxLength(1000);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
+            entity.HasIndex(x => new { x.InstitutionId, x.CaseNumber }).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.Status, x.Priority });
+            entity.HasIndex(x => new { x.InstitutionId, x.LoanAccountId });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_CollectionCase_DaysPastDue", "\"DaysPastDue\" >= 0");
+                table.HasCheckConstraint("CK_CollectionCase_Overdue", "\"OverdueAmountMinorUnits\" >= 0");
+            });
+        });
+        builder.Entity<CollectionPromiseToPay>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(512);
+            entity.HasIndex(x => new { x.InstitutionId, x.Status, x.PromisedDate });
+            entity.HasIndex(x => new { x.InstitutionId, x.CollectionCaseId });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_CollectionPromise_Amount", "\"PromisedAmountMinorUnits\" > 0");
+                table.HasCheckConstraint("CK_CollectionPromise_Paid", "\"ActualPaidMinorUnits\" >= 0");
+            });
+        });
+        builder.Entity<CollectionActivityLog>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Channel).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Outcome).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(1000).IsRequired();
+            entity.Property(x => x.ActorName).HasMaxLength(160);
+            entity.HasIndex(x => new { x.InstitutionId, x.CollectionCaseId, x.LoggedAt });
+        });
+        builder.Entity<DunningRule>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Channel).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.MessageTemplate).HasMaxLength(1000).IsRequired();
+            entity.HasIndex(x => new { x.InstitutionId, x.IsActive, x.MinDaysPastDue });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_DunningRule_MinDpd", "\"MinDaysPastDue\" >= 1");
+                table.HasCheckConstraint("CK_DunningRule_Frequency", "\"FrequencyDays\" >= 1");
+            });
         });
     }
 }
