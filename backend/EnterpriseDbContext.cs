@@ -1,6 +1,8 @@
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
 using Aimscams.Enterprise.Api.Backup;
+using Aimscams.Enterprise.Api.Messaging;
+using Aimscams.Enterprise.Api.MobileMoney;
 using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Settings;
@@ -46,6 +48,14 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<ShareTransaction> ShareTransactions => Set<ShareTransaction>();
     public DbSet<ShareDividendDeclaration> ShareDividendDeclarations => Set<ShareDividendDeclaration>();
     public DbSet<ShareDividendPayout> ShareDividendPayouts => Set<ShareDividendPayout>();
+    public DbSet<TermDepositProduct> TermDepositProducts => Set<TermDepositProduct>();
+    public DbSet<TermDepositAccount> TermDepositAccounts => Set<TermDepositAccount>();
+    public DbSet<TermDepositInstallment> TermDepositInstallments => Set<TermDepositInstallment>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<MobileMoneyTransaction> MobileMoneyTransactions => Set<MobileMoneyTransaction>();
+    public DbSet<ClientDocumentVersion> ClientDocumentVersions => Set<ClientDocumentVersion>();
+    public DbSet<ClientNextOfKin> ClientNextOfKins => Set<ClientNextOfKin>();
+    public DbSet<CrbExportBatch> CrbExportBatches => Set<CrbExportBatch>();
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();
@@ -998,6 +1008,119 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             {
                 table.HasCheckConstraint("CK_ShareDividendPayout_Amount", "\"AmountMinorUnits\" > 0");
             });
+        });
+        builder.Entity<TermDepositProduct>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.DepositType).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.CompoundingFrequency).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AnnualInterestRatePercent).HasPrecision(9, 4);
+            entity.Property(x => x.WithholdingTaxRatePercent).HasPrecision(9, 4);
+            entity.Property(x => x.PrematurePenaltyRatePercent).HasPrecision(9, 4);
+            entity.HasIndex(x => new { x.InstitutionId, x.Name }).IsUnique();
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_TermDepositProduct_MinTenure", "\"MinTenureDays\" > 0");
+                table.HasCheckConstraint("CK_TermDepositProduct_MaxTenure", "\"MaxTenureDays\" >= \"MinTenureDays\"");
+            });
+        });
+        builder.Entity<TermDepositAccount>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DepositType).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AccountNumber).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.MaturityAction).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.AnnualInterestRatePercent).HasPrecision(9, 4);
+            entity.Property(x => x.WithholdingTaxRatePercent).HasPrecision(9, 4);
+            entity.Property(x => x.PrematurePenaltyRatePercent).HasPrecision(9, 4);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
+            entity.HasIndex(x => new { x.InstitutionId, x.AccountNumber }).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.Status, x.MaturityDate });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_TermDepositAccount_Principal", "\"PrincipalMinorUnits\" >= 0");
+            });
+        });
+        builder.Entity<TermDepositInstallment>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.TermDepositAccountId, x.InstallmentNo }).IsUnique();
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_TermDepositInstallment_Expected", "\"ExpectedAmountMinorUnits\" > 0");
+                table.HasCheckConstraint("CK_TermDepositInstallment_Paid", "\"PaidAmountMinorUnits\" >= 0");
+            });
+        });
+        builder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Channel).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.EventType).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Recipient).HasMaxLength(256).IsRequired();
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(192).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.LastError).HasMaxLength(1024);
+            entity.HasIndex(x => x.IdempotencyKey).IsUnique();
+            entity.HasIndex(x => new { x.Status, x.NextAttemptAt });
+        });
+        builder.Entity<MobileMoneyTransaction>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Provider).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.InternalReference).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.ProviderReference).HasMaxLength(128);
+            entity.Property(x => x.PhoneNumber).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Currency).HasMaxLength(8).IsRequired();
+            entity.Property(x => x.TargetType).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.FailureReason).HasMaxLength(512);
+            entity.HasIndex(x => x.InternalReference).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.CreatedAt });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_MobileMoneyTransaction_Amount", "\"AmountMinorUnits\" > 0");
+            });
+        });
+        builder.Entity<ClientDocumentVersion>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.DocumentType).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.FileName).HasMaxLength(256).IsRequired();
+            entity.Property(x => x.ContentType).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Sha256Checksum).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.VerificationStatus).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Notes).HasMaxLength(512);
+            entity.HasIndex(x => new { x.ClientId, x.DocumentType, x.VersionNumber }).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.ClientId, x.IsCurrent });
+        });
+        builder.Entity<ClientNextOfKin>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FullName).HasMaxLength(160).IsRequired();
+            entity.Property(x => x.Relationship).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Phone).HasMaxLength(32);
+            entity.Property(x => x.NationalId).HasMaxLength(64);
+            entity.Property(x => x.Address).HasMaxLength(256);
+            entity.Property(x => x.AllocationPercent).HasPrecision(5, 2);
+            entity.HasIndex(x => new { x.InstitutionId, x.ClientId, x.IsActive });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ClientNextOfKin_Allocation", "\"AllocationPercent\" > 0 AND \"AllocationPercent\" <= 100");
+            });
+        });
+        builder.Entity<CrbExportBatch>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Format).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Sha256Checksum).HasMaxLength(64).IsRequired();
+            entity.HasIndex(x => new { x.InstitutionId, x.GeneratedAt });
         });
     }
 }
