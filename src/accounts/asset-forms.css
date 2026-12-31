@@ -5,39 +5,114 @@
 /* Asset forms use the same clean, stacked-field layout as the accounting
    editors. Keep the shared Modal behavior while using the current white
    header and blue title treatment requested for AIMSCAMS forms. */
-.asset-editor-modal .ui-modal-header {
-  min-height: 48px;
-  border-bottom: 1px solid var(--color-border) !important;
+body .asset-editor-modal,
+body .asset-import-modal {
+  border-radius: 12px !important;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+body .asset-editor-modal .ui-modal-header,
+body .asset-import-modal .ui-modal-header {
+  min-height: 54px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
   border-radius: 0 !important;
-  background: var(--color-surface) !important;
-  color: var(--color-blue-strong) !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
 }
 
-.asset-editor-modal .ui-modal-header h2 {
+body .asset-editor-modal .ui-modal-header h2,
+body .asset-import-modal .ui-modal-header h2 {
   background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+
+body .asset-editor-modal .ui-modal-header::after,
+body .asset-import-modal .ui-modal-header::after {
+  display: none !important;
+  content: none !important;
+}
+
+body .asset-editor-modal .ui-modal-close,
+body .asset-import-modal .ui-modal-close {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #64748b !important;
+}
+
+body .asset-editor-modal .ui-modal-close:hover,
+body .asset-import-modal .ui-modal-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+body .asset-editor-modal .ui-modal-close:focus-visible,
+body .asset-import-modal .ui-modal-close:focus-visible {
+  outline: 2px solid var(--color-blue) !important;
+  outline-offset: 1px !important;
+}
+
+body .asset-editor-modal .ui-modal-footer,
+body .asset-import-modal .ui-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+
+body .asset-editor-modal .ui-modal-footer button.button-secondary,
+body .asset-import-modal .ui-modal-footer button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+body .asset-editor-modal .ui-modal-footer button.button-secondary svg,
+body .asset-import-modal .ui-modal-footer button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+body .asset-editor-modal .ui-modal-footer button.button-secondary:hover:not(:disabled),
+body .asset-import-modal .ui-modal-footer button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
   color: var(--color-blue-strong) !important;
-  font-weight: 600;
 }
 
-.asset-editor-modal .ui-modal-header::after {
-  background-color: var(--color-blue-strong) !important;
-  background-image: none !important;
-  filter: none !important;
-  mask: url('../assets/mfsl_logo_systm.png') center / contain no-repeat;
-  -webkit-mask: url('../assets/mfsl_logo_systm.png') center / contain no-repeat;
+body .asset-editor-modal .ui-modal-footer button.button-secondary:hover:not(:disabled) svg,
+body .asset-import-modal .ui-modal-footer button.button-secondary:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
 }
 
-.asset-editor-modal .ui-modal-close {
-  border: 1px solid #f3c8c5 !important;
-  border-radius: 4px !important;
-  background: #fff7f6 !important;
-  color: #c83227 !important;
+body .asset-editor-modal .ui-modal-footer button.button-primary,
+body .asset-import-modal .ui-modal-footer button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
 }
 
-.asset-editor-modal .ui-modal-close:hover {
-  border-color: #e8a39c !important;
-  background: #ffefed !important;
-  color: #a9231a !important;
+body .asset-editor-modal .ui-modal-footer button.button-primary:hover:not(:disabled),
+body .asset-import-modal .ui-modal-footer button.button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+body .asset-editor-modal .ui-modal-footer button.button-primary:disabled,
+body .asset-import-modal .ui-modal-footer button.button-primary:disabled {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+}
+
+body .asset-editor-modal .ui-modal-footer button.button-primary:disabled svg,
+body .asset-import-modal .ui-modal-footer button.button-primary:disabled svg {
+  color: #64748b !important;
 }
 
 .asset-editor-modal .ui-modal-body {
@@ -228,5 +303,186 @@
 @media (min-width: 561px) and (max-width: 860px) {
   .asset-editor-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Wave 6 — Accounting Core shared polish (Mafanikio blue palette). */
+
+.accounting-heading-sub {
+  margin: 4px 0 0 32px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+#root .shell-main .accounting-list-filters,
+#root .shell-main .asset-filter-bar {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.button-secondary,
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.accounts-columns-toggle {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.button-secondary svg,
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.button-secondary:hover:not(:disabled),
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.accounts-columns-toggle:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.button-secondary:hover:not(:disabled) svg,
+#root .shell-main :is(.accounting-list-filters, .asset-filter-bar) :is(.accounts-filter-actions, .ui-filter-actions) button.accounts-columns-toggle:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 48px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state strong {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state svg {
+  color: #94a3b8 !important;
+}
+
+.entry-group-start td {
+  border-top: 1px solid #cbd5e1 !important;
+}
+
+.entry-group-cont td {
+  border-top: 1px dashed #f1f5f9 !important;
+}
+
+.ledger-code-badge {
+  display: inline-block;
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Import Fixed Assets modal */
+.ui-modal.asset-import-modal {
+  width: min(480px, calc(100vw - 24px));
+}
+
+.asset-import-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.asset-import-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.asset-import-file-input {
+  display: none;
+}
+
+body .asset-import-modal button.asset-select-file-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+body .asset-import-modal button.asset-select-file-btn svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+
+body .asset-import-modal button.asset-select-file-btn:hover {
+  background: var(--color-blue-strong) !important;
+}
+
+.asset-import-file-name {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.asset-import-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.asset-import-sample-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-blue-strong);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.asset-import-sample-link:hover {
+  color: var(--color-blue);
+}
+
+.asset-import-preview-note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #f8fafc;
+  color: var(--color-text);
+  font-size: 12.5px;
+}
+
+@media (max-width: 768px) {
+  .accounting-heading-sub {
+    margin-left: 0;
+  }
+
+  #root .shell-main .loans-page-heading .accounts-heading-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
   }
 }
