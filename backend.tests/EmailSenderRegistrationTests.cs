@@ -1,4 +1,5 @@
 using Aimscams.Enterprise.Api.Messaging;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -10,7 +11,8 @@ public class EmailSenderRegistrationTests
     [Fact]
     public void Application_uses_the_smtp_sender_for_email_delivery()
     {
-        using var app = new WebApplicationFactory<Program>();
+        using var app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("Email:Password", "synthetic-ci-smtp-password"));
         using var scope = app.Services.CreateScope();
 
         Assert.IsType<SmtpEmailSender>(scope.ServiceProvider.GetRequiredService<IEmailSender>());
