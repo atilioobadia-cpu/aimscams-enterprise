@@ -142,3 +142,5 @@
 /transaction/mobile-money
 /transaction/online-transaction
 /transaction/teller-transaction
+
+/account/collections

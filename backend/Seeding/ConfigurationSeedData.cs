@@ -194,10 +194,10 @@ public static class ConfigurationSeedData
 
     public static readonly IReadOnlyList<SeedCashBankAccount> CashBankAccounts =
     [
-        new("953290000064", "NMB BANK", "Bank", "1005", "ACC:47"),
-        new("953290000011", "CRDB BANK", "Bank", "1003", "ACC:48"),
-        new("953290000002", "Wakandi", "Cash", "1001", "ACC:49"),
-        new("953290000001", "Vault", "Cash", "1002", "ACC:50")
+        new("9532010001", "CRDB BANK", "Bank", "1003", "ACC:48"),
+        new("9532010002", "NMB BANK", "Bank", "1005", "ACC:47"),
+        new("9532010003", "Wakandi", "Cash", "1001", "ACC:49"),
+        new("9532010004", "Vault", "Cash", "1002", "ACC:50")
     ];
 
     public static readonly IReadOnlyList<SeedFinancialYear> FinancialYears =

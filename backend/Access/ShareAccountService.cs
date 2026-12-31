@@ -177,8 +177,6 @@ public sealed class ShareAccountService(
     {
         if (input.ClientId == Guid.Empty)
             return ShareWorkflowResult.Fail("Select a member before opening a share account.");
-        if (string.IsNullOrWhiteSpace(input.AccountNumber))
-            return ShareWorkflowResult.Fail("Share account number is required.");
 
         var client = await db.Clients.AsNoTracking().SingleOrDefaultAsync(
             c => c.Id == input.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
@@ -198,7 +196,11 @@ public sealed class ShareAccountService(
                 return ShareWorkflowResult.Fail("The selected share product is missing or inactive.");
         }
 
-        var number = input.AccountNumber.Trim();
+        var number = string.IsNullOrWhiteSpace(input.AccountNumber)
+            ? await new NumberSequenceService(db).NextShareAccountNumberAsync(scope.InstitutionId, cancellationToken)
+            : input.AccountNumber.Trim();
+        if (!NumberSequenceService.IsDigitsOnly(number))
+            return ShareWorkflowResult.Fail("Share account number must contain numbers only (for example 9532040001).");
         var duplicate = await db.ShareAccounts.AsNoTracking().AnyAsync(
             a => a.InstitutionId == scope.InstitutionId && a.AccountNumber == number, cancellationToken);
         if (duplicate)

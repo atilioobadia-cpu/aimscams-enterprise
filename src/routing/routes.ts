@@ -46,6 +46,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/account/arrears', label: 'Arrears classification', module: 'Accounting', phase: 6, status: 'interactive', permission: 'accounting.view' },
   { path: '/account/overpayments', label: 'Overpayments', module: 'Accounts', phase: 4, status: 'interactive', permission: 'transactions.view' },
   { path: '/account/restructuring', label: 'Restructuring', module: 'Accounts', phase: 4, status: 'interactive', permission: 'loans.view' },
+  { path: '/account/collections', label: 'Collections', module: 'Accounts', phase: 4, status: 'interactive', permission: 'loans.view' },
 
   { path: '/transaction/teller-transaction', label: 'Teller', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
   { path: '/transaction/collection-sheet', label: 'Collection sheet', module: 'Transactions', phase: 5, status: 'ready', permission: 'transactions.view' },

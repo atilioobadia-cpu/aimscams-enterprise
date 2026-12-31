@@ -1,3 +1,4 @@
+using Aimscams.Enterprise.Api.Access;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Accounting;
@@ -28,7 +29,9 @@ public sealed class FixedAssetService(EnterpriseDbContext db)
         Guid institutionId, CreateFixedAssetRequest input, CancellationToken cancellationToken)
     {
         var name = input.Name?.Trim() ?? "";
-        var assetNumber = input.AssetNumber?.Trim() ?? "";
+        var assetNumber = string.IsNullOrWhiteSpace(input.AssetNumber)
+            ? await new NumberSequenceService(db).NextFixedAssetNumberAsync(institutionId, cancellationToken)
+            : input.AssetNumber.Trim();
         var assetType = input.AssetType?.Trim() ?? "";
         var status = input.Status?.Trim().ToUpperInvariant() ?? "";
         var paymentMethod = input.PaymentMethod?.Trim().ToUpperInvariant() ?? "";
@@ -37,6 +40,7 @@ public sealed class FixedAssetService(EnterpriseDbContext db)
 
         if (name.Length is < 1 or > 128) return (null, "Asset name is required and must be 128 characters or fewer.", false);
         if (assetNumber.Length is < 1 or > 64) return (null, "Asset number is required and must be 64 characters or fewer.", false);
+        if (!NumberSequenceService.IsDigitsOnly(assetNumber)) return (null, "Asset number must contain numbers only (for example 9532120001).", false);
         if (assetType.Length is < 1 or > 128) return (null, "Asset type is required and must be 128 characters or fewer.", false);
         if (status is not ("PURCHASED" or "FIXED_GRANT")) return (null, "Select a valid asset status.", false);
         if (input.PurchaseDate == default || input.EntryDate == default) return (null, "Purchase and entry dates are required.", false);

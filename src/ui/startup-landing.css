@@ -1,0 +1,72 @@
+.startup-landing {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--color-blue-strong) 0%, var(--color-blue) 100%);
+  color: var(--color-ink-on-blue);
+  font-family: var(--font-family);
+  animation: startup-landing-enter 180ms ease-out both;
+}
+
+.startup-landing-content {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  width: min(100% - 32px, 420px);
+  text-align: center;
+}
+
+.startup-landing-logo {
+  display: block;
+  width: min(248px, 68vw);
+  height: auto;
+  object-fit: contain;
+}
+
+.startup-landing-spinner {
+  display: block;
+  width: 62px;
+  height: 62px;
+  margin-top: 18px;
+  border: 5px solid rgb(255 255 255 / 30%);
+  border-top-color: var(--color-ink-on-blue);
+  border-left-color: var(--color-ink-on-blue);
+  border-radius: 50%;
+  animation: startup-landing-spin 900ms linear infinite;
+}
+
+.startup-landing-content h1 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.startup-landing-content p {
+  margin: 0;
+  color: rgb(255 255 255 / 88%);
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+@keyframes startup-landing-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes startup-landing-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-landing,
+  .startup-landing-spinner {
+    animation-duration: 1ms;
+  }
+}

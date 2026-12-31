@@ -265,13 +265,15 @@ public sealed class SavingsInterestService(EnterpriseDbContext db, TimeProvider 
 
         var txId = Guid.NewGuid();
         var journalId = Guid.NewGuid();
-        var shortTag = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        var sequences = new NumberSequenceService(db);
+        var txNumber = await sequences.NextTransactionNumberAsync(institutionId, cancellationToken);
+        var journalNumber = await sequences.NextJournalNumberAsync(institutionId, cancellationToken);
         db.FinancialTransactions.Add(new FinancialTransaction
         {
             Id = txId,
             InstitutionId = institutionId,
             BranchId = branchId,
-            Number = $"SINT-{shortTag}",
+            Number = txNumber,
             Type = "Savings Interest",
             Category = "Savings",
             Status = TransactionStatus.Posted,
@@ -283,7 +285,7 @@ public sealed class SavingsInterestService(EnterpriseDbContext db, TimeProvider 
             ValueDate = asOfDate,
             SourceReference = reference,
             IdempotencyKey = reference,
-            RequestFingerprint = reference,
+            RequestFingerprint = txNumber,
             LinesJson = System.Text.Json.JsonSerializer.Serialize(lines),
             MakerUserId = actorUserId,
             CheckerUserId = actorUserId,
@@ -297,7 +299,7 @@ public sealed class SavingsInterestService(EnterpriseDbContext db, TimeProvider 
             Id = journalId,
             InstitutionId = institutionId,
             TransactionId = txId,
-            Number = $"J-SINT-{shortTag}",
+            Number = journalNumber,
             PostingDate = asOfDate,
             ValueDate = asOfDate,
             Currency = "TZS",

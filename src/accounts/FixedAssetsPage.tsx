@@ -131,8 +131,12 @@ export default function FixedAssetsPage() {
 
   async function createAsset() {
     setSaveError(null);
-    if (!draft.name.trim() || !draft.assetNumber.trim() || !draft.assetType.trim() || !draft.purchaseDate || !draft.entryDate || !draft.assetValue.trim()) {
+    if (!draft.name.trim() || !draft.assetType.trim() || !draft.purchaseDate || !draft.entryDate || !draft.assetValue.trim()) {
       setSaveError('Complete the required asset details.');
+      return;
+    }
+    if (draft.assetNumber.trim() && !/^\d+$/.test(draft.assetNumber.trim())) {
+      setSaveError('Asset number must contain numbers only (for example 9532120001).');
       return;
     }
     const amountFields = [draft.assetValue, draft.increaseInValue, draft.depreciationDuringYear, draft.accumulatedDepreciation, draft.fairBookValue].filter(Boolean);
@@ -224,7 +228,7 @@ export default function FixedAssetsPage() {
           <legend>Asset details</legend>
           {saveError && <div className="asset-field-full"><ErrorState title="Asset could not be saved" message={saveError} /></div>}
           <label><span className="required-label-text">Asset name <span className="required-marker" aria-hidden="true">*</span></span><input value={draft.name} onChange={(event) => field('name', event.target.value)} required maxLength={128} /></label>
-          <label><span className="required-label-text">Asset / invoice number <span className="required-marker" aria-hidden="true">*</span></span><input value={draft.assetNumber} onChange={(event) => field('assetNumber', event.target.value)} required maxLength={64} /></label>
+          <label><span className="required-label-text">Asset / invoice number (optional)</span><input inputMode="numeric" placeholder="Auto-assigned (e.g. 9532120001)" value={draft.assetNumber} onChange={(event) => field('assetNumber', event.target.value)} maxLength={64} /></label>
           <label><span className="required-label-text">Asset type <span className="required-marker" aria-hidden="true">*</span></span><input value={draft.assetType} onChange={(event) => field('assetType', event.target.value)} required maxLength={128} /></label>
           <PopupSelect ariaLabel="Asset status" label="Asset status *" value={draft.status} options={STATUS_OPTIONS.slice(1)} onChange={(value) => field('status', value)} floatingMenu />
           <label htmlFor="asset-purchase-date"><span className="required-label-text">Purchase date <span className="required-marker" aria-hidden="true">*</span></span><DatePicker id="asset-purchase-date" required value={draft.purchaseDate} onChange={(value) => field('purchaseDate', value)} /></label>

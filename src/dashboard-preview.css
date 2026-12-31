@@ -3790,3 +3790,194 @@ body { background:#fff !important; color:#1f2937; font-family:var(--font-family)
     transition: none !important;
   }
 }
+
+/* Wave 1 header alignment: left search + right active branch status & profile menu (Mafanikio blue palette). */
+.shell-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  justify-content: space-between !important;
+}
+.shell-header-search {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  width: min(300px, 34vw) !important;
+  min-width: 140px !important;
+  margin-right: auto !important;
+}
+.shell-header-controls {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 14px !important;
+  margin-left: auto !important;
+}
+.shell-header-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 190px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: #1f2937;
+}
+.shell-header-branch-icon {
+  flex: 0 0 auto;
+  color: var(--color-blue-strong);
+}
+.shell-header-branch-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+.shell-header-branch-name {
+  overflow: hidden;
+  color: var(--color-blue-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-header-branch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #15803d;
+  font-size: 11px;
+  font-weight: 500;
+}
+.shell-header-profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 2px 8px 2px 3px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #1f2937;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.shell-header-profile-trigger:hover {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+}
+.shell-header-profile-trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.shell-header-avatar {
+  width: 32px !important;
+  height: 32px !important;
+  flex: 0 0 32px;
+  border-radius: 999px !important;
+}
+.shell-header-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-blue) 14%, #ffffff);
+  color: var(--color-blue-strong);
+  font-size: 12px;
+  font-weight: 700;
+}
+.shell-header-profile-name {
+  max-width: 150px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell-header-profile-chevron {
+  flex: 0 0 auto;
+  color: #6b7280;
+}
+@media (max-width: 900px) {
+  .shell-header-search {
+    width: min(240px, 44vw) !important;
+    min-width: 110px !important;
+  }
+  .shell-header-branch {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .shell-header-search {
+    width: auto !important;
+    flex: 1 1 auto !important;
+    min-width: 80px !important;
+    height: 32px !important;
+  }
+  .shell-header-controls {
+    gap: 6px !important;
+  }
+  .shell-header-profile-name,
+  .shell-header-profile-chevron {
+    display: none;
+  }
+  .shell-header-profile-trigger {
+    padding: 2px;
+  }
+}
+
+/* Wave 1 clean white modal header & secondary footer button alignment (Mafanikio blue palette). */
+.ui-modal-header,
+.client-preview-header {
+  min-height: 56px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+.ui-modal-header h2,
+.client-preview-header h2 {
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+.ui-modal-header::after,
+.client-preview-header::after {
+  display: none !important;
+  content: none !important;
+}
+.ui-modal-close,
+.client-preview-close {
+  background: transparent !important;
+  color: #64748b !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+}
+.ui-modal-close:hover:not(:disabled),
+.client-preview-close:hover:not(:disabled) {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.ui-modal-footer, .client-preview-actions) .button-secondary {
+  background: #ffffff !important;
+  border: 1px solid #d1d5db !important;
+  color: #334155 !important;
+}
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.ui-modal-footer, .client-preview-actions) .button-secondary:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: var(--color-blue) !important;
+  color: var(--color-blue-strong) !important;
+}
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.ui-modal-footer, .client-preview-actions) .button-primary {
+  background: var(--color-blue) !important;
+  border: 1px solid var(--color-blue) !important;
+  color: #ffffff !important;
+}
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.ui-modal-footer, .client-preview-actions) .button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+  border-color: var(--color-blue-strong) !important;
+}

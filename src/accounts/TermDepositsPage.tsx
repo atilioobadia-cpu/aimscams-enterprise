@@ -219,8 +219,13 @@ export default function TermDepositsPage() {
   async function handleOpenAccount() {
     const principalMinorUnits = parseMajorToMinor(openPrincipalText);
     const tenureDays = Number(openTenureText.trim());
-    if (!openProductId || !openClientId || !openAccountNumber.trim() || principalMinorUnits <= 0 || !Number.isInteger(tenureDays) || tenureDays <= 0) {
-      notify.error({ title: 'Validation error', message: 'Product, member, account number, principal, and tenure days are required.' });
+    const trimmedNumber = openAccountNumber.trim();
+    if (!openProductId || !openClientId || principalMinorUnits <= 0 || !Number.isInteger(tenureDays) || tenureDays <= 0) {
+      notify.error({ title: 'Validation error', message: 'Product, member, principal, and tenure days are required.' });
+      return;
+    }
+    if (trimmedNumber && !/^\d+$/.test(trimmedNumber)) {
+      notify.error({ title: 'Validation error', message: 'Account number must contain numbers only (for example 9532050001).' });
       return;
     }
     if (openFundingMode === 'CASH' && !openCashLedgerId) {
@@ -233,16 +238,18 @@ export default function TermDepositsPage() {
     }
     const confirmed = await notify.confirm({
       title: 'Open term deposit?',
-      message: `Open ${openAccountNumber.trim()} for ${formatTzs(principalMinorUnits)} (${tenureDays} days).`,
+      message: trimmedNumber
+        ? `Open ${trimmedNumber} for ${formatTzs(principalMinorUnits)} (${tenureDays} days).`
+        : `Open a new term deposit (${formatTzs(principalMinorUnits)}, ${tenureDays} days) with the next numeric account number (953205xxxx).`,
     });
     if (!confirmed) return;
 
     setOpeningAccount(true);
     try {
-      await apiSend('POST', '/api/term-deposit-accounts', {
+      const created = await apiSend<{ accountNumber?: string }>('POST', '/api/term-deposit-accounts', {
         productId: openProductId,
         clientId: openClientId,
-        accountNumber: openAccountNumber.trim(),
+        accountNumber: trimmedNumber,
         principalMinorUnits,
         tenureDays,
         startDate: openStartDate,
@@ -252,7 +259,7 @@ export default function TermDepositsPage() {
         maturityAction: openMaturityAction,
         recurringInstallmentCount: selectedOpenProduct?.depositType === 'RECURRING' ? Number(openInstallmentCount) || 3 : 0,
       });
-      notify.success({ title: 'Term deposit opened', message: `Account ${openAccountNumber.trim()} is active.` });
+      notify.success({ title: 'Term deposit opened', message: `Account ${created?.accountNumber ?? trimmedNumber} is active.` });
       setOpenAccountNumber('');
       setOpenPrincipalText('');
       await loadAll();
@@ -442,8 +449,8 @@ export default function TermDepositsPage() {
                   />
                 </div>
                 <label className="account-form-field">
-                  Account number
-                  <input value={openAccountNumber} onChange={(e) => setOpenAccountNumber(e.target.value)} disabled={openingAccount} />
+                  Account number (optional)
+                  <input inputMode="numeric" placeholder="Auto-assigned (e.g. 9532050001)" value={openAccountNumber} onChange={(e) => setOpenAccountNumber(e.target.value)} disabled={openingAccount} />
                 </label>
                 <label className="account-form-field">
                   Principal (TZS)

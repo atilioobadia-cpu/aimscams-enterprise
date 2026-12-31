@@ -167,15 +167,18 @@ public sealed class TermDepositService(
         if (branchId == Guid.Empty || !scope.Allows(branchId))
             return TermDepositResult.Fail("Branch is missing or outside your granted branch scope.", 403);
 
-        if (string.IsNullOrWhiteSpace(input.AccountNumber))
-            return TermDepositResult.Fail("Account number is required.");
+        var sequences = new NumberSequenceService(db);
+        var acctNo = string.IsNullOrWhiteSpace(input.AccountNumber)
+            ? await sequences.NextTermDepositAccountNumberAsync(scope.InstitutionId, cancellationToken)
+            : input.AccountNumber.Trim();
+        if (!NumberSequenceService.IsDigitsOnly(acctNo))
+            return TermDepositResult.Fail("Account number must contain numbers only (for example 9532050001).");
         if (input.PrincipalMinorUnits < product.MinPrincipalMinorUnits ||
             (product.MaxPrincipalMinorUnits > 0 && input.PrincipalMinorUnits > product.MaxPrincipalMinorUnits))
             return TermDepositResult.Fail("Principal amount is outside product limits.");
         if (input.TenureDays < product.MinTenureDays || input.TenureDays > product.MaxTenureDays)
             return TermDepositResult.Fail("Tenure days are outside product limits.");
 
-        var acctNo = input.AccountNumber.Trim();
         var exists = await db.TermDepositAccounts.AsNoTracking()
             .AnyAsync(a => a.InstitutionId == scope.InstitutionId && a.AccountNumber == acctNo, cancellationToken);
         if (exists)
@@ -258,7 +261,7 @@ public sealed class TermDepositService(
             fundingSavings.LastActivityDate = startDate;
         }
 
-        var reference = $"TD-OPEN-{account.AccountNumber}";
+        var reference = $"{account.AccountNumber}{startDate:yyyyMMdd}";
         var journalId = await PostBalancedJournalAsync(
             scope.InstitutionId, branchId, scope.UserId, startDate, now,
             "Term Deposit Opening", "Deposits", reference, $"Open {product.DepositType} deposit {account.AccountNumber}",
@@ -404,7 +407,7 @@ public sealed class TermDepositService(
             journalId = await PostBalancedJournalAsync(
                 scope.InstitutionId, account.BranchId, scope.UserId, asOfDate, now,
                 "Term Deposit Interest Accrual", "Deposits",
-                $"TD-ACC-{account.AccountNumber}-{asOfDate:yyyyMMdd}",
+                $"{account.AccountNumber}{asOfDate:yyyyMMdd}01",
                 $"Accrue {days} day(s) interest for {account.AccountNumber}",
                 new Dictionary<Guid, long> { [product.InterestExpenseLedgerId] = accrued },
                 new Dictionary<Guid, long> { [product.InterestPayableLedgerId] = accrued },
@@ -457,6 +460,7 @@ public sealed class TermDepositService(
         if (account.MaturityAction == "ROLLOVER")
         {
             credits[product.DepositLiabilityLedgerId] = credits.GetValueOrDefault(product.DepositLiabilityLedgerId) + netPayout;
+            var renewedNumber = await new NumberSequenceService(db).NextTermDepositAccountNumberAsync(account.InstitutionId, cancellationToken);
             var renewed = new TermDepositAccount
             {
                 Id = Guid.NewGuid(),
@@ -465,7 +469,7 @@ public sealed class TermDepositService(
                 ProductId = account.ProductId,
                 ClientId = account.ClientId,
                 DepositType = account.DepositType,
-                AccountNumber = $"{account.AccountNumber}-R{asOfDate:yyMMdd}",
+                AccountNumber = renewedNumber,
                 LinkedSavingsAccountId = account.LinkedSavingsAccountId,
                 PrincipalMinorUnits = netPayout,
                 TenureDays = account.TenureDays,
@@ -501,7 +505,7 @@ public sealed class TermDepositService(
         var journalId = await PostBalancedJournalAsync(
             scope.InstitutionId, account.BranchId, scope.UserId, asOfDate, now,
             "Term Deposit Maturity", "Deposits",
-            $"TD-MAT-{account.AccountNumber}-{Guid.NewGuid().ToString("N")[..6]}",
+            $"{account.AccountNumber}{asOfDate:yyyyMMdd}02",
             $"Mature term deposit {account.AccountNumber} ({account.Status})",
             debits, credits, ledgers, cancellationToken);
 
@@ -574,7 +578,7 @@ public sealed class TermDepositService(
         var journalId = await PostBalancedJournalAsync(
             scope.InstitutionId, account.BranchId, scope.UserId, asOfDate, now,
             "Term Deposit Premature Closure", "Deposits",
-            $"TD-PRE-{account.AccountNumber}-{Guid.NewGuid().ToString("N")[..6]}",
+            $"{account.AccountNumber}{asOfDate:yyyyMMdd}03",
             input.Reason?.Trim() ?? $"Premature closure of {account.AccountNumber}",
             debits, credits, ledgers, cancellationToken);
 
@@ -649,13 +653,15 @@ public sealed class TermDepositService(
 
         var txId = Guid.NewGuid();
         var journalId = Guid.NewGuid();
-        var tag = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        var sequences = new NumberSequenceService(db);
+        var txNumber = await sequences.NextTransactionNumberAsync(institutionId, cancellationToken);
+        var journalNumber = await sequences.NextJournalNumberAsync(institutionId, cancellationToken);
         db.FinancialTransactions.Add(new FinancialTransaction
         {
             Id = txId,
             InstitutionId = institutionId,
             BranchId = branchId,
-            Number = $"TD-{tag}",
+            Number = txNumber,
             Type = txType,
             Category = category,
             Status = TransactionStatus.Posted,
@@ -667,7 +673,7 @@ public sealed class TermDepositService(
             ValueDate = valueDate,
             SourceReference = reference,
             IdempotencyKey = reference,
-            RequestFingerprint = reference,
+            RequestFingerprint = txNumber,
             LinesJson = System.Text.Json.JsonSerializer.Serialize(lines),
             MakerUserId = actorUserId,
             CheckerUserId = actorUserId,
@@ -681,7 +687,7 @@ public sealed class TermDepositService(
             Id = journalId,
             InstitutionId = institutionId,
             TransactionId = txId,
-            Number = $"J-TD-{tag}",
+            Number = journalNumber,
             PostingDate = valueDate,
             ValueDate = valueDate,
             Currency = "TZS",

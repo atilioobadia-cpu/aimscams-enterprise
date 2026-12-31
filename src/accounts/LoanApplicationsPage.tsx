@@ -33,6 +33,7 @@ type LoanProductOption = {
 
 type LoanApplicationView = {
   id: string;
+  applicationNumber?: string;
   linkedLoanAccountId?: string | null;
   memberName: string;
   productName: string;
@@ -125,7 +126,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [officerFilter, setOfficerFilter] = useState('');
   const [stageFilter, setStageFilter] = useState('');
   const [showColumnMenu, setShowColumnMenu] = useState(false);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions']));
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(['Application number', 'Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions']));
   const [step, setStep] = useState(0);
 
   const [memberName, setMemberName] = useState('');
@@ -207,14 +208,14 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const controllerRef = useRef<AbortController | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const optionsControllerRef = useRef<AbortController | null>(null);
-  const ALL_COLUMNS = ['Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
+  const ALL_COLUMNS = ['Application number', 'Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
 
   const query = search.trim().toLocaleLowerCase();
   const products = [...new Set(applications.map((a) => a.productName))].sort();
   const officers = [...new Set(applications.map((a) => a.loanOfficerName))].sort();
   const stages = [...new Set(applications.map((a) => a.stage))].sort();
   const filteredApplications = applications.filter((a) => {
-    const matchesSearch = [a.memberName, a.productName, a.loanOfficerName, a.stage, a.status]
+    const matchesSearch = [a.applicationNumber, a.memberName, a.productName, a.loanOfficerName, a.stage, a.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
     const normalizedStatus = a.status.trim().toLocaleUpperCase();
     if (tab === 'pending' && normalizedStatus !== 'PENDING') return false;
@@ -1064,6 +1065,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                 <thead>
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>
+                    {colVisible('Application number') && <th scope="col">Application number</th>}
                     {colVisible('Member name') && <th scope="col">Member name</th>}
                     {colVisible('Product') && <th scope="col">Product</th>}
                     {colVisible('Loan officer') && <th scope="col">Loan officer</th>}
@@ -1104,6 +1106,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                       }}
                     >
                       <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                      {colVisible('Application number') && <td>{a.applicationNumber || '—'}</td>}
                       {colVisible('Member name') && <td>{a.memberName}</td>}
                       {colVisible('Product') && <td>{a.productName}</td>}
                       {colVisible('Loan officer') && <td>{a.loanOfficerName}</td>}

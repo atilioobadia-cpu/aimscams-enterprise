@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
+import { PopupSelect } from '../ui/PopupSelect';
 import { csrfHeaders } from '../api/csrf';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -80,13 +81,19 @@ export default function MemberExitPage() {
           <label className="account-form-field account-form-field-full" htmlFor="member-exit-member">Member
             <SearchableSelect id="member-exit-member" aria-label="Member" value={selected} placeholder="Select member..." options={clients.map(c => ({ value: c.id, label: `${c.memberNo} - ${c.fullName} (${c.status})` }))} onChange={setSelected} />
           </label>
-          <label className="account-form-field">Action
-            <select value={action} onChange={e => setAction(e.target.value as 'exit' | 'suspend' | 'reactivate')}>
-              <option value="suspend">Suspend</option>
-              <option value="exit">Exit</option>
-              <option value="reactivate">Reactivate</option>
-            </select>
-          </label>
+          <div className="account-form-field">
+            <PopupSelect
+              label="Action"
+              ariaLabel="Action"
+              value={action}
+              options={[
+                { value: 'suspend', label: 'Suspend' },
+                { value: 'exit', label: 'Exit' },
+                { value: 'reactivate', label: 'Reactivate' },
+              ]}
+              onChange={(value) => setAction(value as 'exit' | 'suspend' | 'reactivate')}
+            />
+          </div>
           {action !== 'reactivate' && <label className="account-form-field account-form-field-full">Reason<textarea value={reason} onChange={e => setReason(e.target.value)} /></label>}
           <div className="account-form-actions account-form-field-full">
             <button type="button" className="account-form-submit" onClick={submit} disabled={submitting}>{submitting ? 'Processing...' : 'Submit'}</button>

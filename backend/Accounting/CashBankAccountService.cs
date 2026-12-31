@@ -1,3 +1,4 @@
+using Aimscams.Enterprise.Api.Access;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Accounting;
@@ -11,7 +12,8 @@ public sealed class CashBankAccountService(EnterpriseDbContext db)
         return await db.CashBankAccounts
             .AsNoTracking()
             .Where(a => a.InstitutionId == institutionId)
-            .OrderBy(a => a.Name)
+            .OrderBy(a => a.AccountNumber)
+            .ThenBy(a => a.Name)
             .ToListAsync(cancellationToken);
     }
 
@@ -30,6 +32,8 @@ public sealed class CashBankAccountService(EnterpriseDbContext db)
         {
             if (accountNumber.Length > 32)
                 throw new ArgumentException("Account number cannot exceed 32 characters.");
+            if (!NumberSequenceService.IsDigitsOnly(accountNumber))
+                throw new ArgumentException("Account number must contain numbers only (for example 9532010001).");
             if (await db.CashBankAccounts.AnyAsync(other =>
                     other.InstitutionId == institutionId &&
                     other.Id != id &&

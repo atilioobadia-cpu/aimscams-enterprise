@@ -126,6 +126,11 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "transaction-created", "A valid value date is required.", 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        var periodLockError = await CheckFiscalPeriodLockAsync(institutionId, valueDate, cancellationToken);
+        if (periodLockError is not null)
+            return await FailAsync(scope, "transaction-created", periodLockError, 409,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
         var number = await NextNumberAsync(institutionId, cancellationToken);
         var now = clock.GetUtcNow();
         var transaction = new FinancialTransaction
@@ -289,6 +294,11 @@ public sealed class TransactionPostingService(
         var balanceError = ValidateLines(lines, allowSharedLedger: transaction.DestinationSavingsAccountId.HasValue);
         if (balanceError is not null)
             return await FailAsync(scope, "transaction-approved", balanceError, 400,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        var periodLockError = await CheckFiscalPeriodLockAsync(institutionId, transaction.ValueDate, cancellationToken);
+        if (periodLockError is not null)
+            return await FailAsync(scope, "transaction-approved", periodLockError, 409,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
 
         var now = clock.GetUtcNow();
@@ -2650,31 +2660,11 @@ public sealed class TransactionPostingService(
         return TransactionResult.Fail(error, statusCode);
     }
 
-    private async Task<string> NextNumberAsync(Guid institutionId, CancellationToken cancellationToken)
-    {
-        var count = await db.FinancialTransactions.CountAsync(
-            transaction => transaction.InstitutionId == institutionId, cancellationToken);
-        return $"{(count + 1):D6}";
-    }
+    private Task<string> NextNumberAsync(Guid institutionId, CancellationToken cancellationToken) =>
+        new NumberSequenceService(db).NextTransactionNumberAsync(institutionId, cancellationToken);
 
-    private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
-    {
-        // Serialize concurrent requests and derive the next sequence from the
-        // highest existing 14-digit number so we never reuse or skip a value.
-        if (db.Database.IsRelational())
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(424242)", cancellationToken);
-        var numbers = await db.JournalEntries.AsNoTracking()
-            .Where(entry => entry.InstitutionId == institutionId && entry.Number.StartsWith("309532"))
-            .Select(entry => entry.Number)
-            .ToListAsync(cancellationToken);
-        var maxSeq = 0;
-        foreach (var number in numbers)
-        {
-            if (number.Length == 14 && int.TryParse(number.Substring(6), out var seq) && seq > maxSeq)
-                maxSeq = seq;
-        }
-        return $"309532{(maxSeq + 1):D8}";
-    }
+    private Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken) =>
+        new NumberSequenceService(db).NextJournalNumberAsync(institutionId, cancellationToken);
 
     private static string Fingerprint(CreateTransactionRequest request)
     {
@@ -2865,5 +2855,19 @@ public sealed class TransactionPostingService(
         {
             return (Array.Empty<LoanScheduleInstallment>(), exception.Message);
         }
+    }
+
+    private async Task<string?> CheckFiscalPeriodLockAsync(
+        Guid institutionId, DateOnly valueDate, CancellationToken cancellationToken)
+    {
+        var lockedYear = await db.FinancialYears.AsNoTracking()
+            .Where(fy => fy.InstitutionId == institutionId &&
+                (fy.AccountLocked || fy.IsClosed) &&
+                fy.FyStart <= valueDate && fy.FyEnd >= valueDate)
+            .OrderByDescending(fy => fy.IsClosed)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (lockedYear is null) return null;
+        var state = lockedYear.IsClosed ? "closed" : "locked";
+        return $"Fiscal period '{lockedYear.Label}' ({lockedYear.FyStart:yyyy-MM-dd} to {lockedYear.FyEnd:yyyy-MM-dd}) is {state}. Posting with value date {valueDate:yyyy-MM-dd} is blocked.";
     }
 }

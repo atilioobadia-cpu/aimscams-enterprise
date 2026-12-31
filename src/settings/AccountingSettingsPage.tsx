@@ -1,18 +1,44 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
+import { Lock, Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, Unlock, X } from 'lucide-react';
 import { isApiError } from '../api/client';
+import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
 import { DialogShell } from '../ui/DialogShell';
 import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
-import { RowActionsMenu } from '../ui/RowActionsMenu';
+import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { PageTabs } from '../ui/PageTabs';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
-import { listCoaLedgers, listFinancialYears, listAccountingCategories, listCashBankAccounts, listTaxRates, getAccountingSettings, updateCashBankAccount, updateInterBranchLedger, updateGeneralSettings, createTaxRate, createFinancialYear, type CoaLedger, type FinancialYear, type AccountingCategory, type CashBankAccount, type TaxRate, type AccountingSettings } from './accounting-settings';
+import {
+  listCoaLedgers,
+  listFinancialYears,
+  listAccountingCategories,
+  listCashBankAccounts,
+  listNumberSequences,
+  listTaxRates,
+  getAccountingSettings,
+  updateCashBankAccount,
+  updateInterBranchLedger,
+  updateGeneralSettings,
+  createTaxRate,
+  createFinancialYear,
+  setFinancialYearLock,
+  previewCloseFinancialYear,
+  closeFinancialYear,
+  reopenFinancialYear,
+  type CoaLedger,
+  type FinancialYear,
+  type FinancialYearClosePreview,
+  type AccountingCategory,
+  type CashBankAccount,
+  type NumberSequenceSummary,
+  type TaxRate,
+  type AccountingSettings,
+} from './accounting-settings';
 import './branches.css';
 import './AccountingSettings.css';
 import './accounting-settings.css';
@@ -27,8 +53,14 @@ function newTaxComponentDraft(): TaxComponentDraft {
 const FINANCIAL_YEAR_COLUMNS: AccountingColumn[] = [
   { key: 'label', label: 'Label' }, { key: 'prefix', label: 'Prefix' },
   { key: 'start', label: 'Financial year start' }, { key: 'end', label: 'Financial year end' },
-  { key: 'status', label: 'Status' }, { key: 'closed', label: 'Closed' },
+  { key: 'status', label: 'Status' }, { key: 'locked', label: 'Period lock' },
+  { key: 'closed', label: 'Closed' }, { key: 'actions', label: 'Actions' },
 ];
+
+function formatMinorAmount(currency: string, minorUnits: number): string {
+  const value = (minorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${currency} ${value}`;
+}
 const CATEGORY_COLUMNS: AccountingColumn[] = [
   { key: 'name', label: 'Name' }, { key: 'parent', label: 'Parent category' }, { key: 'code', label: 'Code' },
 ];
@@ -51,6 +83,8 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 export default function AccountingSettingsPage() {
+  const { can } = useAuth();
+  const canEditAccounting = can('settings.accounting.edit');
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     if (tone === 'success') notify.success({ title: 'Success', message: text });
     else if (tone === 'error') notify.error({ title: 'Error', message: text });
@@ -61,9 +95,11 @@ export default function AccountingSettingsPage() {
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
   const [categories, setCategories] = useState<AccountingCategory[]>([]);
   const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
+  const [numberSequences, setNumberSequences] = useState<NumberSequenceSummary[]>([]);
   const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
   const [accountingSettings, setAccountingSettings] = useState<AccountingSettings | null>(null);
   const [editingAccount, setEditingAccount] = useState<CashBankAccount | null>(null);
+  const [editAccountNumber, setEditAccountNumber] = useState('');
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState('');
   const [editLedgerCode, setEditLedgerCode] = useState('');
@@ -75,6 +111,15 @@ export default function AccountingSettingsPage() {
   const [yearStart, setYearStart] = useState('');
   const [yearEnd, setYearEnd] = useState('');
   const [yearIsActive, setYearIsActive] = useState(false);
+  const [busyYearId, setBusyYearId] = useState<string | null>(null);
+  const [closingYear, setClosingYear] = useState<FinancialYear | null>(null);
+  const [closePreview, setClosePreview] = useState<FinancialYearClosePreview | null>(null);
+  const [closePreviewLoading, setClosePreviewLoading] = useState(false);
+  const [closePreviewError, setClosePreviewError] = useState<string | null>(null);
+  const [selectedRetainedEarningsId, setSelectedRetainedEarningsId] = useState('');
+  const [reopeningYear, setReopeningYear] = useState<FinancialYear | null>(null);
+  const [reopenReason, setReopenReason] = useState('');
+  const closePreviewAbortRef = useRef<AbortController | null>(null);
   const [taxRateName, setTaxRateName] = useState('');
   const [taxRateCode, setTaxRateCode] = useState('');
   const [taxRateDescription, setTaxRateDescription] = useState('');
@@ -95,11 +140,15 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f, c, cb, tr, as] = await Promise.all([
+      const [l, f, c, cb, ns, tr, as] = await Promise.all([
         listCoaLedgers('', controller.signal),
         listFinancialYears(controller.signal),
         listAccountingCategories(controller.signal),
         listCashBankAccounts(controller.signal),
+        listNumberSequences(controller.signal).catch((failure: unknown) => {
+          if (isApiError(failure) && (failure.status === 404 || failure.status === 403)) return [] as NumberSequenceSummary[];
+          throw failure;
+        }),
         listTaxRates(controller.signal),
         getAccountingSettings(controller.signal).catch((failure: unknown) => {
           if (isApiError(failure) && failure.status === 404) return null;
@@ -111,6 +160,7 @@ export default function AccountingSettingsPage() {
       setFinancialYears(f);
       setCategories(c);
       setCashBankAccounts(cb);
+      setNumberSequences(ns);
       setTaxRates(tr);
       setAccountingSettings(as);
     } catch (failure) {
@@ -127,17 +177,131 @@ export default function AccountingSettingsPage() {
 
   useEffect(() => {
     void load();
-    return () => controllerRef.current?.abort();
+    return () => {
+      controllerRef.current?.abort();
+      closePreviewAbortRef.current?.abort();
+    };
   }, [load]);
+
+  const loadClosePreview = useCallback(async (year: FinancialYear) => {
+    closePreviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    closePreviewAbortRef.current = controller;
+    setClosePreviewLoading(true);
+    setClosePreviewError(null);
+    setClosePreview(null);
+    setSelectedRetainedEarningsId('');
+    try {
+      const preview = await previewCloseFinancialYear(year.id, controller.signal);
+      if (controller.signal.aborted) return;
+      setClosePreview(preview);
+      const preferred = preview.equityLedgers.find((ledger) => /retained/i.test(ledger.name))
+        ?? (preview.equityLedgers.length === 1 ? preview.equityLedgers[0] : undefined);
+      setSelectedRetainedEarningsId(preferred?.id ?? '');
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      setClosePreviewError(isApiError(failure) ? failure.message : 'Could not load year-end closing preview.');
+    } finally {
+      if (!controller.signal.aborted) setClosePreviewLoading(false);
+    }
+  }, []);
+
+  async function toggleFinancialYearLock(year: FinancialYear) {
+    const nextLocked = !year.accountLocked;
+    setBusyYearId(year.id);
+    try {
+      await setFinancialYearLock(year.id, nextLocked);
+      show(`Financial year ${year.label} ${nextLocked ? 'locked' : 'unlocked'}.`, 'success');
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : `Could not ${nextLocked ? 'lock' : 'unlock'} the financial year.`, 'error');
+    } finally {
+      setBusyYearId(null);
+    }
+  }
+
+  function openCloseYearDialog(year: FinancialYear) {
+    setClosingYear(year);
+    void loadClosePreview(year);
+  }
+
+  function closeCloseYearDialog() {
+    if (saving) return;
+    closePreviewAbortRef.current?.abort();
+    setClosingYear(null);
+    setClosePreview(null);
+    setClosePreviewError(null);
+    setSelectedRetainedEarningsId('');
+  }
+
+  async function confirmCloseYear() {
+    if (!closingYear || !selectedRetainedEarningsId) return;
+    setSaving(true);
+    try {
+      const result = await closeFinancialYear(closingYear.id, selectedRetainedEarningsId);
+      const detail = result.closingJournalNumber
+        ? ` Posted closing journal ${result.closingJournalNumber}.`
+        : ' No P&L balances required a closing journal.';
+      show(`Financial year ${closingYear.label} closed.${detail}`, 'success');
+      closePreviewAbortRef.current?.abort();
+      setClosingYear(null);
+      setClosePreview(null);
+      setClosePreviewError(null);
+      setSelectedRetainedEarningsId('');
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not close the financial year.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openReopenYearDialog(year: FinancialYear) {
+    setReopeningYear(year);
+    setReopenReason('');
+  }
+
+  function closeReopenYearDialog() {
+    if (saving) return;
+    setReopeningYear(null);
+    setReopenReason('');
+  }
+
+  async function confirmReopenYear() {
+    if (!reopeningYear) return;
+    const trimmed = reopenReason.trim();
+    if (trimmed.length < 3) {
+      show('Enter a reopen reason of at least 3 characters.', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      await reopenFinancialYear(reopeningYear.id, trimmed);
+      show(`Financial year ${reopeningYear.label} reopened and unlocked.`, 'success');
+      setReopeningYear(null);
+      setReopenReason('');
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not reopen the financial year.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function saveAccount() {
     if (!editingAccount) return;
+    const trimmedNumber = editAccountNumber.trim();
+    if (trimmedNumber && !/^\d+$/.test(trimmedNumber)) {
+      show('Account number must contain numbers only (for example 9532010001).', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await updateCashBankAccount(editingAccount.id, {
         name: editName,
         type: editType,
         accountCode: editLedgerCode,
+        accountNumber: trimmedNumber || undefined,
       });
       setEditingAccount(null);
       await load();
@@ -245,14 +409,22 @@ export default function AccountingSettingsPage() {
         ) : tab === 'interBranch' ? (
           <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} onConfigure={() => setTab('general')} />
         ) : tab === 'general' ? (
-          <GeneralSettingsTab settings={accountingSettings} onSaved={() => void load()} />
+          <GeneralSettingsTab settings={accountingSettings} sequences={numberSequences} onSaved={() => void load()} />
         ) : tab === 'financialYear' ? (
-          <FinancialYearTab years={financialYears} />
+          <FinancialYearTab
+            years={financialYears}
+            canEdit={canEditAccounting}
+            busyId={busyYearId}
+            onToggleLock={(year) => void toggleFinancialYearLock(year)}
+            onOpenClose={openCloseYearDialog}
+            onOpenReopen={openReopenYearDialog}
+          />
         ) : tab === 'categories' ? (
           <CategoriesTab categories={categories} />
         ) : tab === 'cashBank' ? (
           <CashBankTab accounts={cashBankAccounts} onEdit={(acct) => {
             setEditingAccount(acct);
+            setEditAccountNumber(acct.accountNumber);
             setEditName(acct.name);
             setEditType(acct.type);
             setEditLedgerCode(acct.accountCode);
@@ -290,6 +462,134 @@ export default function AccountingSettingsPage() {
       </DialogShell>
 
       <DialogShell
+        title={closingYear ? `Close financial year — ${closingYear.label}` : 'Close financial year'}
+        className="accounting-editor"
+        open={closingYear !== null}
+        onClose={closeCloseYearDialog}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closeCloseYearDialog}>Cancel</ActionButton>
+            <ActionButton
+              type="button"
+              icon={<Lock />}
+              className="button-primary"
+              disabled={saving || closePreviewLoading || !closePreview || !selectedRetainedEarningsId}
+              onClick={() => void confirmCloseYear()}
+            >
+              {saving ? 'Closing…' : 'Confirm close year'}
+            </ActionButton>
+          </>
+        )}
+      >
+        <div className="branch-section-body" style={{ display: 'grid', gap: 'var(--space-3)' }}>
+          {closePreviewLoading ? (
+            <LoadingState label="Calculating year-end P&L closing preview…" />
+          ) : closePreviewError ? (
+            <ErrorState message={closePreviewError} onRetry={() => closingYear && void loadClosePreview(closingYear)} />
+          ) : closePreview ? (
+            <>
+              <p className="branch-section-note">
+                Closing <strong>{closePreview.label}</strong> ({closePreview.fyStart} to {closePreview.fyEnd}) locks the fiscal period and transfers net income/expense from <strong>{closePreview.postedJournalCount}</strong> posted journal(s) into the selected Retained Earnings ledger.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 'var(--space-2)' }}>
+                <div style={{ padding: 'var(--space-2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', borderRadius: 'var(--radius-sm)' }}>
+                  <div className="branch-section-note">Total income</div>
+                  <strong>{formatMinorAmount(closePreview.currency, closePreview.totalIncomeMinorUnits)}</strong>
+                </div>
+                <div style={{ padding: 'var(--space-2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', borderRadius: 'var(--radius-sm)' }}>
+                  <div className="branch-section-note">Total expense</div>
+                  <strong>{formatMinorAmount(closePreview.currency, closePreview.totalExpenseMinorUnits)}</strong>
+                </div>
+                <div style={{ padding: 'var(--space-2)', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)', borderRadius: 'var(--radius-sm)' }}>
+                  <div className="branch-section-note">{closePreview.netSurplusMinorUnits >= 0 ? 'Net surplus' : 'Net deficit'}</div>
+                  <strong>{formatMinorAmount(closePreview.currency, closePreview.netSurplusMinorUnits)}</strong>
+                </div>
+              </div>
+              {closePreview.lines.length === 0 ? (
+                <p className="branch-field-hint" role="status">No posted income or expense balances in this fiscal period. Closing will lock the period with no closing journal required.</p>
+              ) : (
+                <div className="branch-table-wrap">
+                  <table className="branch-table">
+                    <caption className="visually-hidden">Year-end closing P&amp;L lines</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Ledger</th>
+                        <th scope="col">Class</th>
+                        <th scope="col">Closing debit</th>
+                        <th scope="col">Closing credit</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {closePreview.lines.map((line) => (
+                        <tr key={line.ledgerId}>
+                          <th scope="row">{line.ledgerCode}</th>
+                          <td>{line.ledgerName}</td>
+                          <td>{line.accountClass}</td>
+                          <td>{line.closingDebitMinorUnits > 0 ? formatMinorAmount(closePreview.currency, line.closingDebitMinorUnits) : '—'}</td>
+                          <td>{line.closingCreditMinorUnits > 0 ? formatMinorAmount(closePreview.currency, line.closingCreditMinorUnits) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="branch-field">
+                <span>Retained earnings (Equity) ledger <span className="required-marker" aria-hidden="true">*</span></span>
+                <SearchableSelect
+                  options={closePreview.equityLedgers.map((ledger) => ({ value: ledger.id, label: `${ledger.code} · ${ledger.name}` }))}
+                  value={selectedRetainedEarningsId}
+                  onChange={setSelectedRetainedEarningsId}
+                  aria-label="Retained earnings Equity ledger"
+                  placeholder="Select Equity ledger"
+                  emptyMessage="No active Equity ledgers are available"
+                />
+              </div>
+            </>
+          ) : null}
+        </div>
+      </DialogShell>
+
+      <DialogShell
+        title={reopeningYear ? `Reopen financial year — ${reopeningYear.label}` : 'Reopen financial year'}
+        className="accounting-editor"
+        open={reopeningYear !== null}
+        onClose={closeReopenYearDialog}
+        footer={(
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closeReopenYearDialog}>Cancel</ActionButton>
+            <ActionButton
+              type="button"
+              icon={<Unlock />}
+              className="button-primary"
+              disabled={saving || reopenReason.trim().length < 3}
+              onClick={() => void confirmReopenYear()}
+            >
+              {saving ? 'Reopening…' : 'Reopen financial year'}
+            </ActionButton>
+          </>
+        )}
+      >
+        <div className="branch-section-body" style={{ display: 'grid', gap: 'var(--space-2)' }}>
+          <p className="branch-section-note">
+            Reopening reverses any posted year-end closing journal entry for <strong>{reopeningYear?.label}</strong> and unlocks transactions in that fiscal period. An audit record will be written.
+          </p>
+          <label className="branch-field">
+            <span className="required-label-text">Reopen reason <span className="required-marker" aria-hidden="true">*</span></span>
+            <textarea
+              className="input"
+              name="financialYearReopenReason"
+              maxLength={300}
+              rows={3}
+              value={reopenReason}
+              onChange={(event) => setReopenReason(event.target.value)}
+              placeholder="Explain why this closed fiscal year is being reopened"
+            />
+          </label>
+        </div>
+      </DialogShell>
+
+      <DialogShell
         title="Update account"
         className="accounting-editor"
         open={editingAccount !== null}
@@ -302,6 +602,10 @@ export default function AccountingSettingsPage() {
         )}
       >
         <div className="branch-section-body">
+          <div className="branch-field">
+            <span>Account number (numbers only)</span>
+            <input className="input" inputMode="numeric" placeholder="e.g. 9532010001" name="cashBankAccountNumber" value={editAccountNumber} onChange={(e) => setEditAccountNumber(e.target.value)} />
+          </div>
           <div className="branch-field">
             <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
             <input className="input" name="cashBankAccountName" value={editName} onChange={(e) => setEditName(e.target.value)} />
@@ -397,7 +701,7 @@ export default function AccountingSettingsPage() {
   );
 }
 
-function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSettings | null; onSaved: () => void }) {
+function GeneralSettingsTab({ settings, sequences, onSaved }: { settings: AccountingSettings | null; sequences: NumberSequenceSummary[]; onSaved: () => void }) {
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     if (tone === 'success') notify.success({ title: 'Success', message: text });
     else if (tone === 'error') notify.error({ title: 'Error', message: text });
@@ -514,6 +818,39 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
         <p className="branch-section-note"><strong>Address:</strong> {settings?.address || 'Not available'}</p>
         <p className="branch-section-note"><strong>Email:</strong> {settings?.email || 'Not available'}</p>
       </div>
+      {sequences.length > 0 && (
+        <section style={{ marginTop: 'var(--space-4)' }} aria-labelledby="systemwide-numbering-heading">
+          <h3 id="systemwide-numbering-heading" style={{ marginBottom: 'var(--space-2)' }}>Systemwide doctype numbering</h3>
+          <p className="branch-section-note" style={{ marginBottom: 'var(--space-2)' }}>
+            All account numbers and document IDs share the institution prefix <strong>9532</strong> followed by the 2-digit doctype code and sequential digits.
+          </p>
+          <div className="branch-table-wrap">
+            <table className="branch-table">
+              <caption className="visually-hidden">Systemwide doctype numbering</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Doctype code</th>
+                  <th scope="col">Doctype</th>
+                  <th scope="col">Prefix</th>
+                  <th scope="col">Existing records</th>
+                  <th scope="col">Next number</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sequences.map((seq) => (
+                  <tr key={seq.key}>
+                    <td>{seq.doctypeCode}</td>
+                    <th scope="row">{seq.label}</th>
+                    <td>{seq.prefix}</td>
+                    <td>{seq.existingCount}</td>
+                    <td>{seq.nextNumber}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <DialogShell title={settings ? 'Edit general accounting settings' : 'Configure general accounting settings'} open={editing} onClose={() => setEditing(false)} className="accounting-editor" footer={
         <>
@@ -582,11 +919,33 @@ function InterBranchTab({ ledgers, savedLedgerId, configured, saving, onSave, on
   );
 }
 
-function FinancialYearTab({ years }: { years: FinancialYear[] }) {
+function FinancialYearTab({
+  years,
+  canEdit,
+  busyId,
+  onToggleLock,
+  onOpenClose,
+  onOpenReopen,
+}: {
+  years: FinancialYear[];
+  canEdit: boolean;
+  busyId: string | null;
+  onToggleLock: (year: FinancialYear) => void;
+  onOpenClose: (year: FinancialYear) => void;
+  onOpenReopen: (year: FinancialYear) => void;
+}) {
   const [search, setSearch] = useState('');
   const [showColumns, setShowColumns] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(FINANCIAL_YEAR_COLUMNS.map((column) => column.key)));
-  const filtered = years.filter((year) => [year.label, year.prefix, year.fyStart, year.fyEnd, year.isActive ? 'active' : 'inactive', year.isClosed ? 'closed' : 'open'].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const filtered = years.filter((year) => [
+    year.label,
+    year.prefix,
+    year.fyStart,
+    year.fyEnd,
+    year.isActive ? 'active' : 'inactive',
+    year.accountLocked ? 'locked' : 'open',
+    year.isClosed ? 'closed' : 'open',
+  ].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const { page, pageSize, visibleRows, pagination } = usePagedRows(filtered, 'Financial years', 'years');
   if (filtered.length === 0) {
     return <div className="branch-section-body"><AccountingListTools label="financial years" search={search} onSearch={setSearch} showColumns={showColumns} onToggleColumns={() => setShowColumns((open) => !open)} columns={FINANCIAL_YEAR_COLUMNS} visibleColumns={visibleColumns} onVisibleColumns={setVisibleColumns} id="financial-years-columns" /><EmptyState title={years.length ? 'No matching financial years.' : 'No financial years.'} description={years.length ? 'Try another search term or clear the filter.' : 'No financial years are configured for this institution.'} /></div>;
@@ -604,17 +963,56 @@ function FinancialYearTab({ years }: { years: FinancialYear[] }) {
             </tr>
           </thead>
           <tbody>
-            {visibleRows.map((year, index) => (
-              <tr key={year.id}>
-                <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                {visibleColumns.has('label') && <th scope="row">{year.label}</th>}
-                {visibleColumns.has('prefix') && <td>{year.prefix || 'N/A'}</td>}
-                {visibleColumns.has('start') && <td>{year.fyStart}</td>}
-                {visibleColumns.has('end') && <td>{year.fyEnd}</td>}
-                {visibleColumns.has('status') && <td>{year.isActive ? 'Active' : 'Inactive'}</td>}
-                {visibleColumns.has('closed') && <td>{year.isClosed ? 'Yes' : 'No'}</td>}
-              </tr>
-            ))}
+            {visibleRows.map((year, index) => {
+              const items: RowAction[] = year.isClosed
+                ? [{
+                    ariaLabel: `Reopen financial year ${year.label}`,
+                    label: 'Reopen year',
+                    onSelect: () => onOpenReopen(year),
+                  }]
+                : [
+                    {
+                      ariaLabel: `${year.accountLocked ? 'Unlock' : 'Lock'} financial year ${year.label}`,
+                      label: year.accountLocked ? 'Unlock period' : 'Lock period',
+                      onSelect: () => onToggleLock(year),
+                    },
+                    {
+                      ariaLabel: `Close financial year ${year.label}`,
+                      label: 'Close year',
+                      onSelect: () => onOpenClose(year),
+                    },
+                  ];
+              return (
+                <tr key={year.id}>
+                  <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
+                  {visibleColumns.has('label') && <th scope="row">{year.label}</th>}
+                  {visibleColumns.has('prefix') && <td>{year.prefix || 'N/A'}</td>}
+                  {visibleColumns.has('start') && <td>{year.fyStart}</td>}
+                  {visibleColumns.has('end') && <td>{year.fyEnd}</td>}
+                  {visibleColumns.has('status') && <td>{year.isActive ? 'Active' : 'Inactive'}</td>}
+                  {visibleColumns.has('locked') && <td>{year.accountLocked ? 'Locked' : 'Open'}</td>}
+                  {visibleColumns.has('closed') && <td>{year.isClosed ? 'Closed' : 'Open'}</td>}
+                  {visibleColumns.has('actions') && (
+                    <td>
+                      {canEdit ? (
+                        busyId === year.id ? (
+                          <span className="branch-section-note">Updating…</span>
+                        ) : (
+                          <span className="resource-row-actions">
+                            <RowActionsMenu
+                              ariaLabel={`Actions for financial year ${year.label}`}
+                              items={items}
+                            />
+                          </span>
+                        )
+                      ) : (
+                        <span className="branch-section-note">Read only</span>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
             {visibleRows.length === 0 && <tr><td colSpan={FINANCIAL_YEAR_COLUMNS.filter((column) => visibleColumns.has(column.key)).length + 1} className="accounting-empty-cell">No financial years match this search.</td></tr>}
           </tbody>
         </table>

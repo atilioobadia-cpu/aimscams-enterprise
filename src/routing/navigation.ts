@@ -1,6 +1,6 @@
 import {
   Award, Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, Calculator, CircleCheck, ClipboardList, CreditCard,
-  FileCheck, FileSpreadsheet, FileText, Grid2X2, Home, Landmark, Library, Lock, Mail, MessageCircle, Package, PiggyBank,
+  FileCheck, FileSpreadsheet, FileText, Grid2X2, Home, Landmark, Library, Lock, Mail, MessageCircle, Package, PhoneCall, PiggyBank,
   Receipt, RefreshCw, ScrollText, Settings, Shield, Smartphone, Upload, UserCog, UsersRound, WalletCards, Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -44,6 +44,7 @@ export const navigation: readonly NavItem[] = [
       target('/account/saving', 'Savings', PiggyBank),
       target('/account/shares', 'Shares', Award),
       target('/account/term-deposits', 'Term deposits', Lock),
+      target('/account/collections', 'Collections', PhoneCall),
     ],
   },
   {

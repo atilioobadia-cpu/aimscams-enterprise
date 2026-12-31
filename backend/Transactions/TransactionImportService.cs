@@ -123,7 +123,7 @@ public sealed class TransactionImportService(
             InstitutionId = institutionId,
             BranchId = branchId,
             FileName = Path.GetFileName(fileName),
-            Reference = $"IMP-{(await db.ImportBatches.CountAsync(item => item.InstitutionId == institutionId, cancellationToken) + 1):D6}",
+            Reference = await new NumberSequenceService(db).NextImportBatchNumberAsync(institutionId, cancellationToken),
             Status = ImportStatus.Preview,
             TotalRows = records.Count - 1,
             UploadedByUserId = userId,

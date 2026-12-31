@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Inbox, RefreshCw, RotateCcw, Send, Smartphone } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Inbox, RefreshCw, RotateCcw, Send, Smartphone, XCircle } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -12,7 +12,7 @@ import { notify } from '../ui/notify';
 import '../settings/branches.css';
 import './account-forms.css';
 
-type MomoTab = 'collections' | 'outbox';
+type MomoTab = 'collections' | 'disbursements' | 'outbox';
 
 type MobileMoneyTxRow = {
   id: string;
@@ -46,6 +46,7 @@ type LoanOption = { id: string; accountNumber: string; status: string };
 
 const TABS = [
   { value: 'collections', label: 'Collections', icon: Smartphone },
+  { value: 'disbursements', label: 'Disbursements', icon: ArrowUpRight },
   { value: 'outbox', label: 'Outbox queue', icon: Inbox },
 ] as const;
 
@@ -75,6 +76,11 @@ export default function MobileMoneyOutboxPage() {
   const [loanAccountId, setLoanAccountId] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [payoutPhone, setPayoutPhone] = useState('');
+  const [payoutAmountText, setPayoutAmountText] = useState('');
+  const [payoutLoanId, setPayoutLoanId] = useState('');
+  const [payoutDescription, setPayoutDescription] = useState('');
+  const [simulatingId, setSimulatingId] = useState<string | null>(null);
 
   const [outboxStatusFilter, setOutboxStatusFilter] = useState('');
   const [outboxRows, setOutboxRows] = useState<OutboxMessageRow[]>([]);
@@ -185,6 +191,55 @@ export default function MobileMoneyOutboxPage() {
     }
   }
 
+  async function handleInitiateDisbursement() {
+    const amountMinorUnits = Math.round(Number(payoutAmountText) * 100);
+    if (!payoutPhone.trim() || !Number.isFinite(amountMinorUnits) || amountMinorUnits <= 0 || !payoutLoanId) {
+      notify.error({ title: 'Validation error', message: 'Enter a valid phone number, positive amount, and loan account.' });
+      return;
+    }
+    const confirmed = await notify.confirm({
+      title: 'Initiate mobile-money disbursement?',
+      message: `Send ${formatTzs(amountMinorUnits)} to ${payoutPhone.trim()} for the selected loan.`,
+    });
+    if (!confirmed) return;
+
+    setSubmitting(true);
+    try {
+      await apiSend('POST', '/api/mobile-money/disbursements', {
+        phoneNumber: payoutPhone.trim(),
+        amountMinorUnits,
+        loanAccountId: payoutLoanId,
+        description: payoutDescription.trim() || undefined,
+      });
+      notify.success({ title: 'Disbursement initiated', message: 'Mobile-money payout request accepted.' });
+      setPayoutPhone('');
+      setPayoutAmountText('');
+      setPayoutDescription('');
+      await loadCollections();
+    } catch (cause) {
+      notify.error({ title: 'Disbursement failed', message: isApiError(cause) ? cause.message : 'Could not initiate mobile-money disbursement.' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSimulateCallback(txId: string, status: 'COMPLETED' | 'FAILED') {
+    setSimulatingId(txId);
+    try {
+      await apiSend('POST', `/api/mobile-money/transactions/${encodeURIComponent(txId)}/simulate-callback`, { status });
+      notify.success({
+        title: `Callback simulated (${status})`,
+        message: status === 'COMPLETED' ? 'Transaction completed and SMS notification queued to Outbox.' : 'Transaction marked failed.',
+      });
+      await loadCollections();
+      if (canViewOutbox) void loadOutbox();
+    } catch (cause) {
+      notify.error({ title: 'Simulation failed', message: isApiError(cause) ? cause.message : 'Could not simulate webhook callback.' });
+    } finally {
+      setSimulatingId(null);
+    }
+  }
+
   async function handleRetryOutbox(messageId: string) {
     setRetryingId(messageId);
     try {
@@ -273,7 +328,7 @@ export default function MobileMoneyOutboxPage() {
 
           <div className="card account-form-card-wide">
             <h3>Recent collections</h3>
-            {transactions.length === 0 ? (
+            {transactions.filter((tx) => tx.targetType !== 'DISBURSEMENT').length === 0 ? (
               <EmptyState title="No mobile-money collections recorded yet." />
             ) : (
               <section className="account-form-table-wrap" aria-label="Mobile-money transactions">
@@ -287,10 +342,11 @@ export default function MobileMoneyOutboxPage() {
                       <th>Amount</th>
                       <th>Status</th>
                       <th>Created</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {transactions.map((tx) => (
+                    {transactions.filter((tx) => tx.targetType !== 'DISBURSEMENT').map((tx) => (
                       <tr key={tx.id}>
                         <td>{tx.provider}</td>
                         <td>{tx.internalReference}</td>
@@ -299,6 +355,126 @@ export default function MobileMoneyOutboxPage() {
                         <td>{formatTzs(tx.amountMinorUnits)}</td>
                         <td>{tx.status}</td>
                         <td>{tx.createdAt.slice(0, 10)}</td>
+                        <td>
+                          {canInitiate && tx.status === 'PENDING' ? (
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <ActionButton
+                                type="button"
+                                icon={<CheckCircle2 size={14} />}
+                                className="button-secondary"
+                                disabled={simulatingId === tx.id}
+                                onClick={() => { void handleSimulateCallback(tx.id, 'COMPLETED'); }}
+                              >
+                                Complete
+                              </ActionButton>
+                              <ActionButton
+                                type="button"
+                                icon={<XCircle size={14} />}
+                                className="button-secondary"
+                                disabled={simulatingId === tx.id}
+                                onClick={() => { void handleSimulateCallback(tx.id, 'FAILED'); }}
+                              >
+                                Fail
+                              </ActionButton>
+                            </div>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'disbursements' && (
+        <div id="momo-outbox-panel" role="tabpanel">
+          {canInitiate && (
+            <div className="card account-form-card">
+              <h3>Initiate disbursement payout</h3>
+              <div className="account-form-grid">
+                <label className="account-form-field">
+                  Recipient phone (TZ MSISDN)
+                  <input value={payoutPhone} placeholder="0712345678" onChange={(e) => setPayoutPhone(e.target.value)} disabled={submitting} />
+                </label>
+                <label className="account-form-field">
+                  Amount (TZS)
+                  <input type="number" min="1" step="0.01" value={payoutAmountText} onChange={(e) => setPayoutAmountText(e.target.value)} disabled={submitting} />
+                </label>
+                <div className="account-form-field account-form-field-full">
+                  <label htmlFor="momo-payout-loan">Loan account</label>
+                  <SearchableSelect id="momo-payout-loan" aria-label="Payout loan account" value={payoutLoanId} options={loanOptions} onChange={setPayoutLoanId} placeholder="Select loan account" />
+                </div>
+                <label className="account-form-field account-form-field-full">
+                  Description
+                  <input value={payoutDescription} placeholder="Loan disbursement payout" onChange={(e) => setPayoutDescription(e.target.value)} disabled={submitting} />
+                </label>
+                <div className="account-form-actions account-form-field-full">
+                  <ActionButton type="button" icon={<ArrowUpRight size={14} />} className="button-primary" disabled={submitting} onClick={() => { void handleInitiateDisbursement(); }}>
+                    {submitting ? 'Sending…' : 'Send disbursement payout'}
+                  </ActionButton>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="card account-form-card-wide">
+            <h3>Recent disbursements</h3>
+            {transactions.filter((tx) => tx.targetType === 'DISBURSEMENT').length === 0 ? (
+              <EmptyState title="No mobile-money disbursements recorded yet." />
+            ) : (
+              <section className="account-form-table-wrap" aria-label="Mobile-money disbursements">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Provider</th>
+                      <th>Reference</th>
+                      <th>Phone</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th>Created</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {transactions.filter((tx) => tx.targetType === 'DISBURSEMENT').map((tx) => (
+                      <tr key={tx.id}>
+                        <td>{tx.provider}</td>
+                        <td>{tx.internalReference}</td>
+                        <td>{tx.phoneNumber}</td>
+                        <td>{formatTzs(tx.amountMinorUnits)}</td>
+                        <td>{tx.status}</td>
+                        <td>{tx.createdAt.slice(0, 10)}</td>
+                        <td>
+                          {canInitiate && tx.status === 'PENDING' ? (
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <ActionButton
+                                type="button"
+                                icon={<CheckCircle2 size={14} />}
+                                className="button-secondary"
+                                disabled={simulatingId === tx.id}
+                                onClick={() => { void handleSimulateCallback(tx.id, 'COMPLETED'); }}
+                              >
+                                Complete
+                              </ActionButton>
+                              <ActionButton
+                                type="button"
+                                icon={<XCircle size={14} />}
+                                className="button-secondary"
+                                disabled={simulatingId === tx.id}
+                                onClick={() => { void handleSimulateCallback(tx.id, 'FAILED'); }}
+                              >
+                                Fail
+                              </ActionButton>
+                            </div>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

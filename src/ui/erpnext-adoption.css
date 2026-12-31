@@ -625,17 +625,17 @@ dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-heade
   display: block !important;
   flex: 0 1 auto !important;
   align-self: center !important;
-  max-width: min(65%, 560px) !important;
+  max-width: min(75%, 560px) !important;
   min-height: 0 !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden !important;
   background: transparent !important;
-  color: var(--color-blue-strong) !important;
+  color: var(--color-text) !important;
   font-family: var(--font-family) !important;
-  font-size: var(--font-size-lg) !important;
+  font-size: 18px !important;
   font-weight: var(--font-weight-semibold) !important;
-  line-height: 1.25 !important;
+  line-height: 1.3 !important;
   text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
@@ -643,12 +643,8 @@ dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-heade
 body .ui-modal:has(form) > .ui-modal-header::after,
 dialog.client-preview-dialog.client-form-dialog > .client-preview-header::after,
 dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-header::after {
-  flex-basis: 96px !important;
-  width: 96px !important;
-  height: 24px !important;
-  background-position: center !important;
-  background-size: contain !important;
-  filter: brightness(0) saturate(100%) invert(37%) sepia(94%) saturate(1061%) hue-rotate(163deg) brightness(88%) contrast(94%) !important;
+  display: none !important;
+  content: none !important;
 }
 
 body .ui-modal:has(form) .ui-modal-close,
@@ -659,19 +655,19 @@ dialog.client-preview-dialog:has(.client-preview-fields) .client-preview-close {
   min-width: 32px !important;
   min-height: 32px !important;
   height: 32px !important;
-  border: 1px solid color-mix(in srgb, var(--color-danger) 22%, white) !important;
-  border-radius: 4px !important;
-  background: color-mix(in srgb, var(--color-danger) 7%, white) !important;
-  color: var(--color-danger) !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
   font-size: 20px !important;
 }
 
 body .ui-modal:has(form) .ui-modal-close:hover:not(:disabled),
 dialog.client-preview-dialog.client-form-dialog .client-preview-close:hover,
 dialog.client-preview-dialog:has(.client-preview-fields) .client-preview-close:hover {
-  border-color: var(--color-danger) !important;
-  background: color-mix(in srgb, var(--color-danger) 13%, white) !important;
-  color: var(--color-danger) !important;
+  border-color: transparent !important;
+  background: var(--color-surface-3) !important;
+  color: var(--color-text) !important;
 }
 
 body .ui-modal:has(form) > .ui-modal-body,
@@ -693,7 +689,7 @@ dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-actio
 body .ui-modal:has(form) > .ui-modal-footer .ui-modal-copyright,
 dialog.client-preview-dialog.client-form-dialog > .client-preview-actions::before,
 dialog.client-preview-dialog:has(.client-preview-fields) > .client-preview-actions::before {
-  color: var(--color-text-muted) !important;
+  display: none !important;
 }
 
 /* Field labels sit above controls. Remove the legacy shaded cells and row rules. */
@@ -1241,21 +1237,38 @@ body .ui-popup-select-trigger:hover:not(:disabled) {
   color: #fff !important;
 }
 
-body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-secondary, .ui-action-button) {
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .ui-action-button:not(.button-secondary)) {
   border: 1px solid var(--color-blue-strong) !important;
   background: var(--color-blue) !important;
   color: #fff !important;
 }
 
-body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-secondary, .ui-action-button) svg {
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .ui-action-button:not(.button-secondary)) svg {
   color: #fff !important;
   stroke: currentColor;
 }
 
-body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-secondary, .ui-action-button):hover:not(:disabled) {
+body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .ui-action-button:not(.button-secondary)):hover:not(:disabled) {
   border-color: var(--color-blue-strong) !important;
   background: var(--color-blue-strong) !important;
   color: #fff !important;
+}
+
+body :is(.ui-modal, dialog.client-preview-dialog) .button-secondary {
+  border: 1px solid #d1d5db !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+
+body :is(.ui-modal, dialog.client-preview-dialog) .button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+body :is(.ui-modal, dialog.client-preview-dialog) .button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
 }
 
 /* Keep the account entry visually separate from the navigation list. */
