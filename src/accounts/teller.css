@@ -1,116 +1,394 @@
-/* Teller transactions — clean styling matching system standards */
+/* Wave 5 — Teller transactions styling (Mafanikio blue palette). */
 
-.teller-categories {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+#root .shell-main .teller-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.teller-category {
+.teller-heading-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.teller-heading-left .loans-title-icon {
+  margin-top: 2px;
+}
+
+.teller-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.teller-status-indicator {
+  font-weight: 600;
+}
+
+.teller-status-indicator.is-open {
+  color: #15803d;
+}
+
+.teller-status-indicator.is-closed {
+  color: #b91c1c;
+}
+
+.teller-heading-dot {
+  color: var(--color-border-strong);
+}
+
+.teller-heading-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 28px;
+}
+
+.teller-metric {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 78px;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  cursor: pointer;
-  text-align: center;
-  font-size: var(--font-size-base);
-  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
 }
 
-.shell-main .teller-categories .teller-category { border-color: var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
-.shell-main .teller-categories .teller-category:hover { border-color: var(--color-blue); background: var(--color-hover); transform: translateY(-1px); }
-.shell-main .teller-categories .teller-category > svg { color: var(--color-blue); }
+.teller-metric-label {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.teller-metric-value {
+  color: var(--color-blue-strong);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.teller-metric-value.is-open {
+  color: #15803d;
+}
+
+/* Numbered Stepper flow inside New Transaction tab */
+.teller-workspace-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 22px 26px;
+}
+
+.teller-step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+#root .shell-main .teller-workspace-body button.teller-step-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  width: calc(100% + 16px) !important;
+  margin: -6px -8px !important;
+  padding: 8px 10px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 8px !important;
+  background: #f8fafc !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
+  text-align: left !important;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+#root .shell-main .teller-workspace-body button.teller-step-header:hover {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+}
+
+#root .shell-main .teller-workspace-body button.teller-step-header:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+#root .shell-main .teller-workspace-body button.teller-step-header .teller-step-heading.is-selected {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .teller-workspace-body button.teller-step-header svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+
+.teller-step-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.teller-step-badge {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-blue);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.teller-step-badge.is-selected {
+  background: var(--color-blue-strong);
+}
+
+.teller-step-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.teller-step-heading.is-selected {
+  color: var(--color-blue-strong);
+}
+
+.teller-step-chevron {
+  flex: 0 0 auto;
+  color: var(--color-blue-strong);
+}
+
+.teller-step-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 4-column Category cards */
+.teller-categories {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#root .shell-main .teller-categories button.teller-category {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  min-height: 148px !important;
+  padding: 22px 16px 18px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+#root .shell-main .teller-categories button.teller-category:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fbff !important;
+  box-shadow: 0 4px 12px rgba(8, 123, 181, 0.1) !important;
+  transform: translateY(-1px);
+}
+
+#root .shell-main .teller-categories button.teller-category:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 .teller-category:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.teller-category-name {
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.teller-category-desc { font-size: var(--font-size-small); color: var(--color-text-muted); }
-
-.teller-types {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-2);
-}
-
-.teller-type {
-  display: flex;
-  flex-direction: column;
+.teller-icon-tile {
+  display: inline-flex;
+  flex: 0 0 44px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 64px;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  cursor: pointer;
-  text-align: center;
-  font-size: var(--font-size-base);
-  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: var(--color-blue-strong);
 }
 
-.shell-main .teller-types .teller-type { border-color: var(--color-border); background: var(--color-surface-2); color: var(--color-text); }
-.shell-main .teller-types .teller-type:hover { border-color: var(--color-blue); background: var(--color-hover); transform: translateY(-1px); }
-.shell-main .teller-types .teller-type > svg { color: var(--color-blue); }
+.teller-icon-tile svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+
+.teller-category-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.teller-category-desc {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Horizontal Type cards grid */
+.teller-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+#root .shell-main .teller-types button.teller-type {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+  min-height: 76px !important;
+  padding: 14px 16px !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+#root .shell-main .teller-types button.teller-type:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fbff !important;
+  box-shadow: 0 4px 12px rgba(8, 123, 181, 0.08) !important;
+  transform: translateY(-1px);
+}
 
 .teller-type:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.teller-back-bar {
-  display: flex;
+.teller-type-icon {
+  display: inline-flex;
+  flex: 0 0 36px;
   align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: var(--color-blue-strong);
 }
 
-.teller-back-bar h3 {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-base);
+.teller-type-icon svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+
+.teller-type-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.teller-type-name {
+  font-size: 13.5px;
   font-weight: 600;
-}
-
-.teller-form-placeholder {
-  border: 1px solid var(--color-border-strong);
-  padding: var(--space-3);
-  background: var(--color-surface-2);
-  margin-bottom: var(--space-3);
-}
-
-.teller-form-placeholder h4 {
-  margin: 0 0 var(--space-2);
   color: var(--color-text);
-  font-size: var(--font-size-base);
-  font-weight: 600;
+  line-height: 1.3;
 }
 
-.teller-form-placeholder p {
-  margin: 0 0 var(--space-3);
+.teller-type-desc {
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
-.teller-list-filters { grid-template-columns: minmax(220px, 1fr) auto 36px; margin-bottom: 0; }
+/* History Download button (Mafanikio blue solid) */
+#root .shell-main .teller-list-filters .accounts-filter-actions button.teller-download-btn,
+#root .shell-main .teller-list-filters .accounts-filter-actions button.teller-download-btn:hover:not(:disabled) {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+
+#root .shell-main .teller-list-filters .accounts-filter-actions button.teller-download-btn:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .teller-list-filters .accounts-filter-actions button.teller-download-btn svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+
+/* Filter bar padding inside Teller panel */
+#root .shell-main .teller-list-filters {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+@media (max-width: 1080px) {
+  .teller-categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 @media (max-width: 640px) {
-  .teller-list-filters { grid-template-columns: minmax(0, 1fr) auto 36px; }
-  .teller-categories, .teller-types { grid-template-columns: 1fr; }
+  .teller-workspace-body {
+    padding: 14px;
+  }
+  .teller-categories,
+  .teller-types {
+    grid-template-columns: 1fr;
+  }
+  .teller-heading-metrics {
+    width: 100%;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .teller-metric {
+    align-items: flex-start;
+  }
 }

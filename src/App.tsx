@@ -51,6 +51,7 @@ const EntriesPage = lazy(() => import('./accounts/EntriesPage'));
 const FixedAssetsPage = lazy(() => import('./accounts/FixedAssetsPage'));
 const TellerPage = lazy(() => import('./accounts/TellerPage'));
 const OnlineTransactionsPage = lazy(() => import('./accounts/OnlineTransactionsPage'));
+const OnlineReconciliationPage = lazy(() => import('./accounts/OnlineReconciliationPage'));
 const AllTransactionsPage = lazy(() => import('./accounts/AllTransactionsPage'));
 const ChartOfAccountsPage = lazy(() => import('./accounts/ChartOfAccountsPage'));
 const LedgerEntriesPage = lazy(() => import('./accounts/LedgerEntriesPage'));
@@ -193,6 +194,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/transaction/collection-sheet': () => <CollectionSheetPage />,
   '/transaction/mobile-money': () => <MobileMoneyOutboxPage />,
   '/transaction/online-transaction': () => <OnlineTransactionsPage />,
+  '/transaction/online-payment-reconciliation': () => <OnlineReconciliationPage />,
   '/transaction/all-transaction': () => <AllTransactionsPage />,
 
   '/accounting/chart-of-accounts': () => <ChartOfAccountsPage />,
