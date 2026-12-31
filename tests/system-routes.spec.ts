@@ -12,8 +12,13 @@ function heading(page: import('@playwright/test').Page, title: string, level: nu
 }
 
 async function expandNavigationIfCollapsed(page: import('@playwright/test').Page) {
+  await expect(page.locator('.shell-preview')).toBeVisible();
+  await expect(page.locator('.shell-header-nav-toggle')).toBeVisible();
   const expand = page.getByRole('button', { name: 'Expand navigation' });
-  if (await expand.count()) await expand.click();
+  if (await expand.count()) {
+    await expand.click();
+    await expect(page.locator('.shell-sidebar')).not.toHaveClass(/is-collapsed/);
+  }
 }
 
 test.describe('System route coverage', () => {
@@ -123,11 +128,17 @@ test.describe('System route coverage', () => {
 
       // Expand the owning group when the target is nested.
       if (target.group) {
-        await page.getByRole('button', { name: target.group, exact: true }).click();
+        const groupButton = page.getByRole('button', { name: target.group, exact: true });
+        await groupButton.click();
+        await expect(groupButton).toHaveAttribute('aria-expanded', 'true');
+        await page.locator('.shell-submenu-motion.is-open').evaluateAll((els) =>
+          Promise.all(els.flatMap((el) => el.getAnimations().map((anim) => anim.finished.catch(() => undefined)))),
+        );
       }
 
       // Follow the exact sidebar link and verify the destination page.
       const link = page.locator(`#shell-navigation a[href="${target.path}"]`);
+      await link.scrollIntoViewIfNeeded();
       await expect(link).toBeVisible();
       await link.click();
 

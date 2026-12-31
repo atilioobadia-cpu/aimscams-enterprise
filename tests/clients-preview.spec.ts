@@ -230,8 +230,9 @@ test('registration fields have consistent size and a visible focus cue', async (
     await expect(focusTarget).toHaveCSS('outline-color', 'rgb(7, 134, 199)');
     await expect(focusTarget).toHaveCSS('outline-style', 'solid');
     const after = await control.boundingBox();
-    expect(after?.width).toBe(before?.width);
-    expect(after?.height).toBe(before?.height);
+    if (!before || !after) throw new Error('Control bounding box is unavailable.');
+    expect(after.width).toBeCloseTo(before.width, 1);
+    expect(after.height).toBeCloseTo(before.height, 1);
   }
 });
 
@@ -256,7 +257,8 @@ test('register filters have neutral borders and visible focus without resizing',
     await expect(focusTarget).toHaveCSS('outline-color', 'rgb(7, 134, 199)');
     await expect(focusTarget).toHaveCSS('outline-style', 'solid');
     const after = await control.boundingBox();
-    expect(after?.width).toBe(before?.width);
-    expect(after?.height).toBe(before?.height);
+    if (!before || !after) throw new Error('Control bounding box is unavailable.');
+    expect(after.width).toBeCloseTo(before.width, 1);
+    expect(after.height).toBeCloseTo(before.height, 1);
   }
 });

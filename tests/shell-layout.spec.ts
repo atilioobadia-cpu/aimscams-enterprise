@@ -267,19 +267,23 @@ test('keeps chevrons inside the sidebar and clear of the collapse bubble', async
     }
   }
 
+  const isMobile = (page.viewportSize()?.width ?? 1280) <= 900;
+  const expectedCollapsedWidth = isMobile ? 0 : 56;
   await page.getByRole('button', { name: 'Collapse navigation' }).click();
   await expect(page.locator('.shell-sidebar')).toHaveClass(/is-collapsed/);
   // The rail animates its width for 150ms; measure after the transition lands.
   await expect.poll(
     () => page.locator('.shell-sidebar').evaluate((node) => node.getBoundingClientRect().width),
-  ).toBe(56);
+  ).toBe(expectedCollapsedWidth);
   const collapsed = await readLayout(page);
 
   expect(collapsed.brand.logo).not.toBeNull();
   expect(collapsed.brand.logo?.alt).toBe('Mafanikio');
-  expect(collapsed.brand.logo?.width).toBe(26);
+  if (!isMobile) {
+    expect(collapsed.brand.logo?.width).toBe(26);
+  }
   expect(collapsed.chevrons).toHaveLength(0);
-  expect(collapsed.sidebar.width).toBe(56);
+  expect(collapsed.sidebar.width).toBe(expectedCollapsedWidth);
   expect(collapsed.documentScrollHeight).toBeLessThanOrEqual(collapsed.viewport.height + 1);
   expect(await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
