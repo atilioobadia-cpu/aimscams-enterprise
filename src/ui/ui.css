@@ -763,7 +763,7 @@ dialog[open]:not(.operation-progress-dialog)::backdrop {
 .ui-popup-select-control.is-open { z-index: 20; }
 .ui-popup-select .ui-popup-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-width: 0; height: 100%; padding: 0 var(--space-2); border: 0; border-radius: 0; background: transparent; color: var(--color-text); text-align: left; cursor: pointer; }
 .ui-popup-select .ui-popup-select-trigger:hover:not(:disabled) { background: #f0f1f2; }
-.ui-popup-select-trigger:focus-visible { outline: 2px solid #8c959d; outline-offset: 1px; }
+.ui-popup-select-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .ui-popup-select-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-popup-select-trigger > svg { flex: 0 0 auto; color: var(--color-text-muted); transition: transform 120ms ease; }
 .ui-popup-select-control.is-open .ui-popup-select-trigger > svg { transform: rotate(180deg); }

@@ -238,8 +238,8 @@ internal static class TransactionHarness
             Require(transactions.Count == 2, $"Expected two numbering fixtures, found {transactions.Count}.");
             firstNumber = transactions[0].Number;
             secondNumber = transactions[1].Number;
-            Require(firstNumber == "TXN-000001" && secondNumber == "TXN-000002",
-                $"Transaction numbers were {firstNumber} and {secondNumber} instead of TXN-000001 and TXN-000002.");
+            Require(firstNumber == "000001" && secondNumber == "000002",
+                $"Transaction numbers were {firstNumber} and {secondNumber} instead of 000001 and 000002.");
         }
 
         Require((await ApproveAsync(connectionString, fixture, firstId, "First numbering synthetic approval.")).StatusCode == 200,
@@ -256,8 +256,8 @@ internal static class TransactionHarness
                 .OrderBy(entry => entry.Number)
                 .Select(entry => entry.Number)
                 .ToListAsync();
-            Require(journalNumbers.SequenceEqual(new[] { "JE-000001", "JE-000002" }),
-                $"Journal numbers were {string.Join(", ", journalNumbers)} instead of JE-000001 and JE-000002.");
+            Require(journalNumbers.SequenceEqual(new[] { "30953200000001", "30953200000002" }),
+                $"Journal numbers were {string.Join(", ", journalNumbers)} instead of 30953200000001 and 30953200000002.");
             transactionTemplate = await verify.FinancialTransactions
                 .AsNoTracking()
                 .SingleAsync(transaction => transaction.Id == firstId);

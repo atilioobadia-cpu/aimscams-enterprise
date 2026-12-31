@@ -1341,7 +1341,7 @@ input[type="checkbox"] {
   box-shadow: none !important;
 }
 .shell-main .ui-popup-select-option[aria-selected="true"] { box-shadow: none !important; }
-.shell-main .ui-popup-select-trigger:focus-visible { outline: 0 !important; }
+
 
 /* Shared filter cleanup for every module. */
 .shell-main :is(.clients-search-field, .accounts-search .clients-search-field, .branch-filter-search-control) {
@@ -1357,7 +1357,7 @@ input[type="checkbox"] {
 .shell-main .ui-popup-select-option[aria-selected="true"] { box-shadow: none !important; }
 .shell-main .ui-popup-select-control:focus-within,
 .shell-main .ui-popup-select-control.is-open { box-shadow: none !important; }
-.shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus-within,
+.shell-main :is(.clients-search-field, .ui-popup-select-control):focus-within,
 .shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus:not(:focus-visible) { outline: 0 !important; }
 
 /* Apply the same sharp compact filter layout to every legacy filter family. */
