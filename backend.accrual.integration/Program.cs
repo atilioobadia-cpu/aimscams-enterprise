@@ -155,7 +155,7 @@ static async Task<(Guid InstitutionId, Guid BranchId, Guid AssetLedgerId, Guid I
         new CoaGroup { Id = liabilityGroupId, InstitutionId = institutionId, Name = "Liabilities", Code = "L", GroupType = "Liability", IsActive = true });
     db.CoaLedgers.AddRange(
         new CoaLedger { Id = assetLedgerId, InstitutionId = institutionId, GroupId = assetGroupId, Code = "1505", Name = "Interest Receivable", IsActive = true },
-        new CoaLedger { Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Code = "4000", Name = "Interest Income", IsActive = true },
+        new CoaLedger { Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Code = "4001", Name = "Interest Income", IsActive = true },
         new CoaLedger { Id = liabilityLedgerId, InstitutionId = institutionId, GroupId = liabilityGroupId, Code = "2000", Name = "Member Deposits", IsActive = true });
     db.Users.AddRange(
         new StaffUser { Id = makerId, InstitutionId = institutionId, UserName = $"maker-{roleSuffix}", NormalizedUserName = $"MAKER-{roleSuffix}" },
