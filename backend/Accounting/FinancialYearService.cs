@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -253,12 +254,13 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                 .Select(b => (Guid?)b.Id)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            var shortTag = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
-            var reference = Truncate($"FY-CLOSE-{shortTag}", 128);
+            var sequences = new NumberSequenceService(db);
+            var txNumber = await sequences.NextTransactionNumberAsync(institutionId, cancellationToken);
+            var reference = txNumber;
             var txId = Guid.NewGuid();
             var journalId = Guid.NewGuid();
             closingJournalId = journalId;
-            closingJournalNumber = $"J-FYC-{shortTag}";
+            closingJournalNumber = await sequences.NextJournalNumberAsync(institutionId, cancellationToken);
 
             var serializedLines = postingLines
                 .Select(l => new PostingLineInput(l.LedgerId, l.Debit, l.Credit, l.Component))
@@ -269,7 +271,7 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                 Id = txId,
                 InstitutionId = institutionId,
                 BranchId = branchId,
-                Number = $"FYC-{shortTag}",
+                Number = txNumber,
                 Type = "Year-End Closing",
                 Category = "Accounting",
                 Status = TransactionStatus.Posted,
@@ -281,7 +283,7 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                 ValueDate = year.FyEnd,
                 SourceReference = reference,
                 IdempotencyKey = reference,
-                RequestFingerprint = shortTag,
+                RequestFingerprint = txNumber,
                 LinesJson = JsonSerializer.Serialize(serializedLines),
                 MakerUserId = actorUserId,
                 CheckerUserId = actorUserId,
@@ -406,8 +408,10 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                         .Select(b => (Guid?)b.Id)
                         .FirstOrDefaultAsync(cancellationToken);
 
-                    var shortTag = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
-                    var reference = Truncate($"FY-REOPEN-{shortTag}", 128);
+                    var sequences = new NumberSequenceService(db);
+                    var reversalTxNumber = await sequences.NextTransactionNumberAsync(institutionId, cancellationToken);
+                    var reversalJournalNumber = await sequences.NextJournalNumberAsync(institutionId, cancellationToken);
+                    var reference = reversalTxNumber;
                     var reversalTxId = Guid.NewGuid();
                     var reversalJournalId = Guid.NewGuid();
 
@@ -420,7 +424,7 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                         Id = reversalTxId,
                         InstitutionId = institutionId,
                         BranchId = branchId,
-                        Number = $"FYR-{shortTag}",
+                        Number = reversalTxNumber,
                         Type = "Year-End Reopen Reversal",
                         Category = "Accounting",
                         Status = TransactionStatus.Posted,
@@ -432,7 +436,7 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                         ValueDate = year.FyEnd,
                         SourceReference = reference,
                         IdempotencyKey = reference,
-                        RequestFingerprint = shortTag,
+                        RequestFingerprint = reversalTxNumber,
                         LinesJson = JsonSerializer.Serialize(reversedInputs),
                         MakerUserId = actorUserId,
                         CheckerUserId = actorUserId,
@@ -447,7 +451,7 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
                         Id = reversalJournalId,
                         InstitutionId = institutionId,
                         TransactionId = reversalTxId,
-                        Number = $"J-FYR-{shortTag}",
+                        Number = reversalJournalNumber,
                         PostingDate = DateOnly.FromDateTime(now.UtcDateTime),
                         ValueDate = year.FyEnd,
                         Currency = closingJournal.Currency,

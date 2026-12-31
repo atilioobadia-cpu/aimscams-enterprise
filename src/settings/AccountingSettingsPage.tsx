@@ -18,6 +18,7 @@ import {
   listFinancialYears,
   listAccountingCategories,
   listCashBankAccounts,
+  listNumberSequences,
   listTaxRates,
   getAccountingSettings,
   updateCashBankAccount,
@@ -34,6 +35,7 @@ import {
   type FinancialYearClosePreview,
   type AccountingCategory,
   type CashBankAccount,
+  type NumberSequenceSummary,
   type TaxRate,
   type AccountingSettings,
 } from './accounting-settings';
@@ -93,9 +95,11 @@ export default function AccountingSettingsPage() {
   const [financialYears, setFinancialYears] = useState<FinancialYear[]>([]);
   const [categories, setCategories] = useState<AccountingCategory[]>([]);
   const [cashBankAccounts, setCashBankAccounts] = useState<CashBankAccount[]>([]);
+  const [numberSequences, setNumberSequences] = useState<NumberSequenceSummary[]>([]);
   const [taxRates, setTaxRates] = useState<TaxRate[]>([]);
   const [accountingSettings, setAccountingSettings] = useState<AccountingSettings | null>(null);
   const [editingAccount, setEditingAccount] = useState<CashBankAccount | null>(null);
+  const [editAccountNumber, setEditAccountNumber] = useState('');
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState('');
   const [editLedgerCode, setEditLedgerCode] = useState('');
@@ -136,11 +140,15 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f, c, cb, tr, as] = await Promise.all([
+      const [l, f, c, cb, ns, tr, as] = await Promise.all([
         listCoaLedgers('', controller.signal),
         listFinancialYears(controller.signal),
         listAccountingCategories(controller.signal),
         listCashBankAccounts(controller.signal),
+        listNumberSequences(controller.signal).catch((failure: unknown) => {
+          if (isApiError(failure) && (failure.status === 404 || failure.status === 403)) return [] as NumberSequenceSummary[];
+          throw failure;
+        }),
         listTaxRates(controller.signal),
         getAccountingSettings(controller.signal).catch((failure: unknown) => {
           if (isApiError(failure) && failure.status === 404) return null;
@@ -152,6 +160,7 @@ export default function AccountingSettingsPage() {
       setFinancialYears(f);
       setCategories(c);
       setCashBankAccounts(cb);
+      setNumberSequences(ns);
       setTaxRates(tr);
       setAccountingSettings(as);
     } catch (failure) {
@@ -281,12 +290,18 @@ export default function AccountingSettingsPage() {
 
   async function saveAccount() {
     if (!editingAccount) return;
+    const trimmedNumber = editAccountNumber.trim();
+    if (trimmedNumber && !/^\d+$/.test(trimmedNumber)) {
+      show('Account number must contain numbers only (for example 9532010001).', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await updateCashBankAccount(editingAccount.id, {
         name: editName,
         type: editType,
         accountCode: editLedgerCode,
+        accountNumber: trimmedNumber || undefined,
       });
       setEditingAccount(null);
       await load();
@@ -394,7 +409,7 @@ export default function AccountingSettingsPage() {
         ) : tab === 'interBranch' ? (
           <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} onConfigure={() => setTab('general')} />
         ) : tab === 'general' ? (
-          <GeneralSettingsTab settings={accountingSettings} onSaved={() => void load()} />
+          <GeneralSettingsTab settings={accountingSettings} sequences={numberSequences} onSaved={() => void load()} />
         ) : tab === 'financialYear' ? (
           <FinancialYearTab
             years={financialYears}
@@ -409,6 +424,7 @@ export default function AccountingSettingsPage() {
         ) : tab === 'cashBank' ? (
           <CashBankTab accounts={cashBankAccounts} onEdit={(acct) => {
             setEditingAccount(acct);
+            setEditAccountNumber(acct.accountNumber);
             setEditName(acct.name);
             setEditType(acct.type);
             setEditLedgerCode(acct.accountCode);
@@ -587,6 +603,10 @@ export default function AccountingSettingsPage() {
       >
         <div className="branch-section-body">
           <div className="branch-field">
+            <span>Account number (numbers only)</span>
+            <input className="input" inputMode="numeric" placeholder="e.g. 9532010001" name="cashBankAccountNumber" value={editAccountNumber} onChange={(e) => setEditAccountNumber(e.target.value)} />
+          </div>
+          <div className="branch-field">
             <span>Name <span className="required-marker" aria-hidden="true">*</span></span>
             <input className="input" name="cashBankAccountName" value={editName} onChange={(e) => setEditName(e.target.value)} />
           </div>
@@ -681,7 +701,7 @@ export default function AccountingSettingsPage() {
   );
 }
 
-function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSettings | null; onSaved: () => void }) {
+function GeneralSettingsTab({ settings, sequences, onSaved }: { settings: AccountingSettings | null; sequences: NumberSequenceSummary[]; onSaved: () => void }) {
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     if (tone === 'success') notify.success({ title: 'Success', message: text });
     else if (tone === 'error') notify.error({ title: 'Error', message: text });
@@ -798,6 +818,39 @@ function GeneralSettingsTab({ settings, onSaved }: { settings: AccountingSetting
         <p className="branch-section-note"><strong>Address:</strong> {settings?.address || 'Not available'}</p>
         <p className="branch-section-note"><strong>Email:</strong> {settings?.email || 'Not available'}</p>
       </div>
+      {sequences.length > 0 && (
+        <section style={{ marginTop: 'var(--space-4)' }} aria-labelledby="systemwide-numbering-heading">
+          <h3 id="systemwide-numbering-heading" style={{ marginBottom: 'var(--space-2)' }}>Systemwide doctype numbering</h3>
+          <p className="branch-section-note" style={{ marginBottom: 'var(--space-2)' }}>
+            All account numbers and document IDs share the institution prefix <strong>9532</strong> followed by the 2-digit doctype code and sequential digits.
+          </p>
+          <div className="branch-table-wrap">
+            <table className="branch-table">
+              <caption className="visually-hidden">Systemwide doctype numbering</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Doctype code</th>
+                  <th scope="col">Doctype</th>
+                  <th scope="col">Prefix</th>
+                  <th scope="col">Existing records</th>
+                  <th scope="col">Next number</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sequences.map((seq) => (
+                  <tr key={seq.key}>
+                    <td>{seq.doctypeCode}</td>
+                    <th scope="row">{seq.label}</th>
+                    <td>{seq.prefix}</td>
+                    <td>{seq.existingCount}</td>
+                    <td>{seq.nextNumber}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <DialogShell title={settings ? 'Edit general accounting settings' : 'Configure general accounting settings'} open={editing} onClose={() => setEditing(false)} className="accounting-editor" footer={
         <>

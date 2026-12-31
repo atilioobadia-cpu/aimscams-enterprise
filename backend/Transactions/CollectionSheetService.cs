@@ -159,7 +159,9 @@ public sealed class CollectionSheetService(
 
         var now = clock.GetUtcNow();
         var batchId = Guid.NewGuid();
-        var refPrefix = string.IsNullOrWhiteSpace(input.Reference) ? $"CS-{batchId.ToString("N")[..6].ToUpperInvariant()}" : input.Reference.Trim();
+        var refPrefix = string.IsNullOrWhiteSpace(input.Reference)
+            ? await new NumberSequenceService(db).NextCollectionSheetNumberAsync(scope.InstitutionId, cancellationToken)
+            : input.Reference.Trim();
         var submittedIds = new List<Guid>();
         long totalLoan = 0;
         long totalSavings = 0;

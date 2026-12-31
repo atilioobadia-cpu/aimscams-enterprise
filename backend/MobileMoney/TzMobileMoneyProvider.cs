@@ -271,7 +271,7 @@ public sealed class MobileMoneyOrchestrationService(
             return new MobileMoneyOrchestrationResult(false, "Target account is outside your branch scope.", 403);
 
         var now = clock.GetUtcNow();
-        var internalRef = $"MOMO-{Guid.NewGuid().ToString("N")[..12].ToUpperInvariant()}";
+        var internalRef = await new NumberSequenceService(db).NextMobileMoneyReferenceAsync(scope.InstitutionId, cancellationToken);
         var result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
             msisdn, input.AmountMinorUnits, "TZS", internalRef,
             input.Description?.Trim() ?? $"AIMSCAMS {targetType} collection",
@@ -412,7 +412,7 @@ public sealed class MobileMoneyOrchestrationService(
             return new MobileMoneyOrchestrationResult(false, "Target loan is outside your branch scope.", 403);
 
         var now = clock.GetUtcNow();
-        var internalRef = $"MOMO-OUT-{Guid.NewGuid().ToString("N")[..10].ToUpperInvariant()}";
+        var internalRef = await new NumberSequenceService(db).NextMobileMoneyReferenceAsync(scope.InstitutionId, cancellationToken);
         var result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
             msisdn, input.AmountMinorUnits, "TZS", internalRef,
             input.Description?.Trim() ?? $"Loan disbursement payout {loan.AccountNumber}",

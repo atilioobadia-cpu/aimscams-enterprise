@@ -234,12 +234,15 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
+        var sequences = new NumberSequenceService(db);
+        var txNumber = await sequences.NextTransactionNumberAsync(institutionId, cancellationToken);
+        var journalNumber = await sequences.NextJournalNumberAsync(institutionId, cancellationToken);
         var transaction = new FinancialTransaction
         {
             Id = Guid.NewGuid(),
             InstitutionId = institutionId,
             BranchId = loan.BranchId,
-            Number = $"ACC-{asOfDate:yyyyMMdd}-{ShortId()}",
+            Number = txNumber,
             Type = "Loan Interest Accrual",
             Category = "Automated Accrual",
             Status = TransactionStatus.Posted,
@@ -269,7 +272,7 @@ public sealed class AutomatedInterestAccrualService(EnterpriseDbContext db, Time
             Id = Guid.NewGuid(),
             InstitutionId = institutionId,
             TransactionId = transaction.Id,
-            Number = $"JE-ACC-{asOfDate:yyyyMMdd}-{ShortId()}",
+            Number = journalNumber,
             PostingDate = DateOnly.FromDateTime(now.UtcDateTime),
             ValueDate = asOfDate,
             Currency = settings.Currency,

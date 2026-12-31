@@ -2660,31 +2660,11 @@ public sealed class TransactionPostingService(
         return TransactionResult.Fail(error, statusCode);
     }
 
-    private async Task<string> NextNumberAsync(Guid institutionId, CancellationToken cancellationToken)
-    {
-        var count = await db.FinancialTransactions.CountAsync(
-            transaction => transaction.InstitutionId == institutionId, cancellationToken);
-        return $"{(count + 1):D6}";
-    }
+    private Task<string> NextNumberAsync(Guid institutionId, CancellationToken cancellationToken) =>
+        new NumberSequenceService(db).NextTransactionNumberAsync(institutionId, cancellationToken);
 
-    private async Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken)
-    {
-        // Serialize concurrent requests and derive the next sequence from the
-        // highest existing 14-digit number so we never reuse or skip a value.
-        if (db.Database.IsRelational())
-            await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(424242)", cancellationToken);
-        var numbers = await db.JournalEntries.AsNoTracking()
-            .Where(entry => entry.InstitutionId == institutionId && entry.Number.StartsWith("309532"))
-            .Select(entry => entry.Number)
-            .ToListAsync(cancellationToken);
-        var maxSeq = 0;
-        foreach (var number in numbers)
-        {
-            if (number.Length == 14 && int.TryParse(number.Substring(6), out var seq) && seq > maxSeq)
-                maxSeq = seq;
-        }
-        return $"309532{(maxSeq + 1):D8}";
-    }
+    private Task<string> NextJournalNumberAsync(Guid institutionId, CancellationToken cancellationToken) =>
+        new NumberSequenceService(db).NextJournalNumberAsync(institutionId, cancellationToken);
 
     private static string Fingerprint(CreateTransactionRequest request)
     {

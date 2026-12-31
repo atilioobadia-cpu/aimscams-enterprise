@@ -186,8 +186,22 @@ export function updateGeneralSettings(input: Partial<AccountingSettings>): Promi
   return apiSend<AccountingSettings>('PUT', '/api/accounting/settings/general', input);
 }
 
+export type NumberSequenceSummary = {
+  doctypeCode: string;
+  key: string;
+  label: string;
+  prefix: string;
+  sampleFormat: string;
+  existingCount: number;
+  nextNumber: string;
+};
+
 export function listCashBankAccounts(signal?: AbortSignal): Promise<CashBankAccount[]> {
   return apiGet<CashBankAccount[]>('/api/accounting/cash-bank-accounts', signal);
+}
+
+export function listNumberSequences(signal?: AbortSignal): Promise<NumberSequenceSummary[]> {
+  return apiGet<NumberSequenceSummary[]>('/api/accounting/number-sequences', signal);
 }
 
 export function updateCashBankAccount(id: string, input: { name: string; type: string; accountCode: string; accountNumber?: string }): Promise<CashBankAccount> {

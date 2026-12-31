@@ -2111,6 +2111,14 @@ app.MapGet("/api/accounting/cash-bank-accounts", async (HttpContext context, Cas
     return Results.Ok(accounts);
 }).RequireAuthorization();
 
+app.MapGet("/api/accounting/number-sequences", async (HttpContext context, NumberSequenceService sequences, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var items = await sequences.ListSequencesAsync(user.InstitutionId, cancellationToken);
+    return Results.Ok(items);
+}).RequireAuthorization();
+
 app.MapPut("/api/accounting/cash-bank-accounts/{id:guid}", async (HttpContext context, Guid id, CashBankAccountInput input, CashBankAccountService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);

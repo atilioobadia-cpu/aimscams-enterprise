@@ -273,25 +273,32 @@ export default function ShareAccountsPage() {
   );
 
   async function handleOpenAccount() {
-    if (!openClientId || !openAccountNumber.trim()) {
-      notify.error({ title: 'Validation error', message: 'Select a member and enter an account number.' });
+    if (!openClientId) {
+      notify.error({ title: 'Validation error', message: 'Select a member before opening a share account.' });
+      return;
+    }
+    const trimmedNumber = openAccountNumber.trim();
+    if (trimmedNumber && !/^\d+$/.test(trimmedNumber)) {
+      notify.error({ title: 'Validation error', message: 'Share account number must contain numbers only (for example 9532040001).' });
       return;
     }
     const confirmed = await notify.confirm({
       title: 'Open share account?',
-      message: `Create share account ${openAccountNumber.trim()} for this member.`,
+      message: trimmedNumber
+        ? `Create share account ${trimmedNumber} for this member.`
+        : 'Create a new share account with the next numeric account number (953204xxxx).',
     });
     if (!confirmed) return;
 
     setOpeningAccount(true);
     try {
-      await apiSend('POST', '/api/share-accounts', {
+      const created = await apiSend<{ accountNumber?: string }>('POST', '/api/share-accounts', {
         clientId: openClientId,
-        accountNumber: openAccountNumber.trim(),
+        accountNumber: trimmedNumber,
         shareProductId: openProductId || null,
         branchId: openBranchId || null,
       });
-      notify.success({ title: 'Share account opened', message: `Account ${openAccountNumber.trim()} is now active.` });
+      notify.success({ title: 'Share account opened', message: `Account ${created?.accountNumber ?? trimmedNumber} is now active.` });
       setOpenAccountNumber('');
       setOpenClientId('');
       await loadAll();
@@ -568,8 +575,8 @@ export default function ShareAccountsPage() {
                   />
                 </div>
                 <label className="account-form-field">
-                  Account number
-                  <input value={openAccountNumber} onChange={(e) => setOpenAccountNumber(e.target.value)} disabled={openingAccount} />
+                  Account number (optional)
+                  <input inputMode="numeric" placeholder="Auto-assigned (e.g. 9532040001)" value={openAccountNumber} onChange={(e) => setOpenAccountNumber(e.target.value)} disabled={openingAccount} />
                 </label>
                 <div className="account-form-field">
                   <label htmlFor="open-share-product">Share product</label>

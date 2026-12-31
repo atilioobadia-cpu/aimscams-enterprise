@@ -148,7 +148,7 @@ public sealed class CollectionsService(EnterpriseDbContext db, OutboxService out
             .ToListAsync(cancellationToken);
         var openByLoan = existingCases.ToDictionary(c => c.LoanAccountId);
 
-        var nextSeq = await GetNextCaseSequenceAsync(scope.InstitutionId, cancellationToken);
+        var sequences = new NumberSequenceService(db);
         var opened = 0;
         var refreshed = 0;
 
@@ -178,7 +178,7 @@ public sealed class CollectionsService(EnterpriseDbContext db, OutboxService out
                 BranchId = loan.BranchId,
                 LoanAccountId = loan.Id,
                 ClientId = loan.ClientId,
-                CaseNumber = $"COL-{nextSeq++:D6}",
+                CaseNumber = await sequences.NextCollectionCaseNumberAsync(scope.InstitutionId, cancellationToken),
                 Status = CollectionCaseStatuses.Open,
                 Priority = DerivePriority(dpd),
                 AgingBucket = bucket,
@@ -298,7 +298,7 @@ public sealed class CollectionsService(EnterpriseDbContext db, OutboxService out
                 officerName = officer.FullName ?? officer.UserName;
         }
 
-        var nextSeq = await GetNextCaseSequenceAsync(scope.InstitutionId, cancellationToken);
+        var caseNumber = await new NumberSequenceService(db).NextCollectionCaseNumberAsync(scope.InstitutionId, cancellationToken);
         var entity = new CollectionCase
         {
             Id = Guid.NewGuid(),
@@ -306,7 +306,7 @@ public sealed class CollectionsService(EnterpriseDbContext db, OutboxService out
             BranchId = loan.BranchId,
             LoanAccountId = loan.Id,
             ClientId = loan.ClientId,
-            CaseNumber = $"COL-{nextSeq:D6}",
+            CaseNumber = caseNumber,
             Status = CollectionCaseStatuses.Open,
             Priority = priority,
             AgingBucket = bucket,
@@ -941,13 +941,6 @@ public sealed class CollectionsService(EnterpriseDbContext db, OutboxService out
                 c.OpenedAt,
                 c.ResolvedAt);
         }).ToList();
-    }
-
-    private async Task<int> GetNextCaseSequenceAsync(Guid institutionId, CancellationToken cancellationToken)
-    {
-        var count = await db.CollectionCases.AsNoTracking()
-            .CountAsync(c => c.InstitutionId == institutionId, cancellationToken);
-        return count + 1;
     }
 
     private async Task<string?> ResolveActorNameAsync(Guid userId, CancellationToken cancellationToken)
