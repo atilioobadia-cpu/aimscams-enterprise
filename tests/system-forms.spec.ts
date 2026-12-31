@@ -96,13 +96,14 @@ const productCharge = {
   id: 'charge-1',
   accountNumber: 'CHG-001',
   chargeName: 'Synthetic fee',
-  chargeFeeType: 'Fee',
+  chargeFeeType: 'Fixed',
+  incomeLedgerId: 'ledger-deposits',
   generalLedgerCode: 'SYN-2001',
   taxRates: 'SYN-TAX-0',
   taxInclusive: false,
-  component: 'Principal',
+  component: 'Loan Amount',
   value: 25,
-  paymentMode: 'Cash',
+  paymentMode: 'Payment Upon Processing And Disbursement',
   paymentUponLoanRepayment: 'Yes',
 };
 
@@ -290,7 +291,7 @@ test.describe('System form coverage', () => {
     await expect(dialog.getByRole('button', { name: 'Save account', exact: true })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Save account', exact: true }).click();
 
-    await expect(dialog.getByRole('alert')).toHaveText('Select a client and savings product before saving.');
+    await expect(dialog.getByRole('alertdialog', { name: 'Required field' })).toContainText('Select a client.');
     expect(postCount).toBe(0);
   });
 
@@ -441,6 +442,8 @@ test.describe('System form coverage', () => {
     await mockSignedIn(page);
 
     await page.route((url) => url.pathname === '/api/accounting/ledgers', (route) =>
+      route.fulfill({ json: syntheticLedgers }));
+    await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
       route.fulfill({ json: syntheticLedgers }));
     await page.route((url) => url.pathname === '/api/settings/savings-products', async (route) => {
       if (route.request().method() === 'GET') return route.fulfill({ json: savingsList });
@@ -613,6 +616,8 @@ test.describe('Product setup coverage', () => {
   async function mockChargeOptions(page: Page) {
     await page.route((url) => url.pathname === '/api/accounting/ledgers', (route) =>
       route.fulfill({ json: syntheticLedgers }));
+    await page.route((url) => url.pathname === '/api/settings/management-fee-ledgers', (route) =>
+      route.fulfill({ json: syntheticLedgers }));
     await page.route((url) => url.pathname === '/api/accounting/tax-rates', (route) =>
       route.fulfill({ json: taxRates }));
   }
@@ -640,34 +645,31 @@ test.describe('Product setup coverage', () => {
     await page.getByRole('button', { name: 'Add charge' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add charge' });
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
-    await expect(dialog.getByText('Charge amounts and posting are not configured here.')).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'General Ledger Code' })).toBeDisabled();
-    await expect(dialog.getByRole('combobox', { name: 'Tax Rates' })).toBeDisabled();
-    await expect(dialog.getByText('Ledger assignment is not available for charges.')).toBeVisible();
-    await expect(dialog.getByText('Tax assignment is not available for charges.')).toBeVisible();
+    await expect(dialog.getByText('Configure the amount, payment timing, and income ledger used when this charge posts.')).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'General Ledger Code' })).toBeEnabled();
+    await expect(dialog.getByText('Tax assignment is not configured for charges yet.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
     await dialog.getByRole('combobox', { name: 'Loan product' }).click();
-    await dialog.getByRole('listitem').filter({ hasText: 'Synthetic loan product' }).click();
+    await page.getByRole('option', { name: 'Synthetic loan product' }).click();
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
     await dialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic new fee');
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 
-    const { menu } = await openPopupSelect(page, 'Charge Type');
+    const { menu } = await openPopupSelect(page, 'Calculation type');
     const optionNames = (await menu.getByRole('option').allTextContents()).map((name) => name.trim()).sort();
-    expect(optionNames).toEqual(['Fee', 'Penalty', 'Select an option']);
-    await expect(menu.getByRole('option', { name: 'Percentage', exact: true })).toHaveCount(0);
-    await expect(menu.getByRole('option', { name: 'Fixed', exact: true })).toHaveCount(0);
-    await menu.getByRole('option', { name: 'Fee', exact: true }).click();
+    expect(optionNames).toEqual(['Fixed', 'Percentage', 'Select an option']);
+    await menu.getByRole('option', { name: 'Fixed', exact: true }).click();
+    await dialog.getByRole('spinbutton', { name: 'Amount' }).fill('1000');
+    await dialog.getByRole('combobox', { name: 'General Ledger Code' }).click();
+    await page.getByRole('option', { name: /SYN-2001/ }).click();
 
     await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 
     await expect(page.getByText('Charge created.')).toBeVisible();
-    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
-    await page.waitForTimeout(300);
     await expect.poll(() => createdBody).not.toBeNull();
-    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName', 'loanProductId']);
-    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fee', loanProductId: loanProduct.id });
+    expect(Object.keys(createdBody ?? {}).sort()).toEqual(['chargeFeeType', 'chargeName', 'component', 'incomeLedgerId', 'loanProductId', 'paymentMode', 'value']);
+    expect(createdBody).toMatchObject({ chargeName: 'Synthetic new fee', chargeFeeType: 'Fixed', component: 'Loan Amount', value: 1000, incomeLedgerId: 'ledger-deposits', loanProductId: loanProduct.id });
   });
 
   test('fee and penalties view fields, update payload, and row action keyboard navigation', async ({ page }) => {
@@ -717,22 +719,21 @@ test.describe('Product setup coverage', () => {
     await expect(editDialog.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
     await expect(editDialog.getByRole('textbox', { name: 'Charge Name' })).toHaveValue('Synthetic fee');
     await editDialog.getByRole('textbox', { name: 'Charge Name' }).fill('Synthetic edited fee');
-    await choosePopupOption(page, 'Charge Type', 'Penalty');
+    await choosePopupOption(page, 'Calculation type', 'Percentage');
     await editDialog.getByRole('button', { name: 'Update', exact: true }).click();
 
     await expect(page.getByText('Charge updated.')).toBeVisible();
-    await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
-    await page.waitForTimeout(300);
     await expect.poll(() => updatedBody).not.toBeNull();
     expect(Object.keys(updatedBody ?? {}).sort()).toEqual([
-      'chargeFeeType', 'chargeName', 'component', 'paymentMode', 'paymentUponLoanRepayment', 'value',
+      'chargeFeeType', 'chargeName', 'component', 'incomeLedgerId', 'paymentMode', 'paymentUponLoanRepayment', 'value',
     ]);
     expect(updatedBody).toMatchObject({
       chargeName: 'Synthetic edited fee',
-      chargeFeeType: 'Penalty',
-      component: 'Principal',
+      chargeFeeType: 'Percentage',
+      component: 'Loan Amount',
       value: 25,
-      paymentMode: 'Cash',
+      incomeLedgerId: 'ledger-deposits',
+      paymentMode: 'Payment Upon Processing And Disbursement',
       paymentUponLoanRepayment: 'Yes',
     });
     expect(updatedBody).not.toHaveProperty('generalLedgerCode');

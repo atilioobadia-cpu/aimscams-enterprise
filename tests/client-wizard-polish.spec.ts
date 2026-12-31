@@ -13,26 +13,34 @@ test('registration wizard advances one visible section at a time without saving'
   const dialog = page.getByRole('dialog', { name: 'Add Client' });
   await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
   await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
-  const next = dialog.getByRole('button', { name: 'Next', exact: true });
   const visibleSection = dialog.locator('.client-preview-fields:visible legend');
   await dialog.getByRole('combobox', { name: /^Policy \*:/ }).click();
   await page.getByRole('option', { name: 'Synthetic individual policy' }).click();
   await dialog.getByRole('combobox', { name: 'Date of joining *' }).click();
   await page.getByRole('button', { name: 'Today', exact: true }).click();
-  await next.click();
+  await dialog.getByRole('button', { name: 'Personal details' }).click();
   await expect(visibleSection).toHaveText('Personal details');
   await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
-  await expect(dialog.getByRole('button', { name: 'Personal details' })).toHaveAttribute('aria-current', 'step');
+  await expect(dialog.getByRole('button', { name: 'Personal details' })).toHaveAttribute('aria-expanded', 'true');
   await dialog.getByLabel('Full name').fill('Synthetic Client');
-  const expectedSections = ['Contact details', 'Identity number', 'Residence', 'Employment'];
-  for (const section of expectedSections) {
-    await next.click();
-    await expect(visibleSection).toHaveText(section);
-    await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
-  }
+  await dialog.getByRole('button', { name: 'Contact details' }).click();
+  await expect(visibleSection).toHaveText('Contact details');
+  await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
+  await dialog.getByLabel('Mobile number').fill('0700000001');
+  await dialog.getByRole('button', { name: 'Identity number' }).click();
+  await expect(visibleSection).toHaveText('Identity number');
+  await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
+  await dialog.getByLabel('National ID number').fill('123456789');
+  await dialog.getByLabel('Tax number').fill('987654321');
+  await dialog.getByRole('button', { name: 'Residence' }).click();
+  await expect(visibleSection).toHaveText('Residence');
+  await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
+  await dialog.getByLabel('District / city').fill('Mwanza');
+  await dialog.getByRole('button', { name: 'Employment' }).click();
+  await expect(visibleSection).toHaveText('Employment');
+  await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
   await dialog.getByLabel('Company name').fill('Synthetic company');
-  const back = dialog.getByRole('button', { name: 'Back', exact: true });
-  for (let step = 0; step < 5; step += 1) await back.click();
+  await dialog.getByRole('button', { name: 'Membership details' }).click();
   await expect(visibleSection).toHaveText('Membership details');
   await expect(dialog.locator('.client-preview-fields:visible')).toHaveCount(1);
   await expect(dialog.getByLabel('Reference number')).toHaveValue('SYN-R-001');
@@ -54,14 +62,14 @@ test('shared wizard fields use compact three-column desktop layout and responsiv
     const style = getComputedStyle(element);
     return { columns: style.gridTemplateColumns.trim().split(/\s+/).length, width: element.clientWidth };
   });
-  expect(desktopGrid.columns).toBe(3);
+  expect(desktopGrid.columns).toBe(2);
   expect(desktopGrid.width).toBeLessThanOrEqual(1260);
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect.poll(() => fields.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(2);
 
   await page.setViewportSize({ width: 720, height: 900 });
-  await expect.poll(() => fields.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
+  await expect.poll(() => fields.evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length)).toBe(2);
 });
 
 test('registration wizard keeps its fields scrollable and footer inside the viewport', async ({ page }) => {
@@ -84,7 +92,7 @@ test('registration wizard keeps its fields scrollable and footer inside the view
     expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(viewport.height);
     expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(viewport.height);
     expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-    await expect(footer.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+    await expect(footer.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   }

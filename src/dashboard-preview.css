@@ -1341,7 +1341,7 @@ input[type="checkbox"] {
   box-shadow: none !important;
 }
 .shell-main .ui-popup-select-option[aria-selected="true"] { box-shadow: none !important; }
-.shell-main .ui-popup-select-trigger:focus-visible { outline: 0 !important; }
+
 
 /* Shared filter cleanup for every module. */
 .shell-main :is(.clients-search-field, .accounts-search .clients-search-field, .branch-filter-search-control) {
@@ -1357,7 +1357,7 @@ input[type="checkbox"] {
 .shell-main .ui-popup-select-option[aria-selected="true"] { box-shadow: none !important; }
 .shell-main .ui-popup-select-control:focus-within,
 .shell-main .ui-popup-select-control.is-open { box-shadow: none !important; }
-.shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus-within,
+.shell-main :is(.clients-search-field, .ui-popup-select-control):focus-within,
 .shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus:not(:focus-visible) { outline: 0 !important; }
 
 /* Apply the same sharp compact filter layout to every legacy filter family. */
@@ -3465,7 +3465,7 @@ body { background:#fff !important; color:#1f2937; font-family:var(--font-family)
   .shell-branch { max-width:128px; }
   .shell-branch-name { max-width:94px; }
   .shell-language > span { display:none; }
-  .shell-main { padding:14px !important; }
+  .shell-main { padding:16px !important; }
   .shell-main :is(.shell-heading, .dashboard-page-header) h1 { font-size:18px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3590,14 +3590,16 @@ body { background:#fff !important; color:#1f2937; font-family:var(--font-family)
   #root .shell-layout > .shell-sidebar,
   #root .shell-layout > .shell-sidebar.is-collapsed {
     position:absolute !important;
-    top:0 !important;
+    top:48px !important;
     bottom:0 !important;
     left:0 !important;
+    height:auto !important;
     z-index:50 !important;
     flex-basis:0 !important;
     width:0 !important;
     min-width:0 !important;
     padding:0 !important;
+    border-right:0 !important;
     overflow:hidden !important;
     transform:none !important;
   }
@@ -3605,7 +3607,8 @@ body { background:#fff !important; color:#1f2937; font-family:var(--font-family)
     flex-basis:min(280px, 86vw) !important;
     width:min(280px, 86vw) !important;
     min-width:min(280px, 86vw) !important;
-    padding:8px 0 !important;
+    padding:0 !important;
+    border-right:1px solid var(--color-border) !important;
   }
   .shell-main-column,
   .shell-sidebar.is-collapsed + .shell-main-column { width:100% !important; margin-left:0 !important; }

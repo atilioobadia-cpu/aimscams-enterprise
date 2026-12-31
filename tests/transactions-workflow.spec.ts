@@ -17,12 +17,19 @@ test('online transaction wizard keeps one compact active step and blocks unavail
   const fields = dialog.locator('fieldset.online-initiate-fields');
   await expect(fields).toHaveCount(1);
   await expect(fields.locator('legend')).toHaveText('Account confirmation');
-  const fieldPositions = await fields.evaluate((element) => {
+  const fieldRects = await fields.evaluate((element) => {
     const controls = [...element.querySelectorAll<HTMLElement>(':scope > label, :scope > .ui-popup-select')];
-    return controls.slice(0, 2).map((control) => control.getBoundingClientRect().x);
+    return controls.slice(0, 2).map((control) => {
+      const rect = control.getBoundingClientRect();
+      return { x: rect.x, y: rect.y };
+    });
   });
-  expect(fieldPositions).toHaveLength(2);
-  expect(fieldPositions[1] - fieldPositions[0]).toBeGreaterThan(200);
+  expect(fieldRects).toHaveLength(2);
+  if ((page.viewportSize()?.width ?? 1280) >= 640) {
+    expect(fieldRects[1].x - fieldRects[0].x).toBeGreaterThan(200);
+  } else {
+    expect(fieldRects[1].y).toBeGreaterThan(fieldRects[0].y);
+  }
 
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Complete the account and transaction details before continuing.');

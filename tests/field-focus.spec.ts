@@ -40,7 +40,7 @@ test('searchable selections use a neutral border and retain keyboard focus', asy
   await select.click();
   await expect(select).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('ArrowDown');
-  await expect(select).toHaveCSS('outline-style', 'solid');
+  await expect(select.locator('..')).toHaveCSS('outline-style', 'solid');
   await page.emulateMedia({ forcedColors: 'active' });
-  await expect(select).toHaveCSS('outline-style', 'solid');
+  await expect(select.locator('..')).toHaveCSS('outline-style', 'solid');
 });

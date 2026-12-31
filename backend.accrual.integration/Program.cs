@@ -155,7 +155,7 @@ static async Task<(Guid InstitutionId, Guid BranchId, Guid AssetLedgerId, Guid I
         new CoaGroup { Id = liabilityGroupId, InstitutionId = institutionId, Name = "Liabilities", Code = "L", GroupType = "Liability", IsActive = true });
     db.CoaLedgers.AddRange(
         new CoaLedger { Id = assetLedgerId, InstitutionId = institutionId, GroupId = assetGroupId, Code = "1505", Name = "Interest Receivable", IsActive = true },
-        new CoaLedger { Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Code = "4000", Name = "Interest Income", IsActive = true },
+        new CoaLedger { Id = incomeLedgerId, InstitutionId = institutionId, GroupId = incomeGroupId, Code = "4001", Name = "Interest Income", IsActive = true },
         new CoaLedger { Id = liabilityLedgerId, InstitutionId = institutionId, GroupId = liabilityGroupId, Code = "2000", Name = "Member Deposits", IsActive = true });
     db.Users.AddRange(
         new StaffUser { Id = makerId, InstitutionId = institutionId, UserName = $"maker-{roleSuffix}", NormalizedUserName = $"MAKER-{roleSuffix}" },
@@ -190,7 +190,7 @@ static async Task<(Guid InstitutionId, Guid BranchId, Guid AssetLedgerId, Guid I
 }
 
 static async Task<Guid> SeedLoanAsync(
-    string connectionString, Guid institutionId, Guid branchId, decimal interestRate = 12m)
+    string connectionString, Guid institutionId, Guid branchId, Guid interestIncomeLedgerId, decimal interestRate = 12m)
 {
     var loanId = Guid.NewGuid();
     var clientId = Guid.NewGuid();
@@ -245,6 +245,7 @@ static async Task<Guid> SeedLoanAsync(
         InterestRateType = "Fixed",
         InterestRatePeriod = "Per annum",
         InterestRateCalculationMethod = "Reducing Balance With Equal Installment",
+        InterestIncomeLedgerId = interestIncomeLedgerId,
         ConfigureType = "Accrual",
         AccrualInterestCalculationTerm = "On Due Date",
         RepaymentStrategy = "Charges, Interest and Principal"
@@ -271,7 +272,7 @@ static async Task VerifyManualAccrualAsync(string connectionString)
 {
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "manual");
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
     var source = $"MANUAL-ACCRUAL-{Guid.NewGuid():N}";
     var request = new CreateTransactionRequest(
         "Loan Interest Accrual",
@@ -349,7 +350,7 @@ static async Task VerifyManualAccrualIdempotencyAsync(string connectionString)
 {
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "manual-idem");
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
     var source = $"MANUAL-IDEM-{Guid.NewGuid():N}";
     var request = new CreateTransactionRequest(
         "Loan Interest Accrual",
@@ -409,7 +410,7 @@ static async Task VerifyManualAccrualEligibilityAsync(string connectionString)
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "manual-elig");
     // Non-active loan
-    var nonActiveLoanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var nonActiveLoanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
     await using (var db = CreateDb(connectionString))
     {
         var loan = await db.LoanAccounts.SingleAsync(l => l.Id == nonActiveLoanId);
@@ -445,7 +446,7 @@ static async Task VerifyManualAccrualEligibilityAsync(string connectionString)
     }
 
     // Accrual term not On Due Date
-    var termLoanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var termLoanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
     await using (var db = CreateDb(connectionString))
     {
         var loan = await db.LoanAccounts.SingleAsync(l => l.Id == termLoanId);
@@ -479,7 +480,7 @@ static async Task VerifyManualAccrualEligibilityAsync(string connectionString)
     }
 
     // Loan with no schedule installments
-    var noSchedLoanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var noSchedLoanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
     await using (var db = CreateDb(connectionString))
     {
         await db.LoanScheduleInstallments.Where(s => s.LoanAccountId == noSchedLoanId).ExecuteDeleteAsync();
@@ -536,7 +537,7 @@ static async Task VerifyManualAccrualUnauthorizedAsync(string connectionString)
     }
     var unauthScope = BranchScope.From(institutionId, unauthUserId, Array.Empty<AccessGrant>());
 
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
     var source = $"MANUAL-UNAUTH-{Guid.NewGuid():N}";
     var request = new CreateTransactionRequest(
         "Loan Interest Accrual",
@@ -581,7 +582,7 @@ static async Task VerifyAutomatedAccrualPostedAsync(string connectionString)
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "auto-posted");
     var userId = makerId;
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
 
     // Configure posting settings
     await using (var db = CreateDb(connectionString))
@@ -659,7 +660,7 @@ static async Task VerifyAutomatedAccrualIdempotentAsync(string connectionString)
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "auto-idem");
     var userId = makerId;
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
 
     await using (var db = CreateDb(connectionString))
     {
@@ -714,7 +715,7 @@ static async Task VerifyAutomatedAccrualFailSafeAsync(string connectionString)
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "auto-failsafe");
     var userId = makerId;
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
 
     // No configuration -> BlockedConfiguration, no changes
     var asOf = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -810,7 +811,7 @@ static async Task VerifyAutomatedAccrualConcurrencyAsync(string connectionString
     var (institutionId, branchId, assetLedgerId, incomeLedgerId, _, makerId, checkerId, scope, checkerScope) =
         await SeedBaseAsync(connectionString, "auto-conc");
     var userId = makerId;
-    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId);
+    var loanId = await SeedLoanAsync(connectionString, institutionId, branchId, incomeLedgerId);
 
     await using (var db = CreateDb(connectionString))
     {

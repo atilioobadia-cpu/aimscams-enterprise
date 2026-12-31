@@ -1181,7 +1181,7 @@ body .ui-popup-select-trigger:hover:not(:disabled) {
 }
 
 #root .ui-popup-select-trigger:focus-visible {
-  outline: 2px solid #8c959d !important;
+  outline: 2px solid var(--color-focus) !important;
   outline-offset: 1px !important;
   box-shadow: none !important;
 }
@@ -1704,4 +1704,11 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
   min-width: 0;
   max-width: 100%;
   padding-right: 0 !important;
+}
+
+/* Preserve crisp keyboard focus ring on popup-select and date-picker triggers. */
+#root :is(.ui-popup-select-trigger, .ui-date-picker-trigger):focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-style: solid !important;
+  outline-offset: 1px !important;
 }
