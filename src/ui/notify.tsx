@@ -35,6 +35,7 @@ export const notify = {
 
 function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id: number) => void }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
   const Icon = toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : toast.type === 'warning' ? TriangleAlert : Info;
 
   const startTimer = useCallback(() => {
@@ -50,17 +51,26 @@ function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id
   // Match Frappe's toast behavior: pause while the notice is hovered or focused.
   useEffect(() => {
     startTimer();
-    return stopTimer;
+    const element = toastRef.current;
+    if (!element) return stopTimer;
+    element.addEventListener('mouseenter', stopTimer);
+    element.addEventListener('mouseleave', startTimer);
+    element.addEventListener('focusin', stopTimer);
+    element.addEventListener('focusout', startTimer);
+    return () => {
+      element.removeEventListener('mouseenter', stopTimer);
+      element.removeEventListener('mouseleave', startTimer);
+      element.removeEventListener('focusin', stopTimer);
+      element.removeEventListener('focusout', startTimer);
+      stopTimer();
+    };
   }, [startTimer, stopTimer]);
 
   return (
     <div
+      ref={toastRef}
       className={`notify-toast notify-toast--${toast.type}`}
       role={toast.type === 'error' ? 'alert' : 'status'}
-      onMouseEnter={stopTimer}
-      onMouseLeave={startTimer}
-      onFocus={stopTimer}
-      onBlur={startTimer}
     >
       <Icon className="notify-toast__icon" size={16} strokeWidth={2} aria-hidden="true" />
       <div className="notify-toast__content">
@@ -120,9 +130,9 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
           onClose={(result) => close(result)}
         />
       )}
-      <div className="notify-toast-container" aria-label="Notifications">
+      <section className="notify-toast-container" aria-label="Notifications">
         {toasts.map((toast) => <NotifyToast key={toast.id} toast={toast} onDismiss={dismissToast} />)}
-      </div>
+      </section>
     </NotifyContext.Provider>
   );
 }

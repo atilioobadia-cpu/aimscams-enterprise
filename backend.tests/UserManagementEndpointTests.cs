@@ -22,6 +22,11 @@ public class UserManagementEndpointTests
     private static WebApplicationFactory<Program> CreateApp(string database) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Email:SmtpHost", "smtp.example.invalid");
+            builder.UseSetting("Email:SmtpPort", "587");
+            builder.UseSetting("Email:Sender", "noreply@example.invalid");
+            builder.UseSetting("Email:Username", "noreply@example.invalid");
+            builder.UseSetting("Email:Password", "synthetic-ci-smtp-password");
             builder.ConfigureLogging(logging => logging.ClearProviders());
             builder.ConfigureServices(services =>
             {
