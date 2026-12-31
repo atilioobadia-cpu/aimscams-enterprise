@@ -15,7 +15,7 @@ import './ui/motion.css';
 
 import { NotifyProvider } from './ui/notify';
 import { OperationProgressLayer } from './ui/OperationProgressLayer';
-import { installOperationProgressFetch, startPageLoadProgress } from './ui/operationProgress';
+import { installOperationProgressFetch } from './ui/operationProgress';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -24,7 +24,6 @@ if (!root) {
 
 trackPointerFieldFocus();
 installOperationProgressFetch();
-startPageLoadProgress();
 
 // Security: disable right-click context menu across the application.
 document.addEventListener('contextmenu', (event) => { event.preventDefault(); }, true);
