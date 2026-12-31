@@ -39,7 +39,7 @@ function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id
 
   const startTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => onDismiss(toast.id), 5000);
+    timer.current = setTimeout(() => onDismiss(toast.id), 7000);
   }, [onDismiss, toast.id]);
 
   const stopTimer = useCallback(() => {
@@ -62,7 +62,7 @@ function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id
       onFocus={stopTimer}
       onBlur={startTimer}
     >
-      <Icon className="notify-toast__icon" size={19} strokeWidth={2} aria-hidden="true" />
+      <Icon className="notify-toast__icon" size={16} strokeWidth={2} aria-hidden="true" />
       <div className="notify-toast__content">
         <div className="notify-toast__title">{toast.title}</div>
         <div className="notify-toast__message">{toast.message}</div>

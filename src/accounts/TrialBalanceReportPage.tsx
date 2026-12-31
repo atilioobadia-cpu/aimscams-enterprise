@@ -353,7 +353,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
       if (as !== 'pdf') {
         downloadCsv(`${fileBase}.csv`, headers, body);
         setDownloadOpen(false);
-        notify.success({ title: 'Report downloaded', message: `${title} was exported as ${as.toUpperCase()}.` });
+        notify.success({ title: 'Report downloaded', message: `${title} was exported as a CSV file${as === 'excel' ? ' for Excel' : ''}.` });
         return;
       }
       const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');

@@ -255,23 +255,31 @@ export default function UserManagementPage() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
+        const err = await res.json().catch(() => null) as Record<string, unknown> | null;
+        const responseError = err ?? {};
         const validationMessage = err?.errors && typeof err.errors === 'object'
           ? Object.values(err.errors as Record<string, unknown>).flat().find((value): value is string => typeof value === 'string')
           : undefined;
-        const message = typeof err?.error === 'string'
-          ? err.error
-          : typeof err?.detail === 'string'
-            ? err.detail
-            : typeof validationMessage === 'string'
-              ? validationMessage
-              : res.status === 403
-                ? 'You do not have permission to update users.'
-                : res.status === 400
-                  ? 'Check the required user and teller settings, then try again.'
-                  : res.status === 503
-                    ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
-                  : 'Failed to save user.';
+        const serverMessage = [responseError.error, responseError.detail, responseError.message]
+          .find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+        const message = serverMessage
+          ?? validationMessage
+          ?? (typeof responseError.title === 'string' && !/^(bad request|internal server error)$/i.test(responseError.title)
+            ? responseError.title
+            : null)
+          ?? (res.status === 401
+            ? 'Your sign-in has expired. Sign in again, then retry.'
+            : res.status === 403
+              ? 'You do not have permission to update users.'
+              : res.status === 400
+                ? 'Check the required user and teller settings, then try again.'
+                : res.status === 404
+                  ? 'This user is no longer available. Refresh the list and try again.'
+                  : res.status === 409
+                    ? 'These user settings conflict with an existing record. Review the selected roles, branches, and teller ledgers.'
+                    : res.status === 503 && !editingId
+                      ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
+                      : `The server could not save this user (HTTP ${res.status}). Retry; if it continues, share this status with support.`);
         throw new Error(message);
       }
       show(editingId ? 'User updated.' : 'Invitation sent.', 'success');
