@@ -134,7 +134,7 @@
 "/settings/products/loan/new","Child","Settings","New loan product","LoanProductFormPage","./settings/LoanProductFormPage","MAPPED","ActionButton; PopupSelect; DialogShell","PASS"
 "/settings/products/savings/:id/edit","Child","Settings","Edit savings product","SavingsProductFormPage","./settings/SavingsProductFormPage","MAPPED","ActionButton; PopupSelect; DialogShell","PASS"
 "/settings/products/savings/new","Child","Settings","New savings product","SavingsProductFormPage","./settings/SavingsProductFormPage","MAPPED","ActionButton; PopupSelect; DialogShell","PASS"
-"/settings/regulatory-profile","Primary","Settings","Institution profile","RegulatoryProfilePage","./settings/RegulatoryProfilePage","MAPPED","ActionButton; DatePicker; PageHeader","ISSUE"
+"/settings/regulatory-profile","Primary","Settings","Institution profile","RegulatoryProfilePage","./settings/RegulatoryProfilePage","MAPPED","ActionButton; DatePicker; PageHeader","PASS"
 "/settings/role","Primary","Settings","Roles","RoleManagementPage","./settings/RoleManagementPage","MAPPED","ActionButton; PageHeader; ColumnVisibilityMenu; DialogShell; usePagedRows; RowActionsMenu","PASS"
 "/settings/scheduler","Primary","Accounting","Scheduler administration","SchedulerAdminPage","./settings/SchedulerAdminPage","MAPPED","PageHeader","PASS"
 "/settings/service-provider","Primary","Settings","Services","ServicesPage","./accounts/ServicesPage","MAPPED","","PASS"
