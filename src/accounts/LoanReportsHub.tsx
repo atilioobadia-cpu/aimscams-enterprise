@@ -28,6 +28,7 @@ const reports = [
   { title: 'Summarized Portfolio At Risk Report', route: '/reports/loan/SummarizedPortfolioAtRisk' },
   { title: 'Transaction Report', route: '/reports/loan/Transaction' },
   { title: 'Written Off Loan Report', route: '/reports/loan/WrittenOffLoan' },
+  { title: 'Credit Reference Bureau Export', route: '/reports/loan/CrbExport' },
 ];
 
 export default function LoanReportsHub() {

@@ -13,17 +13,25 @@ test('client filters use compact controls and distinguish keyboard focus', async
   const search = page.getByRole('searchbox', { name: 'Search clients' });
   await expect(search).toBeVisible();
   const typeTrigger = popupTrigger(page, 'Type');
-  const controls = page.locator('.clients-filters input, .clients-filters button');
-  expect(await controls.count()).toBeGreaterThan(0);
-  for (const control of await controls.all()) {
-    await expect(control).toHaveCSS('height', '32px');
+  const searchControls = page.locator('.clients-filters input');
+  const selectButtons = page.locator('.clients-filters .ui-popup-select-trigger');
+  const actionButtons = page.locator('.clients-filters .clients-filter-actions button');
+  expect((await searchControls.count()) + (await selectButtons.count()) + (await actionButtons.count())).toBeGreaterThan(0);
+  for (const control of await searchControls.all()) {
+    await expect(control).toHaveCSS('height', '28px');
   }
-  await expect(typeTrigger.locator('..')).toHaveCSS('border-top-color', 'rgb(119, 119, 119)');
+  for (const control of await selectButtons.all()) {
+    await expect(control).toHaveCSS('height', '26px');
+  }
+  for (const control of await actionButtons.all()) {
+    await expect(control).toHaveCSS('height', '28px');
+  }
+  await expect(typeTrigger.locator('..')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   await search.click();
   await expect(search).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('Tab');
   await expect(typeTrigger).toHaveCSS('outline-style', 'solid');
-  await expect(page.locator('.data-grid tbody tr').first()).toHaveCSS('height', '32px');
+  await expect(page.locator('.data-grid tbody tr').first()).toHaveCSS('height', '36px');
   await page.keyboard.press('Shift+Tab');
   await expect(search).toHaveCSS('outline-style', 'solid');
   await search.click();
@@ -54,10 +62,14 @@ test('shared pagination uses compact controls', async ({ page }) => {
   await page.goto('/account/saving');
   const pageSize = popupTrigger(page, 'Rows per page for Savings accounts');
   await expect(pageSize).toBeVisible();
-  const controls = page.locator('.ui-page-size button, .ui-pagination-controls button');
-  expect(await controls.count()).toBeGreaterThan(1);
-  for (const control of await controls.all()) {
-    await expect(control).toHaveCSS('height', '32px');
+  const sizeButtons = page.locator('.ui-page-size button');
+  const navButtons = page.locator('.ui-pagination-controls button');
+  expect((await sizeButtons.count()) + (await navButtons.count())).toBeGreaterThan(1);
+  for (const control of await sizeButtons.all()) {
+    await expect(control).toHaveCSS('height', '26px');
   }
-  await expect(pageSize.locator('..')).toHaveCSS('border-top-color', 'rgb(85, 85, 85)');
+  for (const control of await navButtons.all()) {
+    await expect(control).toHaveCSS('height', '30px');
+  }
+  await expect(pageSize.locator('..')).toHaveCSS('border-top-color', 'rgb(174, 178, 184)');
 });

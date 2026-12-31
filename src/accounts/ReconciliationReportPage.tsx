@@ -6,6 +6,7 @@ import { SearchableSelect } from '../ui/SearchableSelect';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { EmptyState, ErrorState, LoadingState } from '../ui/States';
 import { DetailSections } from '../ui/DetailSections';
+import { notify } from '../ui/notify';
 import './ReconciliationReportPage.css';
 
 type LoanReconciliation = {
@@ -108,14 +109,18 @@ export default function ReconciliationReportPage() {
   const runAutoMatch = async () => {
     try {
       const res = await apiSend<{ matched: number }>('POST', '/api/accounting/bank-reconciliation/auto-match');
-      setBankActionMessage(`Auto-match completed: ${res?.matched ?? 0} matched.`);
+      const message = `Auto-match completed: ${res?.matched ?? 0} matched.`;
+      setBankActionMessage(message);
+      notify.success({ title: 'Bank auto-match completed', message });
       // refresh
       const st = await apiGet<Record<string, unknown>>(`/api/accounting/bank-reconciliation/status?cashBankAccountId=${selectedCashBankAccountId}`);
       setBankStatus(st);
       const ls = await apiGet<Array<Record<string, unknown>>>(`/api/accounting/bank-reconciliation/lines?cashBankAccountId=${selectedCashBankAccountId}`);
       setBankLines(ls);
     } catch (error) {
-      setBankActionMessage(isApiError(error) ? error.message : 'Auto-match failed.');
+      const message = isApiError(error) ? error.message : 'Auto-match failed.';
+      setBankActionMessage(message);
+      notify.error({ title: 'Bank auto-match failed', message });
     }
   };
 

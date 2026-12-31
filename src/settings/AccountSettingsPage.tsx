@@ -6,6 +6,7 @@ import { DetailSections } from '../ui/DetailSections';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { ActionButton } from '../ui/ActionButton';
+import { notify } from '../ui/notify';
 import { getOrganisationSettings, getOnlineCollectionSettings, setOrganisationSettings, stageLabel, kycLabel, type OrganisationSettings, type OnlineCollectionSettings, type UpdateOrganisationSettingsInput } from './account';
 import './branches.css';
 
@@ -65,8 +66,11 @@ export default function AccountSettingsPage() {
     try {
       const updated = await setOrganisationSettings(input);
       setOrganisation(updated);
+      notify.success({ title: 'Organisation settings saved', message: 'The settings were updated successfully.' });
     } catch (failure) {
-      setSaveError(isApiError(failure) ? failure.message : 'Could not save organisation settings.');
+      const message = isApiError(failure) ? failure.message : 'Could not save organisation settings.';
+      setSaveError(message);
+      notify.error({ title: 'Settings could not be saved', message });
     } finally {
       setSaving(false);
     }

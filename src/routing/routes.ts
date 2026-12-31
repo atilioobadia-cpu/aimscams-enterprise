@@ -35,6 +35,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/account/loan-application', label: 'Applications', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.view' },
   { path: '/account/loan', label: 'Loans', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.view' },
   { path: '/account/saving', label: 'Savings', module: 'Accounts', phase: 3, status: 'ready', permission: 'savings.view' },
+  { path: '/account/shares', label: 'Shares', module: 'Accounts', phase: 3, status: 'ready', permission: 'shares.view' },
+  { path: '/account/term-deposits', label: 'Term deposits', module: 'Accounts', phase: 3, status: 'ready', permission: 'savings.view' },
   { path: '/account/saving/transactions', label: 'Savings transactions', module: 'Accounts', phase: 3, status: 'interactive', permission: 'savings.view' },
   { path: '/account/member-exit', label: 'Member exit', module: 'Accounts', phase: 2, status: 'interactive', permission: 'clients.edit' },
   { path: '/account/early-settlement', label: 'Early settlement', module: 'Accounts', phase: 4, status: 'interactive', permission: 'loans.view' },
@@ -46,6 +48,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/account/restructuring', label: 'Restructuring', module: 'Accounts', phase: 4, status: 'interactive', permission: 'loans.view' },
 
   { path: '/transaction/teller-transaction', label: 'Teller', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
+  { path: '/transaction/collection-sheet', label: 'Collection sheet', module: 'Transactions', phase: 5, status: 'ready', permission: 'transactions.view' },
+  { path: '/transaction/mobile-money', label: 'Mobile money', module: 'Transactions', phase: 5, status: 'ready', permission: 'transactions.view' },
   { path: '/transaction/online-transaction', label: 'Online', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
   { path: '/transaction/all-transaction', label: 'All', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
 
@@ -255,6 +259,7 @@ const childRoutes: readonly { pattern: string; route: AppRoute; navPath?: string
   { pattern: '/reports/loan/SummarizedPortfolioAtRisk', navPath: '/reports/loan', route: { path: '/reports/loan/SummarizedPortfolioAtRisk', label: 'Summarized Portfolio At Risk Report', module: 'Reports', phase: 11, status: 'interactive', permission: 'reports.view' } },
   { pattern: '/reports/loan/Transaction', navPath: '/reports/loan', route: { path: '/reports/loan/Transaction', label: 'Transaction Report', module: 'Reports', phase: 11, status: 'interactive', permission: 'reports.view' } },
   { pattern: '/reports/loan/WrittenOffLoan', navPath: '/reports/loan', route: { path: '/reports/loan/WrittenOffLoan', label: 'Written Off Loan Report', module: 'Reports', phase: 11, status: 'interactive', permission: 'reports.view' } },
+  { pattern: '/reports/loan/CrbExport', navPath: '/reports/loan', route: { path: '/reports/loan/CrbExport', label: 'Credit Reference Bureau Export', module: 'Reports', phase: 11, status: 'ready', permission: 'reports.view' } },
   { pattern: '/reports/saving/SavingBeyondPolicyLimits', navPath: '/reports/saving', route: { path: '/reports/saving/SavingBeyondPolicyLimits', label: 'Saving Beyond Policy Limits Report', module: 'Reports', phase: 11, status: 'interactive', permission: 'reports.view' } },
   { pattern: '/reports/saving/Saving', navPath: '/reports/saving', route: { path: '/reports/saving/Saving', label: 'Saving Report', module: 'Reports', phase: 11, status: 'interactive', permission: 'reports.view' } },
   { pattern: '/reports/saving/SavingSnapshot', navPath: '/reports/saving', route: { path: '/reports/saving/SavingSnapshot', label: 'Saving Snapshot Report', module: 'Reports', phase: 11, status: 'interactive', permission: 'reports.view' } },

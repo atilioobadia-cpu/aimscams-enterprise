@@ -110,4 +110,10 @@ body .ui-modal.coa-editor:has(form) form .ui-searchable-select-control > input {
 }
 .coa-tree-children .coa-tree-account { padding-left: calc(var(--coa-row-indent, 0px) + var(--space-3)); }
 .coa-tree-children .coa-tree-row .coa-tree-entry { position: relative; z-index: 1; }
+.shell-panel[aria-label="Chart of accounts"] .shell-panel-header .panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: 100%;
+}
 @media (prefers-reduced-motion: reduce) { .coa-tree-row { transition: none; } }

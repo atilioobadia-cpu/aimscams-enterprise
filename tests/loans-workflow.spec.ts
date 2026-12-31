@@ -79,10 +79,12 @@ test('clicking a loan row opens the full loan detail view', async ({ page }) => 
 
   await page.getByRole('row').filter({ hasText: 'LN-001' }).getByRole('cell', { name: 'LN-001', exact: true }).click();
 
-  await expect(page.locator('dialog.client-detail-dialog')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Loan details' })).toContainText('Synthetic member');
-  await expect(page.getByText('Disbursed')).toBeVisible();
-  await page.getByRole('button', { name: 'Guarantors' }).click();
+  await expect(page).toHaveURL(/\/account\/loan\/loan-1$/);
+  const overview = page.getByRole('region', { name: 'Loan overview' });
+  await expect(overview).toBeVisible();
+  await expect(overview).toContainText('Synthetic member');
+  await expect(page.getByText('Disbursed').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Guarantors' }).click();
   await expect(page.getByText('Guarantor Person')).toBeVisible();
   await expect(page.getByText('Last updated')).toHaveCount(0);
   await expect(page.getByText('No guarantors are recorded on this loan account.')).toHaveCount(0);
@@ -91,6 +93,9 @@ test('clicking a loan row opens the full loan detail view', async ({ page }) => 
 test('recording a tranche saves it as pending without moving money', async ({ page }) => {
   await mockSignedIn(page);
   await mockLoanApis(page);
+  await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1', (route) => route.fulfill({
+    json: { ...loan, enableMultipleDisbursements: true },
+  }));
   const posted: Array<Record<string, unknown>> = [];
   await page.route((url) => url.pathname === '/api/access/loan-accounts/loan-1/disbursements', async (route) => {
     if (route.request().method() === 'POST') {
@@ -102,12 +107,15 @@ test('recording a tranche saves it as pending without moving money', async ({ pa
   });
   await page.goto('/account/loan/loan-1');
 
-  await page.getByRole('button', { name: 'Add tranche' }).click();
+  await page.getByRole('button', { name: 'Plan tranche' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add tranche' });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Expected disbursement date').fill('2026-12-20');
-  await dialog.getByLabel('Principal (minor units)').fill('250000');
-  await expect(dialog.getByText('Equivalent to')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Expected disbursement date' }).click();
+  const calendar = page.getByRole('dialog', { name: /^Choose date,/ });
+  await calendar.getByLabel('Calendar month').selectOption('11');
+  await calendar.getByLabel('Calendar year').selectOption('2026');
+  await calendar.locator('[data-date="2026-12-20"]').click();
+  await dialog.getByLabel('Principal (TZS)').fill('2500');
   await dialog.getByRole('button', { name: 'Save' }).click();
 
   await expect.poll(() => posted.length).toBe(1);
@@ -151,7 +159,7 @@ test('loan detail print opens the reusable viewer with the financial summary', a
   await mockLoanApis(page);
   await page.goto('/account/loan/loan-1');
 
-  await expect(page.getByRole('dialog', { name: 'Loan details' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Loan overview' })).toBeVisible();
   await page.getByRole('button', { name: 'Print', exact: true }).click();
 
   const viewer = page.locator('dialog.record-viewer-dialog');

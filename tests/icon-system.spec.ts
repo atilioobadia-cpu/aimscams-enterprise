@@ -29,7 +29,7 @@ test('keeps shared navigation icons aligned and avoids repeated glyphs within na
     const groupButton = navigation.getByRole('button', { name: label, exact: true });
     await groupButton.click();
     const group = groupButton.locator('xpath=..');
-    const childIcons = group.locator('.shell-submenu .nav-icon svg');
+    const childIcons = group.locator('.shell-submenu svg.shell-nav-icon');
     const childNames = await iconNames(childIcons);
     expect(childNames.length, `${label} should render its navigation icons`).toBeGreaterThan(0);
     expect(childNames.every(Boolean), `${label} should render Lucide glyphs`).toBe(true);
@@ -62,8 +62,8 @@ test('renders one correctly sized icon for every report entry across report modu
   }
 
   await page.goto('/accounting/reports');
-  const accountingEntries = page.locator('.accounting-report-card');
-  const accountingIcons = accountingEntries.locator('.accounting-report-icon svg');
+  const accountingEntries = page.locator('.report-category-link');
+  const accountingIcons = accountingEntries.locator('.report-category-icon svg');
   await expect(accountingEntries.first()).toBeVisible();
   expect(await accountingIcons.count()).toBe(await accountingEntries.count());
   const accountingMetrics = await accountingIcons.evaluateAll((elements) => elements.map((element) => {

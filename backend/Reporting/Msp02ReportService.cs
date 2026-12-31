@@ -20,6 +20,31 @@ public sealed class Msp02ReportService(EnterpriseDbContext db)
 
         var interestIncomeOnLoans = loans.Sum(l => l.AccruedInterestMinorUnits);
 
+        var monthStart = new DateOnly(asOfDate.Year, asOfDate.Month, 1);
+        var prevMonthStart = monthStart.AddMonths(-1);
+        var prevMonthEnd = monthStart.AddDays(-1);
+        var postedDividends = await db.ShareTransactions.AsNoTracking()
+            .Where(t => t.InstitutionId == institutionId && t.Type == "DIVIDEND" && t.Status == "POSTED")
+            .Select(t => new { t.AmountMinorUnits, EffectiveDate = t.ValueDate ?? DateOnly.FromDateTime(t.CreatedAt.UtcDateTime) })
+            .ToListAsync(ct);
+        var dividendMtd = postedDividends
+            .Where(t => t.EffectiveDate >= monthStart && t.EffectiveDate <= asOfDate)
+            .Sum(t => t.AmountMinorUnits);
+        var dividendPrev = postedDividends
+            .Where(t => t.EffectiveDate >= prevMonthStart && t.EffectiveDate <= prevMonthEnd)
+            .Sum(t => t.AmountMinorUnits);
+
+        var savingsAccruals = await db.SavingsInterestRuns.AsNoTracking()
+            .Where(r => r.InstitutionId == institutionId && r.RunType == "ACCRUAL")
+            .Select(r => new { r.AsOfDate, r.TotalInterestMinorUnits })
+            .ToListAsync(ct);
+        var savingsInterestMtd = savingsAccruals
+            .Where(r => r.AsOfDate >= monthStart && r.AsOfDate <= asOfDate)
+            .Sum(r => r.TotalInterestMinorUnits);
+        var savingsInterestPrev = savingsAccruals
+            .Where(r => r.AsOfDate >= prevMonthStart && r.AsOfDate <= prevMonthEnd)
+            .Sum(r => r.TotalInterestMinorUnits);
+
         var lines = new List<Msp02Line>
         {
             // Interest Income
@@ -33,7 +58,7 @@ public sealed class Msp02ReportService(EnterpriseDbContext db)
             // Interest Expense
             new("Interest Expense", 0, 0),
             new("Interest Expense on Borrowings", 0, 0),
-            new("Interest Expense on Member Savings and Deposit Accounts", 0, 0),
+            new("Interest Expense on Member Savings and Deposit Accounts", savingsInterestMtd, savingsInterestPrev),
             new("Other Interest Expense", 0, 0),
             new("Total Interest Expense", 0, 0),
             new("Net Interest Income = (Total Interest Income - Total Interest Expense)", interestIncomeOnLoans, interestIncomeOnLoans),
@@ -72,7 +97,7 @@ public sealed class Msp02ReportService(EnterpriseDbContext db)
             new("Net Profit Before Tax = ( Net Operating Income +/- Net Provision for Loan Loss +/- Total Extraordinary Income)", interestIncomeOnLoans, interestIncomeOnLoans),
             new("Tax Provisions", 0, 0),
             new("Net Profit After Tax = ( Net Profit Before Tax - Tax Provisions)", interestIncomeOnLoans, interestIncomeOnLoans),
-            new("Dividend Paid on Shares*", 0, 0),
+            new("Dividend Paid on Shares*", dividendMtd, dividendPrev),
         };
 
         return new Msp02ReportView(lines);

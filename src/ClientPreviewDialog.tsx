@@ -9,6 +9,7 @@ import { FormPopupSelect } from './ui/FormPopupSelect';
 import { PopupSelect } from './ui/PopupSelect';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { RequiredText } from './ui/RequiredText';
+import { notify } from './ui/notify';
 import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 
 type Props = { onClose: () => void };
@@ -210,9 +211,12 @@ export default function ClientPreviewDialog({ onClose }: Props) {
     try {
       await apiSend<unknown>('POST', '/api/clients', payload);
       completed = true;
+      notify.success({ title: 'Client created', message: `${fullName.trim()} was added successfully.` });
       closePreview();
     } catch (failure: unknown) {
-      setSaveError(isApiError(failure) ? failure.message : 'Could not save the client. Try again.');
+      const message = isApiError(failure) ? failure.message : 'Could not save the client. Try again.';
+      setSaveError(message);
+      notify.error({ title: 'Client could not be created', message });
     } finally {
       savingRef.current = false;
       if (!completed) setSaving(false);

@@ -167,6 +167,14 @@ a {
   }
 }
 
+@media (forced-colors: active) {
+  :where(input, select, textarea, button, a)[data-pointer-focus]:focus,
+  :where(input, select, textarea, button, a):focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 ::selection {
   background: var(--color-blue);
   color: var(--color-ink-on-blue);

@@ -47,7 +47,7 @@ test('loan repayment offers active, disbursed, and delinquent loan accounts', as
   await expect(dialog).toBeVisible();
   const account = dialog.getByRole('combobox', { name: 'Search account' });
   await account.click();
-  const options = dialog.locator('ul li');
+  const options = dialog.getByRole('option');
   await expect(options).toHaveCount(3);
   await expect(options).toHaveText([
     /Synthetic active/,
@@ -63,7 +63,7 @@ test('loan disbursement exposes saved fee terms and blocks an unconfigured accou
     {
       id: 'loan-unconfigured', accountNumber: 'LN-UNCONFIGURED', memberName: 'Synthetic unconfigured',
       productName: 'Business loan', status: 'NEW', loanAmount: 1000.07,
-      managementFeeRatePercent: null, managementFeeLedgerId: null,
+      managementFeeRatePercent: 8, managementFeeLedgerId: null,
     },
     {
       id: 'loan-configured', accountNumber: 'LN-CONFIGURED', memberName: 'Synthetic configured',
@@ -78,13 +78,13 @@ test('loan disbursement exposes saved fee terms and blocks an unconfigured accou
   const dialog = page.getByRole('dialog', { name: 'Disburse Loan' });
   await chooseSearchableValue(dialog, 'Search account', 'Synthetic unconfigured · LN-UNCONFIGURED · Business loan');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Management fee terms are not configured');
+  await expect(dialog.getByRole('alert')).toContainText('The saved management fee rate and approved income ledger must both be configured.');
 
   await chooseSearchableValue(dialog, 'Search account', 'Synthetic configured · LN-CONFIGURED · Business loan');
   await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText('Management fee: 8%');
-  await expect(dialog.getByRole('status')).toContainText('8,001 minor units');
-  await expect(dialog.getByRole('status')).toContainText('4100 · Service income');
+  await expect(dialog.getByRole('status').first()).toContainText('Management fee: 8%');
+  await expect(dialog.getByRole('status').first()).toContainText('80.01');
+  await expect(dialog.getByRole('status').first()).toContainText('4100 · Service income');
 });
 
 test('savings deposit submits its account and COA components', async ({ page }) => {
@@ -119,8 +119,8 @@ test('savings deposit submits its account and COA components', async ({ page }) 
   await choosePopupOption(page, 'Ledger for posting line 1', '1002 · Cash on hand');
   await choosePopupOption(page, 'Component for posting line 2', 'Savings');
   await choosePopupOption(page, 'Ledger for posting line 2', '2201 · Member savings');
-  await dialog.getByRole('textbox', { name: 'Debit for posting line 1' }).fill('25000');
-  await dialog.getByRole('textbox', { name: 'Credit for posting line 2' }).fill('25000');
+  await dialog.getByRole('textbox', { name: 'Debit minor units for posting line 1' }).fill('25000');
+  await dialog.getByRole('textbox', { name: 'Credit minor units for posting line 2' }).fill('25000');
   await dialog.getByRole('button', { name: 'Save Draft' }).click();
 
   await expect.poll(() => state.calls.some((call) =>

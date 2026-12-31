@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Link, useRouter } from './routing/router';
 import { useAuth } from './session/AuthProvider';
+import { notify } from './ui/notify';
 
 type Props = { collapsed: boolean };
 
@@ -36,13 +37,14 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
     if (signingOut) return;
     setSigningOut(true);
     setSignOutError('');
-    const ok = await signOut();
+    const result = await signOut();
     setSigningOut(false);
-    if (ok) {
+    if (result.ok) {
       navigate('/access', { replace: true });
       return;
     }
-    setSignOutError('Could not sign out. Try again.');
+    setSignOutError(result.message);
+    notify.error({ title: 'Could not sign out', message: result.message });
   }
 
   if (status !== 'authenticated' || !user) {
@@ -51,7 +53,7 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
         {status === 'loading' && !collapsed && <span className="shell-sidebar-session-status">Checking session</span>}
         {status !== 'loading' && (
           <Link className="shell-sidebar-sign-in" to="/access" title="Staff sign in" aria-label="Staff sign in">
-            <span className="shell-sidebar-profile-avatar"><UserRound size={17} aria-hidden="true" /></span>
+            <span className="shell-sidebar-profile-avatar" aria-hidden="true"><UserRound size={17} aria-hidden="true" /></span>
             {!collapsed && <span>Staff sign in</span>}
           </Link>
         )}
@@ -69,9 +71,9 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
             title={displayName}
             aria-label={`Account menu for ${displayName}`}
           >
-            <span className="shell-sidebar-profile-avatar">
+            <span className="shell-sidebar-profile-avatar" aria-hidden="true">
               <Avatar className="shell-sidebar-avatar-image">
-                <AvatarFallback className="shell-profile-initials">{initials}</AvatarFallback>
+                <AvatarFallback className="shell-profile-initials" data-initials={initials} />
               </Avatar>
               <span className="shell-sidebar-profile-status" aria-hidden="true" />
             </span>

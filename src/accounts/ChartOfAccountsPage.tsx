@@ -6,6 +6,7 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useRouter } from '../routing/router';
+import { notify } from '../ui/notify';
 import '../accounts/loan-applications.css';
 import './coa.css';
 import CoaDialog from './CoaDialog';
@@ -241,8 +242,11 @@ async function repairHierarchy() {
       });
     }
     setRefreshKey((key) => key + 1);
+    notify.success({ title: 'Chart hierarchy repaired', message: 'Account groups were organized under their accounting categories.' });
   } catch (failure: unknown) {
-    setError(isApiError(failure) ? failure.message : 'Could not repair the chart of accounts hierarchy.');
+    const message = isApiError(failure) ? failure.message : 'Could not repair the chart of accounts hierarchy.';
+    setError(message);
+    notify.error({ title: 'Chart hierarchy repair failed', message });
   } finally {
     setRepairing(false);
   }

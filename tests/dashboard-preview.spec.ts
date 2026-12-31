@@ -296,7 +296,7 @@ test('sidebar profile opens and handles failed logout', async ({ page }, testInf
   await expect(profile).toBeFocused();
   await profile.click();
   await page.getByRole('menuitem', { name: 'Log out' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Could not sign out. Try again.');
+  await expect(page.getByRole('alert')).toHaveText(/server could not end your session \(HTTP 500\)/i);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

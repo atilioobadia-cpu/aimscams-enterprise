@@ -1578,12 +1578,12 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
                       />
                     </div>
                     <label>
-                      Debit ()
-                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Debit  for posting line ${index + 1}`} value={line.debit} onChange={(event) => updatePostingLine(line.key, { debit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
+                      Debit (minor units)
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Debit minor units for posting line ${index + 1}`} value={line.debit} onChange={(event) => updatePostingLine(line.key, { debit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
                     </label>
                     <label>
-                      Credit ()
-                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Credit  for posting line ${index + 1}`} value={line.credit} onChange={(event) => updatePostingLine(line.key, { credit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
+                      Credit (minor units)
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Credit minor units for posting line ${index + 1}`} value={line.credit} onChange={(event) => updatePostingLine(line.key, { credit: event.target.value.replace(/\D/g, '') })} disabled={saving} />
                     </label>
                     <button type="button" className="transaction-posting-remove" aria-label={`Remove posting line ${index + 1}`} title="Remove line" disabled={saving || postingLines.length <= 2} onClick={() => removePostingLine(line.key)}><X size={15} aria-hidden="true" /></button>
                   </div>

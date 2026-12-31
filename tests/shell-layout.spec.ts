@@ -11,12 +11,8 @@ async function openShell(page: Page, route: string) {
   await mockApi(page);
   await page.goto(route);
   await expect(page.locator('.shell-preview')).toBeVisible();
-  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
-  if (await mobileToggle.isVisible()) await mobileToggle.click();
-  else {
-    const expand = page.locator('.sidebar-collapse-inline');
-    if (await expand.getAttribute('aria-label') === 'Expand navigation') await expand.click();
-  }
+  const toggle = page.locator('.shell-header-nav-toggle');
+  if (await toggle.getAttribute('aria-label') === 'Expand navigation') await toggle.click();
 }
 
 test('navigation keeps the shell mounted and supports browser history', async ({ page }) => {
@@ -68,21 +64,19 @@ function readLayout(page: Page) {
       };
     };
     const shell = document.querySelector('.shell-preview');
+    const header = document.querySelector('.shell-header');
     const sidebar = document.querySelector('.shell-sidebar');
     const brand = document.querySelector('.shell-sidebar-brand');
-    const navigation = document.querySelector('.shell-sidebar-navigation');
-    const nav = document.querySelector('.shell-sidebar nav');
+    const nav = document.querySelector('#shell-navigation');
     const main = document.querySelector('.shell-main');
     const footer = document.querySelector('.shell-sidebar-footer');
-    const bubble = document.querySelector('.sidebar-collapse-inline');
-    if (!shell || !sidebar || !brand || !navigation || !nav || !main || !footer || !bubble) {
+    if (!shell || !header || !sidebar || !brand || !nav || !main || !footer) {
       throw new Error('Shell markup is incomplete.');
     }
     const brandLogo = brand.querySelector('img');
     const doc = document.scrollingElement ?? document.documentElement;
     const mainStyle = getComputedStyle(main);
     const sidebarBox = sidebar.getBoundingClientRect();
-    const bubbleBox = bubble.getBoundingClientRect();
     const contentRight = main.getBoundingClientRect().left
       + main.clientWidth
       - Number.parseFloat(mainStyle.paddingRight);
@@ -122,12 +116,6 @@ function readLayout(page: Page) {
       return [{
         label: button.getAttribute('aria-label') ?? '',
         insetFromSidebarRight: round(sidebarBox.right - rect.right),
-        overlapsBubble: !(
-          rect.right <= bubbleBox.left
-          || rect.left >= bubbleBox.right
-          || rect.bottom <= bubbleBox.top
-          || rect.top >= bubbleBox.bottom
-        ),
         fullyInsideNavViewport: insideNavViewport,
         hitInsideButton: hit ? button.contains(hit) : null,
       }];
@@ -137,7 +125,7 @@ function readLayout(page: Page) {
       viewport: { width: window.innerWidth, height: window.innerHeight },
       documentScrollHeight: doc.scrollHeight,
       documentScrollTop: doc.scrollTop,
-      header: box(shell),
+      header: box(header),
       sidebar: { ...box(sidebar), collapsed: sidebar.classList.contains('is-collapsed') },
       brand: {
         ...box(brand),
@@ -148,7 +136,7 @@ function readLayout(page: Page) {
         text: footer.textContent?.trim() ?? '',
         gapToSidebarBottom: round(sidebarBox.bottom - footer.getBoundingClientRect().bottom),
       },
-      navigation: box(navigation),
+      navigation: box(nav),
       nav: {
         ...box(nav),
         scrollHeight: nav.scrollHeight,
@@ -164,12 +152,6 @@ function readLayout(page: Page) {
         paddingRight: round(Number.parseFloat(mainStyle.paddingRight)),
         paddingBottom: round(Number.parseFloat(mainStyle.paddingBottom)),
         contentRight: round(contentRight),
-      },
-      bubble: {
-        ...box(bubble),
-        centreOffsetFromNavigationRight: round(
-          bubbleBox.left + bubbleBox.width / 2 - navigation.getBoundingClientRect().right,
-        ),
       },
       chevrons,
       overflowElements,
@@ -202,9 +184,9 @@ for (const route of ROUTES) {
     expect(atTop.footer.text).toContain('Synthetic staff');
     expect(atTop.brand.bottom).toBeLessThanOrEqual(atTop.navigation.top + 0.5);
     expect(atTop.footer.bottom).toBeLessThanOrEqual(atTop.viewport.height + 1.5);
-    expect(Math.abs(atTop.footer.gapToSidebarBottom - 8)).toBeLessThanOrEqual(1);
-    expect(await page.locator('.shell-header').count()).toBe(0);
-    const expectedRightPadding = (page.viewportSize()?.width ?? 1280) <= 900 ? 16 : 24;
+    expect(Math.abs(atTop.footer.gapToSidebarBottom)).toBeLessThanOrEqual(1);
+    expect(await page.locator('.shell-header').count()).toBe(1);
+    const expectedRightPadding = 16;
     expect(atTop.main.paddingRight).toBe(expectedRightPadding);
     expect(atTop.main.paddingBottom).toBeGreaterThanOrEqual(16);
     expect(atTop.main.contentRight).toBeLessThanOrEqual(atTop.viewport.width + 0.5);
@@ -221,7 +203,6 @@ for (const route of ROUTES) {
       expect(Math.abs(scrolled.header.top - atTop.header.top)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(scrolled.sidebar.top - atTop.sidebar.top)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(scrolled.footer.top - atTop.footer.top)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(scrolled.bubble.top - atTop.bubble.top)).toBeLessThanOrEqual(0.5);
       expect(scrolled.documentScrollTop).toBe(0);
     }
 
@@ -246,7 +227,6 @@ test('scrolls the navigation list without a visible scrollbar', async ({ page })
 
   const after = await readLayout(page);
   expect(Math.abs(after.footer.top - before.footer.top)).toBeLessThanOrEqual(0.5);
-  expect(Math.abs(after.bubble.top - before.bubble.top)).toBeLessThanOrEqual(0.5);
 
   await nav.evaluate((node) => {
     node.scrollTop = 0;
@@ -282,7 +262,6 @@ test('keeps chevrons inside the sidebar and clear of the collapse bubble', async
   expect(expanded.chevrons.length).toBeGreaterThan(0);
   for (const chevron of expanded.chevrons) {
     expect(chevron.insetFromSidebarRight).toBeGreaterThanOrEqual(12);
-    expect(chevron.overlapsBubble).toBe(false);
     if (chevron.fullyInsideNavViewport) {
       expect(chevron.hitInsideButton).toBe(true);
     }
@@ -298,10 +277,9 @@ test('keeps chevrons inside the sidebar and clear of the collapse bubble', async
 
   expect(collapsed.brand.logo).not.toBeNull();
   expect(collapsed.brand.logo?.alt).toBe('Mafanikio');
-  expect(collapsed.brand.logo?.width).toBe(30);
+  expect(collapsed.brand.logo?.width).toBe(26);
   expect(collapsed.chevrons).toHaveLength(0);
   expect(collapsed.sidebar.width).toBe(56);
-  expect(Math.abs(collapsed.bubble.centreOffsetFromNavigationRight)).toBeLessThanOrEqual(2);
   expect(collapsed.documentScrollHeight).toBeLessThanOrEqual(collapsed.viewport.height + 1);
   expect(await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,

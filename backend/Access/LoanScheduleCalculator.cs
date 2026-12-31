@@ -12,7 +12,12 @@ public enum LoanRepaymentComponent
 public static class LoanScheduleCalculator
 {
     public static IReadOnlyList<LoanScheduleInstallment> BuildSchedule(
-        LoanAccount loan, DateOnly disbursementDate, long principalMinorUnits)
+        LoanAccount loan,
+        DateOnly disbursementDate,
+        long principalMinorUnits,
+        IReadOnlySet<DateOnly>? holidays = null,
+        IReadOnlySet<DayOfWeek>? closedWeekdays = null,
+        string holidayShiftRule = "NextWorkingDay")
     {
         ValidateTerms(loan);
         if (principalMinorUnits <= 0)
@@ -26,14 +31,18 @@ public static class LoanScheduleCalculator
             _ => throw new InvalidOperationException("The saved loan tenure unit is not supported by the schedule engine.")
         };
         var dueDates = new List<DateOnly>(loan.Tenure);
-        var dueDate = loan.InstallmentStartDate is { } start && start > disbursementDate
+        var rawDue = loan.InstallmentStartDate is { } start && start > disbursementDate
             ? start
             : AddInterval(disbursementDate, interval.Days, interval.Months);
+        var dueDate = ShiftNonWorkingDate(rawDue, holidays, closedWeekdays, holidayShiftRule);
         dueDates.Add(dueDate);
         while (dueDates.Count < loan.Tenure)
         {
-            dueDate = AddInterval(dueDate, interval.Days, interval.Months);
-            dueDates.Add(dueDate);
+            rawDue = AddInterval(rawDue, interval.Days, interval.Months);
+            var shifted = ShiftNonWorkingDate(rawDue, holidays, closedWeekdays, holidayShiftRule);
+            if (shifted <= dueDates[^1])
+                shifted = ShiftNonWorkingDate(dueDates[^1].AddDays(1), holidays, closedWeekdays, "NextWorkingDay");
+            dueDates.Add(shifted);
         }
 
         var periodRates = new List<decimal>(dueDates.Count);
@@ -144,6 +153,85 @@ public static class LoanScheduleCalculator
 
     private static DateOnly AddInterval(DateOnly date, int days, int months) =>
         months > 0 ? date.AddMonths(months) : date.AddDays(days);
+
+    public static DateOnly ShiftNonWorkingDate(
+        DateOnly date,
+        IReadOnlySet<DateOnly>? holidays,
+        IReadOnlySet<DayOfWeek>? closedWeekdays,
+        string shiftRule = "NextWorkingDay")
+    {
+        if ((holidays is null || holidays.Count == 0) && (closedWeekdays is null || closedWeekdays.Count == 0))
+            return date;
+
+        var step = string.Equals(shiftRule, "PreviousWorkingDay", StringComparison.OrdinalIgnoreCase) ? -1 : 1;
+        var candidate = date;
+        for (var i = 0; i < 31; i++)
+        {
+            var isHoliday = holidays?.Contains(candidate) == true;
+            var isClosedDay = closedWeekdays?.Contains(candidate.DayOfWeek) == true;
+            if (!isHoliday && !isClosedDay)
+                return candidate;
+            candidate = candidate.AddDays(step);
+        }
+        return date;
+    }
+
+    public static (IReadOnlyList<LoanScheduleInstallment> Preserved, IReadOnlyList<LoanScheduleInstallment> ConsolidatedFuture) BuildConsolidatedTrancheSchedule(
+        LoanAccount loan,
+        IReadOnlyList<LoanScheduleInstallment> existingInstallments,
+        DateOnly trancheDate,
+        long tranchePrincipalMinorUnits,
+        IReadOnlySet<DateOnly>? holidays = null,
+        IReadOnlySet<DayOfWeek>? closedWeekdays = null,
+        string holidayShiftRule = "NextWorkingDay")
+    {
+        if (tranchePrincipalMinorUnits <= 0)
+            throw new ArgumentOutOfRangeException(nameof(tranchePrincipalMinorUnits));
+
+        var ordered = existingInstallments.OrderBy(i => i.Sequence).ToList();
+        var preserved = ordered
+            .Where(i => i.PrincipalPaidMinorUnits > 0 || i.InterestPaidMinorUnits > 0 || i.DueDate <= trancheDate)
+            .ToList();
+        var unpaidFuture = ordered.Except(preserved).ToList();
+
+        var remainingOldPrincipal = unpaidFuture.Sum(i => Math.Max(0, i.PrincipalDueMinorUnits - i.PrincipalPaidMinorUnits));
+        var consolidatedPrincipal = checked(remainingOldPrincipal + tranchePrincipalMinorUnits);
+        var remainingPeriods = Math.Max(1, unpaidFuture.Count > 0 ? unpaidFuture.Count : loan.Tenure);
+        var firstFutureDue = unpaidFuture.FirstOrDefault()?.DueDate;
+
+        var clonedTerms = new LoanAccount
+        {
+            Id = loan.Id,
+            InstitutionId = loan.InstitutionId,
+            Tenure = remainingPeriods,
+            TenureUnit = loan.TenureUnit,
+            InterestRate = loan.InterestRate,
+            InterestRateType = loan.InterestRateType,
+            InterestRatePeriod = loan.InterestRatePeriod,
+            InterestRateCalculationMethod = loan.InterestRateCalculationMethod,
+            GracePeriod = loan.GracePeriod,
+            FixedYearlyInterest = loan.FixedYearlyInterest,
+            ConfigureType = loan.ConfigureType,
+            AccrualInterestCalculationTerm = loan.AccrualInterestCalculationTerm,
+            AccrueInterestAfterMaturity = loan.AccrueInterestAfterMaturity,
+            CapOnPrincipalBorrowed = loan.CapOnPrincipalBorrowed,
+            RecalculateInterestOnAccrual = loan.RecalculateInterestOnAccrual,
+            InterestCompoundingOn = loan.InterestCompoundingOn,
+            InstallmentStartDate = firstFutureDue is { } f && f > trancheDate ? f : null,
+            Charges = loan.Charges
+        };
+
+        var newFuture = BuildSchedule(clonedTerms, trancheDate, consolidatedPrincipal, holidays, closedWeekdays, holidayShiftRule).ToList();
+        var seqOffset = preserved.Select(i => i.Sequence).DefaultIfEmpty(0).Max();
+        for (var i = 0; i < newFuture.Count; i++)
+            newFuture[i].Sequence = seqOffset + i + 1;
+
+        var totalNewPrincipal = newFuture.Sum(i => i.PrincipalDueMinorUnits);
+        if (totalNewPrincipal != consolidatedPrincipal)
+            throw new InvalidOperationException($"Consolidated tranche schedule principal mismatch ({totalNewPrincipal} != {consolidatedPrincipal}).");
+
+        return (preserved, newFuture);
+    }
 
     private static decimal DailyRate(decimal ratePercent, string ratePeriod, DateOnly date)
     {

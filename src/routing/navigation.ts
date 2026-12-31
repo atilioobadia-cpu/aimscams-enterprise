@@ -1,7 +1,7 @@
 import {
-  Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, Calculator, CircleCheck, CreditCard,
-  FileCheck, FileSpreadsheet, FileText, Grid2X2, Home, Landmark, Library, Mail, MessageCircle, Package, PiggyBank,
-  Receipt, RefreshCw, ScrollText, Settings, Shield, Upload, UserCog, UsersRound, WalletCards, Wrench,
+  Award, Banknote, BarChart3, BookOpen, Box, Briefcase, Building2, Calculator, CircleCheck, ClipboardList, CreditCard,
+  FileCheck, FileSpreadsheet, FileText, Grid2X2, Home, Landmark, Library, Lock, Mail, MessageCircle, Package, PiggyBank,
+  Receipt, RefreshCw, ScrollText, Settings, Shield, Smartphone, Upload, UserCog, UsersRound, WalletCards, Wrench,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { findRoute, type AppRoute } from './routes';
@@ -42,6 +42,8 @@ export const navigation: readonly NavItem[] = [
       target('/account/loan-application', 'Applications', FileText),
       target('/account/loan', 'Loans', Landmark),
       target('/account/saving', 'Savings', PiggyBank),
+      target('/account/shares', 'Shares', Award),
+      target('/account/term-deposits', 'Term deposits', Lock),
     ],
   },
   {
@@ -49,6 +51,8 @@ export const navigation: readonly NavItem[] = [
     icon: Banknote,
     children: [
       target('/transaction/teller-transaction', 'Teller', CreditCard),
+      target('/transaction/collection-sheet', 'Collection sheet', ClipboardList),
+      target('/transaction/mobile-money', 'Mobile money', Smartphone),
       target('/transaction/online-transaction', 'Online', RefreshCw),
       target('/transaction/all-transaction', 'All', Receipt),
     ],

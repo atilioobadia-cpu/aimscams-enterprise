@@ -27,6 +27,14 @@ public sealed class SavingsProduct
     public string GeneralLedgerCode { get; set; } = "";
     public string? InterestPayoutAccountName { get; set; }
     public string? InterestPayoutGeneralLedgerCode { get; set; }
+    public decimal InterestRatePercent { get; set; }
+    public string? InterestPostingFrequency { get; set; } = "Monthly";
+    public decimal WithholdingTaxRatePercent { get; set; }
+    public Guid? InterestExpenseLedgerId { get; set; }
+    public Guid? InterestPayableLedgerId { get; set; }
+    public Guid? WithholdingTaxLedgerId { get; set; }
+    public int? InactiveDays { get; set; }
+    public int? DormantDays { get; set; }
     public bool AddChargesOnTransfer { get; set; }
     public List<SavingsProductCharge> Charges { get; set; } = [];
 

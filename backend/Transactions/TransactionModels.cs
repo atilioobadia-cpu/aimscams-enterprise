@@ -18,6 +18,14 @@ public sealed class FinancialTransaction
     public long AmountMinorUnits { get; set; }
     public Guid? LoanAccountId { get; set; }
     public Guid? SavingsAccountId { get; set; }
+    public Guid? DestinationSavingsAccountId { get; set; }
+    public Guid? LinkedInterBranchTransactionId { get; set; }
+    public Guid? EnforcedGuarantorId { get; set; }
+    public Guid? ShareAccountId { get; set; }
+    public string? ShareOperation { get; set; }
+    public long ShareUnits { get; set; }
+    public Guid? ShareDividendDeclarationId { get; set; }
+    public Guid? ShareDividendPayoutId { get; set; }
     public string? LoanOperation { get; set; }
     public long LoanPrincipalMinorUnits { get; set; }
     public long LoanInterestMinorUnits { get; set; }
@@ -193,6 +201,13 @@ public sealed record LoanRepaymentQuote(
     string ValueDate,
     long OverpaymentMinorUnits = 0);
 
+public sealed record SharePostingInput(
+    Guid? ShareAccountId,
+    string Operation,
+    long Units,
+    Guid? DividendDeclarationId = null,
+    Guid? DividendPayoutId = null);
+
 public sealed record CreateTransactionRequest(
     string Type,
     string Category,
@@ -208,7 +223,10 @@ public sealed record CreateTransactionRequest(
     IReadOnlyList<PostingLineInput> Lines,
     LoanPostingInput? LoanPosting = null,
     Guid? SavingsAccountId = null,
-    string Channel = "");
+    string Channel = "",
+    SharePostingInput? SharePosting = null,
+    Guid? DestinationSavingsAccountId = null,
+    Guid? EnforcedGuarantorId = null);
 
 public sealed record TransactionResult(
     FinancialTransaction? Transaction,
