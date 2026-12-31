@@ -63,7 +63,7 @@ export default function ShellSidebarAccount({ collapsed }: Props) {
 
   return (
     <div className={`shell-sidebar-account${collapsed ? ' is-collapsed' : ''}`}>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"

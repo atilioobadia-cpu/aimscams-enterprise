@@ -24,7 +24,7 @@ test('roles page lists each role with its permission count without a runtime err
   await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
   await expect(page.getByRole('row', { name: /Admin/ })).toContainText('2 grants');
   await expect(page.getByRole('row', { name: /Admin/ })).toContainText('Active');
-  await expect(page.getByText('1–10 of 18 roles')).toBeVisible();
+  await expect(page.getByText('1-10 of 18 roles')).toBeVisible();
   await expect(page.getByText('Add standard roles to activate')).toHaveCount(9);
 
   await page.getByRole('searchbox', { name: 'Search roles' }).fill('Staff');
@@ -122,9 +122,6 @@ test('the user editor submits assigned roles when saving', async ({ page }) => {
   await editor.getByRole('textbox', { name: 'Phone Number' }).fill('123456789');
   await editor.getByLabel('Admin', { exact: true }).check();
   await editor.getByRole('button', { name: 'Save' }).click();
-  await page.locator('dialog.notify-dialog').waitFor({ state: 'visible' });
-  await page.evaluate(() => { const b = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; b?.click(); });
-  await page.waitForTimeout(2000);
 
   await expect.poll(() => saved).not.toBeNull();
   expect(saved?.roleNames).toEqual(['Admin']);
@@ -176,8 +173,6 @@ test('branch access multi-select supports search, select all, clear all, and sub
   await branchSearch.press('Enter');
   await expect(branchAccess).toContainText('All values');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.locator('dialog.notify-dialog').waitFor({ state: 'visible' });
-  await page.evaluate(() => { const button = document.querySelector('dialog.notify-dialog button.notify-primary') as HTMLButtonElement; button?.click(); });
   await expect.poll(() => saved).not.toBeNull();
   expect(saved?.branchIds).toEqual(['branch-1', 'branch-2']);
 });

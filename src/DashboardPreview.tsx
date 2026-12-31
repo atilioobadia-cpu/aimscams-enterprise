@@ -4,7 +4,7 @@ import { apiGet, isApiError } from './api/client';
 import { ErrorState, ForbiddenState, LoadingState } from './ui/States';
 import { PopupSelect } from './ui/PopupSelect';
 import { DatePicker } from './ui/DatePicker';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from './ui/format';
@@ -688,8 +688,7 @@ export default function DashboardPreview() {
             <TabsTrigger value="Members" className="dashboard-tab-trigger focus-visible:ring-0 focus-visible:ring-offset-0"><Users size={15} aria-hidden="true" />Members</TabsTrigger>
             <TabsTrigger value="Loans" className="dashboard-tab-trigger focus-visible:ring-0 focus-visible:ring-offset-0"><Banknote size={15} aria-hidden="true" />Loans</TabsTrigger>
           </TabsList>
-        </Tabs>
-        <div id="dashboard-panel" aria-labelledby={`dashboard-tab-${view}`} role="tabpanel">
+          <TabsContent value={view} className="mt-0">
           {loading && !report ? <LoadingState label="Loading dashboard data…" /> :
             forbidden && !report ? <ForbiddenState message="Dashboard access is not available for this account." /> :
               error && !report ? <ErrorState title="Dashboard unavailable" message={error} onRetry={() => void loadReport()} /> :
@@ -742,7 +741,8 @@ export default function DashboardPreview() {
                   })}
                 </div>
                 </div>}
-        </div>
+          </TabsContent>
+        </Tabs>
       </section>
     </div>
   );

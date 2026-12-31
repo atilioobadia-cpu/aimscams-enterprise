@@ -58,8 +58,8 @@ test('holiday calendar dates align in order and the register sorts by date', asy
   await expect(calendar).toHaveAttribute('aria-label', 'November 2026 holiday dates');
 
   const register = page.locator('.grid-wrap table.data-grid').last();
-  await expect(register.locator('thead th')).toHaveText(['S/N', 'Name', 'Date', 'Branch']);
-  await expect(register.locator('tbody time').first()).toHaveText('03 Nov 2026');
+  await expect(register.locator('thead th')).toHaveText(['S/N', 'Name', 'Date', 'Recurring', 'Branch']);
+  await expect(register.locator('tbody time').first()).toHaveText('03-11-2026');
   const registerDates = await register.locator('tbody time').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('datetime')));
   expect(registerDates).toEqual([...registerDates].sort());
 

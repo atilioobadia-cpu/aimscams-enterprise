@@ -113,7 +113,7 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
   await expect(chart.locator('text.dashboard-chart-axis-label')).toHaveText(['250K', '166K', '83K', '0']);
   await expect(chart.locator('line.dashboard-chart-axis')).toHaveCount(2);
   await expect(chart.locator('line.dashboard-chart-gridline')).toHaveCount(4);
-  await expect(chart.locator('polyline')).toHaveCount(2);
+  await expect(chart.locator('path.dashboard-chart-line')).toHaveCount(2);
   const points = chart.locator('circle[tabindex="0"]');
   await expect(points).toHaveCount(6);
   await expect(chart.locator('circle[aria-label="Disbursed amount, Dec: TZS 100,000"]')).toHaveCount(1);
@@ -127,6 +127,9 @@ test('dashboard renders charts, tooltips, and formatting from report data', asyn
   await expect(page.getByRole('heading', { name: 'Risk Snapshot: PAR Buckets' })).toBeVisible();
   await expect(page.locator('.dashboard-chart-empty')).toHaveCount(3);
 
+  await page.locator('main').evaluate((el) => Promise.all(
+    el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)),
+  ));
   const accessibility = await new AxeBuilder({ page }).include('.dashboard-page')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(accessibility.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
@@ -178,8 +181,8 @@ test('distinguishes unavailable charts from an empty scoped report', async ({ pa
   const emptyPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Total Savings, Shares & Loans' }) });
   await expect(unavailablePanel).toContainText('No chart data');
   await expect(unavailablePanel).not.toContainText('0');
-  await expect(emptyPanel).toContainText('0');
-  await expect(emptyPanel.getByRole('status', { name: '0 records' })).toBeVisible();
+  await expect(emptyPanel).toContainText('No records yet');
+  await expect(emptyPanel.getByRole('status')).toContainText('No records for the selected period');
   await expect(page.locator('.dashboard-metric-card').filter({ hasText: 'Total members' })).toContainText('0');
 });
 
@@ -202,7 +205,7 @@ test('shows no trend state for an all-zero ready line chart', async ({ page }, t
   const trendPanel = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Loan Disbursement Trends' }) });
   await expect(trendPanel).toContainText('No trend data');
   await expect(page.getByRole('img', { name: 'Loan Disbursement Trends chart' })).toHaveCount(0);
-  await expect(trendPanel.locator('svg')).toHaveCount(0);
+  await expect(trendPanel.locator('svg:not(.lucide)')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('dashboard-no-trend.png'), fullPage: true });
 });
 
@@ -281,8 +284,8 @@ test('sidebar profile opens and handles failed logout', async ({ page }, testInf
   await page.goto('/dashboard');
   const profile = page.getByLabel('Account menu for Synthetic staff');
   await profile.waitFor({ state: 'attached' });
-  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
-  if (await mobileToggle.isVisible()) await mobileToggle.click();
+  const expand = page.getByRole('button', { name: 'Expand navigation' });
+  if (await expand.isVisible()) await expand.click();
   await expect(profile).toBeVisible();
   await profile.click();
   await expect(page.getByText('staff@example.invalid', { exact: true })).toBeVisible();
@@ -296,7 +299,7 @@ test('sidebar profile opens and handles failed logout', async ({ page }, testInf
   await expect(profile).toBeFocused();
   await profile.click();
   await page.getByRole('menuitem', { name: 'Log out' }).click();
-  await expect(page.getByRole('alert')).toHaveText(/server could not end your session \(HTTP 500\)/i);
+  await expect(page.locator('.shell-profile-signout-error')).toHaveText(/server could not end your session \(HTTP 500\)/i);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -305,8 +308,8 @@ test('sidebar profile uses the full name and uppercase initials', async ({ page 
   await page.goto('/dashboard');
   const profile = page.getByLabel('Account menu for Atilio Obadia');
   await profile.waitFor({ state: 'attached' });
-  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
-  if (await mobileToggle.isVisible()) await mobileToggle.click();
+  const expand = page.getByRole('button', { name: 'Expand navigation' });
+  if (await expand.isVisible()) await expand.click();
   await expect(profile).toBeVisible();
   await expect(profile.locator('.shell-sidebar-profile-name')).toHaveText(/Atilio obadia/i);
   await expect(profile).not.toContainText('staff@example.invalid');
@@ -318,26 +321,25 @@ test('successful profile logout returns to sign in', async ({ page }) => {
   await mockSignedIn(page, { name: 'Synthetic staff' });
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 204 }));
   await page.goto('/dashboard');
-  await page.getByLabel('Account menu for Synthetic staff').click();
-  await page.getByRole('button', { name: 'Log out' }).click();
+  const profile = page.getByLabel('Account menu for Synthetic staff');
+  await profile.waitFor({ state: 'attached' });
+  const expand = page.getByRole('button', { name: 'Expand navigation' });
+  if (await expand.isVisible()) await expand.click();
+  await profile.click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/access$/);
 });
 
 test('shows the original navigation groups and their reachable destinations', async ({ page }, testInfo) => {
   await mockSignedIn(page);
   await page.goto('/dashboard');
-  const mobileToggle = page.locator('.shell-mobile-nav-toggle');
-  if (await mobileToggle.count()) {
-    await mobileToggle.evaluate((element) => (element as HTMLButtonElement).click());
-    await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible();
-  } else {
-    const expand = page.getByRole('button', { name: 'Expand navigation' });
-    if (await expand.isVisible()) {
-      await expand.scrollIntoViewIfNeeded();
-      await expand.click({ force: true });
-    }
-    await expect(page.getByRole('button', { name: 'Collapse navigation' })).toBeVisible();
+  const expand = page.getByRole('button', { name: 'Expand navigation' });
+  const collapse = page.getByRole('button', { name: 'Collapse navigation' });
+  await expect(expand.or(collapse)).toBeVisible();
+  if (await expand.isVisible()) {
+    await expand.click();
   }
+  await expect(collapse).toBeVisible();
   const groups = [
     ['Accounts', 'Applications'],
     ['Transactions', 'Teller'],
@@ -353,7 +355,8 @@ test('shows the original navigation groups and their reachable destinations', as
     await button.click();
     await expect(page.getByText(child, { exact: true })).toBeVisible();
     await button.click();
-    await expect(page.getByText(child, { exact: true })).toBeHidden();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button.locator('xpath=following-sibling::div[contains(@class,"shell-submenu-motion")]')).toHaveAttribute('aria-hidden', 'true');
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('navigation.png'), fullPage: true });

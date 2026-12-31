@@ -2208,7 +2208,7 @@ input[type=text], input[type=search], input[type=number], input[type=date], sele
 .dashboard-metric-card { display:flex !important; flex-direction:row !important; align-items:center !important; gap:12px !important; min-height:0 !important; height:auto !important; padding:16px !important; background:#fff !important; border:1px solid #e5e7eb !important; border-radius:10px !important; box-shadow:none !important; }
 .dashboard-metric-icon { width:38px !important; height:38px !important; min-width:38px !important; border-radius:10px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; background:#eaf4fb !important; color:#087bb5 !important; flex:0 0 38px !important; }
 .dashboard-metric-copy { display:flex !important; flex-direction:column !important; gap:4px !important; min-width:0; }
-.dashboard-metric-label { margin:0 !important; font-size:13px !important; line-height:1.35 !important; color:#6b7280 !important; font-weight:500 !important; }
+.dashboard-metric-label { margin:0 !important; font-size:13px !important; line-height:1.35 !important; color:var(--color-text-muted) !important; font-weight:500 !important; }
 .dashboard-metric-value { margin:0 !important; font-size:24px !important; line-height:1.2 !important; font-weight:700 !important; color:#111827 !important; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .dashboard-metric-value.is-unavailable { font-size:14px !important; color:#94a3b8 !important; font-weight:600 !important; }
 

@@ -56,7 +56,7 @@ test.describe('Local preference coverage', () => {
     await expect(ledger).toBeVisible();
 
     await ledger.click();
-    const option = page.locator('li').filter({ hasText: 'GL-001 Synthetic ledger' });
+    const option = page.getByRole('option', { name: /GL-001 Synthetic ledger/ });
     await expect(option).toBeVisible();
     await option.click();
     await expect(ledger).toHaveValue('GL-001 Synthetic ledger');

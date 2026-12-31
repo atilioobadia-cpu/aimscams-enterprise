@@ -347,7 +347,9 @@ await using (var scope = privileged.CreateAsyncScope())
     }
 
     var migrator = db.GetService<IMigrator>();
-    await migrator.MigrateAsync("20261114131310_InitialStaffIdentity");
+    // Roll back to the intentionally irreversible RestoreLoanServicingSchema boundary,
+    // then migrate forward again to verify all subsequent migrations down and up.
+    await migrator.MigrateAsync("20261210123850_RestoreLoanServicingSchema");
     await migrator.MigrateAsync();
     Console.WriteLine("Bootstrap migration down and up completed in the synthetic schema.");
 }

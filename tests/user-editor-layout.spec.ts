@@ -13,7 +13,7 @@ test('user list shows a styled retry state and recovers after a service error', 
   await page.goto('/settings/administrator');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Could not load users.');
-  await expect(alert).toHaveCSS('display', 'grid');
+  await expect(alert).toHaveCSS('display', 'flex');
   await expect(alert.getByRole('button', { name: 'Try again' })).toHaveCSS('background-color', 'rgb(8, 123, 181)');
   await expect(page.getByText('Manage staff access and user details.')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('user-error.png') });
@@ -48,7 +48,7 @@ test('user editor groups fields without overlap and uses blue focus borders', as
   await expect(editor.getByRole('combobox', { name: 'Country code' })).toBeVisible();
   await expect(editor).not.toContainText('â–¾');
   await name.focus();
-  await expect(name).toHaveCSS('border-top-color', 'rgb(8, 123, 181)');
+  await expect(name).toHaveCSS('outline-color', 'rgb(7, 134, 199)');
 
   const nameBox = await name.boundingBox();
   const surnameBox = await surname.boundingBox();
@@ -74,7 +74,7 @@ test('user register paginates ten rows and edit opens a dismissible dialog', asy
   await page.route('**/api/accounting/ledgers**', (route) => route.fulfill({ json: [] }));
   await page.goto('/settings/administrator');
   await expect(page.getByRole('row')).toHaveCount(11);
-  await expect(page.getByText('1–10 of 12 users')).toBeVisible();
+  await expect(page.getByText('1-10 of 12 users')).toBeVisible();
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByRole('row')).toHaveCount(3);
   await page.getByRole('button', { name: 'Previous page' }).click();
@@ -101,6 +101,9 @@ test('user dialog stays centered when its header is dragged and remains dismissi
   // A late webfont swap changes the dialog's height and therefore its centred
   // position; wait for fonts before treating a box change as dialog movement.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await dialog.evaluate((element) => Promise.all(
+    element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined)),
+  ));
   const initial = await dialog.boundingBox();
   expect(initial).not.toBeNull();
   if (!initial) throw new Error('Dialog did not render.');

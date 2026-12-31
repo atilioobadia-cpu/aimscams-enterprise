@@ -59,6 +59,7 @@ export function emptyDashboardReport() {
       loansDisbursed: zeroMetric(),
       amountDisbursedMinor: zeroMetric('minor-units'),
       loanApplicationsRecorded: zeroMetric(),
+      totalDefaults: zeroMetric(),
     },
     charts: {
       fundsInVsFundsOut: emptyChart('bar'),
@@ -105,6 +106,7 @@ function syntheticResponse(pathname: string): unknown {
   if (pathname === '/api/settings/account') return organisationSettings;
   if (pathname === '/api/settings/account/online-collection') return { preferredSavingProductName: 'Synthetic savings product' };
   if (pathname === '/api/accounting/settings') return accountingSettings;
+  if (pathname === '/api/accounting/cob/status') return { currentBusinessDate: '2026-12-31', cobStatus: 'IDLE', lastCobCompletedAt: null, latestRun: null, latestSteps: [] };
   if (pathname.startsWith('/api/accounting/ledgers')) return [ledger];
   if (pathname === '/api/settings/roles/details') return [{ id: 'role-1', name: 'Admin', displayName: 'Administrator', description: 'Synthetic role', permissions: [...ALL_PERMISSIONS] }];
   if (pathname === '/api/settings/roles') return ['Admin'];
