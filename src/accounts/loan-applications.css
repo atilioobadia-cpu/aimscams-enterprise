@@ -1685,3 +1685,337 @@
     min-width: 84px;
   }
 }
+
+/* Wave 3 Loan Applications, Loans Register & Loan Detail alignment (Mafanikio blue palette). */
+#root .shell-main .loans-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  margin-bottom: 12px;
+  padding: 12px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+#root .shell-main .loans-page-heading h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+.loans-title-icon {
+  flex: 0 0 auto;
+  color: var(--color-blue-strong);
+}
+#root .shell-main .loans-page-heading button.accounts-outline-action,
+#root .shell-main .loans-page-heading .accounts-heading-actions button.accounts-outline-action,
+#root .shell-main .loan-new-tab-actions button.accounts-outline-action,
+#root .shell-main .loan-detail-actionbar button.loan-detail-outline-btn,
+#root .shell-main .loan-detail-page button.loan-detail-outline-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--color-blue) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  white-space: nowrap;
+}
+#root .shell-main .loans-page-heading button.accounts-outline-action svg,
+#root .shell-main .loans-page-heading .accounts-heading-actions button.accounts-outline-action svg,
+#root .shell-main .loan-new-tab-actions button.accounts-outline-action svg,
+#root .shell-main .loan-detail-actionbar button.loan-detail-outline-btn svg,
+#root .shell-main .loan-detail-page button.loan-detail-outline-btn svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+#root .shell-main .loans-page-heading button.accounts-outline-action:hover:not(:disabled),
+#root .shell-main .loans-page-heading .accounts-heading-actions button.accounts-outline-action:hover:not(:disabled),
+#root .shell-main .loan-new-tab-actions button.accounts-outline-action:hover:not(:disabled),
+#root .shell-main .loan-detail-actionbar button.loan-detail-outline-btn:hover:not(:disabled),
+#root .shell-main .loan-detail-page button.loan-detail-outline-btn:hover:not(:disabled) {
+  border-color: var(--color-blue-strong) !important;
+  background: color-mix(in srgb, var(--color-blue) 8%, #ffffff) !important;
+  color: var(--color-blue-strong) !important;
+}
+#root .shell-main .loan-applications-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+#root .shell-main .loan-applications-toolbar .loan-applications-tabs {
+  display: inline-flex !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+#root .shell-main .loan-applications-toolbar .loan-applications-tabs button {
+  min-height: 42px !important;
+  padding: 0 14px !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+#root .shell-main .loan-applications-toolbar .loan-applications-tabs button:hover {
+  background: #f8fafc !important;
+  color: var(--color-text) !important;
+}
+#root .shell-main .loan-applications-toolbar .loan-applications-tabs button.is-active {
+  border-bottom-color: var(--color-blue) !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: 600 !important;
+}
+.loan-person-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.loan-avatar-badge {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.loan-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.loan-status-pill.is-approved,
+.loan-status-pill.is-disbursed,
+.loan-status-pill.is-active,
+.loan-status-pill.is-paid {
+  background: #dcfce7;
+  color: #15803d;
+}
+.loan-status-pill.is-pending,
+.loan-status-pill.is-new,
+.loan-status-pill.is-upcoming {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.loan-status-pill.is-rejected,
+.loan-status-pill.is-withdrawn,
+.loan-status-pill.is-delinquent,
+.loan-status-pill.is-overdue,
+.loan-status-pill.is-written_off {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.loan-status-pill.is-closed,
+.loan-status-pill.is-neutral {
+  background: #f1f5f9;
+  color: #475569;
+}
+.loan-money-cell {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.loan-new-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+/* Clean white Create/Update Loan Application dialog */
+#root .shell-main dialog.loan-application-dialog .loan-application-header {
+  min-height: 56px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 14px 20px !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-application-header h2 {
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-application-header::after {
+  display: none !important;
+  content: none !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-application-close {
+  background: transparent !important;
+  color: #64748b !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-application-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer::before {
+  display: none !important;
+  content: none !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+#root .shell-main dialog.loan-application-dialog .loan-wizard-footer button.button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+/* Loan Detail enhancements */
+.loan-detail-record-header {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #ffffff;
+  gap: 16px;
+}
+.loan-detail-record-close {
+  color: #64748b !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+}
+.loan-detail-record-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+.loan-detail-actionbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+.loan-stats-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.loan-stats-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.loan-stats-list li:last-child {
+  border-bottom: 0;
+}
+.loan-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: var(--color-blue-strong);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.loan-balance-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.loan-balance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.loan-balance-table th,
+.loan-balance-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+.loan-balance-table th {
+  background: #f8fafc;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.loan-balance-table tr:last-child td {
+  border-bottom: 0;
+}
+.loan-balance-table tr.is-emphasis td {
+  background: #f8fafc;
+  color: var(--color-text);
+  font-weight: 700;
+}
+@media (max-width: 768px) {
+  #root .shell-main .loans-page-heading {
+    padding: 12px;
+    align-items: stretch;
+  }
+  .loan-detail-actionbar {
+    justify-content: flex-start;
+  }
+}

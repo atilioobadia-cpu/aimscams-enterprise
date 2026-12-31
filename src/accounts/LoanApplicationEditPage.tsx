@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet } from '../api/client';
-import { Pencil, Download } from 'lucide-react';
+import { Download, Inbox, Pencil } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { PageTabs } from '../ui/PageTabs';
@@ -20,6 +20,7 @@ import '../client-preview-dialog.css';
 
 type LoanApplicationDetailView = {
   id: string;
+  applicationNumber?: string;
   linkedLoanAccountId?: string | null;
   clientId: string;
   memberName: string;
@@ -413,21 +414,22 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: '16px', textTransform: 'uppercase', overflowWrap: 'anywhere' }}>{data.memberName}</div>
                 <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>
-                  {data.memberNo ? <span style={{ color: 'var(--color-blue, teal)' }}>{data.memberNo}</span> : 'N/A'}
+                  {data.memberNo ? <span style={{ color: 'var(--color-blue-strong)' }}>{data.memberNo}</span> : 'N/A'}
+                  {data.applicationNumber ? <span> &middot; App #{data.applicationNumber}</span> : null}
                 </div>
               </div>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '4px', background: 'var(--color-surface-3)', color: 'var(--color-text)', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{data.status}</span></div>
+              <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Status</div><span className={`loan-status-pill ${data.status.trim().toUpperCase() === 'APPROVED' ? 'is-approved' : data.status.trim().toUpperCase() === 'REJECTED' || data.status.trim().toUpperCase() === 'WITHDRAWN' ? 'is-rejected' : 'is-pending'}`}>{data.status}</span></div>
               <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Product</div><div>{data.productName || 'N/A'}</div></div>
               <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Application Type</div><div>New</div></div>
               <div style={{ textAlign: 'center' }}><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Loan Officer</div><div>{data.loanOfficerName || 'N/A'}</div></div>
             </div>
             <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'flex-end', flexShrink: 0 }}>
-              <button type="button" onClick={() => { if (applicationId) { close(); navigate(`/account/loan-application/edit/${applicationId}`); } }}>
+              <button type="button" className="client-outline-btn" onClick={() => { if (applicationId) { close(); navigate(`/account/loan-application/edit/${applicationId}`); } }}>
                 <Pencil size={14} /> Edit
               </button>
-              <button type="button" onClick={() => void downloadApplicationPdf()}>
+              <button type="button" className="client-outline-btn" onClick={() => void downloadApplicationPdf()}>
                 <Download size={14} /> Download
               </button>
             </div>
@@ -551,7 +553,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <>
                 <h4 style={{ margin: 'var(--space-2) 0' }}>Documents</h4>
                 {listedDocuments.length === 0
-                  ? <p style={{ padding: 'var(--space-2)', color: 'var(--color-text-muted)' }}>No documents uploaded.</p>
+                  ? <div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No documents uploaded.</span></div>
                   : <table>
                       <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                       <tbody>
@@ -584,7 +586,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <table>
                     <thead><tr><th>Member Name</th><th>Member ID</th><th>Guarantor Type</th><th>Account Number</th><th>Account Type</th><th>Account Name</th><th>Percentage</th><th>Blocked Fund (Amount)</th><th>Blocked Fund (Status)</th><th>Member Relationship</th></tr></thead>
                     <tbody>
-                      {guarantors.length === 0 ? <tr><td colSpan={10}>No data available.</td></tr> : guarantors.map((g) => (
+                      {guarantors.length === 0 ? <tr><td colSpan={10}><div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No data available</span></div></td></tr> : guarantors.map((g) => (
                         <tr key={g.id}>
                           <td>{g.memberName || 'N/A'}</td>
                           <td>{g.memberId || 'N/A'}</td>
@@ -606,7 +608,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                   <table>
                     <thead><tr><th>Asset Name</th><th>Type</th><th>Current Valuation (TSh)</th><th>Block Amount (TSh)</th><th>Comment</th><th>Documents</th><th>Actions</th></tr></thead>
                     <tbody>
-                      {collaterals.length === 0 ? <tr><td colSpan={7}>No data available.</td></tr> : collaterals.map((c) => (
+                      {collaterals.length === 0 ? <tr><td colSpan={7}><div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No data available</span></div></td></tr> : collaterals.map((c) => (
                         <tr key={c.id}>
                           <td>{c.assetName || 'N/A'}</td>
                           <td>{c.type || 'N/A'}</td>
@@ -748,7 +750,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <table>
                 <thead><tr><th>Date</th><th>Author</th><th>Note</th></tr></thead>
                 <tbody>
-                  {notes.length === 0 ? <tr><td colSpan={3}>No notes.</td></tr> : notes.map((n) => (
+                  {notes.length === 0 ? <tr><td colSpan={3}><div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No data available</span></div></td></tr> : notes.map((n) => (
                     <tr key={n.id}>
                       <td>{n.createdAt ? formatDateTime(n.createdAt) : 'N/A'}</td>
                       <td>{n.authorName || 'N/A'}</td>
@@ -768,11 +770,11 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
               <table>
                 <thead><tr><th>Date</th><th>Stage</th><th>Decision</th><th>Actor</th><th>Note</th><th>Score</th></tr></thead>
                 <tbody>
-                  {stageHistory.length === 0 ? <tr><td colSpan={6}>No approval history.</td></tr> : stageHistory.map((h) => (
+                  {stageHistory.length === 0 ? <tr><td colSpan={6}><div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No approval history</span></div></td></tr> : stageHistory.map((h) => (
                     <tr key={h.id}>
                       <td>{h.occurredAt ? formatDateTime(h.occurredAt) : 'N/A'}</td>
                       <td>{h.stage || 'N/A'}</td>
-                      <td>{h.decision || 'N/A'}</td>
+                      <td><span className={`loan-status-pill ${String(h.decision ?? '').toLowerCase().includes('approve') ? 'is-approved' : String(h.decision ?? '').toLowerCase().includes('reject') ? 'is-rejected' : 'is-pending'}`}>{h.decision || 'N/A'}</span></td>
                       <td>{h.actorName || 'N/A'}</td>
                       <td>{h.note || 'N/A'}</td>
                       <td>{h.score ?? 'N/A'}</td>
@@ -790,7 +792,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
             <div className="client-detail-table-panel">
               <table>
                 <thead><tr><th>Date</th><th>Score</th><th>Source</th></tr></thead>
-                <tbody><tr><td colSpan={3}>No score history.</td></tr></tbody>
+                <tbody><tr><td colSpan={3}><div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No data available</span></div></td></tr></tbody>
               </table>
             </div>
           </div>
@@ -828,7 +830,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
                 <thead><tr><th>Document type</th><th>File name</th><th>Comments</th><th>Uploaded at</th><th>Actions</th></tr></thead>
                 <tbody>
                   {listedDocuments.length === 0
-                    ? <tr><td colSpan={5}>No documents uploaded.</td></tr>
+                    ? <tr><td colSpan={5}><div className="client-empty-state"><Inbox size={26} aria-hidden="true" /><span>No documents uploaded</span></div></td></tr>
                     : listedDocuments.map((d) => (
                     <tr key={`${d.isStored ? 'stored' : 'profile'}-${d.id}`}>
                       <td>{d.documentType || 'N/A'}</td>
