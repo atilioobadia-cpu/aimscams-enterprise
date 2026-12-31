@@ -12,6 +12,7 @@ import { downloadPdf } from '../ui/downloadPdf';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { FilterBar } from '../ui/FilterBar';
 import { formatDate } from '../ui/format';
+import { notify } from '../ui/notify';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
@@ -319,14 +320,19 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
   }
 
   function downloadReport(format: 'csv' | 'pdf') {
-    const rows = filteredRecords.map((record) => exportColumns.map((column) => rawCellText(record, column)));
-    const fileName = csvFileName(title).replace('.csv', '');
-    if (format === 'pdf') {
-      downloadPdf(fileName, exportColumns, rows);
-    } else {
-      downloadCsv(`${fileName}.csv`, exportColumns, rows);
+    try {
+      const rows = filteredRecords.map((record) => exportColumns.map((column) => rawCellText(record, column)));
+      const fileName = csvFileName(title).replace('.csv', '');
+      if (format === 'pdf') {
+        downloadPdf(fileName, exportColumns, rows);
+      } else {
+        downloadCsv(`${fileName}.csv`, exportColumns, rows);
+      }
+      notify.success({ title: 'Report downloaded', message: `${title} was exported as ${format.toUpperCase()}.` });
+      setShowDownloadMenu(false);
+    } catch (cause) {
+      notify.error({ title: 'Report download failed', message: cause instanceof Error ? cause.message : 'The report could not be exported.' });
     }
-    setShowDownloadMenu(false);
   }
 
   return (

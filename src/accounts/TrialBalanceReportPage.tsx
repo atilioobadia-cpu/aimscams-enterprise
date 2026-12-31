@@ -11,6 +11,7 @@ import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { useRouter } from '../routing/router';
+import { notify } from '../ui/notify';
 import '../accounts/loan-applications.css';
 import './reports.css';
 
@@ -348,14 +349,20 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
       movementText(row.totals.credit, 'Cr'),
       balanceText(row.totals.net),
     ]);
-    if (as !== 'pdf') {
-      downloadCsv(`${fileBase}.csv`, headers, body);
-      setDownloadOpen(false);
-      return;
-    }
-    const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
-    if (!popup) { setDownloadOpen(false); return; }
-    const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    try {
+      if (as !== 'pdf') {
+        downloadCsv(`${fileBase}.csv`, headers, body);
+        setDownloadOpen(false);
+        notify.success({ title: 'Report downloaded', message: `${title} was exported as ${as.toUpperCase()}.` });
+        return;
+      }
+      const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
+      if (!popup) {
+        setDownloadOpen(false);
+        notify.warning({ title: 'Print window blocked', message: 'Allow popups for this site, then try the PDF export again.' });
+        return;
+      }
+      const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     popup.document.write(`<!doctype html><html><head><title>${esc(title)}</title><style>
       ${standalonePrintTypography} body{padding:24px;color:#111} h1{font-size:20px;margin:0 0 8px} p{margin:0 0 16px;color:#444}
       table{width:100%;border-collapse:collapse;font-size:12px} th,td{border:1px solid #d7dce3;padding:8px;text-align:left;vertical-align:top}
@@ -365,10 +372,15 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
       ${rows.map((row) => `<tr class="${row.kind === 'group' ? 'total' : ''}"><td>${esc((row.code ? `[${row.code}] ` : '') + row.label)}</td><td>${esc(row.kind === 'ledger' ? 'Ledger' : row.kind === 'subgroup' ? 'Sub Group' : 'Main Group')}</td><td class="num">${esc(balanceText(row.totals.opening))}</td><td class="num">${esc(movementText(row.totals.debit, 'Dr'))}</td><td class="num">${esc(movementText(row.totals.credit, 'Cr'))}</td><td class="num">${esc(balanceText(row.totals.net))}</td></tr>`).join('')}
       <tr class="total"><td>TOTAL</td><td>Totals</td><td class="num">${esc(balanceText(reportTotals.opening))}</td><td class="num">${esc(movementText(reportTotals.debit, 'Dr'))}</td><td class="num">${esc(movementText(reportTotals.credit, 'Cr'))}</td><td class="num">${esc(balanceText(reportTotals.net))}</td></tr>
     </tbody></table></body></html>`);
-    popup.document.close();
-    popup.focus();
-    popup.print();
-    setDownloadOpen(false);
+      popup.document.close();
+      popup.focus();
+      popup.print();
+      setDownloadOpen(false);
+      notify.success({ title: 'Print view opened', message: `${title} is ready to print or save as PDF.` });
+    } catch (cause) {
+      setDownloadOpen(false);
+      notify.error({ title: 'Report export failed', message: cause instanceof Error ? cause.message : 'The report could not be exported.' });
+    }
   }
 
   return (

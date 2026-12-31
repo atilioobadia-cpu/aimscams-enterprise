@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiGet, apiSend, isApiError } from './api/client';
 import { ActionButton } from './ui/ActionButton';
 import { Save, X } from 'lucide-react';
+import { notify } from './ui/notify';
 
 type ClientDetail = {
   id: string;
@@ -38,10 +39,13 @@ export default function ClientEditDialog({ clientId, onClose, onSaved }: { clien
       profile.phone = phone;
       profile.email = email;
       await apiSend('PUT', `/api/clients/${clientId}/profile`, JSON.stringify(profile));
+      notify.success({ title: 'Client updated', message: `${fullName.trim()} was saved.` });
       onSaved?.();
       onClose();
     } catch (cause) {
-      setError(isApiError(cause) ? cause.message : 'Could not save changes.');
+      const message = isApiError(cause) ? cause.message : 'Could not save changes.';
+      setError(message);
+      notify.error({ title: 'Client update failed', message });
     } finally {
       setSaving(false);
     }

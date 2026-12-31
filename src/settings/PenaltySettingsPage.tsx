@@ -69,8 +69,11 @@ export default function PenaltySettingsPage() {
       });
       setSettings(s);
       await load();
+      notify.success({ title: 'Penalty settings saved', message: 'Penalty posting configuration was updated.' });
     } catch (e) {
-      setError(isApiError(e) ? e.message : 'Could not save.');
+      const message = isApiError(e) ? e.message : 'Could not save.';
+      setError(message);
+      notify.error({ title: 'Penalty settings could not be saved', message });
     } finally { setSaving(false); }
   };
 

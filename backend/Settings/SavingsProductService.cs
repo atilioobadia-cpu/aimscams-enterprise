@@ -80,6 +80,14 @@ public sealed class SavingsProductService(EnterpriseDbContext db, NumberSequence
         existing.GeneralLedgerCode = input.GeneralLedgerCode;
         existing.InterestPayoutAccountName = input.InterestPayoutAccountName;
         existing.InterestPayoutGeneralLedgerCode = input.InterestPayoutGeneralLedgerCode;
+        existing.InterestRatePercent = input.InterestRatePercent;
+        existing.InterestPostingFrequency = NormalizeOptional(input.InterestPostingFrequency) ?? "Monthly";
+        existing.WithholdingTaxRatePercent = input.WithholdingTaxRatePercent;
+        existing.InterestExpenseLedgerId = input.InterestExpenseLedgerId;
+        existing.InterestPayableLedgerId = input.InterestPayableLedgerId;
+        existing.WithholdingTaxLedgerId = input.WithholdingTaxLedgerId;
+        existing.InactiveDays = input.InactiveDays;
+        existing.DormantDays = input.DormantDays;
         existing.AddChargesOnTransfer = input.AddChargesOnTransfer;
         existing.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -140,6 +148,14 @@ public sealed class SavingsProductService(EnterpriseDbContext db, NumberSequence
             GeneralLedgerCode = input.GeneralLedgerCode.Trim(),
             InterestPayoutAccountName = NormalizeOptional(input.InterestPayoutAccountName),
             InterestPayoutGeneralLedgerCode = NormalizeOptional(input.InterestPayoutGeneralLedgerCode),
+            InterestRatePercent = input.InterestRatePercent,
+            InterestPostingFrequency = NormalizeOptional(input.InterestPostingFrequency) ?? "Monthly",
+            WithholdingTaxRatePercent = input.WithholdingTaxRatePercent,
+            InterestExpenseLedgerId = input.InterestExpenseLedgerId,
+            InterestPayableLedgerId = input.InterestPayableLedgerId,
+            WithholdingTaxLedgerId = input.WithholdingTaxLedgerId,
+            InactiveDays = input.InactiveDays,
+            DormantDays = input.DormantDays,
             AddChargesOnTransfer = input.AddChargesOnTransfer,
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow

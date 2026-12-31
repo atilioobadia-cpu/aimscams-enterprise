@@ -11,6 +11,7 @@ import { closeDialogWithMotion } from './ui/dialogMotion';
 import { downloadCsv } from './ui/download';
 import { formatEnum } from './ui/enumLabels';
 import { formatDate as formatSharedDate, formatDateTime as formatSharedDateTime } from './ui/format';
+import { notify } from './ui/notify';
 
 type ClientDetail = {
   id: string;
@@ -684,10 +685,14 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
       });
       const accounts = await apiGet<SavingsAccountView[]>(`/api/access/savings-accounts?clientId=${clientId}`);
       setSavingsAccounts(Array.isArray(accounts) ? accounts : []);
-      setActionMessage(kind === 'share' ? 'Share account created.' : 'Savings account created.');
+      const message = kind === 'share' ? 'Share account created.' : 'Savings account created.';
+      setActionMessage(message);
+      notify.success({ title: kind === 'share' ? 'Share account created' : 'Savings account created', message });
       closeForm();
     } catch (cause) {
-      setFormError(isApiError(cause) ? cause.message : 'Could not create the account.');
+      const message = isApiError(cause) ? cause.message : 'Could not create the account.';
+      setFormError(message);
+      notify.error({ title: 'Account could not be created', message });
     } finally {
       setFormSaving(false);
     }
@@ -709,9 +714,12 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
           : { ...profile, [config.collection]: [...profile[config.collection], { id: crypto.randomUUID(), ...formDraft }] };
       await persistProfile(payload);
       setActionMessage('Saved.');
+      notify.success({ title: 'Client details saved', message: 'The client profile was updated.' });
       closeForm();
     } catch (cause) {
-      setFormError(isApiError(cause) ? cause.message : 'Could not save this record.');
+      const message = isApiError(cause) ? cause.message : 'Could not save this record.';
+      setFormError(message);
+      notify.error({ title: 'Client details could not be saved', message });
     } finally {
       setFormSaving(false);
     }
@@ -733,8 +741,11 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
       const saved = await apiSend<ClientDetail>('POST', `/api/clients/${clientId}/kyc/approve`);
       setClient(saved);
       setActionMessage('KYC approved.');
+      notify.success({ title: 'KYC approved', message: 'The client verification status was updated.' });
     } catch (cause) {
-      setActionMessage(isApiError(cause) ? cause.message : 'Could not approve KYC.');
+      const message = isApiError(cause) ? cause.message : 'Could not approve KYC.';
+      setActionMessage(message);
+      notify.error({ title: 'KYC approval failed', message });
     }
   }
 

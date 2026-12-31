@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { clearCsrfToken } from '../api/csrf';
+import { clearCsrfToken, csrfHeaders } from '../api/csrf';
 import { apiRequest, sessionExpiredEvent } from '../api/client';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
@@ -27,8 +27,12 @@ export type AuthValue = {
   permissions: ReadonlySet<string>;
   can: (permission: string | null | undefined) => boolean;
   refresh: () => Promise<SessionStatus>;
-  signOut: () => Promise<boolean>;
+  signOut: () => Promise<SignOutResult>;
 };
+
+export type SignOutResult =
+  | { ok: true }
+  | { ok: false; message: string };
 
 type SessionResponse = {
   authenticated?: unknown;
@@ -127,13 +131,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      if (!response.ok) return false;
-      clearCsrfToken();
-      setState({ status: 'anonymous', user: null, permissions: new Set() });
-      return true;
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: await csrfHeaders(),
+      });
+      // A request can arrive after the server has already expired or revoked
+      // the cookie. Treat that as an already completed sign-out instead of
+      // leaving the user stuck on a false logout error.
+      if (response.ok || response.status === 401) {
+        clearCsrfToken();
+        setState({ status: 'anonymous', user: null, permissions: new Set() });
+        return { ok: true } as const;
+      }
+      if (response.status === 403) {
+        return { ok: false, message: 'The server blocked sign-out. Reload the page and try again.' } as const;
+      }
+      if (response.status >= 500) {
+        return {
+          ok: false,
+          message: `The server could not end your session (HTTP ${response.status}). Check the API and database, then try again.`,
+        } as const;
+      }
+      return { ok: false, message: `Sign-out failed (HTTP ${response.status}). Try again.` } as const;
     } catch {
-      return false;
+      return {
+        ok: false,
+        message: 'Could not reach the server to end your session. Check your connection and try again.',
+      } as const;
     }
   }, []);
 

@@ -52,6 +52,11 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "savings-transaction-created", savingsValidation, 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        var shareValidation = await ValidateSharePostingAsync(scope, branchId, request, cancellationToken);
+        if (shareValidation is not null)
+            return await FailAsync(scope, "share-transaction-created", shareValidation, 400,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
         // Resolve channel server-side. Never trust a client-supplied value.
         // Priority: validated input channel (workflow-supplied) > cash/bank
         // account mapping > empty (unknown origin).
@@ -135,6 +140,13 @@ public sealed class TransactionPostingService(
             AmountMinorUnits = request.AmountMinorUnits,
             LoanAccountId = request.LoanPosting?.LoanAccountId,
             SavingsAccountId = request.SavingsAccountId,
+            DestinationSavingsAccountId = request.DestinationSavingsAccountId,
+            EnforcedGuarantorId = request.EnforcedGuarantorId,
+            ShareAccountId = request.SharePosting?.ShareAccountId,
+            ShareOperation = request.SharePosting?.Operation.Trim().ToUpperInvariant(),
+            ShareUnits = request.SharePosting?.Units ?? 0,
+            ShareDividendDeclarationId = request.SharePosting?.DividendDeclarationId,
+            ShareDividendPayoutId = request.SharePosting?.DividendPayoutId,
             LoanOperation = request.LoanPosting?.Operation.Trim().ToUpperInvariant(),
             LoanPrincipalMinorUnits = request.LoanPosting?.PrincipalMinorUnits ?? 0,
             LoanInterestMinorUnits = request.LoanPosting?.InterestMinorUnits ?? 0,
@@ -274,7 +286,7 @@ public sealed class TransactionPostingService(
         }
 
         var lines = transaction.ReadLines();
-        var balanceError = ValidateLines(lines);
+        var balanceError = ValidateLines(lines, allowSharedLedger: transaction.DestinationSavingsAccountId.HasValue);
         if (balanceError is not null)
             return await FailAsync(scope, "transaction-approved", balanceError, 400,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
@@ -343,8 +355,10 @@ public sealed class TransactionPostingService(
                 Memo = transaction.Reference
             });
 
-            var balance = await db.LedgerBalances
-                .SingleOrDefaultAsync(item => item.InstitutionId == institutionId && item.LedgerId == line.LedgerId, cancellationToken);
+            var balance = db.LedgerBalances.Local
+                .FirstOrDefault(item => item.InstitutionId == institutionId && item.LedgerId == line.LedgerId)
+                ?? await db.LedgerBalances
+                    .SingleOrDefaultAsync(item => item.InstitutionId == institutionId && item.LedgerId == line.LedgerId, cancellationToken);
             if (balance is null)
             {
                 balance = new LedgerBalance { InstitutionId = institutionId, LedgerId = line.LedgerId };
@@ -358,6 +372,8 @@ public sealed class TransactionPostingService(
         var loanError = await ApplyLoanPostingAsync(scope, transaction, transaction.ValueDate, cancellationToken);
         if (loanError is null)
             loanError = await ApplySavingsPostingAsync(scope, transaction, lines, cancellationToken);
+        if (loanError is null)
+            loanError = await ApplySharePostingAsync(scope, transaction, lines, cancellationToken);
         if (loanError is not null)
         {
             if (dbTransaction is not null)
@@ -396,12 +412,16 @@ public sealed class TransactionPostingService(
             if (reversedStandingInstruction is not null)
                 reversedStandingInstruction.Status = "NeedsReview";
         }
-        if (string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(transaction.Type, "Overpayment Credit to Savings", StringComparison.OrdinalIgnoreCase))
         {
+            var expectedStatus = string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase)
+                ? "RefundPending"
+                : "CreditPending";
             var overpayment = await db.OverpaymentRecords.SingleOrDefaultAsync(
                 item => item.InstitutionId == institutionId && item.ResolutionTransactionId == transaction.Id,
                 cancellationToken);
-            if (overpayment is null || overpayment.Status != "RefundPending")
+            if (overpayment is null || overpayment.Status != expectedStatus)
             {
                 if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
                 db.ChangeTracker.Clear();
@@ -487,16 +507,29 @@ public sealed class TransactionPostingService(
             item.Status == "Active", cancellationToken);
         if (rejectedStandingInstruction is not null)
             rejectedStandingInstruction.Status = "NeedsReview";
-        if (string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(transaction.Type, "Overpayment Refund", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(transaction.Type, "Overpayment Credit to Savings", StringComparison.OrdinalIgnoreCase))
         {
             var overpayment = await db.OverpaymentRecords.SingleOrDefaultAsync(
                 item => item.InstitutionId == institutionId && item.ResolutionTransactionId == transaction.Id,
                 cancellationToken);
-            if (overpayment is not null && overpayment.Status == "RefundPending")
+            if (overpayment is not null && overpayment.Status is "RefundPending" or "CreditPending")
             {
                 overpayment.Status = "Pending";
                 overpayment.Resolution = null;
                 overpayment.ResolutionTransactionId = null;
+            }
+        }
+        if (transaction.ShareDividendDeclarationId is { } rejectedDeclarationId &&
+            string.Equals(transaction.ShareOperation, "DIVIDEND_DECLARATION", StringComparison.OrdinalIgnoreCase))
+        {
+            var declaration = await db.ShareDividendDeclarations.SingleOrDefaultAsync(
+                item => item.Id == rejectedDeclarationId && item.InstitutionId == institutionId,
+                cancellationToken);
+            if (declaration is not null && declaration.Status == "PENDING_APPROVAL")
+            {
+                declaration.Status = "REJECTED";
+                declaration.CheckerUserId = userId;
             }
         }
         db.TransactionApprovals.Add(new TransactionApproval
@@ -1217,85 +1250,431 @@ public sealed class TransactionPostingService(
     {
         var isSavingsDeposit = string.Equals(request.Type, "Savings Deposit", StringComparison.OrdinalIgnoreCase);
         var isSavingsWithdrawal = string.Equals(request.Type, "Savings Withdrawal", StringComparison.OrdinalIgnoreCase);
+        var isOutgoingTransfer = string.Equals(request.Type, "Account Transfer", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(request.Type, "Inter-Branch Transfer Out", StringComparison.OrdinalIgnoreCase);
         if ((isSavingsDeposit || isSavingsWithdrawal) && request.SavingsAccountId is null)
             return "Select a savings account for this transaction.";
-        if (request.SavingsAccountId is not { } savingsId) return null;
-        var account = await db.SavingsAccounts.AsNoTracking()
-            .FirstOrDefaultAsync(a => a.Id == savingsId && a.InstitutionId == scope.InstitutionId, cancellationToken);
-        if (account is null) return "Savings account not found.";
-        if (!string.Equals(account.Status, "Active", StringComparison.OrdinalIgnoreCase))
-            return "Savings account is not active.";
-        var client = await db.Clients.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == account.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
-        if (client is null) return "The member that owns this savings account was not found.";
-        if (!string.Equals(client.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
-            return "The member that owns this savings account is not active.";
-        if (client.BranchId is { } clientBranchId && !scope.Allows(clientBranchId))
-            return "Savings account is outside your branch scope.";
-        if (request.AmountMinorUnits <= 0) return "Savings transaction amount must be positive.";
-        if (isSavingsDeposit || isSavingsWithdrawal)
+        if (request.SavingsAccountId is { } savingsId)
         {
-            var product = await db.SavingsProducts.AsNoTracking()
-                .SingleOrDefaultAsync(item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
-            var control = product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode) ? null :
-                await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
-                    item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode && item.IsActive, cancellationToken);
-            if (control is not null)
+            var account = await db.SavingsAccounts.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == savingsId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (account is null) return "Savings account not found.";
+            if (!string.Equals(account.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                return "Savings account is not active.";
+            if ((isSavingsWithdrawal || isOutgoingTransfer) &&
+                string.Equals(account.DormancyStatus, "DORMANT", StringComparison.OrdinalIgnoreCase))
+                return "This savings account is dormant and must be reactivated before withdrawals.";
+            var client = await db.Clients.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == account.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (client is null) return "The member that owns this savings account was not found.";
+            if (!string.Equals(client.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                return "The member that owns this savings account is not active.";
+            if (client.BranchId is { } clientBranchId && !scope.Allows(clientBranchId))
+                return "Savings account is outside your branch scope.";
+            if (request.AmountMinorUnits <= 0) return "Savings transaction amount must be positive.";
+            if (isSavingsDeposit || isSavingsWithdrawal)
             {
-                var savingsDebit = isSavingsWithdrawal;
-                var cashDebit = isSavingsDeposit;
-                var savingsLines = request.Lines.Where(line =>
-                    string.Equals(line.Component, "Savings", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (!HasComponent(request.Lines, "Savings", request.AmountMinorUnits, savingsDebit) ||
-                    !HasComponent(request.Lines, "Cash", request.AmountMinorUnits, cashDebit) ||
-                    savingsLines.Any(line => line.LedgerId != control.Id))
-                    return "Savings journal components must match the transaction amount and the product control ledger.";
+                var product = await db.SavingsProducts.AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+                if (product is not null)
+                {
+                    if (product.MinimumTransactionAmount > 0)
+                    {
+                        var minMinor = decimal.ToInt64(decimal.Round(product.MinimumTransactionAmount * 100m, 0, MidpointRounding.AwayFromZero));
+                        if (request.AmountMinorUnits < minMinor)
+                            return $"Transaction amount is below the product minimum of {product.MinimumTransactionAmount:N2}.";
+                    }
+                    if (product.MaximumTransactionAmount > 0)
+                    {
+                        var maxMinor = decimal.ToInt64(decimal.Round(product.MaximumTransactionAmount * 100m, 0, MidpointRounding.AwayFromZero));
+                        if (request.AmountMinorUnits > maxMinor)
+                            return $"Transaction amount exceeds the product maximum of {product.MaximumTransactionAmount:N2}.";
+                    }
+                }
+                var control = product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode) ? null :
+                    await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
+                        item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode && item.IsActive, cancellationToken);
+                if (control is not null)
+                {
+                    var savingsDebit = isSavingsWithdrawal;
+                    var cashDebit = isSavingsDeposit;
+                    var savingsLines = request.Lines.Where(line =>
+                        string.Equals(line.Component, "Savings", StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (!HasComponent(request.Lines, "Savings", request.AmountMinorUnits, savingsDebit) ||
+                        !HasComponent(request.Lines, "Cash", request.AmountMinorUnits, cashDebit) ||
+                        savingsLines.Any(line => line.LedgerId != control.Id))
+                        return "Savings journal components must match the transaction amount and the product control ledger.";
+                }
+            }
+            if (request.LoanPosting?.Operation == "REPAYMENT")
+            {
+                var product = await db.SavingsProducts.AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+                var control = product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode) ? null :
+                    await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
+                        item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode && item.IsActive, cancellationToken);
+                if (control is null || !HasComponent(request.Lines, "Savings", request.AmountMinorUnits, true) ||
+                    request.Lines.Any(line => string.Equals(line.Component, "Cash", StringComparison.OrdinalIgnoreCase)) ||
+                    request.Lines.Where(line => string.Equals(line.Component, "Savings", StringComparison.OrdinalIgnoreCase))
+                        .Any(line => line.LedgerId != control.Id))
+                    return "A savings-funded loan repayment must debit the active savings control ledger for the exact repayment amount.";
+            }
+            if (request.SharePosting is { } shareOp)
+            {
+                var op = shareOp.Operation.Trim().ToUpperInvariant();
+                var product = await db.SavingsProducts.AsNoTracking()
+                    .SingleOrDefaultAsync(item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+                var control = product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode) ? null :
+                    await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
+                        item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode && item.IsActive, cancellationToken);
+                var savingsDebit = op == "PURCHASE";
+                if (control is null || !HasComponent(request.Lines, "Savings", request.AmountMinorUnits, savingsDebit) ||
+                    request.Lines.Where(line => string.Equals(line.Component, "Savings", StringComparison.OrdinalIgnoreCase))
+                        .Any(line => line.LedgerId != control.Id))
+                    return "The savings-linked share transaction must post to the active savings product control ledger for the exact amount.";
             }
         }
-        if (request.LoanPosting?.Operation == "REPAYMENT")
+        if (request.DestinationSavingsAccountId is { } destSavingsId)
         {
-            var product = await db.SavingsProducts.AsNoTracking()
-                .SingleOrDefaultAsync(item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
-            var control = product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode) ? null :
+            var dest = await db.SavingsAccounts.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.Id == destSavingsId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (dest is null) return "Destination savings account not found.";
+            if (!string.Equals(dest.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                return "Destination savings account is not active.";
+            var destClient = await db.Clients.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == dest.ClientId && c.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (destClient is null || !string.Equals(destClient.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                return "The member that owns the destination savings account is not active.";
+            var destProduct = await db.SavingsProducts.AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == dest.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+            var destControl = destProduct is null || string.IsNullOrWhiteSpace(destProduct.GeneralLedgerCode) ? null :
                 await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(item =>
-                    item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode && item.IsActive, cancellationToken);
-            if (control is null || !HasComponent(request.Lines, "Savings", request.AmountMinorUnits, true) ||
-                request.Lines.Any(line => string.Equals(line.Component, "Cash", StringComparison.OrdinalIgnoreCase)) ||
-                request.Lines.Where(line => string.Equals(line.Component, "Savings", StringComparison.OrdinalIgnoreCase))
-                    .Any(line => line.LedgerId != control.Id))
-                return "A savings-funded loan repayment must debit the active savings control ledger for the exact repayment amount.";
+                    item.InstitutionId == scope.InstitutionId && item.Code == destProduct.GeneralLedgerCode && item.IsActive, cancellationToken);
+            if (destControl is null ||
+                !request.Lines.Any(line => line.LedgerId == destControl.Id && line.CreditMinorUnits == request.AmountMinorUnits && line.DebitMinorUnits == 0))
+                return "Destination savings transfer must credit the active destination savings control ledger for the exact amount.";
         }
         return null;
+    }
+
+    private async Task<string?> ValidateSharePostingAsync(
+        BranchScope scope, Guid branchId, CreateTransactionRequest request, CancellationToken cancellationToken)
+    {
+        if (request.SharePosting is not { } posting) return null;
+        var op = posting.Operation?.Trim().ToUpperInvariant() ?? "";
+        var now = clock.GetUtcNow();
+        if (op is "PURCHASE" or "REDEMPTION")
+        {
+            if (posting.ShareAccountId is not { } shareAccountId || shareAccountId == Guid.Empty)
+                return "Select a share account for this transaction.";
+            if (posting.Units <= 0)
+                return "Share units must be greater than zero.";
+            var account = await db.ShareAccounts.AsNoTracking().SingleOrDefaultAsync(
+                a => a.Id == shareAccountId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (account is null) return "Share account not found.";
+            if (account.BranchId is { } accountBranch && (!scope.Allows(accountBranch) || accountBranch != branchId))
+                return "The share account is outside your granted branch scope.";
+            if (!string.Equals(account.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                return "Only an active share account can post share transactions.";
+            if (account.ShareProductId is not { } productId)
+                return "Link the share account to an active share product before posting.";
+            var product = await db.ShareProducts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == productId && p.InstitutionId == scope.InstitutionId && p.IsActive, cancellationToken);
+            if (product is null) return "The share product is missing or inactive.";
+
+            long expectedAmount;
+            try { expectedAmount = checked(posting.Units * product.ParValueMinorUnits); }
+            catch (OverflowException) { return "Share transaction amount exceeds the supported range."; }
+            if (request.AmountMinorUnits != expectedAmount)
+                return $"Share transaction amount must equal {posting.Units} x {product.ParValueMinorUnits} ({expectedAmount} minor units).";
+
+            if (op == "PURCHASE")
+            {
+                if (product.MaximumUnits > 0 && account.Units + posting.Units > product.MaximumUnits)
+                    return $"Share purchase would exceed the maximum of {product.MaximumUnits} units.";
+                if (!request.Lines.Any(line => line.LedgerId == product.ShareCapitalLedgerId && line.CreditMinorUnits == expectedAmount && line.DebitMinorUnits == 0))
+                    return "Share purchase must credit the product Share Capital ledger for the exact amount.";
+            }
+            else
+            {
+                if (posting.Units > account.Units)
+                    return "Insufficient share units available to redeem.";
+                if (account.Units - posting.Units < product.MinimumUnits)
+                    return $"Redemption would reduce shares below the minimum of {product.MinimumUnits} units.";
+                if (expectedAmount > account.TotalPaidMinorUnits)
+                    return "Insufficient paid share balance to redeem.";
+                if (product.LockInDays > 0 && now < account.CreatedAt.AddDays(product.LockInDays))
+                    return $"Shares are still within the {product.LockInDays}-day lock-in period.";
+                var coverError = await ShareAccountService.CheckLoanShareCoverAsync(
+                    db, scope.InstitutionId, account.ClientId, account.Id, expectedAmount, cancellationToken);
+                if (coverError is not null) return coverError;
+                if (!request.Lines.Any(line => line.LedgerId == product.ShareCapitalLedgerId && line.DebitMinorUnits == expectedAmount && line.CreditMinorUnits == 0))
+                    return "Share redemption must debit the product Share Capital ledger for the exact amount.";
+            }
+            return null;
+        }
+
+        if (op == "DIVIDEND_DECLARATION")
+        {
+            if (posting.DividendDeclarationId is not { } declarationId)
+                return "A dividend declaration ID is required.";
+            var declaration = await db.ShareDividendDeclarations.AsNoTracking().SingleOrDefaultAsync(
+                d => d.Id == declarationId && d.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (declaration is null || declaration.Status != "PENDING_APPROVAL")
+                return "Dividend declaration not found or not pending approval.";
+            var product = await db.ShareProducts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == declaration.ShareProductId && p.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (product?.RetainedEarningsLedgerId is not { } retainedEarningsId ||
+                product.DividendPayableLedgerId is not { } dividendPayableId)
+                return "Share product is missing Retained Earnings or Dividend Payable ledger mapping.";
+            if (request.AmountMinorUnits != declaration.TotalPayoutMinorUnits)
+                return "Dividend declaration amount does not match the calculated total payout.";
+            if (!request.Lines.Any(line => line.LedgerId == retainedEarningsId && line.DebitMinorUnits == declaration.TotalPayoutMinorUnits && line.CreditMinorUnits == 0) ||
+                !request.Lines.Any(line => line.LedgerId == dividendPayableId && line.CreditMinorUnits == declaration.TotalPayoutMinorUnits && line.DebitMinorUnits == 0))
+                return "Dividend declaration must debit Retained Earnings and credit Dividend Payable for the exact total.";
+            return null;
+        }
+
+        if (op == "DIVIDEND_PAYOUT")
+        {
+            if (posting.DividendDeclarationId is not { } declarationId || posting.DividendPayoutId is not { } payoutId)
+                return "Dividend declaration and payout IDs are required.";
+            var declaration = await db.ShareDividendDeclarations.AsNoTracking().SingleOrDefaultAsync(
+                d => d.Id == declarationId && d.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (declaration is null || declaration.Status != "APPROVED")
+                return "Dividend declaration must be approved before payouts.";
+            var payout = await db.ShareDividendPayouts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == payoutId && p.DeclarationId == declarationId && p.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (payout is null || payout.Status != "PENDING")
+                return "Dividend payout not found or already paid.";
+            var product = await db.ShareProducts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == declaration.ShareProductId && p.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (product?.DividendPayableLedgerId is not { } dividendPayableId)
+                return "Share product is missing its Dividend Payable ledger mapping.";
+            if (request.AmountMinorUnits != payout.AmountMinorUnits)
+                return "Dividend payout amount does not match the approved payout line.";
+            if (!request.Lines.Any(line => line.LedgerId == dividendPayableId && line.DebitMinorUnits == payout.AmountMinorUnits && line.CreditMinorUnits == 0))
+                return "Dividend payout must debit Dividend Payable for the exact payout amount.";
+            return null;
+        }
+
+        return $"Unsupported share operation '{posting.Operation}'.";
+    }
+
+    private async Task<string?> ApplySharePostingAsync(
+        BranchScope scope, FinancialTransaction transaction, IReadOnlyList<PostingLineInput> lines,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(transaction.ShareOperation)) return null;
+        var op = transaction.ShareOperation.Trim().ToUpperInvariant();
+        var now = clock.GetUtcNow();
+        _ = lines;
+
+        if (op is "PURCHASE" or "REDEMPTION")
+        {
+            if (transaction.ShareAccountId is not { } shareAccountId)
+                return "Share account is missing from this transaction.";
+            var account = await db.ShareAccounts.SingleOrDefaultAsync(
+                a => a.Id == shareAccountId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (account is null) return "Share account is no longer available.";
+            if (!string.Equals(account.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                return "Share account is no longer active.";
+            if (account.ShareProductId is not { } productId)
+                return "Share account is no longer linked to a share product.";
+            var product = await db.ShareProducts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == productId && p.InstitutionId == scope.InstitutionId && p.IsActive, cancellationToken);
+            if (product is null) return "The linked share product is no longer active.";
+
+            if (op == "PURCHASE")
+            {
+                if (product.MaximumUnits > 0 && account.Units + transaction.ShareUnits > product.MaximumUnits)
+                    return $"Share purchase would exceed the maximum of {product.MaximumUnits} units.";
+                account.Units = checked(account.Units + transaction.ShareUnits);
+                account.TotalPaidMinorUnits = checked(account.TotalPaidMinorUnits + transaction.AmountMinorUnits);
+            }
+            else
+            {
+                if (transaction.ShareUnits > account.Units || transaction.AmountMinorUnits > account.TotalPaidMinorUnits)
+                    return "Insufficient share units or balance to complete redemption.";
+                if (account.Units - transaction.ShareUnits < product.MinimumUnits)
+                    return $"Redemption would reduce shares below the minimum of {product.MinimumUnits} units.";
+                var coverError = await ShareAccountService.CheckLoanShareCoverAsync(
+                    db, scope.InstitutionId, account.ClientId, account.Id, transaction.AmountMinorUnits, cancellationToken);
+                if (coverError is not null) return coverError;
+                account.Units -= transaction.ShareUnits;
+                account.TotalPaidMinorUnits -= transaction.AmountMinorUnits;
+            }
+            account.UpdatedAt = now;
+            db.ShareTransactions.Add(new ShareTransaction
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = scope.InstitutionId,
+                ShareAccountId = account.Id,
+                Type = op,
+                Units = transaction.ShareUnits,
+                AmountMinorUnits = transaction.AmountMinorUnits,
+                Reference = transaction.SourceReference,
+                FinancialTransactionId = transaction.Id,
+                Status = "POSTED",
+                ActorUserId = scope.UserId,
+                ValueDate = transaction.ValueDate,
+                CreatedAt = now
+            });
+            db.AuditEvents.Add(AuditEvent.Record(
+                scope.InstitutionId, scope.UserId, op == "PURCHASE" ? "share-purchase-posted" : "share-redemption-posted",
+                "success", "share-service", now, "ShareAccount", account.Id.ToString(), transaction.SourceReference));
+            return null;
+        }
+
+        if (op == "DIVIDEND_DECLARATION")
+        {
+            if (transaction.ShareDividendDeclarationId is not { } declarationId)
+                return "Dividend declaration is missing from this transaction.";
+            var declaration = await db.ShareDividendDeclarations.SingleOrDefaultAsync(
+                d => d.Id == declarationId && d.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (declaration is null || declaration.Status != "PENDING_APPROVAL")
+                return "Dividend declaration is no longer pending approval.";
+            declaration.Status = "APPROVED";
+            declaration.CheckerUserId = scope.UserId;
+            declaration.ApprovedAt = now;
+            db.AuditEvents.Add(AuditEvent.Record(
+                scope.InstitutionId, scope.UserId, "share-dividend-approved", "success", "share-service", now,
+                "ShareDividendDeclaration", declaration.Id.ToString(), transaction.SourceReference));
+            return null;
+        }
+
+        if (op == "DIVIDEND_PAYOUT")
+        {
+            if (transaction.ShareDividendDeclarationId is not { } declarationId ||
+                transaction.ShareDividendPayoutId is not { } payoutId)
+                return "Dividend declaration or payout is missing from this transaction.";
+            var declaration = await db.ShareDividendDeclarations.SingleOrDefaultAsync(
+                d => d.Id == declarationId && d.InstitutionId == scope.InstitutionId, cancellationToken);
+            var payout = await db.ShareDividendPayouts.SingleOrDefaultAsync(
+                p => p.Id == payoutId && p.DeclarationId == declarationId && p.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (declaration is null || payout is null || declaration.Status != "APPROVED" || payout.Status != "PENDING")
+                return "Dividend payout is no longer eligible to post.";
+            payout.Status = "PAID";
+            payout.PayoutTransactionId = transaction.Id;
+            payout.PaidAt = now;
+            db.ShareTransactions.Add(new ShareTransaction
+            {
+                Id = Guid.NewGuid(),
+                InstitutionId = scope.InstitutionId,
+                ShareAccountId = payout.ShareAccountId,
+                Type = "DIVIDEND",
+                Units = 0,
+                AmountMinorUnits = payout.AmountMinorUnits,
+                Reference = transaction.SourceReference,
+                FinancialTransactionId = transaction.Id,
+                Status = "POSTED",
+                ActorUserId = scope.UserId,
+                ValueDate = transaction.ValueDate,
+                CreatedAt = now
+            });
+            var hasUnpaid = await db.ShareDividendPayouts.AnyAsync(
+                p => p.InstitutionId == scope.InstitutionId && p.DeclarationId == declarationId && p.Id != payoutId && p.Status == "PENDING",
+                cancellationToken);
+            if (!hasUnpaid)
+            {
+                declaration.Status = "PAID";
+                declaration.PaidAt = now;
+            }
+            db.AuditEvents.Add(AuditEvent.Record(
+                scope.InstitutionId, scope.UserId, "share-dividend-paid", "success", "share-service", now,
+                "ShareDividendPayout", payout.Id.ToString(), transaction.SourceReference));
+            return null;
+        }
+
+        return $"Unsupported share operation '{transaction.ShareOperation}'.";
     }
 
     private async Task<string?> ApplySavingsPostingAsync(
         BranchScope scope, FinancialTransaction transaction, IReadOnlyList<PostingLineInput> lines,
         CancellationToken cancellationToken)
     {
-        if (transaction.SavingsAccountId is not { } savingsId) return null;
-        var account = await db.SavingsAccounts.SingleOrDefaultAsync(
-            item => item.Id == savingsId && item.InstitutionId == scope.InstitutionId, cancellationToken);
-        if (account is null) return "Savings account is no longer available.";
-        if (!string.Equals(account.Status, "Active", StringComparison.OrdinalIgnoreCase))
-            return "Savings account is not active.";
-        var product = await db.SavingsProducts.AsNoTracking().SingleOrDefaultAsync(
-            item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
-        if (product is null) return "The savings product for this account is no longer available.";
-        if (string.IsNullOrWhiteSpace(product.GeneralLedgerCode))
-            return "The savings product has no approved general ledger code, so the subsidiary balance cannot be updated.";
-        var ledger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(
-            item => item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode, cancellationToken);
-        if (ledger is null) return "The savings product ledger is not in the approved chart of accounts.";
-        var controlLines = lines.Where(line => line.LedgerId == ledger.Id).ToList();
-        if (controlLines.Count == 0)
-            return "The transaction does not post to the savings control ledger configured on the product.";
-        var delta = checked(controlLines.Sum(line => line.CreditMinorUnits) -
-            controlLines.Sum(line => line.DebitMinorUnits));
-        var updated = checked(account.BalanceMinorUnits + delta);
-        if (updated < 0) return "The withdrawal exceeds the available savings balance.";
-        if (updated < account.BlockedAmountMinorUnits)
-            return "The withdrawal exceeds the unblocked savings balance; part of this balance is held for loan guarantees.";
-        account.BalanceMinorUnits = updated;
+        if (transaction.SavingsAccountId is { } savingsId)
+        {
+            var account = await db.SavingsAccounts.SingleOrDefaultAsync(
+                item => item.Id == savingsId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (account is null) return "Savings account is no longer available.";
+            if (!string.Equals(account.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                return "Savings account is not active.";
+            var product = await db.SavingsProducts.AsNoTracking().SingleOrDefaultAsync(
+                item => item.Id == account.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (product is null) return "The savings product for this account is no longer available.";
+            if (string.IsNullOrWhiteSpace(product.GeneralLedgerCode))
+                return "The savings product has no approved general ledger code, so the subsidiary balance cannot be updated.";
+            var ledger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(
+                item => item.InstitutionId == scope.InstitutionId && item.Code == product.GeneralLedgerCode, cancellationToken);
+            if (ledger is null) return "The savings product ledger is not in the approved chart of accounts.";
+            var controlLines = transaction.DestinationSavingsAccountId.HasValue
+                ? lines.Where(line => line.LedgerId == ledger.Id && line.DebitMinorUnits > 0).ToList()
+                : lines.Where(line => line.LedgerId == ledger.Id).ToList();
+            if (controlLines.Count == 0)
+                return "The transaction does not post to the savings control ledger configured on the product.";
+            var delta = checked(controlLines.Sum(line => line.CreditMinorUnits) -
+                controlLines.Sum(line => line.DebitMinorUnits));
+            var updated = checked(account.BalanceMinorUnits + delta);
+            if (updated < 0) return "The withdrawal exceeds the available savings balance.";
+            if (delta < 0 && !transaction.EnforcedGuarantorId.HasValue)
+            {
+                if (updated < account.BlockedAmountMinorUnits)
+                    return "The withdrawal exceeds the unblocked savings balance; part of this balance is held for loan guarantees.";
+                if (string.Equals(account.DormancyStatus, "DORMANT", StringComparison.OrdinalIgnoreCase))
+                    return "This savings account is dormant and must be reactivated before withdrawals.";
+                if (product.MinimumBalance > 0)
+                {
+                    var minBalanceMinor = decimal.ToInt64(decimal.Round(product.MinimumBalance * 100m, 0, MidpointRounding.AwayFromZero));
+                    if (updated < minBalanceMinor)
+                        return $"The withdrawal would reduce the balance below the product minimum of {product.MinimumBalance:N2}.";
+                }
+            }
+            if (transaction.EnforcedGuarantorId is { } guarantorId)
+            {
+                var swept = Math.Max(0, -delta);
+                var guarantor = await db.LoanGuarantors.SingleOrDefaultAsync(
+                    g => g.Id == guarantorId && g.InstitutionId == scope.InstitutionId, cancellationToken);
+                if (guarantor is null || guarantor.Status != "ACTIVE")
+                    return "The guarantor hold is no longer active.";
+                account.BlockedAmountMinorUnits = Math.Max(0, account.BlockedAmountMinorUnits - swept);
+                guarantor.EnforcedAmountMinorUnits = checked(guarantor.EnforcedAmountMinorUnits + swept);
+                if (guarantor.EnforcedAmountMinorUnits >= guarantor.GuaranteedAmountMinorUnits)
+                {
+                    guarantor.Status = "ENFORCED";
+                    guarantor.ReleasedAt = clock.GetUtcNow();
+                }
+                db.AuditEvents.Add(AuditEvent.Record(
+                    scope.InstitutionId, scope.UserId, "guarantor-enforced", "success", "guarantor-service",
+                    clock.GetUtcNow(), "LoanGuarantor", guarantor.Id.ToString(), $"Swept {swept} minor units"));
+            }
+            account.BalanceMinorUnits = updated;
+            account.LastActivityDate = transaction.ValueDate;
+            if (string.Equals(account.DormancyStatus, "INACTIVE", StringComparison.OrdinalIgnoreCase))
+                account.DormancyStatus = "ACTIVE";
+        }
+        if (transaction.DestinationSavingsAccountId is { } destId)
+        {
+            var dest = await db.SavingsAccounts.SingleOrDefaultAsync(
+                item => item.Id == destId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (dest is null) return "Destination savings account is no longer available.";
+            if (!string.Equals(dest.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                return "Destination savings account is not active.";
+            var destProduct = await db.SavingsProducts.AsNoTracking().SingleOrDefaultAsync(
+                item => item.Id == dest.ProductId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (destProduct is null || string.IsNullOrWhiteSpace(destProduct.GeneralLedgerCode))
+                return "Destination savings product is missing its approved general ledger code.";
+            var destLedger = await db.CoaLedgers.AsNoTracking().SingleOrDefaultAsync(
+                item => item.InstitutionId == scope.InstitutionId && item.Code == destProduct.GeneralLedgerCode, cancellationToken);
+            if (destLedger is null) return "Destination savings product ledger is not in the approved chart of accounts.";
+            var creditLine = lines.FirstOrDefault(line => line.LedgerId == destLedger.Id && line.CreditMinorUnits > 0);
+            if (creditLine is null)
+                return "The transaction does not credit the destination savings control ledger.";
+            dest.BalanceMinorUnits = checked(dest.BalanceMinorUnits + creditLine.CreditMinorUnits);
+            dest.LastActivityDate = transaction.ValueDate;
+            if (string.Equals(dest.DormancyStatus, "INACTIVE", StringComparison.OrdinalIgnoreCase))
+                dest.DormancyStatus = "ACTIVE";
+        }
         return null;
     }
 
@@ -1820,10 +2199,21 @@ public sealed class TransactionPostingService(
             loan.Status = "ACTIVE";
             try
             {
-                var trancheSchedule = LoanScheduleCalculator.BuildSchedule(loan, valueDate, principal);
-                var offset = existingSchedule.Select(item => item.Sequence).DefaultIfEmpty(0).Max();
-                foreach (var installment in trancheSchedule) installment.Sequence += offset;
-                db.LoanScheduleInstallments.AddRange(trancheSchedule);
+                var (holidays, closedWeekdays) = await LoadCalendarExclusionsAsync(scope.InstitutionId, loan.BranchId, cancellationToken);
+                if (existingSchedule.Count > 0)
+                {
+                    var (preserved, consolidatedFuture) = LoanScheduleCalculator.BuildConsolidatedTrancheSchedule(
+                        loan, existingSchedule, valueDate, principal, holidays, closedWeekdays);
+                    var toRemove = existingSchedule.Where(item => !preserved.Any(p => p.Id == item.Id)).ToList();
+                    if (toRemove.Count > 0)
+                        db.LoanScheduleInstallments.RemoveRange(toRemove);
+                    db.LoanScheduleInstallments.AddRange(consolidatedFuture);
+                }
+                else
+                {
+                    var trancheSchedule = LoanScheduleCalculator.BuildSchedule(loan, valueDate, principal, holidays, closedWeekdays);
+                    db.LoanScheduleInstallments.AddRange(trancheSchedule);
+                }
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) { return exception.Message; }
             if (tranche is null)
@@ -1905,6 +2295,8 @@ public sealed class TransactionPostingService(
             {
                 loan.Status = "CLOSED";
                 loan.OverdueDays = 0;
+                await GuarantorExposureService.ReleaseActiveGuarantorsInternalAsync(
+                    db, scope.InstitutionId, loan.Id, scope.UserId, "Loan closed on settlement", clock.GetUtcNow(), cancellationToken);
             }
             else
             {
@@ -1994,6 +2386,8 @@ public sealed class TransactionPostingService(
             loan.Balance = 0m;
             loan.Status = "CLOSED";
             loan.OverdueDays = 0;
+            await GuarantorExposureService.ReleaseActiveGuarantorsInternalAsync(
+                db, scope.InstitutionId, loan.Id, scope.UserId, "Loan closed on early settlement", clock.GetUtcNow(), cancellationToken);
             // mark all schedules as fully paid
             var allSchedules = await db.LoanScheduleInstallments
                 .Where(item => item.InstitutionId == scope.InstitutionId && item.LoanAccountId == loan.Id)
@@ -2063,6 +2457,8 @@ public sealed class TransactionPostingService(
             {
                 loan.Status = "CLOSED";
                 loan.OverdueDays = 0;
+                await GuarantorExposureService.ReleaseActiveGuarantorsInternalAsync(
+                    db, scope.InstitutionId, loan.Id, scope.UserId, "Loan closed on settlement", clock.GetUtcNow(), cancellationToken);
             }
             else
             {
@@ -2287,6 +2683,9 @@ public sealed class TransactionPostingService(
         var loan = request.LoanPosting is { } posting
             ? $"{posting.LoanAccountId}:{posting.Operation}:{posting.PrincipalMinorUnits}:{posting.InterestMinorUnits}:{posting.ChargesMinorUnits}:{posting.PenaltiesMinorUnits}:{posting.ManagementFeeMinorUnits}"
             : "";
+        var share = request.SharePosting is { } sp
+            ? $"{sp.ShareAccountId}:{sp.Operation}:{sp.Units}:{sp.DividendDeclarationId}:{sp.DividendPayoutId}"
+            : "";
         return Fingerprint(
             request.Type.Trim(),
             request.Category.Trim(),
@@ -2298,7 +2697,7 @@ public sealed class TransactionPostingService(
             request.Narration.Trim(),
             request.ValueDate,
             request.SourceReference.Trim(),
-            $"{loan}:{request.LoanPosting?.RecoveryNoticeId?.ToString() ?? ""}",
+            $"{loan}:{request.LoanPosting?.RecoveryNoticeId?.ToString() ?? ""}:{share}",
             lines);
     }
 
@@ -2368,7 +2767,7 @@ public sealed class TransactionPostingService(
                 "Loan Interest Restore" or "Loan Write Off" or "Loan Recovery";
         if (isLoanType != (request.LoanPosting is not null))
             return isLoanType ? "Link the loan account and its component allocations before submitting." : "Loan allocation details are only valid for loan transactions.";
-        return ValidateLines(request.Lines);
+        return ValidateLines(request.Lines, allowSharedLedger: request.DestinationSavingsAccountId.HasValue);
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception)
@@ -2380,7 +2779,7 @@ public sealed class TransactionPostingService(
         return false;
     }
 
-    private static string? ValidateLines(IReadOnlyList<PostingLineInput> lines)
+    private static string? ValidateLines(IReadOnlyList<PostingLineInput> lines, bool allowSharedLedger = false)
     {
         if (lines.Count < 2) return "A balanced journal needs at least two posting lines.";
         if (lines.Any(line => line.LedgerId == Guid.Empty)) return "Every posting line needs an approved ledger.";
@@ -2391,11 +2790,39 @@ public sealed class TransactionPostingService(
         if (lines.Any(line => line.DebitMinorUnits == 0 && line.CreditMinorUnits == 0))
             return "Every posting line must carry an amount.";
         var distinctLedgers = lines.Select(line => line.LedgerId).Distinct().Count();
-        if (distinctLedgers != lines.Count) return "A ledger cannot appear more than once in a journal.";
+        if (!allowSharedLedger && distinctLedgers != lines.Count) return "A ledger cannot appear more than once in a journal.";
         var debit = lines.Sum(line => line.DebitMinorUnits);
         var credit = lines.Sum(line => line.CreditMinorUnits);
         if (debit == 0 || credit == 0) return "A journal needs both a debit and a credit.";
         return debit == credit ? null : "Debit and credit totals must balance.";
+    }
+
+    private async Task<(IReadOnlySet<DateOnly> Holidays, IReadOnlySet<DayOfWeek> ClosedWeekdays)> LoadCalendarExclusionsAsync(
+        Guid institutionId, Guid? branchId, CancellationToken cancellationToken)
+    {
+        var holidays = (await db.Holidays.AsNoTracking()
+            .Where(h => h.InstitutionId == institutionId && (h.BranchId == null || h.BranchId == branchId))
+            .Select(h => h.HolidayDate)
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        if (branchId is { } bid)
+        {
+            var specialClosed = await db.BranchSpecialDates.AsNoTracking()
+                .Where(d => d.BranchId == bid && d.IsClosed)
+                .Select(d => d.Date)
+                .ToListAsync(cancellationToken);
+            foreach (var date in specialClosed) holidays.Add(date);
+
+            var closedDays = (await db.BranchScheduleDays.AsNoTracking()
+                .Where(d => d.BranchId == bid && !d.IsOpen)
+                .Select(d => d.Day)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+            return (holidays, closedDays);
+        }
+
+        return (holidays, new HashSet<DayOfWeek>());
     }
 
     private async Task<(IReadOnlyList<LoanScheduleInstallment> Schedule, string? Error)> RepairMissingScheduleAsync(
@@ -2421,7 +2848,8 @@ public sealed class TransactionPostingService(
         var startDate = disbursementDate ?? DateOnly.FromDateTime(loan.CreatedAt.UtcDateTime);
         try
         {
-            var schedule = LoanScheduleCalculator.BuildSchedule(loan, startDate, loan.DisbursedPrincipalMinorUnits).ToList();
+            var (holidays, closedWeekdays) = await LoadCalendarExclusionsAsync(institutionId, loan.BranchId, cancellationToken);
+            var schedule = LoanScheduleCalculator.BuildSchedule(loan, startDate, loan.DisbursedPrincipalMinorUnits, holidays, closedWeekdays).ToList();
             foreach (var installment in schedule)
             {
                 installment.Id = installment.Id == Guid.Empty ? Guid.NewGuid() : installment.Id;

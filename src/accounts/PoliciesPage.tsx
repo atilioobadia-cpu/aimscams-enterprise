@@ -29,6 +29,7 @@ import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, LoadingState } from '../ui/States';
 import { DetailSections } from '../ui/DetailSections';
+import { notify } from '../ui/notify';
 import '../client-preview-dialog.css';
 import '../clients-preview.css';
 import './policies.css';
@@ -278,8 +279,13 @@ function PolicyDialog({ policy, onClose, onSaved }: { policy: MembershipPolicy |
         allowWithdraw, autoActiveUponDeposit: autoActive, enableMemberVerification: verificationRequired, verificationType: verificationRequired ? verificationType.trim() : null, configuration,
       };
       await apiSend(policy ? 'PUT' : 'POST', policy ? `/api/settings/membership-policies/${policy.id}` : '/api/settings/membership-policies', body);
+      notify.success({ title: policy ? 'Membership policy updated' : 'Membership policy created', message: `${name.trim()} was saved.` });
       onSaved(); onClose();
-    } catch (failure) { setError(isApiError(failure) ? failure.message : 'Could not save the membership policy.'); }
+    } catch (failure) {
+      const message = isApiError(failure) ? failure.message : 'Could not save the membership policy.';
+      setError(message);
+      notify.error({ title: 'Membership policy could not be saved', message });
+    }
     finally { setSaving(false); }
   }
 
@@ -507,8 +513,13 @@ function CreditPolicyDialog({ policy, onClose, onSaved }: { policy: CreditPolicy
     setSaving(true);
     try {
       await apiSend(policy ? 'PUT' : 'POST', policy ? `/api/settings/credit-product-policies/${policy.id}` : '/api/settings/credit-product-policies', { code: code.trim(), name: name.trim(), description: description.trim() || null, status, content: parsed });
+      notify.success({ title: policy ? 'Credit policy updated' : 'Credit policy created', message: `${name.trim()} was saved.` });
       onSaved(); onClose();
-    } catch (failure) { setError(isApiError(failure) ? failure.message : 'Could not save the credit product policy.'); }
+    } catch (failure) {
+      const message = isApiError(failure) ? failure.message : 'Could not save the credit product policy.';
+      setError(message);
+      notify.error({ title: 'Credit policy could not be saved', message });
+    }
     finally { setSaving(false); }
   }
 
@@ -642,9 +653,12 @@ function HolidayDialog({ branches, onClose, onSaved }: { branches: Branch[]; onC
           name: name.trim(), holidayDate, branchId: branchId || null, isRecurring,
         })),
       });
+      notify.success({ title: 'Holidays saved', message: `${rows.length} holiday record${rows.length === 1 ? '' : 's'} were saved.` });
       onSaved(); onClose();
     } catch (failure) {
-      setError(isApiError(failure) ? failure.message : 'Could not save these holidays.');
+      const message = isApiError(failure) ? failure.message : 'Could not save these holidays.';
+      setError(message);
+      notify.error({ title: 'Holidays could not be saved', message });
     } finally {
       setSaving(false);
     }
@@ -711,9 +725,12 @@ export default function PoliciesPage() {
       const enriched = result.enriched.length;
       const unchanged = result.alreadyConfigured.length;
       setReferenceImportMessage('Reference policy drafts: ' + created + ' added, ' + enriched + ' completed, ' + unchanged + ' already present.');
+      notify.success({ title: 'Policy drafts imported', message: `${created} added, ${enriched} completed, ${unchanged} already present.` });
       onSaved();
     } catch (failure) {
-      setReferenceImportMessage(isApiError(failure) ? failure.message : 'Could not import the reference policy drafts.');
+      const message = isApiError(failure) ? failure.message : 'Could not import the reference policy drafts.';
+      setReferenceImportMessage(message);
+      notify.error({ title: 'Policy drafts could not be imported', message });
     } finally {
       setImportingReferenceDrafts(false);
     }

@@ -1,89 +1,89 @@
-/* Staff sign-in — shared dark tokens, compact Material controls. */
+/* Staff sign-in — Frappe's compact card structure with AIMSCAMS tokens. */
 
 .access-page {
-  height: 100dvh;
+  min-height: 100dvh;
   overflow-y: auto;
-  background-color: var(--color-app-bg);
-  background-image:
-    linear-gradient(to right, var(--color-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--color-grid-line) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background: var(--color-app-bg);
   color: var(--color-text);
   font-family: var(--font-family);
   font-size: var(--font-size-base);
 }
 
 .access-main {
-  min-height: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--space-6) var(--space-4);
+  padding: 40px var(--space-4);
 }
 
 .access-shell {
   position: relative;
-  width: min(100%, 420px);
-}
-
-.access-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 190px;
-  padding: var(--space-6) var(--space-4) 0;
-  border-radius: var(--radius);
-  background: var(--color-appbar);
-  color: var(--color-ink-on-blue);
-  text-align: center;
+  width: min(100%, 400px);
 }
 
 .access-brand {
   display: inline-flex;
   align-items: center;
+  min-height: 32px;
   text-decoration: none;
 }
 
 .access-logo {
-  height: 2rem;
-  width: auto;
-}
-
-.access-logo--large {
-  width: 27rem;
-  height: 27rem;
-  background-color: var(--color-blue);
-  -webkit-mask: url('./assets/mfsl_logo.png') center / contain no-repeat;
-  mask: url('./assets/mfsl_logo.png') center / contain no-repeat;
-}
-
-.access-banner h1 {
-  margin: var(--space-4) 0 0;
-  font-size: var(--font-size-base);
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 24px;
+  display: block;
+  width: 150px;
+  height: 32px;
+  background-color: var(--color-blue-strong);
+  -webkit-mask: url('./assets/mfsl_logo_systm.png') center / contain no-repeat;
+  mask: url('./assets/mfsl_logo_systm.png') center / contain no-repeat;
 }
 
 .access-card {
-  position: relative;
-  width: min(100%, 380px);
-  margin: -40px auto 0;
-  padding: var(--space-4);
+  width: 100%;
+  padding: var(--space-6);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--shadow-subtle);
   text-align: left;
 }
 
-.access-field {
-  position: relative;
+.access-card-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  text-align: center;
 }
 
-.access-field + .access-field {
-  margin-top: var(--space-3);
+.access-card-head h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+}
+
+.access-card form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.access-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.access-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.35;
 }
 
 .access-field svg {
@@ -101,18 +101,34 @@
   height: var(--control-height);
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--control-radius);
   background: var(--color-input);
   color: var(--color-text);
   opacity: 1;
   font: inherit;
   font-size: var(--font-size-base);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.access-field input:focus-visible {
+  border-color: var(--color-focus);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 20%, transparent);
 }
 
 .access-field input[readonly] {
   background: var(--color-surface-3);
   cursor: text;
 }
+
+.access-field input:disabled {
+  border-color: var(--color-border);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 .access-field input::placeholder {
   color: var(--color-text-dim);
   opacity: 1;
@@ -147,54 +163,133 @@
 }
 
 .access-recovery {
-  margin: var(--space-3) 0 0;
-  text-align: right;
-  color: var(--color-text);
-  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
-.access-card button,
+.access-card form > button,
 .access-dashboard-link {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: var(--control-height);
-  margin-top: var(--space-3);
+  margin: 0;
   padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--color-blue);
-  color: var(--color-ink-on-blue);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
   font: inherit;
   font-size: var(--font-size-small);
-  font-weight: 700;
+  font-weight: var(--font-weight-semibold);
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
-.access-card button:hover:not(:disabled),
+.access-card form > button[type="submit"],
+.access-dashboard-link {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: var(--color-ink-on-blue);
+}
+
+.access-card form > button[type="submit"]:hover:not(:disabled),
 .access-dashboard-link:hover {
   background: var(--color-blue-strong);
+  border-color: var(--color-blue-strong);
 }
 
-.access-card button:disabled {
-  opacity: 0.7;
+.access-card form > button[type="button"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-blue-strong);
+}
+
+.access-card form > button[type="button"]:hover:not(:disabled) {
+  border-color: var(--color-blue);
+  background: var(--color-hover);
+}
+
+.access-card form > button:disabled {
+  opacity: 0.58;
   cursor: not-allowed;
 }
 
-.access-dashboard-link:focus-visible {
+.access-card form > button:focus-visible,
+.access-dashboard-link:focus-visible,
+.access-link:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
+.access-link {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-blue-strong);
+  font: inherit;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.access-card .access-recovery .access-link {
+  display: inline-flex;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-blue-strong);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.access-link:hover:not(:disabled) {
+  color: var(--color-blue);
+  text-decoration: underline;
+}
+
+.access-card .access-recovery .access-link:hover:not(:disabled) {
+  background: transparent;
+}
+
+.access-card .access-recovery .access-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
 .access-error {
-  margin: var(--space-3) 0 0;
+  margin: 0;
   padding: var(--space-2) var(--space-3);
   border-left: 3px solid var(--color-danger);
   background: var(--color-surface-2);
   color: var(--color-danger);
   font-size: var(--font-size-small);
+}
+
+.access-info,
+.access-countdown {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+}
+
+.access-info {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-success);
+  background: var(--color-surface-2);
 }
 
 .access-notice {
@@ -289,4 +384,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .otp-spinner { animation-duration: 1.5s; }
+  .access-field input,
+  .access-card form > button,
+  .access-link { transition-duration: 1ms; }
+}
+
+@media (max-height: 620px) {
+  .access-main { justify-content: flex-start; padding-top: var(--space-6); }
 }

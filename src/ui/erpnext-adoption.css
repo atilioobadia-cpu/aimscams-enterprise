@@ -1331,6 +1331,10 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
   text-transform: uppercase !important;
 }
 
+#root .shell-sidebar-account .shell-profile-initials::before {
+  content: attr(data-initials);
+}
+
 
 /* Compact ERPNext-style filter fields with labels carried by the controls. */
 #root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
@@ -1412,7 +1416,7 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
 #root .shell-main :is(.ui-filter-bar, .accounts-compact-filters, .accounts-list-filters,
   .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar,
   .report-filters, .active-campaign-filters) input::placeholder {
-  color: #999 !important;
+  color: #5c5c5c !important;
   opacity: 1 !important;
 }
 
@@ -1429,7 +1433,15 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
 #root .shell-main :is(.accounts-filter-date, .report-filter-field-block) > span:first-child { display: none !important; }
 
 
-#root .shell-main .ui-popup-select-placeholder { color: #999 !important; }
+#root .shell-main .ui-popup-select-placeholder { color: #5c5c5c !important; }
+
+@media (forced-colors: active) {
+  #root .shell-main :is(input, select, textarea, button, a)[data-pointer-focus]:focus,
+  #root .shell-main :is(input, select, textarea, button, a):focus {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
 
 /* Dashboard follows the reference's full-width view strip and compact filters
    while retaining the Enterprise palette. */

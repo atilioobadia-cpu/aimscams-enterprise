@@ -6,6 +6,7 @@ import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { DatePicker } from '../ui/DatePicker';
+import { notify } from '../ui/notify';
 
 type GroupOption = { id: string; name: string; code: string; groupType: string };
 type Ledger = { id: string; name: string; code: string; groupId: string; description: string | null; openingBalanceMinorUnits?: number | null; openingBalanceDc?: string; openingDate?: string | null; bankCashAccountId?: string | null; reconciliation?: boolean; categoryId?: string | null; maturityDate?: string | null; notes?: string | null };
@@ -71,9 +72,15 @@ export default function CoaDialog({ mode, groups, ledger, onClose, onCreated }: 
           reconciliation, categoryId: categoryId || null, maturityDate: maturityDate || null, notes: notes || null,
         });
       }
+      notify.success({
+        title: mode === 'group' ? 'Account group saved' : editing ? 'Ledger updated' : 'Ledger created',
+        message: `${name.trim()} was saved successfully.`,
+      });
       onCreated();
     } catch (failure) {
-      setError(isApiError(failure) ? failure.message : 'Could not save this account.');
+      const message = isApiError(failure) ? failure.message : 'Could not save this account.';
+      setError(message);
+      notify.error({ title: 'Account could not be saved', message });
     } finally {
       setSaving(false);
     }

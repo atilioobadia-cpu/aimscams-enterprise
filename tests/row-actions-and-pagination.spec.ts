@@ -113,11 +113,11 @@ test('paginated lists expose the required page sizes and update their rows and c
   await expect(sizeTrigger).toHaveAttribute('aria-expanded', 'false');
 
   await expect(records.locator('tbody tr')).toHaveCount(10);
-  await expect(page.getByText('1–10 of 12')).toBeVisible();
+  await expect(page.getByText('1-10 of 12')).toBeVisible();
 
   await choosePopupOptionWithKeyboard(page, pageSizeLabel, '20 per page');
   await expect(records.locator('tbody tr')).toHaveCount(12);
-  await expect(page.getByText('1–12 of 12')).toBeVisible();
+  await expect(page.getByText('1-12 of 12')).toBeVisible();
 
   await choosePopupOption(page, pageSizeLabel, '50 per page');
   await expect(records.locator('tbody tr')).toHaveCount(12);
@@ -131,5 +131,5 @@ test('paginated lists expose the required page sizes and update their rows and c
 
   await choosePopupOption(page, pageSizeLabel, '10 per page');
   await expect(records.locator('tbody tr')).toHaveCount(10);
-  await expect(page.getByText('1–10 of 12')).toBeVisible();
+  await expect(page.getByText('1-10 of 12')).toBeVisible();
 });

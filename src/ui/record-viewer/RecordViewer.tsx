@@ -19,6 +19,7 @@ import { PdfRenderer } from './PdfRenderer';
 import { RecordRenderer, ReportRenderer } from './RecordRenderer';
 import { TextRenderer, decodeViewerText } from './TextRenderer';
 import { formatDateTime } from '../format';
+import { notify } from '../notify';
 import type { ViewerItem, ViewerSearchInfo } from './types';
 import { documentDownloadUrl, downloadBlob, sameOriginDocumentUrl, useViewerSource } from './useViewerSource';
 import { ViewerToolbar } from './ViewerToolbar';
@@ -200,8 +201,11 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
         void logViewerAudit('downloaded', activeItem);
       }
       setMessage('The download has started.');
+      notify.success({ title: 'Download started', message: itemFileName(activeItem) });
     } catch {
-      setMessage('The document could not be downloaded. Try again.');
+      const message = 'The document could not be downloaded. Try again.';
+      setMessage(message);
+      notify.error({ title: 'Download failed', message });
     }
   }
 
@@ -225,6 +229,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
       return;
     }
     setMessage('The export has started.');
+    notify.success({ title: 'Export started', message: itemFileName(activeItem) });
     void logViewerAudit('exported', activeItem);
   }
 
@@ -238,6 +243,7 @@ export function RecordViewer({ items, initialItemId, title, footerActions, onClo
       return;
     }
     window.print();
+    notify.info({ title: 'Print dialog opened', message: itemFileName(activeItem) });
     void logViewerAudit('printed', activeItem);
   }
 

@@ -1320,7 +1320,7 @@ input[type="checkbox"] {
 .shell-main .loan-applications-toolbar + .accounts-list-filters > label {
   border: 0 !important;
   box-shadow: none !important;
-  outline: 0 !important;
+  outline: 0;
   background: transparent !important;
 }
 .shell-main .loan-applications-toolbar + .accounts-list-filters .clients-search-field {
@@ -1337,7 +1337,7 @@ input[type="checkbox"] {
   min-height: 30px !important;
   height: 30px !important;
   border: 0 !important;
-  outline: 0 !important;
+  outline: 0;
   box-shadow: none !important;
 }
 .shell-main .ui-popup-select-option[aria-selected="true"] { box-shadow: none !important; }
@@ -1351,14 +1351,14 @@ input[type="checkbox"] {
   min-height: 30px !important;
   height: 30px !important;
   border: 0 !important;
-  outline: 0 !important;
+  outline: 0;
   box-shadow: none !important;
 }
 .shell-main .ui-popup-select-option[aria-selected="true"] { box-shadow: none !important; }
 .shell-main .ui-popup-select-control:focus-within,
 .shell-main .ui-popup-select-control.is-open { box-shadow: none !important; }
 .shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus-within,
-.shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus { outline: 0 !important; }
+.shell-main :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker-trigger):focus:not(:focus-visible) { outline: 0 !important; }
 
 /* Apply the same sharp compact filter layout to every legacy filter family. */
 .shell-main :is(.accounts-compact-filters, .clients-filters, .branch-list-filters, .branch-filter-bar, .dashboard-filter-bar, .report-filters, .active-campaign-filters) {
@@ -1475,7 +1475,7 @@ input[type="checkbox"] {
   height: 30px !important;
   padding: 0 6px !important;
   border: 0 !important;
-  outline: 0 !important;
+  outline: 0;
   box-shadow: none !important;
   font-size: 12px !important;
 }

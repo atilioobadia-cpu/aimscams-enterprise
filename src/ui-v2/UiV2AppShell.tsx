@@ -170,7 +170,7 @@ export function UiV2AppShell({ children, title }: { children: React.ReactNode; t
                 <DropdownMenuSeparator />
                 <DropdownMenuItem disabled className="text-[var(--color-text-muted)]">My groups</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void signOut().then((ok) => { if (ok) navigate('/access', { replace: true }); }); }} className="cursor-pointer">
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void signOut().then((result) => { if (result.ok) navigate('/access', { replace: true }); }); }} className="cursor-pointer">
                   <LogOut size={14} />Log out
                 </DropdownMenuItem>
               </DropdownMenuContent>

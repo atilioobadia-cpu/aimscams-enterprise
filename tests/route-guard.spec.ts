@@ -12,7 +12,7 @@ test('an anonymous deep link lands on the sign-in page', async ({ page }) => {
   await page.goto('/clients');
 
   await expect(page).toHaveURL(/\/access$/);
-  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   expect(clientRequests).toBe(0);
 });
 
@@ -20,7 +20,7 @@ test('the root route shows sign in when signed out', async ({ page }) => {
   await mockSignedOut(page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
 test('an authenticated session opens the dashboard from the root route', async ({ page }) => {

@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertCircle, CheckCircle2, Info, TriangleAlert, X } from 'lucide-react';
 import { NotifyDialog } from './NotifyDialog';
+import './notify-toast.css';
 
 export type NotifyType = 'confirm' | 'warning' | 'success' | 'error' | 'info';
 
@@ -13,19 +15,64 @@ export type NotifyOptions = {
 };
 
 type NotifyRequest = NotifyOptions & { resolve: (value: boolean) => void };
+type ToastType = Exclude<NotifyType, 'confirm'>;
+type ToastRequest = Omit<NotifyOptions, 'type'> & { id: number; type: ToastType };
 
 const NotifyContext = createContext<{ show: (options: NotifyOptions) => Promise<boolean> } | null>(null);
 
 let globalShow: ((options: NotifyOptions) => Promise<boolean>) | null = null;
+let globalToast: ((options: Omit<NotifyOptions, 'type'> & { type: ToastType }) => void) | null = null;
+let nextToastId = 0;
 
 export const notify = {
   confirm: (options: Omit<NotifyOptions, 'type'>) => (globalShow ? globalShow({ ...options, type: 'confirm' }) : Promise.resolve(false)),
-  warning: (options: Omit<NotifyOptions, 'type'>) => (globalShow ? globalShow({ ...options, type: 'warning' }) : Promise.resolve(false)),
-  success: (options: Omit<NotifyOptions, 'type'>) => (globalShow ? globalShow({ ...options, type: 'success' }) : Promise.resolve(false)),
-  error: (options: Omit<NotifyOptions, 'type'>) => (globalShow ? globalShow({ ...options, type: 'error' }) : Promise.resolve(false)),
-  info: (options: Omit<NotifyOptions, 'type'>) => (globalShow ? globalShow({ ...options, type: 'info' }) : Promise.resolve(false)),
+  warning: (options: Omit<NotifyOptions, 'type'>) => globalToast?.({ ...options, type: 'warning' }),
+  success: (options: Omit<NotifyOptions, 'type'>) => globalToast?.({ ...options, type: 'success' }),
+  error: (options: Omit<NotifyOptions, 'type'>) => globalToast?.({ ...options, type: 'error' }),
+  info: (options: Omit<NotifyOptions, 'type'>) => globalToast?.({ ...options, type: 'info' }),
   show: (options: NotifyOptions) => (globalShow ? globalShow(options) : Promise.resolve(false)),
 };
+
+function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id: number) => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const Icon = toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : toast.type === 'warning' ? TriangleAlert : Info;
+
+  const startTimer = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => onDismiss(toast.id), 5000);
+  }, [onDismiss, toast.id]);
+
+  const stopTimer = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+
+  // Match Frappe's toast behavior: pause while the notice is hovered or focused.
+  useEffect(() => {
+    startTimer();
+    return stopTimer;
+  }, [startTimer, stopTimer]);
+
+  return (
+    <div
+      className={`notify-toast notify-toast--${toast.type}`}
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      onMouseEnter={stopTimer}
+      onMouseLeave={startTimer}
+      onFocus={stopTimer}
+      onBlur={startTimer}
+    >
+      <Icon className="notify-toast__icon" size={19} strokeWidth={2} aria-hidden="true" />
+      <div className="notify-toast__content">
+        <div className="notify-toast__title">{toast.title}</div>
+        <div className="notify-toast__message">{toast.message}</div>
+      </div>
+      <button type="button" className="notify-toast__close" aria-label="Dismiss notification" onClick={() => onDismiss(toast.id)}>
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 export function useNotify() {
   const ctx = useContext(NotifyContext);
@@ -35,6 +82,7 @@ export function useNotify() {
 
 export function NotifyProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<NotifyRequest[]>([]);
+  const [toasts, setToasts] = useState<ToastRequest[]>([]);
   const showRef = useRef<(options: NotifyOptions) => Promise<boolean>>(undefined);
 
   const show = useCallback((options: NotifyOptions) => {
@@ -45,6 +93,13 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
 
   showRef.current = show;
   globalShow = show;
+  globalToast = (options) => {
+    setToasts((items) => [...items, { ...options, id: ++nextToastId }]);
+  };
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((items) => items.filter((item) => item.id !== id));
+  }, []);
 
   const close = useCallback((result: boolean) => {
     setQueue((q) => {
@@ -65,6 +120,9 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
           onClose={(result) => close(result)}
         />
       )}
+      <div className="notify-toast-container" aria-label="Notifications">
+        {toasts.map((toast) => <NotifyToast key={toast.id} toast={toast} onDismiss={dismissToast} />)}
+      </div>
     </NotifyContext.Provider>
   );
 }

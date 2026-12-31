@@ -56,8 +56,11 @@ export default function BackupHistoryPage() {
     try {
       await apiSend('POST', '/api/monitoring/backup/run');
       await load();
+      notify.success({ title: 'Backup started', message: 'The new backup request was accepted.' });
     } catch (e) {
-      setError(isApiError(e) ? e.message : 'Backup failed.');
+      const message = isApiError(e) ? e.message : 'Backup failed.';
+      setError(message);
+      notify.error({ title: 'Backup failed', message });
     } finally {
       setRunning(false);
     }

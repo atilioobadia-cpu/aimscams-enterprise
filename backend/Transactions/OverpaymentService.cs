@@ -44,7 +44,7 @@ public sealed class OverpaymentService(EnterpriseDbContext db, TimeProvider cloc
     public async Task<IReadOnlyList<OverpaymentRecord>> GetPendingAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         return await db.Set<OverpaymentRecord>().AsNoTracking()
-            .Where(r => r.InstitutionId == institutionId && (r.Status == "Pending" || r.Status == "RefundPending"))
+            .Where(r => r.InstitutionId == institutionId && (r.Status == "Pending" || r.Status == "RefundPending" || r.Status == "CreditPending"))
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -62,7 +62,7 @@ public sealed class OverpaymentService(EnterpriseDbContext db, TimeProvider cloc
     }
 }
 
-public sealed record OverpaymentResolutionRequest(string Resolution, Guid? CashLedgerId);
+public sealed record OverpaymentResolutionRequest(string Resolution, Guid? CashLedgerId, Guid? SavingsAccountId = null);
 
 public sealed class OverpaymentRefundWorkflowService(
     EnterpriseDbContext db,
@@ -128,5 +128,81 @@ public sealed class OverpaymentRefundWorkflowService(
         record.ResolutionTransactionId = created.Transaction.Id;
         await db.SaveChangesAsync(cancellationToken);
         return (true, "Refund submitted for independent checker approval.", created.Transaction.Id);
+    }
+
+    public async Task<(bool Success, string? Error, Guid? TransactionId)> RequestCreditToSavingsAsync(
+        BranchScope scope, Guid recordId, Guid savingsAccountId, CancellationToken cancellationToken)
+    {
+        var record = await db.OverpaymentRecords.SingleOrDefaultAsync(
+            item => item.Id == recordId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (record is null) return (false, "Overpayment record not found.", null);
+        if (record.Status == "CreditPending" && record.ResolutionTransactionId is { } existingId)
+            return (true, "Credit-to-savings is already waiting for checker approval.", existingId);
+        if (record.Status != "Pending") return (false, "Overpayment is not pending resolution.", null);
+        if (clock.GetUtcNow() - record.CreatedAt > TimeSpan.FromHours(48))
+            return (false, "The approved resolution window has expired; escalate the record through the institution's exception process.", null);
+
+        var loan = await db.LoanAccounts.AsNoTracking().SingleOrDefaultAsync(
+            item => item.Id == record.LoanAccountId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (loan?.BranchId is not { } branchId || !scope.Allows(branchId))
+            return (false, "Loan account is not available in the maker's branch scope.", null);
+
+        var savings = await db.SavingsAccounts.AsNoTracking().SingleOrDefaultAsync(
+            a => a.Id == savingsAccountId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (savings is null || !string.Equals(savings.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            return (false, "Selected savings account was not found or is not active.", null);
+        if (savings.ClientId != loan.ClientId)
+            return (false, "The destination savings account must belong to the loan's member.", null);
+
+        var product = await db.SavingsProducts.AsNoTracking().SingleOrDefaultAsync(
+            p => p.Id == savings.ProductId && p.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (product is null || string.IsNullOrWhiteSpace(product.GeneralLedgerCode))
+            return (false, "The destination savings product has no approved control ledger code.", null);
+        var savingsLedgers = await db.CoaLedgers.AsNoTracking()
+            .Where(l => l.InstitutionId == scope.InstitutionId && l.Code == product.GeneralLedgerCode && l.IsActive)
+            .ToListAsync(cancellationToken);
+        if (savingsLedgers.Count != 1)
+            return (false, "The destination savings control ledger is missing or ambiguous.", null);
+
+        var overpaymentLedgers = await db.CoaLedgers.AsNoTracking()
+            .Where(item => item.InstitutionId == scope.InstitutionId && item.Code == "2004" && item.IsActive)
+            .ToListAsync(cancellationToken);
+        if (overpaymentLedgers.Count != 1)
+            return (false, "The approved overpayment liability ledger (2004) is missing or ambiguous.", null);
+
+        var sourceTransaction = await db.FinancialTransactions.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == record.TransactionId && item.InstitutionId == scope.InstitutionId, cancellationToken);
+        if (sourceTransaction is null || sourceTransaction.Status != TransactionStatus.Posted ||
+            !string.Equals(sourceTransaction.LoanOperation, "REPAYMENT", StringComparison.OrdinalIgnoreCase))
+            return (false, "The source repayment is not posted; credit-to-savings cannot be requested.", null);
+
+        var now = clock.GetUtcNow();
+        var request = new CreateTransactionRequest(
+            "Overpayment Credit to Savings", "Transfer", record.AmountMinorUnits, record.Currency,
+            0, 0, $"Overpayment credit {record.Id:N}", $"Credit posted overpayment to savings {savings.AccountNumber}.",
+            DateOnly.FromDateTime(now.UtcDateTime).ToString("yyyy-MM-dd"),
+            $"OVERPAYMENT-SAV-{record.Id:N}", $"overpayment-sav-{record.Id:N}",
+            [
+                new PostingLineInput(overpaymentLedgers[0].Id, record.AmountMinorUnits, 0, "Overpayment"),
+                new PostingLineInput(savingsLedgers[0].Id, 0, record.AmountMinorUnits, "Savings")
+            ],
+            SavingsAccountId: savings.Id,
+            Channel: TransactionChannelResolver.InternalTransfer);
+
+        var created = await transactions.CreateAsync(scope, branchId, request, cancellationToken);
+        if (created.Transaction is null)
+            return (false, created.Error ?? "Credit-to-savings transaction could not be created.", null);
+        if (created.Transaction.Status == TransactionStatus.Draft)
+        {
+            var submitted = await transactions.SubmitAsync(scope, created.Transaction.Id, cancellationToken);
+            if (submitted.Transaction is null)
+                return (false, submitted.Error ?? "Credit-to-savings transaction could not be submitted.", created.Transaction.Id);
+        }
+
+        record.Status = "CreditPending";
+        record.Resolution = "CreditToSavings";
+        record.ResolutionTransactionId = created.Transaction.Id;
+        await db.SaveChangesAsync(cancellationToken);
+        return (true, "Credit-to-savings submitted for independent checker approval.", created.Transaction.Id);
     }
 }

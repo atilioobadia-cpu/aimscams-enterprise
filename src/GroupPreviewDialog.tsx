@@ -9,6 +9,7 @@ import { DatePicker } from './ui/DatePicker';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { useAuth } from './session/AuthProvider';
 import { useClientRegistrationOptions } from './useClientRegistrationOptions';
+import { notify } from './ui/notify';
 
 type Props = { onClose: () => void };
 
@@ -97,9 +98,12 @@ export default function GroupPreviewDialog({ onClose }: Props) {
     try {
       await apiSend<unknown>('POST', '/api/clients', payload);
       completed = true;
+      notify.success({ title: 'Group created', message: `${groupName.trim()} was added successfully.` });
       closePreview();
     } catch (failure: unknown) {
-      setSaveError(isApiError(failure) ? failure.message : 'Could not save the group. Try again.');
+      const message = isApiError(failure) ? failure.message : 'Could not save the group. Try again.';
+      setSaveError(message);
+      notify.error({ title: 'Group could not be created', message });
     } finally {
       savingRef.current = false;
       if (!completed) setSaving(false);

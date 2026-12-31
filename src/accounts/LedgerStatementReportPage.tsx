@@ -6,6 +6,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
@@ -255,16 +256,21 @@ export default function LedgerStatementReportPage({ mode = 'ledger' }: LedgerSta
   }
 
   function downloadReport() {
-    downloadCsv('ledger-statement.csv', ['Date', 'Number', 'Ledger', 'Type', 'Debit', 'Credit', 'Balance'],
-      entries.map((entry) => [
-        formatPostingDate(entry.postingDate),
-        entry.entryNumber,
-        entry.ledgerLabel,
-        entry.transactionType.replaceAll('_', ' '),
-        amountText(entry.debitMinorUnits),
-        amountText(entry.creditMinorUnits),
-        balanceText(entry.balanceMinorUnits),
-      ]));
+    try {
+      downloadCsv('ledger-statement.csv', ['Date', 'Number', 'Ledger', 'Type', 'Debit', 'Credit', 'Balance'],
+        entries.map((entry) => [
+          formatPostingDate(entry.postingDate),
+          entry.entryNumber,
+          entry.ledgerLabel,
+          entry.transactionType.replaceAll('_', ' '),
+          amountText(entry.debitMinorUnits),
+          amountText(entry.creditMinorUnits),
+          balanceText(entry.balanceMinorUnits),
+        ]));
+      notify.success({ title: 'Ledger statement downloaded', message: 'The filtered statement was exported as CSV.' });
+    } catch (cause) {
+      notify.error({ title: 'Ledger export failed', message: cause instanceof Error ? cause.message : 'The ledger statement could not be exported.' });
+    }
   }
 
   return (

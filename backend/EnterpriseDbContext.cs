@@ -27,6 +27,11 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<CreditProductPolicy> CreditProductPolicies => Set<CreditProductPolicy>();
     public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<SavingsAccount> SavingsAccounts => Set<SavingsAccount>();
+    public DbSet<SavingsInterestRun> SavingsInterestRuns => Set<SavingsInterestRun>();
+    public DbSet<InstitutionBusinessDate> InstitutionBusinessDates => Set<InstitutionBusinessDate>();
+    public DbSet<CobExecutionRun> CobExecutionRuns => Set<CobExecutionRun>();
+    public DbSet<CobStepRun> CobStepRuns => Set<CobStepRun>();
+    public DbSet<CollectionSheetBatch> CollectionSheetBatches => Set<CollectionSheetBatch>();
     public DbSet<Loan> Loans => Set<Loan>();
     public DbSet<LoanApplication> LoanApplications => Set<LoanApplication>();
     public DbSet<LoanApplicationDocument> LoanApplicationDocuments => Set<LoanApplicationDocument>();
@@ -36,8 +41,11 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<LoanApplicationNote> LoanApplicationNotes => Set<LoanApplicationNote>();
     public DbSet<LoanApplicationStageHistory> LoanApplicationStageHistories => Set<LoanApplicationStageHistory>();
     public DbSet<LoanAccount> LoanAccounts => Set<LoanAccount>();
+    public DbSet<ShareProduct> ShareProducts => Set<ShareProduct>();
     public DbSet<ShareAccount> ShareAccounts => Set<ShareAccount>();
     public DbSet<ShareTransaction> ShareTransactions => Set<ShareTransaction>();
+    public DbSet<ShareDividendDeclaration> ShareDividendDeclarations => Set<ShareDividendDeclaration>();
+    public DbSet<ShareDividendPayout> ShareDividendPayouts => Set<ShareDividendPayout>();
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();
@@ -217,6 +225,9 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(p => p.GeneralLedgerCode).HasMaxLength(64).IsRequired();
             entity.Property(p => p.InterestPayoutAccountName).HasMaxLength(128);
             entity.Property(p => p.InterestPayoutGeneralLedgerCode).HasMaxLength(64);
+            entity.Property(p => p.InterestPostingFrequency).HasMaxLength(16);
+            entity.Property(p => p.InterestRatePercent).HasPrecision(9, 4);
+            entity.Property(p => p.WithholdingTaxRatePercent).HasPrecision(9, 4);
             entity.HasMany(p => p.Charges).WithOne(c => c.SavingsProduct)
                 .HasForeignKey(c => c.SavingsProductId).OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(p => new { p.InstitutionId, p.Name }).IsUnique();
@@ -444,6 +455,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(a => a.AccountName).HasMaxLength(128);
             entity.Property(a => a.Type).HasMaxLength(32).IsRequired();
             entity.Property(a => a.Status).HasMaxLength(16).IsRequired();
+            entity.Property(a => a.DormancyStatus).HasMaxLength(16).IsRequired();
             entity.HasIndex(a => new { a.InstitutionId, a.AccountNumber }).IsUnique();
             entity.HasOne<Client>().WithMany().HasForeignKey(a => a.ClientId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -840,8 +852,45 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<LoanGuarantor>(entity =>
         {
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.ConsentStatus).HasMaxLength(16).IsRequired();
             entity.HasIndex(x => new { x.InstitutionId, x.LoanAccountId });
             entity.HasIndex(x => new { x.InstitutionId, x.GuarantorClientId });
+        });
+        builder.Entity<SavingsInterestRun>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.RunType).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(x => new { x.InstitutionId, x.AsOfDate, x.RunType }).IsUnique();
+        });
+        builder.Entity<InstitutionBusinessDate>(entity =>
+        {
+            entity.HasKey(x => x.InstitutionId);
+            entity.Property(x => x.CobStatus).HasMaxLength(16).IsRequired();
+        });
+        builder.Entity<CobExecutionRun>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.TriggerSource).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Error).HasMaxLength(1024);
+            entity.HasIndex(x => new { x.InstitutionId, x.StartedAt });
+        });
+        builder.Entity<CobStepRun>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.StepName).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.Summary).HasMaxLength(512);
+            entity.Property(x => x.Error).HasMaxLength(1024);
+            entity.HasIndex(x => new { x.InstitutionId, x.BusinessDate, x.StepName }).IsUnique();
+        });
+        builder.Entity<CollectionSheetBatch>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.HasIndex(x => new { x.InstitutionId, x.GroupId, x.MeetingDate });
         });
         builder.Entity<TaxRate>(entity =>
         {
@@ -882,6 +931,73 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         {
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => new { x.InstitutionId, x.GroupId, x.ClientId }).IsUnique();
+        });
+        builder.Entity<ShareProduct>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(512);
+            entity.HasIndex(x => new { x.InstitutionId, x.Name }).IsUnique();
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ShareProduct_ParValue", "\"ParValueMinorUnits\" > 0");
+                table.HasCheckConstraint("CK_ShareProduct_Units", "\"MinimumUnits\" >= 0 AND \"MaximumUnits\" >= 0 AND (\"MaximumUnits\" = 0 OR \"MaximumUnits\" >= \"MinimumUnits\")");
+                table.HasCheckConstraint("CK_ShareProduct_LockIn", "\"LockInDays\" >= 0");
+            });
+        });
+        builder.Entity<ShareAccount>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.AccountNumber).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
+            entity.HasIndex(x => new { x.InstitutionId, x.AccountNumber }).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.BranchId });
+            entity.HasIndex(x => new { x.InstitutionId, x.ShareProductId });
+            entity.HasIndex(x => new { x.InstitutionId, x.ClientId });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ShareAccount_Units", "\"Units\" >= 0");
+                table.HasCheckConstraint("CK_ShareAccount_TotalPaid", "\"TotalPaidMinorUnits\" >= 0");
+            });
+        });
+        builder.Entity<ShareTransaction>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Type).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Reference).HasMaxLength(128);
+            entity.HasIndex(x => new { x.InstitutionId, x.ShareAccountId, x.CreatedAt });
+            entity.HasIndex(x => x.FinancialTransactionId);
+        });
+        builder.Entity<ShareDividendDeclaration>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.FinancialYearLabel).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(512);
+            entity.Property(x => x.RatePercent).HasPrecision(9, 4);
+            entity.HasIndex(x => new { x.InstitutionId, x.ShareProductId, x.CutoffDate });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ShareDividendDeclaration_Rate", "\"RatePercent\" > 0");
+                table.HasCheckConstraint("CK_ShareDividendDeclaration_Total", "\"TotalPayoutMinorUnits\" > 0");
+            });
+        });
+        builder.Entity<ShareDividendPayout>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.HasIndex(x => new { x.DeclarationId, x.ShareAccountId }).IsUnique();
+            entity.HasIndex(x => new { x.InstitutionId, x.Status });
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_ShareDividendPayout_Amount", "\"AmountMinorUnits\" > 0");
+            });
         });
     }
 }

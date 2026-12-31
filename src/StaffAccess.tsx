@@ -392,18 +392,18 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       return (
         <form onSubmit={handleAcceptInvitation}>
           <div className="access-field">
-            <label className="visually-hidden" htmlFor="invitationToken">Invitation token</label>
+            <label className="access-label" htmlFor="invitationToken">Invitation token</label>
             <input id="invitationToken" name="invitationToken" type="text" placeholder="Invitation token"
               autoComplete="off" value={invitationToken} onChange={(e) => setInvitationToken(e.target.value)}
               readOnly={Boolean(invitationTokenFromLink)} disabled={loading} />
           </div>
           <div className="access-field">
-            <label className="visually-hidden" htmlFor="invitationNewPassword">Create password</label>
+            <label className="access-label" htmlFor="invitationNewPassword">Create password</label>
             <input id="invitationNewPassword" name="invitationNewPassword" type="password" placeholder="Create password"
               autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
           </div>
           <div className="access-field">
-            <label className="visually-hidden" htmlFor="invitationConfirmPassword">Confirm password</label>
+            <label className="access-label" htmlFor="invitationConfirmPassword">Confirm password</label>
             <input id="invitationConfirmPassword" name="invitationConfirmPassword" type="password" placeholder="Confirm password"
               autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
           </div>
@@ -413,7 +413,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
             {loading ? 'Setting password…' : 'Set password'}
           </button>
           <p className="access-recovery">
-            <button type="button" className="access-link" onClick={() => { setStep('login'); setError(''); setInfo(''); }}>
+          <button type="button" className="access-link" onClick={() => { setStep('login'); setError(''); setInfo(''); }}>
               Back to sign in
             </button>
           </p>
@@ -506,7 +506,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       return (
         <form onSubmit={handleForgotStart}>
           <div className="access-field">
-            <label className="visually-hidden" htmlFor="email">Email</label>
+            <label className="access-label" htmlFor="email">Email</label>
             <input id="email" name="email" type="email" placeholder="Email" autoComplete="username"
               value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
           </div>
@@ -521,7 +521,7 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
           <button type="submit" disabled={loading || !email}>
             {loading ? 'Sending...' : 'Send OTP'}
           </button>
-          <button type="button" onClick={() => setStep('login')} disabled={loading}>Back to sign in</button>
+          <button type="button" className="access-secondary" onClick={() => setStep('login')} disabled={loading}>Back to sign in</button>
         </form>
       );
     }
@@ -610,13 +610,13 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       return (
         <form onSubmit={handleResetComplete}>
           <div className="access-field">
-            <label className="visually-hidden" htmlFor="newPassword">New password</label>
+            <label className="access-label" htmlFor="newPassword">New password</label>
             <input id="newPassword" name="newPassword" type="password" placeholder="New password"
               autoComplete="new-password" value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
           </div>
           <div className="access-field">
-            <label className="visually-hidden" htmlFor="confirmPassword">Confirm password</label>
+            <label className="access-label" htmlFor="confirmPassword">Confirm password</label>
             <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Confirm password"
               autoComplete="new-password" value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
@@ -629,48 +629,56 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
         </form>
       );
     }
+    const loginLocked = countdown > 0;
     return (
       <form onSubmit={handleLogin}>
         <div className="access-field">
-          <label className="visually-hidden" htmlFor="username">Email</label>
-          <input id="username" name="username" type="email" placeholder="Email"
+          <label className="access-label" htmlFor="username">Email</label>
+          <input id="username" name="username" type="email" placeholder="name@example.com"
             autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
-            disabled={loading} />
+            disabled={loading || loginLocked} />
         </div>
         <div className="access-field">
-          <label className="visually-hidden" htmlFor="password">Password</label>
-          <input id="password" name="password" type="password" placeholder="Password"
+          <label className="access-label" htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" placeholder="••••••••"
             autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} disabled={loading} />
+            onChange={(e) => setPassword(e.target.value)} disabled={loading || loginLocked} />
         </div>
         {error && <p role="alert" className="access-error">{error}</p>}
         {info && <p role="status" className="access-info">{info}</p>}
         {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
-        <button type="submit" disabled={loading || !email || !password}>
+        <button type="submit" disabled={loading || loginLocked || !email || !password}>
           {loading ? 'Signing in...' : 'Sign in'}
         </button>
         <p className="access-recovery">
-          <button type="button" className="access-link" onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
+          <button type="button" className="access-link" disabled={loginLocked} onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
             Forgot password
-          </button>
-          <span aria-hidden="true"> · </span>
-          <button type="button" className="access-link" onClick={() => { setStep('invite'); setError(''); setInfo(''); }}>
-            Accept invitation
           </button>
         </p>
       </form>
     );
   };
 
+  const pageTitle = {
+    login: 'Sign in',
+    otp: 'Verify your sign in',
+    forgot: 'Forgot password',
+    'reset-verify': 'Verify your email',
+    'reset-password': 'Choose a new password',
+    invite: 'Accept invitation',
+  }[step];
+
   return (
     <div className="access-page">
       <main className="access-main">
         <div className="access-shell">
-          <div className="access-banner access-banner--centered">
-            <a className="access-brand" href="/" aria-label="Mafanikio home"><span role="img" aria-label="Mafanikio" className="access-logo access-logo--large" /></a>
-          </div>
           <section className="access-card" aria-labelledby="access-title">
-            <h1 id="access-title" style={{ textAlign: 'center' }}>{step === 'invite' ? 'Accept invitation' : 'Login'}</h1>
+            <header className="access-card-head">
+              <a className="access-brand" href="/" aria-label="Mafanikio home">
+                <span role="img" aria-label="Mafanikio" className="access-logo" />
+              </a>
+              <h1 id="access-title">{pageTitle}</h1>
+            </header>
             {renderForm()}
           </section>
         </div>
