@@ -8,6 +8,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { formatDate } from '../ui/format';
+import { notify } from '../ui/notify';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './asset-forms.css';
@@ -157,10 +158,13 @@ export default function FixedAssetsPage() {
           supplierCompany: draft.supplierCompany, supplierAddress: draft.supplierAddress,
         },
       });
+      notify.success({ title: 'Fixed asset created', message: draft.name.trim() });
       closeDialog();
       await loadAssets();
     } catch (cause) {
-      setSaveError(cause instanceof Error ? cause.message : 'Could not create fixed asset.');
+      const message = cause instanceof Error ? cause.message : 'Could not create fixed asset.';
+      setSaveError(message);
+      notify.error({ title: 'Asset could not be saved', message });
     } finally {
       setSaving(false);
     }

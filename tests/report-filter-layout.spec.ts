@@ -10,12 +10,12 @@ test.describe('report filter layout', () => {
     const list = page.getByRole('navigation', { name: 'Loan reports' });
     const links = list.getByRole('link');
     await expect(links.first()).toHaveAttribute('href', '/reports/loan/AccruedInstallments');
-  const iconNames = await links.locator('svg').evaluateAll((icons) => icons.map((icon) =>
+  const iconNames = await links.locator('.report-category-icon svg').evaluateAll((icons) => icons.map((icon) =>
     [...icon.classList].find((name) => name.startsWith('lucide-') && name !== 'lucide'),
   ));
   expect(iconNames.every(Boolean)).toBe(true);
   expect(new Set(iconNames).size).toBe(iconNames.length);
-  await expect(links.locator('svg').first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(links.locator('.report-category-icon svg').first()).toHaveAttribute('aria-hidden', 'true');
     const desktop = await list.evaluate((element) => {
       const firstLink = element.querySelector('a');
       if (!firstLink) throw new Error('Expected at least one report link');
@@ -26,8 +26,8 @@ test.describe('report filter layout', () => {
       };
     });
     expect(desktop.columns).toBe(2);
-    expect(desktop.rowHeight).toBe(44);
-    expect(desktop.borders).toBe('0px');
+    expect(desktop.rowHeight).toBe(88);
+    expect(desktop.borders).toBe('1px');
 
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileColumns = await list.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);

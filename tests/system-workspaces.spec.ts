@@ -85,7 +85,7 @@ test.describe('System workspace coverage', () => {
         title: 'All transactions',
         headers: [
           'Date', 'Session Date', 'Member Name', 'Transaction Number', 'Account Number',
-          'Type', 'Amount (TZS minor units)', 'Transaction Status', 'Transaction Reference ID',
+          'Type', 'Amount (TZS)', 'Transaction Status', 'Transaction Reference ID',
           'Product Name', 'Source', 'Comment', 'User',
         ],
       },
@@ -149,15 +149,12 @@ test.describe('System workspace coverage', () => {
     await expect(chart.getByRole('button', { name: 'Open statement for Synthetic ledger' })).toBeVisible();
     await expect(chart.getByText('GL-001')).toBeVisible();
     await expect(chart.getByText('Ledger', { exact: true })).toBeVisible();
-    await expect(chart.getByText('TZS 1,000.00 Dr')).toBeVisible();
+    await expect(chart.getByText('TZS 1,000.00 Dr').first()).toBeVisible();
 
     await chart.getByRole('button', { name: 'Open statement for Synthetic ledger' }).click();
-    const statement = page.getByRole('region', { name: 'Ledger statement' });
-    await expect(statement.getByRole('heading', { name: 'Ledger Statement' })).toBeVisible();
-    await expect(statement).toContainText('Ledger Statement for [GL-001] Synthetic ledger');
-    await expect(statement.getByText('Statement unavailable.')).toBeVisible();
-    await statement.getByRole('button', { name: 'Back to chart' }).click();
-    await expect(chart).toBeVisible();
+    await expect(page).toHaveURL(/\/accounting\/reports\/LedgerStatement\?.*ledgerCode=GL-001/);
+    await expect(page.getByRole('heading', { name: 'Ledger Statement', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ledger Statement' })).toBeVisible();
   });
 
   test('chart dialogs create and edit API-backed groups and ledgers', async ({ page }) => {

@@ -43,9 +43,9 @@ public sealed class GuarantorsReportService(EnterpriseDbContext db)
                 loan?.MemberName ?? "",
                 guarantorClient?.FullName ?? "",
                 guarantorClient?.Phone ?? "",
-                "",
-                "",
-                ""
+                guarantorClient?.NationalId ?? "",
+                "Member guarantor",
+                loan?.Status ?? guarantorClient?.Status ?? "Active"
             );
         }).ToList();
 

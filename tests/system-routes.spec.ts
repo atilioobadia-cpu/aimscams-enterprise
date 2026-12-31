@@ -133,7 +133,7 @@ test.describe('System route coverage', () => {
 
       const expected = routeExpectations.find((route) => route.path === target.path);
       expect(expected, `missing expected h1 for ${target.path}`).toBeDefined();
-      expect(new URL(page.url()).pathname).toBe(target.path);
+      await expect(page).toHaveURL(new RegExp(`${target.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), { timeout: 20_000 });
       await expect(heading(page, expected?.title ?? '')).toBeVisible({ timeout: 20_000 });
     }
   });

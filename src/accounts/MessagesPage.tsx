@@ -10,6 +10,7 @@ import { DialogShell } from '../ui/DialogShell';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
 import { PageTabs } from '../ui/PageTabs';
+import { notify } from '../ui/notify';
 import { ErrorState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './messages-page.css';
@@ -132,13 +133,16 @@ export default function MessagesPage() {
         method: 'POST', body: { clientId: recipientId, subject, body },
       });
       setNotice(result.message);
+      notify.success({ title: 'Message sent', message: result.message });
       setShowSendDialog(false);
       setRecipientId('');
       setSubject('');
       setBody('');
       await loadData();
     } catch (error) {
-      setSendError(error instanceof Error ? error.message : 'Email could not be sent.');
+      const message = error instanceof Error ? error.message : 'Email could not be sent.';
+      setSendError(message);
+      notify.error({ title: 'Email could not be sent', message });
     } finally {
       setSending(false);
     }

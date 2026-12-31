@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { mockSignedIn } from './helpers/session';
 import {
-  journalLineFixture,
   mockTransactionApi,
   reconciliationFixture,
 } from './helpers/transaction-fixtures';
@@ -55,14 +54,15 @@ test('savings report does not present incomplete rows when a lookup fails', asyn
   await page.route('**/api/settings/savings-products', (route) => route.fulfill({ json: [] }));
 
   await page.goto('/reports/saving/Saving');
-  await expect(page.getByText('Could not load report details.')).toBeVisible();
+  await expect(page.getByText('Could not load report data. Please try again.')).toBeVisible();
   await expect(page.getByRole('row', { name: /SA-001/ })).toHaveCount(0);
 });
 
-test('unconfigured reports cannot be downloaded', async ({ page }) => {
+test('failed reports cannot be downloaded', async ({ page }) => {
   await mockSignedIn(page);
-  await page.goto('/accounting/reports/TrialBalanceReport');
-  await expect(page.getByText('No report data is configured for this view.')).toBeVisible();
+  await page.route('**/api/access/savings-accounts', (route) => route.fulfill({ status: 500 }));
+  await page.goto('/reports/saving/Saving');
+  await expect(page.getByText('Could not load report data. Please try again.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download' })).toBeDisabled();
 });
 
@@ -72,7 +72,7 @@ test('configured reports can be downloaded after loading', async ({ page }) => {
   await page.route('**/api/clients', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/settings/savings-products', (route) => route.fulfill({ json: [] }));
   await page.goto('/reports/saving/Saving');
-  await expect(page.getByText('No rows match this report.')).toBeVisible();
+  await expect(page.getByText('No savings account records found for the selected criteria.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
 });
 
@@ -86,9 +86,9 @@ test('savings report can retry after a lookup failure', async ({ page }) => {
   });
   await page.route('**/api/settings/savings-products', (route) => route.fulfill({ json: [] }));
   await page.goto('/reports/saving/Saving');
-  await expect(page.getByText('Could not load report details.')).toBeVisible();
+  await expect(page.getByText('Could not load report data. Please try again.')).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('No rows match this report.')).toBeVisible();
+  await expect(page.getByText('No savings account records found for the selected criteria.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
 });
 
@@ -152,38 +152,30 @@ test('active and outstanding reports use the current principal balance', async (
 
 test('journal book shows persisted journal lines and exports the visible rows', async ({ page }) => {
   await mockSignedIn(page);
-  await mockTransactionApi(page, {
-    journalLines: [
-      journalLineFixture({
-        id: 'journal-1',
-        entryNumber: 'JE-0001',
-        transactionNumber: 'TXN-0001',
-        postingDate: '2026-11-27',
-        ledgerCode: '1002',
-        ledgerName: 'Cash on hand',
-        debitMinorUnits: 50000,
-        creditMinorUnits: 0,
-        memo: 'Synthetic deposit one',
-      }),
-      journalLineFixture({
-        id: 'journal-2',
-        entryNumber: 'JE-0002',
-        transactionNumber: 'TXN-0002',
-        postingDate: '2026-11-28',
-        ledgerCode: '2201',
-        ledgerName: 'Member savings',
-        debitMinorUnits: 0,
-        creditMinorUnits: 25000,
-        memo: 'Synthetic deposit two',
-      }),
-    ],
-  });
+  await page.route('**/api/accounting/cash-book*', (route) => route.fulfill({
+    json: {
+      fromDate: '2026-01-01',
+      toDate: '2026-12-31',
+      groups: [
+        {
+          date: '2026-11-27',
+          entryNumber: 'JE-0001',
+          legs: [{ ledgerCode: '1002', ledgerName: 'Cash on hand', groupName: 'Cash', debitMinorUnits: 50000, creditMinorUnits: 0, balanceMinorUnits: 50000 }],
+        },
+        {
+          date: '2026-11-28',
+          entryNumber: 'JE-0002',
+          legs: [{ ledgerCode: '2201', ledgerName: 'Member savings', groupName: 'Liabilities', debitMinorUnits: 0, creditMinorUnits: 25000, balanceMinorUnits: 25000 }],
+        },
+      ],
+    },
+  }));
 
   await page.goto('/accounting/reports/JournalBook');
-  await expect(page.getByRole('heading', { name: 'Journal book', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Journal Book Report', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /JE-0001/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /JE-0002/ })).toBeVisible();
-  await expect(page.getByText('Synthetic deposit one')).toBeVisible();
+  await expect(page.getByText('Cash on hand')).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();
@@ -194,7 +186,7 @@ test('journal book shows persisted journal lines and exports the visible rows', 
   const csv = await readFile(filePath as string, 'utf8');
   expect(csv).toContain('JE-0001');
   expect(csv).toContain('JE-0002');
-  expect(csv).toContain('Synthetic deposit one');
+  expect(csv).toContain('Cash on hand');
 });
 
 test('reconciliation shows persisted balances and exports the variance row', async ({ page }) => {
@@ -215,14 +207,15 @@ test('reconciliation shows persisted balances and exports the variance row', asy
   });
 
   await page.goto('/accounting/reports/Reconciliation');
-  await expect(page.getByRole('heading', { name: 'Reconciliation', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ledger Reconciliation', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /1002/ })).toBeVisible();
   await expect(page.getByText('Cash on hand')).toBeVisible();
 
-  const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'CSV (Excel)' }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('reconciliation.csv');
+  expect(download.suggestedFilename()).toBe('ledger-reconciliation.csv');
   const filePath = await download.path();
   expect(filePath).not.toBeNull();
   const csv = await readFile(filePath as string, 'utf8');

@@ -147,6 +147,212 @@ public sealed class ReportingStepBRegressionTests
     }
 
     [Fact]
+    public async Task Deferred_interest_report_resolves_names_principal_and_filter_ids()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var policyId = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
+        var officerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        db.Branches.Add(new Branch { Id = branchId, InstitutionId = institution, Name = "Mwanza Branch", Code = "MWZ", Region = "Mwanza", IsActive = true });
+        db.MemberGroups.Add(new MemberGroup { Id = groupId, InstitutionId = institution, BranchId = branchId, Name = "Umoja Group" });
+        db.MembershipPolicies.Add(new MembershipPolicy { Id = policyId, InstitutionId = institution, Name = "Standard Policy", MemberType = "Individual", Status = "Active" });
+        db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, BranchId = branchId, GroupId = groupId, MembershipPolicyId = policyId, FullName = "Juma Ally", ClientType = "GROUP" });
+        db.LoanAccounts.Add(new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            BranchId = branchId,
+            ClientId = clientId,
+            ProductId = productId,
+            ProductName = "Business Loan",
+            LoanOfficerId = officerId,
+            LoanOfficerName = "Officer A",
+            AccountNumber = "LN-DEF-1",
+            MemberName = "Juma Ally",
+            LoanAmount = 2500m,
+            DisbursedPrincipalMinorUnits = 0,
+            SuspendedInterestMinorUnits = 15_000,
+        });
+        await db.SaveChangesAsync();
+
+        var view = await new DeferredInterestReportService(db).GetAsync(institution, CancellationToken.None);
+        var row = Assert.Single(view.Lines);
+
+        Assert.Equal("Mwanza Branch", row.Branch);
+        Assert.Equal("Umoja Group", row.Group);
+        Assert.Equal("GROUP", row.MemberType);
+        Assert.Equal("Standard Policy", row.MembershipPolicy);
+        Assert.Equal(250_000, row.PrincipalAmountMinorUnits);
+        Assert.Equal(15_000, row.DeferredInterestMinorUnits);
+        Assert.Equal(officerId.ToString(), row.LoanOfficerId);
+        Assert.Equal(productId.ToString(), row.ProductId);
+        Assert.Equal(branchId.ToString(), row.BranchId);
+        Assert.Equal(groupId.ToString(), row.GroupId);
+        Assert.Equal("Mwanza", row.Region);
+    }
+
+    [Fact]
+    public async Task Issued_loans_and_arrears_report_resolves_branch_name_amounts_and_filter_ids()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        db.Branches.Add(new Branch { Id = branchId, InstitutionId = institution, Name = "Arusha Main", Code = "ARU", Region = "Arusha", IsActive = true });
+        db.LoanAccounts.Add(new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            BranchId = branchId,
+            ProductId = productId,
+            ProductName = "Housing Loan",
+            AccountNumber = "LN-ISS-1",
+            MemberName = "Amina Said",
+            LoanAmount = 1000m,
+            Balance = 750m,
+            DisbursedPrincipalMinorUnits = 0,
+            OverdueDays = 10,
+            Status = "APPROVED",
+        });
+        await db.SaveChangesAsync();
+
+        var view = await new IssuedLoansAndArrearsReportService(db).GetAsync(institution, CancellationToken.None);
+        var row = Assert.Single(view.Lines);
+
+        Assert.Equal("Arusha Main", row.Branch);
+        Assert.Equal(100_000, row.LoanAmountMinorUnits);
+        Assert.Equal(75_000, row.OutstandingBalanceMinorUnits);
+        Assert.Equal(branchId.ToString(), row.BranchId);
+        Assert.Equal(productId.ToString(), row.ProductId);
+    }
+
+    [Fact]
+    public async Task Loan_insurance_report_resolves_branch_name_loan_amount_and_filter_ids()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var clientId = Guid.NewGuid();
+        var officerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+
+        db.Branches.Add(new Branch { Id = branchId, InstitutionId = institution, Name = "Dodoma HQ", Code = "DOD", Region = "Dodoma", IsActive = true });
+        db.Clients.Add(new Client { Id = clientId, InstitutionId = institution, BranchId = branchId, GroupId = groupId, FullName = "Grace Mushi" });
+        db.LoanAccounts.Add(new LoanAccount
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            BranchId = branchId,
+            ClientId = clientId,
+            ProductId = productId,
+            ProductName = "Emergency Loan",
+            LoanOfficerId = officerId,
+            AccountNumber = "LN-INS-1",
+            MemberName = "Grace Mushi",
+            LoanAmount = 500m,
+            DisbursedPrincipalMinorUnits = 0,
+            Status = "ACTIVE",
+        });
+        await db.SaveChangesAsync();
+
+        var view = await new LoanInsuranceReportService(db).GetAsync(institution, CancellationToken.None);
+        var row = Assert.Single(view.Lines);
+
+        Assert.Equal("Dodoma HQ", row.Branch);
+        Assert.Equal(50_000, row.LoanAmountMinorUnits);
+        Assert.Equal(0, row.InsuranceAmountMinorUnits);
+        Assert.Equal(branchId.ToString(), row.BranchId);
+        Assert.Equal(groupId.ToString(), row.GroupId);
+        Assert.Equal("Dodoma", row.Region);
+        Assert.Equal(officerId.ToString(), row.LoanOfficerId);
+        Assert.Equal(productId.ToString(), row.ProductId);
+    }
+
+    [Fact]
+    public async Task Guarantors_report_populates_national_id_relationship_and_status()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+        var loanId = Guid.NewGuid();
+        var guarantorClientId = Guid.NewGuid();
+
+        db.LoanAccounts.Add(new LoanAccount
+        {
+            Id = loanId,
+            InstitutionId = institution,
+            AccountNumber = "LN-GUA-1",
+            MemberName = "Borrower One",
+            Status = "ACTIVE",
+        });
+        db.Clients.Add(new Client
+        {
+            Id = guarantorClientId,
+            InstitutionId = institution,
+            FullName = "Guarantor One",
+            Phone = "+255700000001",
+            NationalId = "19920101-12345-00001-01",
+            Status = "ACTIVE",
+        });
+        db.LoanGuarantors.Add(new LoanGuarantor
+        {
+            Id = Guid.NewGuid(),
+            InstitutionId = institution,
+            LoanAccountId = loanId,
+            GuarantorClientId = guarantorClientId,
+            GuaranteedAmountMinorUnits = 200_000,
+        });
+        await db.SaveChangesAsync();
+
+        var view = await new GuarantorsReportService(db).GetAsync(institution, CancellationToken.None);
+        var row = Assert.Single(view.Lines);
+
+        Assert.Equal("19920101-12345-00001-01", row.GuarantorNationalId);
+        Assert.Equal("Member guarantor", row.Relationship);
+        Assert.Equal("ACTIVE", row.Status);
+    }
+
+    [Fact]
+    public async Task Risk_classification_excludes_zero_exposure_loans()
+    {
+        var options = new DbContextOptionsBuilder<EnterpriseDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var db = new EnterpriseDbContext(options);
+        var institution = Guid.NewGuid();
+
+        db.LoanAccounts.AddRange(
+            new LoanAccount { Id = Guid.NewGuid(), InstitutionId = institution, AccountNumber = "LN-ZERO", Status = "NEW", DisbursedPrincipalMinorUnits = 0, Balance = 0m, OverdueDays = 0 },
+            new LoanAccount { Id = Guid.NewGuid(), InstitutionId = institution, AccountNumber = "LN-LIVE", Status = "ACTIVE", DisbursedPrincipalMinorUnits = 100_000, RepaidPrincipalMinorUnits = 20_000, OverdueDays = 10 });
+        await db.SaveChangesAsync();
+
+        var view = await new RiskClassificationOfAssetsReportService(db).GetAsync(institution, CancellationToken.None);
+        var normal = Assert.Single(view.Lines, l => l.Category.StartsWith("Normal", StringComparison.Ordinal));
+
+        Assert.Equal(1, normal.LoanCount);
+        Assert.Equal(80_000, normal.TotalAmountMinorUnits);
+        Assert.Equal(0, normal.ProvisionAmountMinorUnits);
+    }
+
+    [Fact]
     public async Task Report_filter_options_endpoints_are_branch_scoped_and_enforce_authorization()
     {
         var dbName = Guid.NewGuid().ToString();

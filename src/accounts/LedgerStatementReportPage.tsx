@@ -169,14 +169,14 @@ export default function LedgerStatementReportPage({ mode = 'ledger' }: LedgerSta
 
   const openingMinorUnits = statement?.openingBalanceMinorUnits ?? 0;
   const entries = useMemo(() => {
-    if (!statement) return [];
+    if (!statement || !Array.isArray(statement.entries)) return [];
     return statement.entries.map((entry) => ({
       key: `${entry.transactionId}:${entry.entryNumber}`,
       entryNumber: entry.entryNumber,
       transactionId: entry.transactionId,
       transactionType: entry.transactionType,
       postingDate: entry.postingDate,
-      lines: entry.lines as unknown as JournalLineView[],
+      lines: (Array.isArray(entry.lines) ? entry.lines : []) as unknown as JournalLineView[],
       debitMinorUnits: entry.debitMinorUnits,
       creditMinorUnits: entry.creditMinorUnits,
       netMinorUnits: entry.netMinorUnits,
