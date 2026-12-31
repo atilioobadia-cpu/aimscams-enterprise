@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Save, ChevronRight } from 'lucide-react';
+import { ArrowRight, Save, ChevronRight, X } from 'lucide-react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
 import { ClientFormField } from './ClientPreviewDialog';
@@ -11,7 +11,7 @@ import { useAuth } from './session/AuthProvider';
 import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 import { notify } from './ui/notify';
 
-type Props = { onClose: () => void };
+type Props = { onClose: () => void; onCreated?: () => void };
 
 
 type GroupProfile = {
@@ -30,12 +30,13 @@ const emptyGroupProfile: GroupProfile = {
   weekday: '',
 };
 
-export default function GroupPreviewDialog({ onClose }: Props) {
+export default function GroupPreviewDialog({ onClose, onCreated }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const [openSection, setOpenSection] = useState<number | null>(0);
   const [branch, setBranch] = useState('');
   const [policyId, setPolicyId] = useState('');
+  const [clientManagerUserId, setClientManagerUserId] = useState('');
   const [groupName, setGroupName] = useState('');
   const [profile, setProfile] = useState<GroupProfile>(emptyGroupProfile);
   const [saving, setSaving] = useState(false);
@@ -47,6 +48,10 @@ export default function GroupPreviewDialog({ onClose }: Props) {
     .filter((policy) => policy.memberType === 'Group')
     .map((policy) => ({ value: policy.id, label: policy.name }));
   const branchOptions = registrationOptions.branches.map((option) => ({ value: option.id, label: option.name }));
+  const clientManagerOptions = registrationOptions.clientManagers.map((option) => ({
+    value: option.id,
+    label: option.email ? `${option.name} (${option.email})` : option.name,
+  }));
   const requiredFieldsComplete = Boolean(policyId && branch && groupName.trim());
   const canCreate = requiredFieldsComplete && !registrationOptions.loading && !registrationOptions.error && !saving;
   const sectionComplete = [Boolean(policyId && branch), Boolean(groupName.trim()), true];
@@ -86,12 +91,14 @@ export default function GroupPreviewDialog({ onClose }: Props) {
     setSaving(true);
     setSaveError('');
 
+    const selectedManagerName = registrationOptions.clientManagers.find((option) => option.id === clientManagerUserId)?.name ?? profile.relationshipManager;
     const payload = {
       clientType: 'GROUP',
       branchId: branch,
       membershipPolicyId: policyId,
+      clientManagerUserId: clientManagerUserId || null,
       fullName: groupName.trim(),
-      profileJson: JSON.stringify({ ...profile, groupName: groupName.trim() }),
+      profileJson: JSON.stringify({ ...profile, relationshipManager: selectedManagerName, groupName: groupName.trim() }),
     };
 
     let completed = false;
@@ -99,6 +106,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
       await apiSend<unknown>('POST', '/api/clients', payload);
       completed = true;
       notify.success({ title: 'Group created', message: `${groupName.trim()} was added successfully.` });
+      onCreated?.();
       closePreview();
     } catch (failure: unknown) {
       const message = isApiError(failure) ? failure.message : 'Could not save the group. Try again.';
@@ -116,7 +124,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
       <div className="client-preview-header ui-wizard-header">
-        <h2 id="group-preview-title">Add Group</h2>
+        <h2 id="group-preview-title">Create New Group</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body ui-wizard-body">
@@ -129,7 +137,14 @@ export default function GroupPreviewDialog({ onClose }: Props) {
           <legend>Membership details</legend>
           <FormPopupSelect label="Policy *" value={policyId} disabled={registrationOptions.loading || policyOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading policies…' : policyOptions.length ? 'Select a policy' : 'No approved policies' }, ...policyOptions]} onChange={setPolicyId} />
           <FormPopupSelect label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
-          <ClientFormField label="Relationship manager" value={profile.relationshipManager} onChange={(relationshipManager) => setProfile((current) => ({ ...current, relationshipManager }))} />
+          <FormPopupSelect floatingMenu label="Relationship manager" value={clientManagerUserId} disabled={registrationOptions.loading || clientManagerOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading users…' : clientManagerOptions.length ? 'Select a relationship manager' : 'No active users available' }, ...clientManagerOptions]} onChange={(id) => {
+            setClientManagerUserId(id);
+            const match = registrationOptions.clientManagers.find((option) => option.id === id);
+            setProfile((current) => ({ ...current, relationshipManager: match?.name ?? '' }));
+          }} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[0]} onClick={() => setOpenSection(1)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(1) ? '' : ' is-locked'}${sectionComplete[1] ? ' is-complete' : ''}`}>
@@ -140,6 +155,9 @@ export default function GroupPreviewDialog({ onClose }: Props) {
           <legend>Group details</legend>
           <ClientFormField label="Group name *" value={groupName} onChange={setGroupName} />
           <ClientFormField label="Group type" value={profile.groupType} onChange={(groupType) => setProfile((current) => ({ ...current, groupType }))} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[1]} onClick={() => setOpenSection(2)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(2) ? '' : ' is-locked'}`}>
@@ -157,6 +175,7 @@ export default function GroupPreviewDialog({ onClose }: Props) {
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}
       </div>
       <div className="client-preview-actions ui-wizard-footer">
+        <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closePreview}>Cancel</ActionButton>
         <ActionButton type="button" icon={<Save />} className="button-primary" disabled={!canCreate} onClick={() => void createGroup()}>Create</ActionButton>
       </div>
     </dialog>

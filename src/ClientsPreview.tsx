@@ -5,14 +5,40 @@ import { usePagedRows } from './ui/Pagination';
 import { formatDate } from './ui/format';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
 import { formatEnum } from './ui/enumLabels';
-import { RotateCcw, Search, TableColumnsSplit, UserPlus, UsersRound } from 'lucide-react';
+import { Check, ChevronDown, Copy, Link2, Plus, RotateCcw, Search, TableColumnsSplit, UserPlus, Users, UsersRound, X } from 'lucide-react';
 import { ActionButton } from './ui/ActionButton';
+import { Modal } from './ui/Modal';
+import { notify } from './ui/notify';
 import ClientPreviewDialog from './ClientPreviewDialog';
 import ClientEditDialog from './ClientEditDialog';
 import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
 import { maskEmail, maskPhone } from './ui/mask';
+
+const AVATAR_PALETTE = [
+  '#087bb5',
+  '#0369a1',
+  '#1d4ed8',
+  '#2563eb',
+  '#0284c7',
+  '#4f46e5',
+  '#334155',
+  '#0e7490',
+];
+
+function avatarColorFor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+function initialsFor(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'C';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 function maskNationalId(value: string): string {
   if (value.length <= 5) return value;
@@ -47,6 +73,12 @@ export default function ClientsPreview() {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
+  const [kycFilter, setKycFilter] = useState('');
+  const [groupFilter, setGroupFilter] = useState('');
+  const [showExtraFilters, setShowExtraFilters] = useState(false);
+  const [showActivationModal, setShowActivationModal] = useState(false);
+  const [activationClientId, setActivationClientId] = useState('');
+  const [activationCopied, setActivationCopied] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
   const [showGroupPreview, setShowGroupPreview] = useState(false);
@@ -59,11 +91,36 @@ export default function ClientsPreview() {
   const filteredClients = clients.filter((client) => {
     const matchesSearch = [client.memberNo, client.fullName, client.referenceNo, client.phone, client.email]
       .some((value) => value?.toLocaleLowerCase().includes(query));
-    return matchesSearch && (!type || client.clientType === type) && (!status || client.status === status);
+    return (
+      matchesSearch &&
+      (!type || client.clientType === type) &&
+      (!status || client.status === status) &&
+      (!kycFilter || (client.kycStatus ?? '') === kycFilter) &&
+      (!groupFilter || (client.groupId ?? '') === groupFilter)
+    );
   });
   const { visibleRows, pagination, setPage, page, pageSize } = usePagedRows(filteredClients, 'Clients', 'clients', { showBoundaryControls: true });
   const types = [...new Set(clients.map((client) => client.clientType))].sort();
   const statuses = [...new Set(clients.map((client) => client.status))].sort();
+  const kycStatuses = [...new Set(clients.map((client) => client.kycStatus ?? '').filter(Boolean))].sort();
+  const groupOptions = Object.entries(groupNames)
+    .map(([id, name]) => ({ value: id, label: name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const activeExtraFilterCount = (kycFilter ? 1 : 0) + (groupFilter ? 1 : 0);
+  const activationLink = typeof window !== 'undefined'
+    ? `${window.location.origin}/accept-invitation${activationClientId ? `?clientId=${encodeURIComponent(activationClientId)}` : ''}`
+    : `/accept-invitation${activationClientId ? `?clientId=${encodeURIComponent(activationClientId)}` : ''}`;
+
+  async function copyActivationLink() {
+    try {
+      await navigator.clipboard.writeText(activationLink);
+      setActivationCopied(true);
+      notify.success({ title: 'Link copied', message: 'Client activation link copied to clipboard.' });
+      window.setTimeout(() => setActivationCopied(false), 1800);
+    } catch {
+      notify.error({ title: 'Copy failed', message: 'Select and copy the activation link manually.' });
+    }
+  }
 
 
   const loadClients = useCallback(async (signal?: AbortSignal) => {
@@ -113,10 +170,14 @@ export default function ClientsPreview() {
   return (
     <>
       <div className="shell-heading clients-page-heading">
-        <h1 id="clients-title">Clients</h1>
+        <h1 id="clients-title">
+          <Users size={20} aria-hidden="true" className="clients-title-icon" />
+          Clients
+        </h1>
         <div className="panel-actions">
-          {!loading && !error && <ActionButton type="button" icon={<UserPlus />} className="button-primary client-create-action" onClick={() => setShowPreview(true)}>Add Client</ActionButton>}
-          {!loading && !error && <ActionButton type="button" icon={<UsersRound />} className="button-secondary client-create-action client-create-action-secondary" onClick={() => setShowGroupPreview(true)}>Add Group</ActionButton>}
+          {!loading && !error && <ActionButton type="button" icon={<UserPlus />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => setShowPreview(true)}>Add Client</ActionButton>}
+          {!loading && !error && <ActionButton type="button" icon={<UsersRound />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => setShowGroupPreview(true)}>Add Group</ActionButton>}
+          {!loading && !error && <ActionButton type="button" icon={<Link2 />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => { setActivationCopied(false); setShowActivationModal(true); }}>Client Activation Link</ActionButton>}
         </div>
       </div>
       <section className="shell-panel clients-panel" aria-labelledby="clients-title">
@@ -152,12 +213,48 @@ export default function ClientsPreview() {
               onChange={(value) => { setStatus(value); setPage(1); }}
             />
             <div className="clients-filter-actions">
-              <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setPage(1); }}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
+              <button
+                type="button"
+                className={`clients-add-filters-btn${showExtraFilters || activeExtraFilterCount > 0 ? ' is-active' : ''}`}
+                aria-expanded={showExtraFilters}
+                onClick={() => setShowExtraFilters((current) => !current)}
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span>Add Filters{activeExtraFilterCount > 0 ? ` (${activeExtraFilterCount})` : ''}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+              <button type="button" className="clients-clear-filters" onClick={() => { setSearch(''); setType(''); setStatus(''); setKycFilter(''); setGroupFilter(''); setPage(1); }}><RotateCcw size={15} aria-hidden="true" />Clear filters</button>
               <button type="button" className="button-secondary clients-columns-toggle" onClick={() => setColumnMenuState((state) => state === 'open' ? 'closing' : 'open')} aria-label="Show or hide columns" aria-expanded={showColumnMenu} title="Columns">
                 <TableColumnsSplit size={16} aria-hidden="true" />
               </button>
             </div>
           </div>
+        )}
+        {showExtraFilters && !loading && !error && (
+          <section className="clients-extra-filters" aria-label="Additional client filters">
+            <PopupSelect
+              label="KYC status"
+              ariaLabel="KYC status"
+              value={kycFilter}
+              className="clients-filter-select"
+              floatingMenu
+              menuMaxHeight={320}
+              menuClassName="clients-filter-menu"
+              options={[{ value: '', label: 'All KYC statuses' }, ...kycStatuses.map((value) => ({ value, label: formatEnum(value) }))]}
+              onChange={(value) => { setKycFilter(value); setPage(1); }}
+            />
+            <PopupSelect
+              label="Group"
+              ariaLabel="Group"
+              value={groupFilter}
+              className="clients-filter-select"
+              floatingMenu
+              menuMaxHeight={320}
+              menuClassName="clients-filter-menu"
+              options={[{ value: '', label: 'All groups' }, ...groupOptions]}
+              onChange={(value) => { setGroupFilter(value); setPage(1); }}
+            />
+          </section>
         )}
         {columnMenuState !== 'closed' && !loading && !error && (
           <fieldset
@@ -216,11 +313,24 @@ export default function ClientsPreview() {
                       <td>{(page - 1) * pageSize + index + 1}</td>
                       <td className="clients-select-cell"><input type="checkbox" aria-label={`Select ${c.fullName}`} checked={selectedClients.has(c.id)} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelectedClients((current) => { const next = new Set(current); if (event.target.checked) next.add(c.id); else next.delete(c.id); return next; })} /></td>
                       {colVisible('Member ID') && <td>{c.memberNo || 'N/A'}</td>}
-                      {colVisible('Full name') && <td>{c.fullName}</td>}
+                      {colVisible('Full name') && (
+                        <td>
+                          <span className="client-name-cell">
+                            <span className="client-avatar-badge" style={{ background: avatarColorFor(c.fullName) }} aria-hidden="true">
+                              {initialsFor(c.fullName)}
+                            </span>
+                            <span className="client-full-name-text">{c.fullName}</span>
+                          </span>
+                        </td>
+                      )}
                       {colVisible('Reference number') && <td className="reference-cell"><span>{c.referenceNo}</span></td>}
                       {colVisible('National ID') && <td className="privacy-cell privacy-national"><span>{c.nationalId ? maskNationalId(c.nationalId) : 'N/A'}</span></td>}
                       {colVisible('Type') && <td>{formatEnum(c.clientType)}</td>}
-                      {colVisible('Phone number') && <td className="privacy-cell privacy-phone"><span>{c.phone ? maskPhone(c.phone) : 'N/A'}</span></td>}
+                      {colVisible('Phone number') && (
+                        <td className="privacy-cell privacy-phone">
+                          {c.phone ? <span className="client-phone-pill">{maskPhone(c.phone)}</span> : <span>N/A</span>}
+                        </td>
+                      )}
                       {colVisible('Email address') && <td className="privacy-cell privacy-email"><span data-preserve-case>{c.email ? maskEmail(c.email) : 'N/A'}</span></td>}
                       {colVisible('Status') && <td className="status-cell"><span className={`status-pill is-${String(c.status).toLowerCase()}`}>{formatEnum(c.status)}</span></td>}
                       {colVisible('KYC status') && <td className="status-cell"><span className={`status-pill is-${String(c.kycStatus ?? '').toLowerCase()}`}>{formatEnum(c.kycStatus)}</span></td>}
@@ -236,10 +346,48 @@ export default function ClientsPreview() {
           {pagination}
         </div>
       </section>
-      {showPreview && <ClientPreviewDialog onClose={() => setShowPreview(false)} />}
+      <Modal
+        open={showActivationModal}
+        title="Client activation link"
+        size="md"
+        onClose={() => setShowActivationModal(false)}
+        footer={
+          <>
+            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => setShowActivationModal(false)}>Close</ActionButton>
+            <ActionButton type="button" icon={activationCopied ? <Check /> : <Copy />} className="button-primary" onClick={() => void copyActivationLink()}>
+              {activationCopied ? 'Copied' : 'Copy link'}
+            </ActionButton>
+          </>
+        }
+      >
+        <div className="clients-activation-modal">
+          <p className="clients-activation-hint">Share this onboarding link so a client can activate portal access. Optionally bind it to a specific member.</p>
+          <PopupSelect
+            label="Client (optional)"
+            ariaLabel="Client for activation link"
+            value={activationClientId}
+            floatingMenu
+            menuMaxHeight={280}
+            options={[{ value: '', label: 'General institution activation' }, ...clients.map((client) => ({ value: client.id, label: `${client.fullName}${client.memberNo ? ` (${client.memberNo})` : ''}` }))]}
+            onChange={(value) => { setActivationClientId(value); setActivationCopied(false); }}
+          />
+          <label className="clients-activation-field">
+            <span>Activation URL</span>
+            <input type="text" readOnly value={activationLink} aria-label="Activation URL" onFocus={(event) => event.currentTarget.select()} />
+          </label>
+        </div>
+      </Modal>
+      {showPreview && <ClientPreviewDialog onCreated={() => { void loadClients(); }} onClose={() => setShowPreview(false)} />}
       {editingClientId && <ClientEditDialog clientId={editingClientId} onSaved={() => { void loadClients(); }} onClose={() => setEditingClientId(null)} />}
-      {showGroupPreview && <GroupPreviewDialog onClose={() => setShowGroupPreview(false)} />}
-      {detailClientId && <ClientDetailDialog clientId={detailClientId} onClose={() => setDetailClientId(null)} />}
+      {showGroupPreview && <GroupPreviewDialog onCreated={() => { void loadClients(); }} onClose={() => setShowGroupPreview(false)} />}
+      {detailClientId && (
+        <ClientDetailDialog
+          clientId={detailClientId}
+          onUpdated={() => { void loadClients(); }}
+          onEdit={(id) => { setDetailClientId(null); setEditingClientId(id); }}
+          onClose={() => setDetailClientId(null)}
+        />
+      )}
     </>
   );
 }

@@ -104,6 +104,38 @@ const INTEREST_RATE_PERIODS = [
 const sections = ['Application details', 'Additional details', 'Next of kin', 'Guaranteed by members', 'Collaterals', 'Payment destination', 'Loan documents', 'Review and notes'];
 const sectionIcons = [ClipboardList, FileText, Users, ShieldCheck, Landmark, WalletCards, Upload, CheckCircle2];
 
+const LOAN_AVATAR_PALETTE = [
+  '#087bb5',
+  '#0369a1',
+  '#1d4ed8',
+  '#2563eb',
+  '#0284c7',
+  '#4f46e5',
+  '#334155',
+  '#0e7490',
+];
+
+function loanAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return LOAN_AVATAR_PALETTE[hash % LOAN_AVATAR_PALETTE.length];
+}
+
+function loanInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'LN';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function loanAppStatusClass(status: string): string {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === 'approved' || normalized === 'disbursed' || normalized === 'active') return 'is-approved';
+  if (normalized === 'pending' || normalized === 'new') return 'is-pending';
+  if (normalized === 'rejected' || normalized === 'withdrawn') return 'is-rejected';
+  return 'is-neutral';
+}
+
 type LoanApplicationsPageProps = { editId?: string };
 
 export default function LoanApplicationsPage({ editId }: LoanApplicationsPageProps = {}) {
@@ -968,11 +1000,14 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1>Loan applications</h1>
+          <h1>
+            <FileText size={20} aria-hidden="true" className="loans-title-icon" />
+            Loan Applications
+          </h1>
         </div>
-        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openApplicationForm}>New application</ActionButton>
+        <ActionButton type="button" icon={<Plus />} className="button-secondary accounts-outline-action" onClick={openApplicationForm}>New Loan Application</ActionButton>
       </div>
       <section className="shell-panel" aria-label="Loan applications">
         <div className="loan-applications-toolbar">
@@ -1107,15 +1142,31 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
                     >
                       <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                       {colVisible('Application number') && <td>{a.applicationNumber || '—'}</td>}
-                      {colVisible('Member name') && <td>{a.memberName}</td>}
+                      {colVisible('Member name') && (
+                        <td>
+                          <span className="loan-person-cell">
+                            <span className="loan-avatar-badge" style={{ background: loanAvatarColor(a.memberName) }} aria-hidden="true">{loanInitials(a.memberName)}</span>
+                            <span>{a.memberName}</span>
+                          </span>
+                        </td>
+                      )}
                       {colVisible('Product') && <td>{a.productName}</td>}
-                      {colVisible('Loan officer') && <td>{a.loanOfficerName}</td>}
+                      {colVisible('Loan officer') && (
+                        <td>
+                          {a.loanOfficerName?.trim() ? (
+                            <span className="loan-person-cell">
+                              <span className="loan-avatar-badge" style={{ background: loanAvatarColor(a.loanOfficerName) }} aria-hidden="true">{loanInitials(a.loanOfficerName)}</span>
+                              <span>{a.loanOfficerName}</span>
+                            </span>
+                          ) : '—'}
+                        </td>
+                      )}
                       {colVisible('Stage') && <td>{a.stage}</td>}
-                      {colVisible('Status') && <td>{a.status.trim().toUpperCase() === 'PENDING' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: 'var(--color-blue, #006da3)', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status.trim().toUpperCase() === 'APPROVED' ? <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', background: '#16a34a', color: '#fff', fontSize: 'var(--font-size-small)', fontWeight: 600 }}>{a.status}</span> : a.status}</td>}
+                      {colVisible('Status') && <td><span className={`loan-status-pill ${loanAppStatusClass(a.status)}`}>{a.status}</span></td>}
                       {colVisible('Tenure') && <td>{a.tenure}</td>}
                       {colVisible('Tenure period') && <td>{a.tenurePeriod}</td>}
                       {colVisible('Created date') && <td>{a.createdDate ? formatDate(a.createdDate) : '—'}</td>}
-                      {colVisible('Loan amount') && <td>{`TZS ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
+                      {colVisible('Loan amount') && <td className="loan-money-cell">{`TZS ${a.loanAmount?.toLocaleString() ?? '0'}`}</td>}
                       {colVisible('Actions') && (
                         <td>
                           {actions.length > 0 ? (
@@ -1151,7 +1202,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
           onCancel={(event) => { event.preventDefault(); closeApplicationForm(); }}
         >
           <div className="loan-application-header">
-            <h2 id="loan-application-form-title" title={editId ? 'Edit loan application' : 'New loan application'}>{editId ? 'Edit loan application' : 'New loan application'}</h2>
+            <h2 id="loan-application-form-title" title={editId ? 'Update Loan Application' : 'Create Loan Application'}>{editId ? 'Update Loan Application' : 'Create Loan Application'}</h2>
             <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
           </div>
           <div className="loan-application-body">

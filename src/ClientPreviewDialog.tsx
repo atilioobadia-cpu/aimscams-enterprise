@@ -1,4 +1,4 @@
-import { Save, ChevronRight } from 'lucide-react';
+import { ArrowRight, Save, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiSend, isApiError } from './api/client';
 import './client-preview-dialog.css';
@@ -12,7 +12,7 @@ import { RequiredText } from './ui/RequiredText';
 import { notify } from './ui/notify';
 import { useClientRegistrationOptions } from './useClientRegistrationOptions';
 
-type Props = { onClose: () => void };
+type Props = { onClose: () => void; onCreated?: () => void };
 
 const genderOptions = ['Male', 'Female', 'Custom'].map((label) => ({ value: label, label }));
 const maritalStatusOptions = ['Married', 'Single', 'Divorced', 'Other'].map((label) => ({ value: label, label }));
@@ -106,7 +106,7 @@ export function ClientFormField({ label, value, onChange, type = 'text', autoCom
   );
 }
 
-export default function ClientPreviewDialog({ onClose }: Props) {
+export default function ClientPreviewDialog({ onClose, onCreated }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const savingRef = useRef(false);
   const [openSection, setOpenSection] = useState<number | null>(0);
@@ -212,6 +212,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
       await apiSend<unknown>('POST', '/api/clients', payload);
       completed = true;
       notify.success({ title: 'Client created', message: `${fullName.trim()} was added successfully.` });
+      onCreated?.();
       closePreview();
     } catch (failure: unknown) {
       const message = isApiError(failure) ? failure.message : 'Could not save the client. Try again.';
@@ -229,7 +230,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
       onKeyDownCapture={(event) => { if (event.key === 'Tab') setKeyboardFocus(true); }}
       onCancel={(event) => { event.preventDefault(); closePreview(); }}>
       <div className="client-preview-header ui-wizard-header">
-        <h2 id="client-preview-title">Add Client</h2>
+        <h2 id="client-preview-title">Create New Client</h2>
         <button type="button" className="client-preview-close" onClick={closePreview} aria-label="Close" title="Close">&times;</button>
       </div>
       <div className="client-preview-body ui-wizard-body">
@@ -253,6 +254,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <FormPopupSelect floatingMenu label="Branch name *" value={branch} disabled={registrationOptions.loading || branchOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading branches…' : branchOptions.length ? 'Select a branch' : 'No branches available' }, ...branchOptions]} onChange={setBranch} />
           <FormPopupSelect floatingMenu label="Client manager (optional)" value={clientManagerUserId} disabled={registrationOptions.loading || clientManagerOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading users…' : clientManagerOptions.length ? 'Select a client manager' : 'No active users available' }, ...clientManagerOptions]} onChange={setClientManagerUserId} />
           <FormPopupSelect floatingMenu label="Group name" value={groupId} disabled={registrationOptions.loading || groupOptions.length === 0} options={[{ value: '', label: registrationOptions.loading ? 'Loading groups…' : groupOptions.length ? 'No group' : 'No groups available' }, ...groupOptions]} onChange={setGroupId} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[0]} onClick={() => setOpenSection(1)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(1) ? '' : ' is-locked'}${sectionComplete[1] ? ' is-complete' : ''}`}>
@@ -266,6 +270,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <label className="client-preview-field" htmlFor="client-date-of-birth"><span className="client-preview-field-label">Date of birth</span><DatePicker id="client-date-of-birth" ariaLabel="Date of birth" monthYearSelection value={profile.dateOfBirth} onChange={(value) => setProfile((current) => ({ ...current, dateOfBirth: value }))} /></label>
           <FormPopupSelect floatingMenu label="Nationality" value={profile.nationality} options={[{ value: '', label: 'Select nationality' }, ...nationalityOptions]} onChange={(nationality) => setProfile((current) => ({ ...current, nationality }))} />
           <FormPopupSelect floatingMenu label="Marital status" value={profile.maritalStatus} options={[{ value: '', label: 'Select marital status' }, ...maritalStatusOptions]} onChange={(maritalStatus) => setProfile((current) => ({ ...current, maritalStatus }))} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[1]} onClick={() => setOpenSection(2)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(2) ? '' : ' is-locked'}${sectionComplete[2] ? ' is-complete' : ''}`}>
@@ -283,6 +290,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           </div>
           <ClientFormField label="Email address" value={profile.email} onChange={(value) => setProfile((current) => ({ ...current, email: value }))} type="email" />
           <ClientFormField label="Physical location" {...profileField('physicalLocation')} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[2]} onClick={() => setOpenSection(3)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(3) ? '' : ' is-locked'}${sectionComplete[3] ? ' is-complete' : ''}`}>
@@ -293,6 +303,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <legend>Identity number</legend>
           <ClientFormField label="National ID number" {...profileField('nationalIdNumber')} />
           <ClientFormField label="Tax number" {...profileField('taxNumber')} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[3]} onClick={() => setOpenSection(4)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(4) ? '' : ' is-locked'}${sectionComplete[4] ? ' is-complete' : ''}`}>
@@ -309,6 +322,9 @@ export default function ClientPreviewDialog({ onClose }: Props) {
           <ClientFormField label="Region / state" {...profileField('regionState')} />
           <ClientFormField label="Country" {...profileField('country')} />
           <ClientFormField label="Pincode / zip" {...profileField('pincodeZip')} />
+          <div className="ui-wizard-step-next">
+            <button type="button" className="button-secondary ui-wizard-next-btn" disabled={!sectionComplete[4]} onClick={() => setOpenSection(5)}>Next <ArrowRight size={14} aria-hidden="true" /></button>
+          </div>
         </fieldset>}
         </section>
         <section className={`ui-wizard-accordion-item${sectionUnlocked(5) ? '' : ' is-locked'}${sectionComplete[5] ? ' is-complete' : ''}`}>
@@ -327,6 +343,7 @@ export default function ClientPreviewDialog({ onClose }: Props) {
         {(registrationOptions.error || saveError) && <p className="form-error" role="alert">{saveError || registrationOptions.error}</p>}
       </div>
       <div className="client-preview-actions ui-wizard-footer">
+        <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closePreview}>Cancel</ActionButton>
         <ActionButton type="button" icon={<Save />} className="button-primary" disabled={!canCreate} onClick={() => void createClient()}>Create</ActionButton>
       </div>
     </dialog>

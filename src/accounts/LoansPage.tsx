@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Printer, TableColumnsSplit, Search } from 'lucide-react';
+import { Banknote, Download, Printer, Send, TableColumnsSplit, Search } from 'lucide-react';
+import TransactionDialog from './TransactionDialog';
 import { usePagedRows } from '../ui/Pagination';
 import { RowActionsMenu } from '../ui/RowActionsMenu';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -36,6 +37,39 @@ const DATA_COLUMNS = ['Account number', 'Member name', 'Product', 'Loan officer'
 type DataColumn = (typeof DATA_COLUMNS)[number];
 /** Actions is presentation-only and never exported or printed. */
 const ALL_COLUMNS = [...DATA_COLUMNS, 'Actions'] as const;
+
+const LOAN_AVATAR_PALETTE = [
+  '#087bb5',
+  '#0369a1',
+  '#1d4ed8',
+  '#2563eb',
+  '#0284c7',
+  '#4f46e5',
+  '#334155',
+  '#0e7490',
+];
+
+function loanAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return LOAN_AVATAR_PALETTE[hash % LOAN_AVATAR_PALETTE.length];
+}
+
+function loanInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'LN';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function loanStatusPillClass(status: string): string {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === 'disbursed' || normalized === 'active' || normalized === 'approved') return 'is-active';
+  if (normalized === 'new' || normalized === 'pending') return 'is-new';
+  if (normalized === 'delinquent' || normalized === 'rejected' || normalized === 'written_off' || normalized === 'withdrawn') return 'is-delinquent';
+  if (normalized === 'closed') return 'is-closed';
+  return 'is-neutral';
+}
 
 function formatDate(value: string): string {
   return value ? formatSharedDate(value) : '—';
@@ -75,6 +109,8 @@ export default function LoansPage() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(ALL_COLUMNS));
   const [viewerItems, setViewerItems] = useState<ViewerItem[] | null>(null);
+  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
+  const [disbursingLoanId, setDisbursingLoanId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const { can } = useAuth();
   const { navigate } = useRouter();
@@ -174,13 +210,16 @@ export default function LoansPage() {
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1 id="loans-title">Loans</h1>
+          <h1 id="loans-title">
+            <Banknote size={20} aria-hidden="true" className="loans-title-icon" />
+            Loans
+          </h1>
         </div>
         <div className="accounts-heading-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={exportLoans}>Export</ActionButton>
-          <ActionButton type="button" icon={<Printer />} className="button-secondary" disabled={filteredLoans.length === 0} onClick={printLoans}>Print</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="button-secondary accounts-outline-action" disabled={filteredLoans.length === 0} onClick={exportLoans}>Export</ActionButton>
+          <ActionButton type="button" icon={<Printer />} className="button-secondary accounts-outline-action" disabled={filteredLoans.length === 0} onClick={printLoans}>Print</ActionButton>
         </div>
       </div>
       <section className="shell-panel" aria-label="Loans">
@@ -195,13 +234,26 @@ export default function LoansPage() {
                   role="tab"
                   aria-selected={tab === t}
                   className={tab === t ? 'is-active' : ''}
-                  onClick={() => { setTab(t); setPage(1); }}
+                  onClick={() => { setTab(t); setSelectedLoanId(null); setPage(1); }}
                 >
                   {label}
                 </button>
               );
             })}
           </div>
+          {tab === 'new' && can('transactions.create') && (
+            <div className="loan-new-tab-actions">
+              <ActionButton
+                type="button"
+                icon={<Send size={14} />}
+                className="button-secondary accounts-outline-action"
+                disabled={!selectedLoanId}
+                onClick={() => { if (selectedLoanId) setDisbursingLoanId(selectedLoanId); }}
+              >
+                Disburse Loan
+              </ActionButton>
+            </div>
+          )}
         </div>
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
@@ -274,6 +326,7 @@ export default function LoansPage() {
                 <caption className="visually-hidden">Loans</caption>
                 <thead>
                   <tr>
+                    {tab === 'new' && <th scope="col" aria-label="Select loan" />}
                     <th scope="col" className="ui-serial-number">S/N</th>
                     {colVisible('Account number') && <th scope="col">Account number</th>}
                     {colVisible('Member name') && <th scope="col">Member name</th>}
@@ -306,15 +359,41 @@ export default function LoansPage() {
                           }
                         }}
                       >
+                        {tab === 'new' && (
+                          <td onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select loan ${l.accountNumber}`}
+                              checked={selectedLoanId === l.id}
+                              onChange={(event) => setSelectedLoanId(event.target.checked ? l.id : null)}
+                            />
+                          </td>
+                        )}
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{l.accountNumber}</td>}
-                        {colVisible('Member name') && <td>{l.memberName}</td>}
+                        {colVisible('Member name') && (
+                          <td>
+                            <span className="loan-person-cell">
+                              <span className="loan-avatar-badge" style={{ background: loanAvatarColor(l.memberName) }} aria-hidden="true">{loanInitials(l.memberName)}</span>
+                              <span>{l.memberName}</span>
+                            </span>
+                          </td>
+                        )}
                         {colVisible('Product') && <td>{l.productName}</td>}
-                        {colVisible('Loan officer') && <td>{l.loanOfficerName}</td>}
-                        {colVisible('Status') && <td>{formatEnum(l.status)}</td>}
+                        {colVisible('Loan officer') && (
+                          <td>
+                            {l.loanOfficerName?.trim() ? (
+                              <span className="loan-person-cell">
+                                <span className="loan-avatar-badge" style={{ background: loanAvatarColor(l.loanOfficerName) }} aria-hidden="true">{loanInitials(l.loanOfficerName)}</span>
+                                <span>{l.loanOfficerName}</span>
+                              </span>
+                            ) : '—'}
+                          </td>
+                        )}
+                        {colVisible('Status') && <td><span className={`loan-status-pill ${loanStatusPillClass(l.status)}`}>{formatEnum(l.status)}</span></td>}
                         {colVisible('Tenure') && <td>{l.tenure} {l.tenureUnit}</td>}
-                        {colVisible('Loan amount') && <td>{formatMoney(l.loanAmount)}</td>}
-                        {colVisible('Balance') && <td>{formatMoney(l.balance)}</td>}
+                        {colVisible('Loan amount') && <td className="loan-money-cell">{formatMoney(l.loanAmount)}</td>}
+                        {colVisible('Balance') && <td className="loan-money-cell">{formatMoney(l.balance)}</td>}
                         {colVisible('Created date') && <td>{formatDate(l.createdDate)}</td>}
                         {colVisible('Overdue days') && <td>{l.overdueDays}</td>}
                         {colVisible('Provisioning') && <td>{formatEnum(l.provisioningStatus)}</td>}
@@ -347,6 +426,19 @@ export default function LoansPage() {
           </>
         )}
       </section>
+      {disbursingLoanId && (
+        <TransactionDialog
+          key={`disburse-${disbursingLoanId}`}
+          type="Disburse Loan"
+          initialAccountId={disbursingLoanId}
+          onClose={() => setDisbursingLoanId(null)}
+          onPosted={() => {
+            setDisbursingLoanId(null);
+            setSelectedLoanId(null);
+            void load();
+          }}
+        />
+      )}
       {viewerItems && canView && (
         <RecordViewer
           items={viewerItems}

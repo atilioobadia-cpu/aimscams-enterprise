@@ -171,3 +171,62 @@
     width: 100%;
   }
 }
+
+/* Wave 4 visual consistency across Shares, Term Deposits & Collections (Mafanikio blue palette). */
+#root .shell-main .account-form-page .ui-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #ffffff;
+}
+#root .shell-main .account-form-page .ui-page-header h1,
+#root .shell-main .account-form-page .ui-page-header h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+#root .shell-main .account-form-page .ui-page-header button.button-secondary {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--color-blue) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+#root .shell-main .account-form-page .ui-page-header button.button-secondary svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+#root .shell-main .account-form-page .ui-page-header button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue-strong) !important;
+  background: color-mix(in srgb, var(--color-blue) 8%, #ffffff) !important;
+}
+.account-form-page .card,
+.account-form-page .account-form-card,
+.account-form-page .account-form-card-wide {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #ffffff;
+}
+.account-form-table-wrap th {
+  background: #f8fafc;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.account-form-table-wrap tbody tr:hover td {
+  background: #f8fafc;
+}

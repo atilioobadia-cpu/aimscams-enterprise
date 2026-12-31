@@ -17,7 +17,7 @@ import { formatDate as formatSharedDate, formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import { createLoanViewerItems, type LoanApplicationDocumentRow } from './loanDocumentViewerItems';
 import TransactionDialog from './TransactionDialog';
-import { Ban, Banknote, Check, CircleDollarSign, Download, Pencil, Plus, Printer, Save, Upload, X } from 'lucide-react';
+import { AlertTriangle, Ban, Banknote, CalendarClock, Check, CheckCircle2, CircleDollarSign, Download, Pencil, Plus, Printer, Save, Upload, X } from 'lucide-react';
 import '../settings/branches.css';
 import '../accounts/loan-applications.css';
 import '../client-preview-dialog.css';
@@ -67,6 +67,7 @@ type LoanDetailView = {
   balance: number;
   disbursedPrincipalMinorUnits: number;
   repaidPrincipalMinorUnits: number;
+  accruedInterestMinorUnits?: number;
   provisionedMinorUnits: number;
   overdueDays: number;
   provisioningStatus: string | null;
@@ -844,7 +845,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     ]});
     if (schedule.length > 0) sections.push({ heading: 'Repayment schedule', table: { columns: ['Installment', 'Due date', 'Principal due', 'Interest due', 'Principal paid', 'Interest paid', 'Remaining'], rows: schedule.map((item) => { const remaining = (item.principalDueMinorUnits - item.principalPaidMinorUnits) + (item.interestDueMinorUnits - item.interestPaidMinorUnits); return [String(item.sequence), formatDate(`${item.dueDate}T00:00:00`), formatMinor(item.principalDueMinorUnits), formatMinor(item.interestDueMinorUnits), formatMinor(item.principalPaidMinorUnits), formatMinor(item.interestPaidMinorUnits), formatMinor(remaining)]; }) } });
     if (current.charges && current.charges.length > 0) sections.push({ heading: 'Loan product charges', table: { columns: ['Payment mode', 'Charge name', 'Fee type', 'Component', 'Value'], rows: current.charges.map((c) => [c.paymentMode, c.chargeName, c.chargeFeeType, c.component, String(c.value)]) } });
-    return { id: `loan-${current.id}`, type: 'record', title: current.accountNumber, subtitle: `${current.memberName} Â· ${current.productName}`, requires: 'loans.view', sections };
+    return { id: `loan-${current.id}`, type: 'record', title: current.accountNumber, subtitle: `${current.memberName} · ${current.productName}`, requires: 'loans.view', sections };
   }
 
   const bool = (v: boolean) => (v ? 'Yes' : 'No');
@@ -869,6 +870,36 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const branchName = client?.branchName || application?.branchName || (loan.branchId ? loan.branchId.slice(0, 8) : 'N/A');
   const memberInitials = loan.memberName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'LN';
 
+  const isOpenLoan = ['ACTIVE', 'DISBURSED', 'DELINQUENT'].includes(loan.status);
+  const statusPillTone = ['ACTIVE', 'DISBURSED', 'APPROVED'].includes(loan.status)
+    ? 'is-active'
+    : ['NEW', 'PENDING'].includes(loan.status)
+      ? 'is-new'
+      : ['DELINQUENT', 'REJECTED', 'WRITTEN_OFF'].includes(loan.status)
+        ? 'is-delinquent'
+        : loan.status === 'CLOSED'
+          ? 'is-closed'
+          : 'is-neutral';
+
+  const principalTotalMinor = loan.disbursedPrincipalMinorUnits > 0 ? loan.disbursedPrincipalMinorUnits : Math.round(loan.loanAmount * 100);
+  const principalPaidMinor = loan.repaidPrincipalMinorUnits ?? 0;
+  const principalOutstandingMinor = Math.max(0, principalTotalMinor - principalPaidMinor);
+  const interestTotalMinor = schedule.length > 0
+    ? schedule.reduce((sum, item) => sum + item.interestDueMinorUnits, 0)
+    : (loan.accruedInterestMinorUnits ?? 0);
+  const interestPaidMinor = schedule.reduce((sum, item) => sum + item.interestPaidMinorUnits, 0);
+  const interestOutstandingMinor = Math.max(0, interestTotalMinor - interestPaidMinor);
+  const chargeAmountMinor = (charge: LoanCharge) =>
+    charge.chargeFeeType === 'Percentage'
+      ? Math.round(loan.loanAmount * 100 * charge.value / 100)
+      : Math.round(charge.value * 100);
+  const chargesTotalMinor = (loan.charges ?? []).reduce((sum, c) => sum + chargeAmountMinor(c), 0) || schedule.reduce((sum, item) => sum + item.chargesDueMinorUnits, 0);
+  const chargesWaivedMinor = (loan.charges ?? [])
+    .filter((c) => (c.status ?? '').toUpperCase() === 'WAIVED')
+    .reduce((sum, c) => sum + chargeAmountMinor(c), 0);
+  const chargesPaidMinor = (loan.charges ?? []).reduce((sum, c) => sum + Math.round((c.amountPaid ?? 0) * 100), 0) || schedule.reduce((sum, item) => sum + item.chargesPaidMinorUnits, 0);
+  const chargesOutstandingMinor = Math.max(0, chargesTotalMinor - chargesWaivedMinor - chargesPaidMinor);
+
   return (
     <>
       <section className="loan-detail-page" aria-labelledby="loan-detail-title">
@@ -882,7 +913,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             <div className="loan-detail-record-facts">
               <div><span>Account number</span><strong>{loan.accountNumber}</strong></div>
               <div><span>Product</span><strong>{loan.productName}</strong></div>
-              <div><span>Status</span><strong><span className="loan-status-badge">{formatEnum(loan.status)}</span></strong></div>
+              <div><span>Status</span><strong><span className={`loan-status-pill ${statusPillTone}`}>{formatEnum(loan.status)}</span></strong></div>
               <div><span>Loan officer</span><strong>{loan.loanOfficerName}</strong></div>
             </div>
             <button type="button" className="client-preview-close loan-detail-record-close" onClick={close} aria-label="Back to loans" title="Back to loans">&times;</button>
@@ -895,13 +926,16 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             onChange={(next) => setActiveTab(Number(next))}
           />
           <div className="loan-detail-actionbar">
-            {can('loans.edit') && loan.status === 'NEW' && <ActionButton type="button" icon={<Check size={14} />} className="button-secondary" onClick={() => { void handleStatusTransition('APPROVED'); }}>Approve</ActionButton>}
-            {can('loans.edit') && loan.status === 'NEW' && <ActionButton type="button" icon={<X size={14} />} className="button-secondary" onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</ActionButton>}
-            {can('transactions.create') && ['NEW', 'APPROVED'].includes(loan.status) && loan.disbursedPrincipalMinorUnits === 0 && !disbursementPending && <ActionButton type="button" icon={<Banknote size={14} />} className="button-secondary" onClick={() => setLoanTransactionType('Disburse Loan')}>Disburse loan</ActionButton>}
-            {can('transactions.create') && ['ACTIVE', 'DISBURSED', 'DELINQUENT'].includes(loan.status) && <ActionButton type="button" icon={<CircleDollarSign size={14} />} className="button-secondary" onClick={() => setLoanTransactionType('Loan Repayment')}>Record repayment</ActionButton>}
-            {can('loans.edit') && loan.status === 'ACTIVE' && <ActionButton type="button" icon={<Ban size={14} />} className="button-secondary" onClick={() => { close(); navigate('/account/write-off'); }}>Write off</ActionButton>}
-            {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
-            <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
+            {can('loans.edit') && loan.status === 'NEW' && <ActionButton type="button" icon={<Check size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { void handleStatusTransition('APPROVED'); }}>Approve</ActionButton>}
+            {can('loans.edit') && loan.status === 'NEW' && <ActionButton type="button" icon={<X size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { void handleStatusTransition('REJECTED'); }}>Reject</ActionButton>}
+            {can('transactions.create') && ['NEW', 'APPROVED'].includes(loan.status) && loan.disbursedPrincipalMinorUnits === 0 && !disbursementPending && <ActionButton type="button" icon={<Banknote size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => setLoanTransactionType('Disburse Loan')}>Disburse loan</ActionButton>}
+            {can('transactions.create') && isOpenLoan && <ActionButton type="button" icon={<CircleDollarSign size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => setLoanTransactionType('Loan Repayment')}>Record repayment</ActionButton>}
+            {can('loans.edit') && isOpenLoan && <ActionButton type="button" icon={<CalendarClock size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { close(); navigate('/account/restructuring'); }}>Reschedule loan</ActionButton>}
+            {can('loans.edit') && isOpenLoan && <ActionButton type="button" icon={<Ban size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { close(); navigate('/account/write-off'); }}>Write off</ActionButton>}
+            {can('loans.edit') && isOpenLoan && <ActionButton type="button" icon={<CheckCircle2 size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { close(); navigate('/account/early-settlement'); }}>Close loan</ActionButton>}
+            {can('loans.view') && isOpenLoan && <ActionButton type="button" icon={<AlertTriangle size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { close(); navigate('/account/arrears'); }}>Delinquent</ActionButton>}
+            {can('loans.edit') && <ActionButton type="button" icon={<Pencil size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { close(); navigate(`/account/loan/edit/${loan.id}`); }}>Edit</ActionButton>}
+            <ActionButton type="button" icon={<Printer size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => setViewerItems([buildViewerItem(loan)])}>Print</ActionButton>
           </div>
 
           {/* Summary */}
@@ -932,19 +966,13 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 <div>
                   <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
                     <h3>Loan statistics</h3>
-                    <LoanDetailFacts columns={1} items={[
-                      { label: 'Loan applications', value: loanApplicationsCount },
-                      { label: 'Total loans', value: totalLoans },
-                      { label: 'Outstanding loans', value: outstandingLoans },
-                      { label: 'Bad standing loans', value: badStandingLoans },
-                    ]} />
+                    <ul className="loan-stats-list">
+                      <li><span>Loan applications</span><span className="loan-stat-pill">{loanApplicationsCount}</span></li>
+                      <li><span>Total loans</span><span className="loan-stat-pill">{totalLoans}</span></li>
+                      <li><span>Outstanding loans</span><span className="loan-stat-pill">{outstandingLoans}</span></li>
+                      <li><span>Bad standing loans</span><span className="loan-stat-pill">{badStandingLoans}</span></li>
+                    </ul>
                   </div>
-                  <section className="loan-detail-balance-summary" aria-label="Loan balance summary">
-                    <div><span>Loan amount</span><strong>{formatAmount(loan.loanAmount)}</strong></div>
-                    <div><span>Balance</span><strong>{formatAmount(loan.balance)}</strong></div>
-                    <div><span>Disbursed</span><strong>{formatMinor(loan.disbursedPrincipalMinorUnits)}</strong></div>
-                    <div><span>Repaid</span><strong>{formatMinor(loan.repaidPrincipalMinorUnits)}</strong></div>
-                  </section>
                   <div className="client-detail-section" style={{ marginBottom: 'var(--space-3)' }}>
                     <h3>Additional loan information</h3>
                     <LoanDetailFacts items={[
@@ -991,10 +1019,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                      <p className='loan-detail-hint'>A planned tranche does not move money. Every disbursement must be submitted as a balanced maker-checker transaction; additional tranche posting also requires an approved schedule revision.</p>
                   </div>
                   <div className="client-detail-section">
-                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
+                     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
                        <h3>Standing instructions</h3>
-                       {can('loans.edit') && can('transactions.create') && <div style={{ display: 'flex', gap: 'var(--space-1)' }}>
-                         <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary' onClick={() => { void openStandingInstructionDialog(); }}>Add instruction</ActionButton>
+                       {can('loans.edit') && can('transactions.create') && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-1)' }}>
+                         <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary loan-detail-outline-btn' onClick={() => { void openStandingInstructionDialog(); }}>Add instruction</ActionButton>
                          <ActionButton type='button' icon={<Save size={14} />} className='button-primary' disabled={standingInstructionExecuting} onClick={() => { void handleExecuteStandingInstructions(); }}>{standingInstructionExecuting ? 'Checking...' : 'Run due'}</ActionButton>
                        </div>}
                      </div>
@@ -1043,6 +1071,52 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 </div>
               </div>
              </div>
+              <div className="client-detail-section loan-balance-summary-full" style={{ marginTop: 'var(--space-3)' }}>
+                <h3>Balance summary</h3>
+                <div className="loan-balance-table-wrap">
+                  <table className="loan-balance-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Category</th>
+                        <th scope="col" className="loan-money-cell">Principal (TZS)</th>
+                        <th scope="col" className="loan-money-cell">Interest (TZS)</th>
+                        <th scope="col" className="loan-money-cell">Charges (TZS)</th>
+                        <th scope="col" className="loan-money-cell">Total (TZS)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="is-emphasis">
+                        <td>Total</td>
+                        <td className="loan-money-cell">{money(principalTotalMinor)}</td>
+                        <td className="loan-money-cell">{money(interestTotalMinor)}</td>
+                        <td className="loan-money-cell">{money(chargesTotalMinor)}</td>
+                        <td className="loan-money-cell">{money(principalTotalMinor + interestTotalMinor + chargesTotalMinor)}</td>
+                      </tr>
+                      <tr>
+                        <td>Waived Off</td>
+                        <td className="loan-money-cell">0.00</td>
+                        <td className="loan-money-cell">0.00</td>
+                        <td className="loan-money-cell">{money(chargesWaivedMinor)}</td>
+                        <td className="loan-money-cell">{money(chargesWaivedMinor)}</td>
+                      </tr>
+                      <tr>
+                        <td>Paid</td>
+                        <td className="loan-money-cell">{money(principalPaidMinor)}</td>
+                        <td className="loan-money-cell">{money(interestPaidMinor)}</td>
+                        <td className="loan-money-cell">{money(chargesPaidMinor)}</td>
+                        <td className="loan-money-cell">{money(principalPaidMinor + interestPaidMinor + chargesPaidMinor)}</td>
+                      </tr>
+                      <tr className="is-emphasis">
+                        <td>Outstanding</td>
+                        <td className="loan-money-cell">{money(principalOutstandingMinor)}</td>
+                        <td className="loan-money-cell">{money(interestOutstandingMinor)}</td>
+                        <td className="loan-money-cell">{money(chargesOutstandingMinor)}</td>
+                        <td className="loan-money-cell">{money(principalOutstandingMinor + interestOutstandingMinor + chargesOutstandingMinor)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
               <div className="loan-popup-two-col" style={{ marginTop: 'var(--space-3)' }}>
                 <div className="client-detail-section">
                   <h3>Loan terms</h3>
@@ -1135,7 +1209,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                     options={[{ value: '', label: 'Current schedule' }, ...scheduleRevisions.map((revision) => ({
                       value: revision.id, label: `Revision ${revision.revisionNumber}`,
                     }))]} onChange={setSelectedRevisionId} floatingMenu />}
-                  <ActionButton type="button" icon={<Download size={15} />} className="button-secondary" disabled={displayedSchedule.length === 0}
+                  <ActionButton type="button" icon={<Download size={15} />} className="button-secondary loan-detail-outline-btn" disabled={displayedSchedule.length === 0}
                     onClick={() => downloadCsv('loan-repayment-schedule.csv',
                       ['#', 'Status', 'Due date', 'Payment date', 'Principal due (TZS)', 'Interest due (TZS)', 'Charges due (TZS)', 'Penalties due (TZS)', 'Total due (TZS)', 'Principal paid (TZS)', 'Interest paid (TZS)', 'Charges paid (TZS)', 'Penalties paid (TZS)', 'Remaining (TZS)'],
                       displayedSchedule.map((item) => {
@@ -1147,7 +1221,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                       }))}>
                     Download
                   </ActionButton>
-                  <ActionButton type="button" icon={<Save size={15} />} className="button-secondary" disabled={revisionSaving} onClick={() => {
+                  <ActionButton type="button" icon={<Save size={15} />} className="button-secondary loan-detail-outline-btn" disabled={revisionSaving} onClick={() => {
                   setRevisionSaving(true);
                    void apiSend('POST', `/api/access/loan-accounts/${loan.id}/schedule/revisions`, { reason: 'Manual snapshot' })
                      .then(() => fetch(`/api/access/loan-accounts/${loan.id}/schedule/revisions`, { credentials: 'include' }))
@@ -1172,7 +1246,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                         return (
                           <tr key={item.id}>
                             <td>{item.sequence}</td>
-                            <td><span className={`loan-schedule-status${scheduleRowStatus(item) === 'Paid' ? ' is-paid' : ''}`}>{scheduleRowStatus(item)}</span></td>
+                            <td><span className={`loan-status-pill ${scheduleRowStatus(item) === 'Paid' ? 'is-paid' : 'is-upcoming'}`}>{scheduleRowStatus(item)}</span></td>
                             <td>{formatDate(`${item.dueDate}T00:00:00`)}</td>
                             <td>—</td>
                             <td>{money(item.principalDueMinorUnits)}</td>
@@ -1259,7 +1333,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
             <section className="loan-repayments-panel" aria-labelledby="loan-charges-title">
               <div className="loan-detail-section-heading">
                 <h3 id="loan-charges-title">Loan charges</h3>
-                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
+                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { setChargeError(null); setChargeDialogOpen(true); }}>Add charge</ActionButton>
               </div>
               <div className="loan-applications-table-wrap">
                 <table className="loan-applications-table">
@@ -1309,7 +1383,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           {activeTab === 5 && (
             <div style={{ marginTop: 'var(--space-3)' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
-                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary" onClick={() => { setGuarantorError(null); setGuarantorDialogOpen(true); }}>Add guarantor</ActionButton>
+                <ActionButton type="button" icon={<Plus size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { setGuarantorError(null); setGuarantorDialogOpen(true); }}>Add guarantor</ActionButton>
               </div>
               {guarantors.length === 0 ? <EmptyState title="No guarantors recorded" description="Add a guarantor to show their details here." /> : (
                 <div className="loan-applications-table-wrap">
@@ -1330,7 +1404,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
                 </div>
               )}
                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-                 <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary' onClick={() => { setCollateralError(null); setCollateralDialogOpen(true); }}>Add collateral</ActionButton>
+                 <ActionButton type='button' icon={<Plus size={14} />} className='button-secondary loan-detail-outline-btn' onClick={() => { setCollateralError(null); setCollateralDialogOpen(true); }}>Add collateral</ActionButton>
                </div>
                <div className='client-detail-section'>
                  <h3>Collateral</h3>
@@ -1364,7 +1438,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
           {activeTab === 6 && (
             <div style={{ marginTop: 'var(--space-3)' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--space-2)' }}>
-                <ActionButton type="button" icon={<Upload size={14} />} className="button-secondary" onClick={() => { setUploadError(null); setUploadDialogOpen(true); }}>Upload documents</ActionButton>
+                <ActionButton type="button" icon={<Upload size={14} />} className="button-secondary loan-detail-outline-btn" onClick={() => { setUploadError(null); setUploadDialogOpen(true); }}>Upload documents</ActionButton>
               </div>
               {documents.length === 0 ? <EmptyState title="No documents uploaded" description="Uploaded loan documents will appear here." /> : (
                 <div className="loan-applications-table-wrap">
