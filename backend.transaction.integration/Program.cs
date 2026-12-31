@@ -950,7 +950,7 @@ internal static class TransactionHarness
             .Options);
 
     private static TransactionPostingService Posting(EnterpriseDbContext db) =>
-        new(db, TimeProvider.System);
+        new(db, TimeProvider.System, new LoanInterestRecalculationService(db), new CoaContractService(db));
 
     private static TransactionImportService Imports(EnterpriseDbContext db, TransactionPostingService posting) =>
         new(db, posting, TimeProvider.System);
