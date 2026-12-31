@@ -182,9 +182,9 @@ export default function ReconciliationReportPage() {
           : !savingsReconciliation?.hasSourceData
             ? <EmptyState title="No savings/share balances to reconcile" description="A result will appear when account balances or control-ledger activity exist." />
             : <dl className="loan-reconciliation-summary">
-                <div><dt>Total GL net ()</dt><dd>{Number(savingsReconciliation.totalGlNetMinorUnits ?? 0).toLocaleString()}</dd></div>
-                <div><dt>Total subsidiary balance ()</dt><dd>{Number(savingsReconciliation.totalSubsidiaryBalanceMinorUnits ?? 0).toLocaleString()}</dd></div>
-                <div><dt>Total variance ()</dt><dd>{Number(savingsReconciliation.totalVarianceMinorUnits ?? 0).toLocaleString()}</dd></div>
+                <div><dt>Total GL net (TZS)</dt><dd>{Number(savingsReconciliation.totalGlNetMinorUnits ?? 0).toLocaleString()}</dd></div>
+                <div><dt>Total subsidiary balance (TZS)</dt><dd>{Number(savingsReconciliation.totalSubsidiaryBalanceMinorUnits ?? 0).toLocaleString()}</dd></div>
+                <div><dt>Total variance (TZS)</dt><dd>{Number(savingsReconciliation.totalVarianceMinorUnits ?? 0).toLocaleString()}</dd></div>
                 <div><dt>Result</dt><dd>{savingsReconciliation.isReconciled ? 'Reconciled' : 'Variance or mapping issue'}</dd></div>
                 <div><dt>Ledger mappings</dt><dd>{(Array.isArray(savingsReconciliation.items) ? savingsReconciliation.items as Array<Record<string, unknown>> : []).map(item => String(item.productName ?? '') + ': ' + String(item.ledgerMappingStatus ?? 'Unknown')).join('; ')}</dd></div>
               </dl>}
@@ -200,9 +200,9 @@ export default function ReconciliationReportPage() {
             : branchConsolidation ? (
         <dl className="loan-reconciliation-summary">
           <div><dt>Consolidated transactions</dt><dd>{String(branchConsolidation.consolidatedTransactionCount ?? '')}</dd></div>
-          <div><dt>Consolidated debit ()</dt><dd>{Number(branchConsolidation.consolidatedDebitMinorUnits ?? 0).toLocaleString()}</dd></div>
-          <div><dt>Consolidated credit ()</dt><dd>{Number(branchConsolidation.consolidatedCreditMinorUnits ?? 0).toLocaleString()}</dd></div>
-          <div><dt>Net ()</dt><dd>{Number(branchConsolidation.consolidatedNetMinorUnits ?? 0).toLocaleString()}</dd></div>
+          <div><dt>Consolidated debit (TZS)</dt><dd>{Number(branchConsolidation.consolidatedDebitMinorUnits ?? 0).toLocaleString()}</dd></div>
+          <div><dt>Consolidated credit (TZS)</dt><dd>{Number(branchConsolidation.consolidatedCreditMinorUnits ?? 0).toLocaleString()}</dd></div>
+          <div><dt>Net (TZS)</dt><dd>{Number(branchConsolidation.consolidatedNetMinorUnits ?? 0).toLocaleString()}</dd></div>
         </dl>
       ) : <ErrorState message="Branch consolidation returned no result." onRetry={() => setRetryToken(value => value + 1)} />}
       </div>

@@ -53,12 +53,21 @@ public sealed class RiskClassificationOfAssetsReportService(EnterpriseDbContext 
                 .ToArray()
             : DefaultBuckets;
 
+        var exposedLoans = loans
+            .Select(l => (
+                Loan: l,
+                Exposure: l.DisbursedPrincipalMinorUnits > 0
+                    ? Math.Max(0L, l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits)
+                    : decimal.ToInt64(decimal.Round(Math.Max(0m, l.Balance) * 100m, 0, MidpointRounding.AwayFromZero))))
+            .Where(x => x.Exposure > 0)
+            .ToList();
+
         var lines = buckets.Select(bucket =>
         {
-            var matched = loans.Where(l =>
-                l.OverdueDays >= bucket.DaysFrom &&
-                (bucket.DaysTo is null || l.OverdueDays <= bucket.DaysTo.Value)).ToList();
-            var amount = matched.Sum(l => Math.Max(0L, l.DisbursedPrincipalMinorUnits - l.RepaidPrincipalMinorUnits));
+            var matched = exposedLoans.Where(x =>
+                x.Loan.OverdueDays >= bucket.DaysFrom &&
+                (bucket.DaysTo is null || x.Loan.OverdueDays <= bucket.DaysTo.Value)).ToList();
+            var amount = matched.Sum(x => x.Exposure);
             var provision = decimal.ToInt64(decimal.Round(
                 (decimal)amount * bucket.RateBasisPoints / 10000m,
                 0,

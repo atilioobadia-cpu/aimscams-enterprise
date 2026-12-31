@@ -4,7 +4,7 @@ export default function TransactionReportPage() {
   return <ReportPage
     title="Transaction Report"
     dataEndpoint="/api/reports/transaction"
-    filterOptionsEndpoint="/api/reports/loan-filter-options"
+    filterOptionsEndpoint="/api/reports/transaction-filter-options"
     dateField="transactionDate"
     resultMessage="No transaction data available."
     filters={["Date range", "Start date", "End date", "Branch", "Submit", "Clear"]}
@@ -48,6 +48,6 @@ export default function TransactionReportPage() {
       "Reference code": "transactionReferenceCode",
       "Phone number": "phoneNumber",
     }}
-    filterFields={{ Branch: "branchId" }}
+    filterFields={{ Branch: "branch" }}
   />;
 }

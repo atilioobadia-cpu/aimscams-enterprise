@@ -72,7 +72,9 @@ public sealed class TransactionReportService(EnterpriseDbContext db)
             .Where(c => clientIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, ct);
 
-        var groupIds = clients.Values.Where(c => c.GroupId.HasValue).Select(c => c.GroupId!.Value).Distinct().ToList();
+        var groupIds = clients.Values.Where(c => c.GroupId.HasValue).Select(c => c.GroupId!.Value)
+            .Concat(loanAccounts.Values.Where(l => l.GroupId.HasValue).Select(l => l.GroupId!.Value))
+            .Distinct().ToList();
         var groups = await db.MemberGroups.AsNoTracking()
             .Where(g => groupIds.Contains(g.Id))
             .ToDictionaryAsync(g => g.Id, ct);
@@ -95,7 +97,8 @@ public sealed class TransactionReportService(EnterpriseDbContext db)
             else if (savingsAcct != null) clients.TryGetValue(savingsAcct.ClientId, out client);
 
             MemberGroup? group = null;
-            if (client?.GroupId.HasValue == true) groups.TryGetValue(client.GroupId!.Value, out group);
+            var groupId = loanAcct?.GroupId ?? client?.GroupId;
+            if (groupId.HasValue) groups.TryGetValue(groupId.Value, out group);
 
             string accountNumber = "";
             string accountType = "";
