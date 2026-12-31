@@ -17,13 +17,13 @@ async function expandNavigationIfCollapsed(page: import('@playwright/test').Page
 }
 
 test.describe('System route coverage', () => {
-  test('all 139 registered routes stay inside the viewport without page-level horizontal clipping', async ({ page }) => {
+  test('all 141 registered routes stay inside the viewport without page-level horizontal clipping', async ({ page }) => {
     test.setTimeout(600_000);
     const registeredPaths = readFileSync(
       new URL('../docs/ui-modernization/full-route-inventory.txt', import.meta.url),
       'utf8',
     ).split(/\r?\n/).map((path) => path.trim()).filter(Boolean);
-    expect(registeredPaths).toHaveLength(139);
+    expect(registeredPaths).toHaveLength(141);
     await mockSignedIn(page);
 
     for (const registeredPath of registeredPaths) {
@@ -93,7 +93,7 @@ test.describe('System route coverage', () => {
 
   test('all registered system routes render their own page', async ({ page }) => {
     test.setTimeout(120_000);
-    expect(routeExpectations).toHaveLength(37);
+    expect(routeExpectations).toHaveLength(39);
 
     // Sign in once with every permission so no route is blocked by authorization.
     await mockSignedIn(page);
@@ -108,7 +108,7 @@ test.describe('System route coverage', () => {
 
   test('every sidebar target reaches its page, including nested groups', async ({ page }) => {
     test.setTimeout(180_000);
-    expect(navTargetExpectations).toHaveLength(37);
+    expect(navTargetExpectations).toHaveLength(39);
     await mockSignedIn(page);
 
     // Start from the dashboard with the sidebar expanded on all viewport sizes.

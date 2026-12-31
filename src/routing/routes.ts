@@ -35,6 +35,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/account/loan-application', label: 'Applications', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.view' },
   { path: '/account/loan', label: 'Loans', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.view' },
   { path: '/account/saving', label: 'Savings', module: 'Accounts', phase: 3, status: 'ready', permission: 'savings.view' },
+  { path: '/account/shares', label: 'Shares', module: 'Accounts', phase: 3, status: 'ready', permission: 'shares.view' },
   { path: '/account/saving/transactions', label: 'Savings transactions', module: 'Accounts', phase: 3, status: 'interactive', permission: 'savings.view' },
   { path: '/account/member-exit', label: 'Member exit', module: 'Accounts', phase: 2, status: 'interactive', permission: 'clients.edit' },
   { path: '/account/early-settlement', label: 'Early settlement', module: 'Accounts', phase: 4, status: 'interactive', permission: 'loans.view' },
@@ -46,6 +47,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/account/restructuring', label: 'Restructuring', module: 'Accounts', phase: 4, status: 'interactive', permission: 'loans.view' },
 
   { path: '/transaction/teller-transaction', label: 'Teller', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
+  { path: '/transaction/collection-sheet', label: 'Collection sheet', module: 'Transactions', phase: 5, status: 'ready', permission: 'transactions.view' },
   { path: '/transaction/online-transaction', label: 'Online', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
   { path: '/transaction/all-transaction', label: 'All', module: 'Transactions', phase: 5, status: 'interactive', permission: 'transactions.view' },
 

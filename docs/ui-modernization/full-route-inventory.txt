@@ -13,6 +13,7 @@
 /account/restructuring
 /account/saving
 /account/saving/transactions
+/account/shares
 /account/write-off
 /accounting/assets
 /accounting/chart-of-accounts
@@ -135,5 +136,6 @@
 /settings/scheduler
 /settings/service-provider
 /transaction/all-transaction
+/transaction/collection-sheet
 /transaction/online-transaction
 /transaction/teller-transaction

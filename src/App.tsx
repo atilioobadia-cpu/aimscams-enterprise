@@ -26,6 +26,8 @@ const ProductsPage = lazy(() => import('./settings/ProductsPage'));
 const RoleManagementPage = lazy(() => import('./settings/RoleManagementPage'));
 const SavingsPage = lazy(() => import('./accounts/SavingsPage'));
 const SavingsTransactionPage = lazy(() => import('./accounts/SavingsTransactionPage'));
+const ShareAccountsPage = lazy(() => import('./accounts/ShareAccountsPage'));
+const CollectionSheetPage = lazy(() => import('./accounts/CollectionSheetPage'));
 const MemberExitPage = lazy(() => import('./accounts/MemberExitPage'));
 const EarlySettlementPage = lazy(() => import('./accounts/EarlySettlementPage'));
 const WriteOffRecoveryPage = lazy(() => import('./accounts/WriteOffRecoveryPage'));
@@ -169,6 +171,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/loan-application/edit/:id': (params) => <LoanApplicationsPage editId={params.id} />,
   '/account/loan-application': () => <LoanApplicationsPage />,
   '/account/saving': () => <SavingsPage />,
+  '/account/shares': () => <ShareAccountsPage />,
   '/account/saving/transactions': () => <SavingsTransactionPage />,
   '/account/member-exit': () => <MemberExitPage />,
   '/account/early-settlement': () => <EarlySettlementPage />,
@@ -180,6 +183,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/restructuring': () => <RestructuringManagementPage />,
 
   '/transaction/teller-transaction': () => <TellerPage />,
+  '/transaction/collection-sheet': () => <CollectionSheetPage />,
   '/transaction/online-transaction': () => <OnlineTransactionsPage />,
   '/transaction/all-transaction': () => <AllTransactionsPage />,
 
