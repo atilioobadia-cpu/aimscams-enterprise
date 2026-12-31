@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import './staff-access.css';
 import { clearCsrfToken, csrfHeaders } from './api/csrf';
 import { useRouter } from './routing/router';
@@ -31,6 +32,9 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
   const [countdown, setCountdown] = useState(0);
   const [otpSeconds, setOtpSeconds] = useState(0);
   const [otpError, setOtpError] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const verifyOtpRef = useRef<(() => Promise<void>) | null>(null);
   const verifyResetRef = useRef<(() => Promise<void>) | null>(null);
@@ -393,19 +397,46 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
         <form onSubmit={handleAcceptInvitation}>
           <div className="access-field">
             <label className="access-label" htmlFor="invitationToken">Invitation token</label>
-            <input id="invitationToken" name="invitationToken" type="text" placeholder="Invitation token"
-              autoComplete="off" value={invitationToken} onChange={(e) => setInvitationToken(e.target.value)}
-              readOnly={Boolean(invitationTokenFromLink)} disabled={loading} />
+            <div className="access-input-wrap">
+              <KeyRound className="access-input-icon" size={16} aria-hidden="true" />
+              <input id="invitationToken" name="invitationToken" type="text" placeholder="Invitation token"
+                autoComplete="off" value={invitationToken} onChange={(e) => setInvitationToken(e.target.value)}
+                readOnly={Boolean(invitationTokenFromLink)} disabled={loading} />
+            </div>
           </div>
           <div className="access-field">
             <label className="access-label" htmlFor="invitationNewPassword">Create password</label>
-            <input id="invitationNewPassword" name="invitationNewPassword" type="password" placeholder="Create password"
-              autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
+            <div className="access-input-wrap has-trailing">
+              <Lock className="access-input-icon" size={16} aria-hidden="true" />
+              <input id="invitationNewPassword" name="invitationNewPassword" type={showNewPassword ? 'text' : 'password'} placeholder="Create password"
+                autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
+              <button
+                type="button"
+                className="access-password-toggle"
+                aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowNewPassword((v) => !v)}
+                disabled={loading}
+              >
+                {showNewPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
           <div className="access-field">
             <label className="access-label" htmlFor="invitationConfirmPassword">Confirm password</label>
-            <input id="invitationConfirmPassword" name="invitationConfirmPassword" type="password" placeholder="Confirm password"
-              autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
+            <div className="access-input-wrap has-trailing">
+              <Lock className="access-input-icon" size={16} aria-hidden="true" />
+              <input id="invitationConfirmPassword" name="invitationConfirmPassword" type={showConfirmPassword ? 'text' : 'password'} placeholder="Confirm password"
+                autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
+              <button
+                type="button"
+                className="access-password-toggle"
+                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                disabled={loading}
+              >
+                {showConfirmPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
           {error && <p role="alert" className="access-error">{error}</p>}
           {info && <p role="status" className="access-info">{info}</p>}
@@ -507,8 +538,11 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
         <form onSubmit={handleForgotStart}>
           <div className="access-field">
             <label className="access-label" htmlFor="email">Email</label>
-            <input id="email" name="email" type="email" placeholder="Email" autoComplete="username"
-              value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
+            <div className="access-input-wrap">
+              <Mail className="access-input-icon" size={16} aria-hidden="true" />
+              <input id="email" name="email" type="email" placeholder="Email" autoComplete="username"
+                value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
+            </div>
           </div>
           {error && <p role="alert" className="access-error">{error}</p>}
           {info && <p role="status" className="access-info">{info}</p>}
@@ -519,9 +553,8 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
             </div>
           )}
           <button type="submit" disabled={loading || !email}>
-            {loading ? 'Sending...' : 'Send OTP'}
+            {loading ? 'Sending...' : 'Send'}
           </button>
-          <button type="button" className="access-secondary" onClick={() => setStep('login')} disabled={loading}>Back to sign in</button>
         </form>
       );
     }
@@ -611,20 +644,44 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
         <form onSubmit={handleResetComplete}>
           <div className="access-field">
             <label className="access-label" htmlFor="newPassword">New password</label>
-            <input id="newPassword" name="newPassword" type="password" placeholder="New password"
-              autoComplete="new-password" value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
+            <div className="access-input-wrap has-trailing">
+              <Lock className="access-input-icon" size={16} aria-hidden="true" />
+              <input id="newPassword" name="newPassword" type={showNewPassword ? 'text' : 'password'} placeholder="New password"
+                autoComplete="new-password" value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)} disabled={loading} />
+              <button
+                type="button"
+                className="access-password-toggle"
+                aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowNewPassword((v) => !v)}
+                disabled={loading}
+              >
+                {showNewPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
           <div className="access-field">
             <label className="access-label" htmlFor="confirmPassword">Confirm password</label>
-            <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Confirm password"
-              autoComplete="new-password" value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
+            <div className="access-input-wrap has-trailing">
+              <Lock className="access-input-icon" size={16} aria-hidden="true" />
+              <input id="confirmPassword" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} placeholder="Confirm password"
+                autoComplete="new-password" value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)} disabled={loading} />
+              <button
+                type="button"
+                className="access-password-toggle"
+                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                disabled={loading}
+              >
+                {showConfirmPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
           {error && <p role="alert" className="access-error">{error}</p>}
           {info && <p role="status" className="access-info">{info}</p>}
           <button type="submit" disabled={loading || !newPassword || !confirmPassword}>
-            {loading ? 'Saving...' : 'Reset password'}
+            {loading ? 'Saving...' : 'Submit'}
           </button>
         </form>
       );
@@ -634,27 +691,42 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
       <form onSubmit={handleLogin}>
         <div className="access-field">
           <label className="access-label" htmlFor="username">Email</label>
-          <input id="username" name="username" type="email" placeholder="name@example.com"
-            autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
-            disabled={loading || loginLocked} />
+          <div className="access-input-wrap">
+            <Mail className="access-input-icon" size={16} aria-hidden="true" />
+            <input id="username" name="username" type="email" placeholder="name@example.com"
+              autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
+              disabled={loading || loginLocked} />
+          </div>
         </div>
         <div className="access-field">
           <label className="access-label" htmlFor="password">Password</label>
-          <input id="password" name="password" type="password" placeholder="••••••••"
-            autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} disabled={loading || loginLocked} />
+          <div className="access-input-wrap has-trailing">
+            <KeyRound className="access-input-icon" size={16} aria-hidden="true" />
+            <input id="password" name="password" type={showPassword ? 'text' : 'password'} placeholder="Password"
+              autoComplete="current-password" value={password}
+              onChange={(e) => setPassword(e.target.value)} disabled={loading || loginLocked} />
+            <button
+              type="button"
+              className="access-password-toggle"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword((v) => !v)}
+              disabled={loading || loginLocked}
+            >
+              {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         {error && <p role="alert" className="access-error">{error}</p>}
         {info && <p role="status" className="access-info">{info}</p>}
         {countdown > 0 && <p className="access-countdown">Locked for {countdown}s</p>}
-        <button type="submit" disabled={loading || loginLocked || !email || !password}>
-          {loading ? 'Signing in...' : 'Sign in'}
-        </button>
         <p className="access-recovery">
           <button type="button" className="access-link" disabled={loginLocked} onClick={() => { setStep('forgot'); setError(''); setInfo(''); }}>
             Forgot password
           </button>
         </p>
+        <button type="submit" disabled={loading || loginLocked || !email || !password}>
+          {loading ? 'Signing in...' : 'Sign in'}
+        </button>
       </form>
     );
   };
@@ -662,9 +734,9 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
   const pageTitle = {
     login: 'Sign in',
     otp: 'Verify your sign in',
-    forgot: 'Forgot password',
+    forgot: 'Enter your registered email address',
     'reset-verify': 'Verify your email',
-    'reset-password': 'Choose a new password',
+    'reset-password': 'Set your password',
     invite: 'Accept invitation',
   }[step];
 
@@ -672,15 +744,22 @@ export default function StaffAccess({ initialStep = 'login' }: { initialStep?: S
     <div className="access-page">
       <main className="access-main">
         <div className="access-shell">
+          <div className="access-hero">
+            <a className="access-brand" href="/" aria-label="Mafanikio home">
+              <span role="img" aria-label="Mafanikio" className="access-logo" />
+            </a>
+            <h1 id="access-title">{pageTitle}</h1>
+          </div>
           <section className="access-card" aria-labelledby="access-title">
-            <header className="access-card-head">
-              <a className="access-brand" href="/" aria-label="Mafanikio home">
-                <span role="img" aria-label="Mafanikio" className="access-logo" />
-              </a>
-              <h1 id="access-title">{pageTitle}</h1>
-            </header>
             {renderForm()}
           </section>
+          {(step === 'forgot' || step === 'reset-verify' || step === 'reset-password' || step === 'otp') && (
+            <p className="access-back-row">
+              <button type="button" className="access-link" onClick={() => { setStep('login'); setError(''); setInfo(''); }} disabled={loading}>
+                Back to sign in
+              </button>
+            </p>
+          )}
         </div>
       </main>
     </div>
