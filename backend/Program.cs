@@ -281,6 +281,7 @@ builder.Services.AddScoped<MobileMoneyOrchestrationService>();
 builder.Services.AddScoped<ClientDocumentService>();
 builder.Services.AddScoped<CrbExportService>();
 builder.Services.AddScoped<CollectionsService>();
+builder.Services.AddScoped<ServiceProviderService>();
 builder.Services.AddSingleton<IMobileMoneyProvider>(serviceProvider =>
 {
     var configuration = serviceProvider.GetRequiredService<IConfiguration>();
@@ -6028,6 +6029,137 @@ app.MapGet("/api/mobile-money/transactions", async (HttpContext context, int? li
     var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.view", cancellationToken);
     if (scope is null) return Results.Forbid();
     return Results.Ok(await service.ListAsync(scope, limit ?? 50, cancellationToken));
+}).RequireAuthorization();
+
+app.MapPost("/api/mobile-money/disbursements", async (HttpContext context, [FromBody] InitiateMobileMoneyDisbursementRequest input, [FromServices] MobileMoneyOrchestrationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.create", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await service.InitiateDisbursementAsync(scope, input, cancellationToken);
+    return result.Success
+        ? Results.Json(result.Transaction, statusCode: result.StatusCode)
+        : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
+}).RequireAuthorization();
+
+app.MapPost("/api/mobile-money/transactions/{id:guid}/simulate-callback", async (HttpContext context, Guid id, [FromBody] SimulateMobileMoneyCallbackRequest input, [FromServices] MobileMoneyOrchestrationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.create", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await service.SimulateSandboxCallbackAsync(scope, id, input.Status, cancellationToken);
+    return result.Success
+        ? Results.Json(new { accepted = true, alreadyProcessed = result.AlreadyProcessed, transaction = result.Transaction }, statusCode: result.StatusCode)
+        : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
+}).RequireAuthorization();
+
+app.MapGet("/api/settings/service-providers", async (HttpContext context, string? category, [FromServices] ServiceProviderService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "settings.service.view", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "settings.organisation.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.ListAsync(scope.InstitutionId, category, cancellationToken));
+}).RequireAuthorization();
+
+app.MapPost("/api/settings/service-providers", async (HttpContext context, [FromBody] UpsertServiceProviderRequest input, [FromServices] ServiceProviderService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "settings.service.edit", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "settings.organisation.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await service.UpsertAsync(scope, null, input, cancellationToken);
+    return result.Success
+        ? Results.Json(result.Data, statusCode: result.StatusCode)
+        : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
+}).RequireAuthorization();
+
+app.MapPut("/api/settings/service-providers/{id:guid}", async (HttpContext context, Guid id, [FromBody] UpsertServiceProviderRequest input, [FromServices] ServiceProviderService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "settings.service.edit", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "settings.organisation.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await service.UpsertAsync(scope, id, input, cancellationToken);
+    return result.Success
+        ? Results.Ok(result.Data)
+        : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
+}).RequireAuthorization();
+
+app.MapDelete("/api/settings/service-providers/{id:guid}", async (HttpContext context, Guid id, [FromServices] ServiceProviderService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "settings.service.delete", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "settings.organisation.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await service.DeleteAsync(scope, id, cancellationToken);
+    return result.Success
+        ? Results.Ok(new { deleted = true })
+        : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
+}).RequireAuthorization();
+
+app.MapPost("/api/settings/service-providers/{id:guid}/test", async (HttpContext context, Guid id, [FromServices] ServiceProviderService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "settings.service.edit", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "settings.organisation.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var result = await service.TestConnectionAsync(scope, id, cancellationToken);
+    return result.Success
+        ? Results.Ok(result.Data)
+        : Results.Json(new { message = result.Error }, statusCode: result.StatusCode);
+}).RequireAuthorization();
+
+app.MapGet("/api/auto-debit/rules", async (HttpContext context, EnterpriseDbContext db, CoaContractService coaContracts, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var raw = await db.StandingInstructions.AsNoTracking()
+        .Where(s => s.InstitutionId == scope.InstitutionId)
+        .OrderByDescending(s => s.CreatedAt)
+        .ToListAsync(cancellationToken);
+    var scoped = scope.InstitutionWide ? raw : raw.Where(s => scope.Allows(s.BranchId)).ToList();
+    var loanIds = scoped.Select(s => s.LoanAccountId).Distinct().ToList();
+    var loans = await db.LoanAccounts.AsNoTracking()
+        .Where(l => l.InstitutionId == scope.InstitutionId && loanIds.Contains(l.Id))
+        .ToDictionaryAsync(l => l.Id, cancellationToken);
+    var rules = scoped.Select(s =>
+    {
+        var loan = loans.GetValueOrDefault(s.LoanAccountId);
+        return new
+        {
+            s.Id,
+            s.LoanAccountId,
+            accountNumber = loan?.AccountNumber ?? "",
+            memberName = loan?.MemberName ?? "",
+            s.SourceSavingsAccountId,
+            s.SourceAccount,
+            s.SourceProduct,
+            s.Rule,
+            s.AmountMinorUnits,
+            s.Frequency,
+            s.Interval,
+            s.NextExecutionDate,
+            s.ConsentReference,
+            s.Status,
+            s.ExecutionCount,
+            s.LastExecutedAt,
+            s.CreatedAt,
+        };
+    }).ToList();
+    var principalLedgers = await coaContracts.ListEligibleLedgersAsync(scope.InstitutionId, "REPAYMENT", "Principal", cancellationToken);
+    return Results.Ok(new { rules, principalLedgers });
+}).RequireAuthorization();
+
+app.MapPut("/api/auto-debit/rules/{id:guid}/status", async (HttpContext context, Guid id, [FromBody] Dictionary<string, string> body, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    var si = await db.StandingInstructions.SingleOrDefaultAsync(s => s.Id == id && s.InstitutionId == scope.InstitutionId, cancellationToken);
+    if (si is null) return Results.NotFound();
+    if (!scope.Allows(si.BranchId)) return Results.Forbid();
+    var nextStatus = (body.GetValueOrDefault("status") ?? "").Trim();
+    if (nextStatus is not ("Active" or "Paused"))
+        return Results.BadRequest(new { message = "Status must be Active or Paused." });
+    si.Status = nextStatus;
+    db.AuditEvents.Add(AuditEvent.Record(
+        scope.InstitutionId, scope.UserId, "auto-debit-status-updated", "success", "auto-debit",
+        DateTimeOffset.UtcNow, "StandingInstruction", si.Id.ToString(), $"status={nextStatus}"));
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(si);
 }).RequireAuthorization();
 
 app.MapPost("/api/mobile-money/callbacks/{provider}", async (HttpContext context, string provider, [FromServices] MobileMoneyOrchestrationService service, CancellationToken cancellationToken) =>

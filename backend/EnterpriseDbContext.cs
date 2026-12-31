@@ -60,6 +60,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     public DbSet<CollectionPromiseToPay> CollectionPromisesToPay => Set<CollectionPromiseToPay>();
     public DbSet<CollectionActivityLog> CollectionActivityLogs => Set<CollectionActivityLog>();
     public DbSet<DunningRule> DunningRules => Set<DunningRule>();
+    public DbSet<ServiceProviderConfig> ServiceProviderConfigs => Set<ServiceProviderConfig>();
     public DbSet<LoanGuarantor> LoanGuarantors => Set<LoanGuarantor>();
     public DbSet<LoanAccountCharge> LoanAccountCharges => Set<LoanAccountCharge>();
     public DbSet<LoanScheduleInstallment> LoanScheduleInstallments => Set<LoanScheduleInstallment>();
@@ -1183,6 +1184,24 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
                 table.HasCheckConstraint("CK_DunningRule_MinDpd", "\"MinDaysPastDue\" >= 1");
                 table.HasCheckConstraint("CK_DunningRule_Frequency", "\"FrequencyDays\" >= 1");
             });
+        });
+        builder.Entity<ServiceProviderConfig>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.ProviderCode).HasMaxLength(48).IsRequired();
+            entity.Property(x => x.Category).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.Mode).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.BaseUrl).HasMaxLength(512);
+            entity.Property(x => x.BusinessShortCode).HasMaxLength(64);
+            entity.Property(x => x.SenderId).HasMaxLength(64);
+            entity.Property(x => x.CallbackUrl).HasMaxLength(512);
+            entity.Property(x => x.EncryptedApiKey).HasMaxLength(1024);
+            entity.Property(x => x.EncryptedWebhookSecret).HasMaxLength(1024);
+            entity.Property(x => x.LastTestStatus).HasMaxLength(16);
+            entity.Property(x => x.LastTestMessage).HasMaxLength(512);
+            entity.HasIndex(x => new { x.InstitutionId, x.Category, x.IsEnabled });
+            entity.HasIndex(x => new { x.InstitutionId, x.ProviderCode });
         });
     }
 }
