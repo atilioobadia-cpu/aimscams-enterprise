@@ -1692,3 +1692,16 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
   box-shadow: none !important;
   padding: 0 !important;
 }
+
+/* Prevent compact toolbar action buttons (e.g., Columns on /requests) from clipping on narrow desktops. */
+#root .shell-main .accounts-compact-filters {
+  box-sizing: border-box !important;
+  padding-inline: 12px !important;
+}
+#root .shell-main .accounts-compact-filters .accounts-filter-actions {
+  flex-wrap: wrap !important;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 0 !important;
+}

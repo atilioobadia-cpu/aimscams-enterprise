@@ -41,7 +41,7 @@ implementation and approved business rules.
 
 From the project directory, install the pinned dependencies with `npm ci` and
 start the development server with `npm run dev`. Open the local URL printed by
-Vite. The page is a foundation screen, not a business application.
+Vite.
 
 - `npm run typecheck` checks the frontend TypeScript.
 - `npm run build` checks TypeScript and creates a production build in `dist/`.

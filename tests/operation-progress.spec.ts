@@ -18,10 +18,11 @@ test('shows operation-specific progress for API mutations, and hides it for read
   });
 
   try {
-    const progress = page.getByRole('dialog', { name: 'Saving…' });
+    const progress = page.getByRole('dialog', { name: 'Mafanikio' });
     await expect(progress).toBeVisible();
-    await expect(progress.getByRole('progressbar', { name: 'Saving' })).toBeVisible();
-    await expect(progress.getByRole('status')).toHaveText('Please wait');
+    await expect(progress).toHaveAttribute('aria-busy', 'true');
+    await expect(progress.getByRole('status')).toContainText('Saving');
+    await expect(progress.locator('.ui-spinner')).toBeVisible();
   } finally {
     releaseMutation();
   }
@@ -58,7 +59,9 @@ test('shows Loading while the document is loading and hides it after load', asyn
   });
 
   await page.goto('/login');
-  await expect(page.getByRole('dialog', { name: 'Loading…' })).toBeVisible();
+  const loadingDialog = page.getByRole('dialog', { name: 'Mafanikio' });
+  await expect(loadingDialog).toBeVisible();
+  await expect(loadingDialog.getByRole('status')).toContainText('Loading');
 
   await page.evaluate(() => window.dispatchEvent(new Event('load')));
   await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -146,7 +146,7 @@ export default function SchedulerAdminPage() {
         <p><strong>COB status:</strong> {cob?.cobStatus ?? 'IDLE'}</p>
         <p><strong>Last completed:</strong> {cob?.lastCobCompletedAt ?? '—'}</p>
         {cob?.latestRun?.error && <p style={{ color: 'red' }}><strong>Error:</strong> {cob.latestRun.error}</p>}
-        {cob && cob.latestSteps.length > 0 && (
+        {cob?.latestSteps && cob.latestSteps.length > 0 && (
           <div className="table-scroll" style={{ marginTop: '0.75rem' }}>
             <table>
               <thead><tr><th>#</th><th>Step</th><th>Status</th><th>Items</th><th>Summary</th><th>Error</th></tr></thead>

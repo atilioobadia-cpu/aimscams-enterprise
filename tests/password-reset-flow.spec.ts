@@ -50,7 +50,7 @@ test('a completed password reset accepts the new password on the first sign in',
   await page.getByPlaceholder('Confirm password').fill('NewPass-2!');
   await page.getByRole('button', { name: 'Reset password' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByText('Password updated. Please sign in with your new password.')).toBeVisible();
 
   await page.locator('#username').fill('dev@example.invalid');

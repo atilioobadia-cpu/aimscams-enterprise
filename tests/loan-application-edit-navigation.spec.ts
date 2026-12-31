@@ -125,7 +125,7 @@ test('stored loan documents open in the reusable viewer without a new browser ta
 
   const detail = page.locator('dialog.client-detail-dialog');
   await expect(detail).toBeVisible();
-  await detail.getByRole('button', { name: 'Documents', exact: true }).click();
+  await detail.getByRole('tab', { name: 'Documents', exact: true }).click();
   const documentRow = detail.getByRole('row').filter({ hasText: 'identity.svg' });
   await documentRow.getByRole('button', { name: 'Document actions' }).first().click();
   await page.getByRole('menuitem', { name: 'View' }).click();
@@ -203,7 +203,7 @@ test('viewer renders PDF, Word, and Excel files and prints all PDF pages', async
   await page.goto('/account/loan-application');
   await page.getByRole('row').filter({ hasText: 'Alpha Associates' }).getByRole('cell', { name: 'Alpha Associates', exact: true }).click();
   const detail = page.locator('dialog.client-detail-dialog');
-  await detail.getByRole('button', { name: 'Documents', exact: true }).click();
+  await detail.getByRole('tab', { name: 'Documents', exact: true }).click();
   const row = detail.getByRole('row').filter({ hasText: 'loan-terms.pdf' });
   await row.getByRole('button', { name: 'Document actions' }).first().click();
   await page.getByRole('menuitem', { name: 'View' }).click();

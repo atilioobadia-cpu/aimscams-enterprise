@@ -10,10 +10,9 @@ import time
 def main():
     pid, terminal = pty.fork()
     if pid == 0:
-        os.execvp("dotnet", ["dotnet", sys.argv[1], "--provision-first-administrator"])
+        os.execvp("dotnet", ["dotnet", sys.argv[1], "--provision-first-administrator", "a1577ad5-f4a9-4a78-9227-74c744b9b973"])
 
     prompts = [
-        (b"Institution ID:", b"a1577ad5-f4a9-4a78-9227-74c744b9b973\n"),
         (b"Administrator email:", b"interactive@example.invalid\n"),
         (b"Password:", b"Synthetic-Aa1!long\n"),
         (b"Confirm password:", b"Synthetic-Aa1!long\n"),

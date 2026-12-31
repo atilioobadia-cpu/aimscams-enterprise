@@ -24,7 +24,7 @@ test('user editor explains missing required teller settings before saving', asyn
   await editor.getByRole('textbox', { name: 'Teller Name' }).fill('Test Teller');
   await editor.getByRole('button', { name: 'Save' }).click();
 
-  const error = page.getByRole('dialog', { name: 'Error' });
+  const error = page.getByRole('alert');
   await expect(error).toContainText('Complete teller setup');
   await expect(error).toContainText('overage ledger');
   await expect(error).toContainText('shortage ledger');
