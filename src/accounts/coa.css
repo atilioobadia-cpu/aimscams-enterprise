@@ -16,7 +16,8 @@ body .ui-modal.coa-editor:has(form) form .ui-searchable-select-control > input {
 .coa-tree-scroll { overflow-x: auto; }
 .coa-table-header, .coa-tree-row {
   display: grid;
-  grid-template-columns: minmax(380px, 2.2fr) minmax(82px, 0.55fr) minmax(92px, 0.65fr) minmax(150px, 1fr) minmax(150px, 1fr) 44px;
+  grid-template-columns: minmax(360px, 2.2fr) minmax(82px, 0.55fr) minmax(92px, 0.65fr) minmax(145px, 1fr) minmax(145px, 1fr) 60px;
+  column-gap: var(--space-3);
   align-items: center;
   min-width: 950px;
   padding: 0 var(--space-4);
@@ -31,7 +32,7 @@ body .ui-modal.coa-editor:has(form) form .ui-searchable-select-control > input {
 }
 .coa-table-header > span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .coa-table-header > span:nth-child(2), .coa-tree-code { text-align: center; font-variant-numeric: tabular-nums; }
-.coa-table-header > span:nth-child(3) { text-align: center; }
+.coa-table-header > span:nth-child(3), .coa-table-header > span:last-child { text-align: center; }
 .coa-tree-row {
   position: relative;
   min-height: 44px;
