@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { PageHeader } from '../ui/PageHeader';
+import { PopupSelect } from '../ui/PopupSelect';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -106,12 +107,18 @@ export default function WriteOffRecoveryPage() {
       <PageHeader title="Write-off and recovery" />
       <div className="card account-form-card">
         <div className="account-form-grid">
-          <label className="account-form-field">Operation
-            <select value={operation} onChange={e => setOperation(e.target.value as 'WRITE_OFF' | 'RECOVERY')}>
-              <option value="WRITE_OFF">Write-off</option>
-              <option value="RECOVERY">Recovery</option>
-            </select>
-          </label>
+          <div className="account-form-field">
+            <PopupSelect
+              label="Operation"
+              ariaLabel="Operation"
+              value={operation}
+              options={[
+                { value: 'WRITE_OFF', label: 'Write-off' },
+                { value: 'RECOVERY', label: 'Recovery' },
+              ]}
+              onChange={(value) => setOperation(value as 'WRITE_OFF' | 'RECOVERY')}
+            />
+          </div>
           <label className="account-form-field" htmlFor="write-off-loan">Loan
             <SearchableSelect id="write-off-loan" aria-label="Loan" value={selectedLoan} placeholder="Select loan..." options={loans.map(l => ({ value: l.id, label: `${l.accountNumber} - ${l.memberName}` }))} onChange={setSelectedLoan} />
           </label>

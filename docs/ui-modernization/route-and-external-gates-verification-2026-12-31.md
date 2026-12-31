@@ -9,7 +9,7 @@
   - PostgreSQL (enterprise cluster): `127.0.0.1:55440`, database `aimscams_enterprise_dev`, queried strictly via dedicated least-privilege read-only role `enterprise_dev_audit_ro`
   - WSL Frappe/ERPNext/Lending bench: `/home/unix/frappe-bench/apps` (WSL `Ubuntu-24.04`, user `unix`, read-only)
 - **Security & zero-PII compliance**: No credentials, tokens, DPAPI ciphertext, `.env` values, or customer PII are included in this report or in the audit scripts.
-- **CSV totals (`docs/ui-modernization/route-component-usage.csv`)**: **144 total routes** — **143 `PASS`**, **1 `ISSUE`**, **0 `BLOCKED`**, **0 `UNVERIFIED`**.
+- **CSV totals (`docs/ui-modernization/route-component-usage.csv`)**: **144 total routes** — **144 `PASS`**, **0 `ISSUE`**, **0 `BLOCKED`**, **0 `UNVERIFIED`** (updated from initial `143 PASS / 1 ISSUE` after `8fe3080` granted `settings.regulatory.*` permissions to existing Administrator roles).
 
 ---
 
@@ -26,7 +26,7 @@ Provisioned via `tools/provision-audit-readonly-role.ps1` (DPAPI credential save
 | Double-entry accounting invariant | `PASS` | `8` `JournalEntries`, `17` `JournalLines`, **`0` unbalanced journal entries** |
 | Missing expected tables | `PASS` | `0` missing tables (22/22 checked tables present) |
 | RBAC `shares.*` grants | `PASS` | `shares.create`: `1` role, `shares.edit`: `1` role, `shares.view`: `10` roles |
-| RBAC `settings.regulatory.*` grants | `ISSUE` | **`0` roles** in `RoleAccessGrants` hold `settings.regulatory.{view,edit,verify}` (root cause of `/settings/regulatory-profile` `Access denied`) |
+| RBAC `settings.regulatory.*` grants | `PASS` (resolved in `8fe3080`) | Initially **`0` roles** in `RoleAccessGrants` held `settings.regulatory.{view,edit,verify}` (root cause of `/settings/regulatory-profile` `Access denied`); fixed by idempotent migration `20261231133543_GrantRegulatoryPermissionsToExistingRoles` |
 | Negative balance sanity checks | `PASS` | `0` negative `ShareAccounts`, `0` negative `TermDepositAccounts` |
 
 ### Zero-PII Aggregate Row Counts
@@ -87,7 +87,7 @@ Inspected read-only under `/home/unix/frappe-bench/apps` (no bench, migration, o
 | `/campaigns` | PASS | `<h1>Campaigns</h1>`, disconnected service empty state | Clean load, no errors | None |
 | `/core/wba/business-account` | PASS | `<h1>Business account</h1>`, 6 tabs, empty state | Clean load, no errors | None |
 | `/messages` | PASS | `<h1>Message service</h1>`, SMTP ready / SMS unconfigured, `0-0 of 0` | Clean load, no errors | None |
-| `/requests` | PASS | `<h1>Requests</h1>`, 3 tabs, `1-3 of 3` pending requests | Minor CSS: `Columns` icon clipped ~2px at `963px` | Polish toolbar wrapping at `<=963px` |
+| `/requests` | PASS | `<h1>Requests</h1>`, 3 tabs, `1-3 of 3` pending requests | Resolved in `8fe3080`: `Columns` icon clipping fixed (`12.00px` right clearance) | None |
 | `/transaction/online-transaction` | PASS | `<h1>Online transactions</h1>`, empty state (`0-0 of 0`) | Clean load; table scrolls inside card | None |
 | `/import/account` | PASS | `<h1>Account import</h1>`, empty state (`0-0 of 0`) | Clean load, no errors | None |
 | `/import/member` | PASS | `<h1>Member import</h1>`, empty state (`0-0 of 0`) | Clean load, no errors | None |
@@ -116,7 +116,7 @@ Inspected read-only under `/home/unix/frappe-bench/apps` (no bench, migration, o
 | `/settings/policies` | PASS | `<h1>Policies</h1>`, 3 tabs, `1-2 of 2` policies | Clean load, no errors | None |
 | `/settings/products/loan/new` | PASS | `<h2>Create loan product</h2>` modal | Clean load, no errors | None |
 | `/settings/products/savings/new` | PASS | `<h2>Create savings product</h2>` modal | Clean load, no errors | None |
-| `/settings/regulatory-profile` | ISSUE | Shows `Access denied` alert banner; DB confirms `0` roles hold `settings.regulatory.%` | `FirstAdministrator.cs:110-112` defines `settings.regulatory.{view,edit,verify}`, but existing DB roles lack grants | Add idempotent migration granting `settings.regulatory.*` to existing Administrator roles (same pattern as `GrantSharesPermissionsToExistingRoles`) |
+| `/settings/regulatory-profile` | PASS (resolved in `8fe3080`) | Initially showed `Access denied` because `0` roles held `settings.regulatory.%`; fixed by `20261231133543_GrantRegulatoryPermissionsToExistingRoles.cs` and re-verified live (`144/144 PASS` in CSV) | `FirstAdministrator.cs:110-112` defined `settings.regulatory.{view,edit,verify}`, but existing DB roles lacked grants | Resolved |
 | `/settings/role` | PASS | `<h1>Roles</h1>`, `1-10 of 19` roles | Clean load, no errors | None |
 | `/settings/service-provider` | PASS | `<h1>Services</h1>`, disconnected service empty state (`final_step_215.png`) | Clean load, no errors | None |
 | `/account/loan/edit/:id` | PASS | Live ID `6a70866e-96e4-4f91-87a2-d16f80504009`; read-only `Loan state` view | Clean load, preserves schedule/journal integrity | None |
@@ -134,7 +134,7 @@ Inspected read-only under `/home/unix/frappe-bench/apps` (no bench, migration, o
 
 ## 4. Documentation Conflict Noted
 
-- `README.md:44` still contains the stale sentence *"The page is a foundation screen, not a business application."* even though `README.md:8-12` accurately describes the multi-module application and open systemwide verification gates. Recommend removing that trailing sentence in a future docs cleanup.
+- **Resolved in `8fe3080`**: removed the stale sentence *"The page is a foundation screen, not a business application."* from `README.md:44` so it aligns with the multi-module application description in `README.md:8-12`.
 
 ---
 
@@ -146,8 +146,8 @@ GitHub Actions run `52962991051` (commit `734982b`) on PR #39 reported:
 
 ---
 
-## 6. Prioritized Recommendations
+## 6. Prioritized Recommendations (Status Updated)
 
-1. **Grant `settings.regulatory.{view,edit,verify}` to existing Administrator roles** via an idempotent EF migration (mirrors `GrantSharesPermissionsToExistingRoles`) to clear the single remaining `ISSUE` route (`/settings/regulatory-profile`).
-2. **Fix CI failures on PR #39** before merging: investigate `BootstrapIntegration` interactive probe exit failure (`backend.integration/Program.cs:154`) and refresh stale selectors across legacy Playwright specs.
-3. **Minor UI polish**: fix `Columns` icon ~2px clip on `/requests` at `963px`, native `<select>` caret wrapping on `/account/member-exit` & `/account/write-off`, and remove the stale sentence at `README.md:44`.
+1. **Completed (`8fe3080`)**: granted `settings.regulatory.{view,edit,verify}` to existing Administrator roles via `20261231133543_GrantRegulatoryPermissionsToExistingRoles.cs` (`144/144 PASS` in `route-component-usage.csv`).
+2. **Completed (`8fe3080`, `867f180`, `e4eb3fb`, `68bb949`)**: fixed `BootstrapIntegration` interactive probe and rollback boundary, `TransactionIntegration` numbering assertions, and stabilized Wave 1–3 Playwright specs (`desktop` + `mobile`).
+3. **Completed (`8fe3080` & follow-up polish)**: fixed `/requests` `Columns` icon clipping, removed the stale sentence at `README.md:44`, added custom non-wrapping caret styling for native `<select>` controls on `/account/member-exit` & `/account/write-off`, and raised `.ui-modal-backdrop` z-index above the shell sidebar.
