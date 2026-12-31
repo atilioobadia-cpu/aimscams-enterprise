@@ -2019,3 +2019,45 @@
     justify-content: flex-start;
   }
 }
+
+/* Wave 4 Savings filter toggle & extra filters row (Mafanikio blue palette). */
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn,
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn:hover:not(:disabled),
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn.is-active {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: color-mix(in srgb, var(--color-blue) 10%, #ffffff) !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+}
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn:not(.is-active):not(:hover) {
+  background: #ffffff !important;
+  border-color: var(--color-blue) !important;
+}
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn svg,
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn:hover:not(:disabled) svg,
+#root .shell-main .accounts-filter-actions button.savings-add-filters-btn.is-active svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+.savings-extra-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  background: #f8fafc;
+}
+.savings-extra-filters .ui-popup-select {
+  min-width: 170px;
+}

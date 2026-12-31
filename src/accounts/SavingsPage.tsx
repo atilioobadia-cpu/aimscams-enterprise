@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, Inbox, Plus, Save, Search, Trash2, Wallet, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet, isApiError } from '../api/client';
 import { DialogShell } from '../ui/DialogShell';
@@ -22,6 +22,7 @@ type SavingsAccountView = {
   accountName: string | null;
   clientId: string;
   productId: string;
+  memberNo: string;
   memberName: string;
   productName: string;
   type: string;
@@ -50,7 +51,39 @@ const emptyDraft: SavingsDraft = {
   status: 'Active',
 };
 
-const ALL_COLUMNS = ['Account number', 'Member name', 'Product', 'Type', 'Creation date', 'Status', 'Actions'] as const;
+const ALL_COLUMNS = ['Account number', 'Member ID', 'Member name', 'Product', 'Type', 'Creation date', 'Status', 'Actions'] as const;
+
+const SAVINGS_AVATAR_PALETTE = [
+  '#087bb5',
+  '#0369a1',
+  '#1d4ed8',
+  '#2563eb',
+  '#0284c7',
+  '#4f46e5',
+  '#334155',
+  '#0e7490',
+];
+
+function savingsAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return SAVINGS_AVATAR_PALETTE[hash % SAVINGS_AVATAR_PALETTE.length];
+}
+
+function savingsInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'SV';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function savingsStatusPillClass(status: string): string {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === 'active' || normalized === 'approved') return 'is-active';
+  if (normalized === 'pending' || normalized === 'new') return 'is-pending';
+  if (normalized === 'inactive' || normalized === 'closed') return 'is-closed';
+  return 'is-neutral';
+}
 
 function formatDate(value: string, includeTime = false) {
   if (!value) return '—';
@@ -83,6 +116,7 @@ export default function SavingsPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [productFilter, setProductFilter] = useState('');
+  const [showExtraFilters, setShowExtraFilters] = useState(false);
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(ALL_COLUMNS));
   const controllerRef = useRef<AbortController | null>(null);
@@ -92,7 +126,7 @@ export default function SavingsPage() {
   const statuses = [...new Set(accounts.map((a) => a.status))].sort();
   const products = [...new Set(accounts.map((a) => a.productName))].sort();
   const filteredAccounts = accounts.filter((a) => {
-    const matchesSearch = [a.accountNumber, a.memberName, a.accountName, a.type, a.status]
+    const matchesSearch = [a.accountNumber, a.memberNo, a.memberName, a.accountName, a.type, a.status]
       .some((value) => value?.toLocaleLowerCase().includes(query));
     if (typeFilter && a.type !== typeFilter) return false;
     if (statusFilter && a.status !== statusFilter) return false;
@@ -120,10 +154,13 @@ export default function SavingsPage() {
       const products = productsResult.status === 'fulfilled' && Array.isArray(productsResult.value) ? productsResult.value : [];
       const clientNames = new Map(clients.flatMap((client): [string, string][] =>
         typeof client?.id === 'string' && typeof client?.fullName === 'string' ? [[client.id, client.fullName]] : []));
+      const clientNumbers = new Map(clients.flatMap((client): [string, string][] =>
+        typeof client?.id === 'string' && typeof client?.memberNo === 'string' ? [[client.id, client.memberNo]] : []));
       const productNames = new Map(products.flatMap((product): [string, string][] =>
         typeof product?.id === 'string' && typeof product?.name === 'string' ? [[product.id, product.name]] : []));
       setAccounts(data.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null).map((item) => ({
         ...item,
+        memberNo: clientNumbers.get(typeof item.clientId === 'string' ? item.clientId : '') ?? '',
         memberName: clientNames.get(typeof item.clientId === 'string' ? item.clientId : '') ?? (typeof item.memberName === 'string' ? item.memberName : ''),
         productName: productNames.get(typeof item.productId === 'string' ? item.productId : '') ?? (typeof item.productName === 'string' ? item.productName : ''),
       })) as SavingsAccountView[]);
@@ -291,11 +328,14 @@ export default function SavingsPage() {
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1>Savings</h1>
+          <h1>
+            <Wallet size={20} aria-hidden="true" className="loans-title-icon" />
+            Savings
+          </h1>
         </div>
-        <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={openCreate}>New savings account</ActionButton>
+        <ActionButton type="button" icon={<Plus />} className="button-secondary accounts-outline-action" onClick={openCreate}>New saving</ActionButton>
       </div>
       <section className="shell-panel" aria-label="Savings accounts">
         <div className="clients-filters accounts-list-filters accounts-compact-filters">
@@ -307,11 +347,11 @@ export default function SavingsPage() {
             </span>
           </label>
           <PopupSelect
-            ariaLabel="Account type filter"
-            label="Type"
-            value={typeFilter}
-            options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: value }))]}
-            onChange={(value) => { setTypeFilter(value); setPage(1); }}
+            ariaLabel="Savings product filter"
+            label="Product"
+            value={productFilter}
+            options={[{ value: '', label: 'All products' }, ...products.map((value) => ({ value, label: value }))]}
+            onChange={(value) => { setProductFilter(value); setPage(1); }}
             floatingMenu
           />
           <PopupSelect
@@ -322,31 +362,45 @@ export default function SavingsPage() {
             onChange={(value) => { setStatusFilter(value); setPage(1); }}
             floatingMenu
           />
-          <PopupSelect
-            ariaLabel="Savings product filter"
-            label="Product"
-            value={productFilter}
-            options={[{ value: '', label: 'All products' }, ...products.map((value) => ({ value, label: value }))]}
-            onChange={(value) => { setProductFilter(value); setPage(1); }}
-            floatingMenu
-          />
           <div className="accounts-filter-actions">
-          <button type="button" className="button-secondary" onClick={() => { setSearch(''); setTypeFilter(''); setStatusFilter(''); setProductFilter(''); setPage(1); }}>
-            Clear filters
-          </button>
-          <button
-            type="button"
-            className="button-secondary accounts-columns-toggle"
-            onClick={() => setShowColumnMenu((v) => !v)}
-            aria-label="Show or hide columns"
-            title="Columns"
-            aria-expanded={showColumnMenu}
-            aria-controls="savings-columns"
-          >
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              className={`savings-add-filters-btn${showExtraFilters || typeFilter ? ' is-active' : ''}`}
+              aria-expanded={showExtraFilters}
+              onClick={() => setShowExtraFilters((current) => !current)}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Add Filters{typeFilter ? ' (1)' : ''}</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            <button type="button" className="button-secondary" onClick={() => { setSearch(''); setTypeFilter(''); setStatusFilter(''); setProductFilter(''); setPage(1); }}>
+              Clear filters
+            </button>
+            <button
+              type="button"
+              className="button-secondary accounts-columns-toggle"
+              onClick={() => setShowColumnMenu((v) => !v)}
+              aria-label="Show or hide columns"
+              title="Columns"
+              aria-expanded={showColumnMenu}
+              aria-controls="savings-columns"
+            >
+              <TableColumnsSplit size={16} aria-hidden="true" />
+            </button>
           </div>
         </div>
+        {showExtraFilters && (
+          <section className="savings-extra-filters" aria-label="Additional savings filters">
+            <PopupSelect
+              ariaLabel="Account type filter"
+              label="Type"
+              value={typeFilter}
+              options={[{ value: '', label: 'All types' }, ...types.map((value) => ({ value, label: value }))]}
+              onChange={(value) => { setTypeFilter(value); setPage(1); }}
+              floatingMenu
+            />
+          </section>
+        )}
         <ColumnVisibilityMenu open={showColumnMenu} id="savings-columns">
           {ALL_COLUMNS.map((column) => (
             <label key={column} className="clients-column-option">
@@ -369,6 +423,7 @@ export default function SavingsPage() {
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>
                     {colVisible('Account number') && <th scope="col">Account number</th>}
+                    {colVisible('Member ID') && <th scope="col">Member ID</th>}
                     {colVisible('Member name') && <th scope="col">Member name</th>}
                     {colVisible('Product') && <th scope="col">Product</th>}
                     {colVisible('Type') && <th scope="col">Type</th>}
@@ -380,7 +435,12 @@ export default function SavingsPage() {
                 <tbody>
                   {visibleRows.length === 0 ? (
                     <tr>
-                      <td colSpan={1 + ALL_COLUMNS.filter((column) => colVisible(column)).length} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No savings accounts match the filters.</td>
+                      <td colSpan={1 + ALL_COLUMNS.filter((column) => colVisible(column)).length}>
+                        <div className="client-empty-state" role="status">
+                          <Inbox size={28} aria-hidden="true" />
+                          <span>No data available</span>
+                        </div>
+                      </td>
                     </tr>
                   ) : (
                     visibleRows.map((a, index) => (
@@ -400,11 +460,19 @@ export default function SavingsPage() {
                       >
                         <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                         {colVisible('Account number') && <td>{a.accountNumber}</td>}
-                        {colVisible('Member name') && <td>{a.memberName}</td>}
+                        {colVisible('Member ID') && <td>{a.memberNo || 'N/A'}</td>}
+                        {colVisible('Member name') && (
+                          <td>
+                            <span className="loan-person-cell">
+                              <span className="loan-avatar-badge" style={{ background: savingsAvatarColor(a.memberName) }} aria-hidden="true">{savingsInitials(a.memberName)}</span>
+                              <span>{a.memberName}</span>
+                            </span>
+                          </td>
+                        )}
                         {colVisible('Product') && <td>{a.productName}</td>}
                         {colVisible('Type') && <td>{a.type}</td>}
                         {colVisible('Creation date') && <td>{formatDate(a.createdAt)}</td>}
-                        {colVisible('Status') && <td>{a.status}</td>}
+                        {colVisible('Status') && <td><span className={`loan-status-pill ${savingsStatusPillClass(a.status)}`}>{a.status}</span></td>}
                         {colVisible('Actions') && <td>
                           <RowActionsMenu
                             ariaLabel={`Actions for savings account ${a.accountNumber}`}
@@ -523,6 +591,7 @@ export default function SavingsPage() {
           title: 'Savings account',
           fields: [
             { label: 'Account number', value: viewing?.accountNumber ?? 'N/A' },
+            { label: 'Member ID', value: viewing?.memberNo || 'N/A' },
             { label: 'Account name', value: viewing?.accountName || 'N/A' },
             { label: 'Member name', value: viewing?.memberName || 'N/A' },
             { label: 'Savings product', value: viewing?.productName || 'N/A' },
