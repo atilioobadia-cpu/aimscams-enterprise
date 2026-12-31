@@ -1679,3 +1679,16 @@ body :is(.ui-modal, dialog.client-preview-dialog) :is(.button-primary, .button-s
     margin-left: auto !important;
   }
 }
+
+
+/* Keep search icon clear of placeholder text and remove nested input border. */
+#root .shell-main .ui-search-input > .input {
+  padding-left: 34px !important;
+}
+#root .shell-main .product-search-control > input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
