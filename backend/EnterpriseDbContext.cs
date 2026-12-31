@@ -313,6 +313,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<LoanApplication>(entity =>
         {
             entity.HasKey(a => a.Id);
+            entity.Property(a => a.ApplicationNumber).HasMaxLength(32).IsRequired().HasDefaultValue("");
             entity.Property(a => a.MemberName).HasMaxLength(256).IsRequired();
             entity.Property(a => a.ProductName).HasMaxLength(128).IsRequired();
             entity.Property(a => a.LoanOfficerName).HasMaxLength(128);
@@ -322,6 +323,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(a => a.Stage).HasMaxLength(64).IsRequired();
             entity.Property(a => a.Status).HasMaxLength(16).IsRequired();
             entity.HasIndex(a => new { a.InstitutionId, a.Status });
+            entity.HasIndex(a => new { a.InstitutionId, a.ApplicationNumber });
         });
         builder.Entity<LoanApplicationDocument>(entity =>
         {

@@ -3770,6 +3770,14 @@ app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBo
 
     input.Id = Guid.NewGuid();
     input.InstitutionId = user.InstitutionId;
+    input.ApplicationNumber = await new NumberSequenceService(db).NextLoanApplicationNumberAsync(user.InstitutionId, cancellationToken);
+    if (string.IsNullOrWhiteSpace(input.MemberNo))
+    {
+        input.MemberNo = await db.Clients.AsNoTracking()
+            .Where(c => c.InstitutionId == user.InstitutionId && c.Id == input.ClientId)
+            .Select(c => c.MemberNo)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
     input.LoanOfficerId = user.Id;
     input.LoanOfficerName = user.FullName ?? user.UserName ?? "";
     input.Status = "Pending";

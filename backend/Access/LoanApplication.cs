@@ -9,6 +9,7 @@ namespace Aimscams.Enterprise.Api.Access;
 public sealed class LoanApplication
 {
     public Guid Id { get; set; }
+    public string ApplicationNumber { get; set; } = "";
     [NotMapped]
     public Guid? LinkedLoanAccountId { get; set; }
     public Guid InstitutionId { get; set; }

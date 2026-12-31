@@ -1067,6 +1067,13 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ApplicationNumber")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("BankAccountName")
                         .HasColumnType("text");
 
@@ -1231,6 +1238,8 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "ApplicationNumber");
 
                     b.HasIndex("InstitutionId", "Status");
 
