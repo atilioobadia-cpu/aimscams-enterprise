@@ -126,6 +126,11 @@ public sealed class TransactionPostingService(
             return await FailAsync(scope, "transaction-created", "A valid value date is required.", 400,
                 "FinancialTransaction", null, request.SourceReference, cancellationToken);
 
+        var periodLockError = await CheckFiscalPeriodLockAsync(institutionId, valueDate, cancellationToken);
+        if (periodLockError is not null)
+            return await FailAsync(scope, "transaction-created", periodLockError, 409,
+                "FinancialTransaction", null, request.SourceReference, cancellationToken);
+
         var number = await NextNumberAsync(institutionId, cancellationToken);
         var now = clock.GetUtcNow();
         var transaction = new FinancialTransaction
@@ -289,6 +294,11 @@ public sealed class TransactionPostingService(
         var balanceError = ValidateLines(lines, allowSharedLedger: transaction.DestinationSavingsAccountId.HasValue);
         if (balanceError is not null)
             return await FailAsync(scope, "transaction-approved", balanceError, 400,
+                "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+
+        var periodLockError = await CheckFiscalPeriodLockAsync(institutionId, transaction.ValueDate, cancellationToken);
+        if (periodLockError is not null)
+            return await FailAsync(scope, "transaction-approved", periodLockError, 409,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
 
         var now = clock.GetUtcNow();
@@ -2865,5 +2875,19 @@ public sealed class TransactionPostingService(
         {
             return (Array.Empty<LoanScheduleInstallment>(), exception.Message);
         }
+    }
+
+    private async Task<string?> CheckFiscalPeriodLockAsync(
+        Guid institutionId, DateOnly valueDate, CancellationToken cancellationToken)
+    {
+        var lockedYear = await db.FinancialYears.AsNoTracking()
+            .Where(fy => fy.InstitutionId == institutionId &&
+                (fy.AccountLocked || fy.IsClosed) &&
+                fy.FyStart <= valueDate && fy.FyEnd >= valueDate)
+            .OrderByDescending(fy => fy.IsClosed)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (lockedYear is null) return null;
+        var state = lockedYear.IsClosed ? "closed" : "locked";
+        return $"Fiscal period '{lockedYear.Label}' ({lockedYear.FyStart:yyyy-MM-dd} to {lockedYear.FyEnd:yyyy-MM-dd}) is {state}. Posting with value date {valueDate:yyyy-MM-dd} is blocked.";
     }
 }

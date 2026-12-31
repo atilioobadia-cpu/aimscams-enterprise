@@ -3626,6 +3626,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<bool>("AccountLocked")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ClosingJournalEntryId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3649,9 +3658,21 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateTimeOffset?>("LockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LockedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("NetIncomeMinorUnits")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Prefix")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("RetainedEarningsLedgerId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("TenantId")
                         .HasMaxLength(64)
@@ -3665,6 +3686,8 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasIndex("InstitutionId", "IsActive");
 
                     b.HasIndex("InstitutionId", "Label");
+
+                    b.HasIndex("InstitutionId", "FyStart", "FyEnd");
 
                     b.ToTable("FinancialYears");
                 });

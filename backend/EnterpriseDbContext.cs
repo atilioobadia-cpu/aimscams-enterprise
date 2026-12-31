@@ -779,6 +779,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(fy => fy.TenantId).HasMaxLength(64);
             entity.HasIndex(fy => new { fy.InstitutionId, fy.Label });
             entity.HasIndex(fy => new { fy.InstitutionId, fy.IsActive });
+            entity.HasIndex(fy => new { fy.InstitutionId, fy.FyStart, fy.FyEnd });
         });
         builder.Entity<AccountingCategory>(entity =>
         {

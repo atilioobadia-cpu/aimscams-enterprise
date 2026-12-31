@@ -30,7 +30,56 @@ export type FinancialYear = {
   fyEnd: string;
   isActive: boolean;
   accountLocked: boolean;
+  lockedAt?: string | null;
+  lockedByUserId?: string | null;
   isClosed: boolean;
+  closedAt?: string | null;
+  closedByUserId?: string | null;
+  closingJournalEntryId?: string | null;
+  retainedEarningsLedgerId?: string | null;
+  netIncomeMinorUnits?: number | null;
+};
+
+export type FinancialYearCloseLine = {
+  ledgerId: string;
+  ledgerCode: string;
+  ledgerName: string;
+  accountClass: string;
+  balanceMinorUnits: number;
+  closingDebitMinorUnits: number;
+  closingCreditMinorUnits: number;
+};
+
+export type EquityLedgerOption = {
+  id: string;
+  code: string;
+  name: string;
+};
+
+export type FinancialYearClosePreview = {
+  financialYearId: string;
+  label: string;
+  fyStart: string;
+  fyEnd: string;
+  isClosed: boolean;
+  accountLocked: boolean;
+  currency: string;
+  totalIncomeMinorUnits: number;
+  totalExpenseMinorUnits: number;
+  netSurplusMinorUnits: number;
+  postedJournalCount: number;
+  lines: FinancialYearCloseLine[];
+  equityLedgers: EquityLedgerOption[];
+};
+
+export type FinancialYearCloseResult = {
+  financialYear: FinancialYear;
+  closingJournalEntryId: string | null;
+  closingJournalNumber: string | null;
+  totalIncomeMinorUnits: number;
+  totalExpenseMinorUnits: number;
+  netSurplusMinorUnits: number;
+  closedLineCount: number;
 };
 
 export type AccountingSettings = {
@@ -103,6 +152,22 @@ export function listFinancialYears(signal?: AbortSignal): Promise<FinancialYear[
 
 export function createFinancialYear(input: { label: string; prefix: string | null; fyStart: string; fyEnd: string; isActive: boolean }): Promise<FinancialYear> {
   return apiSend<FinancialYear>('POST', '/api/accounting/financial-years', input);
+}
+
+export function setFinancialYearLock(id: string, locked: boolean): Promise<FinancialYear> {
+  return apiSend<FinancialYear>('POST', `/api/accounting/financial-years/${encodeURIComponent(id)}/lock`, { locked });
+}
+
+export function previewCloseFinancialYear(id: string, signal?: AbortSignal): Promise<FinancialYearClosePreview> {
+  return apiGet<FinancialYearClosePreview>(`/api/accounting/financial-years/${encodeURIComponent(id)}/close-preview`, signal);
+}
+
+export function closeFinancialYear(id: string, retainedEarningsLedgerId: string): Promise<FinancialYearCloseResult> {
+  return apiSend<FinancialYearCloseResult>('POST', `/api/accounting/financial-years/${encodeURIComponent(id)}/close`, { retainedEarningsLedgerId });
+}
+
+export function reopenFinancialYear(id: string, reason: string): Promise<FinancialYear> {
+  return apiSend<FinancialYear>('POST', `/api/accounting/financial-years/${encodeURIComponent(id)}/reopen`, { reason });
 }
 
 export function listAccountingCategories(signal?: AbortSignal): Promise<AccountingCategory[]> {

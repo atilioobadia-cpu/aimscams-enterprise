@@ -2030,6 +2030,71 @@ app.MapPut("/api/accounting/financial-years/{id:guid}", async (HttpContext conte
     }
 }).RequireAuthorization();
 
+app.MapPost("/api/accounting/financial-years/{id:guid}/lock", async (HttpContext context, Guid id, LockFinancialYearInput input, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var updated = await service.SetLockAsync(user.InstitutionId, id, input.Locked, user.Id, cancellationToken);
+        return updated is null ? Results.NotFound() : Results.Ok(updated);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapGet("/api/accounting/financial-years/{id:guid}/close-preview", async (HttpContext context, Guid id, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
+    if (user is null) return Results.Forbid();
+    var preview = await service.PreviewCloseAsync(user.InstitutionId, id, cancellationToken);
+    return preview is null ? Results.NotFound() : Results.Ok(preview);
+}).RequireAuthorization();
+
+app.MapPost("/api/accounting/financial-years/{id:guid}/close", async (HttpContext context, Guid id, CloseFinancialYearInput input, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var result = await service.CloseYearAsync(user.InstitutionId, id, input.RetainedEarningsLedgerId, user.Id, cancellationToken);
+        return result is null ? Results.NotFound() : Results.Ok(result);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapPost("/api/accounting/financial-years/{id:guid}/reopen", async (HttpContext context, Guid id, ReopenFinancialYearInput input, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var updated = await service.ReopenYearAsync(user.InstitutionId, id, input.Reason, user.Id, cancellationToken);
+        return updated is null ? Results.NotFound() : Results.Ok(updated);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
 app.MapGet("/api/accounting/categories", async (HttpContext context, AccountingCategoryService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);
