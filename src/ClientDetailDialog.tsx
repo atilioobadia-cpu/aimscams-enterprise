@@ -1,7 +1,26 @@
-import { ChevronLeft, ChevronRight, Download, Pencil, Printer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Ban,
+  Briefcase,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  Inbox,
+  Pencil,
+  Plus,
+  Printer,
+  RotateCcw,
+  Smartphone,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
 import { apiGet, apiSend, isApiError } from './api/client';
+import { useRouter } from './routing/router';
 import { DatePicker } from './ui/DatePicker';
 import { SearchableSelect } from './ui/SearchableSelect';
 import { RowActionsMenu } from './ui/RowActionsMenu';
@@ -36,7 +55,12 @@ type ClientDetail = {
   profileJson: string | null;
 };
 
-type Props = { clientId: string; onClose: () => void };
+type Props = {
+  clientId: string;
+  onClose: () => void;
+  onUpdated?: () => void;
+  onEdit?: (clientId: string) => void;
+};
 
 type ClientTransaction = {
   id: string;
@@ -84,12 +108,44 @@ type SavingsAccountView = {
 
 type SavingsProductView = { id: string; name: string; type: string };
 
+type LoanAccountSummary = {
+  id: string;
+  accountNumber: string;
+  clientId: string;
+  groupId?: string | null;
+  productName: string;
+  status: string;
+  tenure: number;
+  tenureUnit: string;
+  loanAmount: number;
+  balance: number;
+  interestRate?: number;
+  interestRatePeriod?: string | null;
+  disbursedPrincipalMinorUnits?: number;
+  repaidPrincipalMinorUnits?: number;
+  accruedInterestMinorUnits?: number;
+  managementFeeChargedMinorUnits?: number;
+};
+
+type LoanApplicationSummary = {
+  id: string;
+  applicationNumber?: string;
+  clientId: string;
+  productName: string;
+  status: string;
+  stage?: string;
+  principalAmount: number;
+  tenure: number;
+  tenurePeriod: string;
+};
+
+type PolicyLookupOption = { id: string; name: string; memberType?: string };
 type LookupOption = { id: string; name: string };
 type ClientManagerOption = { id: string; name: string; email?: string | null };
 
 type Lookups = {
   branches: LookupOption[];
-  membershipPolicies: LookupOption[];
+  membershipPolicies: PolicyLookupOption[];
   groups: LookupOption[];
   clientManagers: ClientManagerOption[];
 };
@@ -143,6 +199,10 @@ type ProfileData = {
   quickLoanCreditLimit: string;
   restrictedFromQuickLoan: string;
   groupName: string;
+  groupType: string;
+  frequency: string;
+  weekday: string;
+  meetingDate: string;
 } & ProfileLists;
 
 type DetailField = {
@@ -151,11 +211,27 @@ type DetailField = {
   type?: 'text' | 'date' | 'number' | 'select' | 'file';
   options?: string[];
   required?: boolean;
+  group?: 'employment' | 'business';
 };
 
 type ProfileCollectionKey = keyof ProfileLists;
 type ProfileFormKind = 'residence' | 'kyc' | 'income' | 'asset' | 'bank' | 'charge' | 'nextOfKin';
-type FormKind = ProfileFormKind | 'saving' | 'share';
+type FormKind = ProfileFormKind | 'saving' | 'share' | 'mno' | 'groupMember';
+
+type TabKey =
+  | 'details'
+  | 'members'
+  | 'users'
+  | 'accounts'
+  | 'charges'
+  | 'residence'
+  | 'kyc'
+  | 'income'
+  | 'assets'
+  | 'bank'
+  | 'verification'
+  | 'history'
+  | 'statement';
 
 type ProfileFormConfig = {
   title: string;
@@ -163,12 +239,10 @@ type ProfileFormConfig = {
   fields: DetailField[];
 };
 
-const clientDetailTabOptions = [
-  'Summary', 'Logins', 'Accounts', 'Charges', 'Residence', 'KYC', 'Income', 'Assets',
-  'Bank/MNO', 'Verification History', 'Statement', 'History',
-].map((label, index) => ({ value: String(index), label }));
-
 const kycDocumentTypes = ['National ID', 'Nida Id', 'Voter ID', 'Military ID', 'Identity', 'Passport', 'Affidavit'];
+const mnoProviders = ['Vodacom (M-Pesa)', 'Airtel (Airtel Money)', 'Tigo (Tigo Pesa)', 'Halotel (Halopesa)', 'TTCL (T-Pesa)', 'Other'];
+const countryCodeOptions = ['+255', '+254', '+256', '+250', '+257', '+27', '+44', '+1'];
+
 export const bankNames = [
   'ABSA BANK (ABSA)',
   'ACCESS BANK (ACCESS)',
@@ -239,7 +313,7 @@ export const bankNames = [
   'UGAFODE MICRO FINANCE (UGAFODE)',
   'UNITED BANK FOR AFRICA (UBA)',
 ];
-;
+
 const chargeTypes = ['LOAN PENALTY', 'LOAN RESTRUCTURING FEE', 'INSURANCE', 'LOAN MANAGEMENT FEE', 'SERVICE FEE', 'OTHER'];
 const chargeStatuses = ['Active', 'Paid', 'Waived'];
 const assetTypes = ['Current', 'Physical', 'Intangible', 'Operating'];
@@ -276,15 +350,15 @@ const profileForms: Record<ProfileFormKind, ProfileFormConfig> = {
     title: 'Add Income',
     collection: 'incomes',
     fields: [
-      { key: 'companyName', label: 'Company Name', required: true },
-      { key: 'companyAddress', label: 'Company Address' },
-      { key: 'monthlyIncome', label: 'Monthly Income', type: 'number', required: true },
-      { key: 'contractType', label: 'Contract Type', type: 'select', options: contractTypes },
-      { key: 'businessAddress', label: 'Business Address' },
-      { key: 'brelaNumber', label: 'Business Registration Number (Brela)' },
-      { key: 'businessLicenseNumber', label: 'Business License Number' },
-      { key: 'tinNumber', label: 'TIN Number' },
-      { key: 'businessTurnover', label: 'Business Turn Over (weekly, yearly)' },
+      { key: 'companyName', label: 'Company Name', group: 'employment' },
+      { key: 'companyAddress', label: 'Company Address', group: 'employment' },
+      { key: 'monthlyIncome', label: 'Monthly Income', type: 'number', group: 'employment' },
+      { key: 'contractType', label: 'Contract Type', type: 'select', options: contractTypes, group: 'employment' },
+      { key: 'businessAddress', label: 'Business Address', group: 'business' },
+      { key: 'brelaNumber', label: 'Business Registration Number (Brela)', group: 'business' },
+      { key: 'businessLicenseNumber', label: 'Business License Number', group: 'business' },
+      { key: 'tinNumber', label: 'TIN Number', group: 'business' },
+      { key: 'businessTurnover', label: 'Business Turn Over (weekly, yearly)', group: 'business' },
     ],
   },
   asset: {
@@ -342,7 +416,7 @@ const scalarKeys = [
   'companyName', 'companyAddress', 'contractType', 'monthlyIncome', 'businessAddress', 'brelaNumber',
   'businessLicenseNumber', 'tinNumber', 'businessTurnover', 'fatherName', 'spouseName',
   'personWithDisability', 'numberOfDependents', 'standingInstructions', 'quickLoanCreditLimit',
-  'restrictedFromQuickLoan', 'groupName',
+  'restrictedFromQuickLoan', 'groupName', 'groupType', 'frequency', 'weekday', 'meetingDate',
 ] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -434,20 +508,68 @@ function formatMoney(minorUnits: number): string {
   return `TZS ${(minorUnits / 100).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function formatMajorMoney(amount: number | null | undefined): string {
+  return `TZS ${Number(amount ?? 0).toLocaleString('en-TZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 function display(value: string | null | undefined): string {
   return value?.trim() ? value : 'N/A';
 }
 
-export default function ClientDetailDialog({ clientId, onClose }: Props) {
+function normalizePhone(countryCode: string, entered: string): string | null {
+  const calling = countryCode.replace(/\D/g, '');
+  let national = entered.replace(/\D/g, '');
+  if (!calling || !national) return null;
+  if (national.startsWith(calling)) national = national.slice(calling.length);
+  national = national.replace(/^0+/, '');
+  return national ? `+${calling}${national}` : null;
+}
+
+function CopyButton({ value, label }: { value: string | null | undefined; label: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!value?.trim()) return null;
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value ?? '');
+      setCopied(true);
+      notify.success({ title: 'Copied', message: `${label} copied to clipboard.` });
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      notify.error({ title: 'Copy failed', message: `Could not copy ${label.toLowerCase()}.` });
+    }
+  }
+  return (
+    <button type="button" className="client-copy-btn" aria-label={`Copy ${label}`} title={`Copy ${label}`} onClick={() => { void handleCopy(); }}>
+      {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+    </button>
+  );
+}
+
+function EmptyTableState({ message = 'No data available' }: { message?: string }) {
+  return (
+    <div className="client-empty-state" role="status">
+      <Inbox size={28} aria-hidden="true" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdit }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const { navigate } = useRouter();
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [groupMembers, setGroupMembers] = useState<ClientDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState<TabKey>('details');
   const [lookups, setLookups] = useState<Lookups>(emptyLookups);
   const [savingsAccounts, setSavingsAccounts] = useState<SavingsAccountView[]>([]);
   const [savingsProducts, setSavingsProducts] = useState<SavingsProductView[]>([]);
+  const [loanAccounts, setLoanAccounts] = useState<LoanAccountSummary[]>([]);
+  const [loanApplications, setLoanApplications] = useState<LoanApplicationSummary[]>([]);
+  const [showAllAccounts, setShowAllAccounts] = useState(false);
+  const [expandedBalances, setExpandedBalances] = useState<Set<string>>(new Set());
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set(['applications', 'loans', 'savings', 'shares']));
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [accountsError, setAccountsError] = useState('');
   const [staffUsers, setStaffUsers] = useState<StaffUserView[]>([]);
@@ -466,8 +588,11 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [managerName, setManagerName] = useState<string | null>(null);
   const [activeForm, setActiveForm] = useState<FormKind | null>(null);
   const [formDraft, setFormDraft] = useState<Entry>({});
+  const [incomeEmployment, setIncomeEmployment] = useState(true);
+  const [incomeBusiness, setIncomeBusiness] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSaving, setFormSaving] = useState(false);
+  const [statusChanging, setStatusChanging] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState('');
   const detailTabsRef = useRef<HTMLDivElement | null>(null);
@@ -477,10 +602,55 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
 
   const profile = normalizeProfile(parseProfile(client?.profileJson ?? null));
   const nextOfKin = nextOfKinProfile(parseProfile(client?.profileJson ?? null));
+  const isGroup = client?.clientType === 'GROUP';
+
+  const tabOptions: Array<{ value: TabKey; label: string }> = [
+    { value: 'details', label: 'Details' },
+    ...(isGroup ? [{ value: 'members' as TabKey, label: 'Members' }] : []),
+    { value: 'users', label: 'Users' },
+    { value: 'accounts', label: 'Accounts' },
+    { value: 'charges', label: 'Charges' },
+    { value: 'residence', label: 'Residence' },
+    { value: 'kyc', label: 'KYC' },
+    { value: 'income', label: 'Income' },
+    { value: 'assets', label: 'Assets' },
+    { value: 'bank', label: 'Bank / MNO' },
+    { value: 'verification', label: 'Verification History' },
+    { value: 'history', label: 'History' },
+    { value: 'statement', label: 'Statement' },
+  ];
 
   function scrollDetailTabs(direction: -1 | 1) {
     detailTabsRef.current?.querySelector<HTMLDivElement>('.client-detail-tabs')?.scrollBy({ left: direction * 260, behavior: 'smooth' });
   }
+
+  function toggleAccountGroup(key: string) {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleLoanBalance(loanId: string) {
+    setExpandedBalances((prev) => {
+      const next = new Set(prev);
+      if (next.has(loanId)) next.delete(loanId);
+      else next.add(loanId);
+      return next;
+    });
+  }
+
+  const refreshGroupMembers = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const all = await apiGet<ClientDetail[]>('/api/clients', signal);
+      if (signal?.aborted || !Array.isArray(all)) return;
+      setGroupMembers(all.filter((c) => c.groupId === clientId));
+    } catch {
+      // Ignore secondary refresh errors.
+    }
+  }, [clientId]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -518,12 +688,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         setClient(data);
         setLoading(false);
         if (data.clientType === 'GROUP') {
-          apiGet<ClientDetail[]>('/api/clients', controller.signal)
-            .then((all) => {
-              if (controller.signal.aborted) return;
-              setGroupMembers(all.filter((c) => c.groupId === clientId));
-            })
-            .catch(() => {});
+          void refreshGroupMembers(controller.signal);
         }
         if (data.branchId) {
           apiGet<{ name?: string; branchName?: string }>(`/api/settings/branches/${data.branchId}`, controller.signal)
@@ -553,21 +718,33 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
       }
     })();
     return () => controller.abort();
-  }, [clientId]);
+  }, [clientId, refreshGroupMembers]);
 
   useEffect(() => {
-    if (!client || activeTab !== 2) return;
+    if (!client || activeTab !== 'accounts') return;
     const controller = new AbortController();
     setAccountsLoading(true);
     setAccountsError('');
     Promise.all([
       apiGet<SavingsAccountView[]>(`/api/access/savings-accounts?clientId=${clientId}`, controller.signal),
       apiGet<SavingsProductView[]>('/api/settings/savings-products', controller.signal),
+      apiGet<LoanAccountSummary[]>('/api/access/loan-accounts', controller.signal).catch(() => [] as LoanAccountSummary[]),
+      apiGet<LoanApplicationSummary[]>('/api/access/loan-applications', controller.signal).catch(() => [] as LoanApplicationSummary[]),
     ])
-      .then(([accounts, products]) => {
+      .then(([accounts, products, loans, applications]) => {
         if (controller.signal.aborted) return;
         setSavingsAccounts(Array.isArray(accounts) ? accounts : []);
         setSavingsProducts(Array.isArray(products) ? products : []);
+        setLoanAccounts(
+          Array.isArray(loans)
+            ? loans.filter((loan) => loan.clientId === clientId || loan.groupId === clientId)
+            : [],
+        );
+        setLoanApplications(
+          Array.isArray(applications)
+            ? applications.filter((app) => app.clientId === clientId)
+            : [],
+        );
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -578,7 +755,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   }, [activeTab, client, clientId]);
 
   useEffect(() => {
-    if (!client || (activeTab !== 1 && activeTab !== 9)) return;
+    if (!client || (activeTab !== 'users' && activeTab !== 'verification')) return;
     const controller = new AbortController();
     apiGet<StaffUserView[]>('/api/settings/users', controller.signal)
       .then((users) => {
@@ -594,7 +771,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   }, [activeTab, client]);
 
   useEffect(() => {
-    if (!client || activeTab !== 9) return;
+    if (!client || activeTab !== 'verification') return;
     const controller = new AbortController();
     setAuditLoading(true);
     apiGet<AuditEventView[]>(`/api/clients/${clientId}/audit-events`, controller.signal)
@@ -605,7 +782,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   }, [activeTab, client, clientId]);
 
   useEffect(() => {
-    if (!client || activeTab !== 11) return;
+    if (!client || activeTab !== 'history') return;
     const controller = new AbortController();
     setHistoryLoading(true);
     apiGet<ClientTransaction[]>(`/api/transactions?clientId=${clientId}`, controller.signal)
@@ -617,6 +794,13 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
 
   function closePreview() {
     closeDialogWithMotion(dialogRef.current, onClose);
+  }
+
+  function navigateFromDialog(path: string) {
+    closeDialogWithMotion(dialogRef.current, () => {
+      onClose();
+      navigate(path);
+    });
   }
 
   function lookupName(options: LookupOption[], id: string | null): string {
@@ -644,6 +828,20 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
       setEditingEntryId(null);
       return;
     }
+    if (kind === 'mno') {
+      setFormDraft({ mno: profile.mno || '' });
+      setEditingEntryId(null);
+      return;
+    }
+    if (kind === 'groupMember') {
+      setFormDraft({ fullName: '', email: '', countryCode: '+255', phone: '', physicalLocation: '' });
+      setEditingEntryId(null);
+      return;
+    }
+    if (kind === 'income') {
+      setIncomeEmployment(true);
+      setIncomeBusiness(Boolean(entry?.businessAddress || entry?.brelaNumber || entry?.tinNumber));
+    }
     if (entry) {
       setFormDraft({ ...entry });
       setEditingEntryId(entry.id ?? null);
@@ -670,6 +868,37 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     const merged = { ...(isRecord(base) ? base : {}), ...next };
     const saved = await apiSend<ClientDetail>('PUT', `/api/clients/${clientId}/profile`, JSON.stringify(merged));
     setClient(saved);
+    onUpdated?.();
+  }
+
+  async function toggleClientStatus() {
+    if (!client || statusChanging) return;
+    const isActive = client.status.toUpperCase() === 'ACTIVE';
+    const confirmed = await notify.confirm({
+      title: isActive ? 'Deactivate client?' : 'Reactivate client?',
+      message: isActive
+        ? `${client.fullName} will be suspended until reactivated.`
+        : `${client.fullName} will be restored to active status.`,
+      destructive: isActive,
+    });
+    if (!confirmed) return;
+    setStatusChanging(true);
+    setActionMessage('');
+    try {
+      const endpoint = isActive ? `/api/clients/${clientId}/suspend` : `/api/clients/${clientId}/reactivate`;
+      const updated = await apiSend<ClientDetail>('POST', endpoint);
+      setClient(updated);
+      onUpdated?.();
+      notify.success({
+        title: isActive ? 'Client deactivated' : 'Client reactivated',
+        message: `${client.fullName} status updated to ${formatEnum(updated.status)}.`,
+      });
+    } catch (cause) {
+      const message = isApiError(cause) ? cause.message : 'Could not update client status.';
+      notify.error({ title: 'Status update failed', message });
+    } finally {
+      setStatusChanging(false);
+    }
   }
 
   async function createAccount(kind: 'saving' | 'share') {
@@ -702,11 +931,87 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     }
   }
 
-  async function saveProfileForm(kind: ProfileFormKind, config: ProfileFormConfig) {
-    const missing = config.fields.find((field) => field.required && !formDraft[field.key]?.trim());
-    if (missing) {
-      setFormError(`${missing.label} is required.`);
+  async function saveMno() {
+    if (!formDraft.mno?.trim()) {
+      setFormError('Select an MNO provider.');
       return;
+    }
+    setFormSaving(true);
+    setFormError('');
+    try {
+      await persistProfile({ mno: formDraft.mno.trim() });
+      notify.success({ title: 'MNO updated', message: `Saved ${formDraft.mno.trim()} as the mobile network provider.` });
+      closeForm();
+    } catch (cause) {
+      const message = isApiError(cause) ? cause.message : 'Could not update MNO.';
+      setFormError(message);
+      notify.error({ title: 'MNO update failed', message });
+    } finally {
+      setFormSaving(false);
+    }
+  }
+
+  async function createGroupMember() {
+    if (!client) return;
+    if (!formDraft.fullName?.trim()) {
+      setFormError('Full name is required.');
+      return;
+    }
+    const individualPolicy = lookups.membershipPolicies.find((policy) => policy.memberType === 'Individual')?.id ?? client.membershipPolicyId;
+    if (!individualPolicy || !client.branchId) {
+      setFormError('Group branch and an approved individual membership policy are required before adding members.');
+      return;
+    }
+    setFormSaving(true);
+    setFormError('');
+    const normalizedPhone = formDraft.phone?.trim() ? normalizePhone(formDraft.countryCode || '+255', formDraft.phone) : null;
+    try {
+      await apiSend<ClientDetail>('POST', '/api/clients', {
+        clientType: 'INDIVIDUAL',
+        branchId: client.branchId,
+        membershipPolicyId: individualPolicy,
+        groupId: client.id,
+        fullName: formDraft.fullName.trim(),
+        phone: normalizedPhone,
+        email: formDraft.email?.trim() || null,
+        profileJson: JSON.stringify({
+          phone: normalizedPhone ?? '',
+          phoneCountryCode: formDraft.countryCode || '+255',
+          physicalLocation: formDraft.physicalLocation?.trim() || '',
+          groupName: client.fullName,
+        }),
+      });
+      await refreshGroupMembers();
+      onUpdated?.();
+      notify.success({ title: 'Group member added', message: `${formDraft.fullName.trim()} joined ${client.fullName}.` });
+      closeForm();
+    } catch (cause) {
+      const message = isApiError(cause) ? cause.message : 'Could not add group member.';
+      setFormError(message);
+      notify.error({ title: 'Could not add member', message });
+    } finally {
+      setFormSaving(false);
+    }
+  }
+
+  async function saveProfileForm(kind: ProfileFormKind, config: ProfileFormConfig) {
+    if (kind === 'income') {
+      if (!incomeEmployment && !incomeBusiness) {
+        setFormError('Select Employment, Business, or both.');
+        return;
+      }
+      const hasEmploymentValue = Boolean(formDraft.companyName?.trim() || formDraft.monthlyIncome?.trim());
+      const hasBusinessValue = Boolean(formDraft.businessAddress?.trim() || formDraft.brelaNumber?.trim() || formDraft.tinNumber?.trim() || formDraft.businessTurnover?.trim());
+      if (!hasEmploymentValue && !hasBusinessValue) {
+        setFormError('Enter at least one employment or business income detail.');
+        return;
+      }
+    } else {
+      const missing = config.fields.find((field) => field.required && !formDraft[field.key]?.trim());
+      if (missing) {
+        setFormError(`${missing.label} is required.`);
+        return;
+      }
     }
     setFormSaving(true);
     setFormError('');
@@ -735,6 +1040,14 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
       await createAccount(activeForm);
       return;
     }
+    if (activeForm === 'mno') {
+      await saveMno();
+      return;
+    }
+    if (activeForm === 'groupMember') {
+      await createGroupMember();
+      return;
+    }
     await saveProfileForm(activeForm, profileForms[activeForm]);
   }
 
@@ -744,6 +1057,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     try {
       const saved = await apiSend<ClientDetail>('POST', `/api/clients/${clientId}/kyc/approve`);
       setClient(saved);
+      onUpdated?.();
       setActionMessage('KYC approved.');
       notify.success({ title: 'KYC approved', message: 'The client verification status was updated.' });
     } catch (cause) {
@@ -815,6 +1129,73 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
 
   function renderForm() {
     if (!activeForm) return null;
+    if (activeForm === 'mno') {
+      return (
+        <form className="client-detail-form" onSubmit={(event) => { event.preventDefault(); void submitForm(); }}>
+          <h4>Add / update MNO provider</h4>
+          <div className="client-detail-form-fields">
+            <label className="client-detail-form-field" htmlFor="client-detail-mno-select">
+              <span>MNO Provider *</span>
+              <SearchableSelect
+                id="client-detail-mno-select"
+                aria-label="MNO Provider"
+                value={formDraft.mno ?? ''}
+                placeholder="Select MNO provider"
+                options={mnoProviders.map((provider) => ({ value: provider, label: provider }))}
+                onChange={(value) => updateDraft('mno', value)}
+              />
+            </label>
+          </div>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <div className="client-detail-form-actions">
+            <button type="button" className="button-secondary" onClick={closeForm} disabled={formSaving}>Cancel</button>
+            <button type="submit" className="button-primary" disabled={formSaving || !formDraft.mno?.trim()}>{formSaving ? 'Saving…' : 'Save'}</button>
+          </div>
+        </form>
+      );
+    }
+
+    if (activeForm === 'groupMember') {
+      return (
+        <form className="client-detail-form" onSubmit={(event) => { event.preventDefault(); void submitForm(); }}>
+          <h4>Add Group Member</h4>
+          <div className="client-detail-form-fields">
+            <label className="client-detail-form-field">
+              <span>Full Name *</span>
+              <input aria-label="Member full name" value={formDraft.fullName ?? ''} onChange={(event) => updateDraft('fullName', event.target.value)} required />
+            </label>
+            <label className="client-detail-form-field">
+              <span>Email ID</span>
+              <input aria-label="Member email" type="email" value={formDraft.email ?? ''} onChange={(event) => updateDraft('email', event.target.value)} />
+            </label>
+            <label className="client-detail-form-field" htmlFor="group-member-country-code">
+              <span>Country code</span>
+              <SearchableSelect
+                id="group-member-country-code"
+                aria-label="Country code"
+                value={formDraft.countryCode ?? '+255'}
+                options={countryCodeOptions.map((code) => ({ value: code, label: code }))}
+                onChange={(value) => updateDraft('countryCode', value)}
+              />
+            </label>
+            <label className="client-detail-form-field">
+              <span>Phone Number</span>
+              <input aria-label="Member phone number" type="tel" value={formDraft.phone ?? ''} onChange={(event) => updateDraft('phone', event.target.value)} />
+            </label>
+            <label className="client-detail-form-field">
+              <span>Address / Location</span>
+              <input aria-label="Member address" value={formDraft.physicalLocation ?? ''} onChange={(event) => updateDraft('physicalLocation', event.target.value)} />
+            </label>
+          </div>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <div className="client-detail-form-actions">
+            <button type="button" className="button-secondary" onClick={closeForm} disabled={formSaving}>Cancel</button>
+            <button type="submit" className="button-primary" disabled={formSaving || !formDraft.fullName?.trim()}>{formSaving ? 'Saving…' : 'Save'}</button>
+          </div>
+        </form>
+      );
+    }
+
     if (activeForm === 'saving' || activeForm === 'share') {
       const products = productsFor(activeForm);
       return (
@@ -837,20 +1218,32 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
           </div>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <div className="client-detail-form-actions">
-            <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-            <button type="submit" disabled={formSaving || products.length === 0}>{formSaving ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="button-secondary" onClick={closeForm} disabled={formSaving}>Cancel</button>
+            <button type="submit" className="button-primary" disabled={formSaving || products.length === 0}>{formSaving ? 'Saving…' : 'Save'}</button>
           </div>
         </form>
       );
     }
 
     const config = profileForms[activeForm];
-    const missingRequired = config.fields.some((field) => field.required && !(formDraft[field.key] ?? '').trim());
+    const visibleFields = activeForm === 'income'
+      ? config.fields.filter((field) => (field.group === 'employment' && incomeEmployment) || (field.group === 'business' && incomeBusiness))
+      : config.fields;
+    const missingRequired = activeForm === 'income'
+      ? (!incomeEmployment && !incomeBusiness)
+      : visibleFields.some((field) => field.required && !(formDraft[field.key] ?? '').trim());
+
     return (
       <form className="client-detail-form" onSubmit={(event) => { event.preventDefault(); void submitForm(); }}>
         <h4>{editingEntryId ? config.title.replace(/^Add /, 'Edit ') : config.title}</h4>
+        {activeForm === 'income' && (
+          <div className="client-income-toggles">
+            <label><input type="checkbox" checked={incomeEmployment} onChange={(event) => setIncomeEmployment(event.target.checked)} /> Employment</label>
+            <label><input type="checkbox" checked={incomeBusiness} onChange={(event) => setIncomeBusiness(event.target.checked)} /> Business</label>
+          </div>
+        )}
         <div className="client-detail-form-fields">
-          {config.fields.map((field) => {
+          {visibleFields.map((field) => {
             const value = formDraft[field.key] ?? '';
             if (field.type === 'date') {
               const inputId = `client-detail-${activeForm}-${field.key}`;
@@ -890,7 +1283,6 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     }}
                     required={field.required && !value}
                   />
-
                 </label>
               );
             }
@@ -911,8 +1303,8 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         </div>
         {formError && <p className="form-error" role="alert">{formError}</p>}
         <div className="client-detail-form-actions">
-          <button type="button" onClick={closeForm} disabled={formSaving}>Cancel</button>
-          <button type="submit" disabled={formSaving || missingRequired}>{formSaving ? 'Saving…' : 'Save'}</button>
+          <button type="button" className="button-secondary" onClick={closeForm} disabled={formSaving}>Cancel</button>
+          <button type="submit" className="button-primary" disabled={formSaving || missingRequired}>{formSaving ? 'Saving…' : 'Save'}</button>
         </div>
       </form>
     );
@@ -924,6 +1316,9 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const clientLogin = client?.clientManagerUserId
     ? staffUsers.find((user) => user.id === client.clientManagerUserId)
     : undefined;
+  const visibleApplications = showAllAccounts
+    ? loanApplications
+    : loanApplications.filter((app) => !['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(app.status.toUpperCase()));
   const baseResidence: Entry | null = profile.addressLine1 || profile.houseNumber || profile.regionState || profile.country
     ? {
         id: 'profile-residence',
@@ -954,6 +1349,12 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
     : null;
   const residenceRows = baseResidence ? [baseResidence, ...profile.residences] : profile.residences;
   const incomeRows = baseIncome ? [baseIncome, ...profile.incomes] : profile.incomes;
+  const isClientActive = (client?.status ?? '').toUpperCase() === 'ACTIVE';
+  const resolvedBranch = display(branchName ?? (client?.branchId ? lookupName(lookups.branches, client.branchId) : null));
+  const resolvedManager = display(managerName ?? manager?.name ?? client?.clientManagerUserId);
+  const meetingScheduleLabel = profile.frequency || profile.weekday
+    ? `${profile.frequency || 'N/A'} / ${profile.weekday || 'N/A'}`
+    : 'N/A';
 
   return (
     <dialog ref={dialogRef} className="client-preview-dialog client-detail-dialog" aria-labelledby="client-detail-title"
@@ -967,20 +1368,33 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
         {error && <p role="alert">{error}</p>}
         {!loading && !error && client && (
           <>
-            <section className="client-profile-hero" aria-label={`${client.clientType === 'GROUP' ? 'Group' : 'Client'} overview`}>
+            <section className="client-profile-hero client-profile-hero-v2" aria-label={`${isGroup ? 'Group' : 'Client'} overview`}>
               <div className="client-profile-identity">
                 <div className="client-profile-avatar" aria-hidden="true">
                   {client.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'C'}
                 </div>
                 <div className="client-profile-name-row">
                   <h3>{client.fullName}</h3>
-                  <p>Member ID: {display(client.memberNo)}</p>
+                  <p>{display(client.memberNo)}</p>
                 </div>
               </div>
-              <div className="client-profile-fact"><span>Status</span><strong>{formatEnum(client.status)}</strong></div>
-              <div className="client-profile-fact"><span>KYC Status</span><strong>{client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus)}</strong></div>
-              <div className="client-profile-fact"><span>Phone Number</span><strong>{display(client.phone)}</strong></div>
-              <div className="client-profile-fact"><span>Type</span><strong>{client.clientType === 'GROUP' ? 'Group' : 'Individual'}</strong></div>
+              <div className="client-profile-fact">
+                <span>Status</span>
+                <strong><span className={`status-pill is-${client.status.toLowerCase()}`}>{formatEnum(client.status)}</span></strong>
+              </div>
+              {isGroup ? (
+                <>
+                  <div className="client-profile-fact"><span>Total Members</span><strong>{groupMembers.length}</strong></div>
+                  <div className="client-profile-fact"><span>Meeting Schedule</span><strong>{meetingScheduleLabel}</strong></div>
+                </>
+              ) : (
+                <>
+                  <div className="client-profile-fact"><span>KYC Status</span><strong>{client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus)}</strong></div>
+                  <div className="client-profile-fact"><span>Phone Number</span><strong>{display(client.phone)}</strong></div>
+                </>
+              )}
+              <div className="client-profile-fact"><span>Branch</span><strong>{resolvedBranch}</strong></div>
+              <div className="client-profile-fact"><span>Manager</span><strong>{resolvedManager}</strong></div>
             </section>
             <div className="client-detail-tabs-rail" ref={detailTabsRef}>
               <button type="button" className="client-detail-tabs-scroll" aria-label="Scroll tabs left" disabled={!tabScrollState.back} onClick={() => scrollDetailTabs(-1)}><ChevronLeft size={18} /></button>
@@ -988,130 +1402,203 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                 className="client-detail-tabs"
                 idPrefix="client-detail"
                 ariaLabel="Client detail sections"
-                options={clientDetailTabOptions}
-                value={String(activeTab)}
-                onChange={(next) => { setActiveTab(Number(next)); closeForm(); setActionMessage(''); }}
+                options={tabOptions}
+                value={activeTab}
+                onChange={(next) => { setActiveTab(next as TabKey); closeForm(); setActionMessage(''); }}
               />
               <button type="button" className="client-detail-tabs-scroll" aria-label="Scroll tabs right" disabled={!tabScrollState.forward} onClick={() => scrollDetailTabs(1)}><ChevronRight size={18} /></button>
             </div>
             {actionMessage && <p className="client-detail-action-message" role="status">{actionMessage}</p>}
             <div className="client-detail-content" id="client-detail-panel" role="tabpanel" aria-labelledby={`client-detail-tab-${activeTab}`}>
-              {activeTab === 0 && (
+              {activeTab === 'details' && (
                 <div className="client-detail-summary client-detail-summary-fields">
+                  <div className="client-detail-action-bar" role="toolbar" aria-label="Client quick actions">
+                    <button type="button" className="client-outline-btn" onClick={() => navigateFromDialog('/transaction/teller-transaction')}>
+                      <ArrowLeftRight size={14} aria-hidden="true" /> Transaction
+                    </button>
+                    <button type="button" className="client-outline-btn" onClick={() => openForm('mno')}>
+                      <Smartphone size={14} aria-hidden="true" /> Add MNO
+                    </button>
+                    <button type="button" className="client-outline-btn" onClick={() => navigateFromDialog('/core/wba-business-account')}>
+                      <Briefcase size={14} aria-hidden="true" /> Business Account
+                    </button>
+                    {canEditClient && (
+                      <button
+                        type="button"
+                        className={`client-outline-btn${isClientActive ? ' is-danger' : ''}`}
+                        disabled={statusChanging}
+                        onClick={() => { void toggleClientStatus(); }}
+                      >
+                        {isClientActive ? <Ban size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
+                        {isClientActive ? 'Deactivate' : 'Reactivate'}
+                      </button>
+                    )}
+                  </div>
+                  {activeForm === 'mno' && renderForm()}
                   <div className="client-profile-overview-grid">
                     <aside className="client-profile-identity-card">
                       <div className="client-profile-large-avatar" aria-hidden="true">
                         {client.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'C'}
                       </div>
                       <strong>{client.fullName}</strong>
-                      <span>{client.clientType === 'GROUP' ? 'Group' : 'Member'}</span>
-                      <p>{client.clientType === 'GROUP' ? 'Group account' : `Member ID ${display(client.memberNo)}`}</p>
+                      <span>{isGroup ? 'Group' : 'Member'}</span>
+                      <p>{isGroup ? 'Group account' : `Member ID ${display(client.memberNo)}`}</p>
                     </aside>
                     <div className="client-detail-section client-profile-membership-card">
-                    <h3>Membership details</h3>
-                    <RecordDetailFields fields={[
-                      { label: 'Member ID', value: display(client.memberNo) },
-                      { label: 'Client manager', value: display(managerName ?? manager?.name ?? client.clientManagerUserId) },
-                      { label: 'Type', value: formatEnum(client.clientType) },
-                      { label: 'Reference number', value: display(client.referenceNo) },
-                      { label: 'Branch name', value: display(branchName ?? (client.branchId ? lookupName(lookups.branches, client.branchId) : null)) },
-                      { label: 'Policy', value: client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A' },
-                      { label: 'Quick loan credit limit', value: display(profile.quickLoanCreditLimit) },
-                      { label: 'Restricted from quick loan', value: display(profile.restrictedFromQuickLoan) },
-                      { label: 'Date of joining', value: formatDate(client.joinedAt) },
-                      { label: 'Group name', value: client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName) },
-                      { label: 'Status', value: formatEnum(client.status) },
-                      { label: 'KYC status', value: client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus) },
-                    ]} />
-                  </div>
+                      <div className="client-profile-section-heading">
+                        <h3>Membership details</h3>
+                        {canEditClient && onEdit && (
+                          <button type="button" aria-label="Edit membership details" title="Edit client" onClick={() => onEdit(client.id)}>
+                            <Pencil size={15} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      <dl className="record-detail-fields">
+                        <div className="record-detail-field">
+                          <dt>Member ID</dt>
+                          <dd className="client-value-with-copy"><span>{display(client.memberNo)}</span><CopyButton value={client.memberNo} label="Member ID" /></dd>
+                        </div>
+                        <div className="record-detail-field"><dt>Client manager</dt><dd>{resolvedManager}</dd></div>
+                        <div className="record-detail-field"><dt>Type</dt><dd>{formatEnum(client.clientType)}</dd></div>
+                        <div className="record-detail-field">
+                          <dt>Reference number</dt>
+                          <dd className="client-value-with-copy"><span>{display(client.referenceNo)}</span><CopyButton value={client.referenceNo} label="Reference number" /></dd>
+                        </div>
+                        <div className="record-detail-field"><dt>Branch name</dt><dd>{resolvedBranch}</dd></div>
+                        <div className="record-detail-field"><dt>Policy</dt><dd>{client.membershipPolicyId ? lookupName(lookups.membershipPolicies, client.membershipPolicyId) : 'N/A'}</dd></div>
+                        <div className="record-detail-field"><dt>Date of joining</dt><dd>{formatDate(client.joinedAt)}</dd></div>
+                        <div className="record-detail-field"><dt>Group name</dt><dd>{client.groupId ? lookupName(lookups.groups, client.groupId) : display(profile.groupName)}</dd></div>
+                        <div className="record-detail-field"><dt>Status</dt><dd><span className={`status-pill is-${client.status.toLowerCase()}`}>{formatEnum(client.status)}</span></dd></div>
+                        <div className="record-detail-field"><dt>KYC status</dt><dd>{client.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(client.kycStatus)}</dd></div>
+                        <div className="record-detail-field"><dt>Quick loan credit limit</dt><dd>{display(profile.quickLoanCreditLimit)}</dd></div>
+                        <div className="record-detail-field"><dt>Restricted from quick loan</dt><dd>{display(profile.restrictedFromQuickLoan)}</dd></div>
+                      </dl>
+                    </div>
                   </div>
                   <div className="client-profile-section-stack">
-                  {client.clientType === 'GROUP' && (
                     <div className="client-detail-section">
-                      <h3>Group members ({groupMembers.length})</h3>
-                      {groupMembers.length === 0 ? (
-                        <p className="client-detail-empty">No members yet.</p>
-                      ) : (
-                        <table className="client-detail-table">
-                          <thead><tr><th>Member ID</th><th>Full name</th><th>Phone</th><th>Email</th><th>KYC status</th></tr></thead>
-                          <tbody>
-                            {groupMembers.map((member) => (
-                              <tr key={member.id}>
-                                <td>{member.memberNo || 'N/A'}</td>
-                                <td>{member.fullName}</td>
-                                <td>{member.phone || 'N/A'}</td>
-                                <td>{member.email || 'N/A'}</td>
-                                <td>{member.kycStatus || 'N/A'}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      )}
+                      <div className="client-profile-section-heading">
+                        <h3>Contact information</h3>
+                        {canEditClient && onEdit && (
+                          <button type="button" aria-label="Edit contact information" title="Edit client" onClick={() => onEdit(client.id)}>
+                            <Pencil size={15} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      <dl className="record-detail-fields">
+                        <div className="record-detail-field">
+                          <dt>Phone number</dt>
+                          <dd className="client-value-with-copy"><span>{display(client.phone)}</span><CopyButton value={client.phone} label="Phone number" /></dd>
+                        </div>
+                        <div className="record-detail-field"><dt>Email address</dt><dd>{display(client.email)}</dd></div>
+                        <div className="record-detail-field"><dt>Physical location</dt><dd>{display(profile.physicalLocation)}</dd></div>
+                        <div className="record-detail-field"><dt>MNO</dt><dd>{display(profile.mno)}</dd></div>
+                      </dl>
                     </div>
-                  )}
-                  <div className="client-detail-section">
-                    <h3>Contact information</h3>
-                    <RecordDetailFields fields={[
-                      { label: 'Email address', value: display(client.email) },
-                      { label: 'Phone number', value: display(client.phone) },
-                      { label: 'Physical location', value: display(profile.physicalLocation) },
-                      { label: 'MNO', value: display(profile.mno) },
-                    ]} />
-                  </div>
-                  <div className="client-detail-section">
-                    <h3>Personal details</h3>
-                    <RecordDetailFields fields={[
-                      { label: 'Full name', value: display(client.fullName) },
-                      { label: 'Gender', value: display(profile.gender) },
-                      { label: 'Age', value: ageFromDate(profile.dateOfBirth) },
-                      { label: 'Nationality', value: display(profile.nationality) },
-                      { label: 'Date of birth', value: formatDate(profile.dateOfBirth) },
-                      { label: 'Marital status', value: display(profile.maritalStatus) },
-                      { label: "Father's name", value: display(profile.fatherName) },
-                      { label: "Spouse's name", value: display(profile.spouseName) },
-                    ]} />
-                  </div>
-                  <div className="client-detail-section">
-                    <h3>Identity number</h3>
-                    <RecordDetailFields fields={[
-                      { label: 'National ID number', value: display(client.nationalId) },
-                      { label: 'Tax number', value: display(profile.taxNumber) },
-                    ]} />
-                  </div>
-                  <div className="client-detail-section">
-                    <h3>Socio-economic data</h3>
-                    <RecordDetailFields fields={[
-                      { label: 'Person with disability (PWD)', value: display(profile.personWithDisability) },
-                      { label: 'Number of dependents', value: display(profile.numberOfDependents) },
-                    ]} />
-                  </div>
-                  <div className="client-detail-section">
-                    <h3>Standing instructions</h3>
-                    <RecordDetailFields fields={[{ label: 'Standing instructions', value: profile.standingInstructions || 'No data available' }]} />
-                  </div>
-                  <div className="client-detail-section">
-                    <div className="client-profile-section-heading">
-                      <h3>Next of kin</h3>
-                      <button type="button" aria-label="Edit next of kin" title="Edit next of kin" onClick={() => openForm('nextOfKin')}><Pencil size={16} aria-hidden="true" /></button>
+                    {isGroup && (
+                      <div className="client-detail-section">
+                        <h3>Group meeting day</h3>
+                        <RecordDetailFields fields={[
+                          { label: 'Frequency', value: display(profile.frequency) },
+                          { label: 'Recurrence day', value: display(profile.weekday) },
+                          { label: 'Recurrence date', value: profile.meetingDate ? formatDate(profile.meetingDate) : 'N/A' },
+                        ]} />
+                      </div>
+                    )}
+                    <div className="client-detail-section">
+                      <h3>Personal details</h3>
+                      <RecordDetailFields fields={[
+                        { label: 'Full name', value: display(client.fullName) },
+                        { label: 'Gender', value: display(profile.gender) },
+                        { label: 'Age', value: ageFromDate(profile.dateOfBirth) },
+                        { label: 'Nationality', value: display(profile.nationality) },
+                        { label: 'Date of birth', value: formatDate(profile.dateOfBirth) },
+                        { label: 'Marital status', value: display(profile.maritalStatus) },
+                        { label: "Father's name", value: display(profile.fatherName) },
+                        { label: "Spouse's name", value: display(profile.spouseName) },
+                      ]} />
                     </div>
-                    <RecordDetailFields fields={[
-                      { label: 'Full name', value: display(nextOfKin.fullName) },
-                      { label: 'Relationship', value: display(nextOfKin.relationship) },
-                      { label: 'Gender', value: display(nextOfKin.gender) },
-                      { label: 'Date of birth', value: formatDate(nextOfKin.dateOfBirth) },
-                      { label: 'Phone', value: display(nextOfKin.phone) },
-                      { label: 'Email', value: display(nextOfKin.email) },
-                    ]} />
-                    {Object.values(nextOfKin).every((v) => !v) && <p>Relationship: N/A</p>}
-                    {activeForm === 'nextOfKin' && renderForm()}
-                  </div>
-                  <ClientProfileDepthSection clientId={clientId} mode="nextOfKin" canEdit={canEditClient} />
+                    <div className="client-detail-section">
+                      <h3>Identity number</h3>
+                      <RecordDetailFields fields={[
+                        { label: 'National ID number', value: display(client.nationalId) },
+                        { label: 'Tax number', value: display(profile.taxNumber) },
+                      ]} />
+                    </div>
+                    <div className="client-detail-section">
+                      <h3>Socio-economic data</h3>
+                      <RecordDetailFields fields={[
+                        { label: 'Person with disability (PWD)', value: display(profile.personWithDisability) },
+                        { label: 'Number of dependents', value: display(profile.numberOfDependents) },
+                      ]} />
+                    </div>
+                    <div className="client-detail-section">
+                      <h3>Standing instructions</h3>
+                      <RecordDetailFields fields={[{ label: 'Standing instructions', value: profile.standingInstructions || 'No data available' }]} />
+                    </div>
+                    <div className="client-detail-section">
+                      <div className="client-profile-section-heading">
+                        <h3>Next of kin</h3>
+                        <button type="button" aria-label="Edit next of kin" title="Edit next of kin" onClick={() => openForm('nextOfKin')}><Pencil size={15} aria-hidden="true" /></button>
+                      </div>
+                      <RecordDetailFields fields={[
+                        { label: 'Full name', value: display(nextOfKin.fullName) },
+                        { label: 'Relationship', value: display(nextOfKin.relationship) },
+                        { label: 'Gender', value: display(nextOfKin.gender) },
+                        { label: 'Date of birth', value: formatDate(nextOfKin.dateOfBirth) },
+                        { label: 'Phone', value: display(nextOfKin.phone) },
+                        { label: 'Email', value: display(nextOfKin.email) },
+                      ]} />
+                      {activeForm === 'nextOfKin' && renderForm()}
+                    </div>
+                    <ClientProfileDepthSection clientId={clientId} mode="nextOfKin" canEdit={canEditClient} />
                   </div>
                 </div>
               )}
-              {activeTab === 1 && (
+
+              {activeTab === 'members' && isGroup && (
                 <div className="client-detail-summary client-detail-table-panel">
-                  <h3>Logins</h3>
+                  <h3>Group members ({groupMembers.length})</h3>
+                  {canEditClient && (
+                    <button type="button" className="client-outline-btn" onClick={() => openForm('groupMember')}>
+                      <Plus size={14} aria-hidden="true" /> Add Group Member
+                    </button>
+                  )}
+                  {activeForm === 'groupMember' && renderForm()}
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Member ID</th>
+                        <th>Name</th>
+                        <th>Member Type</th>
+                        <th>Phone Number</th>
+                        <th>Email ID</th>
+                        <th>Status</th>
+                        <th>KYC Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupMembers.length === 0 ? (
+                        <tr><td colSpan={7}><EmptyTableState /></td></tr>
+                      ) : groupMembers.map((member) => (
+                        <tr key={member.id}>
+                          <td>{display(member.memberNo)}</td>
+                          <td>{member.fullName}</td>
+                          <td>Member</td>
+                          <td>{display(member.phone)}</td>
+                          <td>{display(member.email)}</td>
+                          <td><span className={`status-pill is-${member.status.toLowerCase()}`}>{formatEnum(member.status)}</span></td>
+                          <td>{member.kycStatus === 'VERIFIED' ? 'Approved' : formatEnum(member.kycStatus)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {activeTab === 'users' && (
+                <div className="client-detail-summary client-detail-table-panel">
+                  <h3>Users</h3>
                   {staffUsersError && <p className="client-detail-empty">{staffUsersError}</p>}
                   <table className="client-detail-logins-table">
                     <thead><tr><th>Full Name</th><th>Email Address</th><th>Country code</th><th>Phone Number</th><th>Status</th><th>Role</th></tr></thead>
@@ -1122,66 +1609,178 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                           <td>{display(clientLogin?.email ?? manager?.email)}</td>
                           <td>{display(clientLogin?.countryCode)}</td>
                           <td>{display(clientLogin?.phoneNumber)}</td>
-                          <td>{clientLogin ? clientLogin.isActive ? 'Active' : 'Inactive' : 'N/A'}</td>
+                          <td>{clientLogin ? (clientLogin.isActive ? 'Active' : 'Inactive') : 'N/A'}</td>
                           <td>{display(clientLogin?.roleNames.join(', '))}</td>
                         </tr>
-                      ) : <tr><td colSpan={6}>No data available.</td></tr>}
+                      ) : <tr><td colSpan={6}><EmptyTableState /></td></tr>}
                     </tbody>
                   </table>
                 </div>
               )}
-              {activeTab === 2 && (
-                <div className="client-detail-summary client-detail-accounts-panel">
+
+              {activeTab === 'accounts' && (
+                <div className="client-detail-summary client-detail-accounts-panel client-accounts-v2">
+                  <div className="client-accounts-toolbar">
+                    <label className="client-show-all-toggle">
+                      <span>Show All</span>
+                      <input type="checkbox" checked={showAllAccounts} onChange={(event) => setShowAllAccounts(event.target.checked)} />
+                    </label>
+                    <div className="client-accounts-toolbar-actions">
+                      <button type="button" className="client-outline-btn" onClick={() => navigateFromDialog('/account/loan-application')}>
+                        <Plus size={14} aria-hidden="true" /> New loan application
+                      </button>
+                      <button type="button" className="client-outline-btn" onClick={() => openForm('saving')}>
+                        <Plus size={14} aria-hidden="true" /> Add saving
+                      </button>
+                      <button type="button" className="client-outline-btn" onClick={() => openForm('share')}>
+                        <Plus size={14} aria-hidden="true" /> Add share
+                      </button>
+                    </div>
+                  </div>
+                  {(activeForm === 'saving' || activeForm === 'share') && renderForm()}
                   {accountsError && <p className="client-detail-empty" role="alert">{accountsError}</p>}
-                  <div className="client-detail-section">
-                    <h3>Savings accounts</h3>
-                    <button type="button" onClick={() => openForm('saving')}>Add saving</button>
-                    {activeForm === 'saving' && renderForm()}
-                    {accountsLoading ? <p>Loading accounts…</p> : savingsRows.length === 0 ? <p>No accounts found for this client.</p> : (
-                      <table>
-                        <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
-                        <tbody>{savingsRows.map((account) => (
-                          <tr key={account.id}>
-                            <td>{display(account.accountNumber)}</td>
-                            <td>{display(savingsProducts.find((product) => product.id === account.productId)?.name)}</td>
-                            <td>{display(account.accountName)}</td>
-                            <td>{display(account.status)}</td>
-                            <td>{formatMoney(account.balanceMinorUnits ?? 0)}</td>
-                          </tr>
-                        ))}</tbody>
-                      </table>
-                    )}
-                  </div>
-                  <div className="client-detail-section">
-                    <h3>Share accounts</h3>
-                    <button type="button" onClick={() => openForm('share')}>Add share</button>
-                    {activeForm === 'share' && renderForm()}
-                    {accountsLoading ? <p>Loading accounts…</p> : shareRows.length === 0 ? <p>No accounts found for this client.</p> : (
-                      <table>
-                        <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
-                        <tbody>{shareRows.map((account) => (
-                          <tr key={account.id}>
-                            <td>{display(account.accountNumber)}</td>
-                            <td>{display(savingsProducts.find((product) => product.id === account.productId)?.name)}</td>
-                            <td>{display(account.accountName)}</td>
-                            <td>{display(account.status)}</td>
-                            <td>{formatMoney(account.balanceMinorUnits ?? 0)}</td>
-                          </tr>
-                        ))}</tbody>
-                      </table>
-                    )}
-                  </div>
+                  {accountsLoading ? (
+                    <p role="status">Loading accounts…</p>
+                  ) : (
+                    <>
+                      {visibleApplications.length > 0 && (
+                        <section className="client-accounts-group">
+                          <button type="button" className="client-accounts-group-header" aria-expanded={openGroups.has('applications')} onClick={() => toggleAccountGroup('applications')}>
+                            <span>Loan Applications</span>
+                            <span className="client-accounts-count">{visibleApplications.length}</span>
+                            <ChevronDown size={16} className={`client-group-chevron${openGroups.has('applications') ? ' is-open' : ''}`} aria-hidden="true" />
+                          </button>
+                          {openGroups.has('applications') && (
+                            <div className="client-accounts-group-body">
+                              {visibleApplications.map((app) => (
+                                <div key={app.id} className="client-loan-card">
+                                  <div className="client-loan-card-id">{app.applicationNumber || app.id.slice(0, 8)}</div>
+                                  <div><span className={`status-pill is-${app.status.toLowerCase()}`}>{formatEnum(app.status)}</span></div>
+                                  <div className="client-loan-card-meta">
+                                    <strong>{app.productName}</strong>
+                                    <span>Amount: {formatMajorMoney(app.principalAmount)} &bull; Tenure: {app.tenure} {app.tenurePeriod}</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </section>
+                      )}
+
+                      <section className="client-accounts-group">
+                        <button type="button" className="client-accounts-group-header" aria-expanded={openGroups.has('loans')} onClick={() => toggleAccountGroup('loans')}>
+                          <span>Loans</span>
+                          <span className="client-accounts-count">{loanAccounts.length}</span>
+                          <ChevronDown size={16} className={`client-group-chevron${openGroups.has('loans') ? ' is-open' : ''}`} aria-hidden="true" />
+                        </button>
+                        {openGroups.has('loans') && (
+                          <div className="client-accounts-group-body">
+                            {loanAccounts.length === 0 ? (
+                              <EmptyTableState message="No loan accounts found for this client." />
+                            ) : loanAccounts.map((loan) => {
+                              const showBalance = expandedBalances.has(loan.id);
+                              const principal = Math.max(0, (loan.disbursedPrincipalMinorUnits ?? 0) - (loan.repaidPrincipalMinorUnits ?? 0));
+                              const interest = loan.accruedInterestMinorUnits ?? 0;
+                              const charges = loan.managementFeeChargedMinorUnits ?? 0;
+                              return (
+                                <div key={loan.id} className="client-loan-card">
+                                  <button type="button" className="client-loan-card-link" onClick={() => navigateFromDialog(`/account/loan/${loan.id}`)}>
+                                    {loan.accountNumber}
+                                  </button>
+                                  <div><span className={`status-pill is-${loan.status.toLowerCase()}`}>{formatEnum(loan.status)}</span></div>
+                                  <div className="client-loan-card-meta">
+                                    <strong>{loan.productName}</strong>
+                                    <span>
+                                      Amount: {formatMajorMoney(loan.loanAmount)} &bull; Tenure: {loan.tenure} {loan.tenureUnit}
+                                      {loan.interestRate != null ? ` • Interest: ${loan.interestRate}%${loan.interestRatePeriod ? ` per ${loan.interestRatePeriod}` : ''}` : ''}
+                                    </span>
+                                  </div>
+                                  <div className="client-loan-card-balance">
+                                    <button type="button" className="client-view-balance-btn" onClick={() => toggleLoanBalance(loan.id)}>
+                                      {showBalance ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                                      {showBalance ? 'Hide Balance' : 'View Balance'}
+                                    </button>
+                                    {showBalance && (
+                                      <dl className="client-loan-balance-panel">
+                                        <div><dt>Principal</dt><dd>{formatMoney(principal)}</dd></div>
+                                        <div><dt>Interest</dt><dd>{formatMoney(interest)}</dd></div>
+                                        <div><dt>Charges</dt><dd>{formatMoney(charges)}</dd></div>
+                                        <div className="is-total"><dt>Balance</dt><dd>{formatMajorMoney(loan.balance)}</dd></div>
+                                      </dl>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+
+                      <section className="client-accounts-group">
+                        <button type="button" className="client-accounts-group-header" aria-expanded={openGroups.has('savings')} onClick={() => toggleAccountGroup('savings')}>
+                          <span>Savings</span>
+                          <span className="client-accounts-count">{savingsRows.length}</span>
+                          <ChevronDown size={16} className={`client-group-chevron${openGroups.has('savings') ? ' is-open' : ''}`} aria-hidden="true" />
+                        </button>
+                        {openGroups.has('savings') && (
+                          <div className="client-accounts-group-body">
+                            {savingsRows.length === 0 ? <EmptyTableState message="No savings accounts found for this client." /> : (
+                              <table>
+                                <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
+                                <tbody>{savingsRows.map((account) => (
+                                  <tr key={account.id}>
+                                    <td>{display(account.accountNumber)}</td>
+                                    <td>{display(savingsProducts.find((product) => product.id === account.productId)?.name)}</td>
+                                    <td>{display(account.accountName)}</td>
+                                    <td><span className={`status-pill is-${account.status.toLowerCase()}`}>{formatEnum(account.status)}</span></td>
+                                    <td>{formatMoney(account.balanceMinorUnits ?? 0)}</td>
+                                  </tr>
+                                ))}</tbody>
+                              </table>
+                            )}
+                          </div>
+                        )}
+                      </section>
+
+                      <section className="client-accounts-group">
+                        <button type="button" className="client-accounts-group-header" aria-expanded={openGroups.has('shares')} onClick={() => toggleAccountGroup('shares')}>
+                          <span>Shares</span>
+                          <span className="client-accounts-count">{shareRows.length}</span>
+                          <ChevronDown size={16} className={`client-group-chevron${openGroups.has('shares') ? ' is-open' : ''}`} aria-hidden="true" />
+                        </button>
+                        {openGroups.has('shares') && (
+                          <div className="client-accounts-group-body">
+                            {shareRows.length === 0 ? <EmptyTableState message="No share accounts found for this client." /> : (
+                              <table>
+                                <thead><tr><th>Account Number</th><th>Product</th><th>Account Name</th><th>Status</th><th>Balance</th></tr></thead>
+                                <tbody>{shareRows.map((account) => (
+                                  <tr key={account.id}>
+                                    <td>{display(account.accountNumber)}</td>
+                                    <td>{display(savingsProducts.find((product) => product.id === account.productId)?.name)}</td>
+                                    <td>{display(account.accountName)}</td>
+                                    <td><span className={`status-pill is-${account.status.toLowerCase()}`}>{formatEnum(account.status)}</span></td>
+                                    <td>{formatMoney(account.balanceMinorUnits ?? 0)}</td>
+                                  </tr>
+                                ))}</tbody>
+                              </table>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    </>
+                  )}
                 </div>
               )}
-              {activeTab === 3 && (
+
+              {activeTab === 'charges' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Charges</h3>
-                  <button type="button" onClick={() => openForm('charge')}>Add Charge</button>
+                  <button type="button" className="client-outline-btn" onClick={() => openForm('charge')}><Plus size={14} aria-hidden="true" /> Add Charge</button>
                   {activeForm === 'charge' && renderForm()}
                   <table>
                     <thead><tr><th>Charges Type</th><th>Creation Date</th><th>Due Date</th><th>Outstanding Days</th><th>Amount (TZS)</th><th>Outstanding Amount (TZS)</th><th>Status</th></tr></thead>
                     <tbody>
-                      {profile.charges.length === 0 ? <tr><td colSpan={7}>No data available.</td></tr> : profile.charges.map((charge) => (
+                      {profile.charges.length === 0 ? <tr><td colSpan={7}><EmptyTableState /></td></tr> : profile.charges.map((charge) => (
                         <tr key={charge.id}>
                           <td>{display(charge.chargesType)}</td>
                           <td>{formatDate(charge.creationDate)}</td>
@@ -1196,15 +1795,16 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </table>
                 </div>
               )}
-              {activeTab === 4 && (
+
+              {activeTab === 'residence' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Residence</h3>
-                  <button type="button" onClick={() => openForm('residence')}>Add Residence</button>
+                  <button type="button" className="client-outline-btn" onClick={() => openForm('residence')}><Plus size={14} aria-hidden="true" /> Add Residence</button>
                   {activeForm === 'residence' && renderForm()}
                   <table>
                     <thead><tr><th>House Number</th><th>Address Line 1</th><th>Address Line 2</th><th>Address Line 3</th><th>Area / Ward</th><th>District / City</th><th>Region / State</th><th>Country</th><th>Pincode / Zip</th></tr></thead>
                     <tbody>
-                      {residenceRows.length === 0 ? <tr><td colSpan={9}>No data available.</td></tr> : residenceRows.map((residence) => (
+                      {residenceRows.length === 0 ? <tr><td colSpan={9}><EmptyTableState /></td></tr> : residenceRows.map((residence) => (
                         <tr key={residence.id}>
                           <td>{display(residence.houseNumber)}</td>
                           <td>{display(residence.addressLine1)}</td>
@@ -1221,16 +1821,17 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </table>
                 </div>
               )}
-              {activeTab === 5 && (
+
+              {activeTab === 'kyc' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>KYC</h3>
-                  <button type="button" onClick={() => openForm('kyc')}>Add KYC Document</button>
-                  <button type="button" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED' || profile.kycDocuments.length === 0}>Approve KYC</button>
+                  <button type="button" className="client-outline-btn" onClick={() => openForm('kyc')}><Plus size={14} aria-hidden="true" /> Add KYC</button>
+                  <button type="button" className="client-outline-btn" onClick={() => void approveKyc()} disabled={client.kycStatus === 'VERIFIED' || profile.kycDocuments.length === 0}><Check size={14} aria-hidden="true" /> Approve KYC</button>
                   {activeForm === 'kyc' && renderForm()}
                   <table>
-                    <thead><tr><th>Document</th><th>Uploaded Date</th><th>Comments</th><th>Attach Document</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Document</th><th>Uploaded Date</th><th>Comments</th><th>Document Name</th><th>Actions</th></tr></thead>
                     <tbody>
-                      {profile.kycDocuments.length === 0 ? <tr><td colSpan={5}>No data available.</td></tr> : profile.kycDocuments.map((document) => (
+                      {profile.kycDocuments.length === 0 ? <tr><td colSpan={5}><EmptyTableState /></td></tr> : profile.kycDocuments.map((document) => (
                         <tr key={document.id}>
                           <td>{display(document.documentType)}</td>
                           <td>{formatDate(document.uploadedDate)}</td>
@@ -1256,15 +1857,16 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   <ClientProfileDepthSection clientId={clientId} mode="documents" canEdit={canEditClient} />
                 </div>
               )}
-              {activeTab === 6 && (
+
+              {activeTab === 'income' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Income</h3>
-                  <button type="button" onClick={() => openForm('income')}>Add Income</button>
+                  <button type="button" className="client-outline-btn" onClick={() => openForm('income')}><Plus size={14} aria-hidden="true" /> Add Income</button>
                   {activeForm === 'income' && renderForm()}
                   <table>
                     <thead><tr><th>Company Name</th><th>Company Address</th><th>Monthly Income</th><th>Contract Type</th><th>Business Address</th><th>Business Registration Number (Brela)</th><th>Business License Number</th><th>TIN Number</th><th>Business Turn Over (weekly, yearly)</th></tr></thead>
                     <tbody>
-                      {incomeRows.length === 0 ? <tr><td colSpan={9}>No data available.</td></tr> : incomeRows.map((income) => (
+                      {incomeRows.length === 0 ? <tr><td colSpan={9}><EmptyTableState /></td></tr> : incomeRows.map((income) => (
                         <tr key={income.id}>
                           <td>{display(income.companyName)}</td>
                           <td>{display(income.companyAddress)}</td>
@@ -1281,15 +1883,16 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </table>
                 </div>
               )}
-              {activeTab === 7 && (
+
+              {activeTab === 'assets' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Assets</h3>
-                  <button type="button" onClick={() => openForm('asset')}>Add Asset</button>
+                  <button type="button" className="client-outline-btn" onClick={() => openForm('asset')}><Plus size={14} aria-hidden="true" /> Add Asset</button>
                   {activeForm === 'asset' && renderForm()}
                   <table>
                     <thead><tr><th>Type</th><th>Value</th><th>Location</th><th>Comments / Notes</th></tr></thead>
                     <tbody>
-                      {profile.assets.length === 0 ? <tr><td colSpan={4}>No data available.</td></tr> : profile.assets.map((asset) => (
+                      {profile.assets.length === 0 ? <tr><td colSpan={4}><EmptyTableState /></td></tr> : profile.assets.map((asset) => (
                         <tr key={asset.id}>
                           <td>{display(asset.type)}</td>
                           <td>{display(asset.value)}</td>
@@ -1301,23 +1904,28 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </table>
                 </div>
               )}
-              {activeTab === 8 && (
+
+              {activeTab === 'bank' && (
                 <div className="client-detail-summary client-detail-accounts-panel client-detail-bank-panel">
                   <section className="client-detail-section">
-                    <h3>MNO</h3>
+                    <div className="client-profile-section-heading">
+                      <h3>MNO</h3>
+                      <button type="button" aria-label="Update MNO" title="Update MNO" onClick={() => openForm('mno')}><Pencil size={15} aria-hidden="true" /></button>
+                    </div>
                     <RecordDetailFields fields={[
                       { label: 'MNO name', value: display(profile.mno) },
                       { label: 'Phone number', value: display(client.phone) },
                     ]} />
+                    {activeForm === 'mno' && renderForm()}
                   </section>
                   <section className="client-detail-section">
                     <h3>Bank</h3>
-                    <button type="button" onClick={() => openForm('bank')}>Add Bank</button>
+                    <button type="button" className="client-outline-btn" onClick={() => openForm('bank')}><Plus size={14} aria-hidden="true" /> Add Bank</button>
                     {activeForm === 'bank' && renderForm()}
                     <table>
                       <thead><tr><th>Bank Name</th><th>Account Number</th><th>BIC/Swift Code</th><th>Branch Address</th></tr></thead>
                       <tbody>
-                        {profile.bankAccounts.length === 0 ? <tr><td colSpan={4}>No data available.</td></tr> : profile.bankAccounts.map((bank) => (
+                        {profile.bankAccounts.length === 0 ? <tr><td colSpan={4}><EmptyTableState /></td></tr> : profile.bankAccounts.map((bank) => (
                           <tr key={bank.id}>
                             <td>{display(bank.bankName)}</td>
                             <td>{display(bank.accountNumber)}</td>
@@ -1330,14 +1938,15 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </section>
                 </div>
               )}
-              {activeTab === 9 && (
+
+              {activeTab === 'verification' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>Verification history</h3>
                   <table className="client-detail-verification-table">
                     <thead><tr><th>Date and Time</th><th>Verification Type</th><th>Verification Status</th><th>Verification Identifier</th><th>Performed By</th><th>Reference ID / Source</th><th>Error</th></tr></thead>
                     <tbody>
                       {auditLoading ? <tr><td colSpan={7}>Loading verification history…</td></tr>
-                        : auditEvents.length === 0 ? <tr><td colSpan={7}>No data available.</td></tr> : auditEvents.map((event) => (
+                        : auditEvents.length === 0 ? <tr><td colSpan={7}><EmptyTableState /></td></tr> : auditEvents.map((event) => (
                           <tr key={event.id ?? `${event.action}-${event.occurredAt}`}>
                             <td>{formatDateTime(event.occurredAt)}</td>
                             <td>{display(event.action)}</td>
@@ -1352,30 +1961,11 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                   </table>
                 </div>
               )}
-              {activeTab === 10 && (
-                <div className="client-detail-summary client-detail-table-panel client-detail-statement-panel">
-                  <h3>Statement</h3>
-                  <div className="client-detail-statement-filters">
-                    <label htmlFor="client-statement-start-date">Start date<DatePicker id="client-statement-start-date" className="client-statement-date-picker" ariaLabel="Statement start date" value={statementStartDate} onChange={setStatementStartDate} /></label>
-                    <label htmlFor="client-statement-end-date">End date<DatePicker id="client-statement-end-date" className="client-statement-date-picker" ariaLabel="Statement end date" value={statementEndDate} onChange={setStatementEndDate} /></label>
-                    <button type="button" onClick={submitStatement} disabled={statementLoading}>Submit</button>
-                    <button type="button" onClick={() => window.print()} disabled={!statementLoaded || statementRows.length === 0}><Printer size={14} aria-hidden="true" />Print</button>
-                    <button type="button" onClick={downloadStatement} disabled={!statementLoaded || statementRows.length === 0}><Download size={14} aria-hidden="true" />Download</button>
-                  </div>
-                  {statementLoading ? <p role="status">Loading statement…</p>
-                    : statementError ? <p role="alert">{statementError}</p>
-                      : !statementLoaded || statementRows.length === 0 ? <p>No statement data found for selected date range.</p> : (
-                    <table>
-                      <thead><tr><th>S/N</th><th>Date</th><th>Transaction Number</th><th>Type</th><th>Status</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead>
-                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || '—'}</td><td>{row.narration || '—'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
-                    </table>
-                  )}
-                </div>
-              )}
-              {activeTab === 11 && (
+
+              {activeTab === 'history' && (
                 <div className="client-detail-summary client-detail-table-panel">
                   <h3>History</h3>
-                  {historyLoading ? <p>Loading history…</p> : history.length === 0 ? <p>No history records found.</p> : (
+                  {historyLoading ? <p>Loading history…</p> : history.length === 0 ? <EmptyTableState message="No history records found." /> : (
                     <table>
                       <thead><tr><th>Date</th><th>Number</th><th>Type</th><th>Status</th><th>Amount</th></tr></thead>
                       <tbody>{history.map((transaction) => (
@@ -1387,6 +1977,27 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                           <td>{statementAmount(transaction)}</td>
                         </tr>
                       ))}</tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'statement' && (
+                <div className="client-detail-summary client-detail-table-panel client-detail-statement-panel">
+                  <h3>Statement</h3>
+                  <div className="client-detail-statement-filters">
+                    <label htmlFor="client-statement-start-date">Start date<DatePicker id="client-statement-start-date" className="client-statement-date-picker" ariaLabel="Statement start date" value={statementStartDate} onChange={setStatementStartDate} /></label>
+                    <label htmlFor="client-statement-end-date">End date<DatePicker id="client-statement-end-date" className="client-statement-date-picker" ariaLabel="Statement end date" value={statementEndDate} onChange={setStatementEndDate} /></label>
+                    <button type="button" className="client-statement-submit" onClick={submitStatement} disabled={statementLoading}><Check size={14} aria-hidden="true" /> Submit</button>
+                    <button type="button" className="button-secondary client-statement-secondary" onClick={() => window.print()} disabled={!statementLoaded || statementRows.length === 0}><Printer size={14} aria-hidden="true" /> Print</button>
+                    <button type="button" className="button-secondary client-statement-secondary" onClick={downloadStatement} disabled={!statementLoaded || statementRows.length === 0}><Download size={14} aria-hidden="true" /> Download</button>
+                  </div>
+                  {statementLoading ? <p role="status">Loading statement…</p>
+                    : statementError ? <p role="alert">{statementError}</p>
+                      : !statementLoaded || statementRows.length === 0 ? <EmptyTableState message="No statement data found for selected date range." /> : (
+                    <table>
+                      <thead><tr><th>S/N</th><th>Date</th><th>Transaction Number</th><th>Type</th><th>Status</th><th>Reference</th><th>Description</th><th>Amount</th></tr></thead>
+                      <tbody>{statementRows.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{row.valueDate}</td><td>{row.number}</td><td>{row.type}</td><td>{row.status}</td><td>{row.reference || '—'}</td><td>{row.narration || '—'}</td><td>{statementAmount(row)}</td></tr>)}</tbody>
                     </table>
                   )}
                 </div>

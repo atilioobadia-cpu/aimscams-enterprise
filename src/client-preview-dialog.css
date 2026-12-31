@@ -1601,3 +1601,390 @@ dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wi
     padding-inline: 12px !important;
   }
 }
+
+/* Wave 2 Clients/Groups wizard & detail alignment (Mafanikio blue palette). */
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.button-primary,
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.ui-action-button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.button-secondary,
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.ui-action-button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+#root .shell-main dialog.client-preview-dialog.client-form-dialog.client-registration-wizard.ui-wizard-modal > .client-preview-actions button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
+}
+.ui-wizard-step-next {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+#root .shell-main dialog.client-preview-dialog.ui-wizard-modal button.ui-wizard-next-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #f8fafc !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+#root .shell-main dialog.client-preview-dialog.ui-wizard-modal button.ui-wizard-next-btn svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+#root .shell-main dialog.client-preview-dialog.ui-wizard-modal button.ui-wizard-next-btn:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: color-mix(in srgb, var(--color-blue) 8%, #ffffff) !important;
+  color: var(--color-blue-strong) !important;
+}
+#root .shell-main dialog.client-preview-dialog.ui-wizard-modal button.ui-wizard-next-btn:disabled {
+  opacity: 0.7 !important;
+  background: #f1f5f9 !important;
+  color: #64748b !important;
+  border-color: #e2e8f0 !important;
+}
+#root .shell-main dialog.client-preview-dialog.ui-wizard-modal button.ui-wizard-next-btn:disabled svg {
+  color: #64748b !important;
+}
+.client-profile-hero-v2 {
+  grid-template-columns: minmax(220px, 1.3fr) minmax(72px, 0.5fr) minmax(88px, 0.6fr) minmax(145px, 0.95fr) minmax(125px, 0.8fr) minmax(84px, 0.55fr);
+  gap: 14px;
+}
+.client-profile-hero-v2 .client-profile-fact > strong {
+  white-space: nowrap;
+}
+.client-detail-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.client-detail-dialog button.client-outline-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--color-blue) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+}
+.client-detail-dialog button.client-outline-btn svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+.client-detail-dialog button.client-outline-btn:hover:not(:disabled) {
+  border-color: var(--color-blue-strong) !important;
+  background: color-mix(in srgb, var(--color-blue) 8%, #ffffff) !important;
+}
+.client-detail-dialog button.client-outline-btn.is-danger {
+  border-color: #d1d5db !important;
+  color: #b91c1c !important;
+}
+.client-detail-dialog button.client-outline-btn.is-danger svg {
+  color: #b91c1c !important;
+}
+.client-detail-dialog button.client-outline-btn.is-danger:hover:not(:disabled) {
+  border-color: #ef4444 !important;
+  background: #fef2f2 !important;
+}
+.client-value-with-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.client-detail-dialog button.client-copy-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+.client-detail-dialog button.client-copy-btn:hover {
+  border-color: var(--color-blue) !important;
+  color: var(--color-blue-strong) !important;
+}
+.client-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 16px;
+  color: #64748b;
+  font-size: 13px;
+}
+.client-income-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+.client-income-toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.client-detail-dialog .client-accounts-v2 {
+  display: grid;
+  gap: 12px;
+}
+.client-accounts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.client-accounts-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.client-show-all-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.client-show-all-toggle input {
+  width: 34px;
+  height: 18px;
+  accent-color: var(--color-blue);
+  cursor: pointer;
+}
+.client-accounts-group {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.client-detail-dialog button.client-accounts-group-header {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #f8fafc !important;
+  color: var(--color-text) !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  text-align: left;
+}
+.client-accounts-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--color-blue);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.client-group-chevron {
+  margin-left: auto;
+  color: #64748b;
+  transition: transform 140ms ease;
+}
+.client-group-chevron.is-open {
+  transform: rotate(180deg);
+}
+.client-accounts-group-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+}
+.client-accounts-group-body table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.client-loan-card {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.9fr) minmax(100px, 0.55fr) minmax(220px, 1.4fr) minmax(150px, 0.9fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.client-loan-card-id {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.client-detail-dialog button.client-loan-card-link {
+  justify-self: start;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.client-loan-card-meta {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.client-loan-card-meta span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.client-loan-card-balance {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.client-detail-dialog button.client-view-balance-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+.client-detail-dialog button.client-view-balance-btn:hover {
+  background: color-mix(in srgb, var(--color-blue) 8%, #ffffff) !important;
+}
+.client-loan-balance-panel {
+  display: grid;
+  gap: 2px;
+  min-width: 190px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 12px;
+}
+.client-loan-balance-panel > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.client-loan-balance-panel dt {
+  margin: 0;
+  color: #64748b;
+}
+.client-loan-balance-panel dd {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.client-loan-balance-panel > div.is-total {
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+  font-weight: 700;
+}
+.client-detail-dialog .client-detail-form-actions .button-secondary {
+  border: 1px solid #d1d5db !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+.client-detail-dialog .client-detail-form-actions .button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+.client-detail-dialog .client-detail-statement-filters button.client-statement-submit {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+#root .shell-main dialog.client-preview-dialog.client-detail-dialog .client-detail-statement-filters button.client-statement-secondary {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+#root .shell-main dialog.client-preview-dialog.client-detail-dialog .client-detail-statement-filters button.client-statement-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+#root .shell-main dialog.client-preview-dialog.client-detail-dialog .client-detail-statement-filters button.client-statement-secondary:disabled {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+}
+#root .shell-main dialog.client-preview-dialog.client-detail-dialog .client-detail-statement-filters button.client-statement-secondary:disabled svg {
+  color: #94a3b8 !important;
+}
+@media (max-width: 900px) {
+  .client-profile-hero-v2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .client-loan-card {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .client-loan-card-balance {
+    justify-items: start;
+  }
+}
