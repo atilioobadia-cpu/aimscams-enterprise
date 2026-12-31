@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Inbox, RefreshCw, RotateCcw, Send, Smartphone } from 'lucide-react';
+import { apiGet, apiSend, isApiError } from '../api/client';
+import { useAuth } from '../session/AuthProvider';
+import { ActionButton } from '../ui/ActionButton';
+import { PageHeader } from '../ui/PageHeader';
+import { PageTabs } from '../ui/PageTabs';
+import { PopupSelect } from '../ui/PopupSelect';
+import { SearchableSelect } from '../ui/SearchableSelect';
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { notify } from '../ui/notify';
+import '../settings/branches.css';
+import './account-forms.css';
+
+type MomoTab = 'collections' | 'outbox';
+
+type MobileMoneyTxRow = {
+  id: string;
+  provider: string;
+  internalReference: string;
+  providerReference: string | null;
+  phoneNumber: string;
+  amountMinorUnits: number;
+  currency: string;
+  targetType: string;
+  status: string;
+  failureReason: string | null;
+  createdAt: string;
+  completedAt: string | null;
+};
+
+type OutboxMessageRow = {
+  id: string;
+  channel: string;
+  eventType: string;
+  recipient: string;
+  status: string;
+  attemptCount: number;
+  maxAttempts: number;
+  lastError: string | null;
+  createdAt: string;
+};
+
+type SavingsOption = { id: string; accountNumber: string; status: string };
+type LoanOption = { id: string; accountNumber: string; status: string };
+
+const TABS = [
+  { value: 'collections', label: 'Collections', icon: Smartphone },
+  { value: 'outbox', label: 'Outbox queue', icon: Inbox },
+] as const;
+
+function formatTzs(minorUnits: number): string {
+  return `TZS ${(minorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export default function MobileMoneyOutboxPage() {
+  const { can } = useAuth();
+  const canInitiate = can('transactions.create');
+  const canViewOutbox = can('accounting.view');
+  const canRetryOutbox = can('accounting.entries.create');
+
+  const [tab, setTab] = useState<MomoTab>('collections');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+
+  const [transactions, setTransactions] = useState<MobileMoneyTxRow[]>([]);
+  const [savings, setSavings] = useState<SavingsOption[]>([]);
+  const [loans, setLoans] = useState<LoanOption[]>([]);
+
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [amountText, setAmountText] = useState('');
+  const [targetType, setTargetType] = useState<'SAVINGS' | 'LOAN'>('SAVINGS');
+  const [savingsAccountId, setSavingsAccountId] = useState('');
+  const [loanAccountId, setLoanAccountId] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [outboxStatusFilter, setOutboxStatusFilter] = useState('');
+  const [outboxRows, setOutboxRows] = useState<OutboxMessageRow[]>([]);
+  const [loadingOutbox, setLoadingOutbox] = useState(false);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  const controllerRef = useRef<AbortController | null>(null);
+
+  const loadCollections = useCallback(async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const rows = await apiGet<MobileMoneyTxRow[]>('/api/mobile-money/transactions?limit=100', controller.signal);
+      if (controller.signal.aborted) return;
+      setTransactions(Array.isArray(rows) ? rows : []);
+
+      const [savingsRows, loanRows] = await Promise.all([
+        apiGet<SavingsOption[]>('/api/access/savings-accounts', controller.signal).catch(() => []),
+        apiGet<LoanOption[]>('/api/access/loan-accounts', controller.signal).catch(() => []),
+      ]);
+      if (controller.signal.aborted) return;
+      setSavings(Array.isArray(savingsRows) ? savingsRows : []);
+      setLoans(Array.isArray(loanRows) ? loanRows : []);
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      if (isApiError(cause) && cause.status === 403) setForbidden(true);
+      else setError(isApiError(cause) ? cause.message : 'Could not load mobile-money transactions.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  const loadOutbox = useCallback(async () => {
+    if (!canViewOutbox) return;
+    setLoadingOutbox(true);
+    try {
+      const query = outboxStatusFilter ? `?status=${encodeURIComponent(outboxStatusFilter)}&limit=100` : '?limit=100';
+      const rows = await apiGet<OutboxMessageRow[]>(`/api/accounting/outbox/messages${query}`);
+      setOutboxRows(Array.isArray(rows) ? rows : []);
+    } catch (cause) {
+      notify.error({ title: 'Outbox unavailable', message: isApiError(cause) ? cause.message : 'Could not load outbox messages.' });
+    } finally {
+      setLoadingOutbox(false);
+    }
+  }, [canViewOutbox, outboxStatusFilter]);
+
+  useEffect(() => {
+    void loadCollections();
+    return () => controllerRef.current?.abort();
+  }, [loadCollections]);
+
+  useEffect(() => {
+    if (tab === 'outbox') void loadOutbox();
+  }, [tab, loadOutbox]);
+
+  const savingsOptions = useMemo(
+    () => savings.map((s) => ({ value: s.id, label: `${s.accountNumber} (${s.status})` })),
+    [savings],
+  );
+  const loanOptions = useMemo(
+    () => loans.map((l) => ({ value: l.id, label: `${l.accountNumber} (${l.status})` })),
+    [loans],
+  );
+
+  async function handleInitiate() {
+    const amountMinorUnits = Math.round(Number(amountText.trim()) * 100);
+    if (!phoneNumber.trim() || !Number.isFinite(amountMinorUnits) || amountMinorUnits <= 0) {
+      notify.error({ title: 'Validation error', message: 'Enter a valid Tanzania mobile number and positive amount.' });
+      return;
+    }
+    if (targetType === 'SAVINGS' && !savingsAccountId) {
+      notify.error({ title: 'Validation error', message: 'Select the destination savings account.' });
+      return;
+    }
+    if (targetType === 'LOAN' && !loanAccountId) {
+      notify.error({ title: 'Validation error', message: 'Select the destination loan account.' });
+      return;
+    }
+    const confirmed = await notify.confirm({
+      title: 'Initiate mobile-money collection?',
+      message: `Request ${formatTzs(amountMinorUnits)} from ${phoneNumber.trim()} for ${targetType}.`,
+    });
+    if (!confirmed) return;
+
+    setSubmitting(true);
+    try {
+      await apiSend('POST', '/api/mobile-money/collections', {
+        phoneNumber: phoneNumber.trim(),
+        amountMinorUnits,
+        targetType,
+        savingsAccountId: targetType === 'SAVINGS' ? savingsAccountId : null,
+        loanAccountId: targetType === 'LOAN' ? loanAccountId : null,
+        description: description.trim() || undefined,
+      });
+      notify.success({ title: 'Collection initiated', message: 'Mobile-money collection request accepted.' });
+      setPhoneNumber('');
+      setAmountText('');
+      setDescription('');
+      await loadCollections();
+    } catch (cause) {
+      notify.error({ title: 'Collection failed', message: isApiError(cause) ? cause.message : 'Could not initiate mobile-money collection.' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleRetryOutbox(messageId: string) {
+    setRetryingId(messageId);
+    try {
+      await apiSend('POST', `/api/accounting/outbox/retry/${encodeURIComponent(messageId)}`, {});
+      notify.success({ title: 'Queued for retry', message: 'Outbox message reset to PENDING.' });
+      await loadOutbox();
+    } catch (cause) {
+      notify.error({ title: 'Retry failed', message: isApiError(cause) ? cause.message : 'Could not retry outbox message.' });
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
+  if (loading) return <LoadingState />;
+  if (forbidden) return <ForbiddenState />;
+  if (error) return <ErrorState message={error} onRetry={() => { void loadCollections(); }} />;
+
+  return (
+    <div className="page account-form-page">
+      <PageHeader
+        title="Mobile money"
+        actions={(
+          <ActionButton
+            type="button"
+            icon={<RefreshCw size={14} />}
+            className="button-secondary"
+            onClick={() => { if (tab === 'outbox') void loadOutbox(); else void loadCollections(); }}
+          >
+            Refresh
+          </ActionButton>
+        )}
+      />
+
+      <PageTabs ariaLabel="Mobile money sections" options={TABS} value={tab} onChange={setTab} idPrefix="momo-outbox" />
+
+      {tab === 'collections' && (
+        <div id="momo-outbox-panel" role="tabpanel">
+          {canInitiate && (
+            <div className="card account-form-card">
+              <h3>Initiate collection</h3>
+              <div className="account-form-grid">
+                <label className="account-form-field">
+                  Phone (Tanzania MSISDN)
+                  <input value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} disabled={submitting} />
+                </label>
+                <label className="account-form-field">
+                  Amount (TZS)
+                  <input type="number" min="1" step="0.01" value={amountText} onChange={(e) => setAmountText(e.target.value)} disabled={submitting} />
+                </label>
+                <div className="account-form-field">
+                  <label htmlFor="momo-target">Target type</label>
+                  <PopupSelect
+                    ariaLabel="Target type"
+                    value={targetType}
+                    options={[
+                      { value: 'SAVINGS', label: 'Savings deposit' },
+                      { value: 'LOAN', label: 'Loan repayment' },
+                    ]}
+                    onChange={(v) => setTargetType(v === 'LOAN' ? 'LOAN' : 'SAVINGS')}
+                    floatingMenu
+                  />
+                </div>
+                {targetType === 'SAVINGS' ? (
+                  <div className="account-form-field">
+                    <label htmlFor="momo-savings">Savings account</label>
+                    <SearchableSelect id="momo-savings" aria-label="Savings account" value={savingsAccountId} options={savingsOptions} onChange={setSavingsAccountId} placeholder="Select savings account" />
+                  </div>
+                ) : (
+                  <div className="account-form-field">
+                    <label htmlFor="momo-loan">Loan account</label>
+                    <SearchableSelect id="momo-loan" aria-label="Loan account" value={loanAccountId} options={loanOptions} onChange={setLoanAccountId} placeholder="Select loan account" />
+                  </div>
+                )}
+                <label className="account-form-field account-form-field-full">
+                  Description
+                  <input value={description} onChange={(e) => setDescription(e.target.value)} disabled={submitting} />
+                </label>
+                <div className="account-form-actions account-form-field-full">
+                  <ActionButton type="button" icon={<Send size={14} />} className="button-primary" disabled={submitting} onClick={() => { void handleInitiate(); }}>
+                    {submitting ? 'Sending…' : 'Send collection request'}
+                  </ActionButton>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="card account-form-card-wide">
+            <h3>Recent collections</h3>
+            {transactions.length === 0 ? (
+              <EmptyState title="No mobile-money collections recorded yet." />
+            ) : (
+              <section className="account-form-table-wrap" aria-label="Mobile-money transactions">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Provider</th>
+                      <th>Reference</th>
+                      <th>Phone</th>
+                      <th>Target</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th>Created</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {transactions.map((tx) => (
+                      <tr key={tx.id}>
+                        <td>{tx.provider}</td>
+                        <td>{tx.internalReference}</td>
+                        <td>{tx.phoneNumber}</td>
+                        <td>{tx.targetType}</td>
+                        <td>{formatTzs(tx.amountMinorUnits)}</td>
+                        <td>{tx.status}</td>
+                        <td>{tx.createdAt.slice(0, 10)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'outbox' && (
+        <div id="momo-outbox-panel" role="tabpanel">
+          {!canViewOutbox ? (
+            <ForbiddenState message="You do not have access to the transactional outbox queue." />
+          ) : (
+            <div className="card account-form-card-wide">
+              <h3>Transactional outbox queue</h3>
+              <div className="account-form-grid" style={{ marginBottom: 12 }}>
+                <div className="account-form-field">
+                  <label htmlFor="outbox-status-filter">Status filter</label>
+                  <PopupSelect
+                    ariaLabel="Outbox status filter"
+                    value={outboxStatusFilter}
+                    options={[
+                      { value: '', label: 'All statuses' },
+                      { value: 'PENDING', label: 'PENDING' },
+                      { value: 'PROCESSED', label: 'PROCESSED' },
+                      { value: 'DEAD_LETTER', label: 'DEAD_LETTER' },
+                    ]}
+                    onChange={setOutboxStatusFilter}
+                    floatingMenu
+                  />
+                </div>
+              </div>
+              {loadingOutbox ? (
+                <LoadingState />
+              ) : outboxRows.length === 0 ? (
+                <EmptyState title="No outbox messages match this filter." />
+              ) : (
+                <section className="account-form-table-wrap" aria-label="Outbox messages">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Channel</th>
+                        <th>Event</th>
+                        <th>Recipient</th>
+                        <th>Attempts</th>
+                        <th>Status</th>
+                        <th>Last error</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {outboxRows.map((msg) => (
+                        <tr key={msg.id}>
+                          <td>{msg.channel}</td>
+                          <td>{msg.eventType}</td>
+                          <td>{msg.recipient}</td>
+                          <td>{msg.attemptCount}/{msg.maxAttempts}</td>
+                          <td>{msg.status}</td>
+                          <td>{msg.lastError ?? '—'}</td>
+                          <td>
+                            {canRetryOutbox && msg.status !== 'PROCESSED' && (
+                              <ActionButton
+                                type="button"
+                                icon={<RotateCcw size={14} />}
+                                className="button-secondary"
+                                disabled={retryingId === msg.id}
+                                onClick={() => { void handleRetryOutbox(msg.id); }}
+                              >
+                                {retryingId === msg.id ? 'Retrying…' : 'Retry'}
+                              </ActionButton>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

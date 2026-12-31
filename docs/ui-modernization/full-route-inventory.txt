@@ -14,6 +14,7 @@
 /account/saving
 /account/saving/transactions
 /account/shares
+/account/term-deposits
 /account/write-off
 /accounting/assets
 /accounting/chart-of-accounts
@@ -83,6 +84,7 @@
 /reports/loan/SummarizedPortfolioAtRisk
 /reports/loan/Transaction
 /reports/loan/WrittenOffLoan
+/reports/loan/CrbExport
 /reports/msp
 /reports/msp/MSP01
 /reports/msp/MSP02
@@ -137,5 +139,6 @@
 /settings/service-provider
 /transaction/all-transaction
 /transaction/collection-sheet
+/transaction/mobile-money
 /transaction/online-transaction
 /transaction/teller-transaction

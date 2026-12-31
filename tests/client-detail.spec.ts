@@ -39,7 +39,7 @@ const profile = {
     email: 'kin@example.invalid',
   },
   residences: [],
-  kycDocuments: [],
+  kycDocuments: [{ id: 'kyc-1', documentType: 'NIDA', uploadedDate: '2026-01-10', comments: 'Verified ID', documentName: 'nida.pdf' }],
   incomes: [],
   assets: [],
   bankAccounts: [],
@@ -155,7 +155,7 @@ test('client detail shows profile data, accounts and persisted tab records', asy
   await expect(dialog.getByText('19900101123456789012')).toBeVisible();
   await expect(dialog.getByText('Synthetic Client Manager').first()).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Accounts', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Accounts', exact: true }).click();
   await expect(dialog.getByRole('cell', { name: 'SAV-001' })).toBeVisible();
   await expect(dialog.getByRole('cell', { name: 'SHR-001' })).toBeVisible();
   await expect(dialog.getByText('TZS 2,500.00')).toBeVisible();
@@ -163,14 +163,15 @@ test('client detail shows profile data, accounts and persisted tab records', asy
 
   await dialog.getByRole('button', { name: 'Add saving', exact: true }).click();
   const savingForm = dialog.locator('form.client-detail-form');
-  await savingForm.getByLabel('Product').selectOption('product-savings');
+  await savingForm.getByRole('combobox', { name: 'Product' }).click();
+  await page.getByRole('option', { name: 'Ordinary savings' }).click();
   await savingForm.getByLabel('Account Name').fill('Synthetic new account');
   await savingForm.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog.getByText('Savings account created.')).toBeVisible();
   const accountPost = captured.find((entry) => entry.method === 'POST' && entry.path === '/api/access/savings-accounts');
   expect(accountPost?.body).toMatchObject({ clientId, productId: 'product-savings', type: 'Savings' });
 
-  await dialog.getByRole('button', { name: 'Residence', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Residence', exact: true }).click();
   await dialog.getByRole('button', { name: 'Add Residence', exact: true }).click();
   const residenceForm = dialog.locator('form.client-detail-form');
   await residenceForm.getByLabel('Region / State').fill('Dar es Salaam');
@@ -183,14 +184,14 @@ test('client detail shows profile data, accounts and persisted tab records', asy
   expect(savedProfile?.nextOfKin).toMatchObject({ fullName: 'Synthetic Kin' });
   await expect(dialog.getByRole('cell', { name: 'Dar es Salaam' })).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'KYC', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'KYC', exact: true }).click();
   await dialog.getByRole('button', { name: 'Approve KYC', exact: true }).click();
   await expect(dialog.getByText('KYC approved.')).toBeVisible();
   const kycPost = captured.find((entry) => entry.method === 'POST' && entry.path.endsWith(`/api/clients/${clientId}/kyc/approve`));
   expect(kycPost).toBeTruthy();
   await expect(dialog.getByRole('button', { name: 'Approve KYC', exact: true })).toBeDisabled();
 
-  await dialog.getByRole('button', { name: 'Verification history', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Verification History', exact: true }).click();
   await expect(dialog.getByRole('cell', { name: 'client-kyc-approved' })).toBeVisible();
   await expect(dialog.getByRole('cell', { name: 'synthetic-user' })).toBeVisible();
 });

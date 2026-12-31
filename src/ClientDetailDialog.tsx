@@ -6,6 +6,8 @@ import { DatePicker } from './ui/DatePicker';
 import { SearchableSelect } from './ui/SearchableSelect';
 import { RowActionsMenu } from './ui/RowActionsMenu';
 import { PageTabs } from './ui/PageTabs';
+import { useAuth } from './session/AuthProvider';
+import ClientProfileDepthSection from './accounts/ClientProfileDepthSection';
 import { RecordDetailFields } from './ui/RecordDetailFields';
 import { closeDialogWithMotion } from './ui/dialogMotion';
 import { downloadCsv } from './ui/download';
@@ -470,6 +472,8 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
   const [actionMessage, setActionMessage] = useState('');
   const detailTabsRef = useRef<HTMLDivElement | null>(null);
   const [tabScrollState, setTabScrollState] = useState({ back: false, forward: false });
+  const { can } = useAuth();
+  const canEditClient = can('clients.edit');
 
   const profile = normalizeProfile(parseProfile(client?.profileJson ?? null));
   const nextOfKin = nextOfKinProfile(parseProfile(client?.profileJson ?? null));
@@ -1101,6 +1105,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                     {Object.values(nextOfKin).every((v) => !v) && <p>Relationship: N/A</p>}
                     {activeForm === 'nextOfKin' && renderForm()}
                   </div>
+                  <ClientProfileDepthSection clientId={clientId} mode="nextOfKin" canEdit={canEditClient} />
                   </div>
                 </div>
               )}
@@ -1248,6 +1253,7 @@ export default function ClientDetailDialog({ clientId, onClose }: Props) {
                       ))}
                     </tbody>
                   </table>
+                  <ClientProfileDepthSection clientId={clientId} mode="documents" canEdit={canEditClient} />
                 </div>
               )}
               {activeTab === 6 && (
