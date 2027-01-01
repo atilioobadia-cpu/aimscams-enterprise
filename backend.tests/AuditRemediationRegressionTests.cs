@@ -129,6 +129,9 @@ public sealed class AuditRemediationRegressionTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
         Assert.Contains("\"accepted\":true", body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        Assert.True(json.RootElement.GetProperty("challengeId").TryGetGuid(out var challengeId));
+        Assert.NotEqual(Guid.Empty, challengeId);
     }
 
     [Fact]
