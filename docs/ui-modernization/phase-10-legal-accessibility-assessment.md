@@ -60,11 +60,11 @@
 
 ### F-10-04: Copyright Notice
 **Severity**: Low  
-**Location**: `COPYRIGHT.md` exists but not displayed in UI  
-**Description**: A `COPYRIGHT.md` file exists but is not referenced or displayed in the application UI.  
-**Evidence**: `COPYRIGHT.md` exists in repo root but no copyright footer in frontend.  
-**Remediation**: Add copyright notice to application footer.  
-**Status**: OPEN
+**Location**: `src/ShellLayout.tsx` (footer)  
+**Description**: A `COPYRIGHT.md` file exists but was not displayed in the application UI.  
+**Evidence**: `COPYRIGHT.md` exists in repo root but no copyright footer existed in frontend.  
+**Remediation**: ✅ REMEDIATED — Added copyright notice to the application footer in ShellLayout: "© {year} AIMSCAMS Enterprise. Registered SACCOS/MFI." Also includes licence and registration number placeholders and links to Privacy Policy, Terms of Service, and Refund Policy.  
+**Status**: ✅ REMEDIATED
 
 ---
 
