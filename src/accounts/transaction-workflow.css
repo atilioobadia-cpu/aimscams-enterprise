@@ -481,3 +481,543 @@
     backdrop-filter: none;
   }
 }
+
+/* Wave 5 — Transactions visual alignment (Mafanikio blue palette). */
+
+/* Unposted transactions warning banner */
+.transactions-unposted-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78350f;
+  font-size: 13px;
+}
+
+.transactions-unposted-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.transactions-unposted-copy svg {
+  flex: 0 0 auto;
+  color: #d97706;
+}
+
+#root .shell-main .transactions-unposted-banner button.transactions-banner-btn,
+#root .shell-main .transactions-unposted-banner button.transactions-banner-btn:hover:not(:disabled) {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 12px !important;
+  border: 1px solid #d97706 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #92400e !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+
+#root .shell-main .transactions-unposted-banner button.transactions-banner-btn svg {
+  color: #b45309 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .transactions-unposted-banner button.transactions-banner-btn:hover:not(:disabled) {
+  background: #fef3c7 !important;
+}
+
+/* Filter bar polish on All Transactions & Online Transactions */
+#root .shell-main .all-transaction-filters,
+#root .shell-main .online-transaction-filters {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+/* Crisp outlined white secondary toolbar buttons across Wave 5 transaction pages */
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.button-secondary,
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.accounts-columns-toggle {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.button-secondary svg,
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.button-secondary:hover:not(:disabled) svg,
+#root .shell-main :is(.teller-list-filters, .all-transaction-filters, .online-transaction-filters) .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+/* Centered Inbox empty states inside Transaction tables */
+#root .shell-main .loan-applications-table tbody td .client-empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 48px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state svg {
+  color: #94a3b8 !important;
+}
+
+/* 3-step Online Transaction wizard */
+.online-transaction-dialog.ui-modal {
+  width: min(720px, calc(100vw - 24px));
+  border-radius: 12px !important;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.online-transaction-wizard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 0;
+}
+
+.online-wizard-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.online-wizard-step {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.online-wizard-step-circle {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.online-wizard-step.is-active .online-wizard-step-circle {
+  border-color: var(--color-blue);
+  background: var(--color-blue);
+  color: #ffffff;
+}
+
+.online-wizard-step.is-complete .online-wizard-step-circle {
+  border-color: var(--color-blue-strong);
+  background: #e0f2fe;
+  color: var(--color-blue-strong);
+}
+
+.online-wizard-step-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.online-wizard-step.is-active .online-wizard-step-label,
+.online-wizard-step.is-complete .online-wizard-step-label {
+  color: var(--color-blue-strong);
+  font-weight: 600;
+}
+
+.online-wizard-line {
+  position: absolute;
+  top: 16px;
+  left: calc(50% + 22px);
+  width: calc(100% - 44px);
+  height: 1.5px;
+  background: #e2e8f0;
+}
+
+.online-wizard-step.is-complete .online-wizard-line {
+  background: var(--color-blue);
+}
+
+.online-wizard-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.online-wizard-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.online-wizard-label {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.online-wizard-field > input,
+.online-wizard-field > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.online-wizard-field > input:focus-visible,
+.online-wizard-field > textarea:focus-visible {
+  border-color: var(--color-blue);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.online-transaction-dialog .ui-searchable-select-control {
+  display: flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.online-transaction-dialog .ui-searchable-select-control.is-open,
+.online-transaction-dialog .ui-searchable-select-control:focus-within {
+  border-color: var(--color-blue) !important;
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.online-transaction-dialog .ui-searchable-select-control input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 6px 0 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.online-transaction-dialog .ui-searchable-select-control svg {
+  flex: 0 0 auto;
+  color: #64748b;
+}
+
+body .online-transaction-dialog .ui-modal-close {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #64748b !important;
+}
+
+body .online-transaction-dialog .ui-modal-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+body .online-transaction-dialog .ui-modal-close:focus-visible {
+  outline: 2px solid var(--color-blue) !important;
+  outline-offset: 1px !important;
+}
+
+.online-wizard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.online-wizard-footer-left,
+.online-wizard-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Online Transactions Reconciliation inline toolbar */
+.online-recon-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: #ffffff;
+}
+
+.online-recon-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.online-recon-controls .ui-popup-select {
+  min-width: 180px;
+}
+
+.online-recon-controls .ui-popup-select-control,
+.online-recon-controls .ui-date-picker-trigger {
+  height: 34px !important;
+  min-height: 34px !important;
+}
+
+.online-recon-file-input {
+  display: none;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-upload-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border: 1px solid var(--color-blue) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: var(--color-blue-strong) !important;
+  cursor: pointer;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-upload-btn svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-upload-btn:hover {
+  background: color-mix(in srgb, var(--color-blue) 10%, #ffffff) !important;
+}
+
+.online-recon-filename {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 6px;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-submit-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 16px !important;
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-submit-btn svg {
+  color: #ffffff !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-submit-btn:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-submit-btn:disabled {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+}
+
+#root .shell-main .online-recon-toolbar button.online-recon-submit-btn:disabled svg {
+  color: #64748b !important;
+}
+
+/* Specificity-safe clean white modal chrome & white secondary buttons for ALL transaction dialogs */
+#root .shell-main dialog.transaction-form-dialog {
+  border-radius: 12px !important;
+  overflow: hidden;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-header {
+  min-height: 54px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-header h2 {
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-close {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  color: #64748b !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions {
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  padding: 12px 20px !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions button.button-secondary,
+#root .shell-main dialog.transaction-form-dialog button.button-secondary,
+body .online-transaction-dialog .ui-modal-footer button.button-secondary,
+body .transaction-workflow-detail .ui-modal-footer button.button-secondary,
+body .transaction-workflow-action .ui-modal-footer button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions button.button-secondary svg,
+#root .shell-main dialog.transaction-form-dialog button.button-secondary svg,
+body .online-transaction-dialog .ui-modal-footer button.button-secondary svg,
+body .transaction-workflow-detail .ui-modal-footer button.button-secondary svg,
+body .transaction-workflow-action .ui-modal-footer button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main dialog.transaction-form-dialog button.button-secondary:hover:not(:disabled),
+body .online-transaction-dialog .ui-modal-footer button.button-secondary:hover:not(:disabled),
+body .transaction-workflow-detail .ui-modal-footer button.button-secondary:hover:not(:disabled),
+body .transaction-workflow-action .ui-modal-footer button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions button.button-secondary:hover:not(:disabled) svg,
+#root .shell-main dialog.transaction-form-dialog button.button-secondary:hover:not(:disabled) svg,
+body .online-transaction-dialog .ui-modal-footer button.button-secondary:hover:not(:disabled) svg,
+body .transaction-workflow-detail .ui-modal-footer button.button-secondary:hover:not(:disabled) svg,
+body .transaction-workflow-action .ui-modal-footer button.button-secondary:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions button.button-primary,
+body .online-transaction-dialog .ui-modal-footer button.button-primary,
+body .transaction-workflow-detail .ui-modal-footer button.button-primary,
+body .transaction-workflow-action .ui-modal-footer button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+
+#root .shell-main dialog.transaction-form-dialog .client-preview-actions button.button-primary:hover:not(:disabled),
+body .online-transaction-dialog .ui-modal-footer button.button-primary:hover:not(:disabled),
+body .transaction-workflow-detail .ui-modal-footer button.button-primary:hover:not(:disabled),
+body .transaction-workflow-action .ui-modal-footer button.button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+body .online-transaction-dialog .ui-modal-header,
+body .transaction-workflow-detail .ui-modal-header,
+body .transaction-workflow-action .ui-modal-header {
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+
+body .online-transaction-dialog .ui-modal-footer,
+body .transaction-workflow-detail .ui-modal-footer,
+body .transaction-workflow-action .ui-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+
+@media (max-width: 640px) {
+  .online-wizard-stepper {
+    padding: 4px 0 12px;
+  }
+  .online-wizard-step-label {
+    font-size: 11px;
+  }
+  .online-recon-toolbar {
+    align-items: stretch;
+  }
+  .online-recon-controls {
+    width: 100%;
+  }
+  #root .shell-main .online-recon-toolbar button.online-recon-submit-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

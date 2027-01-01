@@ -1,5 +1,5 @@
-﻿import { useEffect, useMemo, useState } from 'react';
-import { Download, Play, RotateCcw, TableColumnsSplit } from 'lucide-react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { BarChart3, Download, Inbox, Play, RotateCcw, TableColumnsSplit } from 'lucide-react';
 import { maskEmail, maskPhone } from '../ui/mask';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
@@ -7,7 +7,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { PopupSelect } from '../ui/PopupSelect';
 import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
-import { downloadCsv } from '../ui/download';
+import { downloadCsv, downloadExcel } from '../ui/download';
 import { downloadPdf } from '../ui/downloadPdf';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { FilterBar } from '../ui/FilterBar';
@@ -109,10 +109,11 @@ function csvFileName(title: string) {
   return `${slug || 'report'}.csv`;
 }
 
-export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, derivedFields = {}, majorMoneyFields = [], resultMessage, hidePagination = false }: ReportPageProps & { hidePagination?: boolean }) {
+export default function ReportPage({ title, filters = [], columns = [], showTotals = false, dataEndpoint, columnFields = {}, filterFields = {}, relatedLookups = EMPTY_LOOKUPS, filterOptionsEndpoint, dateField, asOfDateParam, recordPredicate, derivedFields = {}, majorMoneyFields = [], resultMessage, hidePagination = false, hideHeader = false }: ReportPageProps & { hidePagination?: boolean; hideHeader?: boolean }) {
   const cols = columns;
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement>(null);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => new Set(cols));
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -319,12 +320,30 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
     return 'neutral';
   }
 
-  function downloadReport(format: 'csv' | 'pdf') {
+  useEffect(() => {
+    if (!showDownloadMenu) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!downloadMenuRef.current?.contains(event.target as Node)) setShowDownloadMenu(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowDownloadMenu(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showDownloadMenu]);
+
+  function downloadReport(format: 'csv' | 'excel' | 'pdf') {
     try {
       const rows = filteredRecords.map((record) => exportColumns.map((column) => rawCellText(record, column)));
       const fileName = csvFileName(title).replace('.csv', '');
       if (format === 'pdf') {
         downloadPdf(fileName, exportColumns, rows);
+      } else if (format === 'excel') {
+        downloadExcel(`${fileName}.xls`, exportColumns, rows);
       } else {
         downloadCsv(`${fileName}.csv`, exportColumns, rows);
       }
@@ -337,20 +356,28 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
 
   return (
     <div className="report-page">
-      <div className="shell-heading report-page-header">
-        <div className="report-page-heading">
-          <h1>{title}</h1>
-        </div>
-        <div className="panel-actions report-panel-actions" style={{ position: 'relative' }}>
-          <ActionButton type="button" icon={<Download />} className="button-secondary report-download-action" onClick={() => setShowDownloadMenu((v) => !v)} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)}>Download</ActionButton>
-          {showDownloadMenu && (
-            <div style={{ position: 'absolute', top: '100%', right: 0, zIndex: 10, background: '#fff', border: '1px solid #ccc', borderRadius: 4, boxShadow: '0 2px 8px rgba(0,0,0,0.15)', minWidth: 120 }}>
-              <button type="button" style={{ display: 'block', width: '100%', padding: '8px 12px', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' }} onClick={() => downloadReport('csv')}>CSV (Excel)</button>
-              <button type="button" style={{ display: 'block', width: '100%', padding: '8px 12px', border: 'none', background: 'none', cursor: 'pointer', textAlign: 'left' }} onClick={() => downloadReport('pdf')}>PDF</button>
+      {!hideHeader && (
+        <div className="shell-heading report-page-header">
+          <div className="report-page-heading">
+            <h1>
+              <BarChart3 className="loans-title-icon" size={22} aria-hidden="true" />
+              {title}
+            </h1>
+          </div>
+          <div className="panel-actions report-panel-actions" ref={downloadMenuRef}>
+            <div className="report-download-menu">
+              <ActionButton type="button" icon={<Download />} className="button-secondary report-download-action" onClick={() => setShowDownloadMenu((v) => !v)} disabled={!dataEndpoint || loading || forbidden || Boolean(loadError)} aria-haspopup="menu" aria-expanded={showDownloadMenu}>Download</ActionButton>
+              {showDownloadMenu && (
+                <div className="report-download-popover" role="menu" aria-label="Download options">
+                  <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('pdf')}>PDF</button>
+                  <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('excel')}>Excel</button>
+                  <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('csv')}>CSV</button>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
       <section className="shell-panel report-page-panel" aria-label={title}>
         <FilterBar
           onSubmit={() => {
@@ -401,8 +428,8 @@ export default function ReportPage({ title, filters = [], columns = [], showTota
               {loading ? <tr><td colSpan={cellCount}><LoadingState label="Loading report rows" /></td></tr>
                 : forbidden ? <tr><td colSpan={cellCount}><ForbiddenState /></td></tr>
                   : loadError ? <tr><td colSpan={cellCount}><ErrorState message={loadError} onRetry={() => setReloadToken((token) => token + 1)} /></td></tr>
-                    : !dataEndpoint ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{resultMessage || 'No report data is configured for this view.'}</td></tr>
-                      : visibleRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>{resultMessage || 'No rows match this report.'}</td></tr>
+                    : !dataEndpoint ? <tr><td colSpan={cellCount}><div className="client-empty-state" role="status"><Inbox size={28} aria-hidden="true" /><span>{resultMessage || 'No report data is configured for this view.'}</span></div></td></tr>
+                      : visibleRows.length === 0 ? <tr><td colSpan={cellCount}><div className="client-empty-state" role="status"><Inbox size={28} aria-hidden="true" /><span>{resultMessage || 'No rows match this report.'}</span></div></td></tr>
                         : visibleRows.map((record, index) => <tr key={String(record.id ?? `${page}-${index}`)}>
                           <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                           {cols.map((column) => {

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarRange, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarRange, Download, FileSpreadsheet, FileText, Landmark, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
-import { downloadCsv } from '../ui/download';
+import { downloadCsv, downloadExcel } from '../ui/download';
 import { downloadPdf } from '../ui/downloadPdf';
 import { formatDate, formatMoney } from '../ui/format';
 
@@ -80,8 +80,7 @@ export default function FinancialPositionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [downloadOpen, setDownloadOpen] = useState(false);
-  const downloadRef = useRef<HTMLDivElement>(null);
+
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftDate, setDraftDate] = useState(TODAY);
 
@@ -108,22 +107,6 @@ export default function FinancialPositionPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [applied]);
-
-  useEffect(() => {
-    if (!downloadOpen) return;
-    function onPointer(event: MouseEvent) {
-      if (!downloadRef.current?.contains(event.target as Node)) setDownloadOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setDownloadOpen(false);
-    }
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [downloadOpen]);
 
   function changePeriod(value: string) {
     const asAt = value === 'last-year' ? `${CURRENT_YEAR - 1}-12-31` : TODAY;
@@ -170,12 +153,12 @@ export default function FinancialPositionPage() {
     return { headers, rows };
   }
 
-  function handleExport(format: 'pdf' | 'csv') {
-    setDownloadOpen(false);
+  function handleExport(format: 'pdf' | 'excel' | 'csv') {
     if (!statement) return;
     const { headers, rows } = buildExportRows();
     const baseName = `financial-position-${statement.asAtDate}`;
     if (format === 'pdf') downloadPdf(baseName, headers, rows);
+    else if (format === 'excel') downloadExcel(`${baseName}.xls`, headers, rows);
     else downloadCsv(`${baseName}.csv`, headers, rows);
   }
 
@@ -184,20 +167,16 @@ export default function FinancialPositionPage() {
 
   return (
     <>
-      <div className="shell-heading report-actions-heading">
+      <div className="shell-heading loans-page-heading report-actions-heading">
         <div>
-          <h1>Financial Position</h1>
+          <h1><Landmark className="loans-title-icon" size={22} aria-hidden="true" />Financial Position</h1>
           <p className="report-period-label">{statement ? `THE STATEMENT OF FINANCIAL POSITION AS AT ${longDate(statement.asAtDate)}` : 'Financial Position'}</p>
         </div>
         <div className="panel-actions report-panel-actions">
+          <ActionButton type="button" icon={<FileText />} className="accounts-outline-action" onClick={() => handleExport('pdf')} disabled={loading || forbidden || !statement}>Download PDF</ActionButton>
+          <ActionButton type="button" icon={<FileSpreadsheet />} className="accounts-outline-action" onClick={() => handleExport('excel')} disabled={loading || forbidden || !statement}>Download Excel</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="accounts-outline-action" onClick={() => handleExport('csv')} disabled={loading || forbidden || !statement}>Download CSV</ActionButton>
           <PopupSelect ariaLabel="Period" value={period} options={periodOptions} onChange={changePeriod} className="report-period-select" />
-          <div className="report-download-menu" ref={downloadRef}>
-            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => setDownloadOpen((v) => !v)} disabled={loading || forbidden || !statement} aria-haspopup="menu" aria-expanded={downloadOpen}>Download</ActionButton>
-            {downloadOpen && <div className="report-download-popover" role="menu" aria-label="Download options">
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => handleExport('pdf')}>PDF</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => handleExport('csv')}>CSV</button>
-            </div>}
-          </div>
         </div>
       </div>
       <section className="shell-panel" aria-label="Financial Position">

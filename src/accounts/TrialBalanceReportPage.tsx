@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, CalendarRange, ChevronDown, ChevronRight, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { BarChart3, CalendarDays, CalendarRange, ChevronDown, ChevronRight, Download, FileSpreadsheet, FileText, Inbox, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { downloadCsv } from '../ui/download';
+import { downloadCsv, downloadExcel } from '../ui/download';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -125,8 +125,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const [downloadOpen, setDownloadOpen] = useState(false);
-  const downloadRef = useRef<HTMLDivElement>(null);
+
   const [filterKind, setFilterKind] = useState<FilterKind | null>(null);
   const [draftCondition, setDraftCondition] = useState<Condition>('on');
   const [draftRange, setDraftRange] = useState({ from: '', to: '' });
@@ -170,22 +169,6 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [applied, variant]);
-
-  useEffect(() => {
-    if (!downloadOpen) return;
-    function onPointer(event: MouseEvent) {
-      if (!downloadRef.current?.contains(event.target as Node)) setDownloadOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setDownloadOpen(false);
-    }
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [downloadOpen]);
 
   const grouped = useMemo(() => {
     const byGroup = new Map<string, Map<string, TrialBalanceLine[]>>();
@@ -350,15 +333,18 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
       balanceText(row.totals.net),
     ]);
     try {
-      if (as !== 'pdf') {
+      if (as === 'excel') {
+        downloadExcel(`${fileBase}.xls`, headers, body);
+        notify.success({ title: 'Report downloaded', message: `${title} was exported as Excel.` });
+        return;
+      }
+      if (as === 'csv') {
         downloadCsv(`${fileBase}.csv`, headers, body);
-        setDownloadOpen(false);
-        notify.success({ title: 'Report downloaded', message: `${title} was exported as a CSV file${as === 'excel' ? ' for Excel' : ''}.` });
+        notify.success({ title: 'Report downloaded', message: `${title} was exported as CSV.` });
         return;
       }
       const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
       if (!popup) {
-        setDownloadOpen(false);
         notify.warning({ title: 'Print window blocked', message: 'Allow popups for this site, then try the PDF export again.' });
         return;
       }
@@ -375,31 +361,24 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
       popup.document.close();
       popup.focus();
       popup.print();
-      setDownloadOpen(false);
       notify.success({ title: 'Print view opened', message: `${title} is ready to print or save as PDF.` });
     } catch (cause) {
-      setDownloadOpen(false);
       notify.error({ title: 'Report export failed', message: cause instanceof Error ? cause.message : 'The report could not be exported.' });
     }
   }
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1>{title}</h1>
+          <h1><BarChart3 className="loans-title-icon" size={22} aria-hidden="true" />{title}</h1>
           <p className="report-period-label">{periodLabel}</p>
         </div>
         <div className="panel-actions report-panel-actions">
+          <ActionButton type="button" icon={<FileText />} className="accounts-outline-action" onClick={() => downloadReport('pdf')} disabled={loading || forbidden || lines.length === 0}>Download PDF</ActionButton>
+          <ActionButton type="button" icon={<FileSpreadsheet />} className="accounts-outline-action" onClick={() => downloadReport('excel')} disabled={loading || forbidden || lines.length === 0}>Download Excel</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="accounts-outline-action" onClick={() => downloadReport('csv')} disabled={loading || forbidden || lines.length === 0}>Download CSV</ActionButton>
           <PopupSelect ariaLabel="Period" value={period} options={periodOptions} onChange={changePeriod} className="report-period-select" />
-          <div className="report-download-menu" ref={downloadRef}>
-            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => setDownloadOpen((v) => !v)} disabled={loading || forbidden || lines.length === 0} aria-haspopup="menu" aria-expanded={downloadOpen}>Download</ActionButton>
-            {downloadOpen && <div className="report-download-popover" role="menu" aria-label="Download options">
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('pdf')}>PDF</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('excel')}>Excel</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('csv')}>CSV</button>
-            </div>}
-          </div>
         </div>
       </div>
       <section className="shell-panel" aria-label={title}>
@@ -443,7 +422,7 @@ export default function TrialBalanceReportPage({ variant = 'standard' }: { varia
               {loading ? <tr><td colSpan={6}><LoadingState label="Loading trial balance" /></td></tr>
                 : forbidden ? <tr><td colSpan={6}><ForbiddenState /></td></tr>
                   : error ? <tr><td colSpan={6}><ErrorState message={error} onRetry={retry} /></td></tr>
-                    : visibleRows.length === 0 ? <tr><td colSpan={6} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No entries for this period.</td></tr>
+                    : visibleRows.length === 0 ? <tr><td colSpan={6}><div className="client-empty-state" role="status"><Inbox size={28} aria-hidden="true" /><strong>No Entries Found</strong><span>No entries match your current filter criteria.</span></div></td></tr>
                       : visibleRows.map((row) => <tr
                         key={row.key}
                         className={`report-hierarchy-row report-hierarchy-${row.kind}${row.line ? ' is-clickable' : ''}`}

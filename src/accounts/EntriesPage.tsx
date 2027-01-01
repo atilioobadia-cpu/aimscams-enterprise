@@ -1,18 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, TableColumnsSplit, RotateCcw, Download, Plus } from 'lucide-react';
-import { DatePicker } from '../ui/DatePicker';
-import { ActionButton } from '../ui/ActionButton';
-import { PopupSelect } from '../ui/PopupSelect';
-import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
-import { usePagedRows } from '../ui/Pagination';
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
-import { downloadCsv } from '../ui/download';
-import { getJournalLines, type JournalLineView } from '../api/transactions';
+import {
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Inbox,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  TableColumnsSplit,
+  TrendingUp,
+} from 'lucide-react';
 import { isApiError } from '../api/client';
+import { getJournalLines, type JournalLineView } from '../api/transactions';
+import { useAuth } from '../session/AuthProvider';
+import { ActionButton } from '../ui/ActionButton';
+import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
+import { DatePicker } from '../ui/DatePicker';
+import { downloadCsv, downloadExcel } from '../ui/download';
+import { downloadPdf } from '../ui/downloadPdf';
+import { usePagedRows } from '../ui/Pagination';
+import { PopupSelect } from '../ui/PopupSelect';
+import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMinorUnits } from './TransactionActionDialog';
 import TransactionDialog from './TransactionDialog';
-import { useAuth } from '../session/AuthProvider';
 import '../accounts/loan-applications.css';
+import './asset-forms.css';
 
 const ALL_COLUMNS = [
   'Date',
@@ -53,6 +66,13 @@ function entryTypeLabel(value: string) {
   const normalized = value.trim().toUpperCase();
   return KNOWN_ENTRY_TYPE_LABELS[normalized]
     ?? value.replace(/[_-]+/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function dateRangeSubtitle(startDate: string, endDate: string): string {
+  if (startDate && endDate) return `Entries from ${startDate} to ${endDate}`;
+  if (startDate) return `Entries from ${startDate}`;
+  if (endDate) return `Entries up to ${endDate}`;
+  return 'All accounting entries';
 }
 
 export default function EntriesPage() {
@@ -113,9 +133,11 @@ export default function EntriesPage() {
         row.ledgerCode,
         row.ledgerName,
         row.memo,
+        row.transactionNarration,
       ].some((value) => String(value ?? '').toLowerCase().includes(query));
     });
   }, [rows, entryTypeFilter, search]);
+
   const { pagination, visibleRows, page, pageSize } = usePagedRows(filteredRows, 'Entries');
   const visibleColumnList = ALL_COLUMNS.filter((column) => visibleColumns.has(column));
   const cellCount = visibleColumnList.length + 1;
@@ -135,83 +157,222 @@ export default function EntriesPage() {
     setEndDate('');
   }
 
-  function cellText(row: JournalLineView, column: EntryColumn): string {
+  function exportCellText(row: JournalLineView, column: EntryColumn): string {
+    if (column === 'Status') return 'Posted';
     const field = FIELD_BY_COLUMN[column];
-    if (!field) return '—';
+    if (!field) return '';
     const value = row[field];
-    if (value === null || value === undefined || value === '') return '—';
+    if (value === null || value === undefined || value === '') return '';
     if (column === 'Entry Type') return entryTypeLabel(String(value));
-    if (column === 'Debit (TZS)' || column === 'Credit (TZS)') return formatMinorUnits(Number(value));
+    if (column === 'Ledger Code') return `[${String(value)}]`;
+    if (column === 'Debit (TZS)' || column === 'Credit (TZS)') {
+      const numeric = Number(value);
+      return numeric > 0 ? formatMinorUnits(numeric) : '';
+    }
     return String(value);
   }
 
-  function displayValue(row: JournalLineView, column: EntryColumn) {
-    return cellText(row, column);
+  function exportRows() {
+    return filteredRows.map((row) => visibleColumnList.map((column) => exportCellText(row, column)));
   }
 
-  function downloadEntries() {
-    const rowsForExport = filteredRows.map((row) => visibleColumnList.map((column) => {
-      const value = cellText(row, column);
-      return value === '—' ? '' : value;
-    }));
-    downloadCsv('entries.csv', visibleColumnList, rowsForExport);
+  function renderCell(row: JournalLineView, column: EntryColumn, isContinuation: boolean) {
+    if (isContinuation && (column === 'Date' || column === 'Entry ID' || column === 'Details' || column === 'Entry Type' || column === 'Status')) {
+      return '';
+    }
+    if (column === 'Status') {
+      return <span className="loan-status-pill is-active">Posted</span>;
+    }
+    if (column === 'Ledger Code') {
+      return row.ledgerCode ? <span className="ledger-code-badge">[{row.ledgerCode}]</span> : '—';
+    }
+    if (column === 'Debit (TZS)' || column === 'Credit (TZS)') {
+      const numeric = Number(row[FIELD_BY_COLUMN[column] as 'debitMinorUnits' | 'creditMinorUnits']);
+      return numeric > 0 ? formatMinorUnits(numeric) : '—';
+    }
+    if (column === 'Entry Type') {
+      return row.transactionType ? entryTypeLabel(String(row.transactionType)) : '—';
+    }
+    if (column === 'Details') {
+      return row.memo || row.transactionNarration || '—';
+    }
+    const field = FIELD_BY_COLUMN[column];
+    if (!field) return '—';
+    const value = row[field];
+    return value === null || value === undefined || value === '' ? '—' : String(value);
   }
 
   return (
     <>
-      <div className="shell-heading">
-        <div><h1>Entries</h1></div>
-        <div className="panel-actions">
-          <ActionButton type="button" icon={<Plus />} onClick={() => setShowJournalDialog(true)} disabled={!canCreateJournal}>New journal entry</ActionButton>
-          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadEntries}>Download</ActionButton>
+      <div className="shell-heading loans-page-heading">
+        <div>
+          <h1>
+            <TrendingUp className="loans-title-icon" size={22} aria-hidden="true" />
+            Entries
+          </h1>
+          <p className="accounting-heading-sub">{dateRangeSubtitle(startDate, endDate)}</p>
+        </div>
+        <div className="accounts-heading-actions panel-actions">
+          <ActionButton
+            type="button"
+            icon={<Plus />}
+            className="accounts-outline-action"
+            onClick={() => setShowJournalDialog(true)}
+            disabled={!canCreateJournal}
+          >
+            New Journal Entry
+          </ActionButton>
+          <ActionButton
+            type="button"
+            icon={<FileText />}
+            className="accounts-outline-action"
+            disabled={filteredRows.length === 0}
+            onClick={() => downloadPdf('entries', visibleColumnList, exportRows())}
+          >
+            Download PDF
+          </ActionButton>
+          <ActionButton
+            type="button"
+            icon={<FileSpreadsheet />}
+            className="accounts-outline-action"
+            disabled={filteredRows.length === 0}
+            onClick={() => downloadExcel('entries.xls', visibleColumnList, exportRows())}
+          >
+            Download Excel
+          </ActionButton>
+          <ActionButton
+            type="button"
+            icon={<Download />}
+            className="accounts-outline-action"
+            disabled={filteredRows.length === 0}
+            onClick={() => downloadCsv('entries.csv', visibleColumnList, exportRows())}
+          >
+            Download CSV
+          </ActionButton>
         </div>
       </div>
+
       <section className="shell-panel" aria-label="Entries">
-        <div className="clients-filters accounts-list-filters accounts-compact-filters">
+        <div className="clients-filters accounts-list-filters accounting-list-filters accounts-compact-filters">
           <label className="clients-search accounts-search">
             <span className="accounts-filter-label">Search</span>
-            <span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name="search-entries" aria-label="Search entries" value={search} placeholder="Search entries" onChange={(event) => setSearch(event.target.value)} /></span>
+            <span className="clients-search-field">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                name="search-entries"
+                aria-label="Search entries"
+                value={search}
+                placeholder="Search entries"
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </span>
           </label>
-          <PopupSelect ariaLabel="Entry type filter" label="Entry type" value={entryTypeFilter} options={entryTypeOptions} onChange={setEntryTypeFilter} floatingMenu disabled={loading} />
-          <label className="accounts-filter-date" htmlFor="entries-start-date"><span>Start date</span>
+          <label className="accounts-filter-date" htmlFor="entries-start-date">
+            <span>Start date</span>
             <DatePicker id="entries-start-date" value={startDate} onChange={setStartDate} />
           </label>
-          <label className="accounts-filter-date" htmlFor="entries-end-date"><span>End date</span>
+          <label className="accounts-filter-date" htmlFor="entries-end-date">
+            <span>End date</span>
             <DatePicker id="entries-end-date" value={endDate} onChange={setEndDate} />
           </label>
+          <PopupSelect
+            ariaLabel="Entry type filter"
+            label="Entry Type"
+            value={entryTypeFilter}
+            options={entryTypeOptions}
+            onChange={setEntryTypeFilter}
+            floatingMenu
+            disabled={loading}
+          />
           <div className="accounts-filter-actions">
-          <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>Clear filters</ActionButton>
-          <button type="button" className="button-secondary accounts-columns-toggle" onClick={() => setShowColumnMenu((open) => !open)} aria-label="Show or hide columns" title="Columns" aria-expanded={showColumnMenu} aria-controls="entry-columns">
-            <TableColumnsSplit size={16} aria-hidden="true" />
-          </button>
+            <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clearFilters}>
+              Clear filters
+            </ActionButton>
+            <ActionButton
+              type="button"
+              icon={<RefreshCw />}
+              className="button-secondary"
+              onClick={() => setReloadToken((token) => token + 1)}
+            >
+              Refresh
+            </ActionButton>
+            <button
+              type="button"
+              className="button-secondary accounts-columns-toggle"
+              onClick={() => setShowColumnMenu((open) => !open)}
+              aria-label="Show or hide columns"
+              title="Columns"
+              aria-expanded={showColumnMenu}
+              aria-controls="entry-columns"
+            >
+              <TableColumnsSplit size={16} aria-hidden="true" />
+            </button>
           </div>
         </div>
         <ColumnVisibilityMenu open={showColumnMenu} id="entry-columns">
-          {ALL_COLUMNS.map((column) => <label key={column} className="clients-column-option"><input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />{column}</label>)}
+          {ALL_COLUMNS.map((column) => (
+            <label key={column} className="clients-column-option">
+              <input type="checkbox" checked={visibleColumns.has(column)} onChange={() => toggleColumn(column)} />
+              {column}
+            </label>
+          ))}
         </ColumnVisibilityMenu>
         <div className="loan-applications-table-wrap">
           <table className="loan-applications-table">
             <thead>
               <tr>
                 <th scope="col" className="ui-serial-number">S/N</th>
-                {visibleColumnList.map((column) => <th key={column} scope="col">{column}</th>)}
+                {visibleColumnList.map((column) => (
+                  <th
+                    key={column}
+                    scope="col"
+                    className={column === 'Debit (TZS)' || column === 'Credit (TZS)' ? 'loan-money-cell' : undefined}
+                  >
+                    {column}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {loading ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}><LoadingState label="Loading entries" /></td></tr>
-                : forbidden ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}><ForbiddenState message="You do not have access to entries." /></td></tr>
-                  : error ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}><ErrorState message={error} onRetry={() => setReloadToken((token) => token + 1)} /></td></tr>
-                    : rows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}><EmptyState title="No entries are available." /></td></tr>
-                      : filteredRows.length === 0 ? <tr><td colSpan={cellCount} style={{ textAlign: 'center', padding: 'var(--space-4)' }}><EmptyState title="No entries match these filters." /></td></tr>
-                        : visibleRows.map((row, index) => <tr key={row.id}>
-                          <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
-                          {visibleColumnList.map((column) => <td key={column}>{displayValue(row, column)}</td>)}
-                        </tr>)}
+              {loading ? (
+                <tr><td colSpan={cellCount}><LoadingState label="Loading entries" /></td></tr>
+              ) : forbidden ? (
+                <tr><td colSpan={cellCount}><ForbiddenState message="You do not have access to entries." /></td></tr>
+              ) : error ? (
+                <tr><td colSpan={cellCount}><ErrorState message={error} onRetry={() => setReloadToken((token) => token + 1)} /></td></tr>
+              ) : filteredRows.length === 0 ? (
+                <tr>
+                  <td colSpan={cellCount}>
+                    <div className="client-empty-state" role="status">
+                      <Inbox size={28} aria-hidden="true" />
+                      <span>{rows.length === 0 ? 'No data available' : 'No entries match these filters.'}</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : visibleRows.map((row, index) => {
+                const previous = index > 0 ? visibleRows[index - 1] : null;
+                const isContinuation = Boolean(previous?.entryNumber && previous.entryNumber === row.entryNumber);
+                return (
+                  <tr key={row.id} className={isContinuation ? 'entry-group-cont' : index > 0 ? 'entry-group-start' : undefined}>
+                    <td className="ui-serial-number">{isContinuation ? '' : (page - 1) * pageSize + index + 1}</td>
+                    {visibleColumnList.map((column) => (
+                      <td
+                        key={column}
+                        className={column === 'Debit (TZS)' || column === 'Credit (TZS)' ? 'loan-money-cell' : undefined}
+                      >
+                        {renderCell(row, column, isContinuation)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {pagination}
         </div>
       </section>
+
       {showJournalDialog && (
         <TransactionDialog
           type="Journal Entry"

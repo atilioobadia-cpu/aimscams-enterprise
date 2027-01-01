@@ -1420,3 +1420,401 @@
   width: 100%;
   min-width: 680px;
 }
+
+/* Wave 7 — Accounting Reports Hub & Shared Report Styling (Mafanikio blue palette). */
+
+.accounting-reports-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 2px 0 18px;
+}
+
+.accounting-report-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.accounting-report-card:hover {
+  border-color: var(--color-blue);
+  background: #f8fbff;
+  box-shadow: 0 4px 12px rgba(8, 123, 181, 0.08);
+  transform: translateY(-1px);
+}
+
+.accounting-report-card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.accounting-report-card-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.accounting-report-card-icon {
+  display: inline-flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: var(--color-blue-strong);
+}
+
+.accounting-report-card-title {
+  color: var(--color-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.accounting-report-info {
+  flex: 0 0 auto;
+  color: #64748b;
+}
+
+@media (max-width: 1180px) {
+  .accounting-reports-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .accounting-reports-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Shared Accounting Report Header Card */
+#root .shell-main .shell-heading:has(.report-panel-actions),
+#root .shell-main .report-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+#root .shell-main .shell-heading:has(.report-panel-actions) h1,
+#root .shell-main .report-page-header h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+#root .shell-main .report-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Outlined Mafanikio-Blue Export Buttons in Report Headers */
+#root .shell-main .report-panel-actions button.button-secondary,
+#root .shell-main .report-panel-actions button.accounts-outline-action {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--color-blue) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: var(--color-blue-strong) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  white-space: nowrap;
+}
+
+#root .shell-main .report-panel-actions button.button-secondary svg,
+#root .shell-main .report-panel-actions button.accounts-outline-action svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .report-panel-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main .report-panel-actions button.accounts-outline-action:hover:not(:disabled) {
+  border-color: var(--color-blue-strong) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .report-panel-actions button.button-secondary:disabled,
+#root .shell-main .report-panel-actions button.accounts-outline-action:disabled {
+  border-color: #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #94a3b8 !important;
+}
+
+#root .shell-main .report-panel-actions button.button-secondary:disabled svg,
+#root .shell-main .report-panel-actions button.accounts-outline-action:disabled svg {
+  color: #94a3b8 !important;
+}
+
+#root .shell-main .report-period-select .ui-popup-select-control {
+  height: 32px !important;
+  min-height: 32px !important;
+  border: 1px solid var(--color-blue) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: var(--color-blue-strong) !important;
+  font-weight: 500 !important;
+}
+
+/* Crisp White Outlined Toolbar & Row Buttons */
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.button-secondary,
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.accounts-columns-toggle,
+#root .shell-main .loan-applications-table tbody td button.button-secondary {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.button-secondary svg,
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.accounts-columns-toggle svg,
+#root .shell-main .loan-applications-table tbody td button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.button-secondary:hover:not(:disabled),
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.accounts-columns-toggle:hover:not(:disabled),
+#root .shell-main .loan-applications-table tbody td button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.button-secondary:hover:not(:disabled) svg,
+#root .shell-main :is(.report-filters, .report-page-panel .ui-filter-bar) button.accounts-columns-toggle:hover:not(:disabled) svg,
+#root .shell-main .loan-applications-table tbody td button.button-secondary:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .report-filters {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+/* Soft Rose Opening-Balance Alert Banner */
+#root .shell-main .report-alert {
+  margin: 12px 16px;
+  padding: 10px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Clean White Report Filter & Entry Modals */
+body .report-filter-dialog,
+body .report-entry-dialog {
+  border-radius: 12px !important;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+body .report-filter-dialog .ui-modal-header,
+body .report-entry-dialog .ui-modal-header {
+  min-height: 52px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+
+body .report-filter-dialog .ui-modal-header h2,
+body .report-entry-dialog .ui-modal-header h2 {
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+
+body .report-filter-dialog .ui-modal-header::after,
+body .report-entry-dialog .ui-modal-header::after {
+  display: none !important;
+  content: none !important;
+}
+
+body .report-filter-dialog .ui-modal-close,
+body .report-entry-dialog .ui-modal-close {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #64748b !important;
+}
+
+body .report-filter-dialog .ui-modal-close:hover,
+body .report-entry-dialog .ui-modal-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+body .report-filter-dialog .ui-modal-footer,
+body .report-entry-dialog .ui-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+
+body .report-filter-dialog .ui-modal-footer button.button-secondary,
+body .report-entry-dialog .ui-modal-footer button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+body .report-filter-dialog .ui-modal-footer button.button-secondary svg,
+body .report-entry-dialog .ui-modal-footer button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+body .report-filter-dialog .ui-modal-footer button.button-secondary:hover:not(:disabled),
+body .report-entry-dialog .ui-modal-footer button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
+}
+
+body .report-filter-dialog .ui-modal-footer button.button-primary,
+body .report-entry-dialog .ui-modal-footer button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+
+body .report-filter-dialog .ui-modal-footer button.button-primary:hover:not(:disabled),
+body .report-entry-dialog .ui-modal-footer button.button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+/* Centered Inbox Empty State inside Report Tables */
+#root .shell-main .loan-applications-table tbody td .client-empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 48px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state strong {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state svg {
+  color: #94a3b8 !important;
+}
+
+@media (max-width: 768px) {
+  #root .shell-main .shell-heading:has(.report-panel-actions) .report-panel-actions,
+  #root .shell-main .report-page-header .report-panel-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+}
+
+/* Override global solid-blue button styling for inline report chevrons & links */
+#root .shell-main button.report-expand-button {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main button.report-expand-button svg {
+  color: var(--color-blue-strong) !important;
+  stroke: currentColor;
+}
+
+#root .shell-main button.report-expand-button:hover,
+#root .shell-main button.report-expand-button:focus-visible {
+  border-color: var(--color-border) !important;
+  background: #eff6ff !important;
+}
+
+#root .shell-main button.report-entry-link {
+  display: inline !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--color-blue-strong) !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+}
+
+#root .shell-main button.report-entry-link:hover,
+#root .shell-main button.report-entry-link:focus-visible {
+  background: transparent !important;
+  color: var(--color-blue) !important;
+  text-decoration: underline !important;
+}
+
+#root .shell-main .report-filters label.report-books-toggle {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+}

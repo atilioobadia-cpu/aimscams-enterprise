@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarRange, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarRange, Download, FileSpreadsheet, FileText, RotateCcw, SlidersHorizontal, TrendingUp } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { downloadCsv } from '../ui/download';
+import { downloadCsv, downloadExcel } from '../ui/download';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -87,8 +87,7 @@ export default function IncomeStatementPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [downloadOpen, setDownloadOpen] = useState(false);
-  const downloadRef = useRef<HTMLDivElement>(null);
+
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftCondition, setDraftCondition] = useState<Condition>('on');
   const [draftDate, setDraftDate] = useState(TODAY);
@@ -117,22 +116,6 @@ export default function IncomeStatementPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [applied]);
-
-  useEffect(() => {
-    if (!downloadOpen) return;
-    function onPointer(event: MouseEvent) {
-      if (!downloadRef.current?.contains(event.target as Node)) setDownloadOpen(false);
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setDownloadOpen(false);
-    }
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [downloadOpen]);
 
   function changePeriod(value: string) {
     const asAt = value === 'last-year' ? `${CURRENT_YEAR - 1}-12-31` : TODAY;
@@ -177,13 +160,16 @@ export default function IncomeStatementPage() {
     rows.push(['Surplus/Loss before Tax', '-', summaryAmount(statement.surplusBeforeTaxCurrentMinorUnits), summaryAmount(statement.surplusBeforeTaxPriorMinorUnits)]);
     rows.push(['Tax (30%)', '-', money(statement.taxCurrentMinorUnits), money(statement.taxPriorMinorUnits)]);
     rows.push(['Net Surplus/Loss for the year', '-', summaryAmount(statement.netSurplusCurrentMinorUnits), summaryAmount(statement.netSurplusPriorMinorUnits)]);
-    if (as !== 'pdf') {
+    if (as === 'excel') {
+      downloadExcel('income-statement.xls', headers, rows);
+      return;
+    }
+    if (as === 'csv') {
       downloadCsv('income-statement.csv', headers, rows);
-      setDownloadOpen(false);
       return;
     }
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
-    if (!popup) { setDownloadOpen(false); return; }
+    if (!popup) return;
     const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     popup.document.write(`<!doctype html><html><head><title>Income Statement</title><style>
       ${standalonePrintTypography} body{padding:24px;color:#111} h1{font-size:20px;margin:0 0 8px} p{margin:0 0 16px;color:#444}
@@ -196,7 +182,6 @@ export default function IncomeStatementPage() {
     popup.document.close();
     popup.focus();
     popup.print();
-    setDownloadOpen(false);
   }
 
   const headerDate = statement ? longDate(statement.asAtDate) : '';
@@ -204,21 +189,16 @@ export default function IncomeStatementPage() {
 
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1>Income Statement</h1>
+          <h1><TrendingUp className="loans-title-icon" size={22} aria-hidden="true" />Income Statement</h1>
           <p className="report-period-label">{statement ? `THE STATEMENT OF COMPREHENSIVE INCOME AS AT ${longDate(statement.asAtDate)}` : 'Income Statement'}</p>
         </div>
         <div className="panel-actions report-panel-actions">
+          <ActionButton type="button" icon={<FileText />} className="accounts-outline-action" onClick={() => downloadReport('pdf')} disabled={loading || forbidden || !statement}>Download PDF</ActionButton>
+          <ActionButton type="button" icon={<FileSpreadsheet />} className="accounts-outline-action" onClick={() => downloadReport('excel')} disabled={loading || forbidden || !statement}>Download Excel</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="accounts-outline-action" onClick={() => downloadReport('csv')} disabled={loading || forbidden || !statement}>Download CSV</ActionButton>
           <PopupSelect ariaLabel="Period" value={period} options={periodOptions} onChange={changePeriod} className="report-period-select" />
-          <div className="report-download-menu" ref={downloadRef}>
-            <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => setDownloadOpen((v) => !v)} disabled={loading || forbidden || !statement} aria-haspopup="menu" aria-expanded={downloadOpen}>Download</ActionButton>
-            {downloadOpen && <div className="report-download-popover" role="menu" aria-label="Download options">
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('pdf')}>PDF</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('excel')}>Excel</button>
-              <button type="button" role="menuitem" className="report-download-option" onClick={() => downloadReport('csv')}>CSV</button>
-            </div>}
-          </div>
         </div>
       </div>
       <section className="shell-panel" aria-label="Income Statement">

@@ -124,6 +124,11 @@ const childRoutes: readonly { pattern: string; route: AppRoute; navPath?: string
     route: { path: '/account/loan-application/edit/:id', label: 'Edit application', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.edit' },
   },
   {
+    pattern: '/transaction/online-payment-reconciliation',
+    navPath: '/transaction/online-transaction',
+    route: { path: '/transaction/online-payment-reconciliation', label: 'Online transaction reconciliation', module: 'Transactions', phase: 5, status: 'ready', permission: 'transactions.view' },
+  },
+  {
     pattern: '/settings/products/loan/new',
     navPath: '/settings/products',
     route: { path: '/settings/products/loan/new', label: 'New loan product', module: 'Settings', phase: 1, status: 'interactive', permission: 'settings.product.create' },

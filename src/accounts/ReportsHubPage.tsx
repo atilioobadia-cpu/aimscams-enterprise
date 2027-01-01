@@ -1,6 +1,27 @@
-import { ArrowLeftRight, ArrowRight, Banknote, BarChart3, BookOpen, Building2, CalendarRange, ChartNoAxesCombined, CircleCheck, ClipboardList, FileText, FolderTree, Landmark, Library, Percent, PieChart, Scale, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Banknote,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CalendarRange,
+  ChartNoAxesCombined,
+  CircleCheck,
+  ClipboardList,
+  FileText,
+  FolderTree,
+  Info,
+  Landmark,
+  Library,
+  Percent,
+  PieChart,
+  Scale,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import '../accounts/loan-applications.css';
-import '../accounts/teller.css';
+import './reports.css';
 
 const reportIcons: Record<string, LucideIcon> = {
   'Trial Balance Report': BarChart3,
@@ -12,12 +33,12 @@ const reportIcons: Record<string, LucideIcon> = {
   'Notes of Account': FileText,
   'Group Ledger Statement': FolderTree,
   'Cash Flow Statement': Wallet,
-  'Assets': Building2,
+  Assets: Building2,
   'Cash Book': Banknote,
   'Journal Book': ClipboardList,
   "Owner's-Equity": PieChart,
   'General Ledger Book': Library,
-  'Reconciliation': Scale,
+  Reconciliation: Scale,
   'Inter-Branch Reconciliation': ArrowLeftRight,
   'Teller Reconciliation': CircleCheck,
   'Corporate Tax Statement': Percent,
@@ -47,25 +68,38 @@ const reports = [
 export default function ReportsHubPage() {
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1>Accounting reports</h1>
+          <h1>
+            <BarChart3 className="loans-title-icon" size={22} aria-hidden="true" />
+            Accounting Reports
+          </h1>
         </div>
       </div>
-      <section className="shell-panel" aria-label="Accounting reports">
-        <nav className="report-category-list" aria-label="Accounting reports">
-          {reports.map((r) => {
-            const Icon = reportIcons[r.title] || FileText;
-            return (
-              <a key={r.title} href={r.route} className="report-category-link" aria-label={`${r.title}. ${r.desc}`}>
-                <span className="report-category-icon"><Icon size={16} aria-hidden="true" /></span>
-                <span className="report-category-copy"><strong>{r.title}</strong><small>{r.desc}</small></span>
-                <ArrowRight className="report-category-arrow" size={18} aria-hidden="true" />
-              </a>
-            );
-          })}
-        </nav>
-      </section>
+      <nav className="accounting-reports-grid" aria-label="Accounting reports">
+        {reports.map((report) => {
+          const Icon = reportIcons[report.title] || FileText;
+          return (
+            <a
+              key={report.title}
+              href={report.route}
+              className="accounting-report-card"
+              aria-label={`${report.title}. ${report.desc}`}
+              title={report.desc}
+            >
+              <span className="accounting-report-card-main">
+                <span className="accounting-report-card-icon" aria-hidden="true">
+                  <Icon size={17} />
+                </span>
+                <strong className="accounting-report-card-title">{report.title}</strong>
+              </span>
+              <span className="accounting-report-info" aria-hidden="true">
+                <Info size={16} />
+              </span>
+            </a>
+          );
+        })}
+      </nav>
     </>
   );
 }
