@@ -9,6 +9,7 @@ import { OperationProgressFallback } from './ui/OperationProgressLayer';
 import { StartupLanding } from './ui/StartupLanding';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 import { NotifyProvider } from './ui/notify';
+import { CookieConsent } from './ui/CookieConsent';
 
 const ClientsPreview = lazy(() => import('./ClientsPreview'));
 const DashboardPreview = lazy(() => import('./DashboardPreview'));
@@ -506,6 +507,7 @@ export default function App() {
     <RouterProvider>
       <AuthProvider>
         <AppRoutes />
+        <CookieConsent />
       </AuthProvider>
     </RouterProvider>
   );

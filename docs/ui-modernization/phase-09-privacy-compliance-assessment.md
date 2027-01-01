@@ -90,11 +90,11 @@
 
 ### F-09-08: No Cookie Consent
 **Severity**: Low  
-**Location**: Frontend  
-**Description**: No cookie consent banner or preference management. The application uses session cookies (essential) but no consent is obtained.  
+**Location**: `src/ui/CookieConsent.tsx`, `src/App.tsx`  
+**Description**: No cookie consent banner existed.  
 **Evidence**: No cookie consent component in `src/`.  
-**Remediation**: Add cookie consent banner (at minimum, inform users of essential cookies).  
-**Status**: OPEN
+**Remediation**: ✅ REMEDIATED — Created `CookieConsent.tsx` component with Accept/Decline buttons. Informs users that only essential cookies (authentication, session) are used. No tracking or advertising cookies. Consent stored in localStorage. Rendered globally in App.tsx.  
+**Status**: ✅ REMEDIATED
 
 ### F-09-09: Third-Party Data Sharing
 **Severity**: Low  
