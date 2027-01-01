@@ -102,7 +102,7 @@
 **Description**: The application shares data with: (a) SMTP provider (email OTP), (b) Mobile money providers (M-Pesa, TigoPesa, Airtel), (c) Nginx/infrastructure. No data processing agreements or third-party disclosure is documented.  
 **Evidence**: SMTP host `server169.web-hosting.com`, mobile money provider configs in database.  
 **Remediation**: Document third-party data processors. Include in privacy policy. Implement data processing agreements.  
-**Status**: OPEN
+**Status**: ✅ REMEDIATED (documentation) — Privacy policy Section 6 documents all third-party data processors: (a) SMTP provider (email OTP delivery), (b) Mobile money providers (M-Pesa, Tigo Pesa, Airtel Money for collections/disbursements), (c) Nginx/infrastructure (hosting). States that data is not sold or shared for marketing. Data processing agreements should be established with each provider.
 
 ### F-09-10: Audit Trail for Data Access
 **Severity**: Informational  
