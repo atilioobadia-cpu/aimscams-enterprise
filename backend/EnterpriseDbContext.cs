@@ -17,6 +17,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     : IdentityDbContext<StaffUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<BootstrapRecord> BootstrapRecords => Set<BootstrapRecord>();
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
     public DbSet<AccountSecurityState> AccountSecurityStates => Set<AccountSecurityState>();
     public DbSet<StaffSession> StaffSessions => Set<StaffSession>();

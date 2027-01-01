@@ -147,6 +147,7 @@ builder.Services.AddScoped<AuthenticationSessionService>();
 builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<UserManagementService>();
+builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<UserInvitationService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<NumberSequenceService>();
@@ -718,6 +719,41 @@ app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerifica
     await sessions.IssueAsync(user, mfaAssured: true, cancellationToken);
     return Results.Ok(new { userId = user.Id, purpose = result.Purpose });
 }).AllowAnonymous().RequireRateLimiting("auth");
+
+// Consent management endpoints
+app.MapGet("/api/consent", async (HttpContext context, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        return Results.Forbid();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var records = await consents.GetConsentsAsync(userId, cancellationToken);
+    return Results.Ok(records);
+}).RequireAuthorization();
+
+app.MapPost("/api/consent/grant", async (HttpContext context, ConsentGrantRequest request, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        return Results.Forbid();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var record = await consents.GrantAsync(userId, user.InstitutionId, request.ConsentType, request.Version ?? "1.0",
+        context.Connection.RemoteIpAddress?.ToString(), context.Request.Headers.UserAgent.ToString(), cancellationToken);
+    return Results.Ok(record);
+}).RequireAuthorization();
+
+app.MapPost("/api/consent/revoke", async (HttpContext context, ConsentRevokeRequest request, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        return Results.Forbid();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var revoked = await consents.RevokeAsync(userId, request.ConsentId, cancellationToken);
+    return revoked ? Results.Ok(new { revoked = true }) : Results.BadRequest(new { message = "Consent not found or already revoked." });
+}).RequireAuthorization();
 
 app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, CancellationToken cancellationToken) =>
 {
@@ -6784,6 +6820,15 @@ public sealed record VerifyOtpRequest(
     [property: System.ComponentModel.DataAnnotations.StringLength(6, MinimumLength = 6)]
     string Code);
 public sealed record UnlockSessionRequest(string Password);
+public sealed record ConsentGrantRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(64)]
+    string ConsentType,
+    [property: System.ComponentModel.DataAnnotations.StringLength(16)]
+    string? Version);
+public sealed record ConsentRevokeRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    Guid ConsentId);
 public sealed record ReauthStartRequest(string Password);
 public sealed record ResendOtpRequest(Guid ChallengeId);
 public sealed record PasswordResetStartRequest(

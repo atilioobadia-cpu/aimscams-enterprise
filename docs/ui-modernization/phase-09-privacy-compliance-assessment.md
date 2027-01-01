@@ -50,15 +50,11 @@
 
 ### F-09-03: No Consent Management
 **Severity**: Medium  
-**Location**: Application-wide  
-**Description**: No consent management system exists. The only "consent" reference is for auto-debit mandates (borrower consent reference). There is no mechanism for:
-- Cookie consent
-- Data processing consent
-- Marketing consent
-- Third-party data sharing consent  
-**Evidence**: `Select-String -Pattern "consent" -CaseSensitive:$false` returned only auto-debit related matches.  
-**Remediation**: Implement consent tracking for data processing activities. Store consent records with timestamp and version.  
-**Status**: OPEN
+**Location**: `backend/Access/ConsentRecord.cs`, `backend/Access/ConsentService.cs`, `backend/Program.cs`  
+**Description**: No consent management system existed.  
+**Evidence**: No consent-related entities or endpoints existed.  
+**Remediation**: ✅ REMEDIATED — Created `ConsentRecord` entity (UserId, InstitutionId, ConsentType, Granted, ConsentVersion, GrantedAt, RevokedAt, IpAddress, UserAgent). Created `ConsentService` with GrantAsync, RevokeAsync, GetConsentsAsync, HasConsentAsync. Added 3 API endpoints: GET /api/consent, POST /api/consent/grant, POST /api/consent/revoke. Added migration `AddConsentRecords`.  
+**Status**: ✅ REMEDIATED
 
 ### F-09-04: No Data Retention Policy
 **Severity**: Medium  
