@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { DialogShell } from '../ui/DialogShell';
+import { notify } from '../ui/notify';
 import { formatDateTime as formatSharedDateTime } from '../ui/format';
 import { DetailSections } from '../ui/DetailSections';
 import { ErrorState, LoadingState } from '../ui/States';
@@ -201,8 +202,12 @@ export function TransactionActionDialog({ kind, transaction, onClose, onComplete
           ? await rejectTransaction(transaction.id, trimmed)
           : await reverseTransaction(transaction.id, trimmed, newIdempotencyKey('reversal'));
       onComplete(updated);
+      const label = kind === 'approve' ? 'Transaction approved' : kind === 'reject' ? 'Transaction rejected' : 'Transaction reversed';
+      notify.success({ title: label, message: `Reference ${updated.number || transaction.number} updated.` });
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : 'The action could not be completed.');
+      const msg = cause instanceof Error ? cause.message : 'The action could not be completed.';
+      setError(msg);
+      notify.error({ title: 'Action failed', message: msg });
     } finally {
       setSaving(false);
     }

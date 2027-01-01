@@ -17,6 +17,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv, downloadExcel } from '../ui/download';
 import { downloadPdf } from '../ui/downloadPdf';
+import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -225,7 +226,7 @@ export default function LedgerEntriesPage() {
             icon={<FileText />}
             className="accounts-outline-action"
             disabled={filteredRows.length === 0}
-            onClick={() => downloadPdf('ledger-entries', visibleColumnList, exportRows())}
+            onClick={() => { downloadPdf('ledger-entries', visibleColumnList, exportRows()); notify.success({ title: 'Report downloaded', message: 'Ledger entries exported as PDF.' }); }}
           >
             Download PDF
           </ActionButton>
@@ -234,7 +235,7 @@ export default function LedgerEntriesPage() {
             icon={<FileSpreadsheet />}
             className="accounts-outline-action"
             disabled={filteredRows.length === 0}
-            onClick={() => downloadExcel('ledger-entries.xls', visibleColumnList, exportRows())}
+            onClick={() => { downloadExcel('ledger-entries.xls', visibleColumnList, exportRows()); notify.success({ title: 'Report downloaded', message: 'Ledger entries exported as Excel.' }); }}
           >
             Download Excel
           </ActionButton>
@@ -243,7 +244,7 @@ export default function LedgerEntriesPage() {
             icon={<Download />}
             className="accounts-outline-action"
             disabled={filteredRows.length === 0}
-            onClick={() => downloadCsv('ledger-entries.csv', visibleColumnList, exportRows())}
+            onClick={() => { downloadCsv('ledger-entries.csv', visibleColumnList, exportRows()); notify.success({ title: 'Report downloaded', message: 'Ledger entries exported as CSV.' }); }}
           >
             Download CSV
           </ActionButton>

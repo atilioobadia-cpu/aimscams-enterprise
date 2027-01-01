@@ -5,6 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv, downloadExcel } from '../ui/download';
 import { downloadPdf } from '../ui/downloadPdf';
+import { notify } from '../ui/notify';
 import { formatDate, formatMoney } from '../ui/format';
 
 import { DialogShell } from '../ui/DialogShell';
@@ -160,6 +161,7 @@ export default function FinancialPositionPage() {
     if (format === 'pdf') downloadPdf(baseName, headers, rows);
     else if (format === 'excel') downloadExcel(`${baseName}.xls`, headers, rows);
     else downloadCsv(`${baseName}.csv`, headers, rows);
+    notify.success({ title: 'Report downloaded', message: `Financial Position exported as ${format.toUpperCase()}.` });
   }
 
   const headerDate = statement ? longDate(statement.asAtDate) : '';

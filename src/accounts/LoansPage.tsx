@@ -10,6 +10,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { RecordViewer } from '../ui/record-viewer/RecordViewer';
 import type { ViewerItem } from '../ui/record-viewer/types';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { formatEnum } from '../ui/enumLabels';
 import { formatDate as formatSharedDate } from '../ui/format';
 import { useAuth } from '../session/AuthProvider';
@@ -192,6 +193,7 @@ export default function LoansPage() {
       exportColumns,
       filteredLoans.map((loan) => exportColumns.map((column) => loanCellValue(loan, column))),
     );
+    notify.success({ title: 'Report downloaded', message: 'Loans register exported as CSV.' });
   }
 
   function printLoans() {

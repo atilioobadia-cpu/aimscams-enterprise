@@ -5,6 +5,7 @@ import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
 import { formatMoney } from '../ui/format';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
 import './ReconciliationReportPage.css';
@@ -92,6 +93,7 @@ export default function TellerReconciliationPage() {
         String(teller.transactionCount ?? 0),
       ]),
     );
+    notify.success({ title: 'Report downloaded', message: 'Teller reconciliation exported as CSV.' });
   }
 
   return (
