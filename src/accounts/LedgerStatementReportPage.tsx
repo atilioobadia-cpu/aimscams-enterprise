@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Eye, Play, RotateCcw } from 'lucide-react';
+import { BookOpen, Download, Eye, FileSpreadsheet, FileText, Inbox, Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { getJournalLines, getLedgerStatement, type JournalLineView, type LedgerStatementView } from '../api/transactions';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { downloadCsv } from '../ui/download';
+import { downloadCsv, downloadExcel } from '../ui/download';
+import { downloadPdf } from '../ui/downloadPdf';
 import { notify } from '../ui/notify';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -255,19 +256,22 @@ export default function LedgerStatementReportPage({ mode = 'ledger' }: LedgerSta
     setEntryError('');
   }
 
-  function downloadReport() {
+  function exportLedger(format: 'pdf' | 'excel' | 'csv') {
+    const headers = ['Date', 'Number', 'Ledger', 'Type', 'Debit', 'Credit', 'Balance'];
+    const rows = entries.map((entry) => [
+      formatPostingDate(entry.postingDate),
+      entry.entryNumber,
+      entry.ledgerLabel,
+      entry.transactionType.replaceAll('_', ' '),
+      amountText(entry.debitMinorUnits),
+      amountText(entry.creditMinorUnits),
+      balanceText(entry.balanceMinorUnits),
+    ]);
     try {
-      downloadCsv('ledger-statement.csv', ['Date', 'Number', 'Ledger', 'Type', 'Debit', 'Credit', 'Balance'],
-        entries.map((entry) => [
-          formatPostingDate(entry.postingDate),
-          entry.entryNumber,
-          entry.ledgerLabel,
-          entry.transactionType.replaceAll('_', ' '),
-          amountText(entry.debitMinorUnits),
-          amountText(entry.creditMinorUnits),
-          balanceText(entry.balanceMinorUnits),
-        ]));
-      notify.success({ title: 'Ledger statement downloaded', message: 'The filtered statement was exported as CSV.' });
+      if (format === 'pdf') downloadPdf('ledger-statement', headers, rows);
+      else if (format === 'excel') downloadExcel('ledger-statement.xls', headers, rows);
+      else downloadCsv('ledger-statement.csv', headers, rows);
+      notify.success({ title: 'Ledger statement downloaded', message: `The filtered statement was exported as ${format.toUpperCase()}.` });
     } catch (cause) {
       notify.error({ title: 'Ledger export failed', message: cause instanceof Error ? cause.message : 'The ledger statement could not be exported.' });
     }
@@ -275,10 +279,12 @@ export default function LedgerStatementReportPage({ mode = 'ledger' }: LedgerSta
 
   return (
     <>
-      <div className="shell-heading report-actions-heading ledger-statement-page-header">
-        <div className="ledger-statement-page-heading"><h1>{pageTitle}</h1></div>
+      <div className="shell-heading loans-page-heading report-actions-heading ledger-statement-page-header">
+        <div className="ledger-statement-page-heading"><h1><BookOpen className="loans-title-icon" size={22} aria-hidden="true" />{pageTitle}</h1></div>
         <div className="panel-actions report-panel-actions">
-          <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={downloadReport} disabled={loading || forbidden || entries.length === 0}>Download</ActionButton>
+          <ActionButton type="button" icon={<FileText />} className="accounts-outline-action" onClick={() => exportLedger('pdf')} disabled={loading || forbidden || entries.length === 0}>Download PDF</ActionButton>
+          <ActionButton type="button" icon={<FileSpreadsheet />} className="accounts-outline-action" onClick={() => exportLedger('excel')} disabled={loading || forbidden || entries.length === 0}>Download Excel</ActionButton>
+          <ActionButton type="button" icon={<Download />} className="accounts-outline-action" onClick={() => exportLedger('csv')} disabled={loading || forbidden || entries.length === 0}>Download CSV</ActionButton>
         </div>
       </div>
       <section className="shell-panel" aria-label={pageTitle}>
@@ -329,7 +335,7 @@ export default function LedgerStatementReportPage({ mode = 'ledger' }: LedgerSta
               {loading ? <tr><td colSpan={8}><LoadingState label="Loading ledger statement" /></td></tr>
                 : forbidden ? <tr><td colSpan={8}><ForbiddenState /></td></tr>
                   : error ? <tr><td colSpan={8}><ErrorState message={error} onRetry={retry} /></td></tr>
-                    : visibleRows.length === 0 ? <tr><td colSpan={8} style={{ textAlign: 'center', padding: 'var(--space-4)' }}>No entries for this period.</td></tr>
+                    : visibleRows.length === 0 ? <tr><td colSpan={8}><div className="client-empty-state" role="status"><Inbox size={28} aria-hidden="true" /><strong>No Entries Found</strong><span>No entries match your current filter criteria.</span></div></td></tr>
                       : visibleRows.map((entry) => <tr key={entry.key}>
                         <td>{formatPostingDate(entry.postingDate)}</td>
                         <td className="report-entry-number-column"><button type="button" className="report-entry-link" onClick={() => void openEntry(entry)}>{entry.entryNumber}</button></td>
