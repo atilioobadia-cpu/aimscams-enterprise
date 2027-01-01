@@ -90,11 +90,11 @@
 
 ### F-03-03: Rate Limiting Coverage Gaps
 **Severity**: Medium  
-**Location**: `backend/Security/DistributedRateLimitMiddleware.cs`, lines 12-16  
-**Description**: The distributed rate limiter only covers 3 path prefixes: `/api/auth`, `/api/accounting/interest-accrual/run`, `/api/transactions`. All other endpoints (loans, savings, clients, reports, settings, accounting) have no distributed rate limiting. While the in-process ASP.NET rate limiter covers `/api/auth` and `/api/transactions` (via "financial" policy), most API endpoints have no rate limiting at all.  
-**Evidence**: `Policies` array has only 3 entries. `ExcludedPrefixes` excludes `/health` and `/api/antiforgery`.  
-**Remediation**: Add rate limiting policies for all API endpoints. At minimum, add a default policy for `/api/` with a reasonable limit (e.g., 300/min).  
-**Status**: OPEN
+**Location**: `backend/Security/DistributedRateLimitMiddleware.cs`  
+**Description**: The distributed rate limiter only covered 3 path prefixes: `/api/auth`, `/api/accounting/interest-accrual/run`, `/api/transactions`. All other endpoints had no distributed rate limiting.  
+**Evidence**: Original `Policies` array had only 3 entries.  
+**Remediation**: ✅ REMEDIATED — Added 7 new rate limiting policies covering all API endpoints: loans (120/min), savings (120/min), clients (300/min), settings (120/min), accounting (300/min), reports (300/min), and a catch-all `/api` (300/min). Policies are ordered from most specific to least specific.  
+**Status**: ✅ REMEDIATED
 
 ### F-03-04: No CORS Configuration
 **Severity**: Low  
