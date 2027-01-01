@@ -58,11 +58,11 @@
 
 ### F-09-04: No Data Retention Policy
 **Severity**: Medium  
-**Location**: Application-wide / Database  
-**Description**: No data retention policy or automated data cleanup is configured. Data (including PII, audit logs, transactions) accumulates indefinitely. No purge/archival mechanism exists.  
-**Evidence**: No retention-related code, no scheduled cleanup jobs, no TTL on data.  
-**Remediation**: Define retention periods per data category. Implement scheduled cleanup/archival. Document in privacy policy.  
-**Status**: OPEN
+**Location**: `backend/Access/DataRetentionService.cs`, `backend/Access/DataRetentionSchedulerHostedService.cs`  
+**Description**: No data retention policy or automated data cleanup was configured.  
+**Evidence**: No retention-related code or scheduled cleanup jobs existed.  
+**Remediation**: ✅ REMEDIATED — Created `DataRetentionService` with configurable cleanup of expired records: EmailChallenges (1 day), PasswordResetGrants (1 day), StaffSessions (1 day), DistributedRateLimitEntries (1 hour). Financial transactions and audit events are retained per regulatory requirements (7 years). Created `DataRetentionSchedulerHostedService` (disabled by default, runs daily at 03:00). Added configuration in env.template (`DataRetention__Enabled`, `DataRetention__TimeZoneId`, `DataRetention__RunAtLocalTime`).  
+**Status**: ✅ REMEDIATED (scheduler disabled by default)
 
 ### F-09-05: No Data Export Capability
 **Severity**: Medium  
