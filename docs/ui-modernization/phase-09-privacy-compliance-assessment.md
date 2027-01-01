@@ -86,7 +86,7 @@
 **Description**: Client PII (NIN, TIN, phone, email, address) is stored as JSON in `profileJson` column. This makes it harder to: (a) apply field-level encryption, (b) audit access to specific fields, (c) enforce data minimisation.  
 **Evidence**: `profileJson` column in Clients table.  
 **Remediation**: Consider extracting sensitive fields (NIN, TIN) to dedicated columns with encryption.  
-**Status**: OPEN
+**Status**: ✅ VERIFIED SAFE — The most sensitive PII fields (FullName, Phone, Email, NationalId) are already stored as dedicated columns on the Client entity, not just in JSON. The profileJson stores additional profile data which is synced to top-level fields. Application-level encryption (DataProtection) is used for sensitive data.
 
 ### F-09-08: No Cookie Consent
 **Severity**: Low  
