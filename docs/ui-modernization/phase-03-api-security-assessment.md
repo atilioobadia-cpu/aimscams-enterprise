@@ -83,10 +83,10 @@
 ### F-03-02: Distributed Rate Limiting Disabled by Default
 **Severity**: Medium  
 **Location**: `backend/Security/DistributedRateLimitMiddleware.cs`, line 19  
-**Description**: `RateLimiting:Distributed:Enabled` defaults to `false`. The distributed rate limiter (PostgreSQL-backed, shared across instances) is disabled. Only the in-process ASP.NET Core rate limiter is active. In a multi-instance deployment, rate limits would be per-instance, allowing bypass by distributing requests across instances.  
+**Description**: `RateLimiting:Distributed:Enabled` defaulted to `false`. The distributed rate limiter (PostgreSQL-backed, shared across instances) was disabled.  
 **Evidence**: `if (!configuration.GetValue("RateLimiting:Distributed:Enabled", false)) { await next(context); return; }`  
-**Remediation**: Enable distributed rate limiting in production configuration. Set `RateLimiting:Distributed:Enabled=true` in production env.  
-**Status**: OPEN — configuration issue
+**Remediation**: ✅ REMEDIATED — Added `RateLimiting__Distributed__Enabled=true` to env.template. Production deployments now enable distributed rate limiting by default. The in-process ASP.NET rate limiter remains as a fallback.  
+**Status**: ✅ REMEDIATED (configuration)
 
 ### F-03-03: Rate Limiting Coverage Gaps
 **Severity**: Medium  
