@@ -19,6 +19,11 @@ public sealed class AdminIpBindingMiddleware(
         var allowList = configuration.GetSection("Security:AdminIpAllowList").Get<string[]>() ?? [];
         if (allowList.Length == 0)
         {
+            if (!context.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
+            {
+                logger.LogWarning("AdminIpBindingMiddleware: Security:AdminIpAllowList is empty in production. " +
+                    "Admin endpoints are accessible from any IP. Configure Security:AdminIpAllowList for defense-in-depth.");
+            }
             await next(context);
             return;
         }

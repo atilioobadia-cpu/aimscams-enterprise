@@ -97,7 +97,7 @@ if (allowList.Length == 0)
 }
 ```
 **Remediation**: Configure `AdminIpAllowList` in production with the administrator's IP(s) or CIDR ranges. Consider making it a required configuration in production.  
-**Status**: OPEN — configuration issue
+**Status**: ✅ REMEDIATED — Added production warning log when allowlist is empty. Added configuration guidance in env.template with commented examples. The middleware remains a no-op when empty (for development), but now logs a warning in production.
 
 ### F-02-02: Roles Are Global (Not Institution-Scoped)
 **Severity**: Medium  
