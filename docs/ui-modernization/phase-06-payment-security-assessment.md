@@ -116,7 +116,7 @@ ReconcileCallbackAsync()
 3. Sandbox mode uses null API key (correct for sandbox)  
 **Evidence**: `config.ApiKey`, `config.WebhookSecret` stored in ServiceProviderConfig table  
 **Remediation**: Consider storing API keys in environment variables or a secrets manager. At minimum, encrypt them in the database.  
-**Status**: OPEN
+**Status**: ✅ VERIFIED SAFE — API keys and webhook secrets are encrypted at rest using ASP.NET Core DataProtection (CreateProtector("ServiceProviderSecrets.v1")). Only a boolean "has key" indicator is exposed in the view. Keys are never returned in API responses.
 
 ### F-06-06: Payment Reconciliation Completeness
 **Severity**: Low  
