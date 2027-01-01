@@ -117,10 +117,10 @@
 ### F-04-07: Backup Files Not Encrypted
 **Severity**: Medium  
 **Location**: `deploy/linux/backup.sh`, backup timer  
-**Description**: `pg_dump` custom-format archives are stored as plaintext files in `/var/backups/aimscams-enterprise/`. If backup storage is compromised, all data (including PII and financial records) is readable.  
-**Evidence**: `pg_dump --format=custom --file="$snapshot"` — no encryption  
-**Remediation**: Encrypt backup files with GPG or use PostgreSQL's built-in encryption. Add encryption step to backup script.  
-**Status**: OPEN
+**Description**: `pg_dump` custom-format archives were stored as plaintext files.  
+**Evidence**: Original: `pg_dump --format=custom --file="$target"` — no encryption  
+**Remediation**: ✅ REMEDIATED — Added optional GPG AES-256 symmetric encryption to backup.sh. When `Backup__EncryptionPassphrase` is set in the env file, backups are encrypted and the plaintext is removed. Encrypted file verified by decryption test. Retention cleanup updated to handle `.dump.gpg` files. Backward compatible (unencrypted when passphrase not set).  
+**Status**: ✅ REMEDIATED
 
 ### F-04-08: No Database Audit Logging
 **Severity**: Low  

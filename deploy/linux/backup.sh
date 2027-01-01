@@ -58,7 +58,33 @@ if PGPASSFILE="$pgpass" pg_dump \
         rm -f "$target"
         fail "backup archive failed verification"
     fi
+
+    # Encrypt the verified backup with GPG (symmetric, AES-256).
+    # Passphrase is read from Backup__EncryptionPassphrase in the env file.
+    # If not set, the backup remains unencrypted (backward compatible).
+    encryption_passphrase=$(aimscams_read_env_value "$ENV_FILE" Backup__EncryptionPassphrase 2>/dev/null || true)
+    if [ -n "$encryption_passphrase" ]; then
+        encrypted_target="${target}.gpg"
+        if printf '%s' "$encryption_passphrase" | gpg --batch --yes --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "$encrypted_target" "$target"; then
+            # Verify the encrypted file can be decrypted
+            if printf '%s' "$encryption_passphrase" | gpg --batch --quiet --passphrase-fd 0 \
+                --decrypt "$encrypted_target" >/dev/null 2>&1; then
+                rm -f "$target"
+                target="$encrypted_target"
+                log_status "[INFO] backup archive encrypted and verified: $(basename "$target")"
+            else
+                rm -f "$encrypted_target"
+                fail "encrypted backup verification failed"
+            fi
+        else
+            rm -f "$encrypted_target"
+            fail "backup encryption failed"
+        fi
+    fi
+
     find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump' -mtime "+$RETENTION_DAYS" -delete
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump.gpg' -mtime "+$RETENTION_DAYS" -delete
     log_status "[INFO] backup archive verified: $(basename "$target")"
     printf 'backup: verified %s\n' "$target"
 else
