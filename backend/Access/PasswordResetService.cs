@@ -8,7 +8,7 @@ public sealed record PasswordResetStartResult(bool RateLimited, bool DeliveryFai
     public static PasswordResetStartResult Accepted(Guid challengeId) => new(false, false, false, challengeId);
     public static PasswordResetStartResult Throttled { get; } = new(true, false, false, Guid.NewGuid());
     public static PasswordResetStartResult Undeliverable { get; } = new(false, true, false, Guid.NewGuid());
-    public static PasswordResetStartResult AccountNotFound => new(false, false, true, Guid.NewGuid());
+    public static PasswordResetStartResult AccountNotFound { get; } = new(false, false, true, Guid.Empty);
 }
 
 public sealed record PasswordResetVerificationResult(

@@ -41,13 +41,9 @@ public sealed class OtpVerificationService(
     public async Task<OtpVerificationResult> VerifyAsync(
         Guid challengeId, string purpose, string code, CancellationToken cancellationToken)
     {
-        if (purpose is not ("sign-in" or "password-reset"))
-        {
-            return OtpVerificationResult.Rejected;
-        }
-
         var challenge = await db.EmailChallenges.FindAsync([challengeId], cancellationToken);
-        if (challenge is null || challenge.Consumed || challenge.Purpose != purpose)
+        if (challenge is null || challenge.Consumed ||
+            challenge.Purpose != purpose || purpose != "sign-in" && purpose != "password-reset")
         {
             return OtpVerificationResult.Rejected;
         }

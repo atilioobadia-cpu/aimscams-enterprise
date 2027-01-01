@@ -139,19 +139,6 @@ builder.Services.AddIdentityCore<StaffUser>()
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>()
     .AddDefaultTokenProviders();
-builder.Services.Configure<IdentityOptions>(options =>
-{
-    options.Password.RequireDigit = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequireNonAlphanumeric = true;
-    options.Password.RequiredLength = 12;
-    options.Password.RequiredUniqueChars = 4;
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.AllowedForNewUsers = true;
-    options.User.RequireUniqueEmail = true;
-});
 builder.Services.AddScoped<FirstAdministrator>();
 builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
@@ -439,10 +426,10 @@ if (args.Length == 1 && args[0] == "--confirm-bootstrap-administrator-email")
 }
 if (args.Length == 2 && args[0] == "--provision-first-administrator")
 {
-    // Production provisioning requires the database operator to be a member of
-    // aimscams_bootstrap_operator (verified inside FirstAdministrator.CreateAsync).
-    // No development-mode bypass is needed; the operator role check provides
-    // the security boundary.
+    if (!app.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException("Provisioning is restricted to development pending security verification.");
+    }
     string? email = null;
     string? password = null;
     string? confirmation = null;
