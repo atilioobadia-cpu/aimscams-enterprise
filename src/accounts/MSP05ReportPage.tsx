@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Play, RotateCcw } from 'lucide-react';
+import { Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
+import { MspReportShell } from './MspReportShell';
 
 type Msp05Line = {
   sector: string;
@@ -63,20 +64,22 @@ export default function Msp05ReportPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => fetchData(asOfDate)} />;
 
   return (
-    <div className="loan-applications-page">
-      <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
-        <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP05 Report</h1>
-        <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
-      </div>
-      <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <div className="accounts-filter-date">
-          <span>End Date</span>
-          <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </div>
-        <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
-        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
-      </div>
-      <div className="table-scroll loan-applications-table-wrap">
+    <MspReportShell
+      title="MSP05 Report"
+      code="TCDC-MSP05"
+      periodLabel={dateStr}
+      filters={(
+        <>
+          <div className="accounts-filter-date">
+                    <span>End Date</span>
+                    <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
+                  </div>
+                  <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
+                  <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
+        </>
+      )}
+    >
+            <div className="table-scroll loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={8}>NAME OF SACCOS : MFSL MFI</td></tr>
@@ -124,6 +127,6 @@ export default function Msp05ReportPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </MspReportShell>
   );
 }

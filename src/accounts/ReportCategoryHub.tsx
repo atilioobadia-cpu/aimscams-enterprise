@@ -48,6 +48,7 @@ export interface ReportItem {
 interface ReportCategoryHubProps {
   title: string;
   reports: ReportItem[];
+  defaultIcon?: LucideIcon;
 }
 
 const iconMap: Record<string, LucideIcon> = {
@@ -92,7 +93,7 @@ const iconMap: Record<string, LucideIcon> = {
   'Member Statement Report': ScrollText,
 };
 
-export default function ReportCategoryHub({ title, reports }: ReportCategoryHubProps) {
+export default function ReportCategoryHub({ title, reports, defaultIcon }: ReportCategoryHubProps) {
   return (
     <>
       <div className="shell-heading loans-page-heading">
@@ -105,7 +106,7 @@ export default function ReportCategoryHub({ title, reports }: ReportCategoryHubP
       </div>
       <nav className="accounting-reports-grid" aria-label={title}>
         {reports.map((report) => {
-          const Icon = iconMap[report.title] || FileText;
+          const Icon = iconMap[report.title] || defaultIcon || FileText;
           const desc = report.desc ?? report.title;
           return (
             <a
