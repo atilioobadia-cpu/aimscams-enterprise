@@ -270,6 +270,19 @@ public sealed class MobileMoneyOrchestrationService(
         if (branchId is { } bid && !scope.Allows(bid))
             return new MobileMoneyOrchestrationResult(false, "Target account is outside your branch scope.", 403);
 
+        // Duplicate payment prevention: check for a pending transaction with the same
+        // phone, amount, and target within the last 5 minutes.
+        var duplicateWindow = clock.GetUtcNow().AddMinutes(-5);
+        var duplicateExists = await db.MobileMoneyTransactions.AsNoTracking().AnyAsync(
+            t => t.InstitutionId == scope.InstitutionId &&
+                 t.PhoneNumber == msisdn &&
+                 t.AmountMinorUnits == input.AmountMinorUnits &&
+                 t.TargetType == targetType &&
+                 t.Status == "PENDING" &&
+                 t.CreatedAt >= duplicateWindow, cancellationToken);
+        if (duplicateExists)
+            return new MobileMoneyOrchestrationResult(false, "A pending payment for the same amount and phone number already exists. Please wait for it to complete or expire.", 409);
+
         var now = clock.GetUtcNow();
         var internalRef = await new NumberSequenceService(db).NextMobileMoneyReferenceAsync(scope.InstitutionId, cancellationToken);
         var result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(

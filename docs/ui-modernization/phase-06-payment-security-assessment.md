@@ -97,7 +97,7 @@ ReconcileCallbackAsync()
 **Description**: The `InternalReference` is unique per transaction, but there's no check for duplicate payments from the same phone number for the same amount within a short window. An attacker could initiate multiple STK pushes for the same amount, and if multiple callbacks arrive, multiple financial transactions could be posted.  
 **Evidence**: `InternalReference` check prevents exact duplicates, but no composite duplicate detection (phone + amount + time window).  
 **Remediation**: Add a composite uniqueness check (phone + amount + target + time window) before initiating payment.  
-**Status**: OPEN
+**Status**: ✅ REMEDIATED — Added duplicate payment check: before initiating a payment, queries for pending transactions with the same phone number, amount, and target type within the last 5 minutes. If found, returns 409 Conflict.
 
 ### F-06-04: Raw Callback Payload Storage
 **Severity**: Low  
