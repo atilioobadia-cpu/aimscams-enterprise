@@ -52,6 +52,15 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
             onToggleSidebar={() => setCollapsed((current) => !current)}
           />
           <main className="shell-main">{children}</main>
+          <footer className="shell-footer" style={{ padding: '8px 16px', fontSize: '11px', color: 'var(--text-muted, #6b7280)', borderTop: '1px solid var(--border, #e5e7eb)', textAlign: 'center' }}>
+            <span>© {new Date().getFullYear()} AIMSCAMS Enterprise. Registered SACCOS/MFI. </span>
+            <span>Licence: BOT/XXX/XXXX. Registration No: XXXXXXXX. </span>
+            <a href="/privacy-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Privacy Policy</a>
+            <span>|</span>
+            <a href="/terms-of-service" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Terms of Service</a>
+            <span>|</span>
+            <a href="/refund-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Refund Policy</a>
+          </footer>
         </div>
       </div>
     </div>

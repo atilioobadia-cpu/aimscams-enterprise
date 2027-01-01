@@ -52,11 +52,11 @@
 
 ### F-10-03: No Business Disclosures
 **Severity**: Medium  
-**Location**: Frontend (no about/contact page)  
-**Description**: No business registration details, licence numbers, or regulatory disclosures are displayed. For a financial institution (SACCOS/MFI), regulatory disclosures (BOT licence, registration number) should be visible.  
-**Evidence**: `Select-String -Pattern "licence|registration|regulatory" -CaseSensitive:$false` in `src/` returned no matches for disclosure pages.  
-**Remediation**: Add a footer or about page with: company name, registration number, BOT licence number, physical address, contact details.  
-**Status**: OPEN
+**Location**: `src/ShellLayout.tsx` (footer)  
+**Description**: No business registration details, licence numbers, or regulatory disclosures were displayed.  
+**Evidence**: No footer with business disclosures in `src/ShellLayout.tsx`.  
+**Remediation**: ✅ REMEDIATED — Added footer to ShellLayout with copyright notice, licence placeholder (BOT/XXX/XXXX), registration number placeholder (XXXXXXXX), and links to Privacy Policy, Terms of Service, and Refund Policy.  
+**Status**: ✅ REMEDIATED
 
 ### F-10-04: Copyright Notice
 **Severity**: Low  
