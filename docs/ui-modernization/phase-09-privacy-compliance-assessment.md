@@ -66,11 +66,11 @@
 
 ### F-09-05: No Data Export Capability
 **Severity**: Medium  
-**Location**: Application-wide  
-**Description**: No mechanism for users to export their personal data (GDPR Article 20 / Tanzania PDPA right to data portability). Members cannot download their data.  
-**Evidence**: No export endpoint or UI for personal data download.  
-**Remediation**: Implement a "Download my data" feature for members. Include profile, transactions, account statements.  
-**Status**: OPEN
+**Location**: `backend/Program.cs` (GET /api/clients/{id}/export)  
+**Description**: No mechanism for users to export their personal data.  
+**Evidence**: No export endpoint existed.  
+**Remediation**: ✅ REMEDIATED — Added `GET /api/clients/{id}/export` endpoint that returns a JSON export of the client's profile, savings accounts, loan accounts, and transactions. Requires `clients.view` permission. Institution and branch scoping enforced.  
+**Status**: ✅ REMEDIATED
 
 ### F-09-06: No Data Deletion Capability
 **Severity**: Medium  

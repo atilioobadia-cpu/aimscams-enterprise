@@ -884,6 +884,54 @@ app.MapGet("/api/clients/{id:guid}", async (HttpContext context, Guid id, Client
     return client is null ? Results.NotFound() : Results.Ok(client);
 }).RequireAuthorization();
 
+// Data export endpoint (GDPR/PDPA right to data portability)
+app.MapGet("/api/clients/{id:guid}/export", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+
+    var scope = await branchScopes.GetAsync(user, "clients.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+
+    var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
+    if (client is null) return Results.NotFound();
+
+    // Gather all client data for export
+    var savingsAccounts = await db.SavingsAccounts.AsNoTracking()
+        .Where(a => a.ClientId == id && a.InstitutionId == user.InstitutionId)
+        .Select(a => new { a.Id, a.AccountNumber, a.ProductId, a.BalanceMinorUnits, a.Status, a.CreatedAt })
+        .ToListAsync(cancellationToken);
+
+    var loanAccounts = await db.LoanAccounts.AsNoTracking()
+        .Where(a => a.ClientId == id && a.InstitutionId == user.InstitutionId)
+        .Select(a => new { a.Id, a.AccountNumber, a.ProductName, a.Status, a.LoanAmount, a.DisbursedPrincipalMinorUnits, a.RepaidPrincipalMinorUnits, a.CreatedAt })
+        .ToListAsync(cancellationToken);
+
+    var transactions = await db.FinancialTransactions.AsNoTracking()
+        .Where(t => t.InstitutionId == user.InstitutionId &&
+            (t.SavingsAccountId != null && savingsAccounts.Select(s => s.Id).Contains(t.SavingsAccountId.Value) ||
+             t.LoanAccountId != null && loanAccounts.Select(l => l.Id).Contains(t.LoanAccountId.Value)))
+        .Select(t => new { t.Id, t.Number, t.Type, t.AmountMinorUnits, t.Status, t.ValueDate, t.CreatedAt })
+        .ToListAsync(cancellationToken);
+
+    var export = new
+    {
+        exportedAt = DateTimeOffset.UtcNow,
+        client = client,
+        savingsAccounts = savingsAccounts,
+        loanAccounts = loanAccounts,
+        transactions = transactions
+    };
+
+    return Results.Ok(export);
+}).RequireAuthorization();
+
 app.MapGet("/api/members/{id:guid}/balance", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var identity = context.User.Identity as ClaimsIdentity;
