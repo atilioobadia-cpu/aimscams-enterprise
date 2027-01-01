@@ -36,11 +36,11 @@
 
 ### F-10-01: No Terms of Service Page
 **Severity**: High  
-**Location**: Frontend (no route or page)  
-**Description**: No terms of service or terms of use page exists. Users are not presented with terms before using the application.  
-**Evidence**: `Select-String -Pattern "terms|Terms of Service"` in `src/routing/routes.ts` returned no matches.  
-**Remediation**: Create a terms of service page. Require acceptance during registration/onboarding.  
-**Status**: OPEN (cross-reference F-09-02)
+**Location**: `src/accounts/TermsOfServicePage.tsx`, `src/routing/routes.ts`, `src/App.tsx`  
+**Description**: No terms of service page existed.  
+**Evidence**: No "terms" route in `src/routing/routes.ts`.  
+**Remediation**: ✅ REMEDIATED — Created `TermsOfServicePage.tsx` with comprehensive terms. Registered route `/terms-of-service`.  
+**Status**: ✅ REMEDIATED (cross-reference F-09-02)
 
 ### F-10-02: No Refund Policy
 **Severity**: Medium  

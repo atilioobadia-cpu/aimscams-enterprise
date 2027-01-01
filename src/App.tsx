@@ -151,6 +151,8 @@ const StaffAccess = lazy(() => import('./StaffAccess'));
 const UiV2DashboardPage = lazy(() => import('./ui-v2/UiV2DashboardPage'));
 const UiV2ComponentsPage = lazy(() => import('./ui-v2/UiV2ComponentsPage'));
 const UiV2DiagnosticsPage = lazy(() => import('./ui-v2/UiV2DiagnosticsPage'));
+const PrivacyPolicyPage = lazy(() => import('./accounts/PrivacyPolicyPage'));
+const TermsOfServicePage = lazy(() => import('./accounts/TermsOfServicePage'));
 
 
 /**
@@ -160,6 +162,8 @@ const UiV2DiagnosticsPage = lazy(() => import('./ui-v2/UiV2DiagnosticsPage'));
  */
 const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactNode> = {
   '/dashboard': () => <DashboardPreview />,
+  '/privacy-policy': () => <PrivacyPolicyPage />,
+  '/terms-of-service': () => <TermsOfServicePage />,
   '/clients': () => <ClientsPreview />,
   '/settings/account': () => <AccountSettingsPage />,
   '/settings/regulatory-profile': () => <RegulatoryProfilePage />,

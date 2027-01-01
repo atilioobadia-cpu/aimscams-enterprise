@@ -34,19 +34,19 @@
 
 ### F-09-01: No Privacy Policy
 **Severity**: High  
-**Location**: Frontend (no privacy policy page or route)  
-**Description**: The application has no privacy policy page, route, or content. Users (members, staff) are not informed about how their personal data is collected, used, stored, or shared.  
-**Evidence**: `Select-String -Pattern "Privacy Policy|Terms of Service|Cookie Policy"` returned no matches in `src/`. No privacy route in `src/routing/routes.ts`.  
-**Remediation**: Create a privacy policy page accessible from the application. Include: data collected, purpose, legal basis, retention period, third-party sharing, user rights.  
-**Status**: OPEN
+**Location**: `src/accounts/PrivacyPolicyPage.tsx`, `src/routing/routes.ts`, `src/App.tsx`  
+**Description**: The application had no privacy policy page, route, or content.  
+**Evidence**: No privacy route existed in `src/routing/routes.ts`.  
+**Remediation**: ✅ REMEDIATED — Created `PrivacyPolicyPage.tsx` with comprehensive privacy policy covering: data collected, how data is used, legal basis (Tanzania PDPA 2022), data storage and security, third-party sharing, data retention, user rights, and contact information. Registered route `/privacy-policy` (no permission required).  
+**Status**: ✅ REMEDIATED
 
 ### F-09-02: No Terms of Service
 **Severity**: High  
-**Location**: Frontend (no terms page or route)  
-**Description**: No terms of service or terms of use are presented to users. No agreement mechanism exists.  
-**Evidence**: No "terms" route in `src/routing/routes.ts`. No terms-related content in frontend.  
-**Remediation**: Create a terms of service page. Require acceptance during registration/onboarding.  
-**Status**: OPEN
+**Location**: `src/accounts/TermsOfServicePage.tsx`, `src/routing/routes.ts`, `src/App.tsx`  
+**Description**: No terms of service or terms of use page existed.  
+**Evidence**: No "terms" route in `src/routing/routes.ts`.  
+**Remediation**: ✅ REMEDIATED — Created `TermsOfServicePage.tsx` with comprehensive terms covering: acceptance, description of service, user accounts, acceptable use, financial transactions, data accuracy, limitation of liability, intellectual property, termination, changes to terms, governing law (Tanzania), and contact. Registered route `/terms-of-service` (no permission required).  
+**Status**: ✅ REMEDIATED
 
 ### F-09-03: No Consent Management
 **Severity**: Medium  

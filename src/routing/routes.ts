@@ -30,6 +30,8 @@ export type AppRoute = {
 
 export const appRoutes: readonly AppRoute[] = [
   { path: '/dashboard', label: 'Dashboard', module: 'Dashboard', phase: 12, status: 'ready', permission: null },
+  { path: '/privacy-policy', label: 'Privacy Policy', module: 'Legal', phase: 12, status: 'ready', permission: null },
+  { path: '/terms-of-service', label: 'Terms of Service', module: 'Legal', phase: 12, status: 'ready', permission: null },
   { path: '/clients', label: 'Client', module: 'Clients', phase: 2, status: 'ready', permission: 'clients.view' },
 
   { path: '/account/loan-application', label: 'Applications', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.view' },
