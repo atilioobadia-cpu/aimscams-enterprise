@@ -78,10 +78,10 @@ ReconcileCallbackAsync()
 ### F-06-01: Webhook Secret Optional (No Signature Verification When Null)
 **Severity**: High  
 **Location**: `backend/MobileMoney/TzMobileMoneyProvider.cs`, `VerifyWebhookSignature()`  
-**Description**: If `WebhookSecret` is null or empty, `VerifyWebhookSignature` returns `false` for ALL callbacks (including valid ones). However, in sandbox mode, the provider is created with `WebhookSecret: null`. This means sandbox callbacks can never be verified. More critically, if a production provider is misconfigured without a webhook secret, all callbacks are rejected (fail-closed, which is good). But the sandbox path creates a provider with null secret, making it impossible to test callback verification.  
+**Description**: If `WebhookSecret` is null or empty, `VerifyWebhookSignature` returns `false` for ALL callbacks. In sandbox mode, the provider was created with `WebhookSecret: null`, making it impossible to test callback verification. Production providers already require webhook secret (`IsConfigured` checks `!string.IsNullOrWhiteSpace(_options.WebhookSecret)`).  
 **Evidence**: `if (string.IsNullOrWhiteSpace(_options.WebhookSecret) || string.IsNullOrWhiteSpace(providedSignature)) return false;`  
-**Remediation**: Ensure production always has a webhook secret. Sandbox mode should use a test secret.  
-**Status**: OPEN — configuration concern
+**Remediation**: ✅ REMEDIATED — Sandbox provider now uses `"sandbox-test-secret"` instead of `null`, enabling callback verification testing in sandbox mode. Production already requires webhook secret (fail-closed).  
+**Status**: ✅ REMEDIATED
 
 ### F-06-02: Callback Amount Mismatch Handling
 **Severity**: Medium  

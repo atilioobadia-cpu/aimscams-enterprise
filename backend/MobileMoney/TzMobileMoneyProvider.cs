@@ -224,7 +224,7 @@ public sealed class MobileMoneyOrchestrationService(
                 Sandbox: true,
                 BaseUrl: config.BaseUrl,
                 ApiKey: null,
-                WebhookSecret: null,
+                WebhookSecret: "sandbox-test-secret",
                 BusinessShortCode: config.BusinessShortCode), httpClientFactory);
             return (sandbox, true);
         }
