@@ -134,10 +134,10 @@ POST /api/clients/{id}/documents
 ### F-08-04: No Content-Security-Policy
 **Severity**: High  
 **Location**: `backend/Program.cs`, `deploy/linux/nginx-site.conf`  
-**Description**: No CSP header. Without CSP, XSS payloads (if any injection vector exists) could execute. Combined with React's auto-escaping, risk is lower but defense-in-depth requires CSP.  
+**Description**: No CSP header was set.  
 **Evidence**: F-03-01 (same finding, cross-referenced).  
-**Remediation**: Implement CSP as described in F-03-01.  
-**Status**: OPEN
+**Remediation**: ✅ REMEDIATED — CSP header added to both Nginx config and ASP.NET Core middleware. See F-03-01 for details.  
+**Status**: ✅ REMEDIATED
 
 ### F-08-05: No URL Validation on Client-Side Navigation
 **Severity**: Low  

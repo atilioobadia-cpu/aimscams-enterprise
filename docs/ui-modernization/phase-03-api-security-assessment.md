@@ -78,8 +78,7 @@
 **Location**: `deploy/linux/nginx-site.conf`, `backend/Program.cs` (security headers middleware)  
 **Description**: No Content-Security-Policy (CSP) header is set in either Nginx or the ASP.NET Core middleware. Without CSP, the application is vulnerable to XSS injection via inline scripts, external script loading, and other injection vectors.  
 **Evidence**: Nginx config has `add_header X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` but no `Content-Security-Policy`. Middleware has no CSP header.  
-**Remediation**: Add CSP header: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'`. Adjust for Vite dev server in development.  
-**Status**: OPEN
+**Remediation**: ✅ REMEDIATED — Added CSP header in both Nginx config and ASP.NET Core middleware. Production CSP: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`. Development CSP is more permissive (allows 'unsafe-inline' and 'unsafe-eval' for Vite HMR). Also added X-XSS-Protection and Cache-Control headers.
 
 ### F-03-02: Distributed Rate Limiting Disabled by Default
 **Severity**: Medium  

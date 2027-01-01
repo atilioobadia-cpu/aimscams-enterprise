@@ -516,6 +516,14 @@ app.Use(async (context, next) =>
     context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
     context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
     context.Response.Headers.TryAdd("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+    context.Response.Headers.TryAdd("X-XSS-Protection", "1; mode=block");
+    // Content-Security-Policy: prevent XSS, injection, and unauthorized resource loading
+    var csp = builder.Environment.IsDevelopment()
+        ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    context.Response.Headers.TryAdd("Content-Security-Policy", csp);
+    context.Response.Headers.TryAdd("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    context.Response.Headers.TryAdd("Pragma", "no-cache");
     await next();
 });
 app.UseAuthentication();
