@@ -153,6 +153,7 @@ const UiV2ComponentsPage = lazy(() => import('./ui-v2/UiV2ComponentsPage'));
 const UiV2DiagnosticsPage = lazy(() => import('./ui-v2/UiV2DiagnosticsPage'));
 const PrivacyPolicyPage = lazy(() => import('./accounts/PrivacyPolicyPage'));
 const TermsOfServicePage = lazy(() => import('./accounts/TermsOfServicePage'));
+const RefundPolicyPage = lazy(() => import('./accounts/RefundPolicyPage'));
 
 
 /**
@@ -164,6 +165,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/dashboard': () => <DashboardPreview />,
   '/privacy-policy': () => <PrivacyPolicyPage />,
   '/terms-of-service': () => <TermsOfServicePage />,
+  '/refund-policy': () => <RefundPolicyPage />,
   '/clients': () => <ClientsPreview />,
   '/settings/account': () => <AccountSettingsPage />,
   '/settings/regulatory-profile': () => <RegulatoryProfilePage />,

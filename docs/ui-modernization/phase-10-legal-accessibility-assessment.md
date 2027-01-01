@@ -44,11 +44,11 @@
 
 ### F-10-02: No Refund Policy
 **Severity**: Medium  
-**Location**: Application-wide  
-**Description**: No refund policy is documented or displayed. For a financial services application (SACCOS/MFI), refund policies for fees, charges, and overpayments should be clearly stated.  
-**Evidence**: No "refund" references in frontend or backend (except overpayment resolution).  
-**Remediation**: Create a refund policy page. Reference in transaction receipts and fee disclosures.  
-**Status**: OPEN
+**Location**: `src/accounts/RefundPolicyPage.tsx`, `src/routing/routes.ts`, `src/App.tsx`  
+**Description**: No refund policy page existed.  
+**Evidence**: No "refund" route in `src/routing/routes.ts`.  
+**Remediation**: ✅ REMEDIATED — Created `RefundPolicyPage.tsx` covering: transaction reversals, fee/charge refunds, overpayment handling, error correction, loan write-off and recovery, processing time, and contact. Registered route `/refund-policy`.  
+**Status**: ✅ REMEDIATED
 
 ### F-10-03: No Business Disclosures
 **Severity**: Medium  
