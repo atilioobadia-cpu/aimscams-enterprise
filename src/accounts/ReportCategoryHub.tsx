@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   ArrowUpFromLine,
   BadgeDollarSign,
   Banknote,
@@ -19,8 +18,10 @@ import {
   FileSpreadsheet,
   FileText,
   FileX,
+  Info,
   Percent,
   PieChart,
+  PiggyBank,
   Receipt,
   ReceiptText,
   ScrollText,
@@ -33,15 +34,15 @@ import {
   UserRoundMinus,
   Users,
   Wallet,
-  PiggyBank,
   type LucideIcon,
 } from 'lucide-react';
 import '../accounts/loan-applications.css';
-import '../accounts/teller.css';
+import './reports.css';
 
-interface ReportItem {
+export interface ReportItem {
   title: string;
   route: string;
+  desc?: string;
 }
 
 interface ReportCategoryHubProps {
@@ -54,6 +55,7 @@ const iconMap: Record<string, LucideIcon> = {
   'Accrued Interest Report': Percent,
   'Active Loan Report': TrendingUp,
   'All Loan Report': FileSpreadsheet,
+  'Credit Reference Bureau Export': ShieldCheck,
   'Deferred Interest Report': Clock3,
   'Expected Loan Repayments Report': CalendarClock,
   'Expected Payment By Date Report': CalendarDays,
@@ -93,25 +95,39 @@ const iconMap: Record<string, LucideIcon> = {
 export default function ReportCategoryHub({ title, reports }: ReportCategoryHubProps) {
   return (
     <>
-      <div className="shell-heading">
+      <div className="shell-heading loans-page-heading">
         <div>
-          <h1>{title}</h1>
+          <h1>
+            <BarChart3 className="loans-title-icon" size={22} aria-hidden="true" />
+            {title}
+          </h1>
         </div>
       </div>
-      <section className="shell-panel" aria-label={title}>
-        <nav className="report-category-list" aria-label={title}>
-          {reports.map((r) => {
-            const Icon = iconMap[r.title] || FileText;
-            return (
-              <a key={r.title} href={r.route} className="report-category-link">
-                <span className="report-category-icon"><Icon size={16} aria-hidden="true" /></span>
-                <span className="report-category-copy"><strong>{r.title}</strong></span>
-                <ArrowRight className="report-category-arrow" size={18} aria-hidden="true" />
-              </a>
-            );
-          })}
-        </nav>
-      </section>
+      <nav className="accounting-reports-grid" aria-label={title}>
+        {reports.map((report) => {
+          const Icon = iconMap[report.title] || FileText;
+          const desc = report.desc ?? report.title;
+          return (
+            <a
+              key={report.title}
+              href={report.route}
+              className="accounting-report-card"
+              aria-label={report.desc ? `${report.title}. ${report.desc}` : report.title}
+              title={desc}
+            >
+              <span className="accounting-report-card-main">
+                <span className="accounting-report-card-icon" aria-hidden="true">
+                  <Icon size={17} />
+                </span>
+                <strong className="accounting-report-card-title">{report.title}</strong>
+              </span>
+              <span className="accounting-report-info" aria-hidden="true">
+                <Info size={16} />
+              </span>
+            </a>
+          );
+        })}
+      </nav>
     </>
   );
 }
