@@ -1,0 +1,229 @@
+# Phase 09 — Privacy and Data Protection Assessment
+
+**Date**: 2027-01-01  
+**Status**: COMPLETE (read-only assessment)  
+**Agent**: Security Engineer / Compliance Analyst  
+**Authorization**: Phase 09 only — no code modifications made.
+
+---
+
+## 1. Scope
+
+### 1.1 Components Inspected
+| Component | Area | Purpose |
+|---|---|---|
+| Client entity | `backend/Access/Client.cs` | Member/client data model |
+| ClientService | `backend/Access/ClientService.cs` | Client CRUD, profile management |
+| EnterpriseDbContext | `backend/EnterpriseDbContext.cs` | Data storage schema |
+| Frontend routes | `src/routing/routes.ts` | Available pages |
+| Frontend components | `src/**/*.tsx` | Privacy-related UI |
+
+### 1.2 Privacy Areas Inspected
+1. Privacy policy / terms of service (frontend)
+2. Consent management
+3. Data minimisation
+4. Data retention
+5. Third-party data sharing
+6. Personal data storage and access
+7. Data export/deletion capabilities
+8. Cookie usage
+
+---
+
+## 2. Findings
+
+### F-09-01: No Privacy Policy
+**Severity**: High  
+**Location**: Frontend (no privacy policy page or route)  
+**Description**: The application has no privacy policy page, route, or content. Users (members, staff) are not informed about how their personal data is collected, used, stored, or shared.  
+**Evidence**: `Select-String -Pattern "Privacy Policy|Terms of Service|Cookie Policy"` returned no matches in `src/`. No privacy route in `src/routing/routes.ts`.  
+**Remediation**: Create a privacy policy page accessible from the application. Include: data collected, purpose, legal basis, retention period, third-party sharing, user rights.  
+**Status**: OPEN
+
+### F-09-02: No Terms of Service
+**Severity**: High  
+**Location**: Frontend (no terms page or route)  
+**Description**: No terms of service or terms of use are presented to users. No agreement mechanism exists.  
+**Evidence**: No "terms" route in `src/routing/routes.ts`. No terms-related content in frontend.  
+**Remediation**: Create a terms of service page. Require acceptance during registration/onboarding.  
+**Status**: OPEN
+
+### F-09-03: No Consent Management
+**Severity**: Medium  
+**Location**: Application-wide  
+**Description**: No consent management system exists. The only "consent" reference is for auto-debit mandates (borrower consent reference). There is no mechanism for:
+- Cookie consent
+- Data processing consent
+- Marketing consent
+- Third-party data sharing consent  
+**Evidence**: `Select-String -Pattern "consent" -CaseSensitive:$false` returned only auto-debit related matches.  
+**Remediation**: Implement consent tracking for data processing activities. Store consent records with timestamp and version.  
+**Status**: OPEN
+
+### F-09-04: No Data Retention Policy
+**Severity**: Medium  
+**Location**: Application-wide / Database  
+**Description**: No data retention policy or automated data cleanup is configured. Data (including PII, audit logs, transactions) accumulates indefinitely. No purge/archival mechanism exists.  
+**Evidence**: No retention-related code, no scheduled cleanup jobs, no TTL on data.  
+**Remediation**: Define retention periods per data category. Implement scheduled cleanup/archival. Document in privacy policy.  
+**Status**: OPEN
+
+### F-09-05: No Data Export Capability
+**Severity**: Medium  
+**Location**: Application-wide  
+**Description**: No mechanism for users to export their personal data (GDPR Article 20 / Tanzania PDPA right to data portability). Members cannot download their data.  
+**Evidence**: No export endpoint or UI for personal data download.  
+**Remediation**: Implement a "Download my data" feature for members. Include profile, transactions, account statements.  
+**Status**: OPEN
+
+### F-09-06: No Data Deletion Capability
+**Severity**: Medium  
+**Location**: Application-wide  
+**Description**: No mechanism for users to request deletion of their personal data (GDPR Article 17 / right to erasure). While soft-delete exists for some entities, there's no "delete my account" flow.  
+**Evidence**: `IsDisabled` flag on StaffUser, `IsActive` on Client, but no deletion request workflow.  
+**Remediation**: Implement data deletion request workflow with approval and audit trail. Consider anonymization for records that must be retained (financial).  
+**Status**: OPEN
+
+### F-09-07: PII Stored in JSON (profileJson)
+**Severity**: Low  
+**Location**: `backend/Access/Client.cs`, `backend/Access/ClientService.cs`  
+**Description**: Client PII (NIN, TIN, phone, email, address) is stored as JSON in `profileJson` column. This makes it harder to: (a) apply field-level encryption, (b) audit access to specific fields, (c) enforce data minimisation.  
+**Evidence**: `profileJson` column in Clients table.  
+**Remediation**: Consider extracting sensitive fields (NIN, TIN) to dedicated columns with encryption.  
+**Status**: OPEN
+
+### F-09-08: No Cookie Consent
+**Severity**: Low  
+**Location**: Frontend  
+**Description**: No cookie consent banner or preference management. The application uses session cookies (essential) but no consent is obtained.  
+**Evidence**: No cookie consent component in `src/`.  
+**Remediation**: Add cookie consent banner (at minimum, inform users of essential cookies).  
+**Status**: OPEN
+
+### F-09-09: Third-Party Data Sharing
+**Severity**: Low  
+**Location**: Application configuration  
+**Description**: The application shares data with: (a) SMTP provider (email OTP), (b) Mobile money providers (M-Pesa, TigoPesa, Airtel), (c) Nginx/infrastructure. No data processing agreements or third-party disclosure is documented.  
+**Evidence**: SMTP host `server169.web-hosting.com`, mobile money provider configs in database.  
+**Remediation**: Document third-party data processors. Include in privacy policy. Implement data processing agreements.  
+**Status**: OPEN
+
+### F-09-10: Audit Trail for Data Access
+**Severity**: Informational  
+**Location**: `backend/Access/Auditing/AuditEvent.cs`  
+**Description**: The application has an `AuditEvents` table that records actions (create, update, delete) with user, timestamp, and entity details. This provides a basic audit trail.  
+**Evidence**: `AuditEvent.Record(...)` calls throughout the codebase.  
+**Remediation**: ✅ VERIFIED SAFE — audit trail exists. Consider adding read-access logging for sensitive data.  
+**Status**: ✅ VERIFIED SAFE
+
+---
+
+## 3. Privacy Compliance Framework
+
+### 3.1 Tanzania Personal Data Protection Act (PDPA) 2022
+| Requirement | Status | Notes |
+|---|---|---|
+| Privacy policy | ❌ Missing | F-09-01 |
+| Consent for data processing | ❌ Missing | F-09-03 |
+| Data minimisation | ⚠️ Partial | PII in JSON, no field-level minimisation |
+| Data retention | ❌ Missing | F-09-04 |
+| Right to access | ❌ Missing | F-09-05 |
+| Right to erasure | ❌ Missing | F-09-06 |
+| Data security | ✅ Good | Encryption in transit (TLS), role-based access |
+| Third-party disclosure | ❌ Missing | F-09-09 |
+| Data breach notification | ❌ Missing | No breach notification mechanism |
+
+### 3.2 GDPR (if applicable for EU users)
+| Requirement | Status | Notes |
+|---|---|---|
+| Lawful basis for processing | ❌ Not documented | No privacy policy |
+| Data subject rights | ❌ Not implemented | No access/erasure/portability |
+| Data protection by design | ⚠️ Partial | Encryption in transit, but not at rest |
+| DPIA | ❌ Not performed | No data protection impact assessment |
+| DPO appointment | ❌ Not addressed | No data protection officer designated |
+
+---
+
+## 4. Data Minimisation Assessment
+
+### 4.1 PII Collected
+| Data | Location | Necessary? | Minimised? |
+|---|---|---|---|
+| Full name | Client profile | ✅ Yes | ⚠️ Stored in JSON |
+| Phone number | Client profile | ✅ Yes | ⚠️ Stored in JSON |
+| Email | Client profile | ✅ Yes | ⚠️ Stored in JSON |
+| NIN (National ID) | Client profile | ✅ Yes (KYC) | ⚠️ Stored in JSON |
+| TIN (Tax ID) | Client profile | ✅ Yes (tax) | ⚠️ Stored in JSON |
+| Address | Client profile | ✅ Yes | ⚠️ Stored in JSON |
+| Date of birth | Client profile | ✅ Yes | ⚠️ Stored in JSON |
+| Gender | Client profile | ⚠️ Optional | ⚠️ Stored in JSON |
+| Next of kin details | ClientNextOfKin table | ✅ Yes | ✅ Dedicated table |
+
+### 4.2 Data Stored But Not Used
+- Some fields in `profileJson` may not be actively used by the application
+- No field-level access tracking
+
+---
+
+## 5. Test Coverage
+
+### 5.1 Existing Tests
+- No dedicated privacy/compliance tests
+
+### 5.2 Test Gaps
+- No privacy policy page test
+- No consent flow test
+- No data export test
+- No data deletion test
+
+---
+
+## 6. Phase 09 Findings Summary
+
+| ID | Finding | Severity | Status |
+|---|---|---|---|
+| F-09-01 | No privacy policy | High | Open |
+| F-09-02 | No terms of service | High | Open |
+| F-09-03 | No consent management | Medium | Open |
+| F-09-04 | No data retention policy | Medium | Open |
+| F-09-05 | No data export capability | Medium | Open |
+| F-09-06 | No data deletion capability | Medium | Open |
+| F-09-07 | PII stored in JSON (profileJson) | Low | Open |
+| F-09-08 | No cookie consent | Low | Open |
+| F-09-09 | Third-party data sharing not documented | Low | Open |
+| F-09-10 | Audit trail for data access | Informational | ✅ Verified Safe |
+
+---
+
+## 7. Recommended Remediation Priority
+
+### Immediate (High)
+1. **F-09-01**: Create privacy policy page
+2. **F-09-02**: Create terms of service page
+
+### Short-term (Medium)
+3. **F-09-03**: Implement consent management
+4. **F-09-04**: Define data retention policy
+5. **F-09-05**: Implement data export
+6. **F-09-06**: Implement data deletion
+
+### Low priority
+7. **F-09-07**: Extract sensitive fields from JSON
+8. **F-09-08**: Add cookie consent banner
+9. **F-09-09**: Document third-party processors
+
+---
+
+## Phase 09 Decision: CONDITIONAL PASS
+
+**Rationale**: The application handles financial data with good security (encryption in transit, role-based access, audit trail). However, 9 findings remain open, including 2 High (no privacy policy, no terms of service) and 4 Medium (no consent, no retention, no export, no deletion). These are significant compliance gaps for Tanzania PDPA and GDPR.
+
+**Condition for full PASS**: Implement privacy policy (F-09-01), terms of service (F-09-02), and at least basic consent/retention/export/deletion (F-09-03 through F-09-06).
+
+**Authorization required to proceed with Phase 09 remediation implementation.**
+
+---
+
+*Assessment completed: 2027-01-01*  
+*Agent: Security Engineer / Compliance Analyst*  
+*Mode: Read-only (no source code modifications)*
