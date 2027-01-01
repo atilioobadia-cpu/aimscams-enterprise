@@ -1,85 +1,238 @@
-.message-credit-summary { display: flex; gap: var(--space-3); padding: var(--space-2) 0; color: var(--color-text-muted); font-size: var(--font-size-small); }
+/* Wave 8 — Message Service styling (Mafanikio blue palette). */
 
-.clients-filters.accounts-list-filters.accounts-compact-filters {
-  grid-template-columns: repeat(3, minmax(0, 320px));
-  gap: 0;
-  padding: var(--space-2);
-  background: var(--color-surface);
-}
-
-.accounts-compact-filters .clients-search.accounts-search,
-.accounts-compact-filters .ui-popup-select {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.accounts-compact-filters .accounts-filter-label,
-.accounts-compact-filters .ui-popup-select-label {
+#root .shell-main .messages-page-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  font-size: var(--font-size-small);
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.messages-heading-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  min-width: 0;
+}
+
+.messages-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.messages-status-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.messages-status-label {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.messages-status-value {
+  color: var(--color-blue-strong);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.messages-status-value.is-muted {
+  color: var(--color-text-muted);
   font-weight: 600;
 }
 
-.accounts-compact-filters .clients-search-field,
-.accounts-compact-filters .ui-popup-select-control {
-  width: auto;
-  min-width: 0;
-  height: var(--control-height);
-  margin: var(--space-1);
+.message-service-notice {
+  margin: 0 16px 12px;
+  padding: 9px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: var(--color-blue-strong);
+  font-size: 13px;
+}
+
+#root .shell-main .messages-page-heading .accounts-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#root .shell-main .messages-page-heading .accounts-heading-actions button.accounts-outline-action:disabled {
+  border-color: #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #64748b !important;
+}
+
+#root .shell-main .messages-page-heading .accounts-heading-actions button.accounts-outline-action:disabled svg {
+  color: #94a3b8 !important;
+}
+
+#root .shell-main .message-filters {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+#root .shell-main .message-filters .accounts-filter-actions button.button-secondary,
+#root .shell-main .message-filters .accounts-filter-actions button.accounts-columns-toggle {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .message-filters .accounts-filter-actions button.button-secondary svg,
+#root .shell-main .message-filters .accounts-filter-actions button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .message-filters .accounts-filter-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main .message-filters .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .message-filters .accounts-filter-actions button.button-secondary:hover:not(:disabled) svg,
+#root .shell-main .message-filters .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 48px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state svg {
+  color: #94a3b8 !important;
+}
+
+/* Clean white Send Email modal */
+body .message-send-modal {
+  width: min(580px, calc(100vw - 24px));
+  border-radius: 12px !important;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+body .message-send-modal .ui-modal-header {
+  min-height: 52px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+
+body .message-send-modal .ui-modal-header h2 {
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+
+body .message-send-modal .ui-modal-header::after {
+  display: none !important;
+  content: none !important;
+}
+
+body .message-send-modal .ui-modal-close {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #64748b !important;
+}
+
+body .message-send-modal .ui-modal-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+body .message-send-modal .ui-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+
+body .message-send-modal .ui-modal-footer button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+body .message-send-modal .ui-modal-footer button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+body .message-send-modal .ui-modal-footer button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
+}
+
+body .message-send-modal .ui-modal-footer button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+
+body .message-send-modal .ui-modal-footer button.button-primary:hover:not(:disabled) {
+  background: var(--color-blue-strong) !important;
+}
+
+.message-template-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.message-template-fields label {
+  display: grid;
+  gap: 5px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.message-template-fields input,
+.message-template-fields textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 11px;
   border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13.5px;
 }
 
-.accounts-compact-filters .clients-search-field input {
-  height: 100%;
-  border: 0;
-  outline: 0;
+.message-service-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
 }
 
-.accounts-compact-filters .accounts-filter-date {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.accounts-compact-filters .accounts-filter-date > span {
-  display: flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-}
-
-.accounts-compact-filters .accounts-filter-date .ui-date-picker {
-  width: auto;
-  min-width: 0;
-  margin: var(--space-1);
-}
-
-.accounts-compact-filters .accounts-filter-date .ui-date-picker-trigger {
-  height: var(--control-height);
-}
-
-.accounts-compact-filters .accounts-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-}
-
-@media (max-width: 900px) {
-  .clients-filters.accounts-list-filters.accounts-compact-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .clients-filters.accounts-list-filters.accounts-compact-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.message-service-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 13px;
 }

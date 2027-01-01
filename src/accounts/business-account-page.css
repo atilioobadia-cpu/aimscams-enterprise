@@ -1,185 +1,411 @@
-.business-account-service-note {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius);
-  background: var(--color-surface-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
+/* Wave 8 — Business Account styling (Mafanikio blue palette). */
 
-.business-account-fund-form { display: grid; gap: var(--space-2); min-width: 0; }
-.business-account-fund-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.business-account-fund-fields > legend { grid-column: 1 / -1; padding: 0 0 var(--space-1); font-weight: 600; }
-.business-account-fund-fields > legend::before { display: none !important; content: none !important; }
-.business-account-fund-fields > :is(label, .ui-popup-select) {
-  display: grid;
-  grid-template-columns: minmax(100px, 34%) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 0;
-  min-width: 0;
-  margin: 0;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text);
-  font-size: var(--font-size-small);
-}
-body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) {
-  display: grid !important;
-  grid-template-columns: minmax(100px, 34%) minmax(0, 1fr) !important;
-  flex-direction: unset !important;
-  align-items: stretch !important;
-  gap: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--color-border) !important;
-  background: transparent !important;
-}
-.business-account-fund-fields > :is(label, .ui-popup-select) > :is(span, .ui-popup-select-label) {
+#root .shell-main .business-account-hero {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-weight: 500;
-}
-body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) > span {
-  display: flex !important;
-  align-items: center !important;
-  min-width: 0 !important;
-  padding: var(--space-1) var(--space-2) !important;
-  background: transparent !important;
-  color: var(--color-text-muted) !important;
-  font-size: var(--font-size-small) !important;
-  font-weight: 500 !important;
-}
-.business-account-fund-fields > label > :not(span),
-.business-account-fund-fields > .ui-popup-select > .ui-popup-select-control {
-  align-self: center;
-  box-sizing: border-box;
-  width: calc(100% - 2 * var(--space-1));
-  min-width: 0;
-  height: 32px;
-  margin: var(--space-1);
-}
-body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) > :not(span) {
-  width: calc(100% - 2 * var(--space-1)) !important;
-  min-height: 32px !important;
-  height: 32px !important;
-  margin: var(--space-1) !important;
-}
-.business-account-fund-fields > .ui-popup-select { gap: 0; }
-.business-account-fund-fields > .ui-popup-select .ui-popup-select-control { border-radius: 4px; }
-.business-account-fund-fields > label:has(textarea) { grid-column: 1 / -1; }
-.business-account-fund-fields > label > textarea {
-  min-height: 56px;
-  height: 56px;
-  padding: var(--space-1) var(--space-2);
-  resize: vertical;
-}
-body .ui-modal:has(form) form .business-account-fund-fields > label:not(:has(input[type="checkbox"], input[type="radio"])) > textarea {
-  width: calc(100% - 2 * var(--space-1)) !important;
-  min-height: 56px !important;
-  height: 56px !important;
-  margin: var(--space-1) !important;
+  justify-content: space-between;
+  gap: 16px 24px;
 }
 
-@media (max-width: 640px) {
-  .business-account-fund-fields { grid-template-columns: minmax(0, 1fr); }
-  .business-account-fund-fields > label:has(textarea) { grid-column: auto; }
+.business-hero-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  min-width: 0;
+}
+
+.business-org-badge {
+  display: inline-flex;
+  flex: 0 0 46px;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: var(--color-blue-strong);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.business-hero-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.business-hero-sub {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.business-hero-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.business-hero-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.business-hero-metric-label {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.business-hero-metric-value {
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#root .shell-main .business-account-hero .accounts-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#root .shell-main .business-account-hero .accounts-heading-actions button.accounts-outline-action:disabled {
+  border-color: #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #64748b !important;
+}
+
+#root .shell-main .business-account-hero .accounts-heading-actions button.accounts-outline-action:disabled svg {
+  color: #94a3b8 !important;
 }
 
 .business-account-summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 260px));
+  gap: 14px;
+  padding: 16px 16px 12px;
 }
 
 .business-account-summary-card {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 16px 18px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
-.clients-filters.accounts-list-filters.accounts-compact-filters {
-  grid-template-columns: repeat(3, minmax(0, 320px));
-  gap: 0;
-  padding: var(--space-2);
-  background: var(--color-surface);
+.business-summary-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
 }
 
-.accounts-compact-filters .clients-search.accounts-search,
-.accounts-compact-filters .ui-popup-select {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
+.business-summary-value {
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.accounts-compact-filters .accounts-filter-label,
-.accounts-compact-filters .ui-popup-select-label {
+.business-info-banner {
   display: flex;
   align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  font-size: var(--font-size-small);
+  gap: 8px;
+  margin: 0 16px 12px;
+  padding: 9px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12.5px;
+}
+
+.business-info-banner svg {
+  flex: 0 0 auto;
+  color: var(--color-blue-strong);
+}
+
+#root .shell-main .business-list-filters {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-top: 1px solid var(--color-border) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+#root .shell-main .business-list-filters .accounts-filter-actions button.button-secondary,
+#root .shell-main .business-list-filters .accounts-filter-actions button.accounts-columns-toggle {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .business-list-filters .accounts-filter-actions button.button-secondary svg,
+#root .shell-main .business-list-filters .accounts-filter-actions button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .business-list-filters .accounts-filter-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main .business-list-filters .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+.business-fee-settings {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.business-fee-settings-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14.5px;
   font-weight: 600;
 }
 
-.accounts-compact-filters .clients-search-field,
-.accounts-compact-filters .ui-popup-select-control {
-  width: auto;
-  min-width: 0;
-  height: var(--control-height);
-  margin: var(--space-1);
-  border: 1px solid var(--color-border-strong);
+.business-fee-settings-heading svg {
+  color: var(--color-blue-strong);
 }
 
-.accounts-compact-filters .clients-search-field input {
-  height: 100%;
-  border: 0;
-  outline: 0;
+.business-fee-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #ffffff;
 }
 
-.accounts-compact-filters .accounts-filter-actions {
+.business-fee-card h4 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.business-fee-card p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+.business-fee-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 260px));
+  gap: 12px 24px;
+  font-size: 13px;
+}
+
+.business-fee-grid span {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.business-fee-grid strong {
+  color: var(--color-text);
+  font-size: 13.5px;
+}
+
+#root .shell-main .business-fee-card button.accounts-outline-action:disabled {
+  width: fit-content;
+  border-color: #cbd5e1 !important;
+  background: #f8fafc !important;
+  color: #64748b !important;
+}
+
+#root .shell-main .business-fee-card button.accounts-outline-action:disabled svg {
+  color: #94a3b8 !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 48px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state svg {
+  color: #94a3b8 !important;
+}
+
+/* Clean white Add Funds modal */
+body .business-account-fund-modal {
+  width: min(600px, calc(100vw - 24px));
+  border-radius: 12px !important;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+body .business-account-fund-modal .ui-modal-header {
+  min-height: 52px !important;
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+}
+
+body .business-account-fund-modal .ui-modal-header h2 {
+  background: transparent !important;
+  color: var(--color-text) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+}
+
+body .business-account-fund-modal .ui-modal-header::after {
+  display: none !important;
+  content: none !important;
+}
+
+body .business-account-fund-modal .ui-modal-close {
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #64748b !important;
+}
+
+body .business-account-fund-modal .ui-modal-close:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+body .business-account-fund-modal .ui-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+
+body .business-account-fund-modal .ui-modal-footer button.button-secondary {
+  border: 1px solid #d1d5db !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+body .business-account-fund-modal .ui-modal-footer button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+body .business-account-fund-modal .ui-modal-footer button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #f8fafc !important;
+  color: var(--color-blue-strong) !important;
+}
+
+body .business-account-fund-modal .ui-modal-footer button.button-primary {
+  border: 1px solid var(--color-blue-strong) !important;
+  border-radius: 6px !important;
+  background: var(--color-blue) !important;
+  color: #ffffff !important;
+}
+
+body .business-account-fund-modal .ui-modal-footer button.button-primary:disabled {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+}
+
+body .business-account-fund-modal .ui-modal-footer button.button-primary:disabled svg {
+  color: #64748b !important;
+}
+
+.business-account-service-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12.5px;
+}
+
+.business-account-fund-form {
+  display: grid;
+  gap: 12px;
+}
+
+.business-account-fund-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.business-account-fund-fields > legend {
+  display: none;
+}
+
+.business-account-fund-fields > label {
+  display: grid;
+  gap: 5px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.business-account-fund-fields > label:has(textarea) {
+  grid-column: 1 / -1;
+}
+
+.business-account-fund-fields input,
+.business-account-fund-fields textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.business-checkbox-label {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-}
-
-.accounts-compact-filters > button {
-  justify-self: start;
-  margin-left: var(--space-2);
-}
-
-@media (max-width: 900px) {
-  .clients-filters.accounts-list-filters.accounts-compact-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  gap: 6px;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 @media (max-width: 640px) {
-  .clients-filters.accounts-list-filters.accounts-compact-filters {
+  .business-account-summary {
     grid-template-columns: minmax(0, 1fr);
   }
-  .accounts-compact-filters > button {
-    margin: var(--space-1) 0;
+  .business-account-summary-card {
+    align-items: flex-start;
+  }
+  .business-account-fund-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
