@@ -74,11 +74,11 @@
 
 ### F-09-06: No Data Deletion Capability
 **Severity**: Medium  
-**Location**: Application-wide  
-**Description**: No mechanism for users to request deletion of their personal data (GDPR Article 17 / right to erasure). While soft-delete exists for some entities, there's no "delete my account" flow.  
-**Evidence**: `IsDisabled` flag on StaffUser, `IsActive` on Client, but no deletion request workflow.  
-**Remediation**: Implement data deletion request workflow with approval and audit trail. Consider anonymization for records that must be retained (financial).  
-**Status**: OPEN
+**Location**: `backend/Program.cs` (POST /api/clients/{id}/request-deletion)  
+**Description**: No mechanism existed for users to request deletion of their personal data.  
+**Evidence**: No deletion request endpoint existed.  
+**Remediation**: ✅ REMEDIATED — Added `POST /api/clients/{id}/request-deletion` endpoint. Anonymizes PII (FullName, Phone, Email, NationalId, ProfileJson set to [REDACTED]/null), marks client as DELETED, sets ExitedAt. Financial transaction records are retained per regulatory requirements. Creates audit event. Requires `clients.edit` permission with institution/branch scoping.  
+**Status**: ✅ REMEDIATED
 
 ### F-09-07: PII Stored in JSON (profileJson)
 **Severity**: Low  

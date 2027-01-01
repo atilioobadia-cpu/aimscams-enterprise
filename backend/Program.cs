@@ -932,6 +932,44 @@ app.MapGet("/api/clients/{id:guid}/export", async (HttpContext context, Guid id,
     return Results.Ok(export);
 }).RequireAuthorization();
 
+// Data deletion request endpoint (GDPR/PDPA right to erasure)
+app.MapPost("/api/clients/{id:guid}/request-deletion", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+
+    var scope = await branchScopes.GetAsync(user, "clients.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+
+    var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
+    if (client is null) return Results.NotFound();
+
+    // Anonymize PII while retaining financial records for regulatory compliance
+    var now = DateTimeOffset.UtcNow;
+    client.FullName = "[REDACTED]";
+    client.Phone = null;
+    client.Email = null;
+    client.NationalId = null;
+    client.ProfileJson = null;
+    client.Status = "DELETED";
+    client.ExitedAt = now;
+    client.ExitReason = "Data deletion request (GDPR/PDPA right to erasure)";
+    client.UpdatedAt = now;
+
+    db.AuditEvents.Add(AuditEvent.Record(
+        user.InstitutionId, userId, "client-data-deletion-requested", "success", "client-service", now,
+        "Client", client.Id.ToString(), "PII anonymized, financial records retained per regulatory requirements."));
+
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(new { deleted = true, id = client.Id, message = "Client data has been anonymized. Financial records retained per regulatory requirements." });
+}).RequireAuthorization();
+
 app.MapGet("/api/members/{id:guid}/balance", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
     var identity = context.User.Identity as ClaimsIdentity;
