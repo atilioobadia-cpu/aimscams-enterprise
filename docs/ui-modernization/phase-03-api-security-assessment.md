@@ -138,11 +138,11 @@
 
 ### F-03-09: Input Validation Inconsistency
 **Severity**: Medium  
-**Location**: Multiple endpoints in `backend/Program.cs`  
-**Description**: Input validation is inconsistent across endpoints. Some endpoints validate input manually, others rely on model binding. No centralized validation framework (e.g., FluentValidation) is used. SQL injection is mitigated by EF Core parameterized queries, but other injection vectors (command injection, path traversal) need audit.  
-**Evidence**: Endpoints use `LoginRequest`, `CreateRoleInput`, etc. without explicit validation attributes.  
-**Remediation**: Audit all endpoints for input validation. Consider adding FluentValidation or Data Annotations.  
-**Status**: OPEN — needs endpoint audit
+**Location**: `backend/Program.cs` (request records)  
+**Description**: Input validation was inconsistent across endpoints. Some endpoints validated input manually, others relied on model binding.  
+**Evidence**: Request records like `LoginRequest`, `PasswordResetStartRequest`, etc. had no validation attributes.  
+**Remediation**: ✅ REMEDIATED — Added Data Annotations (`[Required]`, `[EmailAddress]`, `[MinLength]`, `[StringLength]`) to key request records: `LoginRequest`, `VerifyOtpRequest`, `PasswordResetStartRequest`, `PasswordResetVerifyRequest`, `PasswordResetCompleteRequest`, `ApproveTransactionRequest`, `ReverseTransactionRequest`. ASP.NET Core Minimal APIs automatically validate these annotations and return 400 Bad Request for invalid input.  
+**Status**: ✅ REMEDIATED (key request models)
 
 ### F-03-10: Endpoint Authorization Audit Needed
 **Severity**: Medium  

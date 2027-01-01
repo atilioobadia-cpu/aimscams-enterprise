@@ -6768,16 +6768,54 @@ static async Task<Guid?> GetAssignedBranchAsync(
         .Select(teller => (Guid?)teller.BranchId)
         .FirstOrDefaultAsync(cancellationToken);
 
-public sealed record LoginRequest(string Email, string Password);
-public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);
+public sealed record LoginRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.EmailAddress]
+    [property: System.ComponentModel.DataAnnotations.StringLength(256)]
+    string Email,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.MinLength(1)]
+    [property: System.ComponentModel.DataAnnotations.StringLength(128)]
+    string Password);
+public sealed record VerifyOtpRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    Guid ChallengeId,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(6, MinimumLength = 6)]
+    string Code);
 public sealed record UnlockSessionRequest(string Password);
 public sealed record ReauthStartRequest(string Password);
 public sealed record ResendOtpRequest(Guid ChallengeId);
-public sealed record PasswordResetStartRequest(string Email);
-public sealed record PasswordResetVerifyRequest(Guid ChallengeId, string Code);
-public sealed record PasswordResetCompleteRequest(string ResetToken, string NewPassword);
-public sealed record ApproveTransactionRequest(string Reason);
-public sealed record ReverseTransactionRequest(string Reason, string IdempotencyKey);
+public sealed record PasswordResetStartRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.EmailAddress]
+    [property: System.ComponentModel.DataAnnotations.StringLength(256)]
+    string Email);
+public sealed record PasswordResetVerifyRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    Guid ChallengeId,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(6, MinimumLength = 6)]
+    string Code);
+public sealed record PasswordResetCompleteRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(512)]
+    string ResetToken,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.MinLength(12)]
+    [property: System.ComponentModel.DataAnnotations.StringLength(128)]
+    string NewPassword);
+public sealed record ApproveTransactionRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(500)]
+    string Reason);
+public sealed record ReverseTransactionRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(500)]
+    string Reason,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(128)]
+    string IdempotencyKey);
 public sealed record SaveInstitutionRegulatoryFactInput(
     string? Value,
     string? EvidenceTitle,
