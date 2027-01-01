@@ -2613,6 +2613,8 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.ToTable("AspNetUsers", null, t =>
                         {
+                            t.HasCheckConstraint("CK_StaffUser_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+
                             t.HasCheckConstraint("CK_StaffUser_InstitutionId", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
                 });

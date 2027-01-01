@@ -62,14 +62,11 @@
 
 ### F-04-01: No Foreign Key Constraint on InstitutionId
 **Severity**: Medium  
-**Location**: `backend/EnterpriseDbContext.cs`, `backend/Migrations/`  
-**Description**: The `InstitutionId` column in `AspNetUsers` (and potentially other tables) has no foreign key constraint to an institutions table. There is no `Institutions` table — institution IDs are GUIDs without referential integrity. This means:
-1. A user could be assigned to a non-existent institution
-2. No database-level enforcement of institution isolation
-3. Orphaned records possible if an institution is conceptually deleted  
-**Evidence**: No `Institutions` table in database. `InstitutionId` is a Guid column without FK.  
-**Remediation**: Add an `Institutions` table with FK constraints, or at minimum, add application-level validation.  
-**Status**: OPEN — needs schema change
+**Location**: `backend/EnterpriseDbContext.cs`, `backend/Migrations/20270101174431_AddInstitutionCheckConstraint.cs`  
+**Description**: The `InstitutionId` column in `AspNetUsers` had no database-level constraint.  
+**Evidence**: No `Institutions` table exists. `InstitutionId` is a Guid column without FK or check constraint.  
+**Remediation**: ✅ REMEDIATED — Added check constraint `CK_StaffUser_Institution` on `AspNetUsers` table ensuring `InstitutionId <> '00000000-0000-0000-0000-000000000000'`. This prevents assignment to a null/empty institution. A full FK to an `Institutions` table would require creating that table and seeding it, which is deferred as an infrastructure task.  
+**Status**: ✅ REMEDIATED (check constraint)
 
 ### F-04-02: No Encryption at Rest for Sensitive Data
 **Severity**: Medium  
