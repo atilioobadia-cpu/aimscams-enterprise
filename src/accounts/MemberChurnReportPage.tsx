@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Play, RotateCcw } from 'lucide-react';
+import { Download, Play, RotateCcw, UserRoundMinus } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
+import { downloadCsv, downloadExcel } from '../ui/download';
+import { downloadPdf } from '../ui/downloadPdf';
 import { apiGet, isApiError } from '../api/client';
 import { formatDate } from '../ui/format';
+import { notify } from '../ui/notify';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
 import './ReconciliationReportPage.css';
+import './reports.css';
 
 type MemberChurnSummary = {
   totalMembers: number;
@@ -18,7 +22,7 @@ type MemberChurnSummary = {
 };
 
 function share(part: number, whole: number): string {
-  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return '?';
+  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return '—';
   return `${((part / whole) * 100).toFixed(1)}% of members`;
 }
 
@@ -74,41 +78,84 @@ export default function MemberChurnReportPage() {
   }, []);
 
   const periodApplied = Boolean(summary?.periodFrom && summary?.periodTo);
+  const periodLabel = periodApplied && summary?.periodFrom && summary?.periodTo
+    ? `${formatDate(summary.periodFrom)} to ${formatDate(summary.periodTo)}`
+    : 'All time';
+
+  function exportSummary(format: 'pdf' | 'excel' | 'csv') {
+    if (!summary) return;
+    const headers = ['Metric', 'Value'];
+    const rows = [
+      ['Total members', String(summary.totalMembers ?? 0)],
+      ['Active members', String(summary.activeMembers ?? 0)],
+      ['Exited members', String(summary.exitedMembers ?? 0)],
+      ['New members in period', String(summary.newMembersInPeriod ?? 0)],
+      ['Active share', share(Number(summary.activeMembers ?? 0), Number(summary.totalMembers ?? 0))],
+      ['Exit share', share(Number(summary.exitedMembers ?? 0), Number(summary.totalMembers ?? 0))],
+      ['Period', periodLabel],
+    ];
+    try {
+      if (format === 'pdf') downloadPdf('member-churn-report', headers, rows);
+      else if (format === 'excel') downloadExcel('member-churn-report.xls', headers, rows);
+      else downloadCsv('member-churn-report.csv', headers, rows);
+      notify.success({ title: 'Report downloaded', message: `Member Churn Report was exported as ${format.toUpperCase()}.` });
+    } catch (cause) {
+      notify.error({ title: 'Report download failed', message: cause instanceof Error ? cause.message : 'The report could not be exported.' });
+    }
+  }
 
   return (
-    <div className="reconciliation-page">
-      <div className="shell-heading">
-        <div><h1>Member churn report</h1></div>
+    <div className="report-page">
+      <div className="shell-heading loans-page-heading report-page-header">
+        <div className="report-page-heading">
+          <h1>
+            <UserRoundMinus className="loans-title-icon" size={22} aria-hidden="true" />
+            Member Churn Report
+          </h1>
+        </div>
+        <div className="panel-actions report-panel-actions">
+          <ActionButton type="button" icon={<Download size={14} />} className="button-secondary report-download-action" disabled={!summary || loading} onClick={() => exportSummary('pdf')}>Download PDF</ActionButton>
+          <ActionButton type="button" icon={<Download size={14} />} className="button-secondary report-download-action" disabled={!summary || loading} onClick={() => exportSummary('excel')}>Download Excel</ActionButton>
+          <ActionButton type="button" icon={<Download size={14} />} className="button-secondary report-download-action" disabled={!summary || loading} onClick={() => exportSummary('csv')}>Download CSV</ActionButton>
+        </div>
       </div>
-      <section className="shell-panel reconciliation-section" aria-label="Member churn report">
-        <div className="reconciliation-section-content">
-          <div className="clients-filters accounts-list-filters report-filters accounts-compact-filters">
-            <label className="accounts-filter-date" htmlFor="member-churn-from"><span>Start date</span><DatePicker id="member-churn-from" value={from} onChange={setFrom} /></label>
-            <label className="accounts-filter-date" htmlFor="member-churn-to"><span>End date</span><DatePicker id="member-churn-to" value={to} onChange={setTo} /></label>
-            <div className="accounts-filter-actions">
-              <ActionButton type="button" icon={<Play />} className="button-primary" onClick={submit} disabled={loading}>Submit</ActionButton>
-              <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={clear} disabled={loading}>Clear filters</ActionButton>
-            </div>
+
+      <section className="shell-panel report-page-panel" aria-label="Member churn report filters">
+        <div className="report-filters report-crb-toolbar">
+          <label className="accounts-filter-date report-filter-field-block" htmlFor="member-churn-from">
+            <span>Start date</span>
+            <DatePicker id="member-churn-from" value={from} onChange={setFrom} />
+          </label>
+          <label className="accounts-filter-date report-filter-field-block" htmlFor="member-churn-to">
+            <span>End date</span>
+            <DatePicker id="member-churn-to" value={to} onChange={setTo} />
+          </label>
+          <div className="report-crb-actions">
+            <ActionButton type="button" icon={<Play size={14} />} className="button-primary" onClick={submit} disabled={loading}>Submit</ActionButton>
+            <ActionButton type="button" icon={<RotateCcw size={14} />} className="button-secondary" onClick={clear} disabled={loading}>Clear filters</ActionButton>
           </div>
         </div>
       </section>
-      <section className="shell-panel reconciliation-section" aria-label="Member churn results">
-        <header className="shell-panel-header"><h2>Membership movement</h2></header>
-        <div className="reconciliation-section-content">
+
+      <section className="shell-panel report-page-panel" aria-label="Member churn results">
+        <header className="report-card-subheader">
+          <h2>Membership Movement</h2>
+        </header>
+        <div className="report-churn-content">
           {loading ? <LoadingState label="Loading member churn" />
             : forbidden ? <ForbiddenState message="Reading member churn requires the reports view permission." />
               : error ? <ErrorState message={error} onRetry={() => setAppliedPeriod((period) => ({ ...period, revision: period.revision + 1 }))} />
                 : !summary ? <ErrorState message="No member churn summary was returned." onRetry={() => setAppliedPeriod((period) => ({ ...period, revision: period.revision + 1 }))} />
                   : (
-                      <dl className="loan-reconciliation-summary">
-                        <div><dt>Total members</dt><dd>{Number(summary.totalMembers ?? 0).toLocaleString()}</dd></div>
-                        <div><dt>Active members</dt><dd>{Number(summary.activeMembers ?? 0).toLocaleString()}</dd></div>
-                        <div><dt>Exited members</dt><dd>{Number(summary.exitedMembers ?? 0).toLocaleString()}</dd></div>
-                        <div><dt>New members in period</dt><dd>{Number(summary.newMembersInPeriod ?? 0).toLocaleString()}</dd></div>
-                        <div><dt>Active share</dt><dd>{share(Number(summary.activeMembers ?? 0), Number(summary.totalMembers ?? 0))}</dd></div>
-                        <div><dt>Exit share</dt><dd>{share(Number(summary.exitedMembers ?? 0), Number(summary.totalMembers ?? 0))}</dd></div>
-                        <div><dt>Period</dt><dd>{periodApplied && summary.periodFrom && summary.periodTo ? `${formatDate(summary.periodFrom)} to ${formatDate(summary.periodTo)}` : 'All time'}</dd></div>
-                      </dl>
+                    <dl className="report-churn-kpi-grid">
+                      <div className="report-churn-kpi-card"><dt>Total members</dt><dd className="is-accent">{Number(summary.totalMembers ?? 0).toLocaleString()}</dd></div>
+                      <div className="report-churn-kpi-card"><dt>Active members</dt><dd className="is-positive">{Number(summary.activeMembers ?? 0).toLocaleString()}</dd></div>
+                      <div className="report-churn-kpi-card"><dt>Exited members</dt><dd className="is-muted">{Number(summary.exitedMembers ?? 0).toLocaleString()}</dd></div>
+                      <div className="report-churn-kpi-card"><dt>New members in period</dt><dd className="is-accent">{Number(summary.newMembersInPeriod ?? 0).toLocaleString()}</dd></div>
+                      <div className="report-churn-kpi-card"><dt>Active share</dt><dd>{share(Number(summary.activeMembers ?? 0), Number(summary.totalMembers ?? 0))}</dd></div>
+                      <div className="report-churn-kpi-card"><dt>Exit share</dt><dd>{share(Number(summary.exitedMembers ?? 0), Number(summary.totalMembers ?? 0))}</dd></div>
+                      <div className="report-churn-kpi-card is-wide"><dt>Period</dt><dd>{periodLabel}</dd></div>
+                    </dl>
                   )}
         </div>
       </section>

@@ -1,63 +1,103 @@
-.requests-page-filters { grid-template-columns: minmax(240px, 1.3fr) auto auto 36px; align-items: end; gap: var(--space-2); }
-.requests-page-filters .clients-search-field { width: 100%; }
-.requests-page-filters .accounts-clear-filters { align-self: end; }
-.requests-page-filters .accounts-columns-toggle { align-self: end; }
+/* Wave 8 — Requests workspace styling (Mafanikio blue palette). */
 
-.clients-filters.accounts-list-filters.accounts-compact-filters {
-  grid-template-columns: repeat(3, minmax(0, 320px));
-  gap: 0;
-  padding: var(--space-2);
-  background: var(--color-surface);
+#root .shell-main .requests-kpi-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px 32px;
 }
 
-.accounts-compact-filters .clients-search.accounts-search,
-.accounts-compact-filters .ui-popup-select {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  border: 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.accounts-compact-filters .accounts-filter-label,
-.accounts-compact-filters .ui-popup-select-label {
+.requests-title-block {
   display: flex;
   align-items: center;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-surface-3);
-  font-size: var(--font-size-small);
-  font-weight: 600;
+  gap: 10px;
+  min-width: 140px;
 }
 
-.accounts-compact-filters .clients-search-field,
-.accounts-compact-filters .ui-popup-select-control {
-  width: auto;
+.requests-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+
+.requests-kpi-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
-  height: var(--control-height);
-  margin: var(--space-1);
-  border: 1px solid var(--color-border-strong);
 }
 
-.accounts-compact-filters .clients-search-field input {
-  height: 100%;
-  border: 0;
-  outline: 0;
+.requests-kpi-label {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.accounts-compact-filters .accounts-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
+.requests-kpi-value {
+  color: var(--color-blue-strong);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 900px) {
-  .clients-filters.accounts-list-filters.accounts-compact-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+#root .shell-main .requests-list-filters {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--color-border) !important;
+}
+
+#root .shell-main .requests-list-filters .accounts-filter-actions button.button-secondary,
+#root .shell-main .requests-list-filters .accounts-filter-actions button.accounts-columns-toggle {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .requests-list-filters .accounts-filter-actions button.button-secondary svg,
+#root .shell-main .requests-list-filters .accounts-filter-actions button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .requests-list-filters .accounts-filter-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main .requests-list-filters .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .requests-list-filters .accounts-filter-actions button.button-secondary:hover:not(:disabled) svg,
+#root .shell-main .requests-list-filters .accounts-filter-actions button.accounts-columns-toggle:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  padding: 48px 16px !important;
+  color: var(--color-text-muted) !important;
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+#root .shell-main .loan-applications-table tbody td .client-empty-state svg {
+  color: #94a3b8 !important;
 }
 
 @media (max-width: 640px) {
-  .clients-filters.accounts-list-filters.accounts-compact-filters {
-    grid-template-columns: minmax(0, 1fr);
+  .requests-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 12px 16px;
   }
 }
