@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { Pause, Play, Plus, RefreshCw, Repeat, Save, Trash2, X } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -239,7 +239,8 @@ export default function AutoDebitPage() {
   return (
     <div className="page account-form-page">
       <PageHeader
-        title="Auto debit"
+        title="Auto Debit"
+        icon={<Repeat size={20} />}
         description="Manage recurring standing instructions linking borrower savings accounts to scheduled loan repayments."
       />
 

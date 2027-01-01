@@ -5,7 +5,7 @@ export type StandardRoleTemplate = {
 
 // Avoid destructive, approval, reversal, and disbursement rights unless needed.
 export const STANDARD_ROLE_TEMPLATES: StandardRoleTemplate[] = [
-  { name: 'Accountant', permissions: ['accounting.view', 'accounting.entries.create', 'transactions.view', 'shares.view', 'reports.view', 'reports.download'] },
+  { name: 'Accountant', permissions: ['accounting.view', 'accounting.entries.create', 'transactions.view', 'shares.view', 'imports.view', 'reports.view', 'reports.download'] },
   { name: 'Admin', permissions: [
     'settings.organisation.view', 'settings.organisation.edit',
     'settings.regulatory.view', 'settings.regulatory.edit', 'settings.regulatory.verify',
@@ -18,6 +18,7 @@ export const STANDARD_ROLE_TEMPLATES: StandardRoleTemplate[] = [
     'settings.service.view', 'settings.service.edit',
     'settings.autodebit.view', 'settings.autodebit.edit',
     'shares.view', 'shares.create', 'shares.edit',
+    'imports.view', 'imports.create', 'imports.execute',
     'dashboard.view', 'reports.view',
   ] },
   { name: 'Auditor', permissions: ['dashboard.view', 'clients.view', 'loans.view', 'savings.view', 'shares.view', 'transactions.view', 'accounting.view', 'reports.view', 'reports.download'] },

@@ -68,3 +68,47 @@
 .role-no-permissions, .role-template-hint { color: var(--color-text-muted); font-size: var(--font-size-small); }
 .role-source { display: inline-flex; align-items: center; white-space: nowrap; color: var(--color-text); font-size: var(--font-size-small); }
 .role-source-template { color: var(--color-text-muted); }
+
+/* Wave 12 — Role Management Toolbar & Modal Tab Specificity Guards */
+#root .shell-main .role-list-filters button.clients-clear-filters,
+#root .shell-main .role-list-filters button.clients-columns-toggle {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .role-list-filters button.clients-clear-filters svg,
+#root .shell-main .role-list-filters button.clients-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .role-list-filters button.clients-clear-filters:hover:not(:disabled),
+#root .shell-main .role-list-filters button.clients-columns-toggle:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+body .ui-modal .role-modal-tabs button {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  color: #64748b !important;
+  box-shadow: none !important;
+}
+
+body .ui-modal .role-modal-tabs button.is-active {
+  background: transparent !important;
+  border-bottom-color: #087bb5 !important;
+  color: #006da3 !important;
+  font-weight: 600 !important;
+}
+
+body .ui-modal .role-modal-tabs button:hover:not(:disabled) {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}

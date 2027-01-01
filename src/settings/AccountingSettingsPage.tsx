@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Lock, Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, Unlock, X } from 'lucide-react';
+import { Calculator, Lock, Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, Unlock, X } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { PageHeader } from '../ui/PageHeader';
@@ -395,7 +395,7 @@ export default function AccountingSettingsPage() {
 
   return (
     <>
-      <PageHeader title="Accounting" trail={[{ label: 'Settings' }, { label: 'Accounting' }]} actions={tab === 'financialYear' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowFinancialYearDialog(true)}>Add financial year</ActionButton> : undefined} />
+      <PageHeader title="Accounting" icon={<Calculator size={20} />} trail={[{ label: 'Settings' }, { label: 'Accounting' }]} actions={tab === 'financialYear' ? <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowFinancialYearDialog(true)}>Add financial year</ActionButton> : undefined} />
       <section className="shell-panel" aria-label="Accounting settings">
         <PageTabs idPrefix="accounting-settings" ariaLabel="Accounting settings sections" options={TABS.map((t) => ({ value: t.id, label: t.label }))} value={tab} onChange={setTab} />
 

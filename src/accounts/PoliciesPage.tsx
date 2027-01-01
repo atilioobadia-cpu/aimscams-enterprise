@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Search, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Search, Shield, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
 import {
   CREDIT_APPROVAL_SECTION,
   CREDIT_BASIC_FIELDS,
@@ -739,13 +739,13 @@ export default function PoliciesPage() {
   const emptyTitle = tab === 'credit' ? 'credit product policies' : tab === 'holidays' ? 'holidays' : 'membership policies';
 
   if (viewingMembership) return <>
-    <div className="shell-heading"><h1>Membership Policy</h1></div>
+    <div className="shell-heading loans-page-heading"><div className="ui-page-title-row"><span className="loans-title-icon" aria-hidden="true"><Shield size={20} /></span><h1>Membership Policy</h1></div></div>
     <MembershipPolicyDetail policy={viewingMembership} onBack={() => setViewingMembership(null)} onEdit={() => { setEditingMembership(viewingMembership); setViewingMembership(null); }} />
     {editingMembership !== undefined && <PolicyDialog policy={editingMembership} onClose={() => setEditingMembership(undefined)} onSaved={onSaved} />}
   </>;
 
   if (viewingCredit) return <>
-    <div className="shell-heading"><h1>Credit Product Policy</h1></div>
+    <div className="shell-heading loans-page-heading"><div className="ui-page-title-row"><span className="loans-title-icon" aria-hidden="true"><Shield size={20} /></span><h1>Credit Product Policy</h1></div></div>
     <CreditPolicyDetail policy={viewingCredit} onBack={() => setViewingCredit(null)} onEdit={() => { setEditingCredit(viewingCredit); setViewingCredit(null); }} />
     {editingCredit !== undefined && <CreditPolicyDialog policy={editingCredit} onClose={() => setEditingCredit(undefined)} onSaved={onSaved} />}
   </>;
@@ -756,7 +756,7 @@ export default function PoliciesPage() {
       : <ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => setShowHolidayDialog(true)}>Add Holiday</ActionButton>;
 
   return <>
-    <div className="shell-heading"><h1>Policies</h1><div className="panel-actions">{actions}</div></div>
+    <div className="shell-heading loans-page-heading"><div className="ui-page-title-row"><span className="loans-title-icon" aria-hidden="true"><Shield size={20} /></span><h1>Policies</h1></div><div className="panel-actions">{actions}</div></div>
     <section className="shell-panel clients-panel" aria-label="Policies">
       <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { setTab(value as Tab); setSearch(''); setStatus(''); setPage(1); }} />
       {referenceImportMessage && <p className="policy-import-feedback" role="status">{referenceImportMessage}</p>}

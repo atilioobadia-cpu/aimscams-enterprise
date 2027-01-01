@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
-import { Pencil, Save, X } from 'lucide-react';
+import { Pencil, Save, Wrench, X } from 'lucide-react';
 import { DetailSections } from '../ui/DetailSections';
 import { PageTabs } from '../ui/PageTabs';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -78,7 +78,7 @@ export default function AccountSettingsPage() {
 
   return (
     <>
-      <PageHeader title="General" trail={[{ label: 'Settings' }, { label: 'General' }]} />
+      <PageHeader title="General" icon={<Wrench size={20} />} trail={[{ label: 'Settings' }, { label: 'General' }]} />
       <section className="shell-panel settings-general-panel" aria-label="General settings">
         <PageTabs idPrefix="general-settings" ariaLabel="General settings sections" options={[{ value: 'info', label: 'Info' }, { value: 'appearance', label: 'Appearance' }]} value={tab} onChange={setTab} />
 
@@ -116,18 +116,25 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
     wakandiId: organisation?.wakandiId || '',
   });
 
-  const rows: [string, string][] = [
-    ['Credit union name', organisation?.name || 'Not available'],
-    ['Description', organisation?.description || 'Not available'],
-    ['Address', organisation?.address || 'Not available'],
-    ['Registration number', organisation?.registrationNumber || 'Not available'],
-    ['License number', organisation?.licenceNumber || 'Not available'],
-    ['Tax number', organisation?.taxNumber || 'Not available'],
-    ['Module type', organisation?.moduleTypeName || 'Not available'],
-    ['Mode', organisation?.mode || 'Not available'],
-    ['Stage', organisation ? stageLabel(organisation.stage) : 'Not available'],
-    ['KYC status', organisation ? kycLabel(organisation.kycStatus) : 'Not available'],
-    ['Wakandi id', organisation?.wakandiId || 'Not available'],
+  const kycStatusText = organisation ? kycLabel(organisation.kycStatus) : 'Not available';
+  const kycStatusNode = organisation ? (
+    <span className={`settings-status-pill ${organisation.kycStatus === 1 ? 'is-active' : 'is-pending'}`}>
+      {kycStatusText}
+    </span>
+  ) : 'Not available';
+
+  const rows: { label: string; value: ReactNode; tooltip?: string }[] = [
+    { label: 'Credit union name', value: organisation?.name || 'Not available' },
+    { label: 'Description', value: organisation?.description || 'Not available' },
+    { label: 'Address', value: organisation?.address || 'Not available' },
+    { label: 'Registration number', value: organisation?.registrationNumber || 'Not available' },
+    { label: 'License number', value: organisation?.licenceNumber || 'Not available' },
+    { label: 'Tax number', value: organisation?.taxNumber || 'Not available' },
+    { label: 'Module type', value: organisation?.moduleTypeName || 'Not available' },
+    { label: 'Mode', value: organisation?.mode || 'Not available' },
+    { label: 'Stage', value: organisation ? stageLabel(organisation.stage) : 'Not available' },
+    { label: 'KYC status', value: kycStatusNode, tooltip: kycStatusText },
+    { label: 'Institution ID', value: organisation?.wakandiId || 'Not available' },
   ];
 
   const handleSave = () => {
@@ -162,7 +169,7 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
             <label className="branch-field"><span>Mode</span><input className="input" value={form.mode || ''} onChange={e => setForm(f => ({ ...f, mode: e.target.value }))} /></label>
             <label className="branch-field"><span>Stage</span><select className="input" value={form.stage ?? 1} onChange={e => setForm(f => ({ ...f, stage: Number(e.target.value) }))}><option value={1}>Test</option><option value={2}>Live</option></select></label>
             <label className="branch-field"><span>KYC status</span><select className="input" value={form.kycStatus ?? 0} onChange={e => setForm(f => ({ ...f, kycStatus: Number(e.target.value) }))}><option value={0}>Unverified</option><option value={1}>Verified</option></select></label>
-            <label className="branch-field"><span>Wakandi id</span><input className="input" value={form.wakandiId || ''} onChange={e => setForm(f => ({ ...f, wakandiId: e.target.value }))} /></label>
+            <label className="branch-field"><span>Institution ID</span><input className="input" value={form.wakandiId || ''} onChange={e => setForm(f => ({ ...f, wakandiId: e.target.value }))} /></label>
           </div>
           {saveError && <p className="settings-general-error" role="alert">{saveError}</p>}
           <div className="settings-general-actions">
@@ -174,7 +181,7 @@ function InfoTab({ organisation, onlineCollection, onSave, saving, saveError }: 
         <>
           <DetailSections sections={[{
             title: 'Organisation settings',
-            fields: rows.map(([label, value]) => ({ label, value })),
+            fields: rows,
           }]} />
           <div className="settings-general-actions">
             <ActionButton type="button" icon={<Pencil />} className="button-primary" onClick={() => setEditing(true)}>{organisation ? 'Edit' : 'Add settings'}</ActionButton>

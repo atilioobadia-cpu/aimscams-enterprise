@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
+import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DialogShell } from '../ui/DialogShell';
@@ -15,6 +15,24 @@ import { SearchableMultiSelect } from '../ui/SearchableMultiSelect';
 import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
+import '../accounts/loan-applications.css';
+
+const AVATAR_PALETTE = ['#087bb5', '#0284c7', '#0f766e', '#2563eb', '#4f46e5', '#0369a1'] as const;
+
+function userAvatarColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+function userInitials(fullName: string | null, email: string): string {
+  const source = (fullName?.trim() || email.split('@')[0] || '?').replace(/[^a-zA-Z0-9\s]/g, ' ');
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
 
 type UserView = {
   id: string;
@@ -349,7 +367,8 @@ export default function UserManagementPage() {
   return (
     <>
       <PageHeader
-        title="Users"
+        title="User Management"
+        icon={<Users size={20} />}
         trail={[{ label: 'Settings' }, { label: 'Users' }]}
         actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New user</ActionButton>}
       />
@@ -387,9 +406,9 @@ export default function UserManagementPage() {
                   <tr key={u.id}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {visibleColumns.has('email') && <th scope="row">{u.email}</th>}
-                    {visibleColumns.has('fullName') && <td>{u.fullName || 'N/A'}</td>}
+                    {visibleColumns.has('fullName') && <td><span className="loan-person-cell"><span className="loan-avatar-badge" style={{ backgroundColor: userAvatarColor(u.fullName || u.email) }} aria-hidden="true">{userInitials(u.fullName, u.email)}</span><span>{u.fullName || 'N/A'}</span></span></td>}
                     {visibleColumns.has('phone') && <td>{u.phoneNumber || 'N/A'}</td>}
-                    {visibleColumns.has('status') && <td>{u.isActive ? 'Active' : 'Inactive'}</td>}
+                    {visibleColumns.has('status') && <td>{!u.isActive ? <span className="loan-status-pill is-rejected">Inactive</span> : !u.emailConfirmed ? <span className="loan-status-pill is-pending">Pending</span> : <span className="loan-status-pill is-active">Active</span>}</td>}
                     {visibleColumns.has('roles') && <td>{u.roleNames.join(', ')}</td>}
                     {visibleColumns.has('actions') && <td>
                       <span className="resource-row-actions">
@@ -457,8 +476,8 @@ export default function UserManagementPage() {
               </fieldset>
 
               <fieldset className="user-choices">
-                <legend>WBA Access</legend>
-                <label><input type="checkbox" checked={hasWba} onChange={(e) => setHasWba(e.target.checked)} /> Has WBA Access</label>
+                <legend>Business Account Access</legend>
+                <label><input type="checkbox" checked={hasWba} onChange={(e) => setHasWba(e.target.checked)} /> Has Business Account Access</label>
               </fieldset>
 
               <fieldset className="user-teller">

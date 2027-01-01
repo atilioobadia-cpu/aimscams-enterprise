@@ -350,3 +350,43 @@
   align-items: center;
   justify-content: center;
 }
+
+/* Wave 12 — Policies Header & Filter Button Specificity Guards */
+#root .shell-main .loans-page-heading .panel-actions button.button-secondary {
+  background: #ffffff !important;
+  color: #087bb5 !important;
+  border: 1px solid #087bb5 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+#root .shell-main .loans-page-heading .panel-actions button.button-secondary svg {
+  color: #087bb5 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .loans-page-heading .panel-actions button.button-secondary:hover:not(:disabled) {
+  background: #eff6ff !important;
+  border-color: #006da3 !important;
+  color: #006da3 !important;
+}
+
+#root .shell-main .clients-panel .accounts-filter-actions button.button-secondary {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .clients-panel .accounts-filter-actions button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .clients-panel .accounts-filter-actions button.button-secondary:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}

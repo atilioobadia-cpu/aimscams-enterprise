@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical, Pencil, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
+import { Building, MoreVertical, Pencil, Plus, RotateCcw, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { isApiError } from '../api/client';
 import { Link, useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
@@ -314,6 +314,7 @@ export default function BranchListPage() {
     <>
       <PageHeader
         title="Branches"
+        icon={<Building size={20} />}
         trail={[{ label: 'Settings' }, { label: 'Branches' }]}
         actions={canCreate ? (
           <Link className="button-secondary" to="/settings/branch/add">

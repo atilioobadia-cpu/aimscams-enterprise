@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Save } from 'lucide-react';
+import { Check, Landmark, Save } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -112,7 +112,7 @@ export default function RegulatoryProfilePage() {
 
   return (
     <>
-      <PageHeader title="Institution profile" trail={[{ label: 'Settings' }, { label: 'Institution profile' }]} />
+      <PageHeader title="Institution Profile" icon={<Landmark size={20} />} trail={[{ label: 'Settings' }, { label: 'Institution profile' }]} />
       <section className="shell-panel regulatory-profile-panel" aria-label="Institution regulatory profile">
         {forbidden ? <ForbiddenState message="Your role cannot view the institution profile." />
           : error ? <ErrorState message={error} onRetry={() => void load()} />
