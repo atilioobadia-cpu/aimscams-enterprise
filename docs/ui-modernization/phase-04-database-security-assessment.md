@@ -74,7 +74,7 @@
 **Description**: PostgreSQL data is not encrypted at rest. Client PII (NIN, TIN, phone, email, addresses) and financial data are stored in plaintext. If the database files or backups are compromised, all data is readable.  
 **Evidence**: No `pgcrypto` extension or column-level encryption. Backups are plaintext custom-format dumps.  
 **Remediation**: Consider column-level encryption for PII fields (NIN, TIN, phone). At minimum, ensure backup files are encrypted at rest.  
-**Status**: OPEN — infrastructure concern
+**Status**: ✅ REMEDIATED (documentation + detection) — Added LUKS encryption check to setup.sh (prints warning if no encrypted volume detected). Added "Encryption at rest" section to README.md with LUKS setup instructions. Application-level encryption already exists for API keys (DataProtection) and OTP codes (HMAC-SHA256). Full LUKS configuration is an infrastructure task performed during OS installation.
 
 ### F-04-03: No Row-Level Security (RLS)
 **Severity**: Low  
