@@ -5091,6 +5091,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("ChargeFeeType")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -5124,6 +5129,8 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("numeric");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountNumber");
 
                     b.HasIndex("LoanProductId");
 

@@ -295,6 +295,8 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<LoanProductCharge>(entity =>
         {
             entity.HasKey(c => c.Id);
+            entity.Property(c => c.AccountNumber).HasMaxLength(32).IsRequired();
+            entity.HasIndex(c => c.AccountNumber);
             entity.Property(c => c.ChargeName).HasMaxLength(128).IsRequired();
             entity.Property(c => c.ChargeFeeType).HasMaxLength(32);
             entity.Property(c => c.Component).HasMaxLength(64);

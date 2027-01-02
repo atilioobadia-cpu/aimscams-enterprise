@@ -92,6 +92,7 @@ public sealed class LoanProductCharge
     // API exposes only LoanProductId on a charge row.
     [JsonIgnore]
     public LoanProduct? LoanProduct { get; set; }
+    public string AccountNumber { get; set; } = "";
     public string PaymentMode { get; set; } = "Payment Upon Processing And Disbursement";
     public string? PaymentUponLoanRepayment { get; set; }
     public string ChargeName { get; set; } = "";

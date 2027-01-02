@@ -550,6 +550,7 @@ function ChargeEditorDialog({
         </form>
       ) : (
         <dl className="resource-details">
+          <div><dt>Account Number</dt><dd>{displayValue(state.record.accountNumber)}</dd></div>
           <div><dt>Charge Name</dt><dd>{displayValue(state.record.chargeName)}</dd></div>
           <div><dt>Charge Type</dt><dd>{displayValue(state.record.chargeFeeType ?? state.record.chargeType ?? state.record.type)}</dd></div>
           <div><dt>General Ledger Code</dt><dd>{displayValue(options.ledgerOptions.find((item) => item.value === String(state.record.incomeLedgerId ?? ''))?.label)}</dd></div>
