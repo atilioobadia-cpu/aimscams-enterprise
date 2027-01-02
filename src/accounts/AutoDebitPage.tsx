@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Plus, RefreshCw, Repeat, Save, Trash2, X } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
@@ -93,6 +93,20 @@ export default function AutoDebitPage() {
   const [viewing, setViewing] = useState<AutoDebitRuleRow | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const optionsLoadedRef = useRef(false);
+
+  const loadModalOptions = useCallback(async () => {
+    if (optionsLoadedRef.current) return;
+    optionsLoadedRef.current = true;
+    const [loanRows, savingsRows] = await Promise.all([
+      apiGetCached<LoanOption[]>('/api/access/loan-accounts', 60_000).catch(() => null),
+      apiGetCached<SavingsOption[]>('/api/access/savings-accounts', 60_000).catch(() => null),
+    ]);
+    if (Array.isArray(loanRows)) setLoans(loanRows);
+    else optionsLoadedRef.current = false;
+    if (Array.isArray(savingsRows)) setSavings(savingsRows);
+    else optionsLoadedRef.current = false;
+  }, []);
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
@@ -102,16 +116,10 @@ export default function AutoDebitPage() {
     setForbidden(false);
     setError(null);
     try {
-      const [data, loanRows, savingsRows] = await Promise.all([
-        apiGet<RulesResponse>('/api/auto-debit/rules', controller.signal),
-        apiGet<LoanOption[]>('/api/access/loan-accounts', controller.signal).catch(() => []),
-        apiGet<SavingsOption[]>('/api/access/savings-accounts', controller.signal).catch(() => []),
-      ]);
+      const data = await apiGet<RulesResponse>('/api/auto-debit/rules', controller.signal);
       if (controller.signal.aborted) return;
       setRules(data.rules);
       setPrincipalLedgers(data.principalLedgers);
-      setLoans(loanRows);
-      setSavings(savingsRows);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (isApiError(err) && err.status === 403) setForbidden(true);
@@ -125,6 +133,10 @@ export default function AutoDebitPage() {
     void load();
     return () => abortRef.current?.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (modalOpen) void loadModalOptions();
+  }, [modalOpen, loadModalOptions]);
 
   const filteredRules = useMemo(
     () => (statusFilter === 'ALL' ? rules : rules.filter((r) => r.status === statusFilter)),

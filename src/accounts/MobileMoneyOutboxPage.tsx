@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, CheckCircle2, Inbox, RefreshCw, RotateCcw, Send, Smartphone, XCircle } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { PageHeader } from '../ui/PageHeader';
@@ -92,6 +92,8 @@ export default function MobileMoneyOutboxPage() {
   const [viewingMsg, setViewingMsg] = useState<OutboxMessageRow | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
+  const savingsLoadedRef = useRef(false);
+  const loansLoadedRef = useRef(false);
 
   const loadCollections = useCallback(async () => {
     controllerRef.current?.abort();
@@ -104,14 +106,6 @@ export default function MobileMoneyOutboxPage() {
       const rows = await apiGet<MobileMoneyTxRow[]>('/api/mobile-money/transactions?limit=100', controller.signal);
       if (controller.signal.aborted) return;
       setTransactions(Array.isArray(rows) ? rows : []);
-
-      const [savingsRows, loanRows] = await Promise.all([
-        apiGet<SavingsOption[]>('/api/access/savings-accounts', controller.signal).catch(() => []),
-        apiGet<LoanOption[]>('/api/access/loan-accounts', controller.signal).catch(() => []),
-      ]);
-      if (controller.signal.aborted) return;
-      setSavings(Array.isArray(savingsRows) ? savingsRows : []);
-      setLoans(Array.isArray(loanRows) ? loanRows : []);
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (isApiError(cause) && cause.status === 403) setForbidden(true);
@@ -120,6 +114,22 @@ export default function MobileMoneyOutboxPage() {
       if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!canInitiate) return;
+    if (tab === 'collections' && targetType === 'SAVINGS' && !savingsLoadedRef.current) {
+      savingsLoadedRef.current = true;
+      apiGetCached<SavingsOption[]>('/api/access/savings-accounts', 60_000)
+        .then((rows) => setSavings(Array.isArray(rows) ? rows : []))
+        .catch(() => { savingsLoadedRef.current = false; });
+    }
+    if ((targetType === 'LOAN' || tab === 'disbursements') && !loansLoadedRef.current) {
+      loansLoadedRef.current = true;
+      apiGetCached<LoanOption[]>('/api/access/loan-accounts', 60_000)
+        .then((rows) => setLoans(Array.isArray(rows) ? rows : []))
+        .catch(() => { loansLoadedRef.current = false; });
+    }
+  }, [canInitiate, tab, targetType]);
 
   const loadOutbox = useCallback(async () => {
     if (!canViewOutbox) return;

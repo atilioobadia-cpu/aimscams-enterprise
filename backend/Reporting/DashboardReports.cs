@@ -89,32 +89,56 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
                 .ToListAsync(cancellationToken);
         }
 
+        var needsProfile = !string.IsNullOrWhiteSpace(gender) || age.HasValue;
         var clientsQuery = db.Clients.AsNoTracking()
             .Where(client => client.InstitutionId == institutionId &&
                 (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))) &&
                 (!startDate.HasValue || client.JoinedAt >= startDate.Value) && (!endDate.HasValue || client.JoinedAt < endDate.Value) &&
                 (string.IsNullOrWhiteSpace(clientType) || client.ClientType == clientType));
         if (productClientIds is not null) clientsQuery = clientsQuery.Where(client => productClientIds.Contains(client.Id));
-        var profileClients = await clientsQuery
-            .Select(client => new { client.JoinedAt, client.Status, client.ProfileJson })
-            .ToListAsync(cancellationToken);
-        var clients = profileClients
-            .Where(client => MatchesProfile(client.ProfileJson, gender, age, now))
+        var profileClients = needsProfile
+            ? await clientsQuery
+                .Select(client => new { client.Id, client.JoinedAt, client.Status, ProfileJson = (string?)client.ProfileJson })
+                .ToListAsync(cancellationToken)
+            : await clientsQuery
+                .Select(client => new { client.Id, client.JoinedAt, client.Status, ProfileJson = (string?)null })
+                .ToListAsync(cancellationToken);
+        var matchingClients = needsProfile
+            ? profileClients.Where(client => MatchesProfile(client.ProfileJson, gender, age, now)).ToList()
+            : profileClients;
+        var clients = matchingClients
             .Select(client => new ClientRow(client.JoinedAt, client.Status))
             .ToList();
 
-        var filteredClientIdsQuery = db.Clients.AsNoTracking()
-            .Where(client => client.InstitutionId == institutionId &&
-                (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))) &&
-                (string.IsNullOrWhiteSpace(clientType) || client.ClientType == clientType));
-        if (productClientIds is not null) filteredClientIdsQuery = filteredClientIdsQuery.Where(client => productClientIds.Contains(client.Id));
-        var filteredProfileClients = await filteredClientIdsQuery
-            .Select(client => new { client.Id, client.ProfileJson })
-            .ToListAsync(cancellationToken);
-        var filteredClientIds = filteredProfileClients
-            .Where(client => MatchesProfile(client.ProfileJson, gender, age, now))
-            .Select(client => client.Id)
-            .ToList();
+        List<Guid> filteredClientIds;
+        if (!startDate.HasValue && !endDate.HasValue)
+        {
+            filteredClientIds = matchingClients.Select(client => client.Id).ToList();
+        }
+        else
+        {
+            var filteredClientIdsQuery = db.Clients.AsNoTracking()
+                .Where(client => client.InstitutionId == institutionId &&
+                    (branchId.HasValue ? client.BranchId == branchId : allBranches || (client.BranchId.HasValue && branchIds.Contains(client.BranchId.Value))) &&
+                    (string.IsNullOrWhiteSpace(clientType) || client.ClientType == clientType));
+            if (productClientIds is not null) filteredClientIdsQuery = filteredClientIdsQuery.Where(client => productClientIds.Contains(client.Id));
+            if (needsProfile)
+            {
+                var filteredProfileClients = await filteredClientIdsQuery
+                    .Select(client => new { client.Id, client.ProfileJson })
+                    .ToListAsync(cancellationToken);
+                filteredClientIds = filteredProfileClients
+                    .Where(client => MatchesProfile(client.ProfileJson, gender, age, now))
+                    .Select(client => client.Id)
+                    .ToList();
+            }
+            else
+            {
+                filteredClientIds = await filteredClientIdsQuery
+                    .Select(client => client.Id)
+                    .ToListAsync(cancellationToken);
+            }
+        }
         var filteredClientIdSet = filteredClientIds.ToHashSet();
 
         var loans = await db.LoanAccounts.AsNoTracking()
@@ -302,18 +326,13 @@ public sealed class DashboardReports(EnterpriseDbContext db, RoleGrantReader gra
             .Distinct()
             .LongCount();
 
-        var loanApplicationsRecorded = await db.LoanApplications.AsNoTracking()
-            .Where(application => application.InstitutionId == institutionId &&
-                filteredClientIdSet.Contains(application.ClientId) &&
-                (product == null || application.ProductName == product) &&
-                (!startDate.HasValue || application.CreatedAt >= startDate.Value) && (!endDate.HasValue || application.CreatedAt < endDate.Value))
-            .LongCountAsync(cancellationToken);
         var applicationStages = await db.LoanApplications.AsNoTracking()
             .Where(application => application.InstitutionId == institutionId && filteredClientIdSet.Contains(application.ClientId) &&
                 (product == null || application.ProductName == product) &&
                 (!startDate.HasValue || application.CreatedAt >= startDate.Value) && (!endDate.HasValue || application.CreatedAt < endDate.Value))
             .Select(application => new ApplicationStageRow(application.Stage))
             .ToListAsync(cancellationToken);
+        var loanApplicationsRecorded = (long)applicationStages.Count;
 
         var metrics = new Dictionary<string, DashboardMetric>(StringComparer.Ordinal)
         {

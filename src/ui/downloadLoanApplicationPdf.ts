@@ -1,9 +1,9 @@
-import { jsPDF } from 'jspdf';
 import { formatCurrency, formatInterestMethod } from './loanFormatters';
 import { formatDate, formatDateTime } from './format';
 
 // biome-ignore lint/suspicious/noExplicitAny: backend payload shape is dynamic
-export function downloadLoanApplicationPdf(data: any, documents: any[]) {
+export async function downloadLoanApplicationPdf(data: any, documents: any[]) {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF();
   let y = 15;
   const line = (text: string, size = 10) => {

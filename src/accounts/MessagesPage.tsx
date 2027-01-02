@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Inbox,
   Mail,
@@ -10,7 +10,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { apiGet, apiRequest } from '../api/client';
+import { apiGet, apiGetCached, apiRequest } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
@@ -95,19 +95,34 @@ export default function MessagesPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [viewing, setViewing] = useState<MessageLog | Recipient | null>(null);
+  const recipientsLoadedRef = useRef(false);
+
+  const loadRecipients = useCallback(async (force = false) => {
+    if (!force && recipientsLoadedRef.current) return;
+    try {
+      const recipientRows = await apiGetCached<Recipient[]>('/api/messages/email-recipients', 60_000);
+      setRecipients(Array.isArray(recipientRows) ? recipientRows : []);
+      recipientsLoadedRef.current = true;
+    } catch (error) {
+      if (tab === 'recipients') {
+        setLoadError(error instanceof Error ? error.message : 'Could not load email recipients.');
+      }
+    }
+  }, [tab]);
 
   async function loadData() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [status, logRows, recipientRows] = await Promise.all([
+      const [status, logRows] = await Promise.all([
         apiGet<ServiceStatus>('/api/messages/status'),
         apiGet<MessageLog[]>('/api/messages/logs'),
-        apiGet<Recipient[]>('/api/messages/email-recipients'),
       ]);
       setServiceStatus(status);
       setLogs(Array.isArray(logRows) ? logRows : []);
-      setRecipients(Array.isArray(recipientRows) ? recipientRows : []);
+      if (tab === 'recipients' || recipientsLoadedRef.current) {
+        await loadRecipients(true);
+      }
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load messaging data.');
     } finally {
@@ -122,12 +137,10 @@ export default function MessagesPage() {
     Promise.all([
       apiGet<ServiceStatus>('/api/messages/status'),
       apiGet<MessageLog[]>('/api/messages/logs'),
-      apiGet<Recipient[]>('/api/messages/email-recipients'),
-    ]).then(([status, logRows, recipientRows]) => {
+    ]).then(([status, logRows]) => {
       if (!active) return;
       setServiceStatus(status);
       setLogs(Array.isArray(logRows) ? logRows : []);
-      setRecipients(Array.isArray(recipientRows) ? recipientRows : []);
     }).catch((error) => {
       if (!active) return;
       setLoadError(error instanceof Error ? error.message : 'Could not load messaging data.');
@@ -136,6 +149,12 @@ export default function MessagesPage() {
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (tab === 'recipients' || showSendDialog) {
+      void loadRecipients();
+    }
+  }, [tab, showSendDialog, loadRecipients]);
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();

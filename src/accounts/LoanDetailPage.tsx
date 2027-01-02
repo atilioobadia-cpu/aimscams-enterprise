@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PageTabs } from '../ui/PageTabs';
 import { DatePicker } from '../ui/DatePicker';
@@ -373,6 +373,12 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
   const [uploadType, setUploadType] = useState('');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const loadedSectionsRef = useRef<Set<string>>(new Set());
+  const loadedLoanIdRef = useRef<string | undefined>(undefined);
+  if (loadedLoanIdRef.current !== loanId) {
+    loadedLoanIdRef.current = loanId;
+    loadedSectionsRef.current = new Set();
+  }
   const { can, user } = useAuth();
   const { navigate } = useRouter();
   const selectedRevision = scheduleRevisions.find((revision) => revision.id === selectedRevisionId);
@@ -410,11 +416,9 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     setScheduleLoading(true);
     setScheduleError(null);
     try {
-      const [res, scheduleRes, txRes, auditRes] = await Promise.all([
+      const [res, scheduleRes] = await Promise.all([
         fetch(`/api/access/loan-accounts/${loanId}`, { credentials: 'include', signal: controller.signal }),
         fetch(`/api/access/loan-accounts/${loanId}/schedule`, { credentials: 'include', signal: controller.signal }),
-        fetch(`/api/transactions?loanAccountId=${loanId}`, { credentials: 'include', signal: controller.signal }),
-        fetch(`/api/access/loan-accounts/${loanId}/audit-events`, { credentials: 'include', signal: controller.signal }),
       ]);
       if (!res.ok) {
         if (res.status === 403) setForbidden(true);
@@ -427,10 +431,7 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       setLoan(data);
       if (scheduleRes.ok) setSchedule(await scheduleRes.json());
       else { setSchedule([]); setScheduleError(scheduleRes.status === 403 ? 'Your role cannot view the repayment schedule.' : 'Could not load the repayment schedule.'); }
-      if (txRes.ok) setTransactions(await txRes.json());
-      else setTransactions([]);
-      if (auditRes.ok) setAuditEvents(await auditRes.json());
-      else setAuditEvents([]);
+      loadedSectionsRef.current.clear();
     } catch {
       if (controller.signal.aborted) return;
       setError('Could not load loan details.');
@@ -441,34 +442,89 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
 
   useEffect(() => { void load(); return () => controllerRef.current?.abort(); }, [load]);
 
+  // Tab 1 (Transactions) & Tab 3 (Repayments)
   useEffect(() => {
-    if (!loanId) return;
-    setSelectedRevisionId('');
+    if (!loanId || (activeTab !== 1 && activeTab !== 3) || loadedSectionsRef.current.has('transactions')) return;
+    loadedSectionsRef.current.add('transactions');
     const controller = new AbortController();
-    apiGet<RecoveryNotice[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, controller.signal)
-      .then((rows) => { if (!controller.signal.aborted) setRecoveryNotices(rows); })
-      .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
+    fetch(`/api/transactions?loanAccountId=${loanId}`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setTransactions(d); })
+      .catch(() => { loadedSectionsRef.current.delete('transactions'); });
     return () => controller.abort();
-  }, [loanId]);
+  }, [loanId, activeTab]);
 
+  // Tab 2 (Schedule) revisions
   useEffect(() => {
-    if (!loanId) return;
+    if (!loanId || activeTab !== 2 || loadedSectionsRef.current.has('revisions')) return;
+    loadedSectionsRef.current.add('revisions');
+    setSelectedRevisionId('');
     const controller = new AbortController();
     fetch(`/api/access/loan-accounts/${loanId}/schedule/revisions`, { credentials: 'include', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setScheduleRevisions(d); })
-      .catch(() => {});
+      .catch(() => { loadedSectionsRef.current.delete('revisions'); });
     return () => controller.abort();
-  }, [loanId]);
+  }, [loanId, activeTab]);
+
+  // Tab 5 (Guarantors & Collaterals)
   useEffect(() => {
-    if (!loanId) return;
+    if (!loanId || activeTab !== 5 || loadedSectionsRef.current.has('guarantors')) return;
+    loadedSectionsRef.current.add('guarantors');
     const controller = new AbortController();
     fetch(`/api/access/loan-accounts/${loanId}/collaterals`, { credentials: 'include', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setCollaterals(d); })
       .catch(() => {});
+    void (async () => {
+      try {
+        const guarantorRows: LoanGuarantorRow[] = await fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include', signal: controller.signal })
+          .then((r) => (r.ok ? r.json() : []));
+        if (controller.signal.aborted) return;
+        const rows = Array.isArray(guarantorRows) ? guarantorRows : [];
+        if (rows.some((row) => !row.guarantorName)) {
+          const clients = await apiGetCached<ClientRow[]>('/api/clients', 60_000, controller.signal).catch(() => []);
+          if (controller.signal.aborted) return;
+          const nameById = new Map<string, string>((Array.isArray(clients) ? clients : []).map((c: ClientRow) => [String(c.id), String(c.fullName ?? '')]));
+          setGuarantors(rows.map((row) => ({ ...row, guarantorName: row.guarantorName || nameById.get(String(row.guarantorClientId)) })));
+        } else {
+          setGuarantors(rows);
+        }
+      } catch {
+        loadedSectionsRef.current.delete('guarantors');
+      }
+    })();
     return () => controller.abort();
-  }, [loanId]);
+  }, [loanId, activeTab]);
+
+  // Tab 6 (Documents)
+  useEffect(() => {
+    if (!loan?.loanApplicationId || activeTab !== 6 || loadedSectionsRef.current.has('documents')) return;
+    loadedSectionsRef.current.add('documents');
+    const controller = new AbortController();
+    fetch(`/api/access/loan-applications/${loan.loanApplicationId}/documents`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setDocuments(d); })
+      .catch(() => { loadedSectionsRef.current.delete('documents'); });
+    return () => controller.abort();
+  }, [loan?.loanApplicationId, activeTab]);
+
+  // Tab 7 (History & Recovery Notices)
+  useEffect(() => {
+    if (!loanId || activeTab !== 7 || loadedSectionsRef.current.has('history')) return;
+    loadedSectionsRef.current.add('history');
+    const controller = new AbortController();
+    apiGet<RecoveryNotice[]>(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/recovery-notices`, controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setRecoveryNotices(rows); })
+      .catch(() => { if (!controller.signal.aborted) setRecoveryNotices([]); });
+    fetch(`/api/access/loan-accounts/${loanId}/audit-events`, { credentials: 'include', signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setAuditEvents(d); })
+      .catch(() => { if (!controller.signal.aborted) setAuditEvents([]); });
+    return () => controller.abort();
+  }, [loanId, activeTab]);
+
+  // Tab 0 (Summary) — disbursements, officer history, standing instructions
   useEffect(() => {
     if (!loanId) return;
     const controller = new AbortController();
@@ -476,23 +532,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setDisbursements(d); })
       .catch(() => {});
-    return () => controller.abort();
-  }, [loanId]);
-
-  useEffect(() => {
-    if (!loanId) return;
-    const controller = new AbortController();
     fetch(`/api/access/loan-accounts/${loanId}/officer-assignments`, { credentials: 'include', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setOfficerHistory(d); })
       .catch(() => {});
-    return () => controller.abort();
-  }, [loanId]);
-
-
-  useEffect(() => {
-    if (!loanId) return;
-    const controller = new AbortController();
     fetch(`/api/access/loan-accounts/${loanId}/standing-instructions`, { credentials: 'include', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setStandingInstructions(d); })
@@ -500,26 +543,10 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     return () => controller.abort();
   }, [loanId]);
 
-
-  useEffect(() => {
-    if (!loanId) return;
-    const controller = new AbortController();
-    void (async () => {
-      const [guarantorRows, clients] = await Promise.all([
-        fetch(`/api/access/loan-accounts/${encodeURIComponent(loanId)}/guarantors`, { credentials: 'include', signal: controller.signal }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch('/api/clients', { credentials: 'include', signal: controller.signal }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      ]);
-      if (controller.signal.aborted) return;
-      const nameById = new Map<string, string>((Array.isArray(clients) ? clients : []).map((c: ClientRow) => [String(c.id), String(c.fullName ?? '')]));
-      setGuarantors((Array.isArray(guarantorRows) ? guarantorRows : []).map((row: LoanGuarantorRow) => ({ ...row, guarantorName: row.guarantorName || nameById.get(String(row.guarantorClientId)) })));
-    })();
-    return () => controller.abort();
-  }, [loanId]);
-
   useEffect(() => {
     if (!loan?.clientId) return;
     const controller = new AbortController();
-    fetch('/api/access/loan-accounts', { credentials: 'include', signal: controller.signal })
+    fetch(`/api/access/loan-accounts?clientId=${encodeURIComponent(loan.clientId)}`, { credentials: 'include', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => { if (!controller.signal.aborted && Array.isArray(rows)) setAllLoans(rows); })
       .catch(() => {});
@@ -536,10 +563,6 @@ export default function LoanDetailPage({ loanId, onClose }: LoanDetailPageProps)
     fetch(`/api/access/loan-applications/${loan.loanApplicationId}`, { credentials: 'include', signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((a) => { if (!controller.signal.aborted && a) setApplication(a); })
-      .catch(() => {});
-    fetch(`/api/access/loan-applications/${loan.loanApplicationId}/documents`, { credentials: 'include', signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((d) => { if (!controller.signal.aborted && Array.isArray(d)) setDocuments(d); })
       .catch(() => {});
     return () => controller.abort();
   }, [loan?.loanApplicationId]);

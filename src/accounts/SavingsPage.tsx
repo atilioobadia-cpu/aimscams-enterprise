@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Inbox, Plus, Save, Search, Trash2, Wallet, X } from 'lucide-react';
 import { csrfHeaders } from '../api/csrf';
-import { apiGet, isApiError } from '../api/client';
+import { apiGet, apiGetCached, isApiError } from '../api/client';
 import { DialogShell } from '../ui/DialogShell';
 import { formatDate as formatSharedDate, formatDateTime } from '../ui/format';
 import { ActionButton } from '../ui/ActionButton';
@@ -144,25 +144,13 @@ export default function SavingsPage() {
     setForbidden(false);
     try {
       const data = await apiGet<unknown>('/api/access/savings-accounts', controller.signal);
-      if (!Array.isArray(data)) throw new Error('Savings accounts could not be read.');
-      const [clientsResult, productsResult] = await Promise.allSettled([
-        apiGet<unknown>('/api/clients', controller.signal),
-        apiGet<unknown>('/api/settings/savings-products', controller.signal),
-      ]);
       if (controller.signal.aborted) return;
-      const clients = clientsResult.status === 'fulfilled' && Array.isArray(clientsResult.value) ? clientsResult.value : [];
-      const products = productsResult.status === 'fulfilled' && Array.isArray(productsResult.value) ? productsResult.value : [];
-      const clientNames = new Map(clients.flatMap((client): [string, string][] =>
-        typeof client?.id === 'string' && typeof client?.fullName === 'string' ? [[client.id, client.fullName]] : []));
-      const clientNumbers = new Map(clients.flatMap((client): [string, string][] =>
-        typeof client?.id === 'string' && typeof client?.memberNo === 'string' ? [[client.id, client.memberNo]] : []));
-      const productNames = new Map(products.flatMap((product): [string, string][] =>
-        typeof product?.id === 'string' && typeof product?.name === 'string' ? [[product.id, product.name]] : []));
+      if (!Array.isArray(data)) throw new Error('Savings accounts could not be read.');
       setAccounts(data.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null).map((item) => ({
         ...item,
-        memberNo: clientNumbers.get(typeof item.clientId === 'string' ? item.clientId : '') ?? '',
-        memberName: clientNames.get(typeof item.clientId === 'string' ? item.clientId : '') ?? (typeof item.memberName === 'string' ? item.memberName : ''),
-        productName: productNames.get(typeof item.productId === 'string' ? item.productId : '') ?? (typeof item.productName === 'string' ? item.productName : ''),
+        memberNo: typeof item.memberNo === 'string' ? item.memberNo : '',
+        memberName: typeof item.memberName === 'string' ? item.memberName : '',
+        productName: typeof item.productName === 'string' ? item.productName : '',
       })) as SavingsAccountView[]);
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -181,8 +169,8 @@ export default function SavingsPage() {
     setOptionsError(null);
     try {
       const [clients, products] = await Promise.all([
-        apiGet<unknown>('/api/clients', controller.signal),
-        apiGet<unknown>('/api/settings/savings-products', controller.signal),
+        apiGetCached<unknown>('/api/clients', 60_000, controller.signal),
+        apiGetCached<unknown>('/api/settings/savings-products', 60_000, controller.signal),
       ]);
       if (!Array.isArray(clients) || !Array.isArray(products)) {
         throw new Error('Client and product options could not be read.');

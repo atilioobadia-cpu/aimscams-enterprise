@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Camera, ChevronDown, Pencil, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
-import { apiGet, isApiError } from '../api/client';
+import { apiGet, apiGetCached, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
@@ -126,6 +126,32 @@ export default function UserManagementPage() {
 
   const [saving, setSaving] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const lookupsLoadedRef = useRef(false);
+
+  const loadFormLookups = useCallback(async () => {
+    if (lookupsLoadedRef.current) return;
+    lookupsLoadedRef.current = true;
+    const [rolesRes, branchesRes, ledgersRes] = await Promise.allSettled([
+      apiGetCached<string[]>('/api/settings/roles', 60_000),
+      apiGetCached<{ id: string; name: string }[]>('/api/settings/branches', 60_000),
+      apiGetCached<{ id: string; code: string; name: string }[]>('/api/accounting/ledgers?search=', 60_000),
+    ]);
+    if (rolesRes.status === 'fulfilled' && Array.isArray(rolesRes.value)) {
+      setAvailableRoles(rolesRes.value.map((r) => ({ value: r, label: r })));
+    } else {
+      lookupsLoadedRef.current = false;
+    }
+    if (branchesRes.status === 'fulfilled' && Array.isArray(branchesRes.value)) {
+      setAvailableBranches(branchesRes.value.map((b) => ({ value: b.id, label: b.name })));
+    } else {
+      lookupsLoadedRef.current = false;
+    }
+    if (ledgersRes.status === 'fulfilled' && Array.isArray(ledgersRes.value)) {
+      setLedgers(ledgersRes.value.map((l) => ({ value: l.id, label: `[${l.code}] ${l.name}` })));
+    } else {
+      lookupsLoadedRef.current = false;
+    }
+  }, []);
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -150,27 +176,11 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     void load();
-  return () => controllerRef.current?.abort();
+    return () => controllerRef.current?.abort();
   }, [load]);
 
-  useEffect(() => {
-    fetch('/api/settings/roles', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((data: string[]) => setAvailableRoles(data.map((r) => ({ value: r, label: r }))))
-      .catch(() => {});
-    fetch('/api/settings/branches', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((data: { id: string; name: string }[]) =>
-        setAvailableBranches(data.map((b) => ({ value: b.id, label: b.name }))))
-      .catch(() => {});
-    fetch('/api/accounting/ledgers?search=', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((data: { id: string; code: string; name: string }[]) =>
-        setLedgers(data.map((l) => ({ value: l.id, label: `[${l.code}] ${l.name}` }))))
-      .catch(() => {});
-  }, []);
-
   async function openEdit(id: string) {
+    void loadFormLookups();
     try {
       const res = await fetch(`/api/settings/users/${id}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to load user.');
@@ -580,7 +590,7 @@ export default function UserManagementPage() {
         title="User Management"
         icon={<Users size={20} />}
         trail={[{ label: 'Settings' }, { label: 'Users' }]}
-        actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New user</ActionButton>}
+        actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { void loadFormLookups(); setEditingId(null); resetForm(); setShowForm(true); }}>New user</ActionButton>}
       />
       <section className="shell-panel" aria-label="User management">
         {!forbidden && !error && !loading && <>

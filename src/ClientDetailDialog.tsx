@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './client-preview-dialog.css';
-import { apiGet, apiSend, isApiError } from './api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from './api/client';
 import { useRouter } from './routing/router';
 import { DatePicker } from './ui/DatePicker';
 import { SearchableSelect } from './ui/SearchableSelect';
@@ -596,6 +596,12 @@ export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdi
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState('');
   const detailTabsRef = useRef<HTMLDivElement | null>(null);
+  const loadedTabsRef = useRef<Set<TabKey>>(new Set());
+  const loadedClientIdRef = useRef<string>('');
+  if (loadedClientIdRef.current !== clientId) {
+    loadedClientIdRef.current = clientId;
+    loadedTabsRef.current = new Set();
+  }
   const [tabScrollState, setTabScrollState] = useState({ back: false, forward: false });
   const { can } = useAuth();
   const canEditClient = can('clients.edit');
@@ -644,9 +650,9 @@ export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdi
 
   const refreshGroupMembers = useCallback(async (signal?: AbortSignal) => {
     try {
-      const all = await apiGet<ClientDetail[]>('/api/clients', signal);
-      if (signal?.aborted || !Array.isArray(all)) return;
-      setGroupMembers(all.filter((c) => c.groupId === clientId));
+      const members = await apiGet<ClientDetail[]>(`/api/clients?groupId=${encodeURIComponent(clientId)}`, signal);
+      if (signal?.aborted || !Array.isArray(members)) return;
+      setGroupMembers(members);
     } catch {
       // Ignore secondary refresh errors.
     }
@@ -690,27 +696,47 @@ export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdi
         if (data.clientType === 'GROUP') {
           void refreshGroupMembers(controller.signal);
         }
-        if (data.branchId) {
-          apiGet<{ name?: string; branchName?: string }>(`/api/settings/branches/${data.branchId}`, controller.signal)
-            .then((branch) => { if (!controller.signal.aborted) setBranchName(branch.name ?? branch.branchName ?? null); })
-            .catch(() => {});
-        }
-        if (data.clientManagerUserId) {
-          apiGet<{ fullName?: string; name?: string }>(`/api/settings/users/${data.clientManagerUserId}`, controller.signal)
-            .then((user) => { if (!controller.signal.aborted) setManagerName(user.fullName ?? user.name ?? null); })
-            .catch(() => {});
-        }
-        apiGet<Partial<Lookups>>('/api/clients/registration-options', controller.signal)
+        apiGetCached<Partial<Lookups>>('/api/clients/registration-options', 60_000, controller.signal)
           .then((options) => {
             if (controller.signal.aborted) return;
-            setLookups({
-              branches: Array.isArray(options.branches) ? options.branches : [],
-              membershipPolicies: Array.isArray(options.membershipPolicies) ? options.membershipPolicies : [],
-              groups: Array.isArray(options.groups) ? options.groups : [],
-              clientManagers: Array.isArray(options.clientManagers) ? options.clientManagers : [],
-            });
+            const branches = Array.isArray(options.branches) ? options.branches : [];
+            const membershipPolicies = Array.isArray(options.membershipPolicies) ? options.membershipPolicies : [];
+            const groups = Array.isArray(options.groups) ? options.groups : [];
+            const clientManagers = Array.isArray(options.clientManagers) ? options.clientManagers : [];
+            setLookups({ branches, membershipPolicies, groups, clientManagers });
+            if (data.branchId) {
+              const matchedBranch = branches.find((b) => b.id === data.branchId);
+              if (matchedBranch?.name) {
+                setBranchName(matchedBranch.name);
+              } else {
+                apiGet<{ name?: string; branchName?: string }>(`/api/settings/branches/${data.branchId}`, controller.signal)
+                  .then((branch) => { if (!controller.signal.aborted) setBranchName(branch.name ?? branch.branchName ?? null); })
+                  .catch(() => {});
+              }
+            }
+            if (data.clientManagerUserId) {
+              const matchedManager = clientManagers.find((m) => m.id === data.clientManagerUserId);
+              if (matchedManager?.name) {
+                setManagerName(matchedManager.name);
+              } else {
+                apiGet<{ fullName?: string; name?: string }>(`/api/settings/users/${data.clientManagerUserId}`, controller.signal)
+                  .then((user) => { if (!controller.signal.aborted) setManagerName(user.fullName ?? user.name ?? null); })
+                  .catch(() => {});
+              }
+            }
           })
-          .catch(() => {});
+          .catch(() => {
+            if (data.branchId) {
+              apiGet<{ name?: string; branchName?: string }>(`/api/settings/branches/${data.branchId}`, controller.signal)
+                .then((branch) => { if (!controller.signal.aborted) setBranchName(branch.name ?? branch.branchName ?? null); })
+                .catch(() => {});
+            }
+            if (data.clientManagerUserId) {
+              apiGet<{ fullName?: string; name?: string }>(`/api/settings/users/${data.clientManagerUserId}`, controller.signal)
+                .then((user) => { if (!controller.signal.aborted) setManagerName(user.fullName ?? user.name ?? null); })
+                .catch(() => {});
+            }
+          });
       } catch (cause) {
         if (controller.signal.aborted) return;
         setError(isApiError(cause) ? cause.message : 'Could not load client details.');
@@ -721,30 +747,23 @@ export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdi
   }, [clientId, refreshGroupMembers]);
 
   useEffect(() => {
-    if (!client || activeTab !== 'accounts') return;
+    if (!client || activeTab !== 'accounts' || loadedTabsRef.current.has('accounts')) return;
     const controller = new AbortController();
     setAccountsLoading(true);
     setAccountsError('');
     Promise.all([
-      apiGet<SavingsAccountView[]>(`/api/access/savings-accounts?clientId=${clientId}`, controller.signal),
-      apiGet<SavingsProductView[]>('/api/settings/savings-products', controller.signal),
-      apiGet<LoanAccountSummary[]>('/api/access/loan-accounts', controller.signal).catch(() => [] as LoanAccountSummary[]),
-      apiGet<LoanApplicationSummary[]>('/api/access/loan-applications', controller.signal).catch(() => [] as LoanApplicationSummary[]),
+      apiGet<SavingsAccountView[]>(`/api/access/savings-accounts?clientId=${encodeURIComponent(clientId)}`, controller.signal),
+      apiGetCached<SavingsProductView[]>('/api/settings/savings-products', 60_000, controller.signal),
+      apiGet<LoanAccountSummary[]>(`/api/access/loan-accounts?clientId=${encodeURIComponent(clientId)}`, controller.signal).catch(() => [] as LoanAccountSummary[]),
+      apiGet<LoanApplicationSummary[]>(`/api/access/loan-applications?clientId=${encodeURIComponent(clientId)}`, controller.signal).catch(() => [] as LoanApplicationSummary[]),
     ])
       .then(([accounts, products, loans, applications]) => {
         if (controller.signal.aborted) return;
+        loadedTabsRef.current.add('accounts');
         setSavingsAccounts(Array.isArray(accounts) ? accounts : []);
         setSavingsProducts(Array.isArray(products) ? products : []);
-        setLoanAccounts(
-          Array.isArray(loans)
-            ? loans.filter((loan) => loan.clientId === clientId || loan.groupId === clientId)
-            : [],
-        );
-        setLoanApplications(
-          Array.isArray(applications)
-            ? applications.filter((app) => app.clientId === clientId)
-            : [],
-        );
+        setLoanAccounts(Array.isArray(loans) ? loans : []);
+        setLoanApplications(Array.isArray(applications) ? applications : []);
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -755,11 +774,12 @@ export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdi
   }, [activeTab, client, clientId]);
 
   useEffect(() => {
-    if (!client || (activeTab !== 'users' && activeTab !== 'verification')) return;
+    if (!client || (activeTab !== 'users' && activeTab !== 'verification') || loadedTabsRef.current.has('users')) return;
     const controller = new AbortController();
-    apiGet<StaffUserView[]>('/api/settings/users', controller.signal)
+    apiGetCached<StaffUserView[]>('/api/settings/users', 60_000, controller.signal)
       .then((users) => {
         if (controller.signal.aborted) return;
+        loadedTabsRef.current.add('users');
         setStaffUsers(Array.isArray(users) ? users : []);
         setStaffUsersError('');
       })
@@ -771,22 +791,30 @@ export default function ClientDetailDialog({ clientId, onClose, onUpdated, onEdi
   }, [activeTab, client]);
 
   useEffect(() => {
-    if (!client || activeTab !== 'verification') return;
+    if (!client || activeTab !== 'verification' || loadedTabsRef.current.has('verification')) return;
     const controller = new AbortController();
     setAuditLoading(true);
     apiGet<AuditEventView[]>(`/api/clients/${clientId}/audit-events`, controller.signal)
-      .then((events) => { if (!controller.signal.aborted) setAuditEvents(Array.isArray(events) ? events : []); })
+      .then((events) => {
+        if (controller.signal.aborted) return;
+        loadedTabsRef.current.add('verification');
+        setAuditEvents(Array.isArray(events) ? events : []);
+      })
       .catch(() => { if (!controller.signal.aborted) setAuditEvents([]); })
       .finally(() => { if (!controller.signal.aborted) setAuditLoading(false); });
     return () => controller.abort();
   }, [activeTab, client, clientId]);
 
   useEffect(() => {
-    if (!client || activeTab !== 'history') return;
+    if (!client || activeTab !== 'history' || loadedTabsRef.current.has('history')) return;
     const controller = new AbortController();
     setHistoryLoading(true);
     apiGet<ClientTransaction[]>(`/api/transactions?clientId=${clientId}`, controller.signal)
-      .then((rows) => { if (!controller.signal.aborted) setHistory(Array.isArray(rows) ? rows : []); })
+      .then((rows) => {
+        if (controller.signal.aborted) return;
+        loadedTabsRef.current.add('history');
+        setHistory(Array.isArray(rows) ? rows : []);
+      })
       .catch(() => { if (!controller.signal.aborted) setHistory([]); })
       .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
     return () => controller.abort();

@@ -2,6 +2,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.Access;
 
+public sealed record SavingsAccountListView(
+    Guid Id,
+    Guid InstitutionId,
+    Guid? BranchId,
+    Guid ClientId,
+    Guid ProductId,
+    string AccountNumber,
+    string? AccountName,
+    string Type,
+    string Status,
+    string DormancyStatus,
+    DateOnly? LastActivityDate,
+    DateOnly? DormantSince,
+    long AccruedInterestMinorUnits,
+    DateOnly? LastInterestAccrualDate,
+    DateOnly? LastInterestPostedDate,
+    long BalanceMinorUnits,
+    long BlockedAmountMinorUnits,
+    DateTimeOffset CreatedAt,
+    string MemberNo,
+    string MemberName,
+    string ProductName);
+
 public sealed class SavingsAccountService(EnterpriseDbContext db, NumberSequenceService sequences)
 {
     private const int SequenceAttempts = 5;
@@ -17,6 +40,48 @@ public sealed class SavingsAccountService(EnterpriseDbContext db, NumberSequence
 
         return await query
             .OrderBy(a => a.AccountNumber)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<SavingsAccountListView>> ListViewsAsync(Guid institutionId, Guid? clientId, CancellationToken cancellationToken)
+    {
+        var query = db.SavingsAccounts
+            .AsNoTracking()
+            .Where(a => a.InstitutionId == institutionId);
+
+        if (clientId is { } scopedClientId && scopedClientId != Guid.Empty)
+            query = query.Where(a => a.ClientId == scopedClientId);
+
+        return await (from a in query
+                      join c in db.Clients.AsNoTracking().Where(x => x.InstitutionId == institutionId)
+                          on a.ClientId equals c.Id into clientJoin
+                      from c in clientJoin.DefaultIfEmpty()
+                      join p in db.SavingsProducts.AsNoTracking().Where(x => x.InstitutionId == institutionId)
+                          on a.ProductId equals p.Id into productJoin
+                      from p in productJoin.DefaultIfEmpty()
+                      orderby a.AccountNumber
+                      select new SavingsAccountListView(
+                          a.Id,
+                          a.InstitutionId,
+                          a.BranchId,
+                          a.ClientId,
+                          a.ProductId,
+                          a.AccountNumber,
+                          a.AccountName,
+                          a.Type,
+                          a.Status,
+                          a.DormancyStatus,
+                          a.LastActivityDate,
+                          a.DormantSince,
+                          a.AccruedInterestMinorUnits,
+                          a.LastInterestAccrualDate,
+                          a.LastInterestPostedDate,
+                          a.BalanceMinorUnits,
+                          a.BlockedAmountMinorUnits,
+                          a.CreatedAt,
+                          c != null ? (c.MemberNo ?? "") : "",
+                          c != null ? c.FullName : "",
+                          p != null ? p.Name : ""))
             .ToListAsync(cancellationToken);
     }
 

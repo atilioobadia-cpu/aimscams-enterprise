@@ -336,8 +336,20 @@ export default function CollectionsWorkbenchPage() {
   const [viewingRule, setViewingRule] = useState<DunningRule | null>(null);
 
   const loadAbortRef = useRef<AbortController | null>(null);
+  const promisesLoadedRef = useRef(false);
+  const rulesLoadedRef = useRef(false);
 
-  const loadAll = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
+    try {
+      const summaryRes = await apiGet<CollectionsSummary>('/api/collections/summary');
+      setSummary(summaryRes);
+    } catch (err) {
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load collections summary.');
+    }
+  }, []);
+
+  const loadCases = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
     loadAbortRef.current = controller;
@@ -348,37 +360,67 @@ export default function CollectionsWorkbenchPage() {
       const caseParams = new URLSearchParams();
       if (caseStatusFilter) caseParams.set('status', caseStatusFilter);
       if (casePriorityFilter) caseParams.set('priority', casePriorityFilter);
-
-      const promiseParams = new URLSearchParams();
-      if (promiseFilter) promiseParams.set('status', promiseFilter);
-
-      const [summaryRes, casesRes, promisesRes, rulesRes] = await Promise.all([
-        apiGet<CollectionsSummary>('/api/collections/summary', controller.signal),
-        apiGet<CollectionCaseRow[]>(`/api/collections/cases?${caseParams.toString()}`, controller.signal),
-        apiGet<PromiseListItem[]>(`/api/collections/promises?${promiseParams.toString()}`, controller.signal),
-        apiGet<DunningRule[]>('/api/collections/dunning-rules', controller.signal),
-      ]);
+      const casesRes = await apiGet<CollectionCaseRow[]>(`/api/collections/cases?${caseParams.toString()}`, controller.signal);
       if (controller.signal.aborted) return;
-      setSummary(summaryRes);
       setCases(casesRes);
-      setPromises(promisesRes);
-      setRules(rulesRes);
     } catch (err) {
       if (controller.signal.aborted) return;
-      if (isApiError(err) && err.status === 403) {
-        setForbidden(true);
-      } else {
-        setError(err instanceof Error ? err.message : 'Unable to load collections workbench.');
-      }
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load collection cases.');
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [casePriorityFilter, caseStatusFilter, promiseFilter]);
+  }, [casePriorityFilter, caseStatusFilter]);
+
+  const loadPromises = useCallback(async () => {
+    try {
+      const promiseParams = new URLSearchParams();
+      if (promiseFilter) promiseParams.set('status', promiseFilter);
+      const promisesRes = await apiGet<PromiseListItem[]>(`/api/collections/promises?${promiseParams.toString()}`);
+      setPromises(promisesRes);
+      promisesLoadedRef.current = true;
+    } catch (err) {
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load promises to pay.');
+    }
+  }, [promiseFilter]);
+
+  const loadRules = useCallback(async () => {
+    try {
+      const rulesRes = await apiGet<DunningRule[]>('/api/collections/dunning-rules');
+      setRules(rulesRes);
+      rulesLoadedRef.current = true;
+    } catch (err) {
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load dunning rules.');
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    await Promise.all([
+      loadSummary(),
+      loadCases(),
+      tab === 'promises' || promisesLoadedRef.current ? loadPromises() : Promise.resolve(),
+      tab === 'dunning' || rulesLoadedRef.current ? loadRules() : Promise.resolve(),
+    ]);
+  }, [tab, loadSummary, loadCases, loadPromises, loadRules]);
 
   useEffect(() => {
-    void loadAll();
+    void loadSummary();
     return () => loadAbortRef.current?.abort();
-  }, [loadAll]);
+  }, [loadSummary]);
+
+  useEffect(() => {
+    void loadCases();
+  }, [loadCases]);
+
+  useEffect(() => {
+    if (tab === 'promises') void loadPromises();
+  }, [tab, loadPromises]);
+
+  useEffect(() => {
+    if (tab === 'dunning') void loadRules();
+  }, [tab, loadRules]);
 
   const filteredCases = useMemo(() => {
     const query = caseSearch.trim().toLowerCase();

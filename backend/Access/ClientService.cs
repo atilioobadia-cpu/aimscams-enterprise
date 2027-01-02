@@ -88,14 +88,16 @@ public sealed class ClientService(EnterpriseDbContext db, NumberSequenceService 
                 (scope == null || scope.AllBranches || (c.BranchId.HasValue && scope.BranchIds.Contains(c.BranchId.Value))), cancellationToken);
     }
 
-    public async Task<List<Client>> ListAsync(Guid institutionId, string? status, string? clientType, ClientBranchScope? scope, CancellationToken cancellationToken)
+    public async Task<List<Client>> ListAsync(Guid institutionId, string? status, string? clientType, ClientBranchScope? scope, CancellationToken cancellationToken, Guid? groupId = null)
     {
-        var query = db.Clients.Where(c => c.InstitutionId == institutionId &&
+        var query = db.Clients.AsNoTracking().Where(c => c.InstitutionId == institutionId &&
             (scope == null || scope.AllBranches || (c.BranchId.HasValue && scope.BranchIds.Contains(c.BranchId.Value))));
         if (!string.IsNullOrWhiteSpace(status))
             query = query.Where(c => c.Status == status);
         if (!string.IsNullOrWhiteSpace(clientType))
             query = query.Where(c => c.ClientType == clientType);
+        if (groupId is { } scopedGroupId && scopedGroupId != Guid.Empty)
+            query = query.Where(c => c.GroupId == scopedGroupId);
         return await query.OrderBy(c => c.FullName).ToListAsync(cancellationToken);
     }
 

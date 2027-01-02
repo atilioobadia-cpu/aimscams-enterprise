@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck, Lock, PackagePlus, Plus, RefreshCw, Scissors } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import { getPostingOptions, type PostingOptions } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -142,6 +142,8 @@ export default function TermDepositsPage() {
   const [runningOp, setRunningOp] = useState(false);
 
   const controllerRef = useRef<AbortController | null>(null);
+  const savingsLoadedRef = useRef(false);
+  const postingOptionsLoadedRef = useRef(false);
 
   const loadAll = useCallback(async () => {
     controllerRef.current?.abort();
@@ -151,23 +153,15 @@ export default function TermDepositsPage() {
     setError(null);
     setForbidden(false);
     try {
-      const [accountRows, productRows] = await Promise.all([
+      const [accountRows, productRows, clientRows] = await Promise.all([
         apiGet<TermDepositAccountRow[]>('/api/term-deposit-accounts', controller.signal),
         apiGet<TermDepositProductRow[]>('/api/term-deposit-products', controller.signal),
+        apiGetCached<ClientOption[] | { items?: ClientOption[] }>('/api/clients', 60_000, controller.signal).catch(() => []),
       ]);
       if (controller.signal.aborted) return;
       setAccounts(Array.isArray(accountRows) ? accountRows : []);
       setProducts(Array.isArray(productRows) ? productRows : []);
-
-      const [clientRows, savingsRows, options] = await Promise.all([
-        apiGet<ClientOption[] | { items?: ClientOption[] }>('/api/clients', controller.signal).catch(() => []),
-        apiGet<SavingsAccountOption[]>('/api/access/savings-accounts', controller.signal).catch(() => []),
-        getPostingOptions(controller.signal).catch(() => null),
-      ]);
-      if (controller.signal.aborted) return;
       setClients(Array.isArray(clientRows) ? clientRows : (clientRows?.items ?? []));
-      setSavings(Array.isArray(savingsRows) ? savingsRows : []);
-      setPostingOptions(options);
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (isApiError(cause) && cause.status === 403) setForbidden(true);
@@ -176,6 +170,25 @@ export default function TermDepositsPage() {
       if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if ((openFundingMode === 'SAVINGS' || tab === 'operations') && !savingsLoadedRef.current) {
+      savingsLoadedRef.current = true;
+      apiGetCached<SavingsAccountOption[]>('/api/access/savings-accounts', 60_000)
+        .then((rows) => setSavings(Array.isArray(rows) ? rows : []))
+        .catch(() => { savingsLoadedRef.current = false; });
+    }
+  }, [openFundingMode, tab]);
+
+  useEffect(() => {
+    const needsPostingOptions = canEditAccounts || canCreateProduct || tab === 'products' || tab === 'operations';
+    if (needsPostingOptions && !postingOptionsLoadedRef.current) {
+      postingOptionsLoadedRef.current = true;
+      getPostingOptions()
+        .then((options) => setPostingOptions(options))
+        .catch(() => { postingOptionsLoadedRef.current = false; });
+    }
+  }, [canEditAccounts, canCreateProduct, tab]);
 
   useEffect(() => {
     void loadAll();

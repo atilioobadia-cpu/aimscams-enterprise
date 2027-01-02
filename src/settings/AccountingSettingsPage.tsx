@@ -132,8 +132,22 @@ export default function AccountingSettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const loadedTabsRef = useRef<Set<Tab>>(new Set());
+  const ledgersLoadedRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const ensureLedgersLoaded = useCallback(async () => {
+    if (ledgersLoadedRef.current) return;
+    try {
+      const l = await listCoaLedgers('');
+      setLedgers(l);
+      ledgersLoadedRef.current = true;
+    } catch {
+      // Leave unloaded so next attempt can retry.
+    }
+  }, []);
+
+  const loadTab = useCallback(async (targetTab: Tab, force = false) => {
+    if (!force && loadedTabsRef.current.has(targetTab)) return;
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -143,29 +157,50 @@ export default function AccountingSettingsPage() {
     setForbidden(false);
 
     try {
-      const [l, f, c, cb, ns, tr, as] = await Promise.all([
-        listCoaLedgers('', controller.signal),
-        listFinancialYears(controller.signal),
-        listAccountingCategories(controller.signal),
-        listCashBankAccounts(controller.signal),
-        listNumberSequences(controller.signal).catch((failure: unknown) => {
-          if (isApiError(failure) && (failure.status === 404 || failure.status === 403)) return [] as NumberSequenceSummary[];
-          throw failure;
-        }),
-        listTaxRates(controller.signal),
-        getAccountingSettings(controller.signal).catch((failure: unknown) => {
-          if (isApiError(failure) && failure.status === 404) return null;
-          throw failure;
-        }),
-      ]);
-      if (controller.signal.aborted) return;
-      setLedgers(l);
-      setFinancialYears(f);
-      setCategories(c);
-      setCashBankAccounts(cb);
-      setNumberSequences(ns);
-      setTaxRates(tr);
-      setAccountingSettings(as);
+      if (targetTab === 'interBranch') {
+        const [l, as] = await Promise.all([
+          listCoaLedgers('', controller.signal),
+          getAccountingSettings(controller.signal).catch((failure: unknown) => {
+            if (isApiError(failure) && failure.status === 404) return null;
+            throw failure;
+          }),
+        ]);
+        if (controller.signal.aborted) return;
+        setLedgers(l);
+        ledgersLoadedRef.current = true;
+        setAccountingSettings(as);
+      } else if (targetTab === 'financialYear') {
+        const f = await listFinancialYears(controller.signal);
+        if (controller.signal.aborted) return;
+        setFinancialYears(f);
+      } else if (targetTab === 'general') {
+        const [as, ns] = await Promise.all([
+          getAccountingSettings(controller.signal).catch((failure: unknown) => {
+            if (isApiError(failure) && failure.status === 404) return null;
+            throw failure;
+          }),
+          listNumberSequences(controller.signal).catch((failure: unknown) => {
+            if (isApiError(failure) && (failure.status === 404 || failure.status === 403)) return [] as NumberSequenceSummary[];
+            throw failure;
+          }),
+        ]);
+        if (controller.signal.aborted) return;
+        setAccountingSettings(as);
+        setNumberSequences(ns);
+      } else if (targetTab === 'categories') {
+        const c = await listAccountingCategories(controller.signal);
+        if (controller.signal.aborted) return;
+        setCategories(c);
+      } else if (targetTab === 'cashBank') {
+        const cb = await listCashBankAccounts(controller.signal);
+        if (controller.signal.aborted) return;
+        setCashBankAccounts(cb);
+      } else if (targetTab === 'taxRates') {
+        const tr = await listTaxRates(controller.signal);
+        if (controller.signal.aborted) return;
+        setTaxRates(tr);
+      }
+      loadedTabsRef.current.add(targetTab);
     } catch (failure) {
       if (controller.signal.aborted) return;
       if (isApiError(failure) && failure.status === 403) {
@@ -179,12 +214,15 @@ export default function AccountingSettingsPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    void loadTab(tab);
+  }, [tab, loadTab]);
+
+  useEffect(() => {
     return () => {
       controllerRef.current?.abort();
       closePreviewAbortRef.current?.abort();
     };
-  }, [load]);
+  }, []);
 
   const loadClosePreview = useCallback(async (year: FinancialYear) => {
     closePreviewAbortRef.current?.abort();
@@ -214,7 +252,7 @@ export default function AccountingSettingsPage() {
     try {
       await activateFinancialYear(year.id);
       show(`Financial year ${year.label} is now active.`, 'success');
-      await load();
+      await loadTab('financialYear', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not activate the financial year.', 'error');
     } finally {
@@ -228,7 +266,7 @@ export default function AccountingSettingsPage() {
     try {
       await setFinancialYearLock(year.id, nextLocked);
       show(`Financial year ${year.label} ${nextLocked ? 'locked' : 'unlocked'}.`, 'success');
-      await load();
+      await loadTab('financialYear', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : `Could not ${nextLocked ? 'lock' : 'unlock'} the financial year.`, 'error');
     } finally {
@@ -264,7 +302,7 @@ export default function AccountingSettingsPage() {
       setClosePreview(null);
       setClosePreviewError(null);
       setSelectedRetainedEarningsId('');
-      await load();
+      await loadTab('financialYear', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not close the financial year.', 'error');
     } finally {
@@ -296,7 +334,7 @@ export default function AccountingSettingsPage() {
       show(`Financial year ${reopeningYear.label} reopened and unlocked.`, 'success');
       setReopeningYear(null);
       setReopenReason('');
-      await load();
+      await loadTab('financialYear', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not reopen the financial year.', 'error');
     } finally {
@@ -320,7 +358,7 @@ export default function AccountingSettingsPage() {
         accountNumber: trimmedNumber || undefined,
       });
       setEditingAccount(null);
-      await load();
+      await loadTab('cashBank', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not update the account.', 'error');
     } finally {
@@ -345,7 +383,7 @@ export default function AccountingSettingsPage() {
       setYearStart('');
       setYearEnd('');
       setYearIsActive(false);
-      await load();
+      await loadTab('financialYear', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not create the financial year.', 'error');
     } finally {
@@ -380,7 +418,7 @@ export default function AccountingSettingsPage() {
       setTaxRateDescription('');
       setTaxRateActive(true);
       setTaxComponents([newTaxComponentDraft()]);
-      await load();
+      await loadTab('taxRates', true);
     } catch (failure) {
       show(isApiError(failure) ? failure.message : 'Could not add the tax rate.', 'error');
     } finally {
@@ -419,13 +457,13 @@ export default function AccountingSettingsPage() {
         {forbidden ? (
           <ForbiddenState message="Your role cannot view accounting settings. Ask an administrator for the accounting view permission." />
         ) : error ? (
-          <ErrorState message={error} onRetry={() => void load()} />
+          <ErrorState message={error} onRetry={() => void loadTab(tab, true)} />
         ) : loading ? (
           <LoadingState label="Loading accounting settings…" />
         ) : tab === 'interBranch' ? (
           <InterBranchTab ledgers={ledgers} savedLedgerId={accountingSettings?.interBranchLedgerId ?? null} configured={accountingSettings !== null} saving={saving} onSave={saveInterBranchLedger} onConfigure={() => setTab('general')} />
         ) : tab === 'general' ? (
-          <GeneralSettingsTab settings={accountingSettings} sequences={numberSequences} onSaved={() => void load()} />
+          <GeneralSettingsTab settings={accountingSettings} sequences={numberSequences} onSaved={() => void loadTab('general', true)} />
         ) : tab === 'financialYear' ? (
           <FinancialYearTab
             years={financialYears}
@@ -440,6 +478,7 @@ export default function AccountingSettingsPage() {
           <CategoriesTab categories={categories} />
         ) : tab === 'cashBank' ? (
           <CashBankTab accounts={cashBankAccounts} onEdit={(acct) => {
+            void ensureLedgersLoaded();
             setEditingAccount(acct);
             setEditAccountNumber(acct.accountNumber);
             setEditName(acct.name);
@@ -447,7 +486,7 @@ export default function AccountingSettingsPage() {
             setEditLedgerCode(acct.accountCode);
           }} />
         ) : tab === 'taxRates' ? (
-          <TaxRatesTab taxRates={taxRates} onAdd={() => setShowTaxRateDialog(true)} />
+          <TaxRatesTab taxRates={taxRates} onAdd={() => { void ensureLedgersLoaded(); setShowTaxRateDialog(true); }} />
         ) : (
           <EmptyState
             title="Choose a section."
