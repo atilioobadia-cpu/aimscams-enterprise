@@ -565,12 +565,16 @@ app.Use(async (context, next) =>
     var sidText = context.User.FindFirst("sid")?.Value;
     if (string.IsNullOrWhiteSpace(sidText))
     {
-        if (string.Equals(context.User.Identity?.AuthenticationType, "synthetic", StringComparison.Ordinal))
+        // Fail closed for cookie-authenticated sessions missing a server-side session id.
+        if (string.Equals(
+                context.User.Identity?.AuthenticationType,
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                StringComparison.Ordinal))
         {
-            await next();
+            await SignOutAndRejectAsync(context, "session-expired");
             return;
         }
-        await SignOutAndRejectAsync(context, "session-expired");
+        await next();
         return;
     }
 
@@ -2736,7 +2740,7 @@ app.MapPut("/api/accounting/settings/general", async (HttpContext context, Updat
 
 app.MapGet("/api/settings/users", async (HttpContext context, UserManagementService service, UserManager<StaffUser> users, RoleManager<IdentityRole<Guid>> roles, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.view", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var list = await service.ListAsync(user.InstitutionId, cancellationToken);
     return Results.Ok(list);
@@ -2746,7 +2750,7 @@ app.MapGet("/api/settings/users", async (HttpContext context, UserManagementServ
 
 app.MapPost("/api/settings/users/invite", async (HttpContext context, [FromBody] CreateUserInput input, [FromServices] UserInvitationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, [FromServices] IConfiguration configuration, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.create", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.create", cancellationToken);
     if (user is null) return Results.Forbid();
     var emailSettings = EmailRuntimeConfiguration.Inspect(configuration).Settings.Take(5).ToArray();
     if (emailSettings.Length != 5 || emailSettings.Any(setting => !setting.Valid))
@@ -2786,7 +2790,7 @@ app.MapPost("/api/settings/users/accept-invitation", async ([FromBody] AcceptInv
 
 app.MapGet("/api/settings/users/{id:guid}", async (HttpContext context, Guid id, [FromServices] UserManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.view", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var detail = await service.GetByIdAsync(user.InstitutionId, id, cancellationToken);
     return detail is null ? Results.NotFound() : Results.Ok(detail);
@@ -2794,12 +2798,16 @@ app.MapGet("/api/settings/users/{id:guid}", async (HttpContext context, Guid id,
 
 app.MapPut("/api/settings/users/{id:guid}", async (HttpContext context, Guid id, [FromBody] CreateUserInput input, [FromServices] UserManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.edit", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
         return Results.NoContent();
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
     }
     catch (InvalidOperationException error)
     {
@@ -3586,7 +3594,7 @@ app.MapGet("/api/access/loan-accounts/{id:guid}/audit-events", async (HttpContex
 
 app.MapPost("/api/settings/users/{id:guid}/resend-invitation", async (HttpContext context, Guid id, [FromServices] UserInvitationService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, [FromServices] IConfiguration configuration, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.edit", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     var emailSettings = EmailRuntimeConfiguration.Inspect(configuration).Settings.Take(5).ToArray();
     if (emailSettings.Length != 5 || emailSettings.Any(setting => !setting.Valid))
@@ -5152,11 +5160,12 @@ app.MapDelete("/api/settings/interest-rates/{id:guid}", async (HttpContext conte
     }
 }).RequireAuthorization();
 
-app.MapGet("/api/settings/roles", async (HttpContext context, RoleManager<IdentityRole<Guid>> roles, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/settings/roles", async (HttpContext context, [FromServices] RoleManagementService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.user.view", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.user.view", cancellationToken)
+        ?? await ResolveInstitutionAdminAsync(context, users, grants, "settings.role.view", cancellationToken);
     if (user is null) return Results.Forbid();
-    var list = await roles.Roles.OrderBy(r => r.Name).Select(r => r.Name).ToListAsync(cancellationToken);
+    var list = await service.ListRoleNamesAsync(user.InstitutionId, cancellationToken);
     return Results.Ok(list);
 }).RequireAuthorization();
 
@@ -5164,7 +5173,7 @@ app.MapGet("/api/settings/roles", async (HttpContext context, RoleManager<Identi
 // names-only endpoint above stays for the user editor's role picker.
 app.MapGet("/api/settings/roles/details", async (HttpContext context, [FromServices] RoleManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.role.view", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.role.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var list = await service.ListAsync(user.InstitutionId, cancellationToken);
     return Results.Ok(list);
@@ -5172,7 +5181,7 @@ app.MapGet("/api/settings/roles/details", async (HttpContext context, [FromServi
 
 app.MapGet("/api/settings/roles/{id:guid}", async (HttpContext context, Guid id, [FromServices] RoleManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.role.view", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.role.view", cancellationToken);
     if (user is null) return Results.Forbid();
     var detail = await service.GetByIdAsync(user.InstitutionId, id, cancellationToken);
     return detail is null ? Results.NotFound() : Results.Ok(detail);
@@ -5180,7 +5189,7 @@ app.MapGet("/api/settings/roles/{id:guid}", async (HttpContext context, Guid id,
 
 app.MapPost("/api/settings/roles", async (HttpContext context, [FromBody] CreateRoleInput input, [FromServices] RoleManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.role.create", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.role.create", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
@@ -5199,12 +5208,16 @@ app.MapPost("/api/settings/roles", async (HttpContext context, [FromBody] Create
 
 app.MapPut("/api/settings/roles/{id:guid}", async (HttpContext context, Guid id, [FromBody] CreateRoleInput input, [FromServices] RoleManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.role.edit", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.role.edit", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
         await service.UpdateAsync(user.InstitutionId, id, input, cancellationToken);
         return Results.NoContent();
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
     }
     catch (InvalidOperationException error)
     {
@@ -5214,7 +5227,7 @@ app.MapPut("/api/settings/roles/{id:guid}", async (HttpContext context, Guid id,
 
 app.MapDelete("/api/settings/roles/{id:guid}", async (HttpContext context, Guid id, [FromServices] RoleManagementService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.role.delete", cancellationToken);
+    var user = await ResolveInstitutionAdminAsync(context, users, grants, "settings.role.delete", cancellationToken);
     if (user is null) return Results.Forbid();
     try
     {
@@ -6880,6 +6893,30 @@ static async Task<string?> PrepareLoanApplicationSubmissionAsync(
     input.GracePeriod = product.GracePeriod;
     input.InterestOnGrace = product.InterestOnGracePeriod;
     return null;
+}
+
+static async Task<StaffUser?> ResolveInstitutionAdminAsync(
+    HttpContext context,
+    UserManager<StaffUser> users,
+    RoleGrantReader grants,
+    string permission,
+    CancellationToken cancellationToken)
+{
+    if (context.User.Identity is not ClaimsIdentity { IsAuthenticated: true } identity ||
+        !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return null;
+    }
+
+    var access = await grants.GetGrantsAsync(userId, permission, cancellationToken);
+    if (!access.Any(grant => grant.InstitutionWide && grant.BranchId == null))
+        return null;
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null || user.IsDisabled || user.InstitutionId == Guid.Empty)
+        return null;
+
+    return user;
 }
 
 static async Task<StaffUser?> ResolveAuthorizedUserAsync(

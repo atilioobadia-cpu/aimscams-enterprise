@@ -43,6 +43,17 @@ public sealed class UserInvitationService(
         var fullName = string.Join(" ", new[] { input.FirstName, input.MiddleName, input.Surname }
             .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()));
 
+        var branchIds = input.BranchIds?.Where(id => id != Guid.Empty).Distinct().ToList() ?? [];
+        if (branchIds.Count > 0)
+        {
+            var hasForeignBranch = await db.Branches.AsNoTracking()
+                .AnyAsync(b => branchIds.Contains(b.Id) && b.InstitutionId != institutionId, cancellationToken);
+            if (hasForeignBranch)
+            {
+                throw new ArgumentException("One or more selected branches do not belong to this institution.");
+            }
+        }
+
         // Create with a random password that is never shared; the user sets their
         // own password through the invitation link.
         var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "Aa1!";
@@ -61,6 +72,7 @@ public sealed class UserInvitationService(
                 ? input.PhoneNumber?.Trim()
                 : $"{input.CountryCode} {input.PhoneNumber?.Trim()}",
             HasWBAAccess = input.HasWBAAccess ?? false,
+            HasAccessToAllBranches = branchIds.Count == 0,
             IsTeller = input.IsTeller ?? false,
             LockoutEnabled = true,
         };
@@ -84,18 +96,15 @@ public sealed class UserInvitationService(
         }
 
         // Persist branch access.
-        if (input.BranchIds is not null)
+        foreach (var branchId in branchIds)
         {
-            foreach (var branchId in input.BranchIds)
+            db.UserBranchAccesses.Add(new UserBranchAccess
             {
-                db.UserBranchAccesses.Add(new UserBranchAccess
-                {
-                    Id = Guid.NewGuid(),
-                    UserId = user.Id,
-                    InstitutionId = institutionId,
-                    BranchId = branchId,
-                });
-            }
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                InstitutionId = institutionId,
+                BranchId = branchId,
+            });
         }
 
         // Persist teller info.

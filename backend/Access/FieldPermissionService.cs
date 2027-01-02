@@ -28,6 +28,17 @@ public sealed class FieldPermissionService(EnterpriseDbContext db)
             return false;
         }
 
+        // If no field-level grants are configured anywhere for this institution, allow
+        // (backward compatible: route-level permissions remain authoritative).
+        // Once an institution configures any field:* grant, users without matching grants fail closed.
+        var institutionHasFieldGrants = await db.RoleAccessGrants.AsNoTracking()
+            .AnyAsync(g => g.InstitutionId == user.InstitutionId
+                && g.Permission.StartsWith("field:", StringComparison.Ordinal), cancellationToken);
+        if (!institutionHasFieldGrants)
+        {
+            return true;
+        }
+
         var codes = await (from membership in db.UserRoles.AsNoTracking()
                            join grant in db.RoleAccessGrants.AsNoTracking() on membership.RoleId equals grant.RoleId
                            where membership.UserId == userId
@@ -37,11 +48,9 @@ public sealed class FieldPermissionService(EnterpriseDbContext db)
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        // If no field-level grants are configured for this institution, allow
-        // (backward compatible: route-level permissions remain authoritative).
         if (codes.Count == 0)
         {
-            return true;
+            return false;
         }
 
         var key = fieldKey.Trim().ToLowerInvariant();

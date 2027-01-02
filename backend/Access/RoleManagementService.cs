@@ -20,12 +20,45 @@ public sealed class RoleManagementService(
     RoleManager<IdentityRole<Guid>> roles,
     EnterpriseDbContext db)
 {
+    private async Task<bool> IsVisibleToInstitutionAsync(
+        Guid roleId, Guid institutionId, CancellationToken cancellationToken)
+    {
+        var hasOwnGrant = await db.RoleAccessGrants.AsNoTracking()
+            .AnyAsync(g => g.RoleId == roleId && g.InstitutionId == institutionId, cancellationToken);
+        if (hasOwnGrant) return true;
+
+        var hasOwnUser = await (from ur in db.UserRoles.AsNoTracking()
+                                join u in db.Users.AsNoTracking() on ur.UserId equals u.Id
+                                where ur.RoleId == roleId && u.InstitutionId == institutionId
+                                select ur.UserId)
+            .AnyAsync(cancellationToken);
+        if (hasOwnUser) return true;
+
+        var hasOtherGrant = await db.RoleAccessGrants.AsNoTracking()
+            .AnyAsync(g => g.RoleId == roleId && g.InstitutionId != institutionId, cancellationToken);
+        var hasOtherUser = await (from ur in db.UserRoles.AsNoTracking()
+                                  join u in db.Users.AsNoTracking() on ur.UserId equals u.Id
+                                  where ur.RoleId == roleId && u.InstitutionId != institutionId
+                                  select ur.UserId)
+            .AnyAsync(cancellationToken);
+        return !hasOtherGrant && !hasOtherUser;
+    }
+
+    public async Task<IReadOnlyList<string>> ListRoleNamesAsync(Guid institutionId, CancellationToken cancellationToken)
+    {
+        var list = await ListAsync(institutionId, cancellationToken);
+        return list.Select(r => r.Name).ToList();
+    }
+
     public async Task<IReadOnlyList<RoleDetailView>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         var roleList = await roles.Roles.OrderBy(r => r.Name).ToListAsync(cancellationToken);
         var result = new List<RoleDetailView>();
         foreach (var role in roleList)
         {
+            if (!await IsVisibleToInstitutionAsync(role.Id, institutionId, cancellationToken))
+                continue;
+
             var permissions = await db.RoleAccessGrants.AsNoTracking()
                 .Where(g => g.RoleId == role.Id && g.InstitutionId == institutionId)
                 .Select(g => g.Permission)
@@ -40,6 +73,8 @@ public sealed class RoleManagementService(
     {
         var role = await roles.FindByIdAsync(roleId.ToString());
         if (role is null) return null;
+        if (!await IsVisibleToInstitutionAsync(roleId, institutionId, cancellationToken))
+            return null;
 
         var permissions = await db.RoleAccessGrants.AsNoTracking()
             .Where(g => g.RoleId == roleId && g.InstitutionId == institutionId)
@@ -54,6 +89,8 @@ public sealed class RoleManagementService(
         if (string.IsNullOrWhiteSpace(input.Name))
             throw new ArgumentException("Role name is required.");
 
+        var normalizedPermissions = PermissionCatalog.ValidateAndNormalize(input.Permissions);
+
         var name = input.Name.Trim();
         if (await roles.RoleExistsAsync(name))
             throw new InvalidOperationException("A role with this name already exists.");
@@ -63,9 +100,9 @@ public sealed class RoleManagementService(
         if (!result.Succeeded)
             throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
 
-        if (input.Permissions is not null)
+        if (normalizedPermissions.Count > 0)
         {
-            foreach (var permission in input.Permissions)
+            foreach (var permission in normalizedPermissions)
             {
                 db.RoleAccessGrants.Add(new RoleAccessGrant
                 {
@@ -79,22 +116,25 @@ public sealed class RoleManagementService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        return new RoleDetailView(role.Id, role.Name ?? "", role.Name, null, input.Permissions?.ToList() ?? []);
+        return new RoleDetailView(role.Id, role.Name ?? "", role.Name, null, normalizedPermissions);
     }
 
     public async Task UpdateAsync(Guid institutionId, Guid roleId, CreateRoleInput input, CancellationToken cancellationToken)
     {
         var role = await roles.FindByIdAsync(roleId.ToString());
-        if (role is null) throw new InvalidOperationException("Role not found.");
+        if (role is null || !await IsVisibleToInstitutionAsync(roleId, institutionId, cancellationToken))
+            throw new InvalidOperationException("Role not found.");
 
         if (input.Permissions is not null)
         {
+            var normalizedPermissions = PermissionCatalog.ValidateAndNormalize(input.Permissions);
+
             var existing = await db.RoleAccessGrants
                 .Where(g => g.RoleId == roleId && g.InstitutionId == institutionId)
                 .ToListAsync(cancellationToken);
             db.RoleAccessGrants.RemoveRange(existing);
 
-            foreach (var permission in input.Permissions)
+            foreach (var permission in normalizedPermissions)
             {
                 db.RoleAccessGrants.Add(new RoleAccessGrant
                 {
@@ -112,11 +152,16 @@ public sealed class RoleManagementService(
     public async Task DeleteAsync(Guid institutionId, Guid roleId, CancellationToken cancellationToken)
     {
         var role = await roles.FindByIdAsync(roleId.ToString());
-        if (role is null) throw new InvalidOperationException("Role not found.");
+        if (role is null || !await IsVisibleToInstitutionAsync(roleId, institutionId, cancellationToken))
+            throw new InvalidOperationException("Role not found.");
 
-        // Check if any users are assigned
-        var hasUsers = await db.UserRoles.AnyAsync(ur => ur.RoleId == roleId, cancellationToken);
-        if (hasUsers)
+        // Check if any users in this institution are assigned.
+        var hasInstitutionUsers = await (from ur in db.UserRoles.AsNoTracking()
+                                         join u in db.Users.AsNoTracking() on ur.UserId equals u.Id
+                                         where ur.RoleId == roleId && u.InstitutionId == institutionId
+                                         select ur.UserId)
+            .AnyAsync(cancellationToken);
+        if (hasInstitutionUsers)
             throw new InvalidOperationException("Cannot delete a role that is assigned to users.");
 
         var grants = await db.RoleAccessGrants
@@ -124,6 +169,17 @@ public sealed class RoleManagementService(
             .ToListAsync(cancellationToken);
         db.RoleAccessGrants.RemoveRange(grants);
         await db.SaveChangesAsync(cancellationToken);
+
+        // Preserve the global IdentityRole record if another institution still references it.
+        var hasOtherInstitutionUsers = await (from ur in db.UserRoles.AsNoTracking()
+                                              join u in db.Users.AsNoTracking() on ur.UserId equals u.Id
+                                              where ur.RoleId == roleId && u.InstitutionId != institutionId
+                                              select ur.UserId)
+            .AnyAsync(cancellationToken);
+        var hasOtherInstitutionGrants = await db.RoleAccessGrants.AsNoTracking()
+            .AnyAsync(g => g.RoleId == roleId && g.InstitutionId != institutionId, cancellationToken);
+        if (hasOtherInstitutionUsers || hasOtherInstitutionGrants)
+            return;
 
         var result = await roles.DeleteAsync(role);
         if (!result.Succeeded)
