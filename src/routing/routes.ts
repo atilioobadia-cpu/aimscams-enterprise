@@ -123,7 +123,23 @@ const childRoutes: readonly { pattern: string; route: AppRoute; navPath?: string
     route: { path: '/account/loan/edit/:id', label: 'Edit loan', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.edit' },
   },
   {
+    pattern: '/clients/create',
+    navPath: '/clients',
+    route: { path: '/clients/create', label: 'Create New Client', module: 'Clients', phase: 2, status: 'ready', permission: 'clients.view' },
+  },
+  {
+    pattern: '/clients/create-group',
+    navPath: '/clients',
+    route: { path: '/clients/create-group', label: 'Create New Group', module: 'Clients', phase: 2, status: 'ready', permission: 'clients.view' },
+  },
+  {
+    pattern: '/account/loan-application/create',
+    navPath: '/account/loan-application',
+    route: { path: '/account/loan-application/create', label: 'Create Loan Application', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.view' },
+  },
+  {
     pattern: '/account/loan-application/edit/:id',
+    navPath: '/account/loan-application',
     route: { path: '/account/loan-application/edit/:id', label: 'Edit application', module: 'Accounts', phase: 4, status: 'ready', permission: 'loans.edit' },
   },
   {

@@ -12,6 +12,8 @@ import { NotifyProvider } from './ui/notify';
 import { CookieConsent } from './ui/CookieConsent';
 
 const ClientsPreview = lazy(() => import('./ClientsPreview'));
+const ClientPreviewDialog = lazy(() => import('./ClientPreviewDialog'));
+const GroupPreviewDialog = lazy(() => import('./GroupPreviewDialog'));
 const DashboardPreview = lazy(() => import('./DashboardPreview'));
 const AccountSettingsPage = lazy(() => import('./settings/AccountSettingsPage'));
 const RegulatoryProfilePage = lazy(() => import('./settings/RegulatoryProfilePage'));
@@ -167,6 +169,8 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/privacy-policy': () => <PrivacyPolicyPage />,
   '/terms-of-service': () => <TermsOfServicePage />,
   '/refund-policy': () => <RefundPolicyPage />,
+  '/clients/create': () => <ClientPreviewDialog />,
+  '/clients/create-group': () => <GroupPreviewDialog />,
   '/clients': () => <ClientsPreview />,
   '/settings/account': () => <AccountSettingsPage />,
   '/settings/regulatory-profile': () => <RegulatoryProfilePage />,
@@ -181,6 +185,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/loan/edit/:id': (params) => <LoanEditPage loanId={params.id} />,
   '/account/loan/:id': (params) => <LoanDetailPage loanId={params.id} />,
   '/account/loan': () => <LoansPage />,
+  '/account/loan-application/create': () => <LoanApplicationsPage createMode />,
   '/account/loan-application/edit/:id': (params) => <LoanApplicationsPage editId={params.id} />,
   '/account/loan-application': () => <LoanApplicationsPage />,
   '/account/saving': () => <SavingsPage />,

@@ -9,9 +9,8 @@ import { Check, ChevronDown, Copy, Link2, Plus, RotateCcw, Search, TableColumnsS
 import { ActionButton } from './ui/ActionButton';
 import { Modal } from './ui/Modal';
 import { notify } from './ui/notify';
-import ClientPreviewDialog from './ClientPreviewDialog';
+import { useRouter } from './routing/router';
 import ClientEditDialog from './ClientEditDialog';
-import GroupPreviewDialog from './GroupPreviewDialog';
 import ClientDetailDialog from './ClientDetailDialog';
 import { PopupSelect } from './ui/PopupSelect';
 import { maskEmail, maskPhone } from './ui/mask';
@@ -66,6 +65,7 @@ type Client = {
 const ALL_COLUMNS = ['Member ID', 'Full name', 'Reference number', 'National ID', 'Type', 'Phone number', 'Email address', 'Status', 'KYC status', 'Date of joining', 'Group name'] as const;
 
 export default function ClientsPreview() {
+  const { navigate } = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
   const [groupNames, setGroupNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -79,9 +79,7 @@ export default function ClientsPreview() {
   const [showActivationModal, setShowActivationModal] = useState(false);
   const [activationClientId, setActivationClientId] = useState('');
   const [activationCopied, setActivationCopied] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
-  const [showGroupPreview, setShowGroupPreview] = useState(false);
   const [detailClientId, setDetailClientId] = useState<string | null>(null);
   const [columnMenuState, setColumnMenuState] = useState<'closed' | 'open' | 'closing'>('closed');
   const [selectedClients, setSelectedClients] = useState<Set<string>>(new Set());
@@ -175,8 +173,8 @@ export default function ClientsPreview() {
           Clients
         </h1>
         <div className="panel-actions">
-          {!loading && !error && <ActionButton type="button" icon={<UserPlus />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => setShowPreview(true)}>Add Client</ActionButton>}
-          {!loading && !error && <ActionButton type="button" icon={<UsersRound />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => setShowGroupPreview(true)}>Add Group</ActionButton>}
+          {!loading && !error && <ActionButton type="button" icon={<UserPlus />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => navigate('/clients/create')}>Add Client</ActionButton>}
+          {!loading && !error && <ActionButton type="button" icon={<UsersRound />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => navigate('/clients/create-group')}>Add Group</ActionButton>}
           {!loading && !error && <ActionButton type="button" icon={<Link2 />} className="button-secondary client-create-action client-create-action-outlined" onClick={() => { setActivationCopied(false); setShowActivationModal(true); }}>Client Activation Link</ActionButton>}
         </div>
       </div>
@@ -377,9 +375,7 @@ export default function ClientsPreview() {
           </label>
         </div>
       </Modal>
-      {showPreview && <ClientPreviewDialog onCreated={() => { void loadClients(); }} onClose={() => setShowPreview(false)} />}
       {editingClientId && <ClientEditDialog clientId={editingClientId} onSaved={() => { void loadClients(); }} onClose={() => setEditingClientId(null)} />}
-      {showGroupPreview && <GroupPreviewDialog onCreated={() => { void loadClients(); }} onClose={() => setShowGroupPreview(false)} />}
       {detailClientId && (
         <ClientDetailDialog
           clientId={detailClientId}
