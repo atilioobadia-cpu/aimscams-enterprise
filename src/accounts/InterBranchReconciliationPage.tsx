@@ -4,6 +4,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { usePagedRows } from '../ui/Pagination';
 import { apiGet, isApiError } from '../api/client';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { formatDateTime, formatMoney } from '../ui/format';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
@@ -105,6 +106,7 @@ export default function InterBranchReconciliationPage() {
         item.postedAt,
       ]),
     );
+    notify.success({ title: 'Report downloaded', message: 'Inter-branch reconciliation exported as CSV.' });
   }
 
   return (

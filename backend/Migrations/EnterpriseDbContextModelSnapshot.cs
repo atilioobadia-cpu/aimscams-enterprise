@@ -510,6 +510,46 @@ namespace Aimscams.Enterprise.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.ConsentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConsentType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ConsentVersion")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Granted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("GrantedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InstitutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IpAddress")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConsentRecords");
+                });
+
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.CrbExportBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2613,6 +2653,8 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.ToTable("AspNetUsers", null, t =>
                         {
+                            t.HasCheckConstraint("CK_StaffUser_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+
                             t.HasCheckConstraint("CK_StaffUser_InstitutionId", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
                 });
@@ -5049,6 +5091,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("ChargeFeeType")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -5082,6 +5129,8 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("numeric");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AccountNumber");
 
                     b.HasIndex("LoanProductId");
 

@@ -14,6 +14,7 @@ import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
 import './roles.css';
+import '../accounts/loan-applications.css';
 
 const ROLE_COLUMNS = [
   { key: 'name', label: 'Role name' },
@@ -124,6 +125,8 @@ const PERMISSION_GROUPS: { group: string; permissions: { code: string; label: st
   ]},
   { group: 'Import', permissions: [
     { code: 'imports.view', label: 'Import: Read' },
+    { code: 'imports.create', label: 'Import: Upload / Create' },
+    { code: 'imports.execute', label: 'Import: Execute Batch' },
     { code: 'imports.edit', label: 'Import: Edit' },
     { code: 'imports.delete', label: 'Import: Delete' },
     { code: 'imports.approve', label: 'Import: Approve' },
@@ -355,7 +358,8 @@ export default function RoleManagementPage() {
   return (
     <>
       <PageHeader
-        title="Roles"
+        title="Role Management"
+        icon={<ShieldCheck size={20} />}
         trail={[{ label: 'Settings' }, { label: 'Roles' }]}
         actions={<><ActionButton type="button" icon={<ShieldCheck />} className="button-secondary" disabled={loading || !!error || forbidden || seedingRoles} onClick={() => setShowTemplateConfirm(true)}>Add standard roles</ActionButton><ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New role</ActionButton></>}
       />
@@ -403,7 +407,7 @@ export default function RoleManagementPage() {
                     {visibleColumns.has('permissions') && <td>
                       {r.permissions.length ? <details className="role-permissions-preview"><summary>{r.permissions.length} grants</summary><ul>{r.permissions.map((permission) => <li key={permission}><code>{permission}</code></li>)}</ul></details> : <span className="role-no-permissions">No staff permissions</span>}
                     </td>}
-                    {visibleColumns.has('source') && <td><span className={r.isTemplate ? 'role-source role-source-template' : 'role-source'}>{r.isTemplate ? 'Not created' : 'Active'}</span></td>}
+                    {visibleColumns.has('source') && <td><span className={r.isTemplate ? 'loan-status-pill is-neutral' : 'loan-status-pill is-active'}>{r.isTemplate ? 'Not created' : 'Active'}</span></td>}
                     {visibleColumns.has('actions') && <td>
                       {r.isTemplate ? <span className="role-template-hint">Add standard roles to activate</span> : <span className="resource-row-actions">
                         <RowActionsMenu

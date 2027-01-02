@@ -5,6 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './reports.css';
 
@@ -54,6 +55,7 @@ export default function OwnersEquityPage() {
       ['Balance as at ' + longDate(statement.asAtDate), fmt(statement.statutoryReserveBalanceMinorUnits), fmt(statement.shareTransferBalanceMinorUnits), fmt(statement.badDebtBalanceMinorUnits), fmt(statement.retainedEarningsBalanceMinorUnits), fmt(statement.totalEquityMinorUnits)],
     ];
     downloadCsv('owner-equity.csv', ['Description', 'Statutory Reserve Fund (TSh)', 'Share Transfer Fund (TSh)', 'Bad and Doubtful Debt Provision (TSh)', 'Surplus/(Loss) Retained Earnings (TSh)', 'Total Equity (TSh)'], rows);
+    notify.success({ title: 'Report downloaded', message: "Owner's Equity exported as CSV." });
   }
 
   return (

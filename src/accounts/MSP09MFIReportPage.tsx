@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Play, RotateCcw } from 'lucide-react';
+import { Play, RotateCcw } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
+import { MspReportShell, MSP_YEAR_OPTIONS } from './MspReportShell';
 
 type Msp09MfiLine = {
   sector: string;
@@ -58,33 +59,35 @@ export default function Msp09MFIReportPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => fetchData(year, quarter)} />;
 
   return (
-    <div className="loan-applications-page">
-      <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
-        <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP09 MFI Report</h1>
-        <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
-      </div>
-      <div className="report-filters" style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <div className="accounts-filter-date">
-          <span>Year</span>
-          <select value={year} onChange={(e) => setYear(e.target.value)} style={{ padding: '4px 8px', height: '32px', border: '1px solid var(--color-border)' }}>
-            <option value="2024">2024</option>
-            <option value="2025">2025</option>
-            <option value="2026">2026</option>
-          </select>
-        </div>
-        <div className="accounts-filter-date">
-          <span>Quarter</span>
-          <select value={quarter} onChange={(e) => setQuarter(e.target.value)} style={{ padding: '4px 8px', height: '32px', border: '1px solid var(--color-border)' }}>
-            <option value="1">Q1</option>
-            <option value="2">Q2</option>
-            <option value="3">Q3</option>
-            <option value="4">Q4</option>
-          </select>
-        </div>
-        <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
-        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
-      </div>
-      <div className="table-scroll loan-applications-table-wrap">
+    <MspReportShell
+      title="MSP09 MFI Report"
+      code="BoT-MSP09-MFI"
+      periodLabel={`${year} Q${quarter}`}
+      filters={(
+        <>
+          <div className="accounts-filter-date">
+                    <span>Year</span>
+                    <select className="msp-select" value={year} onChange={(e) => setYear(e.target.value)} aria-label="Year">
+                      {MSP_YEAR_OPTIONS.map((y) => (
+                        <option key={y} value={y}>{y}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="accounts-filter-date">
+                    <span>Quarter</span>
+                    <select className="msp-select" value={quarter} onChange={(e) => setQuarter(e.target.value)} aria-label="Quarter">
+                      <option value="1">Q1</option>
+                      <option value="2">Q2</option>
+                      <option value="3">Q3</option>
+                      <option value="4">Q4</option>
+                    </select>
+                  </div>
+                  <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
+                  <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
+        </>
+      )}
+    >
+            <div className="table-scroll loan-applications-table-wrap">
         <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
             <tr><td style={{ padding: '4px 12px', fontWeight: 700, borderBottom: 'none' }} colSpan={7}>NAME OF INSTITUTION : MFSL MFI</td></tr>
@@ -128,6 +131,6 @@ export default function Msp09MFIReportPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </MspReportShell>
   );
 }

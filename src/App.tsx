@@ -9,8 +9,11 @@ import { OperationProgressFallback } from './ui/OperationProgressLayer';
 import { StartupLanding } from './ui/StartupLanding';
 import { clearSyntheticWorkspaceCache } from './ui/ResourceWorkspace';
 import { NotifyProvider } from './ui/notify';
+import { CookieConsent } from './ui/CookieConsent';
 
 const ClientsPreview = lazy(() => import('./ClientsPreview'));
+const ClientPreviewDialog = lazy(() => import('./ClientPreviewDialog'));
+const GroupPreviewDialog = lazy(() => import('./GroupPreviewDialog'));
 const DashboardPreview = lazy(() => import('./DashboardPreview'));
 const AccountSettingsPage = lazy(() => import('./settings/AccountSettingsPage'));
 const RegulatoryProfilePage = lazy(() => import('./settings/RegulatoryProfilePage'));
@@ -151,6 +154,9 @@ const StaffAccess = lazy(() => import('./StaffAccess'));
 const UiV2DashboardPage = lazy(() => import('./ui-v2/UiV2DashboardPage'));
 const UiV2ComponentsPage = lazy(() => import('./ui-v2/UiV2ComponentsPage'));
 const UiV2DiagnosticsPage = lazy(() => import('./ui-v2/UiV2DiagnosticsPage'));
+const PrivacyPolicyPage = lazy(() => import('./accounts/PrivacyPolicyPage'));
+const TermsOfServicePage = lazy(() => import('./accounts/TermsOfServicePage'));
+const RefundPolicyPage = lazy(() => import('./accounts/RefundPolicyPage'));
 
 
 /**
@@ -160,6 +166,11 @@ const UiV2DiagnosticsPage = lazy(() => import('./ui-v2/UiV2DiagnosticsPage'));
  */
 const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactNode> = {
   '/dashboard': () => <DashboardPreview />,
+  '/privacy-policy': () => <PrivacyPolicyPage />,
+  '/terms-of-service': () => <TermsOfServicePage />,
+  '/refund-policy': () => <RefundPolicyPage />,
+  '/clients/create': () => <ClientPreviewDialog />,
+  '/clients/create-group': () => <GroupPreviewDialog />,
   '/clients': () => <ClientsPreview />,
   '/settings/account': () => <AccountSettingsPage />,
   '/settings/regulatory-profile': () => <RegulatoryProfilePage />,
@@ -174,6 +185,7 @@ const pages: Record<string, (params: Readonly<Record<string, string>>) => ReactN
   '/account/loan/edit/:id': (params) => <LoanEditPage loanId={params.id} />,
   '/account/loan/:id': (params) => <LoanDetailPage loanId={params.id} />,
   '/account/loan': () => <LoansPage />,
+  '/account/loan-application/create': () => <LoanApplicationsPage createMode />,
   '/account/loan-application/edit/:id': (params) => <LoanApplicationsPage editId={params.id} />,
   '/account/loan-application': () => <LoanApplicationsPage />,
   '/account/saving': () => <SavingsPage />,
@@ -500,6 +512,7 @@ export default function App() {
     <RouterProvider>
       <AuthProvider>
         <AppRoutes />
+        <CookieConsent />
       </AuthProvider>
     </RouterProvider>
   );

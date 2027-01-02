@@ -55,6 +55,7 @@ import { downloadCsv } from '../ui/download';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ErrorState } from '../ui/States';
+import { notify } from '../ui/notify';
 import '../accounts/loan-applications.css';
 import './import-workspace.css';
 
@@ -609,6 +610,7 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
         MEMBER_FIELDS.map((field) => field.field),
         [['Amina Hassan', '+255712000111', 'amina@example.com', 'Female', '1992-05-14', '19920514-12345-00001-12', 'Dar es Salaam', 'INDIVIDUAL']],
       );
+      notify.success({ title: 'Template downloaded', message: 'Saved member-import-template.csv.' });
       return;
     }
     if (singular === 'Account') {
@@ -617,13 +619,17 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
         ACCOUNT_FIELDS.map((field) => field.field),
         [['9532000001', 'SAVINGS', 'SAV-REG', '50000', 'TZS', '2026-01-15']],
       );
+      notify.success({ title: 'Template downloaded', message: 'Saved account-import-template.csv.' });
       return;
     }
     setTemplateLoading(true);
     try {
       await downloadTransactionTemplate();
+      notify.success({ title: 'Template downloaded', message: 'Saved transaction-import-template.csv.' });
     } catch (error) {
-      setActionError(describeError(error, 'The transaction template could not be downloaded.'));
+      const msg = describeError(error, 'The transaction template could not be downloaded.');
+      setActionError(msg);
+      notify.error({ title: 'Template download failed', message: msg });
     } finally {
       setTemplateLoading(false);
     }
@@ -717,9 +723,12 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
       setExecutionError('');
       setDetailError('');
       setWizardStep(3);
+      notify.success({ title: 'CSV validated', message: `Batch ${batch.reference} loaded with ${batch.totalRows} rows.` });
       await loadBatches();
     } catch (error) {
-      setMappingError(describeError(error, 'The CSV could not be uploaded.'));
+      const msg = describeError(error, 'The CSV could not be uploaded.');
+      setMappingError(msg);
+      notify.error({ title: 'Upload failed', message: msg });
     } finally {
       setUploading(false);
     }
@@ -732,6 +741,7 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
     const rows = validRows.map((row) => headers.map((header) => row.values[header] ?? ''));
     const stem = singular.toLowerCase();
     downloadCsv(`${stem}-validated-import.csv`, headers, rows);
+    notify.success({ title: 'Validated CSV downloaded', message: `Saved ${stem}-validated-import.csv (${validRows.length} rows).` });
   }
 
   async function openBatch(id: string) {
@@ -815,11 +825,14 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
       setDetailBatch(updated);
       setRowDrafts((current) => reconcileDrafts(updated, current, new Set([row.id])));
       setRowMessages((current) => ({ ...current, [row.id]: 'Saved and revalidated by the server.' }));
+      notify.success({ title: 'Row saved', message: `Row ${row.rowNumber} was saved and revalidated.` });
     } catch (error) {
+      const msg = describeError(error, 'The row could not be saved.');
       setRowMessages((current) => ({
         ...current,
-        [row.id]: describeError(error, 'The row could not be saved.'),
+        [row.id]: msg,
       }));
+      notify.error({ title: 'Row save failed', message: msg });
     } finally {
       setSavingRows((current) => {
         const next = new Set(current);
@@ -848,11 +861,14 @@ export function ImportWorkspace({ title, singular, description, columns }: Props
       }
       await loadBatches();
       setExecutionResult('Submitted for approval. No transactions were posted.');
+      notify.success({ title: 'Import submitted', message: `Batch ${updated.reference} submitted for approval.` });
       if (fromWizard) {
         setWizardStep(4);
       }
     } catch (error) {
-      setExecutionError(describeError(error, 'The import could not be submitted.'));
+      const msg = describeError(error, 'The import could not be submitted.');
+      setExecutionError(msg);
+      notify.error({ title: 'Import submission failed', message: msg });
     } finally {
       setExecuting(false);
     }

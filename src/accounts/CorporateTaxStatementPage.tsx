@@ -5,6 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './reports.css';
 
@@ -60,6 +61,7 @@ export default function CorporateTaxStatementPage() {
       ['Closing Balance', fmt(statement.closingBalanceCurrentMinorUnits), fmt(statement.closingBalancePriorMinorUnits)],
     ];
     downloadCsv('corporate-tax-statement.csv', ['Description', hyphenDate(statement.asAtDate), hyphenDate(statement.priorAsAtDate)], rows);
+    notify.success({ title: 'Report downloaded', message: 'Corporate Tax Statement exported as CSV.' });
   }
 
   return (

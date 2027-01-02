@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Save, X, Search, RotateCcw, TableColumnsSplit } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
-import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { csrfHeaders } from '../api/csrf';
@@ -15,6 +14,24 @@ import { SearchableMultiSelect } from '../ui/SearchableMultiSelect';
 import { notify } from '../ui/notify';
 import './branches.css';
 import './users.css';
+import '../accounts/loan-applications.css';
+
+const AVATAR_PALETTE = ['#087bb5', '#0284c7', '#0f766e', '#2563eb', '#4f46e5', '#0369a1'] as const;
+
+function userAvatarColor(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+}
+
+function userInitials(fullName: string | null, email: string): string {
+  const source = (fullName?.trim() || email.split('@')[0] || '?').replace(/[^a-zA-Z0-9\s]/g, ' ');
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
 
 type UserView = {
   id: string;
@@ -63,6 +80,16 @@ export default function UserManagementPage() {
   const [forbidden, setForbidden] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    details: true,
+    roles: true,
+    branch: true,
+    business: false,
+    teller: false,
+  });
+  function toggleSection(key: string) {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
   const filteredUsers = useMemo(() => {
     const term = search.trim().toLowerCase();
     return users.filter((user) => {
@@ -130,7 +157,7 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     void load();
-    return () => controllerRef.current?.abort();
+  return () => controllerRef.current?.abort();
   }, [load]);
 
   useEffect(() => {
@@ -167,6 +194,13 @@ export default function UserManagementPage() {
       setBranchIds(data.branchIds || []);
       setHasWba(data.hasWBAAccess || false);
       setIsTeller(data.isTeller || false);
+      setOpenSections({
+        details: true,
+        roles: true,
+        branch: true,
+        business: Boolean(data.hasWBAAccess),
+        teller: Boolean(data.isTeller),
+      });
       if (data.tellerInfo) {
         const t = data.tellerInfo;
         setTellerName(t.tellerName || '');
@@ -346,10 +380,168 @@ export default function UserManagementPage() {
     setGlTxPerms((prev) => (prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]));
   }
 
+  if (showForm) {
+    return (
+      <section className="pw-page" aria-labelledby="user-editor-title" aria-busy={saving}>
+        <header className="pw-header-card">
+          <h1 id="user-editor-title" className="pw-header-title">
+            <Users size={22} className="pw-header-icon" aria-hidden="true" />
+            <span>{editingId ? 'Edit User' : 'New User'}</span>
+          </h1>
+          <button
+            type="button"
+            className="pw-back-btn"
+            disabled={saving}
+            onClick={() => { if (!saving) { setShowForm(false); resetForm(); } }}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            <span>Cancel</span>
+          </button>
+        </header>
+
+        <div className="pw-card">
+          <form id="user-form" onSubmit={handleSubmit}>
+            <section className="pw-accordion" aria-label="User settings sections">
+              {/* User Details */}
+              <section className={`pw-section${openSections.details ? ' is-open' : ''}`}>
+                <button type="button" className={`pw-section-trigger${openSections.details ? ' is-open' : ''}`} aria-expanded={openSections.details} onClick={() => toggleSection('details')}>
+                  <span className="pw-section-title-wrap"><span>User Details</span></span>
+                  <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                </button>
+                {openSections.details && (
+                  <fieldset className="pw-section-body pw-grid-2">
+                    <legend>User Details</legend>
+                    <label className="pw-field"><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
+                    <label className="pw-field"><span>Middle Name</span><input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
+                    <label className="pw-field"><span className="required-label-text">Surname <span className="required-marker" aria-hidden="true">*</span></span><input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
+                    <label className="pw-field"><span className="required-label-text">Email Address <span className="required-marker" aria-hidden="true">*</span></span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={!!editingId} /></label>
+                    <div className="user-field">
+                      <label htmlFor="country-code"><span className="required-label-text">Country Code <span className="required-marker" aria-hidden="true">*</span></span></label>
+                      <SearchableSelect id="country-code" options={COUNTRY_CODES} value={countryCode} onChange={setCountryCode} aria-label="Country code" />
+                    </div>
+                    <label className="pw-field"><span className="required-label-text">Phone Number <span className="required-marker" aria-hidden="true">*</span></span><input value={phone} onChange={(e) => setPhone(e.target.value)} required /></label>
+                    <label className="pw-checkbox-field"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> <span>Is Active</span></label>
+                  </fieldset>
+                )}
+              </section>
+
+              {/* Roles */}
+              <section className={`pw-section${openSections.roles ? ' is-open' : ''}`}>
+                <button type="button" className={`pw-section-trigger${openSections.roles ? ' is-open' : ''}`} aria-expanded={openSections.roles} onClick={() => toggleSection('roles')}>
+                  <span className="pw-section-title-wrap"><span>Roles</span></span>
+                  <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                </button>
+                {openSections.roles && (
+                  <fieldset className="pw-section-body">
+                    <legend>Roles</legend>
+                    <div className="pw-checkbox-grid">
+                      {[...availableRoles].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })).map((r) => (
+                        <label key={r.value} className="pw-checkbox-item">
+                          <input type="checkbox" checked={roles.includes(r.value)} onChange={() => toggleRole(r.value)} />
+                          <span>{r.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+              </section>
+
+              {/* Branch Access */}
+              <section className={`pw-section${openSections.branch ? ' is-open' : ''}`}>
+                <button type="button" className={`pw-section-trigger${openSections.branch ? ' is-open' : ''}`} aria-expanded={openSections.branch} onClick={() => toggleSection('branch')}>
+                  <span className="pw-section-title-wrap"><span>Branch Access</span></span>
+                  <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                </button>
+                {openSections.branch && (
+                  <fieldset className="pw-section-body pw-grid-2">
+                    <legend>Branch Access</legend>
+                    <div className="user-field pw-field-full">
+                      <label htmlFor="branch-access">Select Branches</label>
+                      <SearchableMultiSelect id="branch-access" options={availableBranches} value={branchIds} onChange={setBranchIds} ariaLabel="Branch access" placeholder="Select branches" />
+                    </div>
+                  </fieldset>
+                )}
+              </section>
+
+              {/* Business Account Access */}
+              <section className={`pw-section${openSections.business ? ' is-open' : ''}`}>
+                <button type="button" className={`pw-section-trigger${openSections.business ? ' is-open' : ''}`} aria-expanded={openSections.business} onClick={() => toggleSection('business')}>
+                  <span className="pw-section-title-wrap"><span>Business Account Access</span></span>
+                  <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                </button>
+                {openSections.business && (
+                  <fieldset className="pw-section-body">
+                    <legend>Business Account Access</legend>
+                    <label className="pw-checkbox-field"><input type="checkbox" checked={hasWba} onChange={(e) => setHasWba(e.target.checked)} /> <span>Has Business Account Access</span></label>
+                  </fieldset>
+                )}
+              </section>
+
+              {/* Teller */}
+              <section className={`pw-section${openSections.teller ? ' is-open' : ''}`}>
+                <button type="button" className={`pw-section-trigger${openSections.teller ? ' is-open' : ''}`} aria-expanded={openSections.teller} onClick={() => toggleSection('teller')}>
+                  <span className="pw-section-title-wrap"><span>Teller</span></span>
+                  <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                </button>
+                {openSections.teller && (
+                  <fieldset className="pw-section-body pw-grid-2">
+                    <legend>Teller</legend>
+                    <label className="pw-checkbox-field"><input type="checkbox" checked={isTeller} onChange={(e) => setIsTeller(e.target.checked)} /> <span>Is Teller</span></label>
+                    {isTeller && (
+                      <>
+                        <label className="pw-field"><span className="required-label-text">Teller Name <span className="required-marker" aria-hidden="true">*</span></span><input value={tellerName} onChange={(e) => setTellerName(e.target.value)} required /></label>
+                        <div className="user-teller-field"><label htmlFor="teller-branch"><span className="required-label-text">Branch <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="teller-branch" options={availableBranches} value={tellerBranch} onChange={setTellerBranch} aria-label="Teller branch" /></div>
+                        <div className="user-teller-field"><label htmlFor="general-ledger"><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="general-ledger" options={ledgers} value={generalLedger} onChange={setGeneralLedger} aria-label="General ledger" /></div>
+                        <div className="user-teller-field"><label htmlFor="reserve-ledger">Reserve Ledger Code</label><SearchableSelect id="reserve-ledger" options={ledgers} value={reserveLedger} onChange={setReserveLedger} aria-label="Reserve ledger" /></div>
+                        <div className="user-teller-field"><label htmlFor="overage-ledger"><span className="required-label-text">Overage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="overage-ledger" options={ledgers} value={overageLedger} onChange={setOverageLedger} aria-label="Overage ledger" /></div>
+                        <div className="user-teller-field"><label htmlFor="shortage-ledger"><span className="required-label-text">Shortage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="shortage-ledger" options={ledgers} value={shortageLedger} onChange={setShortageLedger} aria-label="Shortage ledger" /></div>
+
+                        <div className="pw-checkbox-grid">
+                          <label className="pw-checkbox-item"><input type="checkbox" checked={postSeparately} onChange={(e) => setPostSeparately(e.target.checked)} /> Post Principal, Interest, and Penalty Separately</label>
+                          <label className="pw-checkbox-item"><input type="checkbox" checked={interBranchLookup} onChange={(e) => setInterBranchLookup(e.target.checked)} /> Allow Inter-Branch Accounts LookUp</label>
+                          <label className="pw-checkbox-item"><input type="checkbox" checked={interBranchTx} onChange={(e) => setInterBranchTx(e.target.checked)} /> Allow Inter-Branch Transactions</label>
+                        </div>
+
+                        <div className="pw-perm-grid">
+                          <div className="pw-perm-card">
+                            <p className="pw-perm-card-title">Client Transactions</p>
+                            {CLIENT_TX_PERMS.map((p) => <label key={p} className="pw-checkbox-item"><input type="checkbox" checked={clientTxPerms.includes(p)} onChange={() => toggleClientPerm(p)} /> {p}</label>)}
+                          </div>
+                          <div className="pw-perm-card">
+                            <p className="pw-perm-card-title">General Ledger Transactions</p>
+                            {GL_TX_PERMS.map((p) => <label key={p} className="pw-checkbox-item"><input type="checkbox" checked={glTxPerms.includes(p)} onChange={() => toggleGlPerm(p)} /> {p}</label>)}
+                          </div>
+                          <div className="pw-perm-card">
+                            <p className="pw-perm-card-title">Transaction Mode Permissions <span className="required-marker" aria-hidden="true">*</span></p>
+                            {TRANSACTION_MODES.map((m) => <label key={m} className="pw-checkbox-item"><input type="checkbox" checked={txModes.includes(m)} onChange={() => toggleTxMode(m)} /> {m}</label>)}
+                          </div>
+                        </div>
+
+                        <div className="user-teller-field"><label htmlFor="opening-hours"><span className="required-label-text">Opening Hours Allowed Posting Time <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="opening-hours" options={OPENING_HOURS.map((o) => ({ value: o, label: o }))} value={openingHours} onChange={setOpeningHours} aria-label="Opening hours" /></div>
+                        <div className="user-teller-field"><label htmlFor="backdated"><span className="required-label-text">Backdated Posting Restriction Type <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="backdated" options={BACKDATED_OPTIONS.map((o) => ({ value: o, label: o }))} value={backdated} onChange={setBackdated} aria-label="Backdated restriction" /></div>
+                        {backdated === 'Within X days' && <label className="pw-field"><span className="required-label-text">Backdated Allowed Days <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={1} max={365} value={backdatedDays} onChange={(e) => setBackdatedDays(e.target.value)} required /></label>}
+                      </>
+                    )}
+                  </fieldset>
+                )}
+              </section>
+            </section>
+
+            <footer className="pw-footer">
+              <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
+              <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
+            </footer>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <>
       <PageHeader
-        title="Users"
+        title="User Management"
+        icon={<Users size={20} />}
         trail={[{ label: 'Settings' }, { label: 'Users' }]}
         actions={<ActionButton type="button" icon={<Plus />} className="button-primary" onClick={() => { setEditingId(null); resetForm(); setShowForm(true); }}>New user</ActionButton>}
       />
@@ -387,9 +579,9 @@ export default function UserManagementPage() {
                   <tr key={u.id}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {visibleColumns.has('email') && <th scope="row">{u.email}</th>}
-                    {visibleColumns.has('fullName') && <td>{u.fullName || 'N/A'}</td>}
+                    {visibleColumns.has('fullName') && <td><span className="loan-person-cell"><span className="loan-avatar-badge" style={{ backgroundColor: userAvatarColor(u.fullName || u.email) }} aria-hidden="true">{userInitials(u.fullName, u.email)}</span><span>{u.fullName || 'N/A'}</span></span></td>}
                     {visibleColumns.has('phone') && <td>{u.phoneNumber || 'N/A'}</td>}
-                    {visibleColumns.has('status') && <td>{u.isActive ? 'Active' : 'Inactive'}</td>}
+                    {visibleColumns.has('status') && <td>{!u.isActive ? <span className="loan-status-pill is-rejected">Inactive</span> : !u.emailConfirmed ? <span className="loan-status-pill is-pending">Pending</span> : <span className="loan-status-pill is-active">Active</span>}</td>}
                     {visibleColumns.has('roles') && <td>{u.roleNames.join(', ')}</td>}
                     {visibleColumns.has('actions') && <td>
                       <span className="resource-row-actions">
@@ -416,86 +608,6 @@ export default function UserManagementPage() {
           </div>
         )}
       </section>
-
-      <DialogShell
-        title={editingId ? 'Edit user' : 'New user'}
-        open={showForm}
-        className="user-editor"
-        onClose={() => { if (!saving) { setShowForm(false); resetForm(); } }}
-        footer={(
-          <>
-            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => { setShowForm(false); resetForm(); }}>Cancel</ActionButton>
-            <ActionButton type="submit" icon={<Save />} form="user-form" className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
-          </>
-        )}
-      >
-          <div className="user-editor-body">
-            <form id="user-form" onSubmit={handleSubmit}>
-              <fieldset className="user-details">
-                <legend>User details</legend>
-                <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={firstName} onChange={(e) => setFirstName(e.target.value)} required /></label>
-                <label><span>Middle Name</span><input value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></label>
-                <label><span className="required-label-text">Surname <span className="required-marker" aria-hidden="true">*</span></span><input value={surname} onChange={(e) => setSurname(e.target.value)} required /></label>
-                <label><span className="required-label-text">Email Address <span className="required-marker" aria-hidden="true">*</span></span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={!!editingId} /></label>
-                <div className="user-field"><label htmlFor="country-code"><span className="required-label-text">Country code <span className="required-marker" aria-hidden="true">*</span></span></label>
-                <SearchableSelect id="country-code" options={COUNTRY_CODES} value={countryCode} onChange={setCountryCode} aria-label="Country code" /></div>
-                <label><span className="required-label-text">Phone Number <span className="required-marker" aria-hidden="true">*</span></span><input value={phone} onChange={(e) => setPhone(e.target.value)} required /></label>
-                <label><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} /> Is Active</label>
-              </fieldset>
-
-              <fieldset className="user-choices user-roles">
-                <legend>Roles</legend>
-                {[...availableRoles].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })).map((r) => (
-                  <label key={r.value}><input type="checkbox" checked={roles.includes(r.value)} onChange={() => toggleRole(r.value)} /> {r.label}</label>
-                ))}
-              </fieldset>
-
-              <fieldset className="user-branch">
-                <legend>Branch Access</legend>
-                <label htmlFor="branch-access">Select branches</label>
-                <SearchableMultiSelect id="branch-access" options={availableBranches} value={branchIds} onChange={setBranchIds} ariaLabel="Branch access" placeholder="Select branches" />
-              </fieldset>
-
-              <fieldset className="user-choices">
-                <legend>WBA Access</legend>
-                <label><input type="checkbox" checked={hasWba} onChange={(e) => setHasWba(e.target.checked)} /> Has WBA Access</label>
-              </fieldset>
-
-              <fieldset className="user-teller">
-                <legend>Teller access</legend>
-                <label><input type="checkbox" checked={isTeller} onChange={(e) => setIsTeller(e.target.checked)} /> Is teller</label>
-                {isTeller && (
-                  <>
-                    <div className="user-teller-fields">
-                      <label><span className="required-label-text">Teller Name <span className="required-marker" aria-hidden="true">*</span></span><input value={tellerName} onChange={(e) => setTellerName(e.target.value)} required /></label>
-                      <div className="user-teller-field"><label htmlFor="teller-branch"><span className="required-label-text">Branch <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="teller-branch" options={availableBranches} value={tellerBranch} onChange={setTellerBranch} aria-label="Teller branch" /></div>
-                      <div className="user-teller-field"><label htmlFor="general-ledger"><span className="required-label-text">General Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="general-ledger" options={ledgers} value={generalLedger} onChange={setGeneralLedger} aria-label="General ledger" /></div>
-                      <div className="user-teller-field"><label htmlFor="reserve-ledger">Reserve Ledger Code</label><SearchableSelect id="reserve-ledger" options={ledgers} value={reserveLedger} onChange={setReserveLedger} aria-label="Reserve ledger" /></div>
-                      <div className="user-teller-field"><label htmlFor="overage-ledger"><span className="required-label-text">Overage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="overage-ledger" options={ledgers} value={overageLedger} onChange={setOverageLedger} aria-label="Overage ledger" /></div>
-                      <div className="user-teller-field"><label htmlFor="shortage-ledger"><span className="required-label-text">Shortage Ledger Code <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="shortage-ledger" options={ledgers} value={shortageLedger} onChange={setShortageLedger} aria-label="Shortage ledger" /></div>
-                    </div>
-                    <div className="user-teller-options">
-                      <label><input type="checkbox" checked={postSeparately} onChange={(e) => setPostSeparately(e.target.checked)} /> Post Principal, Interest, and Penalty Separately</label>
-                      <label><input type="checkbox" checked={interBranchLookup} onChange={(e) => setInterBranchLookup(e.target.checked)} /> Allow Inter-Branch Accounts LookUp</label>
-                      <label><input type="checkbox" checked={interBranchTx} onChange={(e) => setInterBranchTx(e.target.checked)} /> Allow Inter-Branch Transactions</label>
-                    </div>
-                    <div className="user-teller-permission-groups">
-                      <section className="user-teller-permission"><strong>Client Transactions</strong>{CLIENT_TX_PERMS.map((p) => <label key={p}><input type="checkbox" checked={clientTxPerms.includes(p)} onChange={() => toggleClientPerm(p)} /> {p}</label>)}</section>
-                      <section className="user-teller-permission"><strong>General Ledger Transactions</strong>{GL_TX_PERMS.map((p) => <label key={p}><input type="checkbox" checked={glTxPerms.includes(p)} onChange={() => toggleGlPerm(p)} /> {p}</label>)}</section>
-                      <section className="user-teller-permission"><strong>Transaction Mode Permissions <span className="required-marker" aria-hidden="true">*</span></strong>{TRANSACTION_MODES.map((m) => <label key={m}><input type="checkbox" checked={txModes.includes(m)} onChange={() => toggleTxMode(m)} /> {m}</label>)}</section>
-                    </div>
-                    <div className="user-teller-fields">
-                      <div className="user-teller-field"><label htmlFor="opening-hours"><span className="required-label-text">Opening Hours Allowed Posting Time <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="opening-hours" options={OPENING_HOURS.map((o) => ({ value: o, label: o }))} value={openingHours} onChange={setOpeningHours} aria-label="Opening hours" /></div>
-                      <div className="user-teller-field"><label htmlFor="backdated"><span className="required-label-text">Backdated Posting Restriction Type <span className="required-marker" aria-hidden="true">*</span></span></label><SearchableSelect id="backdated" options={BACKDATED_OPTIONS.map((o) => ({ value: o, label: o }))} value={backdated} onChange={setBackdated} aria-label="Backdated restriction" /></div>
-                      {backdated === 'Within X days' && <label><span className="required-label-text">Backdated Allowed Days <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={1} max={365} value={backdatedDays} onChange={(e) => setBackdatedDays(e.target.value)} required /></label>}
-                    </div>
-                  </>
-                )}
-              </fieldset>
-
-            </form>
-          </div>
-      </DialogShell>
     </>
   );
 }

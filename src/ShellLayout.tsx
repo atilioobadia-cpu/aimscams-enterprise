@@ -35,6 +35,9 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
 
   return (
     <div className={`shell-preview${mobile && !collapsed ? ' shell-mobile-nav-open' : ''}`}>
+      <a href="#shell-main-content" className="skip-to-content" style={{ position: 'absolute', left: '-9999px', top: 'auto', width: '1px', height: '1px', overflow: 'hidden', zIndex: 9999 }} onFocus={(e) => { e.currentTarget.style.left = '8px'; e.currentTarget.style.top = '8px'; e.currentTarget.style.width = 'auto'; e.currentTarget.style.height = 'auto'; }} onBlur={(e) => { e.currentTarget.style.left = '-9999px'; e.currentTarget.style.top = 'auto'; e.currentTarget.style.width = '1px'; e.currentTarget.style.height = '1px'; }}>
+        Skip to main content
+      </a>
       <div className="shell-layout">
         {mobile && !collapsed && <button type="button" className="shell-nav-overlay" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
         <ShellSidebar
@@ -51,7 +54,16 @@ export default function ShellLayout({ currentPath, children }: ShellLayoutProps)
             onSearchChange={setNavigationSearch}
             onToggleSidebar={() => setCollapsed((current) => !current)}
           />
-          <main className="shell-main">{children}</main>
+          <main id="shell-main-content" className="shell-main">{children}</main>
+          <footer className="shell-footer" style={{ padding: '8px 16px', fontSize: '11px', color: 'var(--text-muted, #6b7280)', borderTop: '1px solid var(--border, #e5e7eb)', textAlign: 'center' }}>
+            <span>© {new Date().getFullYear()} AIMSCAMS Enterprise. Registered SACCOS/MFI. </span>
+            <span>Licence: BOT/XXX/XXXX. Registration No: XXXXXXXX. </span>
+            <a href="/privacy-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Privacy Policy</a>
+            <span>|</span>
+            <a href="/terms-of-service" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Terms of Service</a>
+            <span>|</span>
+            <a href="/refund-policy" style={{ color: 'inherit', textDecoration: 'underline', margin: '0 4px' }}>Refund Policy</a>
+          </footer>
         </div>
       </div>
     </div>

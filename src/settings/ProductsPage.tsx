@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: product data from API is untyped
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
+import { Package, Plus, RotateCcw, Save, Search, TableColumnsSplit, Trash2, X } from 'lucide-react';
 import { clearCsrfToken, csrfHeaders } from '../api/csrf';
 import { useRouter } from '../routing/router';
 import { useAuth } from '../session/AuthProvider';
@@ -550,6 +550,7 @@ function ChargeEditorDialog({
         </form>
       ) : (
         <dl className="resource-details">
+          <div><dt>Account Number</dt><dd>{displayValue(state.record.accountNumber)}</dd></div>
           <div><dt>Charge Name</dt><dd>{displayValue(state.record.chargeName)}</dd></div>
           <div><dt>Charge Type</dt><dd>{displayValue(state.record.chargeFeeType ?? state.record.chargeType ?? state.record.type)}</dd></div>
           <div><dt>General Ledger Code</dt><dd>{displayValue(options.ledgerOptions.find((item) => item.value === String(state.record.incomeLedgerId ?? ''))?.label)}</dd></div>
@@ -573,7 +574,7 @@ export default function ProductsPage() {
 
   return (
     <>
-      <PageHeader title="Product setup" trail={[{ label: 'Settings' }, { label: 'Products' }]} />
+      <PageHeader title="Product Setup" icon={<Package size={20} />} trail={[{ label: 'Settings' }, { label: 'Products' }]} />
       <section className="shell-panel products-panel" aria-label="Product setup">
         <PageTabs idPrefix="product-settings" ariaLabel="Product setup sections" options={[
           { value: 'loan', label: 'Loan product' }, { value: 'savings', label: 'Savings product' }, { value: 'interest', label: 'Interest rate' }, { value: 'fees', label: 'Fee & penalties' }, { value: 'provisioning', label: 'Loan provisioning' },

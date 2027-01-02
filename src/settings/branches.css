@@ -1290,3 +1290,93 @@
   justify-content: flex-end;
   padding-top: var(--space-2);
 }
+
+/* Wave 12 — Branch & Settings Specificity Guards (Mafanikio Blue Palette) */
+#root .shell-main .branch-filter-actions button.button-secondary,
+#root .shell-main .branch-filter-actions button.accounts-columns-toggle {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .branch-filter-actions button.button-secondary svg,
+#root .shell-main .branch-filter-actions button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .branch-filter-actions button.button-secondary:hover:not(:disabled),
+#root .shell-main .branch-filter-actions button.accounts-columns-toggle:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+#root .shell-main .branch-filter-actions button.button-secondary:disabled {
+  background: #f8fafc !important;
+  color: #94a3b8 !important;
+  border-color: #e2e8f0 !important;
+}
+
+#root .shell-main .branch-filter-actions button.button-secondary:disabled svg {
+  color: #94a3b8 !important;
+}
+
+#root .shell-main .branch-name-cell > button.branch-detail-link {
+  display: inline !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #087bb5 !important;
+  box-shadow: none !important;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+#root .shell-main .branch-name-cell > button.branch-detail-link:hover:not(:disabled) {
+  background: transparent !important;
+  color: #006da3 !important;
+  text-decoration: underline !important;
+}
+
+.branch-default-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #006da3;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.settings-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.settings-status-pill.is-active {
+  background: #ecfdf3;
+  color: #027a48;
+  border: 1px solid #abefc6;
+}
+
+.settings-status-pill.is-pending {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}

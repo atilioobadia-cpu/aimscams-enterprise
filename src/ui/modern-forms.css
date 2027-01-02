@@ -1,0 +1,1135 @@
+/*
+ * Phase B — System-wide filter bars & unified input form normalization.
+ *
+ * Loaded last from src/main.tsx so it cleanly supersedes legacy grey
+ * filled pills, square #777 borders, and spreadsheet-style left-label
+ * grids from earlier CSS layers (erpnext-adoption.css, loan-applications.css,
+ * clients-preview.css, branches.css, users.css, client-preview-dialog.css).
+ *
+ * Design language (Mafanikio blue palette):
+ *   - 36px single-line controls, 8px radius, crisp #ffffff surfaces
+ *   - 1px #cbd5e1 border, #94a3b8 hover, #087bb5 focus + soft ring
+ *   - White outlined secondary toolbar buttons (Clear filters, Columns, Add filters)
+ *   - Smooth 160ms transitions (respects prefers-reduced-motion)
+ *
+ * Chart of Accounts (ChartOfAccountsPage + CoaDialog) is intentionally excluded.
+ */
+
+:root {
+  --mf-control-height: 36px;
+  --mf-input-border: #cbd5e1;
+  --mf-input-border-hover: #94a3b8;
+  --mf-input-bg: #ffffff;
+  --mf-input-text: #1e293b;
+  --mf-input-placeholder: #64748b;
+  --mf-input-radius: 8px;
+  --mf-input-focus: #087bb5;
+  --mf-input-ring: 0 0 0 3px rgba(8, 123, 181, 0.14);
+  --mf-input-readonly-bg: #f8fafc;
+  --mf-input-readonly-border: #e2e8f0;
+  --mf-label: #334155;
+  --mf-filter-surface: #ffffff;
+  --mf-filter-border: #e2e8f0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 1. Filter bar containers                                            */
+/* ------------------------------------------------------------------ */
+
+html body #root .shell-main :is(
+  section[aria-label],
+  div,
+  main
+) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters),
+html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters),
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+):not(.report-filters) {
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 0 !important;
+  padding: 12px 14px !important;
+  border: 1px solid var(--mf-filter-border) !important;
+  border-radius: 10px !important;
+  background: var(--mf-filter-surface) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html body #root .shell-main .products-toolbar {
+  margin-bottom: 14px !important;
+}
+
+html body #root .shell-main .products-toolbar > .button-primary {
+  box-sizing: border-box !important;
+  height: var(--mf-control-height) !important;
+  min-height: var(--mf-control-height) !important;
+  border-radius: var(--mf-input-radius) !important;
+  margin-left: auto !important;
+}
+
+/* Consistent outer margin on Loans, Loan Applications, Savings registers. */
+html body #root .shell-main :is(
+  section[aria-label],
+  div,
+  main
+) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) {
+  margin: 12px 14px !important;
+}
+
+/* Filter field items: remove legacy 104px/84px grey label grids and row borders. */
+html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .ui-field, .accounts-search, .accounts-filter-date),
+html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .ui-field, .accounts-search, .accounts-filter-date),
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .active-campaign-filters,
+  .role-list-filters
+):not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .ui-field, .accounts-search, .accounts-filter-date) {
+  display: flex !important;
+  align-items: center !important;
+  flex: 0 1 180px !important;
+  width: auto !important;
+  min-width: 145px !important;
+  max-width: 240px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Search inputs get generous flex width. */
+html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) > :is(.clients-search, .accounts-search, .clients-filter-search),
+html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters) > :is(.clients-search, .accounts-search, .clients-filter-search),
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .active-campaign-filters,
+  .role-list-filters
+):not(.report-filters) > :is(.clients-search, .accounts-search, .clients-filter-search) {
+  flex: 1 1 240px !important;
+  min-width: 190px !important;
+  max-width: 340px !important;
+}
+
+/* Child control wrappers fill their field slot cleanly. */
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .active-campaign-filters,
+  .role-list-filters
+):not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .accounts-search, .accounts-filter-date) > :is(.clients-search-field, .ui-popup-select-control, .ui-date-picker, .ui-searchable-select-control) {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+/* Keep DatePicker visible and full width inside filter date slots. */
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .active-campaign-filters,
+  .report-filters
+) .accounts-filter-date > .ui-date-picker {
+  display: inline-flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .active-campaign-filters,
+  .report-filters
+) .ui-date-picker .ui-date-picker-trigger {
+  width: 100% !important;
+}
+
+/* Full-row expandable filter drawers & column choosers. */
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters
+) > :is(.clients-extra-filters, .savings-extra-filters, .import-extra-filters, .clients-column-menu) {
+  flex: 1 1 100% !important;
+  max-width: none !important;
+}
+
+/* Action clusters hug the right edge cleanly. */
+html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions),
+html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions),
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .active-campaign-filters,
+  .role-list-filters
+):not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions) {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  border: 0 !important;
+}
+
+/* Branch filter bar: modern search + segmented status pills + right actions. */
+html body #root .shell-main .branch-list-filters .branch-filter-fields {
+  display: flex !important;
+  flex: 1 1 360px !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-search {
+  display: flex !important;
+  flex: 1 1 240px !important;
+  align-items: center !important;
+  min-width: 180px !important;
+  max-width: 340px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-search-control {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-status {
+  display: flex !important;
+  flex: 0 1 auto !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-options {
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 3px !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  background: #f1f5f9 !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-options > label {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 28px !important;
+  padding: 4px 10px !important;
+  border-radius: 6px !important;
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-options > label:hover {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.65) !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-options > label > input[type='radio'] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-options > label:has(input:checked) {
+  background: #ffffff !important;
+  color: #006da3 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-options > label:has(input:focus-visible) {
+  box-shadow: var(--mf-input-ring) !important;
+}
+
+html body #root .shell-main .branch-list-filters .branch-filter-actions {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Filter bar controls & secondary toolbar buttons                  */
+/* ------------------------------------------------------------------ */
+
+/* Search wrappers carry the border; nested input is completely bare. */
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+) :is(.clients-search-field, .branch-filter-search-control, .product-search-control) {
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: var(--mf-control-height) !important;
+  min-height: var(--mf-control-height) !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--mf-input-border) !important;
+  border-radius: var(--mf-input-radius) !important;
+  background: var(--mf-input-bg) !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+  color: var(--mf-input-placeholder) !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+) :is(.clients-search-field, .branch-filter-search-control, .product-search-control) > input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--mf-input-text) !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+  font-size: 13.5px !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+) :is(.clients-search-field, .branch-filter-search-control, .product-search-control) > svg {
+  flex: 0 0 auto !important;
+  color: #64748b !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters
+) .ui-search-input {
+  height: var(--mf-control-height) !important;
+  min-height: var(--mf-control-height) !important;
+  border: 0 !important;
+  border-radius: var(--mf-input-radius) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Unified 36px bordered filter controls. */
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters
+) :is(
+  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']):not(.clients-search-field *):not(.branch-filter-search-control *):not(.ui-searchable-select-control *),
+  select:not([multiple]),
+  .ui-popup-select-control,
+  .ui-date-picker-trigger,
+  .ui-searchable-select-control
+) {
+  box-sizing: border-box !important;
+  height: var(--mf-control-height) !important;
+  min-height: var(--mf-control-height) !important;
+  border: 1px solid var(--mf-input-border) !important;
+  border-radius: var(--mf-input-radius) !important;
+  background-color: var(--mf-input-bg) !important;
+  color: var(--mf-input-text) !important;
+  box-shadow: none !important;
+  font-size: 13.5px !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters
+) .ui-popup-select-control > .ui-popup-select-trigger {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: calc(var(--mf-input-radius) - 1px) !important;
+  background: transparent !important;
+  color: var(--mf-input-text) !important;
+  font-size: 13.5px !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+) :is(.clients-search-field, .branch-filter-search-control, .product-search-control, select, .ui-popup-select-control, .ui-date-picker-trigger, .ui-search-input > input, .ui-searchable-select-control):hover:not(:disabled) {
+  border-color: var(--mf-input-border-hover) !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+) :is(.clients-search-field, .branch-filter-search-control, .product-search-control, .ui-popup-select-control, .ui-searchable-select-control):is(:focus-within, .is-open),
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar
+) :is(select, .ui-date-picker-trigger, .ui-search-input > input):focus {
+  border-color: var(--mf-input-focus) !important;
+  box-shadow: var(--mf-input-ring) !important;
+  outline: 0 !important;
+}
+
+html body #root .shell-main :is(
+  .ui-filter-bar,
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .branch-filter-bar,
+  .dashboard-filter-bar,
+  .report-filters,
+  .active-campaign-filters,
+  .role-list-filters
+) :is(input::placeholder, .ui-popup-select-placeholder, .ui-date-picker-placeholder) {
+  color: var(--mf-input-placeholder) !important;
+  opacity: 1 !important;
+}
+
+/* White outlined secondary toolbar buttons (Clear filters, Columns, Add filters). */
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar,
+  .ui-filter-bar
+) :is(
+  button.button-secondary,
+  button.accounts-columns-toggle,
+  button.clients-clear-filters,
+  button.clients-columns-toggle,
+  button.savings-add-filters-btn
+) {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: var(--mf-control-height) !important;
+  min-height: var(--mf-control-height) !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--mf-input-border) !important;
+  border-radius: var(--mf-input-radius) !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 120ms ease !important;
+}
+
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar,
+  .ui-filter-bar
+) :is(button.accounts-columns-toggle, button.clients-columns-toggle) {
+  width: var(--mf-control-height) !important;
+  min-width: var(--mf-control-height) !important;
+  padding: 0 !important;
+}
+
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar,
+  .ui-filter-bar
+) :is(
+  button.button-secondary,
+  button.accounts-columns-toggle,
+  button.clients-clear-filters,
+  button.clients-columns-toggle,
+  button.savings-add-filters-btn
+) svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar,
+  .ui-filter-bar
+) :is(
+  button.button-secondary,
+  button.accounts-columns-toggle,
+  button.clients-clear-filters,
+  button.clients-columns-toggle,
+  button.savings-add-filters-btn
+):hover:not(:disabled) {
+  border-color: var(--mf-input-focus) !important;
+  background: #eff6ff !important;
+  color: #006da3 !important;
+}
+
+html body #root .shell-main :is(
+  .clients-filters,
+  .accounts-compact-filters,
+  .accounts-list-filters,
+  .branch-list-filters,
+  .active-campaign-filters,
+  .role-list-filters,
+  .products-toolbar,
+  .ui-filter-bar
+) :is(
+  button.button-secondary,
+  button.accounts-columns-toggle,
+  button.clients-clear-filters,
+  button.clients-columns-toggle,
+  button.savings-add-filters-btn
+):focus-visible {
+  outline: 0 !important;
+  border-color: var(--mf-input-focus) !important;
+  box-shadow: var(--mf-input-ring) !important;
+}
+
+/* Mobile: clean single-column filter stack, full-width actions (keep icon toggle 36px). */
+@media (max-width: 640px) {
+  html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters),
+  html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters),
+  html body #root .shell-main :is(
+    .clients-filters,
+    .accounts-compact-filters,
+    .accounts-list-filters,
+    .branch-list-filters,
+    .active-campaign-filters,
+    .role-list-filters,
+    .products-toolbar
+  ):not(.report-filters) {
+    margin-inline: 0 !important;
+    padding: 10px !important;
+  }
+
+  html body #root .shell-main .products-toolbar .product-search {
+    flex: 1 1 100% !important;
+    max-width: none !important;
+  }
+
+  html body #root .shell-main .products-toolbar > .button-primary {
+    margin-left: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  html body #root .shell-main .products-toolbar > button.button-secondary:not(.accounts-columns-toggle) {
+    flex: 1 1 auto !important;
+  }
+
+  html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .ui-field, .accounts-search, .accounts-filter-date, .clients-search),
+  html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .ui-field, .accounts-search, .accounts-filter-date, .clients-search),
+  html body #root .shell-main :is(
+    .clients-filters,
+    .accounts-compact-filters,
+    .accounts-list-filters,
+    .active-campaign-filters,
+    .role-list-filters
+  ):not(.report-filters) > :is(label, .ui-popup-select, .clients-filter-search, .ui-field, .accounts-search, .accounts-filter-date, .clients-search) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  html body #root .shell-main .branch-list-filters .branch-filter-fields,
+  html body #root .shell-main .branch-list-filters .branch-filter-search,
+  html body #root .shell-main .branch-list-filters .branch-filter-status,
+  html body #root .shell-main .branch-list-filters .branch-filter-options {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  html body #root .shell-main .branch-list-filters .branch-filter-options > label {
+    flex: 1 1 auto !important;
+  }
+
+  html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions),
+  html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions),
+  html body #root .shell-main :is(
+    .clients-filters,
+    .accounts-compact-filters,
+    .accounts-list-filters,
+    .branch-list-filters,
+    .active-campaign-filters,
+    .role-list-filters
+  ):not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions, .branch-filter-actions) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    justify-content: stretch !important;
+    margin: 0 !important;
+  }
+
+  html body #root .shell-main :is(section[aria-label], div, main) > .clients-filters.accounts-list-filters.accounts-compact-filters:not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions) > button:not(.accounts-columns-toggle):not(.clients-columns-toggle),
+  html body #root .shell-main .clients-panel > .clients-filters:not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions) > button:not(.accounts-columns-toggle):not(.clients-columns-toggle),
+  html body #root .shell-main :is(
+    .clients-filters,
+    .accounts-compact-filters,
+    .accounts-list-filters,
+    .branch-list-filters,
+    .active-campaign-filters,
+    .role-list-filters
+  ):not(.report-filters) > :is(.accounts-filter-actions, .clients-filter-actions, .branch-filter-actions) > button:not(.accounts-columns-toggle):not(.clients-columns-toggle) {
+    flex: 1 1 auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Unified modern form controls everywhere (excludes COA)           */
+/* ------------------------------------------------------------------ */
+
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']),
+  select:not([multiple]),
+  .ui-popup-select-control,
+  .ui-date-picker-trigger,
+  .ui-searchable-select-control,
+  .ui-searchable-multiselect-trigger
+):not(:is(.clients-search-field, .branch-filter-search-control, .product-search-control, .ui-searchable-select-control, .ui-popup-select-control, .ui-date-picker-popover) *):not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  box-sizing: border-box !important;
+  height: var(--mf-control-height) !important;
+  min-height: var(--mf-control-height) !important;
+  border: 1px solid var(--mf-input-border) !important;
+  border-radius: var(--mf-input-radius) !important;
+  background-color: var(--mf-input-bg) !important;
+  color: var(--mf-input-text) !important;
+  box-shadow: none !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
+}
+
+/* Keep calendar popover month/year selects compact at 32px. */
+html body .ui-date-picker-popover .ui-date-picker-month-year > select {
+  box-sizing: border-box !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  border: 1px solid var(--mf-input-border) !important;
+  border-radius: 6px !important;
+  background-color: var(--mf-input-bg) !important;
+  color: var(--mf-input-text) !important;
+}
+
+html body :is(#root .shell-main, .ui-modal, dialog) textarea:not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  box-sizing: border-box !important;
+  min-height: 84px !important;
+  padding: 8px 12px !important;
+  border: 1px solid var(--mf-input-border) !important;
+  border-radius: var(--mf-input-radius) !important;
+  background-color: var(--mf-input-bg) !important;
+  color: var(--mf-input-text) !important;
+  line-height: 1.45 !important;
+  box-shadow: none !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease !important;
+}
+
+/* Keep inner triggers and inputs inside composite controls borderless. */
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  .clients-search-field > input,
+  .branch-filter-search-control > input,
+  .product-search-control > input,
+  .ui-searchable-select-control > input,
+  .ui-popup-select-control > .ui-popup-select-trigger
+):not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  height: 100% !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  .ui-popup-select-control > .ui-popup-select-trigger
+):not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  border-radius: calc(var(--mf-input-radius) - 1px) !important;
+}
+
+html body :is(#root .shell-main, .ui-modal, dialog) .ui-popup-select-control > .ui-popup-select-trigger:hover:not(:disabled):not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  background: #f8fafc !important;
+}
+
+html body :is(#root .shell-main, .ui-modal, dialog) :is(.ui-popup-select-control, .ui-searchable-select-control) > :is(.ui-popup-select-trigger, input):focus-visible:not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  outline: 0 !important;
+}
+
+/* Hover state. */
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']),
+  select:not([multiple]),
+  textarea,
+  .ui-popup-select-control,
+  .ui-date-picker-trigger,
+  .ui-searchable-select-control,
+  .ui-searchable-multiselect-trigger
+):not(:is(.clients-search-field, .branch-filter-search-control, .product-search-control, .ui-searchable-select-control, .ui-popup-select-control, .ui-date-picker-popover) *):not(:is(.coa-editor, [aria-label='Chart of accounts']) *):hover:not(:disabled):not([readonly]) {
+  border-color: var(--mf-input-border-hover) !important;
+}
+
+/* Focus / open state with Mafanikio-blue ring. */
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']),
+  select:not([multiple]),
+  textarea,
+  .ui-date-picker-trigger
+):not(:is(.clients-search-field, .branch-filter-search-control, .product-search-control, .ui-searchable-select-control, .ui-popup-select-control, .ui-date-picker-popover) *):not(:is(.coa-editor, [aria-label='Chart of accounts']) *):focus,
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  .ui-popup-select-control,
+  .ui-searchable-select-control,
+  .ui-searchable-multiselect-trigger
+):is(:focus-within, .is-open):not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  border-color: var(--mf-input-focus) !important;
+  box-shadow: var(--mf-input-ring) !important;
+  outline: 0 !important;
+}
+
+/* Disabled & read-only states. */
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='reset']):not([type='hidden']):not([type='file']):not([type='range']):not([type='color']),
+  select:not([multiple]),
+  textarea
+):not(:is(.clients-search-field, .branch-filter-search-control, .product-search-control, .ui-searchable-select-control, .ui-popup-select-control, .ui-date-picker-popover) *):not(:is(.coa-editor, [aria-label='Chart of accounts']) *):is(:disabled, [readonly]),
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  .ui-popup-select-control:has(> .ui-popup-select-trigger:disabled),
+  .ui-searchable-select-control.is-disabled,
+  .ui-date-picker-trigger:disabled
+):not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  border-color: var(--mf-input-readonly-border) !important;
+  background-color: var(--mf-input-readonly-bg) !important;
+  color: #64748b !important;
+}
+
+/* Validation error state. */
+html body :is(#root .shell-main, .ui-modal, dialog) :is(
+  input,
+  textarea,
+  select,
+  .ui-popup-select-control,
+  .ui-date-picker-trigger
+)[aria-invalid='true']:not(:is(.coa-editor, [aria-label='Chart of accounts']) *) {
+  border-color: #dc2626 !important;
+}
+
+/* Readable crisp form labels in modals, dialogs & forms. */
+html body :is(.ui-modal, dialog) :is(
+  .client-preview-fields,
+  .loan-application-fields,
+  .resource-form,
+  .resource-fields,
+  .savings-account-form,
+  form
+) > :is(label, .ui-form-select-row, .resource-field, .loan-application-field) > span:first-child:not(.ui-date-picker):not(.ui-popup-select):not(.clients-search-field):not(.visually-hidden):not(:is(.coa-editor *)),
+html body :is(.ui-modal, dialog) .ui-popup-select-label:not(:is(.coa-editor *)) {
+  color: var(--mf-label) !important;
+  font-weight: 600 !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Floating dropdown menus & DatePicker popover polish              */
+/* ------------------------------------------------------------------ */
+
+html :is(#root, body) :is(.ui-popup-select-menu, .ui-searchable-select-popup, .ui-searchable-multiselect-menu, .ui-date-picker-popover) {
+  border: 1px solid var(--mf-filter-border) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+
+html :is(#root, body) .ui-popup-select-menu .ui-popup-select-option {
+  border-radius: 6px !important;
+  color: #334155 !important;
+  transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+html :is(#root, body) .ui-popup-select-menu .ui-popup-select-option:is(:hover, :focus-visible, [aria-selected='true']) {
+  background: #eff6ff !important;
+  color: #006da3 !important;
+  outline: 0 !important;
+}
+
+html :is(#root, body) .ui-searchable-select-popup .ui-searchable-select-option:is(.is-highlighted, .is-selected, :hover) {
+  background: #eff6ff !important;
+  color: #006da3 !important;
+}
+
+html :is(#root, body) .ui-date-picker-popover .ui-date-picker-day.is-selected {
+  background: var(--mf-input-focus) !important;
+  border-color: var(--mf-input-focus) !important;
+  color: #ffffff !important;
+}
+
+html :is(#root, body) .ui-date-picker-popover .ui-date-picker-day.is-today:not(.is-selected) {
+  border-color: var(--mf-input-focus) !important;
+  color: #006da3 !important;
+}
+
+html :is(#root, body) .ui-date-picker-popover .ui-date-picker-text-action {
+  color: #006da3 !important;
+  font-weight: 600 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body :is(#root, .ui-modal, dialog) :is(
+    input,
+    select,
+    textarea,
+    button,
+    label,
+    .ui-popup-select-control,
+    .ui-date-picker-trigger,
+    .clients-search-field,
+    .branch-filter-search-control,
+    .product-search-control,
+    .ui-popup-select-option
+  ) {
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. Phase E — Compact operational modal & dialog polish              */
+/*    Strictly excludes Chart of Accounts (.coa-editor) and system     */
+/*    overlays (.operation-progress-dialog, .notify-dialog).           */
+/* ------------------------------------------------------------------ */
+
+html body .ui-modal-backdrop:not(:has(.coa-editor)) {
+  background: rgba(15, 23, 42, 0.45) !important;
+  backdrop-filter: blur(2px) !important;
+}
+
+html body .ui-modal:not(.coa-editor),
+html body dialog.client-preview-dialog:not(.coa-editor) {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #ffffff !important;
+  color: #1e293b !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+  overflow: hidden !important;
+}
+
+html body .ui-modal:not(.coa-editor) > .ui-modal-header,
+html body dialog.client-preview-dialog:not(.coa-editor) > .client-preview-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  min-height: 54px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 14px 20px !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+
+html body .ui-modal:not(.coa-editor) > .ui-modal-header h2,
+html body dialog.client-preview-dialog:not(.coa-editor) > .client-preview-header h2 {
+  display: block !important;
+  flex: 1 1 auto !important;
+  align-self: center !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #0f172a !important;
+  font-size: 16.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+}
+
+html body .ui-modal:not(.coa-editor) > .ui-modal-header::after,
+html body dialog.client-preview-dialog:not(.coa-editor) > .client-preview-header::after {
+  display: none !important;
+  content: none !important;
+}
+
+html body .ui-modal:not(.coa-editor) .ui-modal-close,
+html body dialog.client-preview-dialog:not(.coa-editor) .client-preview-close {
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 20px !important;
+  transition: background-color 140ms ease, color 140ms ease !important;
+}
+
+html body .ui-modal:not(.coa-editor) .ui-modal-close:hover:not(:disabled),
+html body dialog.client-preview-dialog:not(.coa-editor) .client-preview-close:hover:not(:disabled) {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html body .ui-modal:not(.coa-editor) > .ui-modal-body,
+html body dialog.client-preview-dialog:not(.coa-editor) > .client-preview-body {
+  padding: 20px !important;
+  background: #ffffff !important;
+}
+
+html body .ui-modal:not(.coa-editor) > .ui-modal-footer,
+html body dialog.client-preview-dialog:not(.coa-editor) .client-preview-actions {
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 14px 20px !important;
+  border-top: 1px solid #e2e8f0 !important;
+  background: #f8fafc !important;
+  box-shadow: none !important;
+  gap: 10px !important;
+}
+
+html body .ui-modal:not(.coa-editor) > .ui-modal-footer .ui-modal-copyright,
+html body dialog.client-preview-dialog:not(.coa-editor) .client-preview-actions::before {
+  display: none !important;
+  content: none !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) :is(.button-primary, .button-secondary, .ui-action-button) {
+  box-sizing: border-box !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) :is(.button-primary, .ui-action-button:not(.button-secondary)) {
+  border: 1px solid #087bb5 !important;
+  background: #087bb5 !important;
+  color: #ffffff !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) :is(.button-primary, .ui-action-button:not(.button-secondary)):hover:not(:disabled) {
+  border-color: #006da3 !important;
+  background: #006da3 !important;
+  color: #ffffff !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) .button-secondary {
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) .button-secondary svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) .button-secondary:hover:not(:disabled) {
+  border-color: #087bb5 !important;
+  background: #eff6ff !important;
+  color: #006da3 !important;
+}
+
+/* Modal form field spacing, top-aligned labels & rounded Mafanikio focus rings. */
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) :is(.resource-form, .savings-account-form, .policy-form-grid) {
+  gap: 14px 16px !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) :is(.resource-field, .policy-form-label, form label:not(:has(input[type="checkbox"], input[type="radio"]))) {
+  gap: 6px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) :is(.resource-field > span, .policy-form-label > span, form label:not(:has(input[type="checkbox"], input[type="radio"])) > :is(span, strong)) {
+  color: #334155 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) .resource-form > .resource-field :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .ui-popup-select-control, .ui-date-picker-trigger) {
+  border-radius: var(--mf-input-radius) !important;
+  border-color: var(--mf-input-border) !important;
+}
+
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) .resource-form > .resource-field :is(input, select, textarea):focus-visible,
+html body :is(.ui-modal:not(.coa-editor), dialog.client-preview-dialog:not(.coa-editor)) .resource-form > .resource-field .ui-popup-select-control:focus-within {
+  border-color: var(--mf-input-focus) !important;
+  box-shadow: var(--mf-input-ring) !important;
+  outline: 0 !important;
+}
+
+/* Mobile modal responsiveness (390px viewports). */
+@media (max-width: 640px) {
+  html body .ui-modal-backdrop:not(:has(.coa-editor)) {
+    padding: 10px !important;
+  }
+
+  html body .ui-modal:not(.coa-editor),
+  html body dialog.client-preview-dialog:not(.coa-editor) {
+    width: 100% !important;
+    max-width: calc(100vw - 20px) !important;
+    border-radius: 12px !important;
+  }
+
+  html body .ui-modal:not(.coa-editor) .resource-form,
+  html body dialog.client-preview-dialog:not(.coa-editor) .policy-form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  html body .ui-modal:not(.coa-editor) > .ui-modal-header,
+  html body .ui-modal:not(.coa-editor) > .ui-modal-body,
+  html body .ui-modal:not(.coa-editor) > .ui-modal-footer,
+  html body dialog.client-preview-dialog:not(.coa-editor) > .client-preview-header,
+  html body dialog.client-preview-dialog:not(.coa-editor) > .client-preview-body,
+  html body dialog.client-preview-dialog:not(.coa-editor) .client-preview-actions {
+    padding-inline: 14px !important;
+  }
+}

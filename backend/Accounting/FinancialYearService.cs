@@ -90,6 +90,17 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
             throw new InvalidOperationException("A financial year with this label already exists.");
 
         var now = DateTimeOffset.UtcNow;
+        if (input.IsActive)
+        {
+            var others = await db.FinancialYears
+                .Where(fy => fy.InstitutionId == institutionId && fy.IsActive)
+                .ToListAsync(cancellationToken);
+            foreach (var other in others)
+            {
+                other.IsActive = false;
+                other.UpdatedAt = now;
+            }
+        }
         var year = new FinancialYear
         {
             Id = Guid.NewGuid(),
@@ -155,6 +166,42 @@ public sealed class FinancialYearService(EnterpriseDbContext db)
         db.AuditEvents.Add(AuditEvent.Record(
             institutionId, actorUserId,
             locked ? "financial-year-locked" : "financial-year-unlocked",
+            "success", "accounting-service", now,
+            "FinancialYear", year.Id.ToString(), TruncateCorrelation(year.Label)));
+
+        await db.SaveChangesAsync(cancellationToken);
+        return year;
+    }
+
+    public async Task<FinancialYear?> ActivateAsync(
+        Guid institutionId, Guid id, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        var year = await db.FinancialYears
+            .SingleOrDefaultAsync(fy => fy.InstitutionId == institutionId && fy.Id == id, cancellationToken);
+        if (year is null) return null;
+
+        if (year.IsClosed)
+            throw new InvalidOperationException("Closed financial years cannot be activated. Reopen the financial year first.");
+
+        var now = DateTimeOffset.UtcNow;
+        var others = await db.FinancialYears
+            .Where(fy => fy.InstitutionId == institutionId && fy.Id != id && fy.IsActive)
+            .ToListAsync(cancellationToken);
+        foreach (var other in others)
+        {
+            other.IsActive = false;
+            other.UpdatedAt = now;
+        }
+
+        year.IsActive = true;
+        year.AccountLocked = false;
+        year.LockedAt = null;
+        year.LockedByUserId = null;
+        year.UpdatedAt = now;
+
+        db.AuditEvents.Add(AuditEvent.Record(
+            institutionId, actorUserId,
+            "financial-year-activated",
             "success", "accounting-service", now,
             "FinancialYear", year.Id.ToString(), TruncateCorrelation(year.Label)));
 

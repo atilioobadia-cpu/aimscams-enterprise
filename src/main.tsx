@@ -12,6 +12,8 @@ import './ui/reference-ui.css';
 import './ui/description-panel.css';
 import './ui/erpnext-adoption.css';
 import './ui/motion.css';
+import './ui/modern-forms.css';
+import './ui/page-wizard.css';
 
 import { NotifyProvider } from './ui/notify';
 import { OperationProgressLayer } from './ui/OperationProgressLayer';

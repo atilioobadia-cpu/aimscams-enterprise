@@ -5,6 +5,7 @@ import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
 import { downloadCsv, downloadExcel } from '../ui/download';
+import { notify } from '../ui/notify';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { DialogShell } from '../ui/DialogShell';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -162,10 +163,12 @@ export default function IncomeStatementPage() {
     rows.push(['Net Surplus/Loss for the year', '-', summaryAmount(statement.netSurplusCurrentMinorUnits), summaryAmount(statement.netSurplusPriorMinorUnits)]);
     if (as === 'excel') {
       downloadExcel('income-statement.xls', headers, rows);
+      notify.success({ title: 'Report downloaded', message: 'Income Statement exported as Excel.' });
       return;
     }
     if (as === 'csv') {
       downloadCsv('income-statement.csv', headers, rows);
+      notify.success({ title: 'Report downloaded', message: 'Income Statement exported as CSV.' });
       return;
     }
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');

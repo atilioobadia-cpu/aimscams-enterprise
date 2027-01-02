@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
@@ -73,7 +74,7 @@ export default function CashFlowStatementPage() {
     rows.push(['Cash in Hand', '', '', fmt(statement.cashInHandCurrentMinorUnits), fmt(statement.cashInHandPriorMinorUnits)]);
     rows.push(['Cash at Bank', '', '', fmt(statement.cashAtBankCurrentMinorUnits), fmt(statement.cashAtBankPriorMinorUnits)]);
     rows.push(['TOTAL', '', '', fmt(statement.totalCashCurrentMinorUnits), fmt(statement.totalCashPriorMinorUnits)]);
-    if (as !== 'pdf') { downloadCsv('cash-flow-statement.csv', ['Cash Flow', 'Ledger Category', 'Notes', 'Amount (TSh)', 'Previous Year Amount (TSh)'], rows); setDownloadOpen(false); return; }
+    if (as !== 'pdf') { downloadCsv('cash-flow-statement.csv', ['Cash Flow', 'Ledger Category', 'Notes', 'Amount (TSh)', 'Previous Year Amount (TSh)'], rows); notify.success({ title: 'Report downloaded', message: 'Cash Flow Statement exported as CSV.' }); setDownloadOpen(false); return; }
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
     if (!popup) { setDownloadOpen(false); return; }
     const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

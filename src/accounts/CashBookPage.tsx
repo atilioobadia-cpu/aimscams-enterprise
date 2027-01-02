@@ -5,6 +5,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { formatDate as formatSharedDate } from '../ui/format';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { usePagedRows } from '../ui/Pagination';
@@ -70,6 +71,7 @@ export default function CashBookPage({ title = 'Cash Book', cashOnly = true }: {
       }
     }
     downloadCsv(`${reportName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, tableColumns, rows);
+    notify.success({ title: 'Report downloaded', message: `${reportName} exported as CSV.` });
   }
 
   return (

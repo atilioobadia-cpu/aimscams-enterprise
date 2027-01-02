@@ -392,3 +392,37 @@
 @media (max-width: 640px) {
   .user-teller-fields, .user-teller-options, .user-teller-permission-groups { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Wave 12 — User Management Toolbar Specificity Guards & Mobile Stacking */
+#root .shell-main .user-list-filters button.button-secondary,
+#root .shell-main .user-list-filters button.accounts-columns-toggle {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .user-list-filters button.button-secondary svg,
+#root .shell-main .user-list-filters button.accounts-columns-toggle svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .user-list-filters button.button-secondary:hover:not(:disabled),
+#root .shell-main .user-list-filters button.accounts-columns-toggle:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+@media (max-width: 768px) {
+  .clients-filters.accounts-list-filters.user-list-filters.accounts-compact-filters {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .user-list-filters .accounts-filter-actions {
+    justify-content: flex-start;
+  }
+}

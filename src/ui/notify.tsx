@@ -18,6 +18,9 @@ type NotifyRequest = NotifyOptions & { resolve: (value: boolean) => void };
 type ToastType = Exclude<NotifyType, 'confirm'>;
 type ToastRequest = Omit<NotifyOptions, 'type'> & { id: number; type: ToastType };
 
+const TOAST_AUTO_DISMISS_MS = 5500;
+const TOAST_EXIT_MS = 180;
+
 const NotifyContext = createContext<{ show: (options: NotifyOptions) => Promise<boolean> } | null>(null);
 
 let globalShow: ((options: NotifyOptions) => Promise<boolean>) | null = null;
@@ -35,24 +38,48 @@ export const notify = {
 
 function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id: number) => void }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leavingRef = useRef(false);
   const toastRef = useRef<HTMLDivElement>(null);
+  const [leaving, setLeaving] = useState(false);
   const Icon = toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : toast.type === 'warning' ? TriangleAlert : Info;
 
-  const startTimer = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => onDismiss(toast.id), 7000);
+  const triggerDismiss = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onDismiss(toast.id);
+      return;
+    }
+    setLeaving(true);
+    exitTimer.current = setTimeout(() => onDismiss(toast.id), TOAST_EXIT_MS);
   }, [onDismiss, toast.id]);
+
+  const startTimer = useCallback(() => {
+    if (leavingRef.current) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(triggerDismiss, TOAST_AUTO_DISMISS_MS);
+  }, [triggerDismiss]);
 
   const stopTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }, []);
 
-  // Match Frappe's toast behavior: pause while the notice is hovered or focused.
   useEffect(() => {
     startTimer();
     const element = toastRef.current;
-    if (!element) return stopTimer;
+    if (!element) {
+      return () => {
+        stopTimer();
+        if (exitTimer.current) clearTimeout(exitTimer.current);
+      };
+    }
     element.addEventListener('mouseenter', stopTimer);
     element.addEventListener('mouseleave', startTimer);
     element.addEventListener('focusin', stopTimer);
@@ -63,22 +90,25 @@ function NotifyToast({ toast, onDismiss }: { toast: ToastRequest; onDismiss: (id
       element.removeEventListener('focusin', stopTimer);
       element.removeEventListener('focusout', startTimer);
       stopTimer();
+      if (exitTimer.current) clearTimeout(exitTimer.current);
     };
   }, [startTimer, stopTimer]);
 
   return (
     <div
       ref={toastRef}
-      className={`notify-toast notify-toast--${toast.type}`}
+      className={`notify-toast notify-toast--${toast.type}${leaving ? ' is-leaving' : ''}`}
       role={toast.type === 'error' ? 'alert' : 'status'}
     >
-      <Icon className="notify-toast__icon" size={16} strokeWidth={2} aria-hidden="true" />
+      <span className="notify-toast__icon-badge" aria-hidden="true">
+        <Icon className="notify-toast__icon" size={17} strokeWidth={2.2} />
+      </span>
       <div className="notify-toast__content">
         <div className="notify-toast__title">{toast.title}</div>
         <div className="notify-toast__message">{toast.message}</div>
       </div>
-      <button type="button" className="notify-toast__close" aria-label="Dismiss notification" onClick={() => onDismiss(toast.id)}>
-        <X size={16} aria-hidden="true" />
+      <button type="button" className="notify-toast__close" aria-label="Dismiss notification" onClick={triggerDismiss}>
+        <X size={15} aria-hidden="true" />
       </button>
     </div>
   );

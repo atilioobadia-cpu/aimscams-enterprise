@@ -57,6 +57,15 @@ if ! grep -Rqs 'deb.nodesource.com/node_24.x' /etc/apt/sources.list.d 2>/dev/nul
     apt-get update -qq
 fi
 
+# Verify LUKS encryption is available (recommended for production data at rest).
+if command -v cryptsetup >/dev/null 2>&1 && lsblk -o FSTYPE 2>/dev/null | grep -q crypt; then
+    echo "setup: LUKS encryption detected on a mounted volume."
+else
+    echo "setup: WARNING - No LUKS-encrypted volume detected. Data at rest is NOT encrypted."
+    echo "setup: For production, configure LUKS full-disk encryption before deployment."
+    echo "setup: See: https://help.ubuntu.com/community/EncryptedFilesystemHowto"
+fi
+
 apt-get install -y -qq nginx postgresql-17 aspnetcore-runtime-10.0 \
     nodejs certbot python3-certbot-nginx curl ca-certificates gnupg
 

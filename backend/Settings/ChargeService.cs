@@ -1,3 +1,4 @@
+using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Accounting;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,7 +22,8 @@ public sealed class ChargeService(EnterpriseDbContext db)
     {
         return await ScopedCharges(institutionId)
             .AsNoTracking()
-            .OrderBy(charge => charge.ChargeName)
+            .OrderBy(charge => charge.AccountNumber)
+            .ThenBy(charge => charge.ChargeName)
             .ToListAsync(cancellationToken);
     }
 
@@ -43,6 +45,7 @@ public sealed class ChargeService(EnterpriseDbContext db)
 
         input.Id = Guid.NewGuid();
         input.LoanProductId = loanProductId;
+        input.AccountNumber = await new NumberSequenceService(db).NextProductChargeAccountNumberAsync(institutionId, null, cancellationToken);
         db.LoanProductCharges.Add(input);
         await db.SaveChangesAsync(cancellationToken);
         return input;
@@ -62,6 +65,8 @@ public sealed class ChargeService(EnterpriseDbContext db)
         await ValidateRepaymentChargeLedgerAsync(institutionId, existing.LoanProductId, input, existing.Id, cancellationToken);
 
         existing.ChargeName = input.ChargeName;
+        if (string.IsNullOrWhiteSpace(existing.AccountNumber))
+            existing.AccountNumber = await new NumberSequenceService(db).NextProductChargeAccountNumberAsync(institutionId, null, cancellationToken);
         existing.ChargeFeeType = input.ChargeFeeType;
         existing.Component = input.Component;
         existing.Value = input.Value;

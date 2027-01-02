@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { ArrowLeft, Package, Save, X } from 'lucide-react';
 import { ActionButton } from '../ui/ActionButton';
 import { csrfHeaders } from '../api/csrf';
-import { DialogShell } from '../ui/DialogShell';
 import { useRouter } from '../routing/router';
 import { ErrorState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -400,175 +399,236 @@ export default function LoanProductFormPage({ productId }: LoanProductFormPagePr
   if (loadError) return <ErrorState message={loadError} />;
 
   return (
-      <DialogShell
-        title={editing ? 'Edit loan product' : 'Create loan product'}
-        open
-        onClose={() => navigate('/settings/products')}
-        className="product-wizard product-aligned-wizard"
-        footer={<><ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton><ActionButton type="submit" form="loan-product-form" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton></>}
-      >
-        <form id="loan-product-form" className="product-form" onSubmit={handleSubmit}>
-          <fieldset>
-            <legend>Basic</legend>
-            <label><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
-            <ProductSelectField label="Status" value={status} options={['Active', 'Inactive']} onChange={setStatus} />
-            <label><span>Loan Type</span><input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
-          </fieldset>
+    <section className="pw-page" aria-labelledby="loan-product-title" aria-busy={saving}>
+      <header className="pw-header-card">
+        <h1 id="loan-product-title" className="pw-header-title">
+          <Package size={22} className="pw-header-icon" aria-hidden="true" />
+          <span>{editing ? 'Edit Loan Product' : 'Create Loan Product'}</span>
+        </h1>
+        <button type="button" className="pw-back-btn" disabled={saving} onClick={() => navigate('/settings/products')}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Cancel</span>
+        </button>
+      </header>
 
-          <fieldset>
-            <legend>Terms</legend>
-            <label><span>Minimum Loan Amount</span><input type="number" value={minLoanAmount} onChange={(e) => setMinLoanAmount(e.target.value)} /></label>
-            <label><span>Maximum Loan Amount</span><input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
-            <label><span>Tenure Min</span><input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
-            <label><span>Tenure Max</span><input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
-            <ProductSelectField label="Tenure Unit" value={tenureUnit} options={TENURE_UNITS} onChange={setTenureUnit} />
-            <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
-            <label><input type="checkbox" checked={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.checked)} /> Interest On Grace Period</label>
-            <label><span>Multiplier On Savings</span><input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
-            <label><span>Multiplier On Shares</span><input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
-          </fieldset>
-
-          <fieldset>
-            <legend>Management fee</legend>
-            <p>New loans copy these terms. Existing loan accounts keep their saved terms.</p>
-            {managementFeeLedgerError && <p role="alert">{managementFeeLedgerError}</p>}
-            <label>
-              <span>Fee percentage</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={managementFeeRate}
-                onChange={(event) => setManagementFeeRate(event.target.value)}
-                aria-describedby="management-fee-help"
-              />
-            </label>
-            <div className="product-form-field">
-              <PopupSelect
-                ariaLabel="Income ledger"
-                label="Income ledger"
-                value={managementFeeLedgerId}
-                options={[
-                  { value: '', label: 'No ledger selected' },
-                  ...(managementFeeLedgerId && !managementFeeLedgers.some((ledger) => ledger.id === managementFeeLedgerId)
-                    ? [{ value: managementFeeLedgerId, label: `Unavailable configured ledger (${managementFeeLedgerId})` }]
-                    : []),
-                  ...managementFeeLedgers.map((ledger) => ({
-                    value: ledger.id,
-                    label: `${ledger.code} · ${ledger.name}`,
-                  })),
-                ]}
-                onChange={setManagementFeeLedgerId}
-                floatingMenu
-              />
+      <form id="loan-product-form" onSubmit={handleSubmit}>
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Basic Details</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <label className="pw-field"><span className="required-label-text">Name <span className="required-marker" aria-hidden="true">*</span></span><input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+              <ProductSelectField label="Status" value={status} options={['Active', 'Inactive']} onChange={setStatus} />
+              <label className="pw-field"><span>Loan Type</span><input value={loanType} onChange={(e) => setLoanType(e.target.value)} /></label>
             </div>
-            <p id="management-fee-help">{hasLoanManagementFeeCharge
-              ? 'A Loan Management Fee charge is already configured for this product. Keep these fields clear to avoid charging the fee twice.'
-              : 'A configured fee is deducted at disbursement for new loan accounts; existing accounts keep their saved terms.'}</p>
-            <ActionButton
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Terms</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <label className="pw-field"><span>Minimum Loan Amount</span><input type="number" value={minLoanAmount} onChange={(e) => setMinLoanAmount(e.target.value)} /></label>
+              <label className="pw-field"><span>Maximum Loan Amount</span><input type="number" value={maxLoanAmount} onChange={(e) => setMaxLoanAmount(e.target.value)} /></label>
+              <label className="pw-field"><span>Tenure Min</span><input type="number" value={tenureMin} onChange={(e) => setTenureMin(e.target.value)} /></label>
+              <label className="pw-field"><span>Tenure Max</span><input type="number" value={tenureMax} onChange={(e) => setTenureMax(e.target.value)} /></label>
+              <ProductSelectField label="Tenure Unit" value={tenureUnit} options={TENURE_UNITS} onChange={setTenureUnit} />
+              <label className="pw-field"><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} /></label>
+              <label className="pw-field"><span>Multiplier On Savings</span><input type="number" value={multiplierOnSavings} onChange={(e) => setMultiplierOnSavings(e.target.value)} /></label>
+              <label className="pw-field"><span>Multiplier On Shares</span><input type="number" value={multiplierOnShares} onChange={(e) => setMultiplierOnShares(e.target.value)} /></label>
+              <div className="pw-checkbox-grid">
+                <label className="pw-checkbox-item"><input type="checkbox" checked={interestOnGrace} onChange={(e) => setInterestOnGrace(e.target.checked)} /> Interest On Grace Period</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header">
+            <div>
+              <h2 className="pw-section-card-title">Management Fee</h2>
+              <p className="pw-section-card-subtitle">New loans copy these terms. Existing loan accounts keep their saved terms.</p>
+            </div>
+            <button
               type="button"
-              icon={<Save />}
-              className="button-secondary"
+              className="pw-inline-btn"
               onClick={() => void saveManagementFee()}
               disabled={!editing || loadingManagementFeeLedgers || savingManagementFee || Boolean(managementFeeLedgerError)}
             >
-              {savingManagementFee ? 'Saving fee…' : 'Save fee configuration'}
-            </ActionButton>
-          </fieldset>
-
-          <fieldset>
-            <legend>Settings</legend>
-            <label><span>Before Due Date Notification Days</span><input type="number" value={beforeDueDateNotif} onChange={(e) => setBeforeDueDateNotif(e.target.value)} /></label>
-            <label><span>Number of Grace Period Before Moving Into Arrear</span><input type="number" value={gracePeriodBeforeArrear} onChange={(e) => setGracePeriodBeforeArrear(e.target.value)} /></label>
-            <label><span>Over Due Date Notification Days</span><input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
-            <label><span>Number Of Days Before Becoming NPA</span><input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
-            <label><span>After Default Notification Days</span><input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
-            <div className="product-form-field">
-              <PopupSelect ariaLabel="Loan provisioning rule" label="Loan Provisioning" value={loanProvisioning}
-                options={[
-                  { value: '', label: 'No provisioning rule selected' },
-                  ...(loanProvisioning && !provisioningRules.some(rule => rule.code === loanProvisioning)
-                    ? [{ value: loanProvisioning, label: `Unavailable configured rule (${loanProvisioning})` }]
-                    : []),
-                  ...provisioningRules.map(rule => ({ value: rule.code, label: `${rule.code} · ${rule.name}` })),
-                ]}
-                onChange={setLoanProvisioning} disabled={loadingProvisioningRules || Boolean(provisioningRuleError)} floatingMenu />
-              {provisioningRuleError && <p role="alert">{provisioningRuleError}</p>}
-            </div>
-            <label><input type="checkbox" checked={enableMultipleDisbursements} onChange={(e) => setEnableMultipleDisbursements(e.target.checked)} /> Enable Multiple Disbursements (Loan Tranche)</label>
-            <p role="note">Additional tranches use maker-checker posting and create a new schedule revision.</p>
-            <label><input type="checkbox" checked={enableMultipleLoans} onChange={(e) => setEnableMultipleLoans(e.target.checked)} /> Enable Multiple Loans</label>
-            <label><input type="checkbox" checked={quickLoan} onChange={(e) => setQuickLoan(e.target.checked)} /> Quick Loan</label>
-            <label><input type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} /> Exclude holidays on arrears</label>
-          </fieldset>
-
-          <fieldset>
-            <legend>Interest</legend>
-            <div className="product-form-field">
-              <PopupSelect ariaLabel="Interest income ledger" label="Interest Income Ledger (COA 4001-4005)" value={interestIncomeLedgerId}
-                options={[
-                  { value: '', label: 'Select approved interest income ledger' },
-                  ...managementFeeLedgers.filter(ledger => ['4001', '4002', '4003', '4004', '4005'].includes(ledger.code))
-                    .map(ledger => ({ value: ledger.id, label: ledger.code + ' · ' + ledger.name })),
-                ]}
-                onChange={setInterestIncomeLedgerId} disabled={loadingManagementFeeLedgers || Boolean(managementFeeLedgerError)} floatingMenu />
-              <p>New loan accounts snapshot this ledger. Existing accounts keep their saved mapping.</p>
-            </div>
-            <label><span>Interest Rate</span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
-            <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
-            <ProductSelectField label="Interest Rate Period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
-            <ProductSelectField label="Interest Rate Calculation Method" value={interestCalcMethod} options={INTEREST_CALC_METHODS} onChange={setInterestCalcMethod} />
-            <label><input type="checkbox" checked={fixedYearlyInterest} onChange={(e) => setFixedYearlyInterest(e.target.checked)} /> Fixed Yearly Interest</label>
-            <ProductSelectField label="Configure Type" value={configureType} options={CONFIGURE_TYPES} onChange={setConfigureType} />
-            <ProductSelectField label="Accrual Interest Calculation Term" value={accrualTerm} options={ACCRUAL_TERMS} onChange={setAccrualTerm} />
-            <label><input type="checkbox" checked={accrueAfterMaturity} onChange={(e) => setAccrueAfterMaturity(e.target.checked)} /> Accrue interest after maturity</label>
-            <label><span>% cap on principal Borrowed is required</span><input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
-          </fieldset>
-
-          <fieldset>
-            <legend>Product charge income mappings</legend>
-            {charges.map((charge) => (
-              <div className="product-charge-row" key={charge.id}>
-                <strong>{charge.chargeName}</strong>
-                <PopupSelect ariaLabel={charge.chargeName + ' income ledger'} label="Income ledger"
-                  value={charge.incomeLedgerId || ''}
+              <Save size={14} aria-hidden="true" /> {savingManagementFee ? 'Saving fee…' : 'Save fee configuration'}
+            </button>
+          </header>
+          <div className="pw-section-card-body">
+            {managementFeeLedgerError && <p className="pw-alert" role="alert">{managementFeeLedgerError}</p>}
+            <div className="pw-grid-2">
+              <label className="pw-field">
+                <span>Fee Percentage</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={managementFeeRate}
+                  onChange={(event) => setManagementFeeRate(event.target.value)}
+                  aria-describedby="management-fee-help"
+                />
+              </label>
+              <div className="product-form-field">
+                <PopupSelect
+                  ariaLabel="Income ledger"
+                  label="Income Ledger"
+                  value={managementFeeLedgerId}
                   options={[
-                    { value: '', label: 'Select income ledger' },
-                    ...managementFeeLedgers.filter(ledger => ledger.code.startsWith('4'))
-                      .map(ledger => ({ value: ledger.id, label: ledger.code + ' - ' + ledger.name })),
+                    { value: '', label: 'No ledger selected' },
+                    ...(managementFeeLedgerId && !managementFeeLedgers.some((ledger) => ledger.id === managementFeeLedgerId)
+                      ? [{ value: managementFeeLedgerId, label: `Unavailable configured ledger (${managementFeeLedgerId})` }]
+                      : []),
+                    ...managementFeeLedgers.map((ledger) => ({
+                      value: ledger.id,
+                      label: `${ledger.code} · ${ledger.name}`,
+                    })),
                   ]}
-                  onChange={(value) => setCharges(current => current.map(item =>
-                    item.id === charge.id ? { ...item, incomeLedgerId: value || null } : item))}
-                  disabled={loadingManagementFeeLedgers || Boolean(managementFeeLedgerError)} floatingMenu />
-                <ActionButton type="button" icon={<Save />} className="button-secondary" disabled={!charge.incomeLedgerId || savingChargeId === charge.id}
-                  onClick={() => { void saveChargeIncomeLedger(charge); }}>
-                  {savingChargeId === charge.id ? 'Saving...' : 'Save mapping'}
-                </ActionButton>
+                  onChange={setManagementFeeLedgerId}
+                  floatingMenu
+                />
               </div>
-            ))}
-          </fieldset>
+              <p id="management-fee-help" className="pw-hint">{hasLoanManagementFeeCharge
+                ? 'A Loan Management Fee charge is already configured for this product. Keep these fields clear to avoid charging the fee twice.'
+                : 'A configured fee is deducted at disbursement for new loan accounts; existing accounts keep their saved terms.'}</p>
+            </div>
+          </div>
+        </section>
 
-          <fieldset>
-            <legend>Repayments</legend>
-            <ProductSelectField label="Repayment Strategy" value={repaymentStrategy} options={REPAYMENT_STRATEGIES} onChange={setRepaymentStrategy} />
-            <label><span>Advance Payment Strategy</span><input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
-            <ProductSelectField label="Advance Payments Adjustment" value={advancePaymentsAdjustment} options={ADVANCE_ADJUSTMENTS} onChange={setAdvancePaymentsAdjustment} />
-            <label><span>Pre-closure Interest Calculation</span><input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
-            <label><input type="checkbox" checked={recalcOnRepayment} onChange={(e) => setRecalcOnRepayment(e.target.checked)} /> Recalculate Interest On Repayment</label>
-            <label><input type="checkbox" checked={recalcOnAccrual} onChange={(e) => setRecalcOnAccrual(e.target.checked)} /> Recalculate Interest On Accrual</label>
-            <label><span>Interest Compounding On</span><input value={interestCompoundingOn} onChange={(e) => setInterestCompoundingOn(e.target.value)} /></label>
-          </fieldset>
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Settings</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <label className="pw-field"><span>Before Due Date Notification Days</span><input type="number" value={beforeDueDateNotif} onChange={(e) => setBeforeDueDateNotif(e.target.value)} /></label>
+              <label className="pw-field"><span>Grace Period Before Moving Into Arrear</span><input type="number" value={gracePeriodBeforeArrear} onChange={(e) => setGracePeriodBeforeArrear(e.target.value)} /></label>
+              <label className="pw-field"><span>Over Due Date Notification Days</span><input type="number" value={overDueDateNotif} onChange={(e) => setOverDueDateNotif(e.target.value)} /></label>
+              <label className="pw-field"><span>Days Before Becoming NPA</span><input type="number" value={daysBeforeNPA} onChange={(e) => setDaysBeforeNPA(e.target.value)} /></label>
+              <label className="pw-field"><span>After Default Notification Days</span><input type="number" value={afterDefaultNotif} onChange={(e) => setAfterDefaultNotif(e.target.value)} /></label>
+              <div className="product-form-field">
+                <PopupSelect ariaLabel="Loan provisioning rule" label="Loan Provisioning" value={loanProvisioning}
+                  options={[
+                    { value: '', label: 'No provisioning rule selected' },
+                    ...(loanProvisioning && !provisioningRules.some(rule => rule.code === loanProvisioning)
+                      ? [{ value: loanProvisioning, label: `Unavailable configured rule (${loanProvisioning})` }]
+                      : []),
+                    ...provisioningRules.map(rule => ({ value: rule.code, label: `${rule.code} · ${rule.name}` })),
+                  ]}
+                  onChange={setLoanProvisioning} disabled={loadingProvisioningRules || Boolean(provisioningRuleError)} floatingMenu />
+                {provisioningRuleError && <p className="pw-field-error" role="alert">{provisioningRuleError}</p>}
+              </div>
+              <div className="pw-checkbox-grid">
+                <label className="pw-checkbox-item"><input type="checkbox" checked={enableMultipleDisbursements} onChange={(e) => setEnableMultipleDisbursements(e.target.checked)} /> Enable Multiple Disbursements (Loan Tranche)</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={enableMultipleLoans} onChange={(e) => setEnableMultipleLoans(e.target.checked)} /> Enable Multiple Loans</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={quickLoan} onChange={(e) => setQuickLoan(e.target.checked)} /> Quick Loan</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={excludeHolidays} onChange={(e) => setExcludeHolidays(e.target.checked)} /> Exclude holidays on arrears</label>
+              </div>
+              <p className="pw-hint" role="note">Additional tranches use maker-checker posting and create a new schedule revision.</p>
+            </div>
+          </div>
+        </section>
 
-          <fieldset>
-            <legend>Guarantors and Collateral</legend>
-            <ProductSelectField label="Guarantors" value={guarantors} options={GUARANTORS} onChange={setGuarantors} />
-            <label><span>Minimum Number Of Guarantors</span><input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
-            <ProductSelectField label="Collateral Type" value={collateralType} options={COLLATERAL_TYPES} onChange={setCollateralType} />
-            <label><span>Collateral Ratio</span><input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
-          </fieldset>
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Interest</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <div className="product-form-field pw-field-full">
+                <PopupSelect ariaLabel="Interest income ledger" label="Interest Income Ledger (COA 4001-4005)" value={interestIncomeLedgerId}
+                  options={[
+                    { value: '', label: 'Select approved interest income ledger' },
+                    ...managementFeeLedgers.filter(ledger => ['4001', '4002', '4003', '4004', '4005'].includes(ledger.code))
+                      .map(ledger => ({ value: ledger.id, label: `${ledger.code} · ${ledger.name}` })),
+                  ]}
+                  onChange={setInterestIncomeLedgerId} disabled={loadingManagementFeeLedgers || Boolean(managementFeeLedgerError)} floatingMenu />
+                <p className="pw-muted-note">New loan accounts snapshot this ledger. Existing accounts keep their saved mapping.</p>
+              </div>
+              <label className="pw-field"><span>Interest Rate</span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} /></label>
+              <ProductSelectField label="Interest Rate Type" value={interestRateType} options={INTEREST_RATE_TYPES} onChange={setInterestRateType} />
+              <ProductSelectField label="Interest Rate Period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} />
+              <ProductSelectField label="Interest Rate Calculation Method" value={interestCalcMethod} options={INTEREST_CALC_METHODS} onChange={setInterestCalcMethod} />
+              <ProductSelectField label="Configure Type" value={configureType} options={CONFIGURE_TYPES} onChange={setConfigureType} />
+              <ProductSelectField label="Accrual Interest Calculation Term" value={accrualTerm} options={ACCRUAL_TERMS} onChange={setAccrualTerm} />
+              <label className="pw-field"><span>% Cap On Principal Borrowed</span><input type="number" value={capOnPrincipal} onChange={(e) => setCapOnPrincipal(e.target.value)} /></label>
+              <div className="pw-checkbox-grid">
+                <label className="pw-checkbox-item"><input type="checkbox" checked={fixedYearlyInterest} onChange={(e) => setFixedYearlyInterest(e.target.checked)} /> Fixed Yearly Interest</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={accrueAfterMaturity} onChange={(e) => setAccrueAfterMaturity(e.target.checked)} /> Accrue interest after maturity</label>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        </form>
-      </DialogShell>
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Product Charge Income Mappings</h2></header>
+          <div className="pw-section-card-body">
+            {charges.length === 0 ? (
+              <p className="pw-muted-note">No product charges are configured for this loan product yet.</p>
+            ) : (
+              charges.map((charge) => (
+                <div className="pw-charge-card" key={charge.id}>
+                  <div className="pw-field">
+                    <span className="client-preview-field-label">Charge</span>
+                    <strong>{charge.chargeName}</strong>
+                  </div>
+                  <div className="product-form-field">
+                    <PopupSelect ariaLabel={`${charge.chargeName} income ledger`} label="Income Ledger"
+                      value={charge.incomeLedgerId || ''}
+                      options={[
+                        { value: '', label: 'Select income ledger' },
+                        ...managementFeeLedgers.filter(ledger => ledger.code.startsWith('4'))
+                          .map(ledger => ({ value: ledger.id, label: `${ledger.code} - ${ledger.name}` })),
+                      ]}
+                      onChange={(value) => setCharges(current => current.map(item =>
+                        item.id === charge.id ? { ...item, incomeLedgerId: value || null } : item))}
+                      disabled={loadingManagementFeeLedgers || Boolean(managementFeeLedgerError)} floatingMenu />
+                  </div>
+                  <div className="pw-charge-card-actions">
+                    <button type="button" className="pw-inline-btn" disabled={!charge.incomeLedgerId || savingChargeId === charge.id}
+                      onClick={() => { void saveChargeIncomeLedger(charge); }}>
+                      <Save size={14} aria-hidden="true" /> {savingChargeId === charge.id ? 'Saving…' : 'Save mapping'}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Repayments</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <ProductSelectField label="Repayment Strategy" value={repaymentStrategy} options={REPAYMENT_STRATEGIES} onChange={setRepaymentStrategy} />
+              <label className="pw-field"><span>Advance Payment Strategy</span><input value={advancePaymentStrategy} onChange={(e) => setAdvancePaymentStrategy(e.target.value)} /></label>
+              <ProductSelectField label="Advance Payments Adjustment" value={advancePaymentsAdjustment} options={ADVANCE_ADJUSTMENTS} onChange={setAdvancePaymentsAdjustment} />
+              <label className="pw-field"><span>Pre-closure Interest Calculation</span><input value={preClosureInterest} onChange={(e) => setPreClosureInterest(e.target.value)} /></label>
+              <label className="pw-field"><span>Interest Compounding On</span><input value={interestCompoundingOn} onChange={(e) => setInterestCompoundingOn(e.target.value)} /></label>
+              <div className="pw-checkbox-grid">
+                <label className="pw-checkbox-item"><input type="checkbox" checked={recalcOnRepayment} onChange={(e) => setRecalcOnRepayment(e.target.checked)} /> Recalculate Interest On Repayment</label>
+                <label className="pw-checkbox-item"><input type="checkbox" checked={recalcOnAccrual} onChange={(e) => setRecalcOnAccrual(e.target.checked)} /> Recalculate Interest On Accrual</label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="pw-section-card">
+          <header className="pw-section-card-header"><h2 className="pw-section-card-title">Guarantors and Collateral</h2></header>
+          <div className="pw-section-card-body">
+            <div className="pw-grid-2">
+              <ProductSelectField label="Guarantors" value={guarantors} options={GUARANTORS} onChange={setGuarantors} />
+              <label className="pw-field"><span>Minimum Number Of Guarantors</span><input type="number" value={minGuarantors} onChange={(e) => setMinGuarantors(e.target.value)} /></label>
+              <ProductSelectField label="Collateral Type" value={collateralType} options={COLLATERAL_TYPES} onChange={setCollateralType} />
+              <label className="pw-field"><span>Collateral Ratio</span><input type="number" value={collateralRatio} onChange={(e) => setCollateralRatio(e.target.value)} /></label>
+            </div>
+          </div>
+        </section>
+
+        <footer className="pw-footer-card">
+          <ActionButton type="button" icon={<X />} className="button-secondary" onClick={() => navigate('/settings/products')}>Cancel</ActionButton>
+          <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving}>{saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> Saving…</> : 'Save'}</ActionButton>
+        </footer>
+      </form>
+    </section>
   );
 }

@@ -1,3 +1,13 @@
+/* Phase A — System-Wide Smooth Motion, Transitions & Micro-Interactions */
+
+:root {
+  --motion-fast: 140ms;
+  --motion-standard: 180ms;
+  --motion-smooth: 220ms;
+  --motion-ease: cubic-bezier(.16, 1, .3, 1);
+  --motion-ease-exit: cubic-bezier(.4, 0, 1, 1);
+}
+
 /* One timing contract for shared, frequently used controls. */
 :where(
   .ui-action-button,
@@ -17,13 +27,14 @@
   .ui-popup-select-option,
   .ui-searchable-select-option,
   .ui-date-picker-day,
-  .clients-column-option
+  .clients-column-option,
+  .accounts-outline-action
 ) {
   transition-duration: var(--motion-standard) !important;
-  transition-timing-function: cubic-bezier(.2, .8, .2, 1) !important;
+  transition-timing-function: var(--motion-ease) !important;
 }
 
-/* Shared interaction feel across pages and modules. */
+/* Shared tactile press feedback across interactive controls. */
 :where(
   .ui-action-button,
   .button-primary,
@@ -38,7 +49,7 @@
   .ui-modal-close,
   .ui-wizard-step
 ):not(:disabled):active {
-  transform: scale(.985);
+  transform: scale(.98);
 }
 
 #root .shell-main :where(
@@ -49,7 +60,7 @@
   .ui-date-picker-trigger,
   .ui-searchable-select-control
 ) {
-  transition: border-color var(--motion-standard), background-color var(--motion-standard), box-shadow var(--motion-standard) !important;
+  transition: border-color var(--motion-standard) var(--motion-ease), background-color var(--motion-standard) var(--motion-ease), box-shadow var(--motion-standard) var(--motion-ease) !important;
 }
 
 #root .shell-main :where(
@@ -62,11 +73,142 @@
   .ui-date-picker-day,
   .clients-column-option
 ) {
-  transition: background-color var(--motion-standard), color var(--motion-standard), border-color var(--motion-standard) !important;
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease) !important;
 }
 
-#root .shell-main :where(.shell-panel, .report-page-panel, .dashboard-metric-card, .dashboard-chart-panel) {
-  transition: border-color var(--motion-standard), background-color var(--motion-standard), box-shadow var(--motion-standard), transform var(--motion-standard) !important;
+#root .shell-main :where(
+  .shell-panel,
+  .report-page-panel,
+  .dashboard-metric-card,
+  .dashboard-chart-panel,
+  .report-churn-kpi-card,
+  .accounting-report-card
+) {
+  transition: border-color var(--motion-standard) var(--motion-ease), background-color var(--motion-standard) var(--motion-ease), box-shadow var(--motion-smooth) var(--motion-ease), transform var(--motion-smooth) var(--motion-ease) !important;
+}
+
+/* Subtle lift on clickable report hub tiles & cards */
+#root .shell-main .accounting-report-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Smooth keyframes */
+@keyframes ag-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ag-panel-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ag-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ag-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ag-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes ag-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ag-modal-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* Route / page entrance */
+#root .shell-main > * {
+  animation: ag-page-enter var(--motion-smooth) var(--motion-ease) both;
+}
+
+/* Tab panel & collapsible section reveals */
+#root .shell-main [role="tabpanel"],
+#root .shell-main .ui-wizard-accordion-panel,
+#root .shell-main .ui-wizard-body,
+#root .shell-main .import-extra-filters,
+#root .shell-main .savings-extra-filters,
+#root .shell-main .msp-notes-section > table,
+#root .shell-main .import-wizard-body {
+  animation: ag-panel-fade var(--motion-standard) var(--motion-ease) both;
+}
+
+/* Dropdowns, popovers & action menus */
+.ui-popup-select-menu,
+.ui-searchable-select-popup,
+.ui-date-picker-popover,
+.report-download-popover,
+.clients-column-menu,
+.row-actions-menu {
+  animation: ag-popover-enter var(--motion-fast) var(--motion-ease) both;
+  transform-origin: top center;
+}
+
+/* Portal modals & backdrops */
+.ui-modal-backdrop {
+  animation: ag-backdrop-in var(--motion-standard) var(--motion-ease) both;
+}
+
+.ui-modal-backdrop.is-closing {
+  animation: ag-backdrop-out 160ms var(--motion-ease-exit) forwards;
+}
+
+.ui-modal {
+  animation: ag-modal-in var(--motion-smooth) var(--motion-ease) both;
+}
+
+.ui-modal.is-closing {
+  animation: ag-modal-out 160ms var(--motion-ease-exit) forwards;
+}
+
+/* Native <dialog> open animations */
+dialog[open]:not(.operation-progress-dialog) {
+  animation: ag-modal-in var(--motion-smooth) var(--motion-ease) both;
+}
+
+dialog[open]:not(.operation-progress-dialog)::backdrop {
+  animation: ag-backdrop-in var(--motion-standard) var(--motion-ease) both;
 }
 
 /* Apply reduced-motion preferences to shared and page-local animations alike. */
@@ -80,11 +222,29 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
-  #root .shell-main > * {
+
+  #root .shell-main > *,
+  #root .shell-main [role="tabpanel"],
+  #root .shell-main .ui-wizard-accordion-panel,
+  #root .shell-main .ui-wizard-body,
+  #root .shell-main .import-extra-filters,
+  #root .shell-main .savings-extra-filters,
+  #root .shell-main .msp-notes-section > table,
+  #root .shell-main .import-wizard-body,
+  .ui-popup-select-menu,
+  .ui-searchable-select-popup,
+  .ui-date-picker-popover,
+  .report-download-popover,
+  .clients-column-menu,
+  .row-actions-menu,
+  .ui-modal-backdrop,
+  .ui-modal,
+  dialog[open]:not(.operation-progress-dialog) {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
   }
+
   :where(
     .ui-action-button,
     .button-primary,
@@ -102,21 +262,30 @@
     transform: none !important;
   }
 }
+
 /* Shared page heading layout: keep actions inside the page width at every size. */
 .ui-page-header .shell-heading {
   display: flex;
   flex-wrap: wrap;
   min-width: 0;
 }
-.ui-page-header .shell-heading > div:first-child { min-width: 0; }
+
+.ui-page-header .shell-heading > div:first-child {
+  min-width: 0;
+}
+
 .ui-page-header .ui-page-actions {
   align-items: center;
   justify-content: flex-end;
   min-width: 0;
   margin-left: auto;
 }
+
 @media (max-width: 640px) {
-  .ui-page-header .shell-heading { align-items: flex-start; }
+  .ui-page-header .shell-heading {
+    align-items: flex-start;
+  }
+
   .ui-page-header .ui-page-actions {
     flex: 1 1 100%;
     justify-content: flex-start;

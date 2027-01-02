@@ -2023,3 +2023,349 @@ body .report-entry-dialog .ui-modal-footer button.button-primary:hover:not(:disa
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Wave 11 — Regulatory MSP Reports (Mafanikio Blue Palette) */
+
+.msp-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.msp-title-group h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.msp-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #006da3;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.msp-saved-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #006da3;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.msp-filter-card {
+  overflow: visible;
+}
+
+#root .shell-main .msp-filter-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px 12px !important;
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  background: #ffffff !important;
+  border-bottom: 0 !important;
+}
+
+#root .shell-main .msp-filter-bar > .accounts-filter-date {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+#root .shell-main .msp-filter-bar > button,
+#root .shell-main .msp-filter-bar > .ui-action-button {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+}
+
+.msp-select {
+  height: 36px;
+  min-width: 96px;
+  width: auto;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.msp-select:focus-visible {
+  outline: 2px solid rgba(8, 123, 181, 0.25);
+  border-color: #087bb5;
+}
+
+.msp-sheet-card {
+  overflow: hidden;
+}
+
+.msp-sheet-card .table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+#root .shell-main .msp-sheet-card .loan-applications-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: auto !important;
+}
+
+#root .shell-main .msp-sheet-card .loan-applications-table th,
+#root .shell-main .msp-sheet-card .loan-applications-table td {
+  white-space: normal !important;
+  overflow-wrap: break-word;
+}
+
+#root .shell-main .msp-sheet-card .loan-applications-table td[style*="text-align: right"],
+#root .shell-main .msp-sheet-card .loan-applications-table td[style*="text-align:right"] {
+  white-space: nowrap !important;
+}
+
+/* Mafanikio-Blue Regulatory Table Headers & Section Shading */
+#root .shell-main .msp-sheet-card .loan-applications-table th {
+  background: #eff6ff !important;
+  color: #0c4a6e !important;
+  border-bottom: 2px solid #93c5fd !important;
+  font-weight: 700 !important;
+}
+
+#root .shell-main .msp-sheet-card .loan-applications-table tbody tr[style*="#e8e8e8"],
+#root .shell-main .msp-sheet-card .loan-applications-table tbody tr[style*="rgb(232, 232, 232)"] {
+  background: #f1f5f9 !important;
+  color: #0f172a;
+}
+
+/* Outlined Secondary Controls inside MSP Filter Bar (Clear, Edit, Cancel) */
+#root .shell-main .msp-filter-bar button.button-secondary {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .msp-filter-bar button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .msp-filter-bar button.button-secondary:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .msp-filter-bar button.button-secondary:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+/* Collapsible Notes Section & Transparent Blue Toggle Button */
+.msp-notes-section {
+  padding: 12px 16px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+#root .shell-main .msp-sheet-card button.msp-notes-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-height: 30px !important;
+  height: auto !important;
+  padding: 4px 10px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: #087bb5 !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+#root .shell-main .msp-sheet-card button.msp-notes-toggle svg {
+  color: #087bb5 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .msp-sheet-card button.msp-notes-toggle:hover:not(:disabled),
+#root .shell-main .msp-sheet-card button.msp-notes-toggle:focus-visible {
+  background: #eff6ff !important;
+  color: #006da3 !important;
+}
+
+.msp-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#root .shell-main .msp-footer-bar button.button-secondary {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+}
+
+/* Saved Reports Portal Dialog */
+body .msp-saved-dialog {
+  border-radius: 12px !important;
+  background: #ffffff;
+  width: min(640px, calc(100vw - 32px));
+}
+
+body .msp-saved-dialog .ui-modal-header {
+  padding: 14px 20px !important;
+  border-bottom: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+body .msp-saved-dialog .ui-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+}
+
+.msp-saved-note {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.msp-saved-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 36px 16px;
+  text-align: center;
+  color: #64748b;
+}
+
+.msp-saved-empty strong {
+  color: #334155;
+  font-size: 14px;
+}
+
+.msp-saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.msp-saved-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.msp-saved-item-info {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.msp-saved-item-info strong {
+  color: #0f172a;
+  font-size: 13.5px;
+}
+
+.msp-saved-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+body .msp-saved-dialog button.button-secondary,
+body .msp-saved-dialog button.msp-mini-btn {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+body .msp-saved-dialog button.button-secondary:hover:not(:disabled),
+body .msp-saved-dialog button.msp-mini-btn:hover:not(:disabled) {
+  border-color: var(--color-blue) !important;
+  background: #eff6ff !important;
+  color: var(--color-blue-strong) !important;
+}
+
+body .msp-saved-dialog button.msp-delete-snapshot {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  border: 1px solid #fecdd3 !important;
+  border-radius: 6px !important;
+  background: #fff1f2 !important;
+  color: #be123c !important;
+  cursor: pointer;
+}
+
+body .msp-saved-dialog button.msp-delete-snapshot svg {
+  color: #be123c !important;
+  stroke: currentColor;
+}
+
+body .msp-saved-dialog button.msp-delete-snapshot:hover {
+  background: #ffe4e6 !important;
+}
+
+@media (max-width: 768px) {
+  #root .shell-main .msp-page-header .report-panel-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+}

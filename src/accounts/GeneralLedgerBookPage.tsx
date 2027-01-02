@@ -4,6 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { downloadCsv } from '../ui/download';
+import { notify } from '../ui/notify';
 import { formatDate as formatSharedDate } from '../ui/format';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
@@ -49,6 +50,7 @@ export default function GeneralLedgerBookPage() {
       }
     }
     downloadCsv('general-ledger-book.csv', ['Date', 'Particulars', 'Debit (TSh)', 'Credit (TSh)', 'Balance (TSh)'], rows);
+    notify.success({ title: 'Report downloaded', message: 'General Ledger Book exported as CSV.' });
   }
 
   return (

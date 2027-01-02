@@ -230,3 +230,48 @@
 .account-form-table-wrap tbody tr:hover td {
   background: #f8fafc;
 }
+
+/* Wave 12 — Services & Auto Debit Card Secondary Action Guards */
+#root .shell-main .account-form-page .card button.button-secondary {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .account-form-page .card button.button-secondary svg {
+  color: #475569 !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .account-form-page .card button.button-secondary:hover:not(:disabled) {
+  background: #eff6ff !important;
+  border-color: var(--color-blue) !important;
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .account-form-page .card button.button-secondary:hover:not(:disabled) svg {
+  color: var(--color-blue-strong) !important;
+}
+
+#root .shell-main .account-form-page .card button.button-secondary.button-danger,
+#root .shell-main .account-form-page .card button.button-danger {
+  background: #fff1f2 !important;
+  color: #be123c !important;
+  border: 1px solid #fecdd3 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+#root .shell-main .account-form-page .card button.button-secondary.button-danger svg,
+#root .shell-main .account-form-page .card button.button-danger svg {
+  color: #be123c !important;
+  stroke: currentColor;
+}
+
+#root .shell-main .account-form-page .card button.button-secondary.button-danger:hover:not(:disabled),
+#root .shell-main .account-form-page .card button.button-danger:hover:not(:disabled) {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}

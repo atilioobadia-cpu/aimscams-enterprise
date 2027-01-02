@@ -45,6 +45,7 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
     public const string SavingsProductPrefix = "953213";
     public const string ReferencePrefix = "953214";
     public const string LoanApplicationPrefix = "953215";
+    public const string ProductChargePrefix = "953216";
 
     public const int LoanAccountDigits = SequenceDigits;
 
@@ -63,6 +64,7 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
     private const int SavingsProductDigits = SequenceDigits;
     private const int ReferenceDigits = SequenceDigits;
     private const int LoanApplicationDigits = SequenceDigits;
+    private const int ProductChargeDigits = SequenceDigits;
 
     public static readonly IReadOnlyList<DoctypeNumberSpec> Registry =
     [
@@ -82,6 +84,7 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
         new("13", "savings_products", "Savings Products", SavingsProductPrefix, SavingsProductDigits),
         new("14", "client_references", "Client Reference Numbers", ReferencePrefix, ReferenceDigits),
         new("15", "loan_applications", "Loan Applications", LoanApplicationPrefix, LoanApplicationDigits),
+        new("16", "product_charges", "Product Charges (Fees & Penalties)", ProductChargePrefix, ProductChargeDigits),
     ];
 
     public static bool IsDigitsOnly(string? value) =>
@@ -324,6 +327,25 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
         return Format(LoanApplicationPrefix, LoanApplicationDigits, NextValue(values, LoanApplicationPrefix, LoanApplicationDigits, null));
     }
 
+    public async Task<string> NextProductChargeAccountNumberAsync(Guid institutionId, IReadOnlyCollection<string>? excluded, CancellationToken cancellationToken)
+    {
+        var productIds = await db.LoanProducts
+            .AsNoTracking()
+            .Where(product => product.InstitutionId == institutionId)
+            .Select(product => product.Id)
+            .ToListAsync(cancellationToken);
+        var values = await db.LoanProductCharges
+            .AsNoTracking()
+            .Where(charge => productIds.Contains(charge.LoanProductId))
+            .Select(charge => charge.AccountNumber)
+            .ToListAsync(cancellationToken);
+        var productIdSet = new HashSet<Guid>(productIds);
+        values.AddRange(db.LoanProductCharges.Local
+            .Where(charge => productIdSet.Contains(charge.LoanProductId) || charge.LoanProduct?.InstitutionId == institutionId)
+            .Select(charge => charge.AccountNumber));
+        return Format(ProductChargePrefix, ProductChargeDigits, NextValue(values, ProductChargePrefix, ProductChargeDigits, excluded));
+    }
+
     public async Task<IReadOnlyList<NumberSequenceSummary>> ListSequencesAsync(Guid institutionId, CancellationToken cancellationToken)
     {
         var results = new List<NumberSequenceSummary>(Registry.Count);
@@ -379,6 +401,12 @@ public sealed class NumberSequenceService(EnterpriseDbContext db)
                 "loan_applications" => (
                     await db.LoanApplications.AsNoTracking().CountAsync(c => c.InstitutionId == institutionId, cancellationToken),
                     await NextLoanApplicationNumberAsync(institutionId, cancellationToken)),
+                "product_charges" => (
+                    await (from charge in db.LoanProductCharges.AsNoTracking()
+                           join product in db.LoanProducts.AsNoTracking() on charge.LoanProductId equals product.Id
+                           where product.InstitutionId == institutionId
+                           select charge.Id).CountAsync(cancellationToken),
+                    await NextProductChargeAccountNumberAsync(institutionId, null, cancellationToken)),
                 _ => (0, Format(spec.Prefix, spec.SequenceDigits, 1))
             };
             results.Add(new NumberSequenceSummary(

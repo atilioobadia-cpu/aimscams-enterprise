@@ -17,6 +17,7 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     : IdentityDbContext<StaffUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<BootstrapRecord> BootstrapRecords => Set<BootstrapRecord>();
+    public DbSet<ConsentRecord> ConsentRecords => Set<ConsentRecord>();
     public DbSet<EmailChallenge> EmailChallenges => Set<EmailChallenge>();
     public DbSet<AccountSecurityState> AccountSecurityStates => Set<AccountSecurityState>();
     public DbSet<StaffSession> StaffSessions => Set<StaffSession>();
@@ -121,6 +122,15 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<StaffUser>(entity =>
+        {
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_StaffUser_Institution",
+                    "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
+            });
+        });
 
         builder.Entity<RoleAccessGrant>(entity =>
         {
@@ -285,6 +295,8 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         builder.Entity<LoanProductCharge>(entity =>
         {
             entity.HasKey(c => c.Id);
+            entity.Property(c => c.AccountNumber).HasMaxLength(32).IsRequired();
+            entity.HasIndex(c => c.AccountNumber);
             entity.Property(c => c.ChargeName).HasMaxLength(128).IsRequired();
             entity.Property(c => c.ChargeFeeType).HasMaxLength(32);
             entity.Property(c => c.Component).HasMaxLength(64);

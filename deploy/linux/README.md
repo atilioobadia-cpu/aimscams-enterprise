@@ -22,6 +22,21 @@ Nginx listens on port 80, serves the static frontend, and proxies `/api/` to `12
 
 Production cookies use `CookieSecurePolicy.Always`, so HTTPS via Certbot is required before sign-in; plain HTTP on port 80 alone cannot keep a session. Set `AllowedHosts` to the public hostname in the env file and configure `Security:AdminIpAllowList` if administrative endpoints must be IP restricted.
 
+## Encryption at rest (recommended)
+
+For production deployments, configure LUKS full-disk encryption on the VPS before
+running setup.sh. This protects database files, backups, and DataProtection keys
+at rest. Ubuntu 24.04 supports LUKS during installation or via cryptsetup.
+
+```sh
+sudo apt-get install -y cryptsetup
+# Follow: https://help.ubuntu.com/community/EncryptedFilesystemHowto
+```
+
+setup.sh checks for LUKS and prints a warning if not detected. The application
+also encrypts sensitive fields (API keys, webhook secrets) at the application
+level using ASP.NET Core DataProtection.
+
 ## Secrets required before startup
 
 Copy `env.template` to `/etc/aimscams-enterprise/env`, set mode `0600`, and replace every `REPLACE_WITH_*` value:

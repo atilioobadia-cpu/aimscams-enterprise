@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
 import { apiGet, isApiError } from '../api/client';
 import { DatePicker } from '../ui/DatePicker';
-import { ArrowLeft, ArrowRight, Plus, Save, Search, X, ClipboardList, FileText, Users, ShieldCheck, Landmark, WalletCards, Upload, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Plus, Save, Search, X, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import { usePagedRows } from '../ui/Pagination';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
-import { closeDialogWithMotion } from '../ui/dialogMotion';
 import { bankNames } from '../ClientDetailDialog';
 import { useRouter } from '../routing/router';
 import LoanApplicationEditPage from './LoanApplicationEditPage';
@@ -101,8 +100,7 @@ const INTEREST_RATE_PERIODS = [
   { value: 'Day', label: 'Per Day' },
 ];
 
-const sections = ['Application details', 'Additional details', 'Next of kin', 'Guaranteed by members', 'Collaterals', 'Payment destination', 'Loan documents', 'Review and notes'];
-const sectionIcons = [ClipboardList, FileText, Users, ShieldCheck, Landmark, WalletCards, Upload, CheckCircle2];
+const sections = ['Details', 'Additional Details', 'Next of Kin', 'Guaranteed by Members', 'Collaterals', 'Payment Destination', 'Loan Documents', 'Review and Notes'];
 
 const LOAN_AVATAR_PALETTE = [
   '#087bb5',
@@ -136,9 +134,9 @@ function loanAppStatusClass(status: string): string {
   return 'is-neutral';
 }
 
-type LoanApplicationsPageProps = { editId?: string };
+type LoanApplicationsPageProps = { editId?: string; createMode?: boolean };
 
-export default function LoanApplicationsPage({ editId }: LoanApplicationsPageProps = {}) {
+export default function LoanApplicationsPage({ editId, createMode }: LoanApplicationsPageProps = {}) {
   const show = (text: string, tone: 'info' | 'success' | 'error' = 'info') => {
     if (tone === 'success') notify.success({ title: 'Success', message: text });
     else if (tone === 'error') notify.error({ title: 'Error', message: text });
@@ -149,7 +147,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(Boolean(createMode));
   const [detailId, setDetailId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'pending' | 'approved' | 'all'>('pending');
@@ -160,6 +158,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(['Application number', 'Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions']));
   const [step, setStep] = useState(0);
+  const [maxReachedStep, setMaxReachedStep] = useState(editId ? sections.length - 1 : 0);
 
   const [memberName, setMemberName] = useState('');
   const [clientId, setClientId] = useState('');
@@ -238,7 +237,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
   const [documentBusy, setDocumentBusy] = useState(false);
 
   const controllerRef = useRef<AbortController | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const formContainerRef = useRef<HTMLElement>(null);
   const optionsControllerRef = useRef<AbortController | null>(null);
   const ALL_COLUMNS = ['Application number', 'Member name', 'Product', 'Loan officer', 'Stage', 'Status', 'Tenure', 'Tenure period', 'Created date', 'Loan amount', 'Actions'] as const;
 
@@ -378,11 +377,16 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     };
   }, [load]);
 
+  // Create mode route: initialize options cleanly on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetForm is stable
   useEffect(() => {
-    if (showForm && dialogRef.current && !dialogRef.current.open) {
-      dialogRef.current.showModal();
-    }
-  }, [showForm]);
+    if (!createMode) return;
+    resetForm();
+    setShowForm(true);
+    setFormOptionsError(null);
+    setFormError(null);
+    void loadFormOptions();
+  }, [createMode, loadFormOptions]);
 
   // Edit mode: load application and pre-fill form
   // biome-ignore lint/correctness/useExhaustiveDependencies: resetForm is stable
@@ -498,29 +502,22 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
             version: doc.version,
           })) : []);
         }
+        setMaxReachedStep(sections.length - 1);
         setShowForm(true);
         void loadFormOptions();
       } catch { /* ignore */ }
     })();
   }, [editId, loadFormOptions]);
 
-  // dialog replaced by overlay div; no showModal needed
-
   function openApplicationForm() {
-    resetForm();
-    setShowForm(true);
-    setFormOptionsError(null);
-    setFormError(null);
-    void loadFormOptions();
+    navigate('/account/loan-application/create');
   }
 
   function closeApplicationForm() {
     optionsControllerRef.current?.abort();
-    closeDialogWithMotion(dialogRef.current, () => {
-      setShowForm(false);
-      resetForm();
-    });
-    if (editId) navigate('/account/loan-application');
+    setShowForm(false);
+    resetForm();
+    if (editId || createMode) navigate('/account/loan-application');
   }
 
   function getStepValidationError(stepIndex: number): string | null {
@@ -570,9 +567,10 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     const validationError = getStepValidationError(step);
     if (validationError) {
       setFormError(validationError);
+      notify.error({ title: 'Complete required fields', message: validationError });
       return;
     }
-    const activeStep = dialogRef.current?.querySelectorAll<HTMLFieldSetElement>('fieldset')[step];
+    const activeStep = formContainerRef.current?.querySelectorAll<HTMLFieldSetElement>('fieldset')[0];
     const invalidField = activeStep?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
       'input:invalid, select:invalid, textarea:invalid',
     );
@@ -581,7 +579,23 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       invalidField.reportValidity();
       return;
     }
-    setTimeout(() => setStep((current) => Math.min(current + 1, sections.length - 1)), 0);
+    const nextStep = Math.min(step + 1, sections.length - 1);
+    setMaxReachedStep((prev) => Math.max(prev, nextStep));
+    setStep(nextStep);
+  }
+
+  function sectionUnlocked(index: number) {
+    if (editId || index <= maxReachedStep) return true;
+    for (let i = 0; i < index; i += 1) {
+      if (getStepValidationError(i) !== null) return false;
+    }
+    return true;
+  }
+
+  function toggleSection(index: number) {
+    if (!sectionUnlocked(index)) return;
+    setFormError(null);
+    setStep(index);
   }
 
   async function syncGuarantorsAndCollaterals(applicationId: string) {
@@ -843,7 +857,9 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     const incompleteStep = sections.findIndex((_, index) => getStepValidationError(index) !== null);
     if (incompleteStep >= 0) {
       setStep(incompleteStep);
-      setFormError(getStepValidationError(incompleteStep));
+      const message = getStepValidationError(incompleteStep);
+      setFormError(message);
+      if (message) notify.error({ title: 'Complete required fields', message });
       return;
     }
     const ok = await notify.confirm({
@@ -946,6 +962,7 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     setReviewConfirmed(false);
     setFormError(null);
     setStep(0);
+    setMaxReachedStep(editId ? sections.length - 1 : 0);
   }
 
   async function changeApplicationStatus(application: LoanApplicationView, action: 'approve' | 'reject' | 'withdraw') {
@@ -996,6 +1013,715 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
     }
     show('Loan account created. Find it under Loans > New.', 'success');
     void load();
+  }
+
+  if (showForm || createMode || editId) {
+    return (
+      <>
+        <section ref={formContainerRef} className="pw-page" aria-labelledby="loan-application-form-title" aria-busy={saving}>
+          <header className="pw-header-card">
+            <h1 id="loan-application-form-title" className="pw-header-title">
+              <FileText size={22} className="pw-header-icon" aria-hidden="true" />
+              <span>{editId ? 'Update Loan Application' : 'Create Loan Application'}</span>
+            </h1>
+            <button type="button" className="pw-back-btn" disabled={saving} onClick={closeApplicationForm}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Cancel</span>
+            </button>
+          </header>
+
+          <div className="pw-card">
+            {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}
+            {formOptionsError && <ErrorState message={formOptionsError} onRetry={() => void loadFormOptions()} />}
+            {formError && (
+              <div className="pw-alert" role="alert">
+                <span className="pw-alert-content">
+                  <AlertCircle size={16} aria-hidden="true" />
+                  <span>{formError}</span>
+                </span>
+                <button type="button" className="pw-alert-dismiss" aria-label="Dismiss error" onClick={() => setFormError(null)}>
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <form id="loan-application-form" onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }}>
+              <section className="pw-accordion" aria-label="Loan application sections">
+                {/* 0: Details */}
+                <section className={`pw-section${step === 0 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 0 ? ' is-open' : ''}`} aria-expanded={step === 0} onClick={() => toggleSection(0)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 0 && getStepValidationError(0) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[0]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 0 && (
+                    <fieldset className="pw-section-body pw-grid-3">
+                      <legend>Details</legend>
+                      <div className="pw-field">
+                        <span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect
+                          ariaLabel="Client or member"
+                          value={clientId}
+                          options={clientSelectOptions}
+                          onChange={(value) => {
+                            setClientId(value);
+                            const client = clientOptions.find((option) => option.id === value);
+                            setMemberName(client?.fullName ?? '');
+                            setFormError(null);
+                          }}
+                          disabled={formOptionsLoading || formOptionsError !== null}
+                          floatingMenu
+                        />
+                      </div>
+                      <div className="pw-field">
+                        <span>Product <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect
+                          ariaLabel="Loan product"
+                          value={productId}
+                          options={productSelectOptions}
+                          onChange={(value) => {
+                            const product = productOptions.find((option) => option.id === value);
+                            setProductId(value);
+                            setProductName(product?.name ?? '');
+                            if (product) {
+                              setInterestRate(String(product.interestRate ?? 3.5));
+                              setGracePeriod(String(product.gracePeriod ?? 0));
+                              setInterestOnGrace(product.interestOnGracePeriod ? 'True' : 'False');
+                              setInterestRatePeriod(product.interestRatePeriod ?? 'Month');
+                              const method = INTEREST_METHODS.find((option) => option.label.toLocaleLowerCase() === product.interestRateCalculationMethod?.toLocaleLowerCase());
+                              if (method) setCalcMethod(method.value);
+                              const period = TENURE_PERIODS.find((option) => option.value.toLocaleLowerCase() === product.tenureUnit?.toLocaleLowerCase());
+                              if (period) setTenurePeriod(period.value);
+                            }
+                            setFormError(null);
+                          }}
+                          disabled={formOptionsLoading || formOptionsError !== null}
+                          floatingMenu
+                        />
+                      </div>
+                      <label className="pw-field">
+                        <span className="required-label-text">Principal Amount (TZS) <span className="required-marker" aria-hidden="true">*</span></span>
+                        <input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} placeholder="Enter principal amount" value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required />
+                      </label>
+                      {hasProductLimits && selectedProduct && (
+                        <p className="pw-hint">Product limits: TZS {selectedProduct.minimumLoanAmount.toLocaleString()}–{selectedProduct.maximumLoanAmount.toLocaleString()} · Tenure {selectedProduct.tenureMin}–{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLowerCase()}</p>
+                      )}
+                      <label className="pw-field">
+                        <span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span>
+                        <input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} placeholder="Enter tenure" value={tenure} onChange={(e) => setTenure(e.target.value)} required />
+                      </label>
+                      <div className="pw-field">
+                        <span>Tenure Period <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} disabled={!selectedProduct} floatingMenu />
+                      </div>
+                      <label className="pw-field">
+                        <span className="required-label-text">Interest Rate (%) <span className="required-marker" aria-hidden="true">*</span></span>
+                        <input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} readOnly={Boolean(selectedProduct)} required />
+                      </label>
+                      <div className="pw-field">
+                        <span>Interest Rate Period</span>
+                        <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} disabled floatingMenu />
+                      </div>
+                      <div className="pw-field">
+                        <span>Interest Calculation Method</span>
+                        <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled floatingMenu />
+                      </div>
+                      <label className="pw-field">
+                        <span>Grace Period</span>
+                        <input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} readOnly={Boolean(selectedProduct)} />
+                      </label>
+                      <div className="pw-field">
+                        <span>Installment Start Date <span className="required-marker" aria-hidden="true">*</span></span>
+                        <DatePicker value={installmentStartDate} onChange={setInstallmentStartDate} ariaLabel="Installment start date" placeholder="Select a date" />
+                      </div>
+                      <div className="pw-field">
+                        <span>Interest On Grace Period</span>
+                        <PopupSelect
+                          ariaLabel="Interest on grace period"
+                          value={interestOnGrace}
+                          options={[{ value: 'False', label: 'No' }, { value: 'True', label: 'Yes' }]}
+                          onChange={setInterestOnGrace}
+                          disabled={!selectedProduct}
+                          floatingMenu
+                        />
+                      </div>
+
+                      {Number(principalAmount) > 0 && Number(tenure) > 0 && (
+                        <div className="pw-subcard">
+                          <h3 className="pw-subcard-title">Repayment Schedule</h3>
+                          <div className="pw-subtable-wrap">
+                            <table className="pw-subtable">
+                              <thead>
+                                <tr>
+                                  <th>#</th>
+                                  <th>Due Date</th>
+                                  <th>Principal (TZS)</th>
+                                  <th>Interest (TZS)</th>
+                                  <th>Amount (TZS)</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {schedule.rows.map((r) => (
+                                  <tr key={r.idx}>
+                                    <td>{r.idx}</td>
+                                    <td>{r.dueDate}</td>
+                                    <td>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                    <td>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                    <td>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                  </tr>
+                                ))}
+                                <tr className="is-total">
+                                  <td>Total</td>
+                                  <td>—</td>
+                                  <td>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                  <td>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                  <td>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                          <div className="pw-summary-strip">
+                            <div className="pw-summary-item"><span className="pw-summary-label">Monthly payment</span><span className="pw-summary-value">{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Over {Number(tenure)} payments</span><span className="pw-summary-value">{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Total interest</span><span className="pw-summary-value">{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Pay-off date</span><span className="pw-summary-value">{schedule.payOffDate}</span></div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 1: Additional Details */}
+                <section className={`pw-section${sectionUnlocked(1) ? '' : ' is-locked'}${step === 1 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 1 ? ' is-open' : ''}`} disabled={!sectionUnlocked(1)} aria-expanded={step === 1} onClick={() => toggleSection(1)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 1 && getStepValidationError(1) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[1]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 1 && (
+                    <fieldset className="pw-section-body pw-grid-3">
+                      <legend>Additional Details</legend>
+                      <label className="pw-field">
+                        <span>Debt Capacity (TZS)</span>
+                        <input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} />
+                      </label>
+                      <div className="pw-field">
+                        <span>Insider Relationship</span>
+                        <PopupSelect ariaLabel="Insider relationship" value={insiderRelationship} options={INSIDER_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setInsiderRelationship} floatingMenu />
+                      </div>
+                      <div className="pw-field">
+                        <span>Economic Sector <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect ariaLabel="Economic sector" value={economicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={(v) => { setEconomicSector(v); setSubEconomicSector(v); setSubSubEconomicSector(''); }} floatingMenu />
+                      </div>
+                      <div className="pw-field">
+                        <span>Sub-Economic Sector</span>
+                        <PopupSelect ariaLabel="Sub-economic sector" value={subEconomicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={setSubEconomicSector} disabled={!economicSector} floatingMenu />
+                      </div>
+                      <div className="pw-field">
+                        <span>Sub-Sub Economic Sector</span>
+                        <PopupSelect ariaLabel="Sub-sub economic sector" value={subSubEconomicSector} options={[{ value: '', label: 'None' }]} onChange={setSubSubEconomicSector} disabled={!subEconomicSector} floatingMenu />
+                      </div>
+                      <label className="pw-field">
+                        <span>Purpose <span className="required-marker" aria-hidden="true">*</span></span>
+                        <input value={purpose} onChange={(e) => setPurpose(e.target.value)} required />
+                      </label>
+                      <label className="pw-field pw-field-full">
+                        <span>Description</span>
+                        <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+                      </label>
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 2: Next of Kin */}
+                <section className={`pw-section${sectionUnlocked(2) ? '' : ' is-locked'}${step === 2 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 2 ? ' is-open' : ''}`} disabled={!sectionUnlocked(2)} aria-expanded={step === 2} onClick={() => toggleSection(2)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 2 && getStepValidationError(2) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[2]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 2 && (
+                    <fieldset className="pw-section-body pw-grid-3">
+                      <legend>Next of Kin</legend>
+                      <label className="pw-field">
+                        <span>Full Name <span className="required-marker" aria-hidden="true">*</span></span>
+                        <input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} required />
+                      </label>
+                      <div className="pw-field">
+                        <span>Gender <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect ariaLabel="Gender" value={nomineeGender} options={[{ value: 'Male', label: 'Male' }, { value: 'Female', label: 'Female' }, { value: 'Other', label: 'Other' }]} onChange={setNomineeGender} floatingMenu />
+                      </div>
+                      <div className="pw-field">
+                        <span>Relationship <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect ariaLabel="Relationship" value={nomineeRelation} options={NEXT_OF_KIN_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setNomineeRelation} floatingMenu />
+                      </div>
+                      <div className="pw-field">
+                        <span>Date Of Birth <span className="required-marker" aria-hidden="true">*</span></span>
+                        <DatePicker value={nomineeDateOfBirth} onChange={setNomineeDateOfBirth} ariaLabel="Date of birth" placeholder="Select a date" monthYearSelection />
+                      </div>
+                      <label className="pw-field">
+                        <span>Phone Number</span>
+                        <input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} />
+                      </label>
+                      <label className="pw-field">
+                        <span>Email Address</span>
+                        <input type="email" value={nomineeEmail} onChange={(e) => setNomineeEmail(e.target.value)} />
+                      </label>
+                      <label className="pw-field">
+                        <span>ID Number</span>
+                        <input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} />
+                      </label>
+                      <label className="pw-field">
+                        <span>Nominee Percentage</span>
+                        <input type="number" value={nomineePercentage} onChange={(e) => setNomineePercentage(e.target.value)} />
+                      </label>
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 3: Guaranteed by Members */}
+                <section className={`pw-section${sectionUnlocked(3) ? '' : ' is-locked'}${step === 3 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 3 ? ' is-open' : ''}`} disabled={!sectionUnlocked(3)} aria-expanded={step === 3} onClick={() => toggleSection(3)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 3 && getStepValidationError(3) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[3]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 3 && (
+                    <fieldset className="pw-section-body pw-grid-2">
+                      <legend>Guaranteed by Members</legend>
+                      {(['Savings', 'Shares'] as const).map((accountType) => {
+                        const typeGuarantors = guarantors.filter((g) => g.accountType === accountType);
+                        return (
+                          <div key={accountType} className="pw-subcard">
+                            <div className="pw-subcard-header">
+                              <h3 className="pw-subcard-title">{accountType} Accounts</h3>
+                              {addingGuarantorType !== accountType && (
+                                <button type="button" className="pw-inline-btn" onClick={() => setAddingGuarantorType(accountType)}>
+                                  <Plus size={14} aria-hidden="true" /> Add {accountType} guarantor
+                                </button>
+                              )}
+                            </div>
+                            {typeGuarantors.length === 0 ? (
+                              <p className="pw-muted-note">No {accountType} member guarantors added.</p>
+                            ) : (
+                              <div className="pw-subtable-wrap">
+                                <table className="pw-subtable">
+                                  <thead>
+                                    <tr>
+                                      <th>Member Name</th>
+                                      <th>Guarantee Type</th>
+                                      <th>Value</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {typeGuarantors.map((g) => (
+                                      <tr key={`${g.memberName}-${g.accountType}-${g.value}`}>
+                                        <td>{g.memberName}</td>
+                                        <td>{g.guaranteeType}</td>
+                                        <td>{g.guaranteeType === 'Percentage' ? `${g.value}%` : g.value}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                            {addingGuarantorType === accountType && (
+                              <div className="pw-grid-3">
+                                <div className="pw-field">
+                                  <span>Member Name <span className="required-marker" aria-hidden="true">*</span></span>
+                                  <PopupSelect ariaLabel="Guarantor member" value={guarantorMemberName} options={[{ value: '', label: 'Select a client' }, ...clientOptions.map((c) => ({ value: c.id, label: c.fullName }))]} onChange={setGuarantorMemberName} floatingMenu />
+                                </div>
+                                <div className="pw-field">
+                                  <span>Guarantee Type <span className="required-marker" aria-hidden="true">*</span></span>
+                                  <PopupSelect ariaLabel="Guarantee type" value={guarantorGuaranteeType} options={[{ value: 'Percentage', label: 'Percentage' }, { value: 'Amount', label: 'Amount' }]} onChange={setGuarantorGuaranteeType} floatingMenu />
+                                </div>
+                                <label className="pw-field">
+                                  <span>Value <span className="required-marker" aria-hidden="true">*</span></span>
+                                  <input type="number" value={guarantorValue} onChange={(e) => setGuarantorValue(e.target.value)} />
+                                </label>
+                                <div className="pw-inline-actions">
+                                  <button
+                                    type="button"
+                                    className="pw-inline-btn"
+                                    onClick={() => {
+                                      const client = clientOptions.find((c) => c.id === guarantorMemberName);
+                                      if (!client || !guarantorValue) return;
+                                      setGuarantors((prev) => [...prev, { memberName: client.fullName, clientId: client.id, guaranteeType: guarantorGuaranteeType, value: guarantorValue, accountType }]);
+                                      setGuarantorMemberName(''); setGuarantorValue(''); setAddingGuarantorType(null);
+                                    }}
+                                  >
+                                    <Save size={14} aria-hidden="true" /> Save
+                                  </button>
+                                  <button type="button" className="pw-inline-btn" onClick={() => setAddingGuarantorType(null)}>Cancel</button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {new Set(guarantors.map((guarantor) => guarantor.clientId)).size < 2 && (
+                        <p className="pw-hint">Minimum 2 different member guarantors required before proceeding.</p>
+                      )}
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 4: Collaterals */}
+                <section className={`pw-section${sectionUnlocked(4) ? '' : ' is-locked'}${step === 4 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 4 ? ' is-open' : ''}`} disabled={!sectionUnlocked(4)} aria-expanded={step === 4} onClick={() => toggleSection(4)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 4 && getStepValidationError(4) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[4]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 4 && (
+                    <fieldset className="pw-section-body pw-grid-3">
+                      <legend>Collaterals</legend>
+                      <label className="pw-checkbox-field">
+                        <input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} />
+                        <span>Add collateral details</span>
+                      </label>
+                      {collateralOther && (
+                        <>
+                          <label className="pw-field">
+                            <span>Asset Name <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input value={collateralAssetName} onChange={(e) => setCollateralAssetName(e.target.value)} />
+                          </label>
+                          <label className="pw-field">
+                            <span>Asset Type <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input value={collateralAssetType} onChange={(e) => setCollateralAssetType(e.target.value)} />
+                          </label>
+                          <label className="pw-field">
+                            <span>Current Valuation <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input type="number" value={collateralValuation} onChange={(e) => setCollateralValuation(e.target.value)} />
+                          </label>
+                          <label className="pw-field">
+                            <span>Block Amount <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input type="number" value={collateralBlockAmount} onChange={(e) => setCollateralBlockAmount(e.target.value)} />
+                          </label>
+                          <label className="pw-field">
+                            <span>Comment <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input value={collateralComment} onChange={(e) => setCollateralComment(e.target.value)} />
+                          </label>
+                          <label className="pw-field">
+                            <span>Document</span>
+                            <input key={collateralDocumentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
+                          </label>
+                          {collateralDocumentFileName && collateralId && (
+                            <div className="pw-field-full">
+                              <a href={`/api/access/loan-applications/${editId}/collaterals/${collateralId}/document/download`} target="_blank" rel="noreferrer">
+                                Download current document: {collateralDocumentFileName}
+                              </a>
+                            </div>
+                          )}
+                          {collateralDocumentFile && <p className="pw-muted-note">Selected: {collateralDocumentFile.name}</p>}
+                          <div className="pw-inline-actions">
+                            <button
+                              type="button"
+                              className="pw-inline-btn"
+                              onClick={() => {
+                                if (!collateralAssetName.trim() || !collateralAssetType.trim() || !collateralValuation.trim() || !collateralBlockAmount.trim() || !collateralComment.trim()) {
+                                  show('Complete the collateral name, type, valuation, block amount and comment.', 'error');
+                                  return;
+                                }
+                                setCollaterals((prev) => [...prev, {
+                                  assetName: collateralAssetName,
+                                  type: collateralAssetType,
+                                  currentValuation: collateralValuation,
+                                  blockAmount: collateralBlockAmount,
+                                  comment: collateralComment,
+                                  document: collateralDocument,
+                                  documentFileName: collateralDocumentFile ? collateralDocumentFile.name : collateralDocumentFileName,
+                                  documentFile: collateralDocumentFile,
+                                }]);
+                                setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey((k) => k + 1);
+                                show('Collateral saved.', 'success');
+                              }}
+                            >
+                              <Plus size={14} aria-hidden="true" /> Save collateral
+                            </button>
+                          </div>
+                        </>
+                      )}
+                      {collaterals.length > 0 && (
+                        <div className="pw-subcard">
+                          <h3 className="pw-subcard-title">Added Collaterals</h3>
+                          <div className="pw-subtable-wrap">
+                            <table className="pw-subtable">
+                              <thead>
+                                <tr>
+                                  <th>Asset Name</th>
+                                  <th>Type</th>
+                                  <th>Valuation</th>
+                                  <th>Document</th>
+                                  <th>Actions</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {collaterals.map((c, index) => (
+                                  <tr key={c.id ?? `${c.assetName}-${index}`}>
+                                    <td>{c.assetName}</td>
+                                    <td>{c.type}</td>
+                                    <td>{Number(c.currentValuation).toLocaleString()}</td>
+                                    <td>{c.documentFileName || c.document || 'N/A'}</td>
+                                    <td>
+                                      <RowActionsMenu ariaLabel="Collateral actions" items={[
+                                        ...(c.id ? [
+                                          { ariaLabel: 'View', label: 'View', onSelect: () => { if (c.id) viewWizardCollateralDocument(c.id); } },
+                                          { ariaLabel: 'Download', label: 'Download', onSelect: () => { if (editId && c.id) void downloadWizardCollateralDocument(c.id, c.documentFileName || c.document || 'document'); } },
+                                        ] : []),
+                                        { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
+                                      ]} />
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 5: Payment Destination */}
+                <section className={`pw-section${sectionUnlocked(5) ? '' : ' is-locked'}${step === 5 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 5 ? ' is-open' : ''}`} disabled={!sectionUnlocked(5)} aria-expanded={step === 5} onClick={() => toggleSection(5)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 5 && getStepValidationError(5) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[5]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 5 && (
+                    <fieldset className="pw-section-body pw-grid-3">
+                      <legend>Payment Destination</legend>
+                      <div className="pw-field">
+                        <span>Destination <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect
+                          ariaLabel="Payment destination"
+                          value={paymentDestination}
+                          options={[
+                            { value: '', label: 'Select a destination' },
+                            { value: 'CASH', label: 'Cash at branch' },
+                            { value: 'BANK', label: 'Bank transfer' },
+                            { value: 'MNO', label: 'Mobile money' },
+                          ]}
+                          onChange={setPaymentDestination}
+                          floatingMenu
+                        />
+                      </div>
+                      {paymentDestination === 'BANK' && (
+                        <>
+                          <div className="pw-field">
+                            <span>Bank <span className="required-marker" aria-hidden="true">*</span></span>
+                            <PopupSelect ariaLabel="Bank" value={bankName} options={bankNames.map((b) => ({ value: b, label: b }))} onChange={setBankName} floatingMenu />
+                          </div>
+                          <label className="pw-field">
+                            <span>Account Name <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} required />
+                          </label>
+                          <label className="pw-field">
+                            <span>Account Number <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} required />
+                          </label>
+                          <div className="pw-inline-actions">
+                            <button
+                              type="button"
+                              className="pw-inline-btn"
+                              disabled={!bankName || !bankAccountName || !bankAccountNumber}
+                              onClick={() => {
+                                if (bankName && bankAccountName && bankAccountNumber) setSavedBankDestination({ bankName, accountName: bankAccountName, accountNumber: bankAccountNumber });
+                                else show('Enter bank, account name and account number first.', 'error');
+                              }}
+                            >
+                              <Save size={14} aria-hidden="true" /> Save
+                            </button>
+                          </div>
+                          {savedBankDestination && (
+                            <div className="pw-subcard">
+                              <h3 className="pw-subcard-title">Saved Bank Destination</h3>
+                              <div className="pw-subtable-wrap">
+                                <table className="pw-subtable">
+                                  <thead><tr><th>Bank</th><th>Account Name</th><th>Account Number</th></tr></thead>
+                                  <tbody>
+                                    <tr>
+                                      <td>{savedBankDestination.bankName}</td>
+                                      <td>{savedBankDestination.accountName}</td>
+                                      <td>{savedBankDestination.accountNumber}</td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {paymentDestination === 'MNO' && (
+                        <>
+                          <div className="pw-field">
+                            <span>MNO <span className="required-marker" aria-hidden="true">*</span></span>
+                            <PopupSelect ariaLabel="MNO provider" value={mnoProvider} options={MNO_PROVIDERS.map((v) => ({ value: v, label: v }))} onChange={setMnoProvider} floatingMenu />
+                          </div>
+                          <label className="pw-field">
+                            <span>Wallet Number <span className="required-marker" aria-hidden="true">*</span></span>
+                            <input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} required />
+                          </label>
+                        </>
+                      )}
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 6: Loan Documents */}
+                <section className={`pw-section${sectionUnlocked(6) ? '' : ' is-locked'}${step === 6 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 6 ? ' is-open' : ''}`} disabled={!sectionUnlocked(6)} aria-expanded={step === 6} onClick={() => toggleSection(6)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 6 && getStepValidationError(6) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[6]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 6 && (
+                    <fieldset className="pw-section-body pw-grid-2">
+                      <legend>Loan Documents</legend>
+                      <div className="pw-field">
+                        <span>Document Type <span className="required-marker" aria-hidden="true">*</span></span>
+                        <PopupSelect ariaLabel="Document type" value={loanDocType} options={[{ value: 'Affidavit', label: 'Affidavit' }, { value: 'Bank Statement', label: 'Bank Statement' }, { value: 'National ID', label: 'National ID' }, { value: 'Nida Id', label: 'Nida Id' }, { value: 'Passport', label: 'Passport' }, { value: 'Others', label: 'Others' }]} onChange={setLoanDocType} floatingMenu />
+                      </div>
+                      <label className="pw-field">
+                        <span>Document File <span className="required-marker" aria-hidden="true">*</span></span>
+                        <input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} />
+                      </label>
+                      <div className="pw-inline-actions">
+                        <button type="button" className="pw-inline-btn" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>
+                          <Save size={14} aria-hidden="true" /> {documentBusy ? 'Uploading…' : 'Save'}
+                        </button>
+                      </div>
+                      <div className="pw-subcard">
+                        <h3 className="pw-subcard-title">Uploaded Documents</h3>
+                        {loanDocuments.length === 0 ? (
+                          <p className="pw-muted-note">No documents added.</p>
+                        ) : (
+                          <div className="pw-subtable-wrap">
+                            <table className="pw-subtable">
+                              <thead><tr><th>Document Type</th><th>File Name</th><th>Uploaded At</th><th>Actions</th></tr></thead>
+                              <tbody>
+                                {loanDocuments.map((doc, index) => (
+                                  <tr key={doc.id ?? `${doc.fileName}-${index}`}>
+                                    <td>{doc.documentType}</td>
+                                    <td>{doc.fileName}</td>
+                                    <td>{doc.uploadedAt ? formatDate(doc.uploadedAt) : 'Not uploaded yet'}</td>
+                                    <td>
+                                      <RowActionsMenu ariaLabel="Document actions" items={[
+                                        ...(doc.id ? [
+                                          { ariaLabel: 'View', label: 'View', onSelect: () => void viewWizardDocument(doc) },
+                                          { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadWizardDocument(doc) },
+                                        ] : []),
+                                        { ariaLabel: 'Remove', label: 'Remove', onSelect: () => void removeWizardDocument(doc) },
+                                      ]} />
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                      <div className="pw-step-actions">
+                        <button type="button" className="pw-next-btn" onClick={advanceStep}>Next <ArrowRight size={15} aria-hidden="true" /></button>
+                      </div>
+                    </fieldset>
+                  )}
+                </section>
+
+                {/* 7: Review and Notes */}
+                <section className={`pw-section${sectionUnlocked(7) ? '' : ' is-locked'}${step === 7 ? ' is-open' : ''}`}>
+                  <button type="button" className={`pw-section-trigger${step === 7 ? ' is-open' : ''}`} disabled={!sectionUnlocked(7)} aria-expanded={step === 7} onClick={() => toggleSection(7)}>
+                    <span className="pw-section-title-wrap">
+                      {step !== 7 && getStepValidationError(7) === null && <CheckCircle2 size={16} className="pw-step-check" aria-hidden="true" />}
+                      <span>{sections[7]}</span>
+                    </span>
+                    <ChevronDown size={18} className="pw-section-chevron" aria-hidden="true" />
+                  </button>
+                  {step === 7 && (
+                    <fieldset className="pw-section-body pw-grid-2">
+                      <legend>Review and Notes</legend>
+                      {Number(principalAmount) > 0 && Number(tenure) > 0 && (
+                        <div className="pw-subcard">
+                          <h3 className="pw-subcard-title">Loan Summary</h3>
+                          <div className="pw-summary-strip">
+                            <div className="pw-summary-item"><span className="pw-summary-label">Principal</span><span className="pw-summary-value">TZS {Number(principalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Tenure</span><span className="pw-summary-value">{tenure} {tenurePeriod}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Interest rate</span><span className="pw-summary-value">{interestRate}% / {interestRatePeriod}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Monthly payment</span><span className="pw-summary-value">{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Total interest</span><span className="pw-summary-value">{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Total amount</span><span className="pw-summary-value">{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+                            <div className="pw-summary-item"><span className="pw-summary-label">Pay-off date</span><span className="pw-summary-value">{schedule.payOffDate}</span></div>
+                          </div>
+                        </div>
+                      )}
+                      <label className="pw-field pw-field-full">
+                        <span>Application Notes</span>
+                        <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+                      </label>
+                      <label className="pw-checkbox-field">
+                        <input type="checkbox" checked={reviewConfirmed} onChange={(event) => setReviewConfirmed(event.target.checked)} aria-required="true" />
+                        <span>I reviewed the application details and confirm this draft is complete.</span>
+                      </label>
+                    </fieldset>
+                  )}
+                </section>
+              </section>
+
+              <footer className="pw-footer">
+                <ActionButton type="button" icon={<X />} className="button-secondary" disabled={saving} onClick={closeApplicationForm}>Cancel</ActionButton>
+                <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0 || saving} onClick={() => setStep((s) => Math.max(s - 1, 0))}>Back</ActionButton>
+                <ActionButton type="submit" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null}>
+                  {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
+                </ActionButton>
+              </footer>
+            </form>
+          </div>
+        </section>
+        {viewerOpen && (
+          <RecordViewer
+            items={viewerItems}
+            initialItemId={viewerInitialItemId}
+            onClose={() => setViewerOpen(false)}
+          />
+        )}
+      </>
+    );
   }
 
   return (
@@ -1193,460 +1919,6 @@ export default function LoanApplicationsPage({ editId }: LoanApplicationsPagePro
       </section>
 
       {detailId && <LoanApplicationEditPage applicationId={detailId} onClose={() => setDetailId(null)} />}
-
-      {showForm && (
-        <dialog
-          ref={dialogRef}
-          className="loan-application-dialog"
-          aria-labelledby="loan-application-form-title"
-          onCancel={(event) => { event.preventDefault(); closeApplicationForm(); }}
-        >
-          <div className="loan-application-header">
-            <h2 id="loan-application-form-title" title={editId ? 'Update Loan Application' : 'Create Loan Application'}>{editId ? 'Update Loan Application' : 'Create Loan Application'}</h2>
-            <button type="button" className="loan-application-close" onClick={closeApplicationForm} aria-label="Close" title="Close"><X size={16} aria-hidden="true" /></button>
-          </div>
-          <div className="loan-application-body">
-            <div className="loan-wizard-stepper" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', padding: 'var(--space-2) 0', marginBottom: 'var(--space-2)' }}>
-              {sections.map((s, i) => (
-                <div key={s} className="loan-wizard-step" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
-                  {i > 0 && <div style={{ position: 'absolute', top: '12px', right: '50%', left: '-50%', height: '2px', background: 'var(--color-border)', zIndex: 0 }} />}
-                  <div style={{
-                    width: '24px', height: '24px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    border: `2px solid ${i === step ? 'var(--color-blue, #006da3)' : i < step ? '#16a34a' : 'var(--color-border)'}`,
-                    background: i < step ? '#16a34a' : 'var(--color-surface)',
-                    color: i < step ? '#fff' : 'var(--color-text-muted)',
-                    fontWeight: 700, fontSize: '11px', zIndex: 1, position: 'relative',
-                  }}>
-                    {i < step ? <CheckCircle2 size={14} aria-hidden="true" /> : (() => { const Icon = sectionIcons[i]; return <Icon size={14} aria-hidden="true" />; })()}
-                  </div>
-                  <div style={{ marginTop: '4px', fontSize: '11px', textAlign: 'center', fontWeight: i === step ? 700 : 420, color: i === step ? 'var(--color-blue, #006da3)' : 'var(--color-text-muted)' }}>
-                    {s} <span className="required-marker" aria-hidden="true">*</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <form id="loan-application-form" onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }}>
-              <fieldset className="loan-application-fields" hidden={step !== 0}>
-                <legend>Application details <span className="required-marker" aria-hidden="true">*</span></legend>
-                <div className="loan-application-field"><span>Client/Member <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect
-                    ariaLabel="Client or member"
-                    value={clientId}
-                    options={clientSelectOptions}
-                    onChange={(value) => {
-                      setClientId(value);
-                      const client = clientOptions.find((option) => option.id === value);
-                      setMemberName(client?.fullName ?? '');
-                      setFormError(null);
-                    }}
-                    disabled={formOptionsLoading || formOptionsError !== null}
-                    floatingMenu
-                  />
-                </div>
-                <div className="loan-application-field"><span>Product <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect
-                    ariaLabel="Loan product"
-                    value={productId}
-                    options={productSelectOptions}
-                    onChange={(value) => {
-                      const product = productOptions.find((option) => option.id === value);
-                      setProductId(value);
-                      setProductName(product?.name ?? '');
-                      if (product) {
-                        setInterestRate(String(product.interestRate ?? 3.5));
-                        setGracePeriod(String(product.gracePeriod ?? 0));
-                        setInterestOnGrace(product.interestOnGracePeriod ? 'True' : 'False');
-                        setInterestRatePeriod(product.interestRatePeriod ?? 'Month');
-                        const method = INTEREST_METHODS.find((option) => option.label.toLocaleLowerCase() === product.interestRateCalculationMethod?.toLocaleLowerCase());
-                        if (method) setCalcMethod(method.value);
-                        const period = TENURE_PERIODS.find((option) => option.value.toLocaleLowerCase() === product.tenureUnit?.toLocaleLowerCase());
-                        if (period) setTenurePeriod(period.value);
-                      }
-                      setFormError(null);
-                    }}
-                    disabled={formOptionsLoading || formOptionsError !== null}
-                    floatingMenu
-                  />
-                </div>
-                {hasProductLimits && selectedProduct && <p className="loan-application-product-hint">Product limits: TZS {selectedProduct.minimumLoanAmount.toLocaleString()}-{selectedProduct.maximumLoanAmount.toLocaleString()} | {selectedProduct.tenureMin}-{selectedProduct.tenureMax} {selectedProduct.tenureUnit.toLowerCase()}</p>}
-                <label><span className="required-label-text">Principal Amount (TZS) <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.minimumLoanAmount || undefined} max={selectedProduct?.maximumLoanAmount || undefined} value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} required /></label>
-                <label><span className="required-label-text">Tenure <span className="required-marker" aria-hidden="true">*</span></span><input type="number" min={selectedProduct?.tenureMin || undefined} max={selectedProduct?.tenureMax || undefined} value={tenure} onChange={(e) => setTenure(e.target.value)} required /></label>
-                <div className="loan-application-field"><span>Tenure period <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect ariaLabel="Tenure period" value={tenurePeriod} options={TENURE_PERIODS} onChange={setTenurePeriod} disabled={!selectedProduct} />
-                </div>
-                <label><span className="required-label-text">Interest Rate <span className="required-marker" aria-hidden="true">*</span></span><input type="number" step="0.1" value={interestRate} onChange={(e) => setInterestRate(e.target.value)} readOnly={Boolean(selectedProduct)} required /></label>
-                <div className="loan-application-field"><span>Interest rate period</span>
-                  <PopupSelect ariaLabel="Interest rate period" value={interestRatePeriod} options={INTEREST_RATE_PERIODS} onChange={setInterestRatePeriod} disabled={true} />
-                </div>
-                <div className="loan-application-field"><span>Interest calculation method</span>
-                  <PopupSelect ariaLabel="Interest calculation method" value={calcMethod} options={INTEREST_METHODS} onChange={setCalcMethod} disabled={true} />
-                </div>
-                <label><span>Grace Period</span><input type="number" value={gracePeriod} onChange={(e) => setGracePeriod(e.target.value)} readOnly={Boolean(selectedProduct)} /></label>
-                <div className="loan-application-field"><span>Installment start date <span className="required-marker" aria-hidden="true">*</span></span>
-                  <DatePicker value={installmentStartDate} onChange={setInstallmentStartDate} ariaLabel="Installment start date" placeholder="Select a date" />
-                </div>
-                <div className="loan-application-field"><span>Interest on grace period</span>
-                  <PopupSelect
-                    ariaLabel="Interest on grace period"
-                    value={interestOnGrace}
-                    options={[{ value: 'False', label: 'No' }, { value: 'True', label: 'Yes' }]}
-                    onChange={setInterestOnGrace}
-                    disabled={!selectedProduct}
-                  />
-                </div>
-                {Number(principalAmount) > 0 && Number(tenure) > 0 && (
-                  <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
-                    <h4>Repayment Schedule</h4>
-                    <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: "100%", border: "1px solid var(--color-border)", borderCollapse: "collapse" }}>                        <thead><tr><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>#</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Due Date</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Principal (TZS)</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Interest (TZS)</th><th style={{ padding: "4px 8px", background: "var(--color-surface-3)", whiteSpace: "nowrap" }}>Amount (TZS)</th></tr></thead>
-                        <tbody>
-                          {schedule.rows.map((r) => (
-                            <tr key={r.idx}>
-                              <td style={{ padding: "4px 8px" }}>{r.idx}</td>
-                              <td style={{ padding: "4px 8px" }}>{r.dueDate}</td>
-                              <td style={{ padding: "4px 8px" }}>{r.principal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                              <td style={{ padding: "4px 8px" }}>{r.interest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                              <td style={{ padding: "4px 8px" }}>{r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            </tr>
-                          ))}
-                          <tr>
-                            <td style={{ padding: "4px 8px" }}>Total</td>
-                            <td style={{ padding: "4px 8px" }}>-</td>
-                            <td style={{ padding: "4px 8px" }}>{schedule.totalPrincipal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td style={{ padding: "4px 8px" }}>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td style={{ padding: "4px 8px" }}>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                    <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', marginTop: 'var(--space-2)', padding: 'var(--space-2)', background: 'var(--color-surface-3)' }}>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Monthly payment:</div><div>{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Over {Number(tenure)} payments:</div><div>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total interest:</div><div>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pay-off Date:</div><div>{schedule.payOffDate}</div></div>
-                    </div>
-                  </div>
-                )}
-
-              </fieldset>
-
-              <fieldset className="loan-application-fields" hidden={step !== 1}>
-                <legend>Additional details <span className="required-marker" aria-hidden="true">*</span></legend>
-                <label><span>Debt Capacity (TZS)</span><input type="number" value={debtCapacity} onChange={(e) => setDebtCapacity(e.target.value)} /></label>
-                <div className="loan-application-field"><span>Insider Relationship</span>
-                  <PopupSelect ariaLabel="Insider relationship" value={insiderRelationship} options={INSIDER_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setInsiderRelationship} />
-                </div>
-                <div className="loan-application-field"><span>Economic Sector <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect ariaLabel="Economic sector" value={economicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={(v) => { setEconomicSector(v); setSubEconomicSector(v); setSubSubEconomicSector(''); }} />
-                </div>
-                <div className="loan-application-field"><span>Sub-Economic Sector</span>
-                  <PopupSelect ariaLabel="Sub-economic sector" value={subEconomicSector} options={ECONOMIC_SECTORS.map((v) => ({ value: v, label: v }))} onChange={setSubEconomicSector} disabled={!economicSector} />
-                </div>
-                <div className="loan-application-field"><span>Sub-Sub Economic Sector</span>
-                  <PopupSelect ariaLabel="Sub-sub economic sector" value={subSubEconomicSector} options={[{ value: '', label: 'None' }]} onChange={setSubSubEconomicSector} disabled={!subEconomicSector} />
-                </div>
-                <label><span>Description</span><textarea value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-                <label><span>Purpose <span className="required-marker" aria-hidden="true">*</span></span><input value={purpose} onChange={(e) => setPurpose(e.target.value)} required /></label>
-              </fieldset>
-
-              <fieldset className="loan-application-fields" hidden={step !== 2}>
-                <legend>Next of kin <span className="required-marker" aria-hidden="true">*</span></legend>
-                <label><span>Full Name <span className="required-marker" aria-hidden="true">*</span></span><input value={nomineeName} onChange={(e) => setNomineeName(e.target.value)} required /></label>
-                <div className="loan-application-field"><span>Gender <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect ariaLabel="Gender" value={nomineeGender} options={[{ value: 'Male', label: 'Male' }, { value: 'Female', label: 'Female' }, { value: 'Other', label: 'Other' }]} onChange={setNomineeGender} />
-                </div>
-                <div className="loan-application-field"><span>Relationship <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect ariaLabel="Relationship" value={nomineeRelation} options={NEXT_OF_KIN_RELATIONSHIPS.map((v) => ({ value: v, label: v }))} onChange={setNomineeRelation} />
-                </div>
-                <div className="loan-application-field"><span>Date Of Birth <span className="required-marker" aria-hidden="true">*</span></span>
-                  <DatePicker value={nomineeDateOfBirth} onChange={setNomineeDateOfBirth} ariaLabel="Date of birth" placeholder="Select a date" />
-                </div>
-                <label><span>Phone Number</span><input value={nomineePhone} onChange={(e) => setNomineePhone(e.target.value)} /></label>
-                <label><span>Email Address</span><input type="email" value={nomineeEmail} onChange={(e) => setNomineeEmail(e.target.value)} /></label>
-                <label><span>ID Number</span><input value={nomineeIdNumber} onChange={(e) => setNomineeIdNumber(e.target.value)} /></label>
-                <label><span>Nominee Percentage</span><input type="number" value={nomineePercentage} onChange={(e) => setNomineePercentage(e.target.value)} /></label>
-              </fieldset>
-
-              <fieldset className="loan-application-fields" hidden={step !== 3}>
-                <legend>Guaranteed by members <span className="required-marker" aria-hidden="true">*</span></legend>
-                {(['Savings', 'Shares'] as const).map((accountType) => {
-                  const typeGuarantors = guarantors.filter((g) => g.accountType === accountType);
-                  return (
-                    <div key={accountType} style={{ gridColumn: '1 / -1' }}>
-                      <div style={{ fontWeight: 600, marginBottom: 'var(--space-1)' }}>{accountType} Accounts</div>
-                      {typeGuarantors.length === 0 && <p style={{ margin: '0 0 var(--space-2)', color: 'var(--color-text-muted)' }}>No {accountType} member guarantors added</p>}
-                      {typeGuarantors.length > 0 && (
-                        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 'var(--space-2)' }}>
-                          <thead><tr>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)' }}>Member Name</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)' }}>Guarantee Type</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)' }}>Value</th>
-                          </tr></thead>
-                          <tbody>
-                            {typeGuarantors.map((g) => (
-                              <tr key={`${g.memberName}-${g.accountType}-${g.value}`}>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{g.memberName}</td>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{g.guaranteeType}</td>
-                                <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{guarantorGuaranteeType === 'Percentage' ? `${g.value}%` : g.value}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      )}
-                      {addingGuarantorType === accountType ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px 12px', marginBottom: 'var(--space-2)' }}>
-                          <div className="loan-application-field"><span>Member Name <span className="required-marker" aria-hidden="true">*</span></span>
-                            <PopupSelect ariaLabel="Guarantor member" value={guarantorMemberName} options={[{ value: '', label: 'Select a client' }, ...clientOptions.map((c) => ({ value: c.id, label: c.fullName }))]} onChange={setGuarantorMemberName} />
-                          </div>
-                          <div className="loan-application-field"><span>Guarantee Type <span className="required-marker" aria-hidden="true">*</span></span>
-                            <PopupSelect ariaLabel="Guarantee type" value={guarantorGuaranteeType} options={[{ value: 'Percentage', label: 'Percentage' }, { value: 'Amount', label: 'Amount' }]} onChange={setGuarantorGuaranteeType} />
-                          </div>
-                          <label><span>Value <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={guarantorValue} onChange={(e) => setGuarantorValue(e.target.value)} /></label>
-                          <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'end' }}>
-                            <button type="button" onClick={() => {
-                              const client = clientOptions.find((c) => c.id === guarantorMemberName);
-                              if (!client || !guarantorValue) return;
-                              setGuarantors((prev) => [...prev, { memberName: client.fullName, clientId: client.id, guaranteeType: guarantorGuaranteeType, value: guarantorValue, accountType }]);
-                              setGuarantorMemberName(''); setGuarantorValue(''); setAddingGuarantorType(null);
-                            }}>Save</button>
-                            <button type="button" onClick={() => setAddingGuarantorType(null)}>Cancel</button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button type="button" onClick={() => setAddingGuarantorType(accountType)}>Add {accountType} guarantor</button>
-                      )}
-                    </div>
-                  );
-                })}
-                {new Set(guarantors.map((guarantor) => guarantor.clientId)).size < 2 && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Minimum 2 different member guarantors required.</p>}
-              </fieldset>
-
-                            <fieldset className="loan-application-fields" hidden={step !== 4}>
-                <legend>Collaterals <span className="required-marker" aria-hidden="true">*</span></legend>
-                <label style={{ gridColumn: '1 / -1' }}><span><input type="checkbox" checked={collateralOther} onChange={(e) => setCollateralOther(e.target.checked)} /> Add collateral details</span></label>
-                {collateralOther && (
-                  <>
-                    <label><span>Asset Name <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralAssetName} onChange={(e) => setCollateralAssetName(e.target.value)} /></label>
-                    <label><span>Asset Type <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralAssetType} onChange={(e) => setCollateralAssetType(e.target.value)} /></label>
-                    <label><span>Current Valuation <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralValuation} onChange={(e) => setCollateralValuation(e.target.value)} /></label>
-                    <label><span>Block Amount <span className="required-marker" aria-hidden="true">*</span></span><input type="number" value={collateralBlockAmount} onChange={(e) => setCollateralBlockAmount(e.target.value)} /></label>
-                    <label><span>Comment <span className="required-marker" aria-hidden="true">*</span></span><input value={collateralComment} onChange={(e) => setCollateralComment(e.target.value)} /></label>
-                    <label><span>Document</span>
-                      <input key={collateralDocumentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setCollateralDocumentFile(e.target.files?.[0] ?? null)} />
-                    </label>
-                    {collateralDocumentFileName && collateralId && (
-                      <div style={{ gridColumn: '1 / -1' }}>
-                        <a href={`/api/access/loan-applications/${editId}/collaterals/${collateralId}/document/download`} target="_blank" rel="noreferrer">
-                          Download current document: {collateralDocumentFileName}
-                        </a>
-                      </div>
-                    )}
-                    {collateralDocumentFile && <p style={{ gridColumn: '1 / -1', margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--font-size-small)' }}>Selected: {collateralDocumentFile.name}</p>}
-                    <div style={{ gridColumn: '1 / -1', marginTop: 'var(--space-2)' }}>
-                      <ActionButton type="button" icon={<Plus />} className="button-secondary" onClick={() => {
-                        if (!collateralAssetName.trim() || !collateralAssetType.trim() || !collateralValuation.trim() || !collateralBlockAmount.trim() || !collateralComment.trim()) {
-                          show('Complete the collateral name, type, valuation, block amount and comment.', 'error');
-                          return;
-                        }
-                        setCollaterals((prev) => [...prev, {
-                          assetName: collateralAssetName,
-                          type: collateralAssetType,
-                          currentValuation: collateralValuation,
-                          blockAmount: collateralBlockAmount,
-                          comment: collateralComment,
-                          document: collateralDocument,
-                          documentFileName: collateralDocumentFile ? collateralDocumentFile.name : collateralDocumentFileName,
-                          documentFile: collateralDocumentFile,
-                        }]);
-                        setCollateralAssetName(''); setCollateralAssetType(''); setCollateralValuation('0'); setCollateralBlockAmount('0'); setCollateralComment(''); setCollateralDocument(''); setCollateralDocumentFile(null); setCollateralDocumentInputKey((k) => k + 1);
-                        show('Collateral saved.', 'success');
-                      }}>Save collateral</ActionButton>
-                    </div>
-                  </>
-                )}
-                {collaterals.length > 0 && (
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 'var(--space-2)' }}>
-                      <thead><tr>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Asset Name</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Type</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Valuation</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Document</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Actions</th>
-                      </tr></thead>
-                      <tbody>
-                        {collaterals.map((c, index) => (
-                          <tr key={c.id ?? `${c.assetName}-${index}`}>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.assetName}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.type}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{Number(c.currentValuation).toLocaleString()}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{c.documentFileName || c.document || 'N/A'}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
-                              <RowActionsMenu ariaLabel="Collateral actions" container={dialogRef.current} items={[
-                                ...(c.id ? [
-                                  { ariaLabel: 'View', label: 'View', onSelect: () => { if (c.id) viewWizardCollateralDocument(c.id); } },
-                                  { ariaLabel: 'Download', label: 'Download', onSelect: () => { if (editId && c.id) void downloadWizardCollateralDocument(c.id, c.documentFileName || c.document || 'document'); } },
-                                ] : []),
-                                { ariaLabel: 'Remove', label: 'Remove', onSelect: () => setCollaterals((prev) => prev.filter((_, i) => i !== index)) },
-                              ]} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </fieldset>
-
-              <fieldset className="loan-application-fields" hidden={step !== 5}>
-                <legend>Payment destination <span className="required-marker" aria-hidden="true">*</span></legend>
-                <div className="loan-application-field"><span>Destination <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect
-                    ariaLabel="Payment destination"
-                    value={paymentDestination}
-                    options={[
-                      { value: '', label: 'Select a destination' },
-                      { value: 'CASH', label: 'Cash at branch' },
-                      { value: 'BANK', label: 'Bank transfer' },
-                      { value: 'MNO', label: 'Mobile money' },
-                    ]}
-                    onChange={setPaymentDestination}
-                  />
-                </div>
-                {paymentDestination === 'BANK' && (
-                  <>
-                    <div className="loan-application-field"><span>Bank <span className="required-marker" aria-hidden="true">*</span></span>
-                      <PopupSelect ariaLabel="Bank" value={bankName} options={bankNames.map((b) => ({ value: b, label: b }))} onChange={setBankName} />
-                    </div>
-                    <label><span>Account Name <span className="required-marker" aria-hidden="true">*</span></span><input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value)} required /></label>
-                    <label><span>Account Number <span className="required-marker" aria-hidden="true">*</span></span><input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} required /></label>
-                    <div style={{ gridColumn: '1 / -1' }}>
-                      <ActionButton type="button" icon={<Save />} className="button-secondary" onClick={() => { if (bankName && bankAccountName && bankAccountNumber) setSavedBankDestination({ bankName, accountName: bankAccountName, accountNumber: bankAccountNumber }); else show('Enter bank, account name and account number first.', 'error'); }} disabled={!bankName || !bankAccountName || !bankAccountNumber}>
-                        Save
-                      </ActionButton>
-                    </div>
-                    {savedBankDestination && (
-                      <div style={{ gridColumn: '1 / -1' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                          <thead><tr>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Bank</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Account Name</th>
-                            <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Account Number</th>
-                          </tr></thead>
-                          <tbody><tr>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{savedBankDestination.bankName}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{savedBankDestination.accountName}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{savedBankDestination.accountNumber}</td>
-                          </tr></tbody>
-                        </table>
-                      </div>
-                    )}
-                  </>
-                )}
-                {paymentDestination === 'MNO' && (
-                  <>
-                    <div className="loan-application-field"><span>MNO <span className="required-marker" aria-hidden="true">*</span></span>
-                      <PopupSelect ariaLabel="MNO provider" value={mnoProvider} options={MNO_PROVIDERS.map((v) => ({ value: v, label: v }))} onChange={setMnoProvider} />
-                    </div>
-                    <label><span>Wallet Number <span className="required-marker" aria-hidden="true">*</span></span><input value={mnoWalletNumber} onChange={(e) => setMnoWalletNumber(e.target.value)} required /></label>
-                  </>
-                )}
-              </fieldset>
-
-              <fieldset className="loan-application-fields" hidden={step !== 6}>
-                <legend>Loan documents <span className="required-marker" aria-hidden="true">*</span></legend>
-                <div className="loan-application-field"><span>Document Type <span className="required-marker" aria-hidden="true">*</span></span>
-                  <PopupSelect ariaLabel="Document type" value={loanDocType} options={[{ value: 'Affidavit', label: 'Affidavit' }, { value: 'Bank Statement', label: 'Bank Statement' }, { value: 'National ID', label: 'National ID' }, { value: 'Nida Id', label: 'Nida Id' }, { value: 'Passport', label: 'Passport' }, { value: 'Others', label: 'Others' }]} onChange={setLoanDocType} />
-                </div>
-                <label><span>Document file <span className="required-marker" aria-hidden="true">*</span></span><input key={documentInputKey} type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.svg,.docx,.xlsx,.csv,.tsv,.txt,application/pdf,image/*,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)} /></label>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <ActionButton type="button" icon={<Save />} className="button-secondary" onClick={addWizardDocument} disabled={documentBusy || !documentFile}>
-                    {documentBusy ? 'Uploading…' : 'Save'}
-                  </ActionButton>
-                </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  {loanDocuments.length === 0 ? (
-                    <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>No documents added.</p>
-                  ) : (
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead><tr>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Document type</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>File name</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Uploaded at</th>
-                        <th style={{ border: '1px solid var(--color-border)', padding: '4px 8px', background: 'var(--color-surface-3)', textAlign: 'left' }}>Actions</th>
-                      </tr></thead>
-                      <tbody>
-                        {loanDocuments.map((doc, index) => (
-                          <tr key={doc.id ?? `${doc.fileName}-${index}`}>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.documentType}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.fileName}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>{doc.uploadedAt ? formatDate(doc.uploadedAt) : 'Not uploaded yet'}</td>
-                            <td style={{ border: '1px solid var(--color-border)', padding: '4px 8px' }}>
-                              <RowActionsMenu ariaLabel="Document actions" container={dialogRef.current} items={[
-                                ...(doc.id ? [
-                                  { ariaLabel: 'View', label: 'View', onSelect: () => void viewWizardDocument(doc) },
-                                  { ariaLabel: 'Download', label: 'Download', onSelect: () => void downloadWizardDocument(doc) },
-                                ] : []),
-                                { ariaLabel: 'Remove', label: 'Remove', onSelect: () => void removeWizardDocument(doc) },
-                              ]} />
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </fieldset>
-
-              <fieldset className="loan-application-fields" hidden={step !== 7}>
-                <legend>Review and notes <span className="required-marker" aria-hidden="true">*</span></legend>
-                {Number(principalAmount) > 0 && Number(tenure) > 0 && (
-                  <div className="loan-application-schedule" style={{ gridColumn: '1 / -1', marginTop: 'var(--space-3)' }}>
-                    <h4>Loan summary</h4>
-                    <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-2)', background: 'var(--color-surface-3)' }}>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Principal:</div><div>{Number(principalAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Tenure:</div><div>{tenure} {tenurePeriod}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Interest rate:</div><div>{interestRate}% / {interestRatePeriod}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Monthly payment:</div><div>{schedule.monthly.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total interest:</div><div>{schedule.totalInterest.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Total amount:</div><div>{schedule.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div></div>
-                      <div><div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-text-muted)' }}>Pay-off date:</div><div>{schedule.payOffDate}</div></div>
-                    </div>
-                  </div>
-                )}
-                <label><span>Application notes</span><textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
-                <label style={{ gridColumn: '1 / -1' }}>
-                  <span><input type="checkbox" checked={reviewConfirmed} onChange={(event) => setReviewConfirmed(event.target.checked)} aria-required="true" /> I reviewed the application details and confirm this draft is complete.</span>
-                </label>
-              </fieldset>
-
-              {formOptionsLoading && <LoadingState label="Loading clients and loan products…" />}
-              {formOptionsError && <ErrorState message={formOptionsError} onRetry={() => void loadFormOptions()} />}
-              {formError && (
-                <div className="loan-step-validation-backdrop" role="presentation">
-                  <div className="loan-step-validation-dialog" role="alertdialog" aria-modal="true" aria-label="Complete required fields">
-                    <div className="loan-step-validation-icon"><AlertCircle size={18} aria-hidden="true" /></div>
-                    <strong>Complete required fields</strong>
-                    <p>{formError}</p>
-                    <button type="button" className="button-primary" onClick={() => setFormError(null)}>Close</button>
-                  </div>
-                </div>
-              )}
-            </form>
-          </div>
-          <footer className="loan-wizard-footer">
-            <ActionButton type="button" icon={<X />} className="button-secondary" onClick={closeApplicationForm}>Cancel</ActionButton>
-            <ActionButton type="button" icon={<ArrowLeft />} className="button-secondary" disabled={step === 0} onClick={() => setTimeout(() => setStep((s) => Math.max(s - 1, 0)), 0)}>Back</ActionButton>
-            {step < sections.length - 1 ? (
-              <ActionButton type="button" icon={<ArrowRight />} iconPosition="end" className="button-primary" onClick={(event) => { event.preventDefault(); event.stopPropagation(); advanceStep(); }}>Next</ActionButton>
-            ) : (
-              <ActionButton type="button" icon={<Save />} className="button-primary" disabled={saving || formOptionsLoading || formOptionsError !== null} onClick={() => void handleSubmit()}>
-                {saving ? <><span className="ui-spinner ui-spinner--inline" aria-hidden="true" /> {editId ? 'Updating…' : 'Saving…'}</> : (editId ? 'Update application' : 'Save application')}
-              </ActionButton>
-            )}
-          </footer>
-        </dialog>
-      )}
       {viewerOpen && (
         <RecordViewer
           items={viewerItems}

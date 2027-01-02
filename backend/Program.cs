@@ -147,6 +147,8 @@ builder.Services.AddScoped<AuthenticationSessionService>();
 builder.Services.AddScoped<AccountSecurityService>();
 builder.Services.AddScoped<PasswordResetService>();
 builder.Services.AddScoped<UserManagementService>();
+builder.Services.AddScoped<DataRetentionService>();
+builder.Services.AddScoped<ConsentService>();
 builder.Services.AddScoped<UserInvitationService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<NumberSequenceService>();
@@ -206,6 +208,7 @@ builder.Services.AddHostedService<BackupSchedulerHostedService>();
 builder.Services.AddHostedService<ArrearsClassificationSchedulerHostedService>();
 builder.Services.AddHostedService<StandingInstructionSchedulerHostedService>();
 builder.Services.AddHostedService<RegulatoryReportSchedulerHostedService>();
+builder.Services.AddHostedService<DataRetentionSchedulerHostedService>();
 builder.Services.AddScoped<TaxRateService>();
 builder.Services.AddScoped<TrialBalanceService>();
 builder.Services.AddScoped<IncomeStatementService>();
@@ -516,6 +519,14 @@ app.Use(async (context, next) =>
     context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
     context.Response.Headers.TryAdd("Referrer-Policy", "strict-origin-when-cross-origin");
     context.Response.Headers.TryAdd("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+    context.Response.Headers.TryAdd("X-XSS-Protection", "1; mode=block");
+    // Content-Security-Policy: prevent XSS, injection, and unauthorized resource loading
+    var csp = builder.Environment.IsDevelopment()
+        ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    context.Response.Headers.TryAdd("Content-Security-Policy", csp);
+    context.Response.Headers.TryAdd("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    context.Response.Headers.TryAdd("Pragma", "no-cache");
     await next();
 });
 app.UseAuthentication();
@@ -711,6 +722,41 @@ app.MapPost("/api/auth/verify-otp", async (VerifyOtpRequest request, OtpVerifica
     return Results.Ok(new { userId = user.Id, purpose = result.Purpose });
 }).AllowAnonymous().RequireRateLimiting("auth");
 
+// Consent management endpoints
+app.MapGet("/api/consent", async (HttpContext context, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        return Results.Forbid();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var records = await consents.GetConsentsAsync(userId, cancellationToken);
+    return Results.Ok(records);
+}).RequireAuthorization();
+
+app.MapPost("/api/consent/grant", async (HttpContext context, ConsentGrantRequest request, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        return Results.Forbid();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var record = await consents.GrantAsync(userId, user.InstitutionId, request.ConsentType, request.Version ?? "1.0",
+        context.Connection.RemoteIpAddress?.ToString(), context.Request.Headers.UserAgent.ToString(), cancellationToken);
+    return Results.Ok(record);
+}).RequireAuthorization();
+
+app.MapPost("/api/consent/revoke", async (HttpContext context, ConsentRevokeRequest request, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+        return Results.Forbid();
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+    var revoked = await consents.RevokeAsync(userId, request.ConsentId, cancellationToken);
+    return revoked ? Results.Ok(new { revoked = true }) : Results.BadRequest(new { message = "Consent not found or already revoked." });
+}).RequireAuthorization();
+
 app.MapPost("/api/auth/logout", async (AuthenticationSessionService sessions, CancellationToken cancellationToken) =>
 {
     await sessions.LogoutAsync(cancellationToken);
@@ -836,6 +882,92 @@ app.MapGet("/api/clients/{id:guid}", async (HttpContext context, Guid id, Client
     if (scope is null) return Results.Forbid();
     var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
     return client is null ? Results.NotFound() : Results.Ok(client);
+}).RequireAuthorization();
+
+// Data export endpoint (GDPR/PDPA right to data portability)
+app.MapGet("/api/clients/{id:guid}/export", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+
+    var scope = await branchScopes.GetAsync(user, "clients.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+
+    var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
+    if (client is null) return Results.NotFound();
+
+    // Gather all client data for export
+    var savingsAccounts = await db.SavingsAccounts.AsNoTracking()
+        .Where(a => a.ClientId == id && a.InstitutionId == user.InstitutionId)
+        .Select(a => new { a.Id, a.AccountNumber, a.ProductId, a.BalanceMinorUnits, a.Status, a.CreatedAt })
+        .ToListAsync(cancellationToken);
+
+    var loanAccounts = await db.LoanAccounts.AsNoTracking()
+        .Where(a => a.ClientId == id && a.InstitutionId == user.InstitutionId)
+        .Select(a => new { a.Id, a.AccountNumber, a.ProductName, a.Status, a.LoanAmount, a.DisbursedPrincipalMinorUnits, a.RepaidPrincipalMinorUnits, a.CreatedAt })
+        .ToListAsync(cancellationToken);
+
+    var transactions = await db.FinancialTransactions.AsNoTracking()
+        .Where(t => t.InstitutionId == user.InstitutionId &&
+            (t.SavingsAccountId != null && savingsAccounts.Select(s => s.Id).Contains(t.SavingsAccountId.Value) ||
+             t.LoanAccountId != null && loanAccounts.Select(l => l.Id).Contains(t.LoanAccountId.Value)))
+        .Select(t => new { t.Id, t.Number, t.Type, t.AmountMinorUnits, t.Status, t.ValueDate, t.CreatedAt })
+        .ToListAsync(cancellationToken);
+
+    var export = new
+    {
+        exportedAt = DateTimeOffset.UtcNow,
+        client = client,
+        savingsAccounts = savingsAccounts,
+        loanAccounts = loanAccounts,
+        transactions = transactions
+    };
+
+    return Results.Ok(export);
+}).RequireAuthorization();
+
+// Data deletion request endpoint (GDPR/PDPA right to erasure)
+app.MapPost("/api/clients/{id:guid}/request-deletion", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+{
+    var identity = context.User.Identity as ClaimsIdentity;
+    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+    {
+        return Results.Forbid();
+    }
+
+    var user = await users.FindByIdAsync(userId.ToString());
+    if (user is null) return Results.Forbid();
+
+    var scope = await branchScopes.GetAsync(user, "clients.edit", cancellationToken);
+    if (scope is null) return Results.Forbid();
+
+    var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
+    if (client is null) return Results.NotFound();
+
+    // Anonymize PII while retaining financial records for regulatory compliance
+    var now = DateTimeOffset.UtcNow;
+    client.FullName = "[REDACTED]";
+    client.Phone = null;
+    client.Email = null;
+    client.NationalId = null;
+    client.ProfileJson = null;
+    client.Status = "DELETED";
+    client.ExitedAt = now;
+    client.ExitReason = "Data deletion request (GDPR/PDPA right to erasure)";
+    client.UpdatedAt = now;
+
+    db.AuditEvents.Add(AuditEvent.Record(
+        user.InstitutionId, userId, "client-data-deletion-requested", "success", "client-service", now,
+        "Client", client.Id.ToString(), "PII anonymized, financial records retained per regulatory requirements."));
+
+    await db.SaveChangesAsync(cancellationToken);
+    return Results.Ok(new { deleted = true, id = client.Id, message = "Client data has been anonymized. Financial records retained per regulatory requirements." });
 }).RequireAuthorization();
 
 app.MapGet("/api/members/{id:guid}/balance", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
@@ -2037,6 +2169,25 @@ app.MapPost("/api/accounting/financial-years/{id:guid}/lock", async (HttpContext
     try
     {
         var updated = await service.SetLockAsync(user.InstitutionId, id, input.Locked, user.Id, cancellationToken);
+        return updated is null ? Results.NotFound() : Results.Ok(updated);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapPost("/api/accounting/financial-years/{id:guid}/activate", async (HttpContext context, Guid id, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var updated = await service.ActivateAsync(user.InstitutionId, id, user.Id, cancellationToken);
         return updated is null ? Results.NotFound() : Results.Ok(updated);
     }
     catch (ArgumentException error)
@@ -6760,16 +6911,63 @@ static async Task<Guid?> GetAssignedBranchAsync(
         .Select(teller => (Guid?)teller.BranchId)
         .FirstOrDefaultAsync(cancellationToken);
 
-public sealed record LoginRequest(string Email, string Password);
-public sealed record VerifyOtpRequest(Guid ChallengeId, string Code);
+public sealed record LoginRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.EmailAddress]
+    [property: System.ComponentModel.DataAnnotations.StringLength(256)]
+    string Email,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.MinLength(1)]
+    [property: System.ComponentModel.DataAnnotations.StringLength(128)]
+    string Password);
+public sealed record VerifyOtpRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    Guid ChallengeId,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(6, MinimumLength = 6)]
+    string Code);
 public sealed record UnlockSessionRequest(string Password);
+public sealed record ConsentGrantRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(64)]
+    string ConsentType,
+    [property: System.ComponentModel.DataAnnotations.StringLength(16)]
+    string? Version);
+public sealed record ConsentRevokeRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    Guid ConsentId);
 public sealed record ReauthStartRequest(string Password);
 public sealed record ResendOtpRequest(Guid ChallengeId);
-public sealed record PasswordResetStartRequest(string Email);
-public sealed record PasswordResetVerifyRequest(Guid ChallengeId, string Code);
-public sealed record PasswordResetCompleteRequest(string ResetToken, string NewPassword);
-public sealed record ApproveTransactionRequest(string Reason);
-public sealed record ReverseTransactionRequest(string Reason, string IdempotencyKey);
+public sealed record PasswordResetStartRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.EmailAddress]
+    [property: System.ComponentModel.DataAnnotations.StringLength(256)]
+    string Email);
+public sealed record PasswordResetVerifyRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    Guid ChallengeId,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(6, MinimumLength = 6)]
+    string Code);
+public sealed record PasswordResetCompleteRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(512)]
+    string ResetToken,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.MinLength(12)]
+    [property: System.ComponentModel.DataAnnotations.StringLength(128)]
+    string NewPassword);
+public sealed record ApproveTransactionRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(500)]
+    string Reason);
+public sealed record ReverseTransactionRequest(
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(500)]
+    string Reason,
+    [property: System.ComponentModel.DataAnnotations.Required]
+    [property: System.ComponentModel.DataAnnotations.StringLength(128)]
+    string IdempotencyKey);
 public sealed record SaveInstitutionRegulatoryFactInput(
     string? Value,
     string? EvidenceTitle,

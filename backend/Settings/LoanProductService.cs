@@ -51,10 +51,14 @@ public sealed class LoanProductService(EnterpriseDbContext db)
         input.InstitutionId = institutionId;
         input.CreatedAt = DateTimeOffset.UtcNow;
         input.UpdatedAt = DateTimeOffset.UtcNow;
+        var sequences = new NumberSequenceService(db);
+        var allocatedChargeNumbers = new HashSet<string>(StringComparer.Ordinal);
         foreach (var charge in input.Charges)
         {
             charge.Id = Guid.NewGuid();
             charge.LoanProductId = input.Id;
+            charge.AccountNumber = await sequences.NextProductChargeAccountNumberAsync(institutionId, allocatedChargeNumbers, cancellationToken);
+            allocatedChargeNumbers.Add(charge.AccountNumber);
         }
         db.LoanProducts.Add(input);
         if (input.ManagementFeeRatePercent is not null)

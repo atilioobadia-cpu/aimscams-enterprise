@@ -5,6 +5,7 @@ import { SearchableSelect, type SearchableOption } from '../ui/SearchableSelect'
 import { PopupSelect } from '../ui/PopupSelect';
 import { DatePicker } from '../ui/DatePicker';
 import { closeDialogWithMotion } from '../ui/dialogMotion';
+import { notify } from '../ui/notify';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { apiGet, isApiError } from '../api/client';
 import {
@@ -1246,10 +1247,13 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
           sourceReference: sourceReference.trim(),
           idempotencyKey,
         });
+        notify.success({ title: 'Cash close submitted', message: 'Teller cash close was submitted for approval.' });
         onPosted?.();
         closePreview();
       } catch (cause: unknown) {
-        setFormError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The teller cash close could not be submitted.');
+        const msg = isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The teller cash close could not be submitted.';
+        setFormError(msg);
+        notify.error({ title: 'Cash close failed', message: msg });
       } finally {
         setSaving(false);
       }
@@ -1335,10 +1339,16 @@ export default function TransactionDialog({ type, onClose, onPosted, initialAcco
         ...(isSavingsTransaction ? { savingsAccountId: formValues.selectedAccount } : {}),
       });
       if (submit) await submitTransaction(created.id);
+      notify.success({
+        title: submit ? 'Transaction submitted' : 'Transaction saved',
+        message: submit ? `${type} was submitted for approval.` : `${type} was saved as a draft.`,
+      });
       onPosted?.();
       closePreview();
     } catch (cause: unknown) {
-      setFormError(isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The transaction could not be saved.');
+      const msg = isApiError(cause) ? cause.message : cause instanceof Error ? cause.message : 'The transaction could not be saved.';
+      setFormError(msg);
+      notify.error({ title: 'Transaction failed', message: msg });
     } finally {
       setSaving(false);
     }

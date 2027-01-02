@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, Play, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
+import { Play, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
 import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import './loan-applications.css';
+import { MspReportShell } from './MspReportShell';
 import './reports.css';
 
 type Msp01Line = {
@@ -119,20 +120,22 @@ export default function Msp01ReportPage() {
   if (error) return <ErrorState message={error.message} onRetry={() => fetchData(asOfDate)} />;
 
   return (
-    <div className="loan-applications-page msp-report-page">
-      <div className="loan-applications-header" style={{ textAlign: 'center', marginBottom: '16px' }}>
-        <h1 style={{ fontSize: '18px', fontWeight: 700, margin: '4px 0' }}>MSP01 Report</h1>
-        <ActionButton type="button" icon={<Download />} className="button-secondary" onClick={() => {}}>Download</ActionButton>
-      </div>
-      <div className="report-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'flex-end', marginBottom: '16px' }}>
-        <div className="accounts-filter-date">
-          <span>End Date</span>
-          <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
-        </div>
-        <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
-        <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
-      </div>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table region must be keyboard reachable */}
+    <MspReportShell
+      title="MSP01 Report"
+      code="TCDC-MSP01"
+      periodLabel={dateStr}
+      filters={(
+        <>
+          <div className="accounts-filter-date">
+                    <span>End Date</span>
+                    <DatePicker ariaLabel="End date" placeholder="Dd mmm yyyy" value={asOfDate} onChange={setAsOfDate} />
+                  </div>
+                  <ActionButton type="button" icon={<Play />} className="button-primary" onClick={handleSubmit}>Submit</ActionButton>
+                  <ActionButton type="button" icon={<RotateCcw />} className="button-secondary" onClick={handleClear}>Clear</ActionButton>
+        </>
+      )}
+    >
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table region must be keyboard reachable */}
       <section className="table-scroll loan-applications-table-wrap" tabIndex={0} aria-label="MSP01 Report table">
         <table className="loan-applications-table report-data-table report-table-normalized" style={{ width: '100%' }}>
           <tbody>
@@ -151,25 +154,30 @@ export default function Msp01ReportPage() {
             ) : lines.length === 0 ? (
               <tr><td colSpan={3} style={{ textAlign: 'center', padding: '16px' }}>No MSP01 entries found.</td></tr>
             ) : (
-              lines.map((line) => {
-                const isSection = line.itemName.startsWith('Total') || line.itemName.startsWith('Earning') || line.itemName.startsWith('Non-Earning') || line.itemName.startsWith('Liabilities') || line.itemName.startsWith('Equity') || line.itemName.startsWith('Interest Bearing') || line.itemName.startsWith('Non-Interest') || line.itemName.startsWith('Off Balance');
-                return (
-                  <tr key={line.itemName} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 420 }}>
-                    <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.monthToDateMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                    <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.previousMonthMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                  </tr>
-                );
-              })
+              (() => {
+                const seen = new Map<string, number>();
+                return lines.map((line) => {
+                  const occurrence = (seen.get(line.itemName) ?? 0) + 1;
+                  seen.set(line.itemName, occurrence);
+                  const isSection = line.itemName.startsWith('Total') || line.itemName.startsWith('Earning') || line.itemName.startsWith('Non-Earning') || line.itemName.startsWith('Liabilities') || line.itemName.startsWith('Equity') || line.itemName.startsWith('Interest Bearing') || line.itemName.startsWith('Non-Interest') || line.itemName.startsWith('Off Balance');
+                  return (
+                    <tr key={`${line.itemName}__${occurrence}`} style={{ backgroundColor: isSection ? '#e8e8e8' : 'transparent', fontWeight: isSection ? 700 : 420 }}>
+                      <td style={{ padding: '4px 12px', borderBottom: '1px solid var(--color-border)' }}>{line.itemName}</td>
+                      <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.monthToDateMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                      <td style={{ textAlign: 'right', padding: '4px 12px', borderBottom: '1px solid var(--color-border)', fontVariantNumeric: 'tabular-nums' }}>{(line.previousMonthMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                    </tr>
+                  );
+                });
+              })()
             )}
           </tbody>
         </table>
       </section>
-      <div style={{ marginTop: '16px', fontSize: '12px', lineHeight: '1.6' }}>
+      <div className="msp-notes-section">
         <button
           type="button"
+          className="msp-notes-toggle"
           onClick={() => setShowNotes(!showNotes)}
-          style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: '12px', padding: '4px 0', color: 'inherit' }}
         >
           {showNotes ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           Notes
@@ -197,6 +205,6 @@ export default function Msp01ReportPage() {
           </>
         )}
       </div>
-    </div>
+    </MspReportShell>
   );
 }

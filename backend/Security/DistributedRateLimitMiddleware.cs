@@ -16,6 +16,13 @@ public sealed class DistributedRateLimitMiddleware(
         ("/api/auth", "auth", 20, TimeSpan.FromMinutes(1)),
         ("/api/accounting/interest-accrual/run", "financial", 120, TimeSpan.FromMinutes(1)),
         ("/api/transactions", "financial", 120, TimeSpan.FromMinutes(1)),
+        ("/api/loans", "financial", 120, TimeSpan.FromMinutes(1)),
+        ("/api/savings", "financial", 120, TimeSpan.FromMinutes(1)),
+        ("/api/clients", "api", 300, TimeSpan.FromMinutes(1)),
+        ("/api/settings", "api", 120, TimeSpan.FromMinutes(1)),
+        ("/api/accounting", "api", 300, TimeSpan.FromMinutes(1)),
+        ("/api/reports", "api", 300, TimeSpan.FromMinutes(1)),
+        ("/api", "api", 300, TimeSpan.FromMinutes(1)),
     ];
 
     private static readonly string[] ExcludedPrefixes = ["/health", "/api/antiforgery"];

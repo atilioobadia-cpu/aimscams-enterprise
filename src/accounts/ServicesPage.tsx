@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { Activity, LayoutGrid, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -243,6 +243,7 @@ export default function ServicesPage() {
     <div className="page account-form-page">
       <PageHeader
         title="Services"
+        icon={<LayoutGrid size={20} />}
         description="Configure Tanzania mobile-money wallets, SMS gateways, SMTP email relays, and webhook integrations."
       />
 
