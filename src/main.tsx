@@ -27,18 +27,6 @@ if (!root) {
 trackPointerFieldFocus();
 installOperationProgressFetch();
 
-// Security: disable right-click context menu across the application.
-document.addEventListener('contextmenu', (event) => { event.preventDefault(); }, true);
-
-// Security: block common developer-tool shortcuts.
-document.addEventListener('keydown', (event) => {
-  const key = event.key.toLowerCase();
-  if (key === 'f12' || (event.ctrlKey && event.shiftKey && (key === 'i' || key === 'j' || key === 'c')) || (event.ctrlKey && key === 'u')) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
-}, true);
-
 createRoot(root).render(
   <StrictMode>
     <NotifyProvider>

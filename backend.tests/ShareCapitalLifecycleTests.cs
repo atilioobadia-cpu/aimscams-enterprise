@@ -110,7 +110,7 @@ public class ShareCapitalLifecycleTests
     {
         var fx = new TestFixture();
         var product = await fx.CreateProductAsync(parValue: 10_000, minUnits: 1, maxUnits: 50);
-        var account = await fx.OpenAccountAsync(fx.ClientAId, "SHR-A-01", product.Id);
+        var account = await fx.OpenAccountAsync(fx.ClientAId, "9532040001", product.Id);
 
         var purchase = await fx.Shares.RequestPurchaseAsync(fx.MakerScope, account.Id, new SharePurchaseRequest(
             Units: 10, AmountMinorUnits: 100_000, CashLedgerId: fx.CashLedgerId, ValueDate: "2026-12-15"), CancellationToken.None);
@@ -149,7 +149,7 @@ public class ShareCapitalLifecycleTests
     {
         var fx = new TestFixture();
         var product = await fx.CreateProductAsync(parValue: 10_000, minUnits: 1, maxUnits: 100);
-        var account = await fx.OpenAccountAsync(fx.ClientAId, "SHR-SAV-01", product.Id);
+        var account = await fx.OpenAccountAsync(fx.ClientAId, "9532040002", product.Id);
 
         // Available unblocked balance is 500_000 - 200_000 = 300_000. Requesting 400_000 must fail on posting.
         var tooLarge = await fx.Shares.RequestPurchaseAsync(fx.MakerScope, account.Id, new SharePurchaseRequest(
@@ -175,7 +175,7 @@ public class ShareCapitalLifecycleTests
     {
         var fx = new TestFixture();
         var lockedProduct = await fx.CreateProductAsync(parValue: 10_000, minUnits: 1, maxUnits: 100, lockInDays: 30);
-        var account = await fx.OpenAccountAsync(fx.ClientAId, "SHR-RED-01", lockedProduct.Id);
+        var account = await fx.OpenAccountAsync(fx.ClientAId, "9532040003", lockedProduct.Id);
         var buy = await fx.Shares.RequestPurchaseAsync(fx.MakerScope, account.Id, new SharePurchaseRequest(
             Units: 20, AmountMinorUnits: 200_000, CashLedgerId: fx.CashLedgerId, ValueDate: "2026-12-15"), CancellationToken.None);
         Assert.NotNull((await fx.Transactions.ApproveAsync(fx.CheckerScope, buy.TransactionId!.Value, "OK", CancellationToken.None)).Transaction);
@@ -226,8 +226,8 @@ public class ShareCapitalLifecycleTests
     {
         var fx = new TestFixture();
         var product = await fx.CreateProductAsync(parValue: 10_000, minUnits: 1, maxUnits: 100);
-        var source = await fx.OpenAccountAsync(fx.ClientAId, "SHR-XFER-A", product.Id);
-        var target = await fx.OpenAccountAsync(fx.ClientBId, "SHR-XFER-B", product.Id);
+        var source = await fx.OpenAccountAsync(fx.ClientAId, "9532040004", product.Id);
+        var target = await fx.OpenAccountAsync(fx.ClientBId, "9532040005", product.Id);
 
         var buy = await fx.Shares.RequestPurchaseAsync(fx.MakerScope, source.Id, new SharePurchaseRequest(
             Units: 20, AmountMinorUnits: 200_000, CashLedgerId: fx.CashLedgerId, ValueDate: "2026-12-15"), CancellationToken.None);
@@ -235,6 +235,21 @@ public class ShareCapitalLifecycleTests
 
         var transfer = await fx.Shares.TransferAsync(fx.BranchOnlyMakerScope, source.Id, new ShareTransferRequest(target.Id, 8, "XFER-001"), CancellationToken.None);
         Assert.True(transfer.Success, transfer.Error);
+        var transferTxId = Assert.IsType<Guid>(transfer.TransactionId);
+
+        // Units remain unchanged until independent checker approval.
+        Assert.Equal(20, (await fx.Db.ShareAccounts.SingleAsync(a => a.Id == source.Id)).Units);
+        Assert.Equal(0, (await fx.Db.ShareAccounts.SingleAsync(a => a.Id == target.Id)).Units);
+
+        // Self-approval is rejected.
+        var selfApprove = await fx.Transactions.ApproveAsync(fx.MakerScope, transferTxId, "Self", CancellationToken.None);
+        Assert.Null(selfApprove.Transaction);
+        Assert.Equal(403, selfApprove.StatusCode);
+
+        // Checker approves -> units move atomically.
+        var approvedTransfer = await fx.Transactions.ApproveAsync(fx.CheckerScope, transferTxId, "Verified transfer", CancellationToken.None);
+        Assert.NotNull(approvedTransfer.Transaction);
+        Assert.Equal(TransactionStatus.Posted, approvedTransfer.Transaction!.Status);
 
         Assert.Equal(12, (await fx.Db.ShareAccounts.SingleAsync(a => a.Id == source.Id)).Units);
         Assert.Equal(8, (await fx.Db.ShareAccounts.SingleAsync(a => a.Id == target.Id)).Units);
@@ -252,8 +267,8 @@ public class ShareCapitalLifecycleTests
     {
         var fx = new TestFixture();
         var product = await fx.CreateProductAsync(parValue: 10_000, minUnits: 1, maxUnits: 100);
-        var accountA = await fx.OpenAccountAsync(fx.ClientAId, "SHR-DIV-A", product.Id);
-        var accountB = await fx.OpenAccountAsync(fx.ClientBId, "SHR-DIV-B", product.Id);
+        var accountA = await fx.OpenAccountAsync(fx.ClientAId, "9532040006", product.Id);
+        var accountB = await fx.OpenAccountAsync(fx.ClientBId, "9532040007", product.Id);
         // Backdate accounts so cutoff covers them.
         var dbA = await fx.Db.ShareAccounts.SingleAsync(a => a.Id == accountA.Id);
         var dbB = await fx.Db.ShareAccounts.SingleAsync(a => a.Id == accountB.Id);

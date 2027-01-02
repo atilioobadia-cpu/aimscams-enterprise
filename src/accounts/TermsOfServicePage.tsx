@@ -42,7 +42,7 @@ export default function TermsOfServicePage() {
 
         <h2>5. Financial Transactions</h2>
         <ul>
-          <li>All transactions are subject to maker-checker approval workflows.</li>
+          <li>Journalized financial transactions (deposits, withdrawals, disbursements, repayments, share operations, and reversals) are subject to maker-checker approval workflows where configured.</li>
           <li>Financial records are immutable once posted.</li>
           <li>Overpayments and write-offs require proper authorization.</li>
           <li>Interest rates and fees are configured by the institution.</li>

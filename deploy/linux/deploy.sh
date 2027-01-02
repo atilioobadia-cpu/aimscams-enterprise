@@ -62,6 +62,32 @@ if ! PGPASSFILE="$backup_tmp/.pgpass" pg_dump \
 fi
 chmod 0600 "$snapshot"
 pg_restore --list "$snapshot" >/dev/null || fail "pre-migration backup verification failed"
+
+encryption_passphrase=$(aimscams_read_env_value "$ENV_FILE" Backup__EncryptionPassphrase 2>/dev/null || true)
+if [ -n "$encryption_passphrase" ] && ! printf '%s' "$encryption_passphrase" | grep -q 'REPLACE_WITH_'; then
+    encrypted_snapshot="${snapshot}.gpg"
+    if printf '%s' "$encryption_passphrase" | gpg --batch --yes --passphrase-fd 0 \
+        --symmetric --cipher-algo AES256 --output "$encrypted_snapshot" "$snapshot"; then
+        if printf '%s' "$encryption_passphrase" | gpg --batch --quiet --passphrase-fd 0 \
+            --decrypt "$encrypted_snapshot" >/dev/null 2>&1; then
+            rm -f "$snapshot"
+            chmod 0600 "$encrypted_snapshot"
+            snapshot="$encrypted_snapshot"
+            printf 'deploy: encrypted and verified pre-migration backup %s\n' "$snapshot"
+        else
+            rm -f "$encrypted_snapshot"
+            fail "encrypted pre-migration backup verification failed; refusing to run migrations"
+        fi
+    else
+        rm -f "$encrypted_snapshot"
+        fail "pre-migration backup encryption failed; refusing to run migrations"
+    fi
+elif [ "${AIMSCAMS_REQUIRE_ENCRYPTED_BACKUP:-0}" = "1" ]; then
+    rm -f "$snapshot"
+    fail "Backup__EncryptionPassphrase is required when AIMSCAMS_REQUIRE_ENCRYPTED_BACKUP=1"
+else
+    printf 'deploy: WARNING - Backup__EncryptionPassphrase is empty; pre-migration backup %s is UNENCRYPTED!\n' "$snapshot" >&2
+fi
 printf 'deploy: verified pre-migration backup %s\n' "$snapshot"
 
 migration_table_exists=$(PGPASSFILE="$backup_tmp/.pgpass" psql -w \

@@ -378,7 +378,7 @@ export default function ShareAccountsPage() {
         units,
         reference: transferReference.trim() || undefined,
       });
-      notify.success({ title: 'Shares transferred', message: `Transferred ${units} unit(s) successfully.` });
+      notify.success({ title: 'Transfer submitted', message: `Submitted transfer of ${units} unit(s) for checker approval.` });
       setTransferUnitsText('');
       setTransferReference('');
       await loadAll();
@@ -529,6 +529,7 @@ export default function ShareAccountsPage() {
             ) : (
               <section className="account-form-table-wrap" aria-label="Share accounts">
                 <table>
+                  <caption className="visually-hidden">Share accounts</caption>
                   <thead>
                     <tr>
                       <th>Account number</th>
@@ -738,6 +739,7 @@ export default function ShareAccountsPage() {
             ) : (
               <section className="account-form-table-wrap" aria-label="Share products">
                 <table>
+                  <caption className="visually-hidden">Share products</caption>
                   <thead>
                     <tr>
                       <th>Name</th>
@@ -886,6 +888,7 @@ export default function ShareAccountsPage() {
             ) : (
               <section className="account-form-table-wrap" aria-label="Dividend declarations">
                 <table>
+                  <caption className="visually-hidden">Dividend declarations</caption>
                   <thead>
                     <tr>
                       <th>Year</th>
@@ -951,6 +954,7 @@ export default function ShareAccountsPage() {
               ) : (
                 <section className="account-form-table-wrap" aria-label="Dividend payouts">
                   <table>
+                    <caption className="visually-hidden">Dividend payouts</caption>
                     <thead>
                       <tr>
                         <th>Member</th>

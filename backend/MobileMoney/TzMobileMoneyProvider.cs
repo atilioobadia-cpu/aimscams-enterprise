@@ -4,7 +4,9 @@ using System.Text.Json;
 using Aimscams.Enterprise.Api.Access;
 using Aimscams.Enterprise.Api.Auditing;
 using Aimscams.Enterprise.Api.Messaging;
+using Aimscams.Enterprise.Api.Security;
 using Aimscams.Enterprise.Api.Transactions;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aimscams.Enterprise.Api.MobileMoney;
@@ -21,11 +23,16 @@ public sealed class TzMobileMoneyProvider : IMobileMoneyProvider
 {
     private readonly TzMobileMoneyOptions _options;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly Func<Uri, CancellationToken, Task<(bool IsValid, string? Error)>> _outboundUrlValidator;
 
-    public TzMobileMoneyProvider(TzMobileMoneyOptions options, IHttpClientFactory httpClientFactory)
+    public TzMobileMoneyProvider(
+        TzMobileMoneyOptions options,
+        IHttpClientFactory httpClientFactory,
+        Func<Uri, CancellationToken, Task<(bool IsValid, string? Error)>>? outboundUrlValidator = null)
     {
         _options = options;
         _httpClientFactory = httpClientFactory;
+        _outboundUrlValidator = outboundUrlValidator ?? OutboundUrlValidator.ValidateOutboundUriAsync;
     }
 
     public string ProviderName => _options.Provider;
@@ -111,9 +118,23 @@ public sealed class TzMobileMoneyProvider : IMobileMoneyProvider
                 "Sandbox collection request accepted.", null);
         }
 
-        using var client = _httpClientFactory.CreateClient("MobileMoney");
         var endpointPath = request.IsDisbursement ? "disbursements" : "collections";
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"{_options.BaseUrl!.TrimEnd('/')}/{endpointPath}");
+        if (!Uri.TryCreate($"{_options.BaseUrl!.TrimEnd('/')}/{endpointPath}", UriKind.Absolute, out var targetUri))
+        {
+            return new MobileMoneyPaymentResult(
+                false, null, MobileMoneyPaymentStatusValue.Failed,
+                "Configured provider endpoint URL is invalid.", "SSRF_BLOCKED");
+        }
+        var (uriAllowed, uriError) = await _outboundUrlValidator(targetUri, cancellationToken);
+        if (!uriAllowed)
+        {
+            return new MobileMoneyPaymentResult(
+                false, null, MobileMoneyPaymentStatusValue.Failed,
+                uriError ?? "Configured provider endpoint is not an allowed public HTTPS destination.", "SSRF_BLOCKED");
+        }
+
+        using var client = _httpClientFactory.CreateClient("MobileMoney");
+        using var message = new HttpRequestMessage(HttpMethod.Post, targetUri);
         message.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _options.ApiKey);
         message.Content = new StringContent(JsonSerializer.Serialize(new
         {
@@ -196,13 +217,45 @@ public sealed record MobileMoneyOrchestrationResult(
     MobileMoneyTransaction? Transaction = null,
     bool AlreadyProcessed = false);
 
+public sealed record MobileMoneyTransactionSummaryView(
+    Guid Id,
+    Guid InstitutionId,
+    Guid? BranchId,
+    string Provider,
+    string InternalReference,
+    string? ProviderReference,
+    string PhoneNumber,
+    long AmountMinorUnits,
+    string Currency,
+    string TargetType,
+    Guid? SavingsAccountId,
+    Guid? LoanAccountId,
+    Guid? ClearingLedgerId,
+    string Status,
+    string? FailureReason,
+    Guid? FinancialTransactionId,
+    bool HasCallbackPayload,
+    Guid RequestedByUserId,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? CompletedAt,
+    DateTimeOffset UpdatedAt)
+{
+    public static MobileMoneyTransactionSummaryView From(MobileMoneyTransaction tx) => new(
+        tx.Id, tx.InstitutionId, tx.BranchId, tx.Provider, tx.InternalReference, tx.ProviderReference,
+        tx.PhoneNumber, tx.AmountMinorUnits, tx.Currency, tx.TargetType, tx.SavingsAccountId,
+        tx.LoanAccountId, tx.ClearingLedgerId, tx.Status, tx.FailureReason, tx.FinancialTransactionId,
+        !string.IsNullOrEmpty(tx.RawCallbackPayload), tx.RequestedByUserId, tx.CreatedAt, tx.CompletedAt, tx.UpdatedAt);
+}
+
 public sealed class MobileMoneyOrchestrationService(
     EnterpriseDbContext db,
     IMobileMoneyProvider provider,
     OutboxService outbox,
     TimeProvider clock,
     IHttpClientFactory? httpClientFactory = null,
-    IHostEnvironment? environment = null)
+    IHostEnvironment? environment = null,
+    IConfiguration? configuration = null,
+    IDataProtectionProvider? dataProtection = null)
 {
     private static readonly HashSet<string> IneligibleDisbursementLoanStatuses = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -230,18 +283,46 @@ public sealed class MobileMoneyOrchestrationService(
             .ThenByDescending(x => x.UpdatedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (config is not null &&
-            string.Equals(config.Mode, Aimscams.Enterprise.Api.Settings.ServiceProviderModes.Sandbox, StringComparison.OrdinalIgnoreCase) &&
-            httpClientFactory is not null)
+        if (config is not null && httpClientFactory is not null)
         {
-            var sandbox = new TzMobileMoneyProvider(new TzMobileMoneyOptions(
-                Provider: config.ProviderCode,
-                Sandbox: true,
-                BaseUrl: config.BaseUrl,
-                ApiKey: null,
-                WebhookSecret: "sandbox-test-secret",
-                BusinessShortCode: config.BusinessShortCode), httpClientFactory);
-            return (sandbox, true);
+            if (string.Equals(config.Mode, Aimscams.Enterprise.Api.Settings.ServiceProviderModes.Sandbox, StringComparison.OrdinalIgnoreCase))
+            {
+                var sandbox = new TzMobileMoneyProvider(new TzMobileMoneyOptions(
+                    Provider: config.ProviderCode,
+                    Sandbox: true,
+                    BaseUrl: config.BaseUrl,
+                    ApiKey: null,
+                    WebhookSecret: "sandbox-test-secret",
+                    BusinessShortCode: config.BusinessShortCode), httpClientFactory);
+                return (sandbox, true);
+            }
+
+            if (string.Equals(config.Mode, Aimscams.Enterprise.Api.Settings.ServiceProviderModes.Live, StringComparison.OrdinalIgnoreCase) &&
+                dataProtection is not null &&
+                !string.IsNullOrWhiteSpace(config.BaseUrl) &&
+                !string.IsNullOrWhiteSpace(config.EncryptedApiKey) &&
+                !string.IsNullOrWhiteSpace(config.EncryptedWebhookSecret) &&
+                OutboundUrlValidator.ValidateProviderBaseUrl(config.BaseUrl, requireHttps: true).IsValid)
+            {
+                try
+                {
+                    var protector = dataProtection.CreateProtector("ServiceProviderSecrets.v1");
+                    var apiKey = protector.Unprotect(config.EncryptedApiKey);
+                    var webhookSecret = protector.Unprotect(config.EncryptedWebhookSecret);
+                    var live = new TzMobileMoneyProvider(new TzMobileMoneyOptions(
+                        Provider: config.ProviderCode,
+                        Sandbox: false,
+                        BaseUrl: config.BaseUrl,
+                        ApiKey: apiKey,
+                        WebhookSecret: webhookSecret,
+                        BusinessShortCode: config.BusinessShortCode), httpClientFactory);
+                    return (live, false);
+                }
+                catch (CryptographicException)
+                {
+                    return (provider, false);
+                }
+            }
         }
 
         return (provider, false);
@@ -257,6 +338,11 @@ public sealed class MobileMoneyOrchestrationService(
             return new MobileMoneyOrchestrationResult(false, "Invalid Tanzania mobile number.", 400);
         if (input.AmountMinorUnits <= 0)
             return new MobileMoneyOrchestrationResult(false, "Amount must be positive.", 400);
+
+        var (callbackValid, normalizedCallbackUrl, callbackError) =
+            OutboundUrlValidator.ValidateCallbackUrl(input.CallbackUrl, configuration?["Frontend:BaseUrl"]);
+        if (!callbackValid)
+            return new MobileMoneyOrchestrationResult(false, callbackError ?? "Invalid callback URL.", 400);
 
         var targetType = (input.TargetType ?? "").Trim().ToUpperInvariant();
         if (targetType is not ("SAVINGS" or "LOAN"))
@@ -331,7 +417,7 @@ public sealed class MobileMoneyOrchestrationService(
             result = await activeProvider.InitiatePaymentAsync(new MobileMoneyPaymentRequest(
                 msisdn, input.AmountMinorUnits, "TZS", internalRef,
                 input.Description?.Trim() ?? $"AIMSCAMS {targetType} collection",
-                input.CallbackUrl?.Trim() ?? "/api/mobile-money/callbacks/" + activeProvider.ProviderName.ToLowerInvariant()),
+                normalizedCallbackUrl ?? "/api/mobile-money/callbacks/" + activeProvider.ProviderName.ToLowerInvariant()),
                 cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

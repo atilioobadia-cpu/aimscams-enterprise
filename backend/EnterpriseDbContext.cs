@@ -123,15 +123,6 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<StaffUser>(entity =>
-        {
-            entity.ToTable(table =>
-            {
-                table.HasCheckConstraint("CK_StaffUser_Institution",
-                    "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
-            });
-        });
-
         builder.Entity<RoleAccessGrant>(entity =>
         {
             entity.HasKey(grant => grant.Id);
@@ -601,6 +592,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(close => new { close.InstitutionId, close.IdempotencyKey }).IsUnique();
             entity.HasIndex(close => close.TransactionId).IsUnique();
             entity.HasIndex(close => new { close.InstitutionId, close.TellerUserId, close.Status });
+            entity.HasIndex(close => new { close.InstitutionId, close.TellerUserId })
+                .IsUnique()
+                .HasFilter("\"Status\" = 'PendingApproval'")
+                .HasDatabaseName("IX_TellerCashCloseRecords_OnePendingPerTeller");
             entity.HasOne<StaffUser>().WithMany().HasForeignKey(close => close.TellerUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Branch>().WithMany().HasForeignKey(close => close.BranchId)
@@ -633,6 +628,10 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.SourceReference }).IsUnique();
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.BranchId });
             entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.Status });
+            entity.HasIndex(transaction => new { transaction.InstitutionId, transaction.ReversalOfId })
+                .IsUnique()
+                .HasFilter("\"ReversalOfId\" IS NOT NULL AND \"Status\" IN ('PENDING_APPROVAL', 'POSTED')")
+                .HasDatabaseName("IX_FinancialTransactions_OneActiveReversal");
             entity.HasIndex(transaction => transaction.LoanDisbursementDetailId);
             entity.HasOne<LoanAccount>().WithMany().HasForeignKey(transaction => transaction.LoanAccountId)
                 .OnDelete(DeleteBehavior.Restrict);
@@ -874,10 +873,26 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasMaxLength(32);
             entity.Property(x => x.Currency).HasMaxLength(8);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
             entity.HasIndex(x => new { x.InstitutionId, x.TransactionId }).IsUnique();
             entity.HasIndex(x => new { x.InstitutionId, x.ResolutionTransactionId }).IsUnique();
         });
-        builder.Entity<RestructuringApplication>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Status).HasMaxLength(32); entity.Property(x => x.Reason).HasMaxLength(512); entity.Property(x => x.TenureUnit).HasMaxLength(16); });
+        builder.Entity<RestructuringApplication>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.Reason).HasMaxLength(512);
+            entity.Property(x => x.TenureUnit).HasMaxLength(16);
+            entity.Property(x => x.Version)
+                .ValueGeneratedOnAddOrUpdate()
+                .IsConcurrencyToken()
+                .HasColumnType("xid")
+                .HasColumnName("xmin");
+        });
         builder.Entity<ArrearsClassificationRecord>(entity => { entity.HasKey(x => x.Id); entity.Property(x => x.Classification).HasMaxLength(32); });
         builder.Entity<LoanGuarantor>(entity =>
         {
@@ -920,7 +935,12 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
         {
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(128);
             entity.HasIndex(x => new { x.InstitutionId, x.GroupId, x.MeetingDate });
+            entity.HasIndex(x => new { x.InstitutionId, x.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("\"IdempotencyKey\" IS NOT NULL")
+                .HasDatabaseName("IX_CollectionSheetBatches_IdempotencyKey");
         });
         builder.Entity<TaxRate>(entity =>
         {
@@ -1222,6 +1242,17 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
             entity.Property(x => x.LastTestMessage).HasMaxLength(512);
             entity.HasIndex(x => new { x.InstitutionId, x.Category, x.IsEnabled });
             entity.HasIndex(x => new { x.InstitutionId, x.ProviderCode });
+        });
+        builder.Entity<ConsentRecord>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.ConsentType).HasMaxLength(64).IsRequired();
+            entity.Property(c => c.ConsentVersion).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.IpAddress).HasMaxLength(64);
+            entity.Property(c => c.UserAgent).HasMaxLength(256);
+            entity.HasIndex(c => new { c.InstitutionId, c.UserId, c.ConsentType, c.GrantedAt });
+            entity.HasOne<StaffUser>().WithMany().HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

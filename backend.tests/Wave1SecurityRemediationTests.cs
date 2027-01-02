@@ -231,7 +231,8 @@ public sealed class Wave1SecurityRemediationTests
         // Throwing provider verifies row is persisted BEFORE external call and marked FAILED on exception.
         var throwingProvider = new TzMobileMoneyProvider(new TzMobileMoneyOptions(
             "MPESA_TZ", Sandbox: false, "https://payments.example.com", "api-key", "secret", "12345"),
-            new FakeHttpClientFactory((_, _) => throw new HttpRequestException("simulated outage")));
+            new FakeHttpClientFactory((_, _) => throw new HttpRequestException("simulated outage")),
+            outboundUrlValidator: (uri, _) => Task.FromResult(Aimscams.Enterprise.Api.Security.OutboundUrlValidator.ValidateProviderBaseUrl(uri.AbsoluteUri, requireHttps: true)));
         var throwingService = new MobileMoneyOrchestrationService(db, throwingProvider, outbox, TimeProvider.System);
 
         var colResult = await throwingService.InitiateCollectionAsync(
@@ -252,7 +253,8 @@ public sealed class Wave1SecurityRemediationTests
                 {
                     Content = new StringContent("{\"providerReference\":\"PROV-1\"}", Encoding.UTF8, "application/json")
                 });
-            }));
+            }),
+            outboundUrlValidator: (uri, _) => Task.FromResult(Aimscams.Enterprise.Api.Security.OutboundUrlValidator.ValidateProviderBaseUrl(uri.AbsoluteUri, requireHttps: true)));
         var okService = new MobileMoneyOrchestrationService(db, okProvider, outbox, TimeProvider.System);
 
         var closedRes = await okService.InitiateDisbursementAsync(

@@ -80,18 +80,18 @@ export default function PrivacyPolicyPage() {
 
         <h2>9. Data Security Measures</h2>
         <ul>
-          <li>Encrypted data in transit (TLS 1.3)</li>
+          <li>Encrypted data in transit (HTTPS/TLS)</li>
           <li>Role-based access control with branch scoping</li>
           <li>Account lockout after failed attempts</li>
           <li>Session timeout and revocation</li>
           <li>Audit trail for all data access and modifications</li>
           <li>Database role separation (runtime vs. migration)</li>
-          <li>Daily encrypted backups</li>
+          <li>Automated database backups (encrypted when backup passphrase encryption is configured)</li>
         </ul>
 
-        <h2>10. Contact</h2>
+        <h2>10. Contact &amp; Data Protection Officer</h2>
         <p>
-          For privacy-related inquiries, contact your institution's administrator or the system support team.
+          For privacy-related inquiries or PDPA 2022 data rights requests, contact your institution&apos;s designated Data Protection Officer (DPO) or system administrator.
         </p>
       </div>
     </div>

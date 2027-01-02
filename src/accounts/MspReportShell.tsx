@@ -14,6 +14,8 @@ import { DialogShell } from '../ui/DialogShell';
 import { downloadCsv, downloadExcel } from '../ui/download';
 import { downloadPdf } from '../ui/downloadPdf';
 import { notify } from '../ui/notify';
+import { useAuth } from '../session/AuthProvider';
+import { DEFAULT_SNAPSHOT_TTL_MS, MSP_SNAPSHOT_PREFIX, scopedStoragePrefix } from '../session/localCache';
 import './loan-applications.css';
 import './reports.css';
 
@@ -30,6 +32,7 @@ type SavedMspSnapshot = {
   title: string;
   periodLabel: string;
   savedAt: string;
+  expiresAt?: number;
   headers: string[];
   rows: string[][];
 };
@@ -45,8 +48,8 @@ type MspReportShellProps = {
 
 const MAX_SAVED_SNAPSHOTS = 25;
 
-function storageKey(code: string): string {
-  return `aimscams_msp_saved_${code}`;
+function storageKey(scope: string, code: string): string {
+  return `${MSP_SNAPSHOT_PREFIX}${scope}_${code}`;
 }
 
 function fileSlug(code: string, suffix = ''): string {
@@ -54,20 +57,34 @@ function fileSlug(code: string, suffix = ''): string {
   return suffix ? `${base}-${suffix}` : base;
 }
 
-function loadSnapshots(code: string): SavedMspSnapshot[] {
+function loadSnapshots(scope: string | null, code: string): SavedMspSnapshot[] {
+  if (!scope) return [];
   try {
-    const raw = window.localStorage.getItem(storageKey(code));
+    // Clean up legacy unscoped snapshot key if present.
+    window.localStorage.removeItem(`${MSP_SNAPSHOT_PREFIX}${code}`);
+    const raw = window.localStorage.getItem(storageKey(scope, code));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    const valid = parsed.filter((item): item is SavedMspSnapshot =>
+      typeof item === 'object' && item !== null &&
+      typeof item.id === 'string' &&
+      (typeof item.expiresAt !== 'number' || item.expiresAt > now));
+    if (valid.length !== parsed.length) {
+      persistSnapshots(scope, code, valid);
+    }
+    return valid;
   } catch {
     return [];
   }
 }
 
-function persistSnapshots(code: string, snapshots: SavedMspSnapshot[]): void {
+function persistSnapshots(scope: string | null, code: string, snapshots: SavedMspSnapshot[]): void {
+  if (!scope) return;
   try {
-    window.localStorage.setItem(storageKey(code), JSON.stringify(snapshots.slice(0, MAX_SAVED_SNAPSHOTS)));
+    window.localStorage.removeItem(`${MSP_SNAPSHOT_PREFIX}${code}`);
+    window.localStorage.setItem(storageKey(scope, code), JSON.stringify(snapshots.slice(0, MAX_SAVED_SNAPSHOTS)));
   } catch {
     // Ignore storage quota errors gracefully
   }
@@ -116,15 +133,17 @@ export function MspReportShell({
   children,
   footer,
 }: MspReportShellProps) {
+  const { user } = useAuth();
+  const storageScope = scopedStoragePrefix(user?.institutionId, user?.id);
   const sheetRef = useRef<HTMLElement>(null);
   const downloadMenuRef = useRef<HTMLDivElement>(null);
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
-  const [snapshots, setSnapshots] = useState<SavedMspSnapshot[]>(() => loadSnapshots(code));
+  const [snapshots, setSnapshots] = useState<SavedMspSnapshot[]>(() => loadSnapshots(storageScope, code));
 
   useEffect(() => {
-    setSnapshots(loadSnapshots(code));
-  }, [code]);
+    setSnapshots(loadSnapshots(storageScope, code));
+  }, [storageScope, code]);
 
   useEffect(() => {
     if (!showDownloadMenu) return;
@@ -182,19 +201,20 @@ export function MspReportShell({
       title,
       periodLabel: periodLabel || 'Current period',
       savedAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      expiresAt: Date.now() + DEFAULT_SNAPSHOT_TTL_MS,
       headers,
       rows,
     };
     const next = [snapshot, ...snapshots].slice(0, MAX_SAVED_SNAPSHOTS);
     setSnapshots(next);
-    persistSnapshots(code, next);
+    persistSnapshots(storageScope, code, next);
     notify.success({ title: 'Report snapshot saved', message: `${code} snapshot stored locally in this browser.` });
   };
 
   const handleDeleteSnapshot = (id: string) => {
     const next = snapshots.filter((item) => item.id !== id);
     setSnapshots(next);
-    persistSnapshots(code, next);
+    persistSnapshots(storageScope, code, next);
   };
 
   return (

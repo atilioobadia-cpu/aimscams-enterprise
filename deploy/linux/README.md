@@ -35,7 +35,17 @@ sudo apt-get install -y cryptsetup
 
 setup.sh checks for LUKS and prints a warning if not detected. The application
 also encrypts sensitive fields (API keys, webhook secrets) at the application
-level using ASP.NET Core DataProtection.
+level using ASP.NET Core DataProtection. On Linux hosts, configure
+`DataProtection__KeyRingPath` together with `DataProtection__CertificatePath`
+(and `DataProtection__CertificatePassword`) pointing to a mode `0600` PKCS#12
+X.509 certificate so DataProtection XML keys are encrypted at rest; back up the
+certificate off-host so cookies and encrypted provider secrets remain recoverable:
+
+```sh
+openssl req -x509 -newkey rsa:3072 -nodes -keyout dp.key -out dp.crt -days 1095 -subj "/CN=AIMSCAMS DataProtection"
+openssl pkcs12 -export -out /etc/aimscams-enterprise/dataprotection.pfx -inkey dp.key -in dp.crt
+rm -f dp.key dp.crt && chmod 0600 /etc/aimscams-enterprise/dataprotection.pfx
+```
 
 ## Secrets required before startup
 
@@ -96,11 +106,14 @@ Every `deploy.sh` run creates a verified `pre-migration_<timestamp>.dump` in `/v
 
 `aimscams-backup.timer` runs `/usr/local/sbin/aimscams-backup` daily at 02:30, creates a compressed custom-format archive, verifies its table of contents with `pg_restore --list`, and deletes archives older than 30 days (`AIMSCAMS_BACKUP_RETENTION_DAYS`). The script writes `[INFO]` or `[ERROR]` lines to `/var/lib/aimscams/.local/share/AIMSCAMS-Enterprise/backup.log`, which the application's operational monitoring reads. The daily systemd timer is the primary backup; the in-app backup action uses the `Backup__*` settings in the env file and writes to `/var/lib/aimscams/.local/share/AIMSCAMS-Enterprise/backups`.
 
-Do not rely on VPS snapshots alone. Copy encrypted archives off the VPS to separate storage, and rehearse a restore into a disposable database before treating any backup as dependable:
+Do not rely on VPS snapshots alone. Set `Backup__EncryptionPassphrase` so both daily and pre-migration archives are encrypted with GPG AES-256 (set `AIMSCAMS_REQUIRE_ENCRYPTED_BACKUP=1` to fail closed if unconfigured). Copy encrypted archives off the VPS to separate storage, and rehearse a restore into a disposable database before treating any backup as dependable:
 
 ```sh
 createdb -O aimscams_migrator aimscams_restore_check
+# Unencrypted archive:
 pg_restore --dbname=aimscams_restore_check /var/backups/aimscams-enterprise/<archive>.dump
+# GPG AES-256 encrypted archive:
+gpg --decrypt /var/backups/aimscams-enterprise/<archive>.dump.gpg | pg_restore --dbname=aimscams_restore_check
 ```
 
 Remove the restore database after verification.

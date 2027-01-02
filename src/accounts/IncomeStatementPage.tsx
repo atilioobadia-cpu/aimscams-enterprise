@@ -4,7 +4,7 @@ import { apiGet, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { formatDate } from '../ui/format';
-import { downloadCsv, downloadExcel } from '../ui/download';
+import { downloadCsv, downloadExcel, escapeHtml } from '../ui/download';
 import { notify } from '../ui/notify';
 import { standalonePrintTypography } from '../ui/printTypography';
 import { DialogShell } from '../ui/DialogShell';
@@ -173,7 +173,7 @@ export default function IncomeStatementPage() {
     }
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=1200,height=900');
     if (!popup) return;
-    const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const esc = escapeHtml;
     popup.document.write(`<!doctype html><html><head><title>Income Statement</title><style>
       ${standalonePrintTypography} body{padding:24px;color:#111} h1{font-size:20px;margin:0 0 8px} p{margin:0 0 16px;color:#444}
       table{width:100%;border-collapse:collapse;font-size:12px} th,td{border:1px solid #d7dce3;padding:8px;text-align:left;vertical-align:top}
@@ -230,6 +230,7 @@ export default function IncomeStatementPage() {
                 : <>
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table report-hierarchy-table income-statement-table">
+              <caption className="visually-hidden">Income statement schedule</caption>
                       <thead><tr>
                         <th scope="col">INCOME</th>
                         <th scope="col">Notes No.</th>
@@ -253,6 +254,7 @@ export default function IncomeStatementPage() {
                   </div>
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table report-hierarchy-table income-statement-table">
+              <caption className="visually-hidden">Income statement schedule</caption>
                       <thead><tr>
                         <th scope="col">EXPENSES</th>
                         <th scope="col">Notes No.</th>
@@ -276,6 +278,7 @@ export default function IncomeStatementPage() {
                   </div>
                   <div className="loan-applications-table-wrap">
                     <table className="loan-applications-table report-hierarchy-table income-statement-table">
+              <caption className="visually-hidden">Income statement schedule</caption>
                       <thead><tr>
                         <th scope="col">SUMMARY</th>
                         <th scope="col">Notes No.</th>

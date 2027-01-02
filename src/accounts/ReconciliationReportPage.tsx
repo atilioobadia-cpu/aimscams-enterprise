@@ -20,6 +20,8 @@ import { notify } from '../ui/notify';
 import { PopupSelect } from '../ui/PopupSelect';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, LoadingState } from '../ui/States';
+import { useAuth } from '../session/AuthProvider';
+import { DEFAULT_SNAPSHOT_TTL_MS, RECONCILE_ADJUSTMENTS_PREFIX, scopedStoragePrefix } from '../session/localCache';
 import ReportPage from './ReportPage';
 import '../accounts/loan-applications.css';
 import './reports.css';
@@ -78,14 +80,25 @@ function formatTzsNumber(value: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function readStoredAdjustments(ledgerId: string): AdjustmentRow[] {
-  if (!ledgerId) return [];
+type StoredAdjustmentsEnvelope = {
+  expiresAt: number;
+  rows: AdjustmentRow[];
+};
+
+function readStoredAdjustments(scope: string | null, ledgerId: string): AdjustmentRow[] {
+  if (!scope || !ledgerId) return [];
   try {
-    const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${ledgerId}`);
+    // Remove legacy unscoped adjustment cache if present.
+    window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}${ledgerId}`);
+    const raw = window.localStorage.getItem(`${RECONCILE_ADJUSTMENTS_PREFIX}${scope}.${ledgerId}`);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is AdjustmentRow =>
+    const parsed = JSON.parse(raw) as StoredAdjustmentsEnvelope | AdjustmentRow[];
+    if (Array.isArray(parsed)) return [];
+    if (typeof parsed !== 'object' || parsed === null || typeof parsed.expiresAt !== 'number' || parsed.expiresAt <= Date.now() || !Array.isArray(parsed.rows)) {
+      window.localStorage.removeItem(`${RECONCILE_ADJUSTMENTS_PREFIX}${scope}.${ledgerId}`);
+      return [];
+    }
+    return parsed.rows.filter((item): item is AdjustmentRow =>
       typeof item === 'object' && item !== null &&
       typeof item.id === 'string' &&
       (item.direction === 'ADD' || item.direction === 'LESS') &&
@@ -96,16 +109,20 @@ function readStoredAdjustments(ledgerId: string): AdjustmentRow[] {
   }
 }
 
-function saveStoredAdjustments(ledgerId: string, rows: AdjustmentRow[]) {
-  if (!ledgerId) return;
+function saveStoredAdjustments(scope: string | null, ledgerId: string, rows: AdjustmentRow[]) {
+  if (!scope || !ledgerId) return;
   try {
-    window.localStorage.setItem(`${STORAGE_KEY_PREFIX}${ledgerId}`, JSON.stringify(rows));
+    window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}${ledgerId}`);
+    const payload: StoredAdjustmentsEnvelope = { expiresAt: Date.now() + DEFAULT_SNAPSHOT_TTL_MS, rows };
+    window.localStorage.setItem(`${RECONCILE_ADJUSTMENTS_PREFIX}${scope}.${ledgerId}`, JSON.stringify(payload));
   } catch {
     // Ignore storage quota errors silently
   }
 }
 
 export default function ReconciliationReportPage() {
+  const { user } = useAuth();
+  const storageScope = scopedStoragePrefix(user?.institutionId, user?.id);
   const [loanReconciliation, setLoanReconciliation] = useState<LoanReconciliation | null>(null);
   const [loanReconciliationLoading, setLoanReconciliationLoading] = useState(true);
   const [loanReconciliationError, setLoanReconciliationError] = useState<string | null>(null);
@@ -177,8 +194,8 @@ export default function ReconciliationReportPage() {
   }, [retryToken]);
 
   useEffect(() => {
-    setAdjustments(readStoredAdjustments(selectedLedgerId));
-  }, [selectedLedgerId]);
+    setAdjustments(readStoredAdjustments(storageScope, selectedLedgerId));
+  }, [storageScope, selectedLedgerId]);
 
   useEffect(() => {
     void retryToken;
@@ -241,7 +258,7 @@ export default function ReconciliationReportPage() {
   }
 
   function handleSaveSettings() {
-    saveStoredAdjustments(selectedLedgerId, adjustments);
+    saveStoredAdjustments(storageScope, selectedLedgerId, adjustments);
     notify.success({ title: 'Reconciliation settings saved', message: `Saved ${adjustments.length} adjustment(s) for ${activeLedger?.ledgerName || 'selected ledger'}.` });
     setShowSettingsModal(false);
   }
@@ -447,6 +464,7 @@ export default function ReconciliationReportPage() {
                 )}
           {!bankLoading && !bankError && bankLines.length > 0 && (
             <table className="loan-applications-table reconciliation-lines-table">
+              <caption className="visually-hidden">Bank statement reconciliation lines</caption>
               <thead><tr><th>Date</th><th>Reference</th><th className="loan-money-cell">Amount (TZS)</th><th>Status</th></tr></thead>
               <tbody>
                 {bankLines.map((line) => (

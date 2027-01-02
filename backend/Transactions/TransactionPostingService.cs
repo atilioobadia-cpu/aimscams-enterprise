@@ -148,6 +148,7 @@ public sealed class TransactionPostingService(
             DestinationSavingsAccountId = request.DestinationSavingsAccountId,
             EnforcedGuarantorId = request.EnforcedGuarantorId,
             ShareAccountId = request.SharePosting?.ShareAccountId,
+            CounterpartyShareAccountId = request.SharePosting?.CounterpartyShareAccountId,
             ShareOperation = request.SharePosting?.Operation.Trim().ToUpperInvariant(),
             ShareUnits = request.SharePosting?.Units ?? 0,
             ShareDividendDeclarationId = request.SharePosting?.DividendDeclarationId,
@@ -291,7 +292,7 @@ public sealed class TransactionPostingService(
         }
 
         var lines = transaction.ReadLines();
-        var balanceError = ValidateLines(lines, allowSharedLedger: transaction.DestinationSavingsAccountId.HasValue);
+        var balanceError = ValidateLines(lines, allowSharedLedger: transaction.DestinationSavingsAccountId.HasValue || transaction.CounterpartyShareAccountId.HasValue);
         if (balanceError is not null)
             return await FailAsync(scope, "transaction-approved", balanceError, 400,
                 "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
@@ -316,6 +317,27 @@ public sealed class TransactionPostingService(
         await using var dbTransaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
+
+        var tellerClose = await db.TellerCashCloseRecords.SingleOrDefaultAsync(
+            item => item.InstitutionId == institutionId && item.TransactionId == transaction.Id, cancellationToken);
+        if (tellerClose is not null)
+        {
+            if (tellerClose.Status != "PendingApproval")
+            {
+                if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+                return await FailAsync(scope, "transaction-approved", "The linked teller cash close is no longer awaiting approval.", 409,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+            }
+            var tellerCloseError = await TellerCashCloseService.ValidateCloseBalanceAsync(db, tellerClose, cancellationToken);
+            if (tellerCloseError is not null)
+            {
+                if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+                return await FailAsync(scope, "transaction-approved", tellerCloseError, 409,
+                    "FinancialTransaction", transaction.Id.ToString(), transaction.SourceReference, cancellationToken);
+            }
+        }
 
         var chargeActionError = await ApplyLoanChargeActionAsync(scope, transaction, approved: true,
             clock.GetUtcNow(), cancellationToken);
@@ -400,6 +422,11 @@ public sealed class TransactionPostingService(
         transaction.CheckerUserId = userId;
         transaction.PostedAt = now;
         transaction.UpdatedAt = now;
+        if (tellerClose is not null)
+        {
+            tellerClose.Status = "Posted";
+            tellerClose.UpdatedAt = now;
+        }
         var standingInstruction = await db.StandingInstructions.SingleOrDefaultAsync(item =>
             item.InstitutionId == institutionId && item.LastTransactionId == transaction.Id &&
             item.Status == "Active", cancellationToken);
@@ -416,6 +443,13 @@ public sealed class TransactionPostingService(
             reversalSource.Status = TransactionStatus.Reversed;
             reversalSource.ReversedById = transaction.Id;
             reversalSource.UpdatedAt = now;
+            var reversedTellerClose = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item =>
+                item.InstitutionId == institutionId && item.TransactionId == reversalSource.Id, cancellationToken);
+            if (reversedTellerClose is not null)
+            {
+                reversedTellerClose.Status = "Reversed";
+                reversedTellerClose.UpdatedAt = now;
+            }
             var reversedStandingInstruction = await db.StandingInstructions.SingleOrDefaultAsync(item =>
                 item.InstitutionId == institutionId && item.LastTransactionId == reversalSource.Id &&
                 item.Status == "Active", cancellationToken);
@@ -541,6 +575,13 @@ public sealed class TransactionPostingService(
                 declaration.Status = "REJECTED";
                 declaration.CheckerUserId = userId;
             }
+        }
+        var rejectedTellerClose = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item =>
+            item.InstitutionId == institutionId && item.TransactionId == transaction.Id, cancellationToken);
+        if (rejectedTellerClose is not null && rejectedTellerClose.Status == "PendingApproval")
+        {
+            rejectedTellerClose.Status = "Rejected";
+            rejectedTellerClose.UpdatedAt = now;
         }
         db.TransactionApprovals.Add(new TransactionApproval
         {
@@ -696,7 +737,7 @@ public sealed class TransactionPostingService(
                 "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
 
         var lines = original.ReadLines();
-        var lineValidation = ValidateLines(lines);
+        var lineValidation = ValidateLines(lines, allowSharedLedger: original.DestinationSavingsAccountId.HasValue || original.CounterpartyShareAccountId.HasValue);
         if (lineValidation is not null)
             return await FailAsync(scope, "transaction-reversal-requested", lineValidation, 400,
                 "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
@@ -776,7 +817,16 @@ public sealed class TransactionPostingService(
         db.AuditEvents.Add(AuditEvent.Record(
             institutionId, userId, "transaction-reversal-requested", "success", "transaction-service", now,
             "FinancialTransaction", reversal.Id.ToString(), original.Id.ToString()));
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            db.ChangeTracker.Clear();
+            return await FailAsync(scope, "transaction-reversal-requested", "A reversal is already pending or posted for this transaction.", 409,
+                "FinancialTransaction", original.Id.ToString(), original.SourceReference, cancellationToken);
+        }
         return TransactionResult.Ok(reversal);
     }
 
@@ -1424,6 +1474,61 @@ public sealed class TransactionPostingService(
             return null;
         }
 
+        if (op == "TRANSFER")
+        {
+            if (posting.ShareAccountId is not { } sourceId || sourceId == Guid.Empty ||
+                posting.CounterpartyShareAccountId is not { } targetId || targetId == Guid.Empty ||
+                sourceId == targetId)
+                return "Select distinct source and target share accounts.";
+            if (posting.Units <= 0)
+                return "Transfer units must be greater than zero.";
+
+            var source = await db.ShareAccounts.AsNoTracking().SingleOrDefaultAsync(
+                a => a.Id == sourceId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            var target = await db.ShareAccounts.AsNoTracking().SingleOrDefaultAsync(
+                a => a.Id == targetId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (source is null || target is null)
+                return "Source or target share account was not found.";
+            if (source.BranchId is null || !scope.Allows(source.BranchId) || source.BranchId != branchId ||
+                target.BranchId is null || !scope.Allows(target.BranchId))
+                return "Both share accounts must be within your granted branch scope.";
+            if (!string.Equals(source.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(target.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                return "Both share accounts must be active.";
+            if (source.ShareProductId is not { } productId || source.ShareProductId != target.ShareProductId)
+                return "Share transfers require both accounts to use the same share product.";
+
+            var product = await db.ShareProducts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == productId && p.InstitutionId == scope.InstitutionId && p.IsActive, cancellationToken);
+            if (product is null)
+                return "The linked share product is missing or inactive.";
+            if (product.LockInDays > 0 && now < source.CreatedAt.AddDays(product.LockInDays))
+                return $"Shares are still within the {product.LockInDays}-day lock-in period.";
+            if (posting.Units > source.Units)
+                return "Insufficient share units to transfer.";
+            if (source.Units - posting.Units < product.MinimumUnits)
+                return $"Transfer would reduce the source account below the minimum of {product.MinimumUnits} units.";
+            if (product.MaximumUnits > 0 && target.Units + posting.Units > product.MaximumUnits)
+                return $"Transfer would exceed the target account maximum of {product.MaximumUnits} units.";
+
+            long expectedAmount;
+            try { expectedAmount = checked(posting.Units * product.ParValueMinorUnits); }
+            catch (OverflowException) { return "Transfer amount exceeds the supported range."; }
+            if (request.AmountMinorUnits != expectedAmount)
+                return $"Share transfer amount must equal {posting.Units} x {product.ParValueMinorUnits} ({expectedAmount} minor units).";
+            if (expectedAmount > source.TotalPaidMinorUnits)
+                return "Source share account paid balance is insufficient for this transfer.";
+
+            var coverError = await ShareAccountService.CheckLoanShareCoverAsync(
+                db, scope.InstitutionId, source.ClientId, source.Id, expectedAmount, cancellationToken);
+            if (coverError is not null) return coverError;
+
+            if (!request.Lines.Any(line => line.LedgerId == product.ShareCapitalLedgerId && line.DebitMinorUnits == expectedAmount && line.CreditMinorUnits == 0) ||
+                !request.Lines.Any(line => line.LedgerId == product.ShareCapitalLedgerId && line.CreditMinorUnits == expectedAmount && line.DebitMinorUnits == 0))
+                return "Share transfer must debit and credit the product Share Capital ledger for the exact amount.";
+            return null;
+        }
+
         if (op == "DIVIDEND_DECLARATION")
         {
             if (posting.DividendDeclarationId is not { } declarationId)
@@ -1533,6 +1638,85 @@ public sealed class TransactionPostingService(
             db.AuditEvents.Add(AuditEvent.Record(
                 scope.InstitutionId, scope.UserId, op == "PURCHASE" ? "share-purchase-posted" : "share-redemption-posted",
                 "success", "share-service", now, "ShareAccount", account.Id.ToString(), transaction.SourceReference));
+            return null;
+        }
+
+        if (op == "TRANSFER")
+        {
+            if (transaction.ShareAccountId is not { } sourceId ||
+                transaction.CounterpartyShareAccountId is not { } targetId ||
+                sourceId == targetId)
+                return "Source or target share account is missing from this transfer.";
+            var source = await db.ShareAccounts.SingleOrDefaultAsync(
+                a => a.Id == sourceId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            var target = await db.ShareAccounts.SingleOrDefaultAsync(
+                a => a.Id == targetId && a.InstitutionId == scope.InstitutionId, cancellationToken);
+            if (source is null || target is null)
+                return "Source or target share account is no longer available.";
+            if (!string.Equals(source.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(target.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                return "Both share accounts must remain active to post a transfer.";
+            if (source.ShareProductId is not { } productId || source.ShareProductId != target.ShareProductId)
+                return "Share accounts no longer share the same product.";
+            var product = await db.ShareProducts.AsNoTracking().SingleOrDefaultAsync(
+                p => p.Id == productId && p.InstitutionId == scope.InstitutionId && p.IsActive, cancellationToken);
+            if (product is null)
+                return "The linked share product is no longer active.";
+            if (product.LockInDays > 0 && now < source.CreatedAt.AddDays(product.LockInDays))
+                return $"Shares are still within the {product.LockInDays}-day lock-in period.";
+            if (transaction.ShareUnits <= 0 || transaction.ShareUnits > source.Units || transaction.AmountMinorUnits > source.TotalPaidMinorUnits)
+                return "Insufficient share units or balance to complete transfer.";
+            if (source.Units - transaction.ShareUnits < product.MinimumUnits)
+                return $"Transfer would reduce the source account below the minimum of {product.MinimumUnits} units.";
+            if (product.MaximumUnits > 0 && target.Units + transaction.ShareUnits > product.MaximumUnits)
+                return $"Transfer would exceed the target account maximum of {product.MaximumUnits} units.";
+            var coverError = await ShareAccountService.CheckLoanShareCoverAsync(
+                db, scope.InstitutionId, source.ClientId, source.Id, transaction.AmountMinorUnits, cancellationToken);
+            if (coverError is not null) return coverError;
+
+            source.Units -= transaction.ShareUnits;
+            source.TotalPaidMinorUnits -= transaction.AmountMinorUnits;
+            source.UpdatedAt = now;
+            target.Units = checked(target.Units + transaction.ShareUnits);
+            target.TotalPaidMinorUnits = checked(target.TotalPaidMinorUnits + transaction.AmountMinorUnits);
+            target.UpdatedAt = now;
+
+            db.ShareTransactions.AddRange(
+                new ShareTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = scope.InstitutionId,
+                    ShareAccountId = source.Id,
+                    Type = "TRANSFER_OUT",
+                    Units = transaction.ShareUnits,
+                    AmountMinorUnits = transaction.AmountMinorUnits,
+                    CounterpartyAccountId = target.Id,
+                    Reference = transaction.SourceReference,
+                    FinancialTransactionId = transaction.Id,
+                    Status = "POSTED",
+                    ActorUserId = scope.UserId,
+                    ValueDate = transaction.ValueDate,
+                    CreatedAt = now
+                },
+                new ShareTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    InstitutionId = scope.InstitutionId,
+                    ShareAccountId = target.Id,
+                    Type = "TRANSFER_IN",
+                    Units = transaction.ShareUnits,
+                    AmountMinorUnits = transaction.AmountMinorUnits,
+                    CounterpartyAccountId = source.Id,
+                    Reference = transaction.SourceReference,
+                    FinancialTransactionId = transaction.Id,
+                    Status = "POSTED",
+                    ActorUserId = scope.UserId,
+                    ValueDate = transaction.ValueDate,
+                    CreatedAt = now
+                });
+            db.AuditEvents.Add(AuditEvent.Record(
+                scope.InstitutionId, scope.UserId, "share-transfer-posted", "success", "share-service", now,
+                "ShareAccount", source.Id.ToString(), $"{transaction.SourceReference} ({transaction.ShareUnits} units -> {target.AccountNumber})"));
             return null;
         }
 
@@ -2674,7 +2858,7 @@ public sealed class TransactionPostingService(
             ? $"{posting.LoanAccountId}:{posting.Operation}:{posting.PrincipalMinorUnits}:{posting.InterestMinorUnits}:{posting.ChargesMinorUnits}:{posting.PenaltiesMinorUnits}:{posting.ManagementFeeMinorUnits}"
             : "";
         var share = request.SharePosting is { } sp
-            ? $"{sp.ShareAccountId}:{sp.Operation}:{sp.Units}:{sp.DividendDeclarationId}:{sp.DividendPayoutId}"
+            ? $"{sp.ShareAccountId}:{sp.CounterpartyShareAccountId}:{sp.Operation}:{sp.Units}:{sp.DividendDeclarationId}:{sp.DividendPayoutId}"
             : "";
         return Fingerprint(
             request.Type.Trim(),
@@ -2757,7 +2941,7 @@ public sealed class TransactionPostingService(
                 "Loan Interest Restore" or "Loan Write Off" or "Loan Recovery";
         if (isLoanType != (request.LoanPosting is not null))
             return isLoanType ? "Link the loan account and its component allocations before submitting." : "Loan allocation details are only valid for loan transactions.";
-        return ValidateLines(request.Lines, allowSharedLedger: request.DestinationSavingsAccountId.HasValue);
+        return ValidateLines(request.Lines, allowSharedLedger: request.DestinationSavingsAccountId.HasValue || request.SharePosting?.CounterpartyShareAccountId is not null);
     }
 
     private static bool IsUniqueViolation(DbUpdateException exception)

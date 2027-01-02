@@ -518,11 +518,13 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.Property<string>("ConsentType")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("ConsentVersion")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<bool>("Granted")
                         .HasColumnType("boolean");
@@ -534,18 +536,24 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("IpAddress")
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UserAgent")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("InstitutionId", "UserId", "ConsentType", "GrantedAt");
 
                     b.ToTable("ConsentRecords");
                 });
@@ -2653,8 +2661,6 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.ToTable("AspNetUsers", null, t =>
                         {
-                            t.HasCheckConstraint("CK_StaffUser_Institution", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
-
                             t.HasCheckConstraint("CK_StaffUser_InstitutionId", "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
                         });
                 });
@@ -4240,6 +4246,11 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.HasIndex("InstitutionId", "IdempotencyKey")
                         .IsUnique();
 
+                    b.HasIndex("InstitutionId", "TellerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TellerCashCloseRecords_OnePendingPerTeller")
+                        .HasFilter("\"Status\" = 'PendingApproval'");
+
                     b.HasIndex("InstitutionId", "TellerUserId", "Status");
 
                     b.ToTable("TellerCashCloseRecords");
@@ -5614,6 +5625,10 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<Guid>("InstitutionId")
                         .HasColumnType("uuid");
 
@@ -5642,6 +5657,11 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("InstitutionId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CollectionSheetBatches_IdempotencyKey")
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
                     b.HasIndex("InstitutionId", "GroupId", "MeetingDate");
 
                     b.ToTable("CollectionSheetBatches");
@@ -5669,6 +5689,9 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<Guid?>("CheckerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CounterpartyShareAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -5826,6 +5849,11 @@ namespace Aimscams.Enterprise.Api.Migrations
 
                     b.HasIndex("InstitutionId", "Number")
                         .IsUnique();
+
+                    b.HasIndex("InstitutionId", "ReversalOfId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinancialTransactions_OneActiveReversal")
+                        .HasFilter("\"ReversalOfId\" IS NOT NULL AND \"Status\" IN ('PENDING_APPROVAL', 'POSTED')");
 
                     b.HasIndex("InstitutionId", "SourceReference")
                         .IsUnique();
@@ -6178,6 +6206,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                     b.Property<Guid?>("TransactionId")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InstitutionId", "ResolutionTransactionId")
@@ -6248,6 +6282,12 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -6439,6 +6479,15 @@ namespace Aimscams.Enterprise.Api.Migrations
                         .WithMany()
                         .HasForeignKey("MembershipPolicyId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Aimscams.Enterprise.Api.Access.ConsentRecord", b =>
+                {
+                    b.HasOne("Aimscams.Enterprise.Api.Access.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Aimscams.Enterprise.Api.Access.EmailChallenge", b =>

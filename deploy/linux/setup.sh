@@ -142,6 +142,28 @@ CREATE ROLE aimscams_app LOGIN PASSWORD '$(sql_quote "${AIMS_CONN[Password]}")';
 SQL
 fi
 
+# Audit both newly created and pre-existing roles for least-privilege invariants.
+role_audit_issues=$(sudo -u postgres psql -tAc "
+SELECT string_agg(issue, '; ') FROM (
+    SELECT 'aimscams_app has excessive attributes (SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS)' AS issue
+      FROM pg_roles WHERE rolname = 'aimscams_app' AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
+    UNION ALL
+    SELECT 'aimscams_app must not be a member of aimscams_migrator'
+      WHERE pg_has_role('aimscams_app', 'aimscams_migrator', 'MEMBER')
+    UNION ALL
+    SELECT 'aimscams_app must not be a member of aimscams_bootstrap_operator'
+      WHERE pg_has_role('aimscams_app', 'aimscams_bootstrap_operator', 'MEMBER')
+    UNION ALL
+    SELECT 'aimscams_migrator has excessive attributes (SUPERUSER/CREATEDB/CREATEROLE/BYPASSRLS)'
+      FROM pg_roles WHERE rolname = 'aimscams_migrator' AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
+    UNION ALL
+    SELECT 'aimscams_bootstrap_operator must remain NOLOGIN without excessive attributes'
+      FROM pg_roles WHERE rolname = 'aimscams_bootstrap_operator' AND (rolcanlogin OR rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
+) t;")
+if [ -n "$role_audit_issues" ]; then
+    fail "database role privilege audit failed: $role_audit_issues"
+fi
+
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${AIMS_CONN[Database]}" <<SQL
 GRANT CONNECT ON DATABASE "$db_ident" TO "$db_user_ident";
 GRANT USAGE ON SCHEMA public TO "$db_user_ident";

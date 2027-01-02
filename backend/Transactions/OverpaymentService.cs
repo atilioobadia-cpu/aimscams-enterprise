@@ -17,6 +17,7 @@ public sealed class OverpaymentRecord
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? ResolvedByUserId { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
+    public uint Version { get; set; }
 }
 
 public sealed class OverpaymentService(EnterpriseDbContext db, TimeProvider clock)
@@ -47,6 +48,18 @@ public sealed class OverpaymentService(EnterpriseDbContext db, TimeProvider cloc
             .Where(r => r.InstitutionId == institutionId && (r.Status == "Pending" || r.Status == "RefundPending" || r.Status == "CreditPending"))
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<OverpaymentRecord>> GetPendingAsync(BranchScope scope, CancellationToken cancellationToken)
+    {
+        if (scope.InstitutionWide) return await GetPendingAsync(scope.InstitutionId, cancellationToken);
+        return await (from r in db.Set<OverpaymentRecord>().AsNoTracking()
+                      join l in db.LoanAccounts.AsNoTracking() on r.LoanAccountId equals l.Id
+                      where r.InstitutionId == scope.InstitutionId && l.InstitutionId == scope.InstitutionId &&
+                            (r.Status == "Pending" || r.Status == "RefundPending" || r.Status == "CreditPending") &&
+                            l.BranchId.HasValue && scope.BranchIds.Contains(l.BranchId.Value)
+                      orderby r.CreatedAt descending
+                      select r).ToListAsync(cancellationToken);
     }
 
     public Task<(bool Success, string? Error)> ResolveAsync(
@@ -88,6 +101,17 @@ public sealed class OverpaymentRefundWorkflowService(
         if (cashLedgerId is not { } selectedCashLedgerId)
             return (false, "Select an approved cash or bank ledger for the refund.", null);
 
+        var assetMatch = await (from l in db.CoaLedgers.AsNoTracking()
+                                join g in db.CoaGroups.AsNoTracking() on l.GroupId equals g.Id
+                                where l.InstitutionId == scope.InstitutionId && g.InstitutionId == scope.InstitutionId &&
+                                      l.Id == selectedCashLedgerId && l.IsActive && g.IsActive
+                                select new { l.Id, g.GroupType }).SingleOrDefaultAsync(cancellationToken);
+        var isAssetLedger = assetMatch is not null &&
+            (string.Equals(assetMatch.GroupType, "Asset", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(assetMatch.GroupType, "Assets", StringComparison.OrdinalIgnoreCase));
+        if (!isAssetLedger)
+            return (false, "Refund settlement ledger must be an active cash or bank asset ledger.", null);
+
         var overpaymentLedgers = await db.CoaLedgers.AsNoTracking()
             .Where(item => item.InstitutionId == scope.InstitutionId && item.Code == "2004" && item.IsActive)
             .ToListAsync(cancellationToken);
@@ -109,24 +133,50 @@ public sealed class OverpaymentRefundWorkflowService(
                 new PostingLineInput(overpaymentLedgers[0].Id, record.AmountMinorUnits, 0, "Overpayment"),
                 new PostingLineInput(selectedCashLedgerId, 0, record.AmountMinorUnits, "Cash")
             ], null, null, TransactionChannelResolver.Refund);
+        await using var dbTransaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var created = await transactions.CreateAsync(scope, branchId, request, cancellationToken);
         if (created.Transaction is null)
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
             return (false, created.Error ?? "Refund transaction could not be created.", null);
+        }
         if (created.Transaction.Status == TransactionStatus.Draft)
         {
             var submitted = await transactions.SubmitAsync(scope, created.Transaction.Id, cancellationToken);
             if (submitted.Transaction is null)
+            {
+                if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
                 return (false, submitted.Error ?? "Refund transaction could not be submitted for checker approval.", created.Transaction.Id);
+            }
         }
         else if (created.Transaction.Status != TransactionStatus.PendingApproval)
         {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
             return (false, "A refund transaction already exists in a non-pending state; inspect its transaction history.", created.Transaction.Id);
         }
 
         record.Status = "RefundPending";
         record.Resolution = "Refund";
         record.ResolutionTransactionId = created.Transaction.Id;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            if (dbTransaction is not null) await dbTransaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return (false, "This overpayment was already updated by another request. Refresh and try again.", null);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return (false, "This overpayment was already updated by another request. Refresh and try again.", null);
+        }
         return (true, "Refund submitted for independent checker approval.", created.Transaction.Id);
     }
 
@@ -189,20 +239,59 @@ public sealed class OverpaymentRefundWorkflowService(
             SavingsAccountId: savings.Id,
             Channel: TransactionChannelResolver.InternalTransfer);
 
+        await using var dbTransaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var created = await transactions.CreateAsync(scope, branchId, request, cancellationToken);
         if (created.Transaction is null)
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
             return (false, created.Error ?? "Credit-to-savings transaction could not be created.", null);
+        }
         if (created.Transaction.Status == TransactionStatus.Draft)
         {
             var submitted = await transactions.SubmitAsync(scope, created.Transaction.Id, cancellationToken);
             if (submitted.Transaction is null)
+            {
+                if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
                 return (false, submitted.Error ?? "Credit-to-savings transaction could not be submitted.", created.Transaction.Id);
+            }
+        }
+        else if (created.Transaction.Status != TransactionStatus.PendingApproval)
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            return (false, "A credit-to-savings transaction already exists in a non-pending state; inspect its transaction history.", created.Transaction.Id);
         }
 
         record.Status = "CreditPending";
         record.Resolution = "CreditToSavings";
         record.ResolutionTransactionId = created.Transaction.Id;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            if (dbTransaction is not null) await dbTransaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return (false, "This overpayment was already updated by another request. Refresh and try again.", null);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            if (dbTransaction is not null) await dbTransaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            return (false, "This overpayment was already updated by another request. Refresh and try again.", null);
+        }
         return (true, "Credit-to-savings submitted for independent checker approval.", created.Transaction.Id);
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException exception)
+    {
+        for (var current = exception as Exception; current is not null; current = current.InnerException)
+        {
+            if (current is Npgsql.PostgresException { SqlState: "23505" }) return true;
+        }
+        return false;
     }
 }

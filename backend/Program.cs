@@ -63,21 +63,10 @@ if (!builder.Environment.IsDevelopment() &&
 var skipSignInOtp = builder.Environment.IsDevelopment() &&
     builder.Configuration.GetValue("Authentication:SkipSignInOtp", false);
 
-var keyRingPath = builder.Configuration["DataProtection:KeyRingPath"];
-if (!string.IsNullOrWhiteSpace(keyRingPath))
-{
-    if (!OperatingSystem.IsWindows())
-    {
-        throw new InvalidOperationException(
-            "DataProtection:KeyRingPath is configured for the Windows local environment only.");
-    }
-
-    Directory.CreateDirectory(keyRingPath);
-    builder.Services.AddDataProtection()
-        .SetApplicationName("AIMSCAMS Enterprise")
-        .PersistKeysToFileSystem(new DirectoryInfo(keyRingPath))
-        .ProtectKeysWithDpapi();
-}
+Aimscams.Enterprise.Api.Security.DataProtectionConfiguration.Configure(
+    builder.Services,
+    builder.Configuration,
+    builder.Environment);
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -185,6 +174,7 @@ builder.Services.AddScoped<UserInvitationService>();
 builder.Services.AddScoped<EmailChallengeIssuer>();
 builder.Services.AddScoped<NumberSequenceService>();
 builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<ClientPrivacyService>();
 builder.Services.AddScoped<MemberGroupService>();
 builder.Services.AddScoped<GroupLoanService>();
 builder.Services.AddScoped<ShareAccountService>();
@@ -308,7 +298,14 @@ builder.Services.AddScoped<DashboardMembers>();
 builder.Services.AddScoped<DashboardReports>();
 builder.Services.AddScoped<TransactionPostingService>();
 builder.Services.AddScoped<TransactionChannelResolver>();
-builder.Services.AddHttpClient("MobileMoney");
+builder.Services.AddHttpClient("MobileMoney", client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+{
+    AllowAutoRedirect = false,
+    ConnectTimeout = TimeSpan.FromSeconds(10),
+});
 builder.Services.AddScoped<TermDepositService>();
 builder.Services.AddScoped<OutboxService>();
 builder.Services.AddHostedService<OutboxDispatcherHostedService>();
@@ -779,9 +776,16 @@ app.MapPost("/api/consent/grant", async (HttpContext context, ConsentGrantReques
         return Results.Forbid();
     var user = await users.FindByIdAsync(userId.ToString());
     if (user is null) return Results.Forbid();
-    var record = await consents.GrantAsync(userId, user.InstitutionId, request.ConsentType, request.Version ?? "1.0",
-        context.Connection.RemoteIpAddress?.ToString(), context.Request.Headers.UserAgent.ToString(), cancellationToken);
-    return Results.Ok(record);
+    try
+    {
+        var record = await consents.GrantAsync(userId, user.InstitutionId, request.ConsentType, request.Version ?? "1.0",
+            context.Connection.RemoteIpAddress?.ToString(), context.Request.Headers.UserAgent.ToString(), cancellationToken);
+        return Results.Ok(record);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
 }).RequireAuthorization().AddEndpointFilter<DataAnnotationsEndpointFilter>();
 
 app.MapPost("/api/consent/revoke", async (HttpContext context, ConsentRevokeRequest request, ConsentService consents, UserManager<StaffUser> users, CancellationToken cancellationToken) =>
@@ -826,9 +830,19 @@ app.MapGet("/api/auth/me", async (HttpContext context, RoleGrantReader grants, E
                        branch.InstitutionId == staff.InstitutionId && branch.IsActive
                  orderby branch.Name
                  select branch.Name).ToListAsync(cancellationToken);
+    var org = staff is null
+        ? null
+        : await db.OrganisationSettings.AsNoTracking()
+            .Where(item => item.InstitutionId == staff.InstitutionId)
+            .Select(item => new { item.Name, item.LicenceNumber, item.RegistrationNumber })
+            .FirstOrDefaultAsync(cancellationToken);
     return Results.Ok(new
     {
         userId = userIdText,
+        institutionId = staff?.InstitutionId,
+        organisationName = org?.Name,
+        licenceNumber = org?.LicenceNumber,
+        registrationNumber = org?.RegistrationNumber,
         authenticated = identity?.IsAuthenticated ?? false,
         name = identity?.FindFirst(ClaimTypes.Name)?.Value,
         fullName = staff?.FullName,
@@ -923,90 +937,27 @@ app.MapGet("/api/clients/{id:guid}", async (HttpContext context, Guid id, Client
 }).RequireAuthorization();
 
 // Data export endpoint (GDPR/PDPA right to data portability)
-app.MapGet("/api/clients/{id:guid}/export", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients/{id:guid}/export", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientPrivacyService privacy, CancellationToken cancellationToken) =>
 {
-    var identity = context.User.Identity as ClaimsIdentity;
-    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
-    {
-        return Results.Forbid();
-    }
-
-    var user = await users.FindByIdAsync(userId.ToString());
-    if (user is null) return Results.Forbid();
-
-    var scope = await branchScopes.GetAsync(user, "clients.view", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "clients.view", cancellationToken);
     if (scope is null) return Results.Forbid();
 
-    var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
-    if (client is null) return Results.NotFound();
-
-    // Gather all client data for export
-    var savingsAccounts = await db.SavingsAccounts.AsNoTracking()
-        .Where(a => a.ClientId == id && a.InstitutionId == user.InstitutionId)
-        .Select(a => new { a.Id, a.AccountNumber, a.ProductId, a.BalanceMinorUnits, a.Status, a.CreatedAt })
-        .ToListAsync(cancellationToken);
-
-    var loanAccounts = await db.LoanAccounts.AsNoTracking()
-        .Where(a => a.ClientId == id && a.InstitutionId == user.InstitutionId)
-        .Select(a => new { a.Id, a.AccountNumber, a.ProductName, a.Status, a.LoanAmount, a.DisbursedPrincipalMinorUnits, a.RepaidPrincipalMinorUnits, a.CreatedAt })
-        .ToListAsync(cancellationToken);
-
-    var transactions = await db.FinancialTransactions.AsNoTracking()
-        .Where(t => t.InstitutionId == user.InstitutionId &&
-            (t.SavingsAccountId != null && savingsAccounts.Select(s => s.Id).Contains(t.SavingsAccountId.Value) ||
-             t.LoanAccountId != null && loanAccounts.Select(l => l.Id).Contains(t.LoanAccountId.Value)))
-        .Select(t => new { t.Id, t.Number, t.Type, t.AmountMinorUnits, t.Status, t.ValueDate, t.CreatedAt })
-        .ToListAsync(cancellationToken);
-
-    var export = new
-    {
-        exportedAt = DateTimeOffset.UtcNow,
-        client = client,
-        savingsAccounts = savingsAccounts,
-        loanAccounts = loanAccounts,
-        transactions = transactions
-    };
-
-    return Results.Ok(export);
+    var export = await privacy.ExportClientDataAsync(scope, id, cancellationToken);
+    return export is null ? Results.NotFound() : Results.Ok(export);
 }).RequireAuthorization();
 
 // Data deletion request endpoint (GDPR/PDPA right to erasure)
-app.MapPost("/api/clients/{id:guid}/request-deletion", async (HttpContext context, Guid id, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
+app.MapPost("/api/clients/{id:guid}/request-deletion", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientPrivacyService privacy, CancellationToken cancellationToken) =>
 {
-    var identity = context.User.Identity as ClaimsIdentity;
-    if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
-    {
-        return Results.Forbid();
-    }
-
-    var user = await users.FindByIdAsync(userId.ToString());
-    if (user is null) return Results.Forbid();
-
-    var scope = await branchScopes.GetAsync(user, "clients.edit", cancellationToken);
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "clients.delete", cancellationToken)
+        ?? await ResolveBranchScopeAsync(context, users, grants, "settings.organisation.edit", cancellationToken);
     if (scope is null) return Results.Forbid();
 
-    var client = await clients.GetByIdAsync(user.InstitutionId, id, scope, cancellationToken);
-    if (client is null) return Results.NotFound();
-
-    // Anonymize PII while retaining financial records for regulatory compliance
-    var now = DateTimeOffset.UtcNow;
-    client.FullName = "[REDACTED]";
-    client.Phone = null;
-    client.Email = null;
-    client.NationalId = null;
-    client.ProfileJson = null;
-    client.Status = "DELETED";
-    client.ExitedAt = now;
-    client.ExitReason = "Data deletion request (GDPR/PDPA right to erasure)";
-    client.UpdatedAt = now;
-
-    db.AuditEvents.Add(AuditEvent.Record(
-        user.InstitutionId, userId, "client-data-deletion-requested", "success", "client-service", now,
-        "Client", client.Id.ToString(), "PII anonymized, financial records retained per regulatory requirements."));
-
-    await db.SaveChangesAsync(cancellationToken);
-    return Results.Ok(new { deleted = true, id = client.Id, message = "Client data has been anonymized. Financial records retained per regulatory requirements." });
-}).RequireAuthorization();
+    var result = await privacy.RequestClientDeletionAsync(scope, id, cancellationToken);
+    return result.Success
+        ? Results.Ok(new { deleted = true, id, message = result.Message })
+        : Results.Json(new { message = result.Message }, statusCode: result.StatusCode);
+}).RequireAuthorization().RequireRateLimiting("financial");
 
 app.MapGet("/api/members/{id:guid}/balance", async (HttpContext context, Guid id, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, EnterpriseDbContext db, CancellationToken cancellationToken) =>
 {
@@ -2449,17 +2400,28 @@ app.MapPut("/api/accounting/interest-accrual/settings", async (HttpContext conte
     return view is null ? Results.BadRequest(new { error }) : Results.Ok(view);
 }).RequireAuthorization();
 
-app.MapPost("/api/loans/restructuring", async (HttpContext context, Guid loanAccountId, int newTenure, string tenureUnit, decimal? newInterestRate, string reason, RestructuringService service, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/loans/restructuring", async (HttpContext context, [FromBody] CreateRestructuringRequest input, RestructuringService service, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.edit", cancellationToken);
     if (scope is null) return Results.Forbid();
     var loan = await db.LoanAccounts.AsNoTracking()
-        .SingleOrDefaultAsync(l => l.Id == loanAccountId && l.InstitutionId == scope.InstitutionId, cancellationToken);
+        .SingleOrDefaultAsync(l => l.Id == input.LoanAccountId && l.InstitutionId == scope.InstitutionId, cancellationToken);
     if (loan is null) return Results.NotFound();
     if (!scope.InstitutionWide && !scope.Allows(loan.BranchId)) return Results.Forbid();
-    var app = await service.CreateAsync(scope.InstitutionId, loanAccountId, newTenure, tenureUnit, newInterestRate, reason, scope.UserId, cancellationToken);
-    return Results.Ok(app);
-}).RequireAuthorization();
+    try
+    {
+        var app = await service.CreateAsync(scope.InstitutionId, input.LoanAccountId, input.NewTenure, input.TenureUnit, input.NewInterestRate, input.Reason, scope.UserId, cancellationToken);
+        return Results.Ok(app);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { message = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { message = ex.Message });
+    }
+}).RequireAuthorization().RequireRateLimiting("financial");
 
 app.MapGet("/api/loans/restructuring/pending", async (HttpContext context, RestructuringService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
@@ -2485,9 +2447,9 @@ app.MapGet("/api/loans/restructuring/history", async (HttpContext context, Restr
 
 app.MapGet("/api/transactions/overpayments/pending", async (HttpContext context, OverpaymentService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
-    var user = await ResolveAuthorizedUserAsync(context, users, grants, "transactions.view", cancellationToken);
-    if (user is null) return Results.Forbid();
-    return Results.Ok(await service.GetPendingAsync(user.InstitutionId, cancellationToken));
+    var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.view", cancellationToken);
+    if (scope is null) return Results.Forbid();
+    return Results.Ok(await service.GetPendingAsync(scope, cancellationToken));
 }).RequireAuthorization();
 
 app.MapPost("/api/transactions/overpayments/{id:guid}/resolve", async (HttpContext context, Guid id, [FromBody] OverpaymentResolutionRequest request, OverpaymentRefundWorkflowService workflow, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
@@ -5515,63 +5477,31 @@ app.MapPost("/api/transactions/{id:guid}/submit", async (HttpContext context, Gu
         : Results.Ok(TransactionView.From(result.Transaction));
 }).RequireAuthorization().RequireRateLimiting("financial").AddEndpointFilter<DataAnnotationsEndpointFilter>();
 
-app.MapPost("/api/transactions/{id:guid}/approve", async (HttpContext context, Guid id, ApproveTransactionRequest input, TransactionPostingService posting, TellerCashCloseService tellerCloses, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/transactions/{id:guid}/approve", async (HttpContext context, Guid id, ApproveTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Approve, cancellationToken);
     if (scope is null) return Results.Forbid();
-    var closeError = await tellerCloses.ValidateForApprovalAsync(scope.InstitutionId, id, cancellationToken);
-    if (closeError is not null) return Results.Conflict(new { message = closeError });
     var result = await posting.ApproveAsync(scope, id, input.Reason, cancellationToken);
-    if (result.Transaction is not null)
-    {
-        var close = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item => item.InstitutionId == scope.InstitutionId && item.TransactionId == id, cancellationToken);
-        if (close is not null)
-        {
-            close.Status = "Posted";
-            close.UpdatedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-    }
     return result.Transaction is null
         ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
         : Results.Ok(TransactionView.From(result.Transaction));
 }).RequireAuthorization().RequireRateLimiting("financial").AddEndpointFilter<DataAnnotationsEndpointFilter>();
 
-app.MapPost("/api/transactions/{id:guid}/reject", async (HttpContext context, Guid id, ApproveTransactionRequest input, TransactionPostingService posting, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/transactions/{id:guid}/reject", async (HttpContext context, Guid id, ApproveTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Approve, cancellationToken);
     if (scope is null) return Results.Forbid();
     var result = await posting.RejectAsync(scope, id, input.Reason, cancellationToken);
-    if (result.Transaction is not null)
-    {
-        var close = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item => item.InstitutionId == scope.InstitutionId && item.TransactionId == id, cancellationToken);
-        if (close is not null)
-        {
-            close.Status = "Rejected";
-            close.UpdatedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-    }
     return result.Transaction is null
         ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
         : Results.Ok(TransactionView.From(result.Transaction));
 }).RequireAuthorization().RequireRateLimiting("financial").AddEndpointFilter<DataAnnotationsEndpointFilter>();
 
-app.MapPost("/api/transactions/{id:guid}/reverse", async (HttpContext context, Guid id, ReverseTransactionRequest input, TransactionPostingService posting, EnterpriseDbContext db, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapPost("/api/transactions/{id:guid}/reverse", async (HttpContext context, Guid id, ReverseTransactionRequest input, TransactionPostingService posting, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, TransactionPermissions.Reverse, cancellationToken);
     if (scope is null) return Results.Forbid();
     var result = await posting.ReverseAsync(scope, id, input.Reason, input.IdempotencyKey, cancellationToken);
-    if (result.Transaction is not null)
-    {
-        var close = await db.TellerCashCloseRecords.SingleOrDefaultAsync(item => item.InstitutionId == scope.InstitutionId && item.TransactionId == id, cancellationToken);
-        if (close is not null)
-        {
-            close.Status = "Reversed";
-            close.UpdatedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-    }
     return result.Transaction is null
         ? Results.Json(new { message = result.Error }, statusCode: result.StatusCode)
         : Results.Ok(TransactionView.From(result.Transaction));
@@ -6347,7 +6277,8 @@ app.MapGet("/api/mobile-money/transactions", async (HttpContext context, int? li
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "transactions.view", cancellationToken);
     if (scope is null) return Results.Forbid();
-    return Results.Ok(await service.ListAsync(scope, limit ?? 50, cancellationToken));
+    var items = await service.ListAsync(scope, limit ?? 50, cancellationToken);
+    return Results.Ok(items.Select(MobileMoneyTransactionSummaryView.From).ToList());
 }).RequireAuthorization();
 
 app.MapPost("/api/mobile-money/disbursements", async (HttpContext context, [FromBody] InitiateMobileMoneyDisbursementRequest input, [FromServices] MobileMoneyOrchestrationService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>

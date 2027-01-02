@@ -32,6 +32,7 @@ import {
 } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
+import { csvCell } from '../ui/download';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
 import { PageTabs } from '../ui/PageTabs';
@@ -97,12 +98,6 @@ function txStatusPillClass(status: string): string {
   if (normalized === 'REJECTED') return 'is-rejected';
   if (normalized === 'REVERSED') return 'is-closed';
   return 'is-neutral';
-}
-
-function escapeCsvCell(value: string): string {
-  const needsQuote = /[",\n\r]/.test(value);
-  const safe = value.replace(/"/g, '""');
-  return needsQuote ? `"${safe}"` : safe;
 }
 
 const categoryIcons: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -268,7 +263,7 @@ export default function TellerPage() {
   function exportHistoryCsv() {
     const header = ['Transaction number', 'Value date', 'Type', 'Amount (TZS)', 'Status', 'Reference', 'Source reference', 'Narration'];
     const lines = [
-      header.map(escapeCsvCell).join(','),
+      header.map(csvCell).join(','),
       ...filteredHistory.map((row) => [
         row.number,
         row.valueDate || '',
@@ -278,7 +273,7 @@ export default function TellerPage() {
         row.reference || '',
         row.sourceReference || '',
         row.narration || '',
-      ].map(escapeCsvCell).join(',')),
+      ].map(csvCell).join(',')),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -555,6 +550,7 @@ export default function TellerPage() {
             </ColumnVisibilityMenu>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
+                <caption className="visually-hidden">Teller transactions</caption>
                 <thead>
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>
@@ -647,6 +643,7 @@ export default function TellerPage() {
             </ColumnVisibilityMenu>
             <div className="loan-applications-table-wrap">
               <table className="loan-applications-table">
+                <caption className="visually-hidden">Teller transactions</caption>
                 <thead>
                   <tr>
                     <th scope="col" className="ui-serial-number">S/N</th>

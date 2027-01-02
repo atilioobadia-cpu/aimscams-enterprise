@@ -58,7 +58,15 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const navigate = useCallback((to: string, options?: NavigateOptions) => {
-    const url = new URL(to, window.location.href);
+    let url: URL;
+    try {
+      url = new URL(to, window.location.href);
+    } catch {
+      return;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return;
+    }
     if (url.origin !== window.location.origin) {
       window.location.assign(url.href);
       return;
