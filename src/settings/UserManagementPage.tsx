@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Camera, ChevronDown, Pencil, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
+import { ArrowLeft, Camera, ChevronDown, Mail, Pencil, Plus, Save, X, Search, RotateCcw, TableColumnsSplit, Users } from 'lucide-react';
 import { apiGet, apiGetCached, isApiError } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { PopupSelect } from '../ui/PopupSelect';
@@ -125,6 +125,7 @@ export default function UserManagementPage() {
   const [ledgers, setLedgers] = useState<LedgerOption[]>([]);
 
   const [saving, setSaving] = useState(false);
+  const [sendingInviteUserId, setSendingInviteUserId] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const lookupsLoadedRef = useRef(false);
 
@@ -332,6 +333,8 @@ export default function UserManagementPage() {
   }
 
   async function resendInvitation(user: UserView) {
+    if (sendingInviteUserId === user.id) return;
+    setSendingInviteUserId(user.id);
     try {
       const response = await fetch(`/api/settings/users/${user.id}/resend-invitation`, {
         method: 'POST',
@@ -345,15 +348,17 @@ export default function UserManagementPage() {
           : typeof body?.error === 'string'
             ? body.error
             : response.status === 403
-              ? 'You do not have permission to resend invitations.'
+              ? 'You do not have permission to send invitations.'
               : response.status === 503
                 ? 'Invitation email is unavailable. Check the mail delivery settings and try again.'
-                : 'Could not resend the invitation.';
+                : 'Could not send the invitation.';
         throw new Error(message);
       }
-      show('Invitation email accepted by the mail server. Mailbox delivery is not confirmed.', 'success');
+      show(`Invitation email sent to ${user.email}.`, 'success');
     } catch (err) {
-      show(err instanceof Error ? err.message : 'Could not resend the invitation.', 'error');
+      show(err instanceof Error ? err.message : 'Could not send the invitation.', 'error');
+    } finally {
+      setSendingInviteUserId((current) => (current === user.id ? null : current));
     }
   }
 
@@ -638,9 +643,13 @@ export default function UserManagementPage() {
                             ariaLabel: `Edit user ${u.email}`,
                             label: 'Edit',
                             onSelect: () => { void openEdit(u.id); },
-                          }, ...(!u.emailConfirmed ? [{
-                            ariaLabel: `Resend invitation to ${u.email}`,
-                            label: 'Resend invitation',
+                          }, ...(u.isActive ? [{
+                            ariaLabel: `${u.emailConfirmed ? 'Send' : 'Resend'} invitation to ${u.email}`,
+                            label: sendingInviteUserId === u.id
+                              ? 'Sending invitation…'
+                              : u.emailConfirmed
+                                ? 'Send invitation'
+                                : 'Resend invitation',
                             onSelect: () => { void resendInvitation(u); },
                           }] : [])]}
                         />
@@ -691,18 +700,35 @@ export default function UserManagementPage() {
           ],
         }] : []}
         actions={viewingUser ? (
-          <ActionButton
-            type="button"
-            icon={<Pencil />}
-            className="button-primary"
-            onClick={() => {
-              const id = viewingUser.id;
-              setViewingUser(null);
-              void openEdit(id);
-            }}
-          >
-            Edit user
-          </ActionButton>
+          <>
+            {viewingUser.isActive && (
+              <ActionButton
+                type="button"
+                icon={<Mail />}
+                className="button-secondary"
+                disabled={sendingInviteUserId === viewingUser.id}
+                onClick={() => { void resendInvitation(viewingUser); }}
+              >
+                {sendingInviteUserId === viewingUser.id
+                  ? 'Sending…'
+                  : viewingUser.emailConfirmed
+                    ? 'Send invitation'
+                    : 'Resend invitation'}
+              </ActionButton>
+            )}
+            <ActionButton
+              type="button"
+              icon={<Pencil />}
+              className="button-primary"
+              onClick={() => {
+                const id = viewingUser.id;
+                setViewingUser(null);
+                void openEdit(id);
+              }}
+            >
+              Edit user
+            </ActionButton>
+          </>
         ) : undefined}
       />
     </>

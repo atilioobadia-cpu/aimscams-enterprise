@@ -169,7 +169,8 @@ public sealed class UserInvitationService(
             cancellationToken);
         if (user is null) throw new KeyNotFoundException("User not found.");
         if (user.IsDisabled) throw new InvalidOperationException("Invitation cannot be sent to an inactive user.");
-        if (user.EmailConfirmed) throw new InvalidOperationException("This user has already accepted their invitation.");
+        // Active confirmed users are also allowed to receive a fresh setup invitation link
+        // (for example, SSO-provisioned staff setting a local password or admin-initiated re-invitation).
 
         var now = clock.GetUtcNow();
         var pendingInvitations = await db.UserInvitations
