@@ -63,21 +63,10 @@ if (!builder.Environment.IsDevelopment() &&
 var skipSignInOtp = builder.Environment.IsDevelopment() &&
     builder.Configuration.GetValue("Authentication:SkipSignInOtp", false);
 
-var keyRingPath = builder.Configuration["DataProtection:KeyRingPath"];
-if (!string.IsNullOrWhiteSpace(keyRingPath))
-{
-    if (!OperatingSystem.IsWindows())
-    {
-        throw new InvalidOperationException(
-            "DataProtection:KeyRingPath is configured for the Windows local environment only.");
-    }
-
-    Directory.CreateDirectory(keyRingPath);
-    builder.Services.AddDataProtection()
-        .SetApplicationName("AIMSCAMS Enterprise")
-        .PersistKeysToFileSystem(new DirectoryInfo(keyRingPath))
-        .ProtectKeysWithDpapi();
-}
+Aimscams.Enterprise.Api.Security.DataProtectionConfiguration.Configure(
+    builder.Services,
+    builder.Configuration,
+    builder.Environment);
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>

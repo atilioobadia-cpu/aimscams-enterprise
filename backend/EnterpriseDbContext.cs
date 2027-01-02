@@ -123,15 +123,6 @@ public sealed class EnterpriseDbContext(DbContextOptions<EnterpriseDbContext> op
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<StaffUser>(entity =>
-        {
-            entity.ToTable(table =>
-            {
-                table.HasCheckConstraint("CK_StaffUser_Institution",
-                    "\"InstitutionId\" <> '00000000-0000-0000-0000-000000000000'");
-            });
-        });
-
         builder.Entity<RoleAccessGrant>(entity =>
         {
             entity.HasKey(grant => grant.Id);

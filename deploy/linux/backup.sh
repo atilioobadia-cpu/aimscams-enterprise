@@ -63,7 +63,7 @@ if PGPASSFILE="$pgpass" pg_dump \
     # Passphrase is read from Backup__EncryptionPassphrase in the env file.
     # If not set, the backup remains unencrypted (backward compatible).
     encryption_passphrase=$(aimscams_read_env_value "$ENV_FILE" Backup__EncryptionPassphrase 2>/dev/null || true)
-    if [ -n "$encryption_passphrase" ]; then
+    if [ -n "$encryption_passphrase" ] && ! printf '%s' "$encryption_passphrase" | grep -q 'REPLACE_WITH_'; then
         encrypted_target="${target}.gpg"
         if printf '%s' "$encryption_passphrase" | gpg --batch --yes --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 --output "$encrypted_target" "$target"; then
@@ -81,6 +81,12 @@ if PGPASSFILE="$pgpass" pg_dump \
             rm -f "$encrypted_target"
             fail "backup encryption failed"
         fi
+    elif [ "${AIMSCAMS_REQUIRE_ENCRYPTED_BACKUP:-0}" = "1" ]; then
+        rm -f "$target"
+        fail "Backup__EncryptionPassphrase is required when AIMSCAMS_REQUIRE_ENCRYPTED_BACKUP=1"
+    else
+        printf 'backup: WARNING - Backup__EncryptionPassphrase is empty; backup archive %s is UNENCRYPTED!\n' "$target" >&2
+        log_status "[WARN] backup archive is unencrypted (Backup__EncryptionPassphrase is empty): $(basename "$target")"
     fi
 
     find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump' -mtime "+$RETENTION_DAYS" -delete
