@@ -158,6 +158,10 @@ export function setFinancialYearLock(id: string, locked: boolean): Promise<Finan
   return apiSend<FinancialYear>('POST', `/api/accounting/financial-years/${encodeURIComponent(id)}/lock`, { locked });
 }
 
+export function activateFinancialYear(id: string): Promise<FinancialYear> {
+  return apiSend<FinancialYear>('POST', `/api/accounting/financial-years/${encodeURIComponent(id)}/activate`, {});
+}
+
 export function previewCloseFinancialYear(id: string, signal?: AbortSignal): Promise<FinancialYearClosePreview> {
   return apiGet<FinancialYearClosePreview>(`/api/accounting/financial-years/${encodeURIComponent(id)}/close-preview`, signal);
 }

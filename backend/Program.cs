@@ -2181,6 +2181,25 @@ app.MapPost("/api/accounting/financial-years/{id:guid}/lock", async (HttpContext
     }
 }).RequireAuthorization();
 
+app.MapPost("/api/accounting/financial-years/{id:guid}/activate", async (HttpContext context, Guid id, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
+{
+    var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.edit", cancellationToken);
+    if (user is null) return Results.Forbid();
+    try
+    {
+        var updated = await service.ActivateAsync(user.InstitutionId, id, user.Id, cancellationToken);
+        return updated is null ? Results.NotFound() : Results.Ok(updated);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
 app.MapGet("/api/accounting/financial-years/{id:guid}/close-preview", async (HttpContext context, Guid id, FinancialYearService service, UserManager<StaffUser> users, RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "settings.accounting.view", cancellationToken);

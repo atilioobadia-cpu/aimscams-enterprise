@@ -27,6 +27,7 @@ import {
   createTaxRate,
   createFinancialYear,
   setFinancialYearLock,
+  activateFinancialYear,
   previewCloseFinancialYear,
   closeFinancialYear,
   reopenFinancialYear,
@@ -205,6 +206,19 @@ export default function AccountingSettingsPage() {
       if (!controller.signal.aborted) setClosePreviewLoading(false);
     }
   }, []);
+
+  async function handleActivateFinancialYear(year: FinancialYear) {
+    setBusyYearId(year.id);
+    try {
+      await activateFinancialYear(year.id);
+      show(`Financial year ${year.label} is now active.`, 'success');
+      await load();
+    } catch (failure) {
+      show(isApiError(failure) ? failure.message : 'Could not activate the financial year.', 'error');
+    } finally {
+      setBusyYearId(null);
+    }
+  }
 
   async function toggleFinancialYearLock(year: FinancialYear) {
     const nextLocked = !year.accountLocked;
@@ -415,6 +429,7 @@ export default function AccountingSettingsPage() {
             years={financialYears}
             canEdit={canEditAccounting}
             busyId={busyYearId}
+            onActivate={(year) => void handleActivateFinancialYear(year)}
             onToggleLock={(year) => void toggleFinancialYearLock(year)}
             onOpenClose={openCloseYearDialog}
             onOpenReopen={openReopenYearDialog}
@@ -923,6 +938,7 @@ function FinancialYearTab({
   years,
   canEdit,
   busyId,
+  onActivate,
   onToggleLock,
   onOpenClose,
   onOpenReopen,
@@ -930,6 +946,7 @@ function FinancialYearTab({
   years: FinancialYear[];
   canEdit: boolean;
   busyId: string | null;
+  onActivate: (year: FinancialYear) => void;
   onToggleLock: (year: FinancialYear) => void;
   onOpenClose: (year: FinancialYear) => void;
   onOpenReopen: (year: FinancialYear) => void;
@@ -971,6 +988,11 @@ function FinancialYearTab({
                     onSelect: () => onOpenReopen(year),
                   }]
                 : [
+                    ...(!year.isActive ? [{
+                      ariaLabel: `Activate financial year ${year.label}`,
+                      label: 'Activate year',
+                      onSelect: () => onActivate(year),
+                    }] : []),
                     {
                       ariaLabel: `${year.accountLocked ? 'Unlock' : 'Lock'} financial year ${year.label}`,
                       label: year.accountLocked ? 'Unlock period' : 'Lock period',
