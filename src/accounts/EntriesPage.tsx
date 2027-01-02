@@ -22,6 +22,8 @@ import { downloadPdf } from '../ui/downloadPdf';
 import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMinorUnits } from './TransactionActionDialog';
 import TransactionDialog from './TransactionDialog';
@@ -89,6 +91,7 @@ export default function EntriesPage() {
   const [forbidden, setForbidden] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [showJournalDialog, setShowJournalDialog] = useState(false);
+  const [viewingEntry, setViewingEntry] = useState<JournalLineView | null>(null);
   const { can } = useAuth();
   const canCreateJournal = can('transactions.create');
 
@@ -355,7 +358,13 @@ export default function EntriesPage() {
                 const previous = index > 0 ? visibleRows[index - 1] : null;
                 const isContinuation = Boolean(previous?.entryNumber && previous.entryNumber === row.entryNumber);
                 return (
-                  <tr key={row.id} className={isContinuation ? 'entry-group-cont' : index > 0 ? 'entry-group-start' : undefined}>
+                  <tr
+                    key={row.id}
+                    {...clickableRowProps(
+                      () => setViewingEntry(row),
+                      isContinuation ? 'entry-group-cont' : index > 0 ? 'entry-group-start' : undefined,
+                    )}
+                  >
                     <td className="ui-serial-number">{isContinuation ? '' : (page - 1) * pageSize + index + 1}</td>
                     {visibleColumnList.map((column) => (
                       <td
@@ -373,6 +382,61 @@ export default function EntriesPage() {
           {pagination}
         </div>
       </section>
+
+      <RecordDetailModal
+        open={viewingEntry !== null}
+        title={viewingEntry ? `Journal entry ${viewingEntry.entryNumber || viewingEntry.transactionNumber || ''}` : 'Journal entry details'}
+        onClose={() => setViewingEntry(null)}
+        sections={viewingEntry ? [{
+          title: 'Entry header',
+          fields: [
+            { label: 'Entry number', value: viewingEntry.entryNumber || '—' },
+            { label: 'Transaction number', value: viewingEntry.transactionNumber || '—' },
+            { label: 'Posting date', value: viewingEntry.postingDate || '—' },
+            { label: 'Entry type', value: viewingEntry.transactionType ? entryTypeLabel(String(viewingEntry.transactionType)) : '—' },
+            { label: 'Status', value: <span className="loan-status-pill is-active">Posted</span> },
+            { label: 'Narration', value: viewingEntry.transactionNarration || viewingEntry.memo || '—', wide: true },
+          ],
+        }] : []}
+        extraContent={viewingEntry ? (() => {
+          const entryLines = viewingEntry.entryNumber
+            ? rows.filter((r) => r.entryNumber === viewingEntry.entryNumber)
+            : [viewingEntry];
+          const totalDebit = entryLines.reduce((sum, l) => sum + Number(l.debitMinorUnits ?? 0), 0);
+          const totalCredit = entryLines.reduce((sum, l) => sum + Number(l.creditMinorUnits ?? 0), 0);
+          return (
+            <div className="record-detail-subtable-wrap">
+              <table className="record-detail-subtable">
+                <thead>
+                  <tr>
+                    <th>Ledger Code</th>
+                    <th>Ledger Name</th>
+                    <th>Memo</th>
+                    <th className="is-num">Debit (TZS)</th>
+                    <th className="is-num">Credit (TZS)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entryLines.map((line) => (
+                    <tr key={line.id}>
+                      <td>{line.ledgerCode ? `[${line.ledgerCode}]` : '—'}</td>
+                      <td>{line.ledgerName || '—'}</td>
+                      <td>{line.memo || '—'}</td>
+                      <td className="is-num">{Number(line.debitMinorUnits ?? 0) > 0 ? formatMinorUnits(Number(line.debitMinorUnits)) : '—'}</td>
+                      <td className="is-num">{Number(line.creditMinorUnits ?? 0) > 0 ? formatMinorUnits(Number(line.creditMinorUnits)) : '—'}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td colSpan={3}><strong>Total</strong></td>
+                    <td className="is-num"><strong>{formatMinorUnits(totalDebit)}</strong></td>
+                    <td className="is-num"><strong>{formatMinorUnits(totalCredit)}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          );
+        })() : undefined}
+      />
 
       {showJournalDialog && (
         <TransactionDialog

@@ -3,6 +3,8 @@ import { PageHeader } from '../ui/PageHeader';
 import { csrfHeaders } from '../api/csrf';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
 import './account-forms.css';
@@ -25,6 +27,7 @@ export default function GroupMembershipPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewingMember, setViewingMember] = useState<Member | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const loadGroups = useCallback(async () => {
@@ -138,7 +141,7 @@ export default function GroupMembershipPage() {
               <table>
                 <thead><tr><th>Name</th><th>Reference</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>{members.map(m => (
-                  <tr key={m.id}><td>{m.fullName}</td><td>{m.referenceNo}</td><td>{m.status}</td>
+                  <tr key={m.id} {...clickableRowProps(() => setViewingMember(m))}><td>{m.fullName}</td><td>{m.referenceNo}</td><td>{m.status}</td>
                     <td><button type="button" onClick={() => removeMember(m.id)}>Remove</button></td></tr>
                 ))}</tbody>
               </table>
@@ -146,6 +149,19 @@ export default function GroupMembershipPage() {
           )}
         </div>
       )}
+      <RecordDetailModal
+        open={viewingMember !== null}
+        title={viewingMember ? viewingMember.fullName : 'Group member details'}
+        onClose={() => setViewingMember(null)}
+        sections={viewingMember ? [{
+          title: 'Member summary',
+          fields: [
+            { label: 'Full name', value: viewingMember.fullName },
+            { label: 'Reference number', value: viewingMember.referenceNo },
+            { label: 'Status', value: viewingMember.status },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

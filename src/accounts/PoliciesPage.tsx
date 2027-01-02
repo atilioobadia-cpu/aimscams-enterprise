@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Search, Shield, X } from 'lucide-react';import { apiGet, apiSend, isApiError } from '../api/client';
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Pencil, Plus, RotateCcw, Save, Search, Shield, X } from 'lucide-react';import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import {
   CREDIT_APPROVAL_SECTION,
   CREDIT_BASIC_FIELDS,
@@ -133,11 +133,12 @@ function MembershipPolicyDetail({ policy, onBack, onEdit }: { policy: Membership
   </>;
 }
 
-function useLoad<T>(path: string, reload: number) {
+function useLoad<T>(path: string, reload: number, enabled = true) {
   const [rows, setRows] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!enabled) return;
     void reload;
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -147,7 +148,7 @@ function useLoad<T>(path: string, reload: number) {
       if (!controller.signal.aborted) setError(isApiError(failure) ? failure.message : 'Could not load this policy list.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [path, reload]);
+  }, [path, reload, enabled]);
   return { rows, loading, error, setError };
 }
 
@@ -166,10 +167,10 @@ function usePolicyLookupOptions() {
   useEffect(() => {
     const controller = new AbortController();
     void Promise.allSettled([
-      apiGet<SystemUserView[]>('/api/settings/users', controller.signal),
-      apiGet<string[]>('/api/settings/roles', controller.signal),
-      apiGet<ChargeLookupView[]>('/api/settings/charges', controller.signal),
-      apiGet<LedgerLookupView[]>('/api/accounting/ledgers', controller.signal),
+      apiGetCached<SystemUserView[]>('/api/settings/users', 60_000, controller.signal),
+      apiGetCached<string[]>('/api/settings/roles', 60_000, controller.signal),
+      apiGetCached<ChargeLookupView[]>('/api/settings/charges', 60_000, controller.signal),
+      apiGetCached<LedgerLookupView[]>('/api/accounting/ledgers', 60_000, controller.signal),
     ]).then(([usersResult, rolesResult, chargesResult, ledgersResult]) => {
       if (controller.signal.aborted) return;
       const next: PolicyLookupOptions = {};
@@ -804,6 +805,7 @@ function HolidayDialog({ branches, onClose, onSaved }: { branches: Branch[]; onC
 
 export default function PoliciesPage() {
   const [tab, setTab] = useState<Tab>('membership');
+  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(() => new Set(['membership']));
   const [reload, setReload] = useState(0); const [search, setSearch] = useState(''); const [status, setStatus] = useState('');
   const [importingReferenceDrafts, setImportingReferenceDrafts] = useState(false);
   const [referenceImportMessage, setReferenceImportMessage] = useState('');
@@ -813,13 +815,13 @@ export default function PoliciesPage() {
   const [viewingCredit, setViewingCredit] = useState<CreditPolicy | null>(null);
   const [showHolidayDialog, setShowHolidayDialog] = useState(false); const [branches, setBranches] = useState<Branch[]>([]);
   const [branchError, setBranchError] = useState('');
-  const membership = useLoad<MembershipPolicy>('/api/settings/membership-policies', reload);
-  const credit = useLoad<CreditPolicy>('/api/settings/credit-product-policies', reload);
-  const holidays = useLoad<Holiday>('/api/settings/holidays', reload);
+  const membership = useLoad<MembershipPolicy>('/api/settings/membership-policies', reload, visitedTabs.has('membership'));
+  const credit = useLoad<CreditPolicy>('/api/settings/credit-product-policies', reload, visitedTabs.has('credit'));
+  const holidays = useLoad<Holiday>('/api/settings/holidays', reload, visitedTabs.has('holidays'));
   useEffect(() => {
     if (tab !== 'holidays' || branches.length) return;
     const controller = new AbortController();
-    void apiGet<Branch[]>('/api/settings/branches', controller.signal).then((items) => { if (!controller.signal.aborted) setBranches(items); })
+    void apiGetCached<Branch[]>('/api/settings/branches', 60_000, controller.signal).then((items) => { if (!controller.signal.aborted) setBranches(items); })
       .catch((failure: unknown) => { if (!controller.signal.aborted) setBranchError(isApiError(failure) ? failure.message : 'Could not load branches.'); });
     return () => controller.abort();
   }, [tab, branches.length]);
@@ -881,7 +883,7 @@ export default function PoliciesPage() {
   return <>
     <div className="shell-heading loans-page-heading"><div className="ui-page-title-row"><span className="loans-title-icon" aria-hidden="true"><Shield size={20} /></span><h1>Policies</h1></div><div className="panel-actions">{actions}</div></div>
     <section className="shell-panel clients-panel" aria-label="Policies">
-      <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { setTab(value as Tab); setSearch(''); setStatus(''); setPage(1); }} />
+      <PageTabs idPrefix="policies" ariaLabel="Policy sections" options={TABS} value={tab} onChange={(value) => { const nextTab = value as Tab; setVisitedTabs((prev) => (prev.has(nextTab) ? prev : new Set(prev).add(nextTab))); setTab(nextTab); setSearch(''); setStatus(''); setPage(1); }} />
       {referenceImportMessage && <p className="policy-import-feedback" role="status">{referenceImportMessage}</p>}
       <div className="clients-filters accounts-list-filters accounts-compact-filters">
         <label className="clients-filter-search accounts-search"><span className="accounts-filter-label">Search</span><span className="clients-search-field"><Search size={16} aria-hidden="true" /><input type="search" name={`search-${tab}-policies`} aria-label={`Search ${tab} policies`} placeholder={`Search ${TABS.find((item) => item.value === tab)?.label}`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></span></label>

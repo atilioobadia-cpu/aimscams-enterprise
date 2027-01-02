@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Inbox,
   Mail,
@@ -10,7 +10,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { apiGet, apiRequest } from '../api/client';
+import { apiGet, apiGetCached, apiRequest } from '../api/client';
 import { ActionButton } from '../ui/ActionButton';
 import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
@@ -21,6 +21,8 @@ import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './messages-page.css';
@@ -92,19 +94,35 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<MessageLog | Recipient | null>(null);
+  const recipientsLoadedRef = useRef(false);
+
+  const loadRecipients = useCallback(async (force = false) => {
+    if (!force && recipientsLoadedRef.current) return;
+    try {
+      const recipientRows = await apiGetCached<Recipient[]>('/api/messages/email-recipients', 60_000);
+      setRecipients(Array.isArray(recipientRows) ? recipientRows : []);
+      recipientsLoadedRef.current = true;
+    } catch (error) {
+      if (tab === 'recipients') {
+        setLoadError(error instanceof Error ? error.message : 'Could not load email recipients.');
+      }
+    }
+  }, [tab]);
 
   async function loadData() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [status, logRows, recipientRows] = await Promise.all([
+      const [status, logRows] = await Promise.all([
         apiGet<ServiceStatus>('/api/messages/status'),
         apiGet<MessageLog[]>('/api/messages/logs'),
-        apiGet<Recipient[]>('/api/messages/email-recipients'),
       ]);
       setServiceStatus(status);
       setLogs(Array.isArray(logRows) ? logRows : []);
-      setRecipients(Array.isArray(recipientRows) ? recipientRows : []);
+      if (tab === 'recipients' || recipientsLoadedRef.current) {
+        await loadRecipients(true);
+      }
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Could not load messaging data.');
     } finally {
@@ -119,12 +137,10 @@ export default function MessagesPage() {
     Promise.all([
       apiGet<ServiceStatus>('/api/messages/status'),
       apiGet<MessageLog[]>('/api/messages/logs'),
-      apiGet<Recipient[]>('/api/messages/email-recipients'),
-    ]).then(([status, logRows, recipientRows]) => {
+    ]).then(([status, logRows]) => {
       if (!active) return;
       setServiceStatus(status);
       setLogs(Array.isArray(logRows) ? logRows : []);
-      setRecipients(Array.isArray(recipientRows) ? recipientRows : []);
     }).catch((error) => {
       if (!active) return;
       setLoadError(error instanceof Error ? error.message : 'Could not load messaging data.');
@@ -133,6 +149,12 @@ export default function MessagesPage() {
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (tab === 'recipients' || showSendDialog) {
+      void loadRecipients();
+    }
+  }, [tab, showSendDialog, loadRecipients]);
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -346,7 +368,7 @@ export default function MessagesPage() {
                     </td>
                   </tr>
                 ) : visibleRows.map((row, index) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {columns.map((column) => {
                       if (!visible.has(column)) return null;
@@ -398,6 +420,30 @@ export default function MessagesPage() {
           </div>
         </div>
       </section>
+
+      <RecordDetailModal
+        open={viewing !== null}
+        title={viewing && 'date' in viewing ? 'Message log details' : 'Recipient details'}
+        onClose={() => setViewing(null)}
+        sections={viewing && 'date' in viewing ? [{
+          title: 'Delivery details',
+          fields: [
+            { label: 'Date', value: formatDateTime(viewing.date) },
+            { label: 'Recipient', value: viewing.recipient || '—' },
+            { label: 'Email address', value: viewing.email ? maskEmail(viewing.email) : '—' },
+            { label: 'Sending status', value: <span className={`loan-status-pill ${statusPillClass(viewing.sendingStatus)}`}>{viewing.sendingStatus}</span> },
+            { label: 'Message type', value: viewing.messageType || '—' },
+            { label: 'Template', value: viewing.template || '—', wide: true },
+          ],
+        }] : viewing && 'name' in viewing ? [{
+          title: 'Verified email recipient',
+          fields: [
+            { label: 'Full name', value: viewing.name },
+            { label: 'Email address', value: maskEmail(viewing.email) },
+            { label: 'Email verification', value: <span className="loan-status-pill is-active">Verified</span> },
+          ],
+        }] : []}
+      />
 
       <DialogShell
         title="Send email to a member"

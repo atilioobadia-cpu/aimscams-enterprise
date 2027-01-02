@@ -1072,7 +1072,7 @@ app.MapGet("/api/dashboard/reports", async (HttpContext context, DashboardReport
     return payload is null ? Results.Forbid() : Results.Ok(payload);
 }).RequireAuthorization();
 
-app.MapGet("/api/clients", async (HttpContext context, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, CancellationToken cancellationToken) =>
+app.MapGet("/api/clients", async (HttpContext context, Guid? groupId, ClientService clients, UserManager<StaffUser> users, RoleGrantReader grants, ClientBranchScopeService branchScopes, CancellationToken cancellationToken) =>
 {
     var identity = context.User.Identity as ClaimsIdentity;
     if (identity is null || !Guid.TryParse(identity.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
@@ -1088,7 +1088,7 @@ app.MapGet("/api/clients", async (HttpContext context, ClientService clients, Us
 
     var scope = await branchScopes.GetAsync(user, "clients.view", cancellationToken);
     if (scope is null) return Results.Forbid();
-    var list = await clients.ListAsync(user.InstitutionId, null, null, scope, cancellationToken);
+    var list = await clients.ListAsync(user.InstitutionId, null, null, scope, cancellationToken, groupId);
     return Results.Ok(list);
 }).RequireAuthorization();
 
@@ -3029,11 +3029,11 @@ app.MapPut("/api/settings/users/{id:guid}", async (HttpContext context, Guid id,
         return Results.NotFound(new { error = error.Message });
     }
 }).RequireAuthorization();
-app.MapGet("/api/access/loan-accounts", async (HttpContext context, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/access/loan-accounts", async (HttpContext context, Guid? clientId, [FromServices] LoanAccountService service, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
     if (scope is null) return Results.Forbid();
-    var list = await service.ListAsync(scope.InstitutionId, cancellationToken);
+    var list = await service.ListAsync(scope.InstitutionId, cancellationToken, clientId);
     if (!scope.InstitutionWide) list = list.Where(item => item.BranchId is { } branchId && scope.BranchIds.Contains(branchId)).ToList();
     return Results.Ok(list);
 }).RequireAuthorization();
@@ -4088,7 +4088,7 @@ app.MapGet("/api/access/savings-accounts", async (HttpContext context, Guid? cli
 {
     var user = await ResolveAuthorizedUserAsync(context, users, grants, "savings.view", cancellationToken);
     if (user is null) return Results.Forbid();
-    var list = await service.ListAsync(user.InstitutionId, clientId, cancellationToken);
+    var list = await service.ListViewsAsync(user.InstitutionId, clientId, cancellationToken);
     return Results.Ok(list);
 }).RequireAuthorization();
 
@@ -4188,13 +4188,15 @@ app.MapPost("/api/access/loan-applications", async (HttpContext context, [FromBo
     return Results.Created($"/api/access/loan-applications/{input.Id}", input);
 }).RequireAuthorization();
 
-app.MapGet("/api/access/loan-applications", async (HttpContext context, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
+app.MapGet("/api/access/loan-applications", async (HttpContext context, Guid? clientId, [FromServices] UserManager<StaffUser> users, [FromServices] RoleGrantReader grants, CancellationToken cancellationToken) =>
 {
     var scope = await ResolveBranchScopeAsync(context, users, grants, "loans.view", cancellationToken);
     if (scope is null) return Results.Forbid();
     var db = context.RequestServices.GetRequiredService<EnterpriseDbContext>();
     IQueryable<LoanApplication> applicationsQuery = db.LoanApplications.AsNoTracking()
         .Where(application => application.InstitutionId == scope.InstitutionId);
+    if (clientId is { } scopedClientId && scopedClientId != Guid.Empty)
+        applicationsQuery = applicationsQuery.Where(application => application.ClientId == scopedClientId);
     if (!scope.InstitutionWide)
     {
         var allowedBranches = scope.BranchIds.ToArray();

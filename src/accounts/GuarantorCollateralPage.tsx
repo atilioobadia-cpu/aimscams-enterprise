@@ -3,6 +3,8 @@ import { apiGet, apiSend, isApiError } from '../api/client';
 import { formatMoney } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
 import './account-forms.css';
@@ -23,6 +25,7 @@ export default function GuarantorCollateralPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewing, setViewing] = useState<Guarantor | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -84,12 +87,27 @@ export default function GuarantorCollateralPage() {
             <table>
               <thead><tr><th>Loan</th><th>Guarantor</th><th>Relationship</th><th>Exposure</th></tr></thead>
               <tbody>{guarantors.map(g => (
-                <tr key={g.id}><td>{g.loanAccountId}</td><td>{g.guarantorName}</td><td>{g.relationship}</td><td>{Number.isSafeInteger(g.exposureMinorUnits) ? formatMoney(String(g.exposureMinorUnits), { currency: 'TZS', scale: 2 }) : '—'}</td></tr>
+                <tr key={g.id} {...clickableRowProps(() => setViewing(g))}><td>{g.loanAccountId}</td><td>{g.guarantorName}</td><td>{g.relationship}</td><td>{Number.isSafeInteger(g.exposureMinorUnits) ? formatMoney(String(g.exposureMinorUnits), { currency: 'TZS', scale: 2 }) : '—'}</td></tr>
               ))}</tbody>
             </table>
           </section>
         )}
       </div>
+      <RecordDetailModal
+        open={viewing !== null}
+        title={viewing ? `Guarantor: ${viewing.guarantorName}` : 'Guarantor details'}
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Guarantor details',
+          fields: [
+            { label: 'Guarantor name', value: viewing.guarantorName },
+            { label: 'Guarantor client ID', value: viewing.guarantorClientId },
+            { label: 'Loan account ID', value: viewing.loanAccountId },
+            { label: 'Relationship', value: viewing.relationship || '—' },
+            { label: 'Exposure', value: Number.isSafeInteger(viewing.exposureMinorUnits) ? formatMoney(String(viewing.exposureMinorUnits), { currency: 'TZS', scale: 2 }) : '—' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

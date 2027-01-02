@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { clearCsrfToken, csrfHeaders } from '../api/csrf';
-import { apiRequest, sessionExpiredEvent } from '../api/client';
+import { apiRequest, clearApiCache, sessionExpiredEvent } from '../api/client';
 import { clearSessionScopedLocalCache } from './localCache';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'anonymous' | 'unavailable';
@@ -144,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function onExpired() {
+      clearApiCache();
       clearSessionScopedLocalCache();
       setState({ status: 'anonymous', user: null, permissions: new Set() });
     }
@@ -163,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // leaving the user stuck on a false logout error.
       if (response.ok || response.status === 401) {
         clearCsrfToken();
+        clearApiCache();
         clearSessionScopedLocalCache();
         setState({ status: 'anonymous', user: null, permissions: new Set() });
         return { ok: true } as const;

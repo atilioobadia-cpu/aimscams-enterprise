@@ -1,6 +1,5 @@
-import { jsPDF } from 'jspdf';
-
-export function downloadPdf(fileName: string, headers: readonly string[], rows: ReadonlyArray<ReadonlyArray<unknown>>) {
+export async function downloadPdf(fileName: string, headers: readonly string[], rows: ReadonlyArray<ReadonlyArray<unknown>>) {
+  const { jsPDF } = await import('jspdf');
   const landscape = headers.length > 5;
   const doc = new jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = landscape ? 297 : 210;

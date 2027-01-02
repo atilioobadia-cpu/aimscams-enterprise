@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../ui/PageHeader';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { notify } from '../ui/notify';
 import { csrfHeaders } from '../api/csrf';
 import '../settings/branches.css';
@@ -24,6 +26,7 @@ export default function SavingsTransactionPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewing, setViewing] = useState<SavingsAccount | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -115,12 +118,26 @@ export default function SavingsTransactionPage() {
           <table>
             <thead><tr><th>Account</th><th>Member</th><th>Balance</th><th>Status</th></tr></thead>
             <tbody>{accounts.map(a => (
-              <tr key={a.id}><td>{a.accountNumber}</td><td>{a.memberName}</td><td>{(a.balanceMinorUnits / 100).toFixed(2)}</td><td>{a.status}</td></tr>
+              <tr key={a.id} {...clickableRowProps(() => setViewing(a))}><td>{a.accountNumber}</td><td>{a.memberName}</td><td>{(a.balanceMinorUnits / 100).toFixed(2)}</td><td>{a.status}</td></tr>
             ))}</tbody>
           </table>
         </section>
         )}
       </div>
+      <RecordDetailModal
+        open={viewing !== null}
+        title={viewing ? `Savings account ${viewing.accountNumber}` : 'Savings account details'}
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Account summary',
+          fields: [
+            { label: 'Account number', value: viewing.accountNumber },
+            { label: 'Member', value: viewing.memberName },
+            { label: 'Balance', value: `${(viewing.balanceMinorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${viewing.currency}` },
+            { label: 'Status', value: viewing.status },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

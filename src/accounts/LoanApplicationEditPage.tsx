@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
-import { apiGet } from '../api/client';
+import { apiGet, apiGetCached } from '../api/client';
 import { Download, Inbox, Pencil } from 'lucide-react';
 import { useRouter } from '../routing/router';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
@@ -112,6 +112,12 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   const [viewerItems, setViewerItems] = useState<ViewerItem[]>([]);
   const [viewerInitialItemId, setViewerInitialItemId] = useState<string | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const loadedAppSectionsRef = useRef<Set<string>>(new Set());
+  const loadedAppIdRef = useRef<string | undefined>(undefined);
+  if (loadedAppIdRef.current !== applicationId) {
+    loadedAppIdRef.current = applicationId;
+    loadedAppSectionsRef.current = new Set();
+  }
 
   const load = useCallback(async () => {
     if (!applicationId) return;
@@ -184,34 +190,39 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
   }, [loading, data]);
 
   useEffect(() => {
-    fetch('/api/settings/users', { credentials: 'include' })
-      .then((r) => r.ok ? r.json() : [])
-      .then((u) => setUsers(Array.isArray(u) ? u : []))
-      .catch(() => setUsers([]));
+    const controller = new AbortController();
+    apiGetCached<unknown[]>('/api/settings/users', 60_000, controller.signal)
+      .then((u) => { if (!controller.signal.aborted) setUsers(Array.isArray(u) ? u : []); })
+      .catch(() => { if (!controller.signal.aborted) setUsers([]); });
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
     if (!applicationId || !data) return;
-    const fetchAll = async () => {
-      try {
-        const [nts, hist, audits, gts, cls, docs] = await Promise.all([
-          fetch(`/api/access/loan-applications/${applicationId}/notes`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-          fetch(`/api/access/loan-applications/${applicationId}/stage-history`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-          fetch(`/api/access/loan-applications/${applicationId}/audit-events`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-          fetch(`/api/access/loan-applications/${applicationId}/guarantors`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-          fetch(`/api/access/loan-applications/${applicationId}/collaterals`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-          fetch(`/api/access/loan-applications/${applicationId}/documents`, { credentials: 'include' }).then((r) => r.ok ? r.json() : []),
-        ]);
-        setNotes(Array.isArray(nts) ? nts : []);
-        setStageHistory(Array.isArray(hist) ? hist : []);
-        setAuditEvents(Array.isArray(audits) ? audits : []);
-        setGuarantors(Array.isArray(gts) ? gts : []);
-        setCollaterals(Array.isArray(cls) ? cls : []);
-        setApplicationDocuments(Array.isArray(docs) ? docs : []);
-      } catch { /* ignore */ }
+    const controller = new AbortController();
+    const loadOnce = (key: string, url: string, apply: (rows: unknown[]) => void) => {
+      if (loadedAppSectionsRef.current.has(key)) return;
+      loadedAppSectionsRef.current.add(key);
+      fetch(url, { credentials: 'include', signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows) => { if (!controller.signal.aborted) apply(Array.isArray(rows) ? rows : []); })
+        .catch(() => { loadedAppSectionsRef.current.delete(key); });
     };
-    void fetchAll();
-  }, [applicationId, data]);
+    if (activeTab === 0) {
+      loadOnce('guarantors', `/api/access/loan-applications/${applicationId}/guarantors`, setGuarantors);
+      loadOnce('collaterals', `/api/access/loan-applications/${applicationId}/collaterals`, setCollaterals);
+    } else if (activeTab === 1) {
+      loadOnce('notes', `/api/access/loan-applications/${applicationId}/notes`, setNotes);
+    } else if (activeTab === 2) {
+      loadOnce('stage-history', `/api/access/loan-applications/${applicationId}/stage-history`, setStageHistory);
+    } else if (activeTab === 4) {
+      loadOnce('audit-events', `/api/access/loan-applications/${applicationId}/audit-events`, setAuditEvents);
+    } else if (activeTab === 5) {
+      loadOnce('documents', `/api/access/loan-applications/${applicationId}/documents`, (rows) => setApplicationDocuments(rows as LoanApplicationDocumentRow[]));
+      loadOnce('collaterals', `/api/access/loan-applications/${applicationId}/collaterals`, setCollaterals);
+    }
+    return () => controller.abort();
+  }, [applicationId, data, activeTab]);
 
   async function changeApplicationStatus(action: 'approve' | 'reject') {
     if (!applicationId) return;
@@ -341,7 +352,7 @@ export default function LoanApplicationEditPage({ applicationId, onClose }: Loan
     if (!data) return;
     try {
       const { downloadLoanApplicationPdf } = await import('../ui/downloadLoanApplicationPdf');
-      downloadLoanApplicationPdf(data, documents);
+      await downloadLoanApplicationPdf(data, documents);
     } catch {
       show('The application PDF could not be created.', 'error');
     }

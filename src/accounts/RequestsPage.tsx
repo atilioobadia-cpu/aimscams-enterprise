@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { clickableRowProps } from '../ui/rowClick';
 import { Inbox, Mail, RefreshCw, RotateCcw, Search, TableColumnsSplit } from 'lucide-react';
 import { listPendingApprovalTransactions, listTransactions, type TransactionView } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
@@ -301,7 +302,7 @@ export default function RequestsPage() {
                     </td>
                   </tr>
                 ) : visibleRows.map((row, index) => (
-                  <tr key={row.id} onClick={() => setSelected(row)}>
+                  <tr key={row.id} {...clickableRowProps(() => setSelected(row))}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {ALL_COLUMNS.filter((column) => visibleColumns.has(column)).map((column) => (
                       <td key={column} className={column === 'Amount (TZS)' ? 'loan-money-cell' : undefined}>

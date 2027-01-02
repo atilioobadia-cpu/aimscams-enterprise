@@ -25,6 +25,8 @@ import { formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
@@ -129,6 +131,7 @@ export default function OnlineTransactionsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewingTx, setViewingTx] = useState<MobileMoneyTxRow | null>(null);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -507,7 +510,7 @@ export default function OnlineTransactionsPage() {
               ) : visibleRows.map((row, index) => {
                 const isReconciled = row.status.toUpperCase() === 'COMPLETED' && Boolean(row.providerReference);
                 return (
-                  <tr key={row.id}>
+                  <tr key={row.id} {...clickableRowProps(() => setViewingTx(row))}>
                     <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                     {colVisible('Creation Date') && <td>{row.createdAt ? formatDateTime(row.createdAt) : '—'}</td>}
                     {colVisible('Phone Number') && <td>{row.phoneNumber || '—'}</td>}
@@ -684,6 +687,26 @@ export default function OnlineTransactionsPage() {
           {formError && <p className="form-error" role="alert">{formError}</p>}
         </div>
       </DialogShell>
+
+      <RecordDetailModal
+        open={viewingTx !== null}
+        title={viewingTx ? `Online transaction ${viewingTx.internalReference || ''}` : 'Online transaction details'}
+        onClose={() => setViewingTx(null)}
+        sections={viewingTx ? [{
+          title: 'Transaction details',
+          fields: [
+            { label: 'Creation date', value: viewingTx.createdAt ? formatDateTime(viewingTx.createdAt) : '—' },
+            { label: 'Phone number', value: viewingTx.phoneNumber || '—' },
+            { label: 'Internal reference', value: viewingTx.internalReference || '—' },
+            { label: 'External reference', value: viewingTx.providerReference || '—' },
+            { label: 'Payment provider', value: viewingTx.provider || '—' },
+            { label: 'Transaction type', value: viewingTx.targetType || '—' },
+            { label: 'Status', value: <span className={`loan-status-pill ${statusPillClass(viewingTx.status)}`}>{viewingTx.status}</span> },
+            { label: 'Reconciled', value: viewingTx.status.toUpperCase() === 'COMPLETED' && viewingTx.providerReference ? 'Yes' : 'No' },
+            { label: 'Amount (TZS)', value: formatAmount(viewingTx.amountMinorUnits) },
+          ],
+        }] : []}
+      />
     </>
   );
 }

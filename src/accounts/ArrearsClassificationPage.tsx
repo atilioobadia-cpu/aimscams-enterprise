@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiSend, isApiError } from '../api/client';
 import { PageHeader } from '../ui/PageHeader';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { formatDate, formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -19,6 +21,7 @@ export default function ArrearsClassificationPage() {
   const [classifying, setClassifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewing, setViewing] = useState<Classification | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -65,10 +68,25 @@ export default function ArrearsClassificationPage() {
         <table style={{ marginTop: '1rem' }}>
           <thead><tr><th>Date</th><th>Loan</th><th>Overdue days</th><th>Classification</th><th>Classified at</th></tr></thead>
           <tbody>{records.map(r => (
-            <tr key={r.id}><td>{formatDate(r.asOfDate)}</td><td>{r.loanAccountId}</td><td>{r.overdueDays}</td><td>{r.classification}</td><td>{formatDateTime(r.classifiedAt)}</td></tr>
+            <tr key={r.id} {...clickableRowProps(() => setViewing(r))}><td>{formatDate(r.asOfDate)}</td><td>{r.loanAccountId}</td><td>{r.overdueDays}</td><td>{r.classification}</td><td>{formatDateTime(r.classifiedAt)}</td></tr>
           ))}</tbody>
         </table>
       )}
+      <RecordDetailModal
+        open={viewing !== null}
+        title="Arrears classification details"
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Classification record',
+          fields: [
+            { label: 'As-of date', value: formatDate(viewing.asOfDate) },
+            { label: 'Loan account ID', value: viewing.loanAccountId },
+            { label: 'Overdue days', value: String(viewing.overdueDays) },
+            { label: 'Classification', value: viewing.classification },
+            { label: 'Classified at', value: formatDateTime(viewing.classifiedAt) },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

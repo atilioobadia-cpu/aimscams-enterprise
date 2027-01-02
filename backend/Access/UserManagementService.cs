@@ -32,10 +32,22 @@ public sealed class UserManagementService(
             .Select(a => new { a.UserId, a.UpdatedAtUtc })
             .ToDictionaryAsync(a => a.UserId, a => a.UpdatedAtUtc, cancellationToken);
 
-        var result = new List<UserManagementView>();
+        var userIds = staffUsers.Select(u => u.Id).ToArray();
+        var userRoleRows = userIds.Length == 0
+            ? []
+            : await (from ur in db.UserRoles.AsNoTracking()
+                     join r in db.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                     where userIds.Contains(ur.UserId) && r.Name != null
+                     select new { ur.UserId, RoleName = r.Name! })
+                .ToListAsync(cancellationToken);
+        var rolesByUser = userRoleRows
+            .GroupBy(x => x.UserId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.RoleName).OrderBy(n => n).ToList());
+
+        var result = new List<UserManagementView>(staffUsers.Count);
         foreach (var user in staffUsers)
         {
-            var userRoles = await users.GetRolesAsync(user);
+            var userRoles = rolesByUser.GetValueOrDefault(user.Id) ?? [];
             var avatarUrl = avatarTimestamps.TryGetValue(user.Id, out var updatedAt)
                 ? $"/api/settings/users/{user.Id}/avatar?v={updatedAt.ToUnixTimeMilliseconds()}"
                 : null;
@@ -47,7 +59,7 @@ public sealed class UserManagementService(
                 user.PhoneNumber,
                 !user.IsDisabled,
                 user.EmailConfirmed,
-                userRoles.ToList(),
+                userRoles,
                 avatarUrl));
         }
         return result;

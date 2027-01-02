@@ -23,6 +23,8 @@ import { DialogShell } from '../ui/DialogShell';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMoney } from '../ui/format';
@@ -330,10 +332,24 @@ export default function CollectionsWorkbenchPage() {
   const [ruleActive, setRuleActive] = useState(true);
   const [ruleAutoEscalate, setRuleAutoEscalate] = useState(false);
   const [deleteRuleTarget, setDeleteRuleTarget] = useState<DunningRule | null>(null);
+  const [viewingPromise, setViewingPromise] = useState<PromiseListItem | null>(null);
+  const [viewingRule, setViewingRule] = useState<DunningRule | null>(null);
 
   const loadAbortRef = useRef<AbortController | null>(null);
+  const promisesLoadedRef = useRef(false);
+  const rulesLoadedRef = useRef(false);
 
-  const loadAll = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
+    try {
+      const summaryRes = await apiGet<CollectionsSummary>('/api/collections/summary');
+      setSummary(summaryRes);
+    } catch (err) {
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load collections summary.');
+    }
+  }, []);
+
+  const loadCases = useCallback(async () => {
     loadAbortRef.current?.abort();
     const controller = new AbortController();
     loadAbortRef.current = controller;
@@ -344,37 +360,67 @@ export default function CollectionsWorkbenchPage() {
       const caseParams = new URLSearchParams();
       if (caseStatusFilter) caseParams.set('status', caseStatusFilter);
       if (casePriorityFilter) caseParams.set('priority', casePriorityFilter);
-
-      const promiseParams = new URLSearchParams();
-      if (promiseFilter) promiseParams.set('status', promiseFilter);
-
-      const [summaryRes, casesRes, promisesRes, rulesRes] = await Promise.all([
-        apiGet<CollectionsSummary>('/api/collections/summary', controller.signal),
-        apiGet<CollectionCaseRow[]>(`/api/collections/cases?${caseParams.toString()}`, controller.signal),
-        apiGet<PromiseListItem[]>(`/api/collections/promises?${promiseParams.toString()}`, controller.signal),
-        apiGet<DunningRule[]>('/api/collections/dunning-rules', controller.signal),
-      ]);
+      const casesRes = await apiGet<CollectionCaseRow[]>(`/api/collections/cases?${caseParams.toString()}`, controller.signal);
       if (controller.signal.aborted) return;
-      setSummary(summaryRes);
       setCases(casesRes);
-      setPromises(promisesRes);
-      setRules(rulesRes);
     } catch (err) {
       if (controller.signal.aborted) return;
-      if (isApiError(err) && err.status === 403) {
-        setForbidden(true);
-      } else {
-        setError(err instanceof Error ? err.message : 'Unable to load collections workbench.');
-      }
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load collection cases.');
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [casePriorityFilter, caseStatusFilter, promiseFilter]);
+  }, [casePriorityFilter, caseStatusFilter]);
+
+  const loadPromises = useCallback(async () => {
+    try {
+      const promiseParams = new URLSearchParams();
+      if (promiseFilter) promiseParams.set('status', promiseFilter);
+      const promisesRes = await apiGet<PromiseListItem[]>(`/api/collections/promises?${promiseParams.toString()}`);
+      setPromises(promisesRes);
+      promisesLoadedRef.current = true;
+    } catch (err) {
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load promises to pay.');
+    }
+  }, [promiseFilter]);
+
+  const loadRules = useCallback(async () => {
+    try {
+      const rulesRes = await apiGet<DunningRule[]>('/api/collections/dunning-rules');
+      setRules(rulesRes);
+      rulesLoadedRef.current = true;
+    } catch (err) {
+      if (isApiError(err) && err.status === 403) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load dunning rules.');
+    }
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    await Promise.all([
+      loadSummary(),
+      loadCases(),
+      tab === 'promises' || promisesLoadedRef.current ? loadPromises() : Promise.resolve(),
+      tab === 'dunning' || rulesLoadedRef.current ? loadRules() : Promise.resolve(),
+    ]);
+  }, [tab, loadSummary, loadCases, loadPromises, loadRules]);
 
   useEffect(() => {
-    void loadAll();
+    void loadSummary();
     return () => loadAbortRef.current?.abort();
-  }, [loadAll]);
+  }, [loadSummary]);
+
+  useEffect(() => {
+    void loadCases();
+  }, [loadCases]);
+
+  useEffect(() => {
+    if (tab === 'promises') void loadPromises();
+  }, [tab, loadPromises]);
+
+  useEffect(() => {
+    if (tab === 'dunning') void loadRules();
+  }, [tab, loadRules]);
 
   const filteredCases = useMemo(() => {
     const query = caseSearch.trim().toLowerCase();
@@ -771,7 +817,7 @@ export default function CollectionsWorkbenchPage() {
                 </thead>
                 <tbody>
                   {filteredCases.map((row) => (
-                    <tr key={row.id}>
+                    <tr key={row.id} {...clickableRowProps(() => { void openCaseDetail(row.id); })}>
                       <td>{row.caseNumber}</td>
                       <td>{row.accountNumber}</td>
                       <td>{row.memberName}</td>
@@ -866,7 +912,7 @@ export default function CollectionsWorkbenchPage() {
                 </thead>
                 <tbody>
                   {promises.map((row) => (
-                    <tr key={row.id}>
+                    <tr key={row.id} {...clickableRowProps(() => setViewingPromise(row))}>
                       <td>{row.caseNumber}</td>
                       <td>{row.accountNumber}</td>
                       <td>{row.memberName}</td>
@@ -951,7 +997,7 @@ export default function CollectionsWorkbenchPage() {
                 </thead>
                 <tbody>
                   {rules.map((rule) => (
-                    <tr key={rule.id}>
+                    <tr key={rule.id} {...clickableRowProps(() => setViewingRule(rule))}>
                       <td>{rule.name}</td>
                       <td>{rule.minDaysPastDue} – {rule.maxDaysPastDue ?? '∞'} DPD</td>
                       <td>{rule.channel}</td>
@@ -980,6 +1026,54 @@ export default function CollectionsWorkbenchPage() {
           )}
         </div>
       )}
+
+      <RecordDetailModal
+        open={viewingPromise !== null}
+        title="Promise to pay details"
+        onClose={() => setViewingPromise(null)}
+        sections={viewingPromise ? [{
+          title: 'Promise summary',
+          fields: [
+            { label: 'Case number', value: viewingPromise.caseNumber },
+            { label: 'Loan account', value: viewingPromise.accountNumber },
+            { label: 'Member', value: viewingPromise.memberName },
+            { label: 'Promised amount', value: money(viewingPromise.promisedAmountMinorUnits) },
+            { label: 'Due date', value: viewingPromise.promisedDate },
+            { label: 'Paid so far', value: money(viewingPromise.actualPaidMinorUnits) },
+            { label: 'Status', value: viewingPromise.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingRule !== null}
+        title={viewingRule ? viewingRule.name : 'Dunning rule details'}
+        onClose={() => setViewingRule(null)}
+        sections={viewingRule ? [{
+          title: 'Rule configuration',
+          fields: [
+            { label: 'Rule name', value: viewingRule.name },
+            { label: 'DPD window', value: `${viewingRule.minDaysPastDue} – ${viewingRule.maxDaysPastDue ?? '∞'} DPD` },
+            { label: 'Channel', value: viewingRule.channel },
+            { label: 'Frequency', value: `Every ${viewingRule.frequencyDays} days` },
+            { label: 'Auto escalate', value: viewingRule.autoEscalate ? 'Yes' : 'No' },
+            { label: 'Status', value: viewingRule.isActive ? 'Active' : 'Paused' },
+          ],
+        }] : []}
+        actions={viewingRule && canEdit ? (
+          <ActionButton
+            type="button"
+            icon={<Pencil />}
+            className="button-primary"
+            onClick={() => {
+              const target = viewingRule;
+              setViewingRule(null);
+              openRuleModal(target);
+            }}
+          >
+            Edit rule
+          </ActionButton>
+        ) : undefined}
+      />
 
       <DialogShell
         title="Open collection case"

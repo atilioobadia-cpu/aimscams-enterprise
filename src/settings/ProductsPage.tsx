@@ -665,6 +665,7 @@ function ProductListPanel<T extends ProductRow>({
   permissions,
   createLabel,
   onCreate,
+  onRowClick,
   columnMenuId,
 }: {
   register: ProductRegister<T>;
@@ -674,6 +675,7 @@ function ProductListPanel<T extends ProductRow>({
   permissions: ProductPermissions;
   createLabel?: string;
   onCreate?: () => void;
+  onRowClick?: (row: T) => void;
   columnMenuId: string;
 }) {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
@@ -737,6 +739,7 @@ function ProductListPanel<T extends ProductRow>({
           rows={register.visibleRows}
           serialOffset={(register.page - 1) * register.pageSize}
           rowKey={(row) => row.id}
+          onRowClick={onRowClick}
           empty={(
             <EmptyState
               title={hasFilters ? `No matching ${searchLabel}.` : `No ${searchLabel}.`}
@@ -785,6 +788,7 @@ function LoanProductTab({ permissions, onCreate }: { permissions: ProductPermiss
         register={register}
         columns={columns}
         searchLabel="loan products"
+        onRowClick={(product) => setViewing({ mode: 'view', record: product })}
         emptyHint="No loan products are configured."
         permissions={permissions}
         createLabel="New loan product"
@@ -830,6 +834,7 @@ function SavingsProductTab({ permissions, onCreate }: { permissions: ProductPerm
         register={register}
         columns={columns}
         searchLabel="savings products"
+        onRowClick={(product) => setViewing({ mode: 'view', record: product })}
         emptyHint="No savings products are configured."
         permissions={permissions}
         createLabel="New savings product"
@@ -947,6 +952,7 @@ function InterestRateTab({ permissions }: { permissions: ProductPermissions }) {
         register={register}
         columns={columns}
         searchLabel="interest rates"
+        onRowClick={(rate) => setDialog({ mode: 'view', record: rate })}
         emptyHint="No interest rates are configured."
         permissions={permissions}
         createLabel="Add new"
@@ -1104,6 +1110,7 @@ function FeePenaltiesTab({ permissions }: { permissions: ProductPermissions }) {
         register={register}
         columns={columns}
         searchLabel="charges"
+        onRowClick={(charge) => setDialog({ mode: 'view', record: charge })}
         emptyHint="No charges are configured."
         permissions={permissions}
         createLabel="Add charge"

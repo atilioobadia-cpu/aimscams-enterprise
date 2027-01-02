@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import './clients-preview.css';
-import { apiGet, isApiError } from './api/client';
+import { apiGet, apiGetCached, isApiError } from './api/client';
 import { usePagedRows } from './ui/Pagination';
 import { formatDate } from './ui/format';
 import { RowActionsMenu, type RowAction } from './ui/RowActionsMenu';
@@ -128,16 +128,19 @@ export default function ClientsPreview() {
       if (!Array.isArray(data)) throw new Error('Unexpected clients response');
       setClients(data);
       setLoading(false);
-      apiGet<Array<{ id?: string; name?: string }>>('/api/groups', signal)
-        .then((groups) => {
-          if (signal?.aborted || !Array.isArray(groups)) return;
-          const lookup: Record<string, string> = {};
-          for (const g of groups) {
-            if (g.id && g.name) lookup[g.id] = g.name;
-          }
-          setGroupNames(lookup);
-        })
-        .catch(() => {});
+      const hasGroupedClients = data.some((client) => typeof client?.groupId === 'string' && client.groupId.length > 0);
+      if (hasGroupedClients) {
+        apiGetCached<Array<{ id?: string; name?: string }>>('/api/groups', 60_000, signal)
+          .then((groups) => {
+            if (signal?.aborted || !Array.isArray(groups)) return;
+            const lookup: Record<string, string> = {};
+            for (const g of groups) {
+              if (g.id && g.name) lookup[g.id] = g.name;
+            }
+            setGroupNames(lookup);
+          })
+          .catch(() => {});
+      }
     } catch (error) {
       if (signal?.aborted) return;
       const status = isApiError(error) ? error.status : null;
@@ -153,6 +156,22 @@ export default function ClientsPreview() {
     void loadClients(controller.signal);
     return () => controller.abort();
   }, [loadClients]);
+
+  useEffect(() => {
+    if (!showExtraFilters || Object.keys(groupNames).length > 0) return;
+    const controller = new AbortController();
+    apiGetCached<Array<{ id?: string; name?: string }>>('/api/groups', 60_000, controller.signal)
+      .then((groups) => {
+        if (controller.signal.aborted || !Array.isArray(groups)) return;
+        const lookup: Record<string, string> = {};
+        for (const g of groups) {
+          if (g.id && g.name) lookup[g.id] = g.name;
+        }
+        setGroupNames(lookup);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [showExtraFilters, groupNames]);
 
   function toggleColumn(column: string) {
     setVisibleColumns((prev) => {

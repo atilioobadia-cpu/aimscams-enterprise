@@ -52,18 +52,41 @@ public sealed class RoleManagementService(
 
     public async Task<IReadOnlyList<RoleDetailView>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
     {
-        var roleList = await roles.Roles.OrderBy(r => r.Name).ToListAsync(cancellationToken);
+        var roleList = await roles.Roles.AsNoTracking().OrderBy(r => r.Name).ToListAsync(cancellationToken);
+
+        var ownGrants = await db.RoleAccessGrants.AsNoTracking()
+            .Where(g => g.InstitutionId == institutionId)
+            .Select(g => new { g.RoleId, g.Permission })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var ownGrantsByRole = ownGrants
+            .GroupBy(g => g.RoleId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Permission).ToList());
+
+        var otherGrantRoleIds = (await db.RoleAccessGrants.AsNoTracking()
+            .Where(g => g.InstitutionId != institutionId)
+            .Select(g => g.RoleId)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        var userRoleScopes = await (from ur in db.UserRoles.AsNoTracking()
+                                    join u in db.Users.AsNoTracking() on ur.UserId equals u.Id
+                                    select new { ur.RoleId, IsOwn = u.InstitutionId == institutionId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var ownUserRoleIds = userRoleScopes.Where(x => x.IsOwn).Select(x => x.RoleId).ToHashSet();
+        var otherUserRoleIds = userRoleScopes.Where(x => !x.IsOwn).Select(x => x.RoleId).ToHashSet();
+
         var result = new List<RoleDetailView>();
         foreach (var role in roleList)
         {
-            if (!await IsVisibleToInstitutionAsync(role.Id, institutionId, cancellationToken))
+            var isVisible = ownGrantsByRole.ContainsKey(role.Id)
+                || ownUserRoleIds.Contains(role.Id)
+                || (!otherGrantRoleIds.Contains(role.Id) && !otherUserRoleIds.Contains(role.Id));
+            if (!isVisible)
                 continue;
 
-            var permissions = await db.RoleAccessGrants.AsNoTracking()
-                .Where(g => g.RoleId == role.Id && g.InstitutionId == institutionId)
-                .Select(g => g.Permission)
-                .Distinct()
-                .ToListAsync(cancellationToken);
+            var permissions = ownGrantsByRole.GetValueOrDefault(role.Id) ?? [];
             result.Add(new RoleDetailView(role.Id, role.Name ?? "", role.Name, null, permissions));
         }
         return result;

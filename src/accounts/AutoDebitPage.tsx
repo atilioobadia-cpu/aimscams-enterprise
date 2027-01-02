@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Plus, RefreshCw, Repeat, Save, Trash2, X } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
 import { DatePicker } from '../ui/DatePicker';
 import { DialogShell } from '../ui/DialogShell';
 import { PageHeader } from '../ui/PageHeader';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { formatMoney } from '../ui/format';
@@ -88,8 +90,23 @@ export default function AutoDebitPage() {
   const [nextExecutionDate, setNextExecutionDate] = useState(nextMonthIso());
   const [consentReference, setConsentReference] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AutoDebitRuleRow | null>(null);
+  const [viewing, setViewing] = useState<AutoDebitRuleRow | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const optionsLoadedRef = useRef(false);
+
+  const loadModalOptions = useCallback(async () => {
+    if (optionsLoadedRef.current) return;
+    optionsLoadedRef.current = true;
+    const [loanRows, savingsRows] = await Promise.all([
+      apiGetCached<LoanOption[]>('/api/access/loan-accounts', 60_000).catch(() => null),
+      apiGetCached<SavingsOption[]>('/api/access/savings-accounts', 60_000).catch(() => null),
+    ]);
+    if (Array.isArray(loanRows)) setLoans(loanRows);
+    else optionsLoadedRef.current = false;
+    if (Array.isArray(savingsRows)) setSavings(savingsRows);
+    else optionsLoadedRef.current = false;
+  }, []);
 
   const load = useCallback(async () => {
     abortRef.current?.abort();
@@ -99,16 +116,10 @@ export default function AutoDebitPage() {
     setForbidden(false);
     setError(null);
     try {
-      const [data, loanRows, savingsRows] = await Promise.all([
-        apiGet<RulesResponse>('/api/auto-debit/rules', controller.signal),
-        apiGet<LoanOption[]>('/api/access/loan-accounts', controller.signal).catch(() => []),
-        apiGet<SavingsOption[]>('/api/access/savings-accounts', controller.signal).catch(() => []),
-      ]);
+      const data = await apiGet<RulesResponse>('/api/auto-debit/rules', controller.signal);
       if (controller.signal.aborted) return;
       setRules(data.rules);
       setPrincipalLedgers(data.principalLedgers);
-      setLoans(loanRows);
-      setSavings(savingsRows);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (isApiError(err) && err.status === 403) setForbidden(true);
@@ -122,6 +133,10 @@ export default function AutoDebitPage() {
     void load();
     return () => abortRef.current?.abort();
   }, [load]);
+
+  useEffect(() => {
+    if (modalOpen) void loadModalOptions();
+  }, [modalOpen, loadModalOptions]);
 
   const filteredRules = useMemo(
     () => (statusFilter === 'ALL' ? rules : rules.filter((r) => r.status === statusFilter)),
@@ -303,7 +318,7 @@ export default function AutoDebitPage() {
               </thead>
               <tbody>
                 {filteredRules.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} {...clickableRowProps(() => setViewing(row))}>
                     <td>{row.accountNumber}</td>
                     <td>{row.memberName}</td>
                     <td>{row.sourceAccount}</td>
@@ -342,6 +357,27 @@ export default function AutoDebitPage() {
           </div>
         )}
       </div>
+
+      <RecordDetailModal
+        open={viewing !== null}
+        title="Auto-debit rule details"
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Standing instruction details',
+          fields: [
+            { label: 'Loan account', value: viewing.accountNumber },
+            { label: 'Member', value: viewing.memberName },
+            { label: 'Source savings', value: `${viewing.sourceAccount} (${viewing.sourceProduct})` },
+            { label: 'Amount', value: money(viewing.amountMinorUnits) },
+            { label: 'Schedule', value: `Every ${viewing.interval} ${viewing.frequency}` },
+            { label: 'Next run date', value: viewing.nextExecutionDate },
+            { label: 'Status', value: viewing.status },
+            { label: 'Executions', value: String(viewing.executionCount) },
+            { label: 'Last executed', value: viewing.lastExecutedAt ? new Date(viewing.lastExecutedAt).toLocaleString() : 'Never' },
+            { label: 'Consent reference', value: viewing.consentReference || '—', wide: true },
+          ],
+        }] : []}
+      />
 
       <DialogShell
         title="Add auto-debit rule"

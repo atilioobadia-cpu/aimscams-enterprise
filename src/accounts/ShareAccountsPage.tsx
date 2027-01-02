@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Award, ArrowLeftRight, Coins, PackagePlus, Plus, RefreshCw, Undo2 } from 'lucide-react';
-import { apiGet, apiSend, isApiError } from '../api/client';
+import { apiGet, apiGetCached, apiSend, isApiError } from '../api/client';
 import { getPostingOptions, newIdempotencyKey, type PostingOptions } from '../api/transactions';
 import { useAuth } from '../session/AuthProvider';
 import { ActionButton } from '../ui/ActionButton';
@@ -8,6 +8,8 @@ import { DatePicker } from '../ui/DatePicker';
 import { PageHeader } from '../ui/PageHeader';
 import { PageTabs } from '../ui/PageTabs';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { SearchableSelect } from '../ui/SearchableSelect';
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
@@ -111,6 +113,10 @@ export default function ShareAccountsPage() {
   const [selectedDeclarationId, setSelectedDeclarationId] = useState<string>('');
   const [payouts, setPayouts] = useState<ShareDividendPayoutRow[]>([]);
   const [loadingPayouts, setLoadingPayouts] = useState(false);
+  const [viewingAccount, setViewingAccount] = useState<ShareAccountRow | null>(null);
+  const [viewingProduct, setViewingProduct] = useState<ShareProductRow | null>(null);
+  const [viewingDeclaration, setViewingDeclaration] = useState<ShareDividendRow | null>(null);
+  const [viewingPayout, setViewingPayout] = useState<ShareDividendPayoutRow | null>(null);
 
   // Open account form
   const [openClientId, setOpenClientId] = useState('');
@@ -162,6 +168,21 @@ export default function ShareAccountsPage() {
   const [payingOutId, setPayingOutId] = useState<string | null>(null);
 
   const controllerRef = useRef<AbortController | null>(null);
+  const dividendsLoadedRef = useRef(false);
+  const branchesLoadedRef = useRef(false);
+  const savingsLoadedRef = useRef(false);
+  const postingOptionsLoadedRef = useRef(false);
+
+  const loadDividends = useCallback(async (force = false) => {
+    if (!force && dividendsLoadedRef.current) return;
+    try {
+      const dividendRows = await apiGet<ShareDividendRow[]>('/api/share-dividends');
+      setDividends(Array.isArray(dividendRows) ? dividendRows : []);
+      dividendsLoadedRef.current = true;
+    } catch {
+      dividendsLoadedRef.current = false;
+    }
+  }, []);
 
   const loadAll = useCallback(async () => {
     controllerRef.current?.abort();
@@ -171,27 +192,18 @@ export default function ShareAccountsPage() {
     setError(null);
     setForbidden(false);
     try {
-      const [accountRows, productRows, dividendRows] = await Promise.all([
+      const [accountRows, productRows, clientRows] = await Promise.all([
         apiGet<ShareAccountRow[]>('/api/share-accounts', controller.signal),
         apiGet<ShareProductRow[]>('/api/share-products', controller.signal),
-        apiGet<ShareDividendRow[]>('/api/share-dividends', controller.signal),
+        apiGetCached<ClientOption[] | { items?: ClientOption[] }>('/api/clients', 60_000, controller.signal).catch(() => []),
       ]);
       if (controller.signal.aborted) return;
       setAccounts(Array.isArray(accountRows) ? accountRows : []);
       setProducts(Array.isArray(productRows) ? productRows : []);
-      setDividends(Array.isArray(dividendRows) ? dividendRows : []);
-
-      const [clientRows, branchRows, savingsRows, options] = await Promise.all([
-        apiGet<ClientOption[] | { items?: ClientOption[] }>('/api/clients', controller.signal).catch(() => []),
-        apiGet<BranchOption[]>('/api/settings/branches', controller.signal).catch(() => []),
-        apiGet<SavingsAccountOption[]>('/api/access/savings-accounts', controller.signal).catch(() => []),
-        getPostingOptions(controller.signal).catch(() => null),
-      ]);
-      if (controller.signal.aborted) return;
       setClients(Array.isArray(clientRows) ? clientRows : (clientRows?.items ?? []));
-      setBranches(Array.isArray(branchRows) ? branchRows : []);
-      setSavings(Array.isArray(savingsRows) ? savingsRows : []);
-      setPostingOptions(options);
+      if (dividendsLoadedRef.current || tab === 'dividends') {
+        void loadDividends(true);
+      }
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (isApiError(cause) && cause.status === 403) {
@@ -202,7 +214,39 @@ export default function ShareAccountsPage() {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [tab, loadDividends]);
+
+  useEffect(() => {
+    if (tab === 'dividends') void loadDividends();
+  }, [tab, loadDividends]);
+
+  useEffect(() => {
+    if (canCreate && tab === 'accounts' && !branchesLoadedRef.current) {
+      branchesLoadedRef.current = true;
+      apiGetCached<BranchOption[]>('/api/settings/branches', 60_000)
+        .then((rows) => setBranches(Array.isArray(rows) ? rows : []))
+        .catch(() => { branchesLoadedRef.current = false; });
+    }
+  }, [canCreate, tab]);
+
+  useEffect(() => {
+    if (canEdit && redeemFunding === 'SAVINGS' && !savingsLoadedRef.current) {
+      savingsLoadedRef.current = true;
+      apiGetCached<SavingsAccountOption[]>('/api/access/savings-accounts', 60_000)
+        .then((rows) => setSavings(Array.isArray(rows) ? rows : []))
+        .catch(() => { savingsLoadedRef.current = false; });
+    }
+  }, [canEdit, redeemFunding]);
+
+  useEffect(() => {
+    const needsPostingOptions = tab === 'products' || tab === 'dividends' || (canEdit && tab === 'accounts');
+    if (needsPostingOptions && !postingOptionsLoadedRef.current) {
+      postingOptionsLoadedRef.current = true;
+      getPostingOptions()
+        .then((options) => setPostingOptions(options))
+        .catch(() => { postingOptionsLoadedRef.current = false; });
+    }
+  }, [tab, canEdit]);
 
   useEffect(() => {
     void loadAll();
@@ -544,7 +588,7 @@ export default function ShareAccountsPage() {
                     {accounts.map((account) => {
                       const product = account.shareProductId ? productById.get(account.shareProductId) : undefined;
                       return (
-                        <tr key={account.id}>
+                        <tr key={account.id} {...clickableRowProps(() => setViewingAccount(account))}>
                           <td>{account.accountNumber}</td>
                           <td>{clientNameById.get(account.clientId) ?? account.clientId}</td>
                           <td>{product?.name ?? 'Unlinked'}</td>
@@ -752,7 +796,7 @@ export default function ShareAccountsPage() {
                   </thead>
                   <tbody>
                     {products.map((product) => (
-                      <tr key={product.id}>
+                      <tr key={product.id} {...clickableRowProps(() => setViewingProduct(product))}>
                         <td>{product.name}</td>
                         <td>{formatTzs(product.parValueMinorUnits)}</td>
                         <td>{product.minimumUnits}</td>
@@ -902,7 +946,7 @@ export default function ShareAccountsPage() {
                   </thead>
                   <tbody>
                     {dividends.map((declaration) => (
-                      <tr key={declaration.id}>
+                      <tr key={declaration.id} {...clickableRowProps(() => setViewingDeclaration(declaration))}>
                         <td>{declaration.financialYearLabel}</td>
                         <td>{productById.get(declaration.shareProductId)?.name ?? declaration.shareProductId}</td>
                         <td>{declaration.cutoffDate}</td>
@@ -966,7 +1010,7 @@ export default function ShareAccountsPage() {
                     </thead>
                     <tbody>
                       {payouts.map((payout) => (
-                        <tr key={payout.id}>
+                        <tr key={payout.id} {...clickableRowProps(() => setViewingPayout(payout))}>
                           <td>{clientNameById.get(payout.clientId) ?? payout.clientId}</td>
                           <td>{payout.eligibleUnits}</td>
                           <td>{formatTzs(payout.amountMinorUnits)}</td>
@@ -1003,6 +1047,69 @@ export default function ShareAccountsPage() {
           }}
         />
       )}
+
+      <RecordDetailModal
+        open={viewingAccount !== null}
+        title={viewingAccount ? `Share account ${viewingAccount.accountNumber}` : 'Share account details'}
+        onClose={() => setViewingAccount(null)}
+        sections={viewingAccount ? [{
+          title: 'Account summary',
+          fields: [
+            { label: 'Account number', value: viewingAccount.accountNumber },
+            { label: 'Member', value: clientNameById.get(viewingAccount.clientId) ?? viewingAccount.clientId },
+            { label: 'Product', value: (viewingAccount.shareProductId ? productById.get(viewingAccount.shareProductId)?.name : null) ?? 'Unlinked' },
+            { label: 'Units held', value: String(viewingAccount.units) },
+            { label: 'Total paid', value: formatTzs(viewingAccount.totalPaidMinorUnits) },
+            { label: 'Status', value: viewingAccount.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingProduct !== null}
+        title={viewingProduct ? viewingProduct.name : 'Share product details'}
+        onClose={() => setViewingProduct(null)}
+        sections={viewingProduct ? [{
+          title: 'Product details',
+          fields: [
+            { label: 'Name', value: viewingProduct.name },
+            { label: 'Par value', value: formatTzs(viewingProduct.parValueMinorUnits) },
+            { label: 'Units range', value: `${viewingProduct.minimumUnits} – ${viewingProduct.maximumUnits}` },
+            { label: 'Lock-in (days)', value: String(viewingProduct.lockInDays) },
+            { label: 'Status', value: viewingProduct.isActive ? 'Active' : 'Inactive' },
+            ...(viewingProduct.description ? [{ label: 'Description', value: viewingProduct.description, wide: true }] : []),
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingDeclaration !== null}
+        title="Dividend declaration details"
+        onClose={() => setViewingDeclaration(null)}
+        sections={viewingDeclaration ? [{
+          title: 'Declaration summary',
+          fields: [
+            { label: 'Financial year', value: viewingDeclaration.financialYearLabel },
+            { label: 'Cutoff date', value: viewingDeclaration.cutoffDate },
+            { label: 'Dividend rate', value: `${viewingDeclaration.ratePercent}%` },
+            { label: 'Total payout', value: formatTzs(viewingDeclaration.totalPayoutMinorUnits) },
+            { label: 'Status', value: viewingDeclaration.status },
+          ],
+        }] : []}
+      />
+      <RecordDetailModal
+        open={viewingPayout !== null}
+        title="Dividend payout details"
+        onClose={() => setViewingPayout(null)}
+        sections={viewingPayout ? [{
+          title: 'Payout summary',
+          fields: [
+            { label: 'Member', value: clientNameById.get(viewingPayout.clientId) ?? viewingPayout.clientId },
+            { label: 'Eligible units', value: String(viewingPayout.eligibleUnits) },
+            { label: 'Amount', value: formatTzs(viewingPayout.amountMinorUnits) },
+            { label: 'Status', value: viewingPayout.status },
+            { label: 'Paid at', value: viewingPayout.paidAt ? new Date(viewingPayout.paidAt).toLocaleString() : '—' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

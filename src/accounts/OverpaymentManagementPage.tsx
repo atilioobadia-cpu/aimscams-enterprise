@@ -4,6 +4,8 @@ import { formatDateTime, formatMoney } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
 import { SearchableSelect } from '../ui/SearchableSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import type { PostingOption } from '../api/transactions';
@@ -24,6 +26,7 @@ export default function OverpaymentManagementPage() {
   const [forbidden, setForbidden] = useState(false);
   const [cashLedgers, setCashLedgers] = useState<PostingOption[]>([]);
   const [cashLedgerId, setCashLedgerId] = useState('');
+  const [viewing, setViewing] = useState<Overpayment | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const { visibleRows, pagination, page, pageSize } = usePagedRows(records, 'Overpayments', 'overpayments');
 
@@ -98,7 +101,7 @@ export default function OverpaymentManagementPage() {
             {visibleRows.length === 0 ? (
               <tr><td colSpan={7} style={{ textAlign: 'center' }}>No pending overpayments.</td></tr>
             ) : visibleRows.map((r, index) => (
-              <tr key={r.id}>
+              <tr key={r.id} {...clickableRowProps(() => setViewing(r))}>
                 <td>{(page - 1) * pageSize + index + 1}</td>
                 <td>{r.loanAccountId}</td>
                 <td>{Number.isSafeInteger(r.amountMinorUnits) ? formatMoney(String(r.amountMinorUnits), { currency: r.currency || 'TZS', scale: 2 }) : '—'}</td>
@@ -112,6 +115,22 @@ export default function OverpaymentManagementPage() {
         </table>
       </div>
       {pagination}
+      <RecordDetailModal
+        open={viewing !== null}
+        title="Overpayment details"
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Overpayment summary',
+          fields: [
+            { label: 'Loan account ID', value: viewing.loanAccountId },
+            { label: 'Amount', value: Number.isSafeInteger(viewing.amountMinorUnits) ? formatMoney(String(viewing.amountMinorUnits), { currency: viewing.currency || 'TZS', scale: 2 }) : '—' },
+            { label: 'Currency', value: viewing.currency },
+            { label: 'Status', value: viewing.status === 'RefundPending' ? 'Refund pending checker approval' : viewing.status },
+            { label: 'Created at', value: formatDateTime(viewing.createdAt) },
+            { label: 'Resolution', value: viewing.resolution || '—' },
+          ],
+        }] : []}
+      />
     </div>
   );
 }

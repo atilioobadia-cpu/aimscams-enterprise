@@ -75,6 +75,42 @@ function assertJsonResponse(response: Response): void {
   );
 }
 
+const inFlightGets = new Map<string, Promise<unknown>>();
+const referenceCache = new Map<string, { expiresAt: number; data: unknown }>();
+
+export function clearApiCache(prefix?: string): void {
+  if (!prefix) {
+    referenceCache.clear();
+    return;
+  }
+  for (const key of referenceCache.keys()) {
+    if (key.startsWith(prefix)) referenceCache.delete(key);
+  }
+}
+
+function createAbortError(): Error {
+  return new DOMException('The operation was aborted.', 'AbortError');
+}
+
+function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(createAbortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(createAbortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 async function throwForResponse(response: Response, payload: unknown): Promise<never> {
   const envelope = typeof payload === 'object' && payload !== null ? (payload as ErrorEnvelope) : {};
   const message = typeof envelope.message === 'string' && envelope.message.trim()
@@ -88,6 +124,7 @@ async function throwForResponse(response: Response, payload: unknown): Promise<n
   );
   if (response.status === 401) {
     clearCsrfToken();
+    clearApiCache();
     window.dispatchEvent(new CustomEvent(sessionExpiredEvent, { detail: error }));
   }
   throw error;
@@ -118,11 +155,31 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
 
   if (!response.ok) await throwForResponse(response, payload);
   assertJsonResponse(response);
+  if (isUnsafe) clearApiCache();
   return payload as T;
 }
 
 export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return apiRequest<T>(path, { method: 'GET', signal });
+  if (signal?.aborted) return Promise.reject(createAbortError());
+  const existing = inFlightGets.get(path);
+  if (existing) return raceWithSignal(existing as Promise<T>, signal);
+
+  const shared = apiRequest<T>(path, { method: 'GET' }).finally(() => {
+    inFlightGets.delete(path);
+  });
+  inFlightGets.set(path, shared);
+  return raceWithSignal(shared, signal);
+}
+
+export async function apiGetCached<T>(path: string, ttlMs = 30_000, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) throw createAbortError();
+  const cached = referenceCache.get(path);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.data as T;
+  }
+  const data = await apiGet<T>(path, signal);
+  referenceCache.set(path, { expiresAt: Date.now() + ttlMs, data });
+  return data;
 }
 
 export async function apiGetBlob(path: string, signal?: AbortSignal): Promise<Blob> {

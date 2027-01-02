@@ -366,6 +366,7 @@ export default function BranchListPage() {
             rows={visibleRows}
             serialOffset={(page - 1) * pageSize}
             rowKey={(branch) => branch.id}
+            onRowClick={(branch) => setViewingBranch(branch)}
             empty={(
               <EmptyState
                 title={hasFilters ? 'No branches match.' : 'No branches yet.'}

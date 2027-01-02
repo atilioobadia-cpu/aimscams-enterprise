@@ -1,4 +1,4 @@
-import { apiGet, apiGetBlob, apiRequest, apiSend } from './client';
+import { apiGet, apiGetBlob, apiGetCached, apiRequest, apiSend } from './client';
 
 export type TransactionStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'POSTED' | 'REJECTED' | 'REVERSED';
 
@@ -218,7 +218,7 @@ export function transactionQuery(options: {
 }
 
 export function getPostingOptions(signal?: AbortSignal): Promise<PostingOptions> {
-  return apiGet<PostingOptions>('/api/transactions/posting-options', signal);
+  return apiGetCached<PostingOptions>('/api/transactions/posting-options', 60_000, signal);
 }
 
 export function getLoanRepaymentQuote(options: {

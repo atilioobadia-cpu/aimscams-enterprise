@@ -188,12 +188,15 @@ public sealed class LoanAccountService(EnterpriseDbContext db, TimeProvider cloc
         return LoanInterestIncomeLedgerContract.IsApprovedCode(code);
     }
 
-    public async Task<IReadOnlyList<LoanAccount>> ListAsync(Guid institutionId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LoanAccount>> ListAsync(Guid institutionId, CancellationToken cancellationToken, Guid? clientId = null)
     {
-        var loans = await db.LoanAccounts
+        var query = db.LoanAccounts
             .AsNoTracking()
             .Include(l => l.Charges)
-            .Where(l => l.InstitutionId == institutionId)
+            .Where(l => l.InstitutionId == institutionId);
+        if (clientId is { } scopedClientId && scopedClientId != Guid.Empty)
+            query = query.Where(l => l.ClientId == scopedClientId);
+        var loans = await query
             .OrderBy(l => l.AccountNumber)
             .ToListAsync(cancellationToken);
         var eligibleProductIds = loans

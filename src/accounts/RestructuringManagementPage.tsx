@@ -3,6 +3,8 @@ import { apiGet, apiSend, isApiError } from '../api/client';
 import { formatDateTime } from '../ui/format';
 import { PageHeader } from '../ui/PageHeader';
 import { usePagedRows } from '../ui/Pagination';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import { notify } from '../ui/notify';
 import '../settings/branches.css';
@@ -19,6 +21,7 @@ export default function RestructuringManagementPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [viewing, setViewing] = useState<Restructuring | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const { visibleRows, pagination, page, pageSize } = usePagedRows(records, 'Restructuring', 'records');
 
@@ -67,7 +70,7 @@ export default function RestructuringManagementPage() {
             {visibleRows.length === 0 ? (
               <tr><td colSpan={8} style={{ textAlign: 'center' }}>No restructuring records.</td></tr>
             ) : visibleRows.map((r, index) => (
-              <tr key={r.id}>
+              <tr key={r.id} {...clickableRowProps(() => setViewing(r))}>
                 <td>{(page - 1) * pageSize + index + 1}</td>
                 <td>{r.loanAccountId}</td>
                 <td>{r.status}</td>
@@ -82,6 +85,23 @@ export default function RestructuringManagementPage() {
         </table>
       </div>
       {pagination}
+      <RecordDetailModal
+        open={viewing !== null}
+        title="Loan restructuring details"
+        onClose={() => setViewing(null)}
+        sections={viewing ? [{
+          title: 'Restructuring request',
+          fields: [
+            { label: 'Loan account ID', value: viewing.loanAccountId },
+            { label: 'Status', value: viewing.status },
+            { label: 'Original tenure', value: String(viewing.originalTenure) },
+            { label: 'New tenure', value: String(viewing.newTenure) },
+            { label: 'Created at', value: formatDateTime(viewing.createdAt) },
+            { label: 'Reason', value: viewing.reason || '—', wide: true },
+            ...(viewing.error ? [{ label: 'Error', value: viewing.error, wide: true }] : []),
+          ],
+        }] : []}
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { ColumnVisibilityMenu } from '../ui/ColumnVisibilityMenu';
 import { DatePicker } from '../ui/DatePicker';
 import { csvCell } from '../ui/download';
 import { notify } from '../ui/notify';
+import { clickableRowProps } from '../ui/rowClick';
 import { usePagedRows } from '../ui/Pagination';
 import { PopupSelect } from '../ui/PopupSelect';
 import { RowActionsMenu, type RowAction } from '../ui/RowActionsMenu';
@@ -424,7 +425,7 @@ export default function AllTransactionsPage() {
                   </td>
                 </tr>
               ) : visibleRows.map((row, index) => (
-                <tr key={row.id} onClick={() => setSelected(row)}>
+                <tr key={row.id} {...clickableRowProps(() => setSelected(row))}>
                   <td className="ui-serial-number">{(page - 1) * pageSize + index + 1}</td>
                   {ALL_COLUMNS.filter((column) => visibleColumns.has(column)).map((column) => (
                     <td key={column} className={column === 'Amount (TZS)' ? 'loan-money-cell' : undefined}>

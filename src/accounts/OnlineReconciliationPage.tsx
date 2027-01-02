@@ -8,6 +8,8 @@ import { DatePicker } from '../ui/DatePicker';
 import { formatDateTime } from '../ui/format';
 import { notify } from '../ui/notify';
 import { PopupSelect } from '../ui/PopupSelect';
+import { RecordDetailModal } from '../ui/RecordDetailModal';
+import { clickableRowProps } from '../ui/rowClick';
 import { ErrorState, ForbiddenState, LoadingState } from '../ui/States';
 import '../accounts/loan-applications.css';
 import './transaction-workflow.css';
@@ -78,6 +80,7 @@ export default function OnlineReconciliationPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [batches, setBatches] = useState<ReconciliationBatchRow[]>([]);
+  const [viewingBatch, setViewingBatch] = useState<ReconciliationBatchRow | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
@@ -275,7 +278,7 @@ export default function OnlineReconciliationPage() {
                   </td>
                 </tr>
               ) : batches.map((row, index) => (
-                <tr key={row.id}>
+                <tr key={row.id} {...clickableRowProps(() => setViewingBatch(row))}>
                   <td className="ui-serial-number">{index + 1}</td>
                   <td>{row.fileName}</td>
                   <td>{row.statementDates}</td>
@@ -290,6 +293,23 @@ export default function OnlineReconciliationPage() {
           </table>
         </div>
       </section>
+      <RecordDetailModal
+        open={viewingBatch !== null}
+        title="Reconciliation batch details"
+        onClose={() => setViewingBatch(null)}
+        sections={viewingBatch ? [{
+          title: 'Batch summary',
+          fields: [
+            { label: 'File name', value: viewingBatch.fileName },
+            { label: 'Provider', value: viewingBatch.providerName },
+            { label: 'Statement dates', value: viewingBatch.statementDates },
+            { label: 'Matches', value: viewingBatch.account },
+            { label: 'Status', value: <span className={`loan-status-pill ${batchPillClass(viewingBatch.status)}`}>{viewingBatch.status}</span> },
+            { label: 'Uploaded date', value: formatDateTime(viewingBatch.uploadedDate) },
+            { label: 'Uploaded by', value: viewingBatch.uploadedBy },
+          ],
+        }] : []}
+      />
     </>
   );
 }
