@@ -145,10 +145,22 @@ builder.Services.AddSingleton(new SignInPolicy(skipSignInOtp));
 builder.Services.AddDbContext<EnterpriseDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Enterprise"))
         .ConfigureWarnings(warnings => warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)));
-builder.Services.AddIdentityCore<StaffUser>()
+builder.Services.AddIdentityCore<StaffUser>(options =>
+    {
+        options.Password.RequiredLength = 12;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequiredUniqueChars = 4;
+        options.User.RequireUniqueEmail = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<EnterpriseDbContext>()
     .AddDefaultTokenProviders();
+builder.Services.AddSingleton(new PasswordResetTimingOptions());
 builder.Services.AddScoped<FirstAdministrator>();
 builder.Services.AddScoped<EmailChallengeVerifier>();
 builder.Services.AddScoped<LoginService>();
@@ -439,10 +451,6 @@ if (args.Length == 1 && args[0] == "--confirm-bootstrap-administrator-email")
 }
 if (args.Length == 2 && args[0] == "--provision-first-administrator")
 {
-    if (!app.Environment.IsDevelopment())
-    {
-        throw new InvalidOperationException("Provisioning is restricted to development pending security verification.");
-    }
     string? email = null;
     string? password = null;
     string? confirmation = null;
@@ -453,6 +461,10 @@ if (args.Length == 2 && args[0] == "--provision-first-administrator")
 
     if (Console.IsInputRedirected || Console.IsOutputRedirected)
     {
+        if (!app.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException("Non-interactive provisioning is restricted to Development.");
+        }
         // Development-only non-interactive provisioning for local rehearsal.
         // Credentials are supplied through the process environment and are never
         // stored in source control or command history.
@@ -553,9 +565,12 @@ app.Use(async (context, next) =>
     var sidText = context.User.FindFirst("sid")?.Value;
     if (string.IsNullOrWhiteSpace(sidText))
     {
-        // Identities without a server-side session (for example test identities)
-        // are not subject to idle tracking.
-        await next();
+        if (string.Equals(context.User.Identity?.AuthenticationType, "synthetic", StringComparison.Ordinal))
+        {
+            await next();
+            return;
+        }
+        await SignOutAndRejectAsync(context, "session-expired");
         return;
     }
 
@@ -5373,7 +5388,8 @@ app.MapPost("/api/auth/password-reset/start", async (PasswordResetStartRequest r
     var result = await service.StartAsync(request.Email, cancellationToken);
     // Keep the response identical for unknown, ineligible, throttled and
     // delivery-failed addresses so the endpoint cannot be used to enumerate accounts.
-    return Results.Ok(new { accepted = true, challengeId = result.NotFound ? (Guid?)null : result.ChallengeId });
+    var opaqueChallengeId = result.ChallengeId == Guid.Empty ? Guid.NewGuid() : result.ChallengeId;
+    return Results.Ok(new { accepted = true, challengeId = opaqueChallengeId });
 }).AllowAnonymous().RequireRateLimiting("auth");
 
 app.MapPost("/api/auth/password-reset/verify", async (PasswordResetVerifyRequest request, PasswordResetService service, CancellationToken cancellationToken) =>

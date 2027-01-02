@@ -15,6 +15,7 @@ public enum SessionState
 public sealed class StaffSession
 {
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromHours(24);
+    public static readonly TimeSpan AbsoluteLifetimeLimit = TimeSpan.FromDays(7);
     public const int UnlockAttemptLimit = 1;
 
     private StaffSession() { }
@@ -48,14 +49,18 @@ public sealed class StaffSession
     }
 
     public SessionState Evaluate(DateTimeOffset now) =>
-        Revoked || now >= ExpiresAt ? SessionState.Expired : SessionState.Active;
+        Revoked || now >= ExpiresAt || now >= CreatedAt + AbsoluteLifetimeLimit
+            ? SessionState.Expired
+            : SessionState.Active;
 
     public void Touch(DateTimeOffset now)
     {
         if (Evaluate(now) == SessionState.Active)
         {
+            var absoluteExpiry = CreatedAt + AbsoluteLifetimeLimit;
+            var slidingExpiry = now + InactivityLimit;
             LastSeenAt = now;
-            ExpiresAt = now + InactivityLimit;
+            ExpiresAt = slidingExpiry < absoluteExpiry ? slidingExpiry : absoluteExpiry;
         }
     }
 

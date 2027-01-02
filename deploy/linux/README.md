@@ -74,7 +74,14 @@ WSL normally does not run systemd as PID 1. When systemd is absent, `setup.sh` a
    - For publishing on the VPS, install .NET SDK **10.0.404 or newer** from the [Microsoft Ubuntu 24.04 package feed](https://learn.microsoft.com/en-us/dotnet/core/install/linux-ubuntu-install). Ubuntu's own `dotnet-sdk-10.0` package is 10.0.116 and is rejected by `global.json` (`rollForward: latestPatch`). Alternatively publish `backend/Aimscams.Enterprise.Api.csproj` on a compatible host and copy the published API plus `dist/` to the VPS, then run migrations and restart the service manually.
    - `sudo bash deploy/linux/deploy.sh`
 6. Request TLS with Certbot: `sudo certbot --nginx -d your.domain.tld`. Certbot and its Nginx plugin are installed by `setup.sh`, and `certbot.timer` handles automatic renewal.
-7. Provision the first administrator interactively through the application's existing administration flow. Do not create a default password or copy credentials from the Windows development machine.
+7. Provision the first administrator interactively (using the temporary `aimscams_bootstrap_operator` role; never grant it to `aimscams_app`):
+   ```sh
+   sudo -u postgres psql -c "GRANT aimscams_bootstrap_operator TO aimscams_migrator;"
+   set -a && source /etc/aimscams-enterprise/env && source /etc/aimscams-enterprise/migrator.env && set +a
+   ASPNETCORE_ENVIRONMENT=Production dotnet /opt/aimscams-enterprise/api/Aimscams.Enterprise.Api.dll --provision-first-administrator <institution-guid>
+   sudo -u postgres psql -c "REVOKE aimscams_bootstrap_operator FROM aimscams_migrator;"
+   ```
+   Do not create a default password or copy credentials from the Windows development machine.
 8. Verify `/health/live`, `/health/ready`, sign-in with OTP, and a read-only report run before allowing users onto the system.
 
 ## Applying migrations safely
