@@ -139,7 +139,7 @@ public class Phase3MaturityEnginesTests
         var openRes = await service.OpenAccountAsync(fx.Scope, new OpenTermDepositRequest(
             ProductId: product.Id,
             ClientId: fx.ClientId,
-            AccountNumber: "FD-0001",
+            AccountNumber: "9532050001",
             PrincipalMinorUnits: 1_000_000,
             TenureDays: 90,
             StartDate: start,
@@ -180,7 +180,7 @@ public class Phase3MaturityEnginesTests
             fx.WhtLedgerId, fx.PenaltyIncomeLedgerId), CancellationToken.None)).Data);
 
         var fd = Assert.IsType<TermDepositAccount>((await service.OpenAccountAsync(fx.Scope, new OpenTermDepositRequest(
-            fdProduct.Id, fx.ClientId, "FD-PRE-1", 1_000_000, 180, new DateOnly(2026, 1, 1), fx.BranchId,
+            fdProduct.Id, fx.ClientId, "9532050002", 1_000_000, 180, new DateOnly(2026, 1, 1), fx.BranchId,
             CashLedgerId: fx.CashLedgerId, LinkedSavingsAccountId: fx.SavingsAccountId), CancellationToken.None)).Data);
 
         await service.AccrueDailyAsync(fx.Scope, fd.Id, new DateOnly(2026, 2, 1), CancellationToken.None);
@@ -197,7 +197,7 @@ public class Phase3MaturityEnginesTests
             fx.TdLiabilityLedgerId, fx.TdInterestExpenseLedgerId, fx.TdInterestPayableLedgerId), CancellationToken.None)).Data);
 
         var rd = Assert.IsType<TermDepositAccount>((await service.OpenAccountAsync(fx.Scope, new OpenTermDepositRequest(
-            rdProduct.Id, fx.ClientId, "RD-0001", 100_000, 90, new DateOnly(2026, 1, 1), fx.BranchId,
+            rdProduct.Id, fx.ClientId, "9532050003", 100_000, 90, new DateOnly(2026, 1, 1), fx.BranchId,
             CashLedgerId: fx.CashLedgerId, RecurringInstallmentCount: 3), CancellationToken.None)).Data);
 
         var instRes = await service.PayRecurringInstallmentAsync(fx.Scope, rd.Id, new PayRecurringInstallmentRequest(
@@ -280,8 +280,11 @@ public class Phase3MaturityEnginesTests
         var fx = new TestFixture();
         var docs = new ClientDocumentService(fx.Db, TimeProvider.System);
 
-        var v1Data = Convert.ToBase64String("nida-front-v1"u8.ToArray());
-        var v2Data = Convert.ToBase64String("nida-front-v2"u8.ToArray());
+        var pngHeader = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        var v1Bytes = pngHeader.Concat("nida-front-v1"u8.ToArray()).ToArray();
+        var v2Bytes = pngHeader.Concat("nida-front-v2"u8.ToArray()).ToArray();
+        var v1Data = Convert.ToBase64String(v1Bytes);
+        var v2Data = Convert.ToBase64String(v2Bytes);
 
         var v1 = Assert.IsType<ClientDocumentVersion>((await docs.UploadDocumentVersionAsync(
             fx.Scope, fx.ClientId, new UploadClientDocumentRequest("NIDA", "nida-v1.png", v1Data, "image/png"), CancellationToken.None)).Data);
@@ -292,7 +295,7 @@ public class Phase3MaturityEnginesTests
         Assert.False(v1.IsCurrent);
         Assert.Equal(2, v2.VersionNumber);
         Assert.True(v2.IsCurrent);
-        Assert.Equal(DocumentIntegrity.ComputeSha256("nida-front-v2"u8.ToArray()), v2.Sha256Checksum);
+        Assert.Equal(DocumentIntegrity.ComputeSha256(v2Bytes), v2.Sha256Checksum);
 
         var verify = await docs.VerifyDocumentAsync(fx.Scope, fx.ClientId, v2.Id, new VerifyClientDocumentRequest(true, "Verified against NIDA"), CancellationToken.None);
         Assert.True(verify.Success);

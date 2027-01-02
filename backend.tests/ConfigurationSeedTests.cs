@@ -169,10 +169,10 @@ public class ConfigurationSeedTests
     private static readonly (string Number, string Name, string Type, string Code, string Source)[]
         ExpectedCashBankAccounts =
         [
-            ("953290000064", "NMB BANK", "Bank", "1005", "ACC:47"),
-            ("953290000011", "CRDB BANK", "Bank", "1003", "ACC:48"),
-            ("953290000002", "Wakandi", "Cash", "1001", "ACC:49"),
-            ("953290000001", "Vault", "Cash", "1002", "ACC:50")
+            ("9532010002", "NMB BANK", "Bank", "1005", "ACC:47"),
+            ("9532010001", "CRDB BANK", "Bank", "1003", "ACC:48"),
+            ("9532010003", "Wakandi", "Cash", "1001", "ACC:49"),
+            ("9532010004", "Vault", "Cash", "1002", "ACC:50")
         ];
 
     private static readonly (string Label, DateOnly Start, DateOnly End, bool Active, string Source)[]

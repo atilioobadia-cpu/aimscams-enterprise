@@ -502,7 +502,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.NotNull(saved);
         Assert.Equal(institutionId, saved.InstitutionId);
         Assert.Equal("9532000001", saved.MemberNo);
-        Assert.Equal("130001", saved.ReferenceNo);
+        Assert.Equal("9532140001", saved.ReferenceNo);
         Assert.Equal(TimeSpan.Zero, saved.JoinedAt.Offset);
         Assert.Equal(new DateTimeOffset(2026, 11, 29, 21, 0, 0, TimeSpan.Zero), saved.JoinedAt);
         Assert.NotEqual("TEST-CLIENT-001", saved.ReferenceNo);
@@ -1305,7 +1305,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
         var second = await secondResponse.Content.ReadFromJsonAsync<SavingsProduct>();
         Assert.NotNull(second);
-        Assert.Equal("9200000002", second.AccountNumber);
+        Assert.Equal("9532130002", second.AccountNumber);
 
         var list = await client.GetFromJsonAsync<List<SavingsProduct>>("/api/settings/savings-products");
         Assert.NotNull(list);
@@ -1350,13 +1350,13 @@ public class CatalogAndSavingsEndpointTests
         var firstClient = await firstClientResponse.Content.ReadFromJsonAsync<Client>();
         Assert.NotNull(firstClient);
         Assert.Equal("9532000001", firstClient.MemberNo);
-        Assert.Equal("130001", firstClient.ReferenceNo);
+        Assert.Equal("9532140001", firstClient.ReferenceNo);
         Assert.NotEqual("CLIENT-SUPPLIED", firstClient.MemberNo);
         Assert.NotEqual("SYN-REF-1", firstClient.ReferenceNo);
         var persistedClients = await client.GetFromJsonAsync<List<Client>>("/api/clients");
         Assert.NotNull(persistedClients);
         Assert.Contains(persistedClients, item => item.Id == firstClient.Id &&
-            item.MemberNo == "9532000001" && item.ReferenceNo == "130001");
+            item.MemberNo == "9532000001" && item.ReferenceNo == "9532140001");
 
         var secondClientResponse = await client.PostAsJsonAsync("/api/clients", new Client
         {
@@ -1369,7 +1369,7 @@ public class CatalogAndSavingsEndpointTests
         var secondClient = await secondClientResponse.Content.ReadFromJsonAsync<Client>();
         Assert.NotNull(secondClient);
         Assert.Equal("9532000002", secondClient.MemberNo);
-        Assert.Equal("130002", secondClient.ReferenceNo);
+        Assert.Equal("9532140002", secondClient.ReferenceNo);
         Assert.NotEqual("SYN-REF-2", secondClient.ReferenceNo);
 
         var firstAccountResponse = await client.PostAsJsonAsync("/api/access/savings-accounts", new SavingsAccount
@@ -1384,7 +1384,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.Created, firstAccountResponse.StatusCode);
         var firstAccount = await firstAccountResponse.Content.ReadFromJsonAsync<SavingsAccount>();
         Assert.NotNull(firstAccount);
-        Assert.Equal("900000000001", firstAccount.AccountNumber);
+        Assert.Equal("9532020001", firstAccount.AccountNumber);
         Assert.NotEqual("CLIENT-SUPPLIED", firstAccount.AccountNumber);
 
         var secondAccountResponse = await client.PostAsJsonAsync("/api/access/savings-accounts", new SavingsAccount
@@ -1399,7 +1399,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal(HttpStatusCode.Created, secondAccountResponse.StatusCode);
         var secondAccount = await secondAccountResponse.Content.ReadFromJsonAsync<SavingsAccount>();
         Assert.NotNull(secondAccount);
-        Assert.Equal("900000000002", secondAccount.AccountNumber);
+        Assert.Equal("9532020002", secondAccount.AccountNumber);
     }
 
     [Fact]
@@ -1509,7 +1509,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.Equal("Allowed synthetic group", allowedGroup.GetProperty("name").GetString());
 
         Assert.Equal("9532000001", root.GetProperty("nextMemberNo").GetString());
-        Assert.Equal("130001", root.GetProperty("nextReferenceNo").GetString());
+        Assert.Equal("9532140001", root.GetProperty("nextReferenceNo").GetString());
     }
 
     [Fact]
@@ -1545,7 +1545,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.NotNull(individual);
         Assert.Equal("INDIVIDUAL", individual.ClientType);
         Assert.Equal("9532000001", individual.MemberNo);
-        Assert.Equal("130001", individual.ReferenceNo);
+        Assert.Equal("9532140001", individual.ReferenceNo);
         Assert.NotEqual("SUPPLIED-MEMBER", individual.MemberNo);
         Assert.NotEqual("SUPPLIED-REF", individual.ReferenceNo);
 
@@ -1563,7 +1563,7 @@ public class CatalogAndSavingsEndpointTests
         Assert.NotNull(group);
         Assert.Equal("GROUP", group.ClientType);
         Assert.Equal("9532000002", group.MemberNo);
-        Assert.Equal("130002", group.ReferenceNo);
+        Assert.Equal("9532140002", group.ReferenceNo);
         Assert.Equal(persistedGroupId, group.GroupId);
         Assert.NotEqual("SUPPLIED-GROUP-MEMBER", group.MemberNo);
         Assert.NotEqual("SUPPLIED-GROUP-REF", group.ReferenceNo);
