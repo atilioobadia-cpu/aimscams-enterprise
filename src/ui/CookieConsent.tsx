@@ -22,27 +22,37 @@ function recordServerCookieConsent() {
     });
 }
 
-export function CookieConsent() {
+export function CookieConsent({ showBanner = false }: { showBanner?: boolean } = {}) {
   const { status } = useAuth();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
-    if (!consent) {
-      setVisible(true);
+    if (!showBanner) {
+      setVisible(false);
+      return;
     }
-  }, []);
+    try {
+      const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
+      if (!consent) {
+        setVisible(true);
+      }
+    } catch {
+      // Ignore storage access restrictions.
+    }
+  }, [showBanner]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
-    if (localStorage.getItem(COOKIE_CONSENT_KEY) !== 'accepted') return;
+    let consent: string | null = null;
     try {
+      consent = localStorage.getItem(COOKIE_CONSENT_KEY);
       if (window.sessionStorage.getItem(COOKIE_CONSENT_SYNCED_KEY) === '1') return;
     } catch {
       return;
     }
+    if (showBanner ? consent !== 'accepted' : consent === 'declined') return;
     recordServerCookieConsent();
-  }, [status]);
+  }, [showBanner, status]);
 
   const accept = () => {
     localStorage.setItem(COOKIE_CONSENT_KEY, 'accepted');
@@ -57,7 +67,7 @@ export function CookieConsent() {
     setVisible(false);
   };
 
-  if (!visible) return null;
+  if (!showBanner || !visible) return null;
 
   return (
     <div

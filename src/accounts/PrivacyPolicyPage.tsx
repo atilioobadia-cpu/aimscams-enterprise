@@ -49,6 +49,8 @@ export default function PrivacyPolicyPage() {
           Your data is stored in a PostgreSQL database on a secured server. Access is controlled through
           role-based permissions, branch-level scoping, and institution-level isolation. All data in transit
           is encrypted via TLS/HTTPS. Session cookies are HttpOnly, Secure, and SameSite=Strict.
+          This site uses strictly essential cookies for authentication and session management only.
+          No tracking or advertising cookies are used.
         </p>
 
         <h2>6. Data Sharing</h2>
